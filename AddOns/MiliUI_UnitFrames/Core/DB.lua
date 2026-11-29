@@ -99,6 +99,91 @@ local function frameDef(o)
     return o
 end
 
+------------------------------------------------------------
+-- 「某某的目標」錨定在主框上（frame.anchor，機制見 Core/UnitFrame.lua）
+--
+-- 這五個框的位置本來是各自的畫面座標；v23 起預設貼在主框上，主框搬家、改尺寸、換樣式
+-- 都會跟著走。貼法**不是另外挑一組數字**，而是從兩個框的畫面座標換算出來的
+-- （DB.ComputeAnchor）：預設值與舊設定檔的遷移走同一支，換算前後畫面上的位置相同。
+--
+-- 換算（座標都是「框中心相對畫面中心」，尺寸要乘上各自的縮放才是畫面上的大小）：
+--   先算兩個矩形的四邊，再看它在主框的哪一側 ⇒ side；位移照 ns.ANCHOR_SIDES 那組點算：
+--     RIGHT  自己左上 對 主框右上：x = 自己左 − 主框右，y = 自己頂 − 主框頂
+--     LEFT   自己右上 對 主框左上：x = 自己右 − 主框左，y = 自己頂 − 主框頂
+--     TOP    自己左下 對 主框左上：x = 自己左 − 主框左，y = 自己底 − 主框頂
+--     BOTTOM 自己左上 對 主框左下：x = 自己左 − 主框左，y = 自己頂 − 主框底
+--   四側搭配任意位移可以表示任何相對位置，所以挑哪一側只影響「主框改尺寸時哪一邊跟著走」。
+-- 兩種情況算得出位移、但 **on = false（不錨定）**：
+--   * 兩個框離得很遠（空隙超過 ANCHOR_MAX_GAP）—— 看起來是刻意分開擺的，主框搬家不該拖著它走
+--   * 多格對多格（首領的目標 → 首領）而兩邊的排列方向或步距不同 —— 錨定是第 n 格貼第 n 格，
+--     排法不同的話第 2 格以後會跑位
+-- frame.x/y 一律不動：關掉錨定、或主框沒啟用時退回原本的位置。
+------------------------------------------------------------
+local ANCHOR_PAIRS = {
+    { "targettarget", "target" },
+    { "targettargettarget", "targettarget" },
+    { "focustarget", "focus" },
+    { "pettarget", "pet" },
+    { "bosstarget", "boss" },
+}
+-- 預設版面裡最遠的一組是「目標的目標的目標」在「目標的目標」上方 84（中間隔著光環列），取 160 留餘裕
+local ANCHOR_MAX_GAP = 160
+
+-- 回傳畫面上的矩形（左、右、頂、底、寬、高）與縮放。g ＝ 全域縮放（倍率）
+local function FrameRect(f, g)
+    local s = g * (tonumber(f.scale) or 100) / 100
+    if s <= 0 then s = 1 end
+    local vw, vh = (tonumber(f.w) or 100) * s, (tonumber(f.h) or 30) * s
+    local x, y = tonumber(f.x) or 0, tonumber(f.y) or 0
+    return x - vw / 2, x + vw / 2, y + vh / 2, y - vh / 2, vw, vh, s
+end
+
+-- 多格單位的步距（畫面單位）：直排是 spacing、橫排是框寬＋空隙，都乘縮放（同 ns.ApplyFramePosition）
+local function StackStep(f, s)
+    local growth = f.growth or "DOWN"
+    if growth == "RIGHT" or growth == "LEFT" then
+        return ((tonumber(f.w) or 100) + (tonumber(f.hSpacing) or 10)) * s
+    end
+    return (tonumber(f.spacing) or 47) * s
+end
+
+local function Round2(v) return math.floor(v * 100 + 0.5) / 100 end
+
+-- me／host：兩個框的 frame 設定表；multi：兩邊都是一份設定多個框的單位
+function DB.ComputeAnchor(me, host, hostKey, globalScale, multi)
+    if type(me) ~= "table" or type(host) ~= "table" then return nil end
+    local g = (tonumber(globalScale) or 100) / 100
+    if g <= 0 then g = 1 end
+    local L, R, T, B, vw, vh, s = FrameRect(me, g)
+    local hL, hR, hT, hB, hvw, hvh, hs = FrameRect(host, g)
+    local dcx, dcy = (L + R) / 2 - (hL + hR) / 2, (T + B) / 2 - (hT + hB) / 2
+    local gapX = math.max(L - hR, hL - R, 0)
+    local gapY = math.max(B - hT, hB - T, 0)
+    local horizontal
+    if gapX > 0 or gapY > 0 then
+        horizontal = gapX >= gapY
+    else
+        -- 兩個矩形疊在一起：看中心差在哪個方向比較大（各自除以兩框的平均邊長）
+        horizontal = math.abs(dcx) / ((vw + hvw) / 2) >= math.abs(dcy) / ((vh + hvh) / 2)
+    end
+    local side, x, y
+    if horizontal then
+        if dcx >= 0 then side, x, y = "RIGHT", L - hR, T - hT
+        else side, x, y = "LEFT", R - hL, T - hT end
+    else
+        if dcy >= 0 then side, x, y = "TOP", L - hL, B - hT
+        else side, x, y = "BOTTOM", L - hL, T - hB end
+    end
+    local on = math.max(gapX, gapY) <= ANCHOR_MAX_GAP
+    if on and multi then
+        if (me.growth or "DOWN") ~= (host.growth or "DOWN")
+                or math.abs(StackStep(me, s) - StackStep(host, hs)) > 0.5 then
+            on = false
+        end
+    end
+    return { on = on, to = hostKey, side = side, x = Round2(x), y = Round2(y) }
+end
+
 -- 標準文字元件預設
 local function textDef(o)
     o.enabled  = o.enabled ~= false
@@ -135,7 +220,7 @@ local function bigCastbar(own)
         -- 高度 = 血條的 50：施法條蓋的是血條／頭像那塊，再高就會在
         -- 魔力條沒墊到的那一側露出去（玩家的魔力條右移 8、目標左移 8）
         enabled = true, x = 0, y = 0, w = 200, h = 50, level = 12,
-        bg = black(0.8), timeFormat = "elapsedTotal",
+        bg = black(0.8), timeFormat = "remainTotal",    -- 剩餘 / 總長（使用者定案，v27）
         showInterruptState = not own,   -- 自己的施法不套「不可打斷灰」也不畫盾牌
         showCompleteFlash = true, fadeTime = 0.5, interruptHold = 0.4,
         showSpark = true,               -- 填充前緣的亮點：填充變淡之後靠它讀進度
@@ -281,6 +366,8 @@ function DB.BuildDefaults()
             snapToGrid  = false,
             strata      = "LOW",
             smoothBars  = true,
+            pingFlash = true,            -- 隊友被 ping 時在框上閃 ping 標記（鏡射暴雪團隊框，Core/PingMark.lua）
+            pingFlashSeconds = 3,        -- 閃幾秒（使用者指定預設 3，一般分頁可調 1～10；只看這個秒數，不跟暴雪的清除）
             showTooltip = true,          -- 滑鼠移到單位框顯示提示
             tooltipHideInCombat = false, -- 戰鬥中不顯示提示
             colors = {
@@ -388,7 +475,7 @@ function DB.BuildDefaults()
                               threatFlash = true, threatColor = { r = 1, g = 0.1, b = 0.1, a = 0.8 } },
                     mpbar = { enabled = true, x = 8, y = -8, w = 200, h = 50, level = 0,
                               texts = {   -- 座標相對能量條 TOPLEFT（能量條在 8,-8）
-                                  textDef{ pattern = "[curmp]/[maxmp]", x = 0, y = -6, w = 200, h = 50,
+                                  textDef{ pattern = "[curmp]/[maxmp]", x = 0, y = -3, w = 200, h = 50, size = 10,
                                            justifyH = "CENTER", justifyV = "BOTTOM", level = 11 },
                                   textDef{ pattern = "[percmp]%", x = 2, y = -43, w = 200, h = 10, size = 10,
                                            justifyH = "RIGHT", justifyV = "BOTTOM", level = 11 },
@@ -396,7 +483,10 @@ function DB.BuildDefaults()
                               colorMethod = "power", bgColorMethod = "powerdark",
                               barColor = { r = 0.8, g = 0.8, b = 0.8, a = 1 },
                               barAlpha = 1, bgAlpha = 1, border = true },
-                    classpower = { enabled = true, x = 8, y = -14, totalw = 200, h = 6,
+                    -- follow：左緣、寬度與 Y 的起算點跟著哪條走（Core/UnitFrame.lua 的 ns.FollowSpan）。預設能量條：
+                    -- 經典樣式算出來就是 x = 8、寬 200；x／totalw 留著給「不對齊」時用。
+                    -- y 從對齊的那條的**底邊**往下算（v26）：經典的能量條凸出框底 8，所以 -6 ＝ 以前的框底 -14
+                    classpower = { enabled = true, follow = "mpbar", x = 8, y = -6, totalw = 200, h = 6,
                                    spacing = 1, rowSpacing = 2, level = 5,
                                    barAlpha = 1, showText = true,
                                    runeText = "countdown",  -- 死騎符文列的數字：countdown／count，showText 開著才有（見 ClassPower.lua 的 RuneText）
@@ -418,8 +508,9 @@ function DB.BuildDefaults()
                                    colors = ResourceColors() },
                     -- 小魔力條：設定完全獨立，但錨點語意與外觀比照資源條
                     -- （TOPLEFT 對框架 BOTTOMLEFT、底色＋1px 黑邊）。
-                    -- 版面：框底 →6px→ 魔力條(6) →2px→ 資源條(y=-14, 6) 不重疊
-                    manabar = { enabled = true, x = 8, y = -6, w = 200, h = 6, level = 6,
+                    -- 版面（y 從能量條底邊起算，v26）：魔力條 y = 2（壓著能量條最下面 2px，＝以前的框底 -6）
+                    -- →2px→ 資源條（y = -6，6 高）不重疊
+                    manabar = { enabled = true, follow = "mpbar", x = 8, y = 2, w = 200, h = 6, level = 6,
                                 color = { r = 0.2, g = 0.5, b = 1, a = 1 },   -- 法力藍
                                 barAlpha = 1, bgAlpha = 0.8, border = true },
                     -- 框層文字（名字／等級／狀態）。血量、能量數字在各自的條底下（hpbar.texts／mpbar.texts）
@@ -503,7 +594,7 @@ function DB.BuildDefaults()
                               showMaxHealthLoss = true, maxHealthLossColor = { r = 0.4, g = 0.05, b = 0.05, a = 1 } },
                     mpbar = { enabled = true, x = -8, y = -8, w = 200, h = 50, level = 0,
                               texts = {   -- 座標相對能量條 TOPLEFT（能量條在 -8,-8）
-                                  textDef{ pattern = "[curmp]/[maxmp]", x = 0, y = -6, w = 200, h = 50,
+                                  textDef{ pattern = "[curmp]/[maxmp]", x = 0, y = -3, w = 200, h = 50, size = 10,
                                            justifyH = "CENTER", justifyV = "BOTTOM", level = 11 },
                                   textDef{ pattern = "[percmp]%", x = 8, y = -43, w = 200, h = 10, size = 10,
                                            justifyH = "RIGHT", justifyV = "BOTTOM", level = 11 },
@@ -730,7 +821,7 @@ function DB.BuildDefaults()
                                  justifyH = "CENTER", justifyV = "TOP" },
                     },
                     castbar = {
-                        enabled = true, x = -20, y = 20, w = 160, h = 10, level = 12, timeFormat = "elapsedTotal", showInterruptState = true, showCompleteFlash = true, fadeTime = 0.5, interruptHold = 0.4, showSpark = false, barAlpha = 1, showInterruptReady = true, showImportantCast = true,
+                        enabled = true, x = -20, y = 20, w = 160, h = 10, level = 12, timeFormat = "remainTotal", showInterruptState = true, showCompleteFlash = true, fadeTime = 0.5, interruptHold = 0.4, showSpark = false, barAlpha = 1, showInterruptReady = true, showImportantCast = true,
                         showCastTarget = false,
                         castTarget = { x = 0, y = 18, w = 160, h = 10, size = 9, flags = "OUTLINE",
                                       justifyH = "RIGHT", justifyV = "TOP",
@@ -878,7 +969,7 @@ function DB.BuildDefaults()
                                  justifyH = "CENTER", justifyV = "BOTTOM" },
                     },
                     castbar = {
-                        enabled = true, x = 0, y = 0, w = 119, h = 40, level = 12, timeFormat = "elapsedTotal",
+                        enabled = true, x = 0, y = 0, w = 119, h = 40, level = 12, timeFormat = "remainTotal",
                         showInterruptState = false, showCompleteFlash = true, fadeTime = 0.5, interruptHold = 0.4, showSpark = false, barAlpha = 1, showInterruptReady = false, showImportantCast = false,
                         showCastTarget = false,
                         castTarget = { x = 0, y = -2, w = 116, h = 40, size = 9, flags = "OUTLINE",
@@ -993,6 +1084,175 @@ function DB.BuildDefaults()
             },
 
             ------------------------------------------------------------
+            -- 隊伍（party1-4 共用一份設定，同 boss；不含自己，團隊交給團隊框）
+            --
+            -- 外觀是目標框同一套語言的縮小版（使用者選定）：3D 頭像鋪滿整框當底、半透明
+            -- 職業色血條疊在上面、能量條往左下錯開露一截。數字照目標框的比例縮：
+            -- 目標框 200×50、能量條錯 8 ⇒ 這裡 168×36、錯 5。
+            --
+            -- 預設不啟用（使用者指定）。啟用之後才建框、才藏暴雪隊伍框（Core/HideBlizzard.lua），
+            -- 所以新鍵由 MergeDefaults 補就好，不必遷移：舊設定檔補進來的也是 enabled = false。
+            --
+            -- 顯示條件預設「只在小隊」：進團隊 party1-4 依然存在（unit watch 照樣顯示），
+            -- 要靠這層閘藏起來，團隊交給團隊框。
+            --
+            -- 位置：畫面左側、玩家框（-300, -225）的左上方，第一格中心 (-560, 180)（使用者指定），
+            -- 往下長，整組跟玩家框（-300, -225）不重疊。
+            -- 格距**自動算**（autoSpacing，使用者指定；算法見 Core/UnitFrame.lua 的 ns.AutoStackStep）：
+            --   這一格往下占到哪（框高 36、能量條露到 41、增益開著就到 65）
+            --   ＋ 下一格往上占到哪（減益開著就是框頂上方 24）
+            --   ＋ stackGap（設定頁的「間距」＝剩下的空隙，預設 4）
+            --   預設（減益開、增益關）＝ 41 ＋ 24 ＋ 4 ＝ 69；兩排都開 93；兩排都關 45。
+            -- spacing = 93 只是 autoSpacing 關掉時的備用值（目前沒有開關可以關）。
+            party = {
+                enabled = false,
+                frame = frameDef{ x = -560, y = 180, w = 168, h = 36, growth = "DOWN", spacing = 93,
+                                  autoSpacing = true, stackGap = 4,
+                                  hSpacing = 10, fadeOutOfRange = true, visGroup = "party" },
+                elements = {
+                    -- 層級嚴格遞增（同目標框）：mp 條 0 / mp 框 1 / 血條背景 2 / 3D 頭像 3（去背）/ 血條前景 4
+                    -- （背景若跟 mp 框同層，mp 的黑框會浮上來透過半透明前景露出）
+                    portrait = { enabled = true, x = 0, y = 0, w = 168, h = 36, mode = "3d",
+                                 bg = { r = 0.165, g = 0.165, b = 0.165, a = 0 }, level = 3,
+                                 modelAlpha = 1, zoom = 1, rotation = 0,
+                                 modelOffsetX = 0, modelOffsetY = 0,
+                                 fallback2D = false },
+                    hpbar = { enabled = true, x = 0, y = 0, w = 168, h = 36, level = 4, bgLevel = 2, lossAlpha = 0.9,
+                              texts = {   -- 座標相對血條 TOPLEFT（血條在 0,0）：右側、垂直置中
+                                  textDef{ pattern = "[perchp]%", x = -2, y = 0, w = 168, h = 36, size = 13,
+                                           justifyH = "RIGHT", justifyV = "MIDDLE" },
+                              },
+                              colorMethod = "classreaction", bgColorMethod = "solid", bgColor = { r = 0.12, g = 0.12, b = 0.12, a = 1 },
+                              barColor = { r = 0.8, g = 0.8, b = 0.8, a = 1 },
+                              barAlpha = 0.5, bgAlpha = 1, border = true,
+                              showHealPrediction = true, showAbsorb = true,
+                              healPredictionAlpha = 0.35,
+                              healPredictionFollowBar = false, healPredictionColor = { r = 1, g = 1, b = 1, a = 0.4 },
+                              absorbColor = { r = 1, g = 1, b = 1, a = 0.4 },
+                              absorbReverseFill = true,
+                              showOvershield = true, overshieldGlowReverse = false,
+                              absorbBarPosition = "none", absorbBarHeight = 4, absorbBarGap = 1,
+                              absorbBarColor = { r = 0.6, g = 0.85, b = 1, a = 1 },
+                              overshieldColor = { r = 1, g = 1, b = 1, a = 1 },
+                              showHealAbsorb = true, healAbsorbColor = { r = 1, g = 0.1, b = 0.1, a = 1 },
+                              showMaxHealthLoss = true, maxHealthLossColor = { r = 0.4, g = 0.05, b = 0.05, a = 1 } },
+                    -- 能量條：跟血條同尺寸、往左下錯開 5（目標框是 8），只露出左緣與下緣一截
+                    mpbar = { enabled = true, x = -5, y = -5, w = 168, h = 36, level = 0,
+                              texts = {},   -- 小框不放能量數字（空表＝玩家的選擇，MergeDefaults 不補）
+                              colorMethod = "power", bgColorMethod = "powerdark",
+                              barColor = { r = 0.8, g = 0.8, b = 0.8, a = 1 },
+                              barAlpha = 1, bgAlpha = 1, border = true },
+                    -- 框層文字：名字（靠左、**上下置中**，使用者指定；讓出左邊的職責圖示）、狀態（底部置中）。
+                    -- 不放等級與種族職業：隊友等級一樣、職業看血條顏色就知道
+                    texts = {
+                        textDef{ pattern = "[name]", x = 19, y = 0, w = 110, h = 36, size = 13, justifyV = "MIDDLE" },
+                        -- 狀態（超出距離／離線／死亡／鬼魂…）：跟目標框同一條 key，九個語系早就有翻譯
+                        textDef{ pattern = L["[gray_if_oor:Out of Range ][gray_if_tapped:Tapped ][gray_if_offline:Offline ][gray_if_dead:Dead ][gray_if_ghost:Ghost ]"],
+                                 x = 0, y = 2, w = 168, h = 36, size = 11,
+                                 justifyH = "CENTER", justifyV = "BOTTOM", level = 10 },
+                    },
+                    -- 施法條預設關。打開的話跟目標框一樣蓋在血條／頭像那塊（填充半透明＋前緣亮點），
+                    -- 不往框外長 —— 往下長會壓到下一格（格距只有 50）。
+                    -- 隊友是友方：不畫「不可打斷」灰、不換斷法就緒色、不標重要法術（那些是給敵方看的）
+                    castbar = {
+                        enabled = false, x = 0, y = 0, w = 168, h = 36, level = 12,
+                        bg = black(0.8), timeFormat = "remainTotal",
+                        showInterruptState = false, showCompleteFlash = true, fadeTime = 0.5, interruptHold = 0.4,
+                        showSpark = true, barAlpha = 0.3,
+                        showInterruptReady = false, showImportantCast = false, classColorBar = false,
+                        showCastTarget = false,
+                        castTarget = { x = 0, y = -2, w = 164, h = 36, size = 10, flags = "OUTLINE",
+                                       justifyH = "RIGHT", justifyV = "MIDDLE",
+                                       color = { r = 1, g = 0.82, b = 0.4, a = 1 } },
+                        showShield = false, shieldStyle = "blizzard", shieldScale = 1.2, shieldOffsetX = 0, shieldOffsetY = 0,
+                        spell = { x = 24, y = -2, w = 140, h = 36, size = 11, flags = "OUTLINE",
+                                  justifyH = "LEFT", justifyV = "MIDDLE", color = white(1) },
+                        time  = { x = -2, y = -24, w = 168, h = 12, size = 10, flags = "OUTLINE",
+                                  justifyH = "RIGHT", justifyV = "MIDDLE", color = white(1) },
+                        icon  = { x = 4, y = -10, w = 16, h = 16 },
+                    },
+                    -- 光環跟目標框同一套（使用者指定）：減益在框**上方**往上長（預設開）、增益在框**下方**（預設關）。
+                    -- 對齊照目標框的規則：減益排對血條（框）、增益排對往左下錯開的能量條。
+                    -- 兩排都是 8 × 20 ＋ 7 間距 ＝ 167，剛好是條寬 168 減 1px 邊框：
+                    --   減益 x = 0、y = 4：離框頂 4，右緣 167（血條 0..168）
+                    --   增益 x = -5、y = -45：跟能量條同一個左緣（使用者指定），右緣 162（能量條 -5..163）；
+                    --                       框底 -36、能量條往下露到 -41，再留 4（同目標框 58 → 62）
+                    -- 減益 bossrole（isBossOrRoleAura）：首領技能與職責相關的減益——「這個隊友現在中了什麼該注意的」。
+                    buffs  = { enabled = false, x = -5, y = -45, w = 20, h = 20,
+                               maxCount = 8, perRow = 8, growth = "LRTB", spacing = 1,
+                               showStack = true, stackSize = 10,
+                               stackAnchor = "TOP", stackX = 0, stackY = 4,
+                               durationText = false, durationThreshold = 60, filterMode = "bigdef" },
+                    debuffs = { enabled = true, x = 0, y = 4, w = 20, h = 20,
+                                maxCount = 8, perRow = 8, growth = "LRBT", spacing = 1,
+                                onlyMine = false, filterMode = "bossrole",
+                                showStack = true, stackSize = 10,
+                                stackAnchor = "TOP", stackX = 0, stackY = 4,
+                                durationText = true, durationThreshold = 60,
+                                blacklist = satedBlacklist() },
+                    -- 小圖示比照目標框縮小：團標在框上緣正中、隊長在左上角外緣。
+                    -- 職責圖示（坦／補／輸出）只有隊伍框有這個鍵，在名字左邊（名字的 x 已經讓出來）
+                    icons = { enabled = true,
+                              raidtarget = { enabled = true, x = 76, y = 8,  w = 16, h = 16, level = ICON_LEVEL },
+                              leader     = { enabled = true, x = 5,  y = 8,  w = 10, h = 10, level = ICON_LEVEL },
+                              -- 職責圖示跟名字同一條中線：(36 − 14) / 2 = 11
+                              role       = { enabled = true, x = 3,  y = -11, w = 14, h = 14, level = ICON_LEVEL } },
+                },
+            },
+
+            ------------------------------------------------------------
+            -- 隊伍的目標（party1-4target 共用一份設定；預設不啟用，使用者指定）
+            --
+            -- 樣式比照目標的目標，但更短：一條 90×22 的小長方形（血條 16 ＋ 能量條 7，共用 1px）。
+            -- 沒有頭像、沒有光環 —— 它回答的只有「這個隊友現在在打誰／補誰」。
+            --
+            -- 位置：**錨定在對應的那一格隊伍框上**（frame.anchor，見 Core/UnitFrame.lua）：第 n 格貼隊伍第 n 格的
+            -- 右側、頂緣對齊、留 4。隊伍框搬家、改格距、換樣式，這一排都自己跟著走（使用者指定）。
+            -- frame.x/y／growth／spacing 只在「不錨定」或隊伍框沒啟用時才用得到，值是照隊伍框預設位置
+            -- 算出來的同一個地方：隊伍框中心 (-560, 180)、168×36 ⇒ 右緣 -476、頂 198；留 4 ⇒ 左緣 -472、
+            -- 中心 x = -472 + 45 = -427；頂對齊 ⇒ 中心 y = 198 − 11 = 187；格距同隊伍框 93。
+            partytarget = {
+                enabled = false,
+                frame = frameDef{ x = -427, y = 187, w = 90, h = 22, growth = "DOWN", spacing = 93,
+                                  hSpacing = 10, fadeOutOfRange = true, visGroup = "party",
+                                  anchor = { on = true, to = "party", side = "RIGHT", x = 4, y = 0 } },
+                elements = {
+                    hpbar = { enabled = true, x = 0, y = 0, w = 90, h = 16, level = 4,
+                              texts = {   -- 座標相對血條 TOPLEFT
+                                  textDef{ pattern = "[perchp]%", x = -3, y = 0, w = 90, h = 16, size = 10,
+                                           justifyH = "RIGHT", justifyV = "MIDDLE" },
+                              },
+                              colorMethod = "classreaction", bgColorMethod = "solid",
+                              bgColor = { r = 0.12, g = 0.12, b = 0.12, a = 1 },
+                              barColor = { r = 0.8, g = 0.8, b = 0.8, a = 1 },
+                              barAlpha = 0.4, bgAlpha = 1, border = true,
+                              showHealPrediction = false,
+                              healPredictionAlpha = 0.35,
+                              showAbsorb = true, absorbColor = { r = 1, g = 1, b = 1, a = 0.4 },
+                              absorbReverseFill = true,
+                              showOvershield = true, overshieldGlowReverse = false,
+                              absorbBarPosition = "none", absorbBarHeight = 4, absorbBarGap = 1,
+                              absorbBarColor = { r = 0.6, g = 0.85, b = 1, a = 1 },
+                              overshieldColor = { r = 1, g = 1, b = 1, a = 1 },
+                              showHealAbsorb = true, healAbsorbColor = { r = 1, g = 0.1, b = 0.1, a = 1 },
+                              showMaxHealthLoss = true, maxHealthLossColor = { r = 0.4, g = 0.05, b = 0.05, a = 1 } },
+                    -- 能量條 y = -15：疊在血條最下面那 1px 上，底 -22 ＝ 框底
+                    mpbar = { enabled = true, x = 0, y = -15, w = 90, h = 7, level = 0,
+                              texts = {},
+                              colorMethod = "power", bgColorMethod = "powerdark",
+                              barColor = { r = 0.8, g = 0.8, b = 0.8, a = 1 },
+                              barAlpha = 1, bgAlpha = 1, border = true },
+                    -- 名字寬 52：90 − 3 − 35（留給「100%」）
+                    texts = {
+                        textDef{ pattern = "[name]", x = 3, y = 0, w = 52, h = 16, size = 10,
+                                 justifyH = "LEFT", justifyV = "MIDDLE" },
+                    },
+                    icons = { enabled = true,
+                              raidtarget = { enabled = true, x = 38, y = 7, w = 14, h = 14, level = ICON_LEVEL } },
+                },
+            },
+
+            ------------------------------------------------------------
             boss = {   -- boss1-5 共用；boss1 在 frame.x/y，其餘依 growth/spacing 排
                 -- 使用者實地調好的版面（2026-08-16 從 SavedVariables 原樣收進來，含位置）。
                 -- 我們自己畫首領框、暴雪的已隱藏，所以位置與暴雪首領框無關。
@@ -1042,6 +1302,17 @@ function DB.BuildDefaults()
                                 showStack = true, stackSize = 10,
                                 stackAnchor = "TOP", stackX = 0, stackY = 4,
                                 durationText = true, durationThreshold = 60 },
+                    -- 增益（預設關，使用者指定）：框**左側外面**一排，從右往左長（RLTB：x 釘的是整排右緣）。
+                    --   大小 23 見方 ＝ 血條＋能量條的高度（血條 0..-14、能量條 -13..-23，共用 1px ⇒ 23），
+                    --   y = 0 跟血條頂對齊、底落在能量條底。
+                    --   x = 12：團隊標記在 14..38（24 寬），再往左讓 2 才不會壓到標記。
+                    -- 顯示全部：首領身上的增益本來就少，而且多半就是要注意的那個（狂暴、護盾、易傷免疫）。
+                    buffs  = { enabled = false, x = 12, y = 0, w = 23, h = 23,
+                               maxCount = 6, perRow = 6, growth = "RLTB", spacing = 1,
+                               onlyMine = false, filterMode = "all",
+                               showStack = true, stackSize = 10,
+                               stackAnchor = "TOP", stackX = 0, stackY = 4,
+                               durationText = true, durationThreshold = 60 },
                     mpbar = { enabled = true, x = 36, y = -13, w = 184, h = 10, level = 4,
                               texts = {   -- 座標相對能量條 TOPLEFT（能量條在 36,-13）
                                   textDef{ pattern = "[percmp]%", x = 0, y = -1, w = 184, h = 10, size = 10,
@@ -1066,7 +1337,7 @@ function DB.BuildDefaults()
                     -- 施法條與圖示的上邊線那一列，唱法時看起來是白框劃過施法條（v21 遷移）。
                     castbar = {
                         enabled = true, x = 36, y = -24, w = 184, h = 14, level = 12,
-                        timeFormat = "elapsedTotal", showInterruptState = true,
+                        timeFormat = "remainTotal", showInterruptState = true,
                         showCompleteFlash = true, fadeTime = 0.5, interruptHold = 0.4,
                         showSpark = false, barAlpha = 1, showInterruptReady = true, showImportantCast = true,
                         -- 首領對誰施法：條只有 14 高，字放在條**下方**才不會跟時間撞
@@ -1184,7 +1455,9 @@ function DB.BuildDefaults()
                 -- 座標語意與資源條同一組：TOPLEFT 對玩家框 BOTTOMLEFT（往下是負的），
                 -- 玩家框搬家就自己跟著走。
                 -- 版面：框底 →6→ 魔力條(y=-6, 6 高) →2→ 資源條(y=-14, 6 高) →5→ 召喚物(y=-25)
-                frame = { x = 8, y = -25, iconSize = 28, spacing = 4, growth = "RIGHT", scale = 100 },
+                -- follow：左緣與 Y 的起算點跟著哪條走（同資源條；圖示大小不跟），資源條不在就往上遞補。
+                -- y = -17 從能量條底邊起算（v26），＝以前的框底 -25
+                frame = { follow = "mpbar", x = 8, y = -17, iconSize = 28, spacing = 4, growth = "RIGHT", scale = 100 },
                 colors = "accent",       -- "accent" | "element"
                 swapEarthFire = true,
                 showTimeText = true,     -- 圖示上的剩餘秒數
@@ -1203,6 +1476,21 @@ function DB.BuildDefaults()
                     e.fillDirection = "ltr"
                 end
             end
+        end
+    end
+    -- 「某某的目標」不提供驅散類型邊框（理由見 Elements/DispelHighlight.lua 的 IsOn）：預設值統一寫成關，
+    -- 不靠每個單位的 frameDef 各自記得寫
+    for key in pairs(ns.INDIRECT_UNIT_KEYS or {}) do
+        local u = defaults.units[key]
+        if u and u.frame then u.frame.dispelHighlight = false end
+    end
+    -- 「某某的目標」預設貼在主框上：貼法從上面寫的預設位置換算（見 ANCHOR_PAIRS 上面的說明）。
+    -- 預設版面五組都在 ANCHOR_MAX_GAP 之內、首領兩排的排法相同 ⇒ 全部 on
+    for _, pair in ipairs(ANCHOR_PAIRS) do
+        local me, host = defaults.units[pair[1]], defaults.units[pair[2]]
+        if me and host then
+            me.frame.anchor = DB.ComputeAnchor(me.frame, host.frame, pair[2], defaults.global.scale,
+                ns.MULTI_UNIT_KEYS and ns.MULTI_UNIT_KEYS[pair[1]] and ns.MULTI_UNIT_KEYS[pair[2]])
         end
     end
     return defaults
@@ -1767,6 +2055,171 @@ local PROFILE_MIGRATIONS = {
                 -- 原地改寫（不換表）：保持相對順序，也不留洞
                 wipe(texts)
                 for i, t in ipairs(keep) do texts[i] = t end
+            end
+        end
+    end,
+
+    -- v23（2026-11-28）：「某某的目標」五個框預設貼在主框上（frame.anchor）。
+    -- 預設值多了 anchor 這張表，光靠 MergeDefaults 補的話，搬過框的玩家會被補上「預設位移」，
+    -- 小框當場跳到主框旁邊的預設位置 ⇒ 這裡先照他**現在**兩個框的位置換算出等價的貼法寫進去
+    -- （DB.ComputeAnchor，跟預設值同一支），畫面上的位置不變，只是之後會跟著主框走。
+    -- 離得很遠、或首領兩排排法不同的，換算結果是 on = false（維持各走各的）。
+    -- 這是結構轉換、而且換算本身保位置，不套值閘；已經有 anchor 表的不動。
+    -- 舊設定檔可能缺整個單位或缺欄位（那個單位／欄位是後來才加的）：缺的拿預設值補進來算，
+    -- 因為 MergeDefaults 接著補上的就是那些值。frame.x/y 不動（關掉錨定時的退路）。
+    [23] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        local d = DB.BuildDefaults()
+        local function View(key)
+            local f = type(units[key]) == "table" and units[key].frame
+            local df = d.units[key] and d.units[key].frame
+            if type(df) ~= "table" then return nil end
+            if type(f) ~= "table" then return df end
+            local v = {}
+            for _, k in ipairs({ "x", "y", "w", "h", "scale", "growth", "spacing", "hSpacing" }) do
+                if f[k] ~= nil then v[k] = f[k] else v[k] = df[k] end
+            end
+            return v
+        end
+        local gscale = type(profile.global) == "table" and profile.global.scale or d.global.scale
+        for _, pair in ipairs(ANCHOR_PAIRS) do
+            local udb = units[pair[1]]
+            local f = type(udb) == "table" and udb.frame
+            if type(f) == "table" and f.anchor == nil then
+                f.anchor = DB.ComputeAnchor(View(pair[1]), View(pair[2]), pair[2], gscale,
+                    ns.MULTI_UNIT_KEYS and ns.MULTI_UNIT_KEYS[pair[1]] and ns.MULTI_UNIT_KEYS[pair[2]])
+            end
+        end
+    end,
+
+    -- v24（2026-11-28）：「某某的目標」六個框的驅散類型邊框整個拿掉（使用者定案）。
+    -- 功能本身在戰鬥中不可靠（換目標之後光環容器重掃不了，邊框停在上一個目標，見
+    -- Elements/DispelHighlight.lua 的 IsOn），選項也從設定頁移除了 ⇒ 存檔一律寫成關。
+    -- 不套值閘：不是「改預設值」，是功能下架；留著 true 的話匯出／之後若再開放都會帶著錯的狀態。
+    [24] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        for key in pairs(ns.INDIRECT_UNIT_KEYS or {}) do
+            local f = type(units[key]) == "table" and units[key].frame
+            if type(f) == "table" then f.dispelHighlight = false end
+        end
+    end,
+
+    -- v25（2026-11-29）：玩家框底下那一疊（魔力小條、資源條、召喚物）的左緣與寬度改成跟著目標走
+    -- （各自的 follow，見 Core/UnitFrame.lua 的 ns.FollowSpan）。預設值多了 follow = "mpbar"，
+    -- 光靠 MergeDefaults 補的話，自己調過位置或寬度的玩家會被改成跟隨、他的數字失效 ⇒ 這裡先寫明：
+    --   位置與寬度還等於舊預設（x = 8、寬 200；召喚物只看 x = 8）→ "mpbar"
+    --     能量條也還在預設位置的話算出來一模一樣；能量條被搬過／改過寬度的話會跟著對齊（這是要的）
+    --   改過的 → "none"，維持他自己的數字
+    -- 已經有 follow 的不動。x／寬度的數字一律不改（切到「不對齊」時用得到）。
+    [25] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        local els = type(units.player) == "table" and units.player.elements
+        if type(els) == "table" then
+            local m = els.manabar
+            if type(m) == "table" and m.follow == nil then
+                m.follow = ((m.x == nil or m.x == 8) and (m.w == nil or m.w == 200)) and "mpbar" or "none"
+            end
+            local c = els.classpower
+            if type(c) == "table" and c.follow == nil then
+                c.follow = ((c.x == nil or c.x == 8) and (c.totalw == nil or c.totalw == 200)) and "mpbar" or "none"
+            end
+        end
+        local tf = type(units.totem) == "table" and units.totem.frame
+        if type(tf) == "table" and tf.follow == nil then
+            tf.follow = (tf.x == nil or tf.x == 8) and "mpbar" or "none"
+        end
+
+        -- 同一版順便改的預設值（使用者實地調定，2026-11-29）：玩家／目標能量條上的「目前／最大」數字
+        -- y -6 → -3、字級 12 → 10。值閘：只動還等於舊預設的那一格，兩個欄位各自判斷
+        -- （只改過字級的人，y 照樣跟新預設走）。認文字靠 pattern——改過 pattern 的就是自訂的，不動。
+        for _, key in ipairs({ "player", "target" }) do
+            local mp = type(units[key]) == "table" and type(units[key].elements) == "table"
+                and units[key].elements.mpbar
+            local texts = type(mp) == "table" and mp.texts
+            if type(texts) == "table" then
+                for _, t in ipairs(texts) do
+                    if type(t) == "table" and t.pattern == "[curmp]/[maxmp]" then
+                        if t.y == -6 then t.y = -3 end
+                        if t.size == 12 then t.size = 10 end
+                    end
+                end
+            end
+        end
+    end,
+
+    -- v26（2026-11-30）：玩家框底下那一疊的 Y 改成從「對齊的那條的底邊」起算（以前一律從框底）。
+    -- 原因：經典樣式的能量條凸出框底 8，精簡條／頭像卡的能量條就在框底 ⇒ 同一個 y 在後兩款
+    -- 離能量條多出 8，資源條看起來飄在半空（實際回報）。見 Core/UnitFrame.lua 的 ns.FollowSpan。
+    --
+    -- 轉換只做在對齊中（follow 不是 "none"）的元件，不對齊的照舊從框底算、數字不動：
+    --   * y 還等於舊預設（魔力小條 -6、資源條 -14、召喚物 -25）→ 換成新預設（2／-6／-17）。
+    --     經典樣式看起來完全一樣（新值就是舊值扣掉那 8）；已經套了精簡條／頭像卡的會貼回該有的距離
+    --     ——那正是這次要修的。
+    --   * y 是玩家自己調的 → 扣掉他**現在**對齊的那條的底邊位移，畫面位置不變。
+    -- 換算用的框高與條的位置缺欄位時拿預設值補（同 v23）。
+    [26] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        local d = DB.BuildDefaults()
+        local pdb = type(units.player) == "table" and units.player or d.units.player
+        -- 目標底邊相對框底的位移（同 ns.FollowSpan 的第三個回傳值；這裡不能叫它：Core/UnitFrame.lua 比 DB 晚載入）
+        local function Bottom(follow)
+            if not follow or follow == "none" then return nil end
+            local els = type(pdb.elements) == "table" and pdb.elements or {}
+            local dels = d.units.player.elements
+            local fh = tonumber(type(pdb.frame) == "table" and pdb.frame.h) or d.units.player.frame.h
+            local function Bar(name)
+                local e, de = els[name], dels[name]
+                if type(e) ~= "table" or e.enabled == false then return nil end
+                local w = tonumber(e.w) or (de and de.w) or 0
+                if w <= 0 then return nil end
+                return (tonumber(e.y) or (de and de.y) or 0) - (tonumber(e.h) or (de and de.h) or 0) + fh
+            end
+            if follow == "mpbar" then
+                local b = Bar("mpbar")
+                if b then return b end
+                follow = "hpbar"
+            end
+            if follow == "hpbar" then
+                local b = Bar("hpbar")
+                if b then return b end
+            end
+            return 0
+        end
+        local function Convert(t, oldDefault, newDefault)
+            if type(t) ~= "table" then return end
+            local b = Bottom(t.follow)
+            if not b then return end
+            local y = tonumber(t.y)
+            if y == nil or y == oldDefault then
+                t.y = newDefault
+            else
+                t.y = y - b
+            end
+        end
+        local els = type(units.player) == "table" and units.player.elements
+        if type(els) == "table" then
+            Convert(els.manabar, -6, 2)
+            Convert(els.classpower, -14, -6)
+        end
+        Convert(type(units.totem) == "table" and units.totem.frame, -25, -17)
+    end,
+
+    -- v27（2026-11-30）：**所有**有施法條的單位（玩家／目標／專注目標／寵物／首領／隊伍），時間格式預設
+    -- 「已過 / 總長」→「剩餘 / 總長」（使用者定案：唱法時要看的是還剩多久）。值閘：只動還等於舊預設的。
+    -- ⚠ 這條發佈過兩版：第一版（364e4d032）只有前三個單位，同一天使用者要求把後三個也併進 v27。
+    --   在那幾分鐘內更新並登入過的存檔，後三個單位不會被補到（版本閘已經過了）——使用者知情。
+    [27] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        for _, key in ipairs({ "player", "target", "focus", "pet", "boss", "party" }) do
+            local els = type(units[key]) == "table" and units[key].elements
+            local cb = type(els) == "table" and els.castbar
+            if type(cb) == "table" and cb.timeFormat == "elapsedTotal" then
+                cb.timeFormat = "remainTotal"
             end
         end
     end,

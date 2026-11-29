@@ -12,13 +12,59 @@ local IsSecret = ns.IsSecret
 ns.Preview = {}
 local Preview = ns.Preview
 
-local twins = {}         -- [unitKey] = { uf, ... }（boss 有 3 個）
+local twins = {}         -- [unitKey] = { uf, ... }（boss 有 3 個、party 有 4 個）
+local OpenTwinsFor       -- 前置宣告：Rebuild 要用，實體在下面「開關」那一節
 local ticker
 local isOpen = false
 local suppressedReal = false
 -- 設定面板開著＝孿生可以點（切選單）也可以拖（改位置）。編輯模式開的預覽不算：
 -- 那邊自己蓋 EditModeSystemSelectionTemplate，藍色選取框會吃掉滑鼠。
 local interactive = false
+
+------------------------------------------------------------
+-- 試穿（樣式快速選擇，見 Core/Styles.lua）
+--
+-- overrides[unitKey] ＝ 一張臨時的單位設定表（樣式 ＋ 玩家的保留欄位），**不是**存檔那張。
+-- 有 override 的單位，孿生的 uf.db 指到它；真實框與存檔在試穿期間完全不動。
+-- 所有「重指 uf.db」的地方一律走 TwinDB，不要直接寫 ns.GetUnitDB。
+--
+-- 拖曳：試穿中的孿生照樣能拖，而且**寫回存檔**的 frame.x/y（SavedFrameDB）。
+--   位置在保留清單裡（樣式不改位置），寫進臨時表的話放開就丟了；寫存檔、再由 Rebuild
+--   把保留欄位從存檔重抄一次進臨時表，孿生就停在放開的地方，套用之後也還在那裡。
+--   （另一個選項「試穿中不能拖」要在三個掛勾點各加一道閘，而且玩家試穿時想挪一下看位置
+--   是很自然的動作，擋掉反而像壞了。）
+------------------------------------------------------------
+local overrides = {}       -- [unitKey] = 臨時設定表
+local overrideTags = {}    -- [unitKey] = 樣式 id（設定頁拿來標「試穿中」那張卡）
+local staleTwins = {}      -- [unitKey] = true：脫下試穿時沒能重建（戰鬥中／預覽沒開），下次開窗補
+
+local function TwinDB(unitKey)
+    return overrides[unitKey] or ns.GetUnitDB(unitKey)
+end
+
+-- 拖曳寫回的永遠是存檔（理由見上）
+-- 錨定在別的單位框上的（隊伍的目標）回的是 frame.anchor：拖的是貼上去之後的位移（ns.DragDB）
+local function SavedFrameDB(uf)
+    local udb = ns.GetUnitDB(uf.unitKey)
+    return udb and ns.DragDB(uf, udb.frame)
+end
+
+-- 錨定找宿主用：這個 unitKey 的第 index 顆孿生（ns.AnchorHost）
+function Preview.TwinOf(unitKey, index)
+    local list = twins[unitKey]
+    return list and list[index or 1] or nil
+end
+
+-- 貼在別的孿生上的孿生重新定位一次。孿生是照 ns.db.units 的 pairs 順序建的，
+-- 貼人的那一排可能比宿主早建（當下找不到宿主、退回畫面座標）；宿主補建之後也要重貼
+local function ReanchorTwins()
+    for _, list in pairs(twins) do
+        for _, uf in ipairs(list) do
+            local a = uf.db and uf.db.frame and uf.db.frame.anchor
+            if type(a) == "table" and a.on then ns.ApplyFramePosition(uf) end
+        end
+    end
+end
 
 ------------------------------------------------------------
 -- 假資料
@@ -46,7 +92,33 @@ local FAKE_BASE = {
                      classificationKey = "worldboss" },
     -- 首領的目標：實戰上幾乎都是坦，所以套玩家那組假資料
     bosstarget   = { name = L["Mili"],     pc = true,  reaction = 5, level = 80 },
+    -- 隊伍的目標：隊友打的多半是敵人（示範用敵對色，跟旁邊隊伍框的職業色分得開）
+    partytarget  = { name = L["Target"],   pc = false, reaction = 2, level = 80 },
+    -- 隊伍：四格各不相同，真正的內容在下面的 PARTY_SLOTS
+    party        = { name = L["Mili"],     pc = true,  reaction = 5, level = 80 },
 }
+
+------------------------------------------------------------
+-- 依格數覆寫（目前只有隊伍框）
+--
+-- 一份設定多個框的單位，假資料預設是同一份（首領三格長一樣沒關係，看的是排列）。
+-- 隊伍框不行：使用者要在預覽裡同時看到「職責圖示、職業色、半血、死亡」各長什麼樣，
+-- 四格一樣就等於只看到一種狀態。所以每格一組：坦（滿血）／補（82%）／輸出（45%）／
+-- 輸出（死亡）。名字直接用暴雪的職業名（十二個語系都是官方譯名，不必進語系表）。
+--
+-- 這幾格的血量**固定不動**（previewFixed）：Tick 的掉血補血循環會讓「死亡」那格復活、
+-- 「滿血」那格掉血，四種狀態就對不上了。
+------------------------------------------------------------
+local PARTY_SLOTS = {
+    { classFile = "WARRIOR", role = "TANK",    hp = 100, powertype = 1, maxmp = 100 },   -- 怒氣
+    { classFile = "PRIEST",  role = "HEALER",  hp = 82 },
+    { classFile = "MAGE",    role = "DAMAGER", hp = 45 },
+    { classFile = "DRUID",   role = "DAMAGER", hp = 0 },
+}
+local SLOT_OVERRIDES = { party = PARTY_SLOTS }
+
+-- 每個 unitKey 預覽幾格（沒列的多格單位是 3 格）
+local TWIN_COUNT = { party = 4, partytarget = 4 }
 
 -- 玩家框的範例資源要跟本人一致：以前所有單位一律「魔力 15萬/25萬」，暗牧（瘋狂 0～100）
 -- 看到的範例就跟實際框對不上，顏色也是法力藍。玩家本人的資源型態與上限脫戰是明文
@@ -72,7 +144,37 @@ local function ApplyPowerFields(cache, unitKey)
     return ptype
 end
 
-local function BuildFakeCache(unitKey)
+-- 套用依格數覆寫（見 PARTY_SLOTS）。血量四個欄位要一起改：條吃 previewHP、
+-- 文字吃 previewValues、上色吃 frachp、狀態文字吃 dead
+local FAKE_MAX_HP = 1650000
+local function ApplySlot(cache, slot)
+    local file = slot.classFile
+    local name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[file]) or file
+    cache.name, cache.firstname, cache.fullname = name, name, name
+    cache.classFile = file
+    cache.class = name
+    cache.race = ""
+    cache.previewRole = slot.role
+    cache.previewFixed = true
+    local hp = slot.hp
+    cache.previewHP = hp
+    cache.frachp = hp / 100
+    cache.perchp = hp
+    cache.previewValues.curhp = math.floor(FAKE_MAX_HP * hp / 100)
+    cache.previewValues.perchp = hp
+    cache.dead = (hp == 0)
+    if slot.powertype then
+        cache.powertype = slot.powertype
+        cache.previewValues.maxmp = slot.maxmp
+        cache.previewValues.curmp = math.floor(slot.maxmp * cache.previewMP / 100)
+    end
+    if cache.dead then
+        cache.previewMP, cache.fracmp, cache.percmp = 0, 0, 0
+        cache.previewValues.curmp, cache.previewValues.percmp = 0, 0
+    end
+end
+
+local function BuildFakeCache(unitKey, stackIndex)
     local base = FAKE_BASE[unitKey] or FAKE_BASE.player
     local cls = ns.db.global.classification
     -- isPlayer 預設跟 pc 一樣，但可以個別覆寫（寵物就是 pc=true / isPlayer=false）
@@ -114,6 +216,9 @@ local function BuildFakeCache(unitKey)
         },
     }
     ApplyPowerFields(cache, unitKey)
+    local slots = SLOT_OVERRIDES[unitKey]
+    local slot = slots and slots[stackIndex or 1]
+    if slot then ApplySlot(cache, slot) end
     return cache
 end
 
@@ -201,8 +306,8 @@ local function BuildFakeAuras(uf, elementName, edb, countOverride)
                 end
             end)
             -- 從圖示上拖曳＝搬整個框（不然框底下那排光環會變成拖不動的死角）
-            if not (uf.bossIndex and uf.bossIndex > 1) then
-                ns.AttachDrag(b, uf, function() return uf.db.frame end, function()
+            if not (uf.stackIndex and uf.stackIndex > 1) then
+                ns.AttachDrag(b, uf, function() return SavedFrameDB(uf) end, function()
                     ns.ApplySettings(uf.unitKey)
                 end)
             end
@@ -275,14 +380,17 @@ end
 ------------------------------------------------------------
 -- 孿生生命週期
 ------------------------------------------------------------
-local function SpawnTwin(unitKey, bossIndex)
+local function SpawnTwin(unitKey, stackIndex)
     local uf = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
     uf.isPreview = true
     uf.unit = "player"           -- 安全 token；元件的預覽分支不會真的拿去查
     uf.unitKey = unitKey
-    uf.bossIndex = bossIndex
-    uf.db = ns.GetUnitDB(unitKey)
-    uf.cache = BuildFakeCache(unitKey)
+    -- 同真實框（Core/UnitFrame.lua 的 SpawnUnitFrame）：排位看 stackIndex，
+    -- bossIndex 只有首領本身才有
+    uf.stackIndex = stackIndex
+    if unitKey == "boss" then uf.bossIndex = stackIndex end
+    uf.db = TwinDB(unitKey)
+    uf.cache = BuildFakeCache(unitKey, stackIndex)
     uf.elements = {}
     ns.ApplyFramePosition(uf)
     ns.BuildElements(uf)
@@ -327,8 +435,8 @@ local function HookOutsideElement(uf, unitKey, region, target)
             ns.Options.FocusUnitElement(unitKey, target.element)
         end
     end)
-    if not (uf.bossIndex and uf.bossIndex > 1) then
-        ns.AttachDrag(region, uf, function() return uf.db.frame end, function()
+    if not (uf.stackIndex and uf.stackIndex > 1) then
+        ns.AttachDrag(region, uf, function() return SavedFrameDB(uf) end, function()
             ns.ApplySettings(unitKey)
         end)
     end
@@ -344,9 +452,9 @@ local function HookTwinMouse(uf, unitKey)
             ns.Options.FocusUnitElement(unitKey)
         end
     end)
-    -- boss 只有第一格可拖，跟編輯模式同一個規則（拖了整組跟著走）
-    if not (uf.bossIndex and uf.bossIndex > 1) then
-        ns.AttachDrag(uf, uf, function() return uf.db.frame end, function()
+    -- 多格的單位（首領、隊伍）只有第一格可拖，跟編輯模式同一個規則（拖了整組跟著走）
+    if not (uf.stackIndex and uf.stackIndex > 1) then
+        ns.AttachDrag(uf, uf, function() return SavedFrameDB(uf) end, function()
             ns.ApplySettings(unitKey)
         end)
     end
@@ -375,9 +483,21 @@ end
 function Preview.Rebuild(unitKey)
     if not isOpen then return end
     local list = twins[unitKey]
-    if not list then return end
+    if not list then
+        -- 停用的單位開窗時不建孿生（見 OpenTwinsFor）；面板開著時才勾起來的，在這裡補建
+        local udb = ns.GetUnitDB(unitKey)
+        if not (udb and udb.enabled) then return end
+        OpenTwinsFor(unitKey)
+        list = twins[unitKey]
+        if not list then return end
+    end
+    -- 試穿中：保留欄位（位置、縮放、顯示條件、顏色…）每次重建前從存檔重抄一次，
+    -- 試穿期間拖曳孿生或改顏色寫的是存檔，孿生要跟著反映（見檔頭「試穿」那節）
+    if overrides[unitKey] and ns.Styles then
+        ns.Styles.CopyPreserved(overrides[unitKey], ns.GetUnitDB(unitKey))
+    end
     for _, uf in ipairs(list) do
-        uf.db = ns.GetUnitDB(unitKey)
+        uf.db = TwinDB(unitKey)
         ns.ApplyFramePosition(uf)
         ns.BuildElements(uf)
         ns.ApplyTargetHighlight(uf)   -- 第一格示意「選中目標」的邊框
@@ -386,6 +506,7 @@ function Preview.Rebuild(unitKey)
         ns.Refresh(uf, "unitchanged", true)   -- force：設定重建不能被同幀去重吃掉
         if uf.db.enabled then uf:Show() else uf:Hide() end
     end
+    ReanchorTwins()     -- 這個單位的孿生可能剛補建：貼著它的那一排重貼
     -- 重建會沿用舊 alpha，重新套一次高亮才不會全部變回不透明
     if Preview.selectedKey then Preview.Highlight(Preview.selectedKey) end
     Preview.ApplyInteractive()   -- 這次重建可能長出新的光環圖示，補開滑鼠
@@ -401,6 +522,60 @@ function Preview.Highlight(unitKey)
         uf:SetAlpha(key == unitKey and 1 or 0.35)
     end)
 end
+
+------------------------------------------------------------
+-- 試穿的進出口（資料與理由見檔頭「試穿」那節）
+--
+-- 停用中的單位沒有孿生（見 OpenTwinsFor）：override 照樣記著、設定頁照樣標「試穿中」，
+-- 只是畫面上沒有東西可換；面板開著時把它啟用的話，Rebuild 補建孿生時就會穿上。
+-- 每次變動都 Fire("PreviewOverrideChanged", unitKey)：設定頁的樣式卡靠它更新「試穿中」，
+-- 包括不是設定頁自己清掉的那幾種（進編輯模式、換設定檔、關面板）。
+------------------------------------------------------------
+function Preview.SetOverride(unitKey, tbl, tag)
+    if type(tbl) ~= "table" then return end
+    overrides[unitKey] = tbl
+    overrideTags[unitKey] = tag
+    -- 面板沒開（戰鬥中開窗）時 Rebuild 是空轉：先把現有孿生指過去，下次開窗 OpenTwinsFor 也會照指
+    for _, uf in ipairs(twins[unitKey] or {}) do uf.db = tbl end
+    Preview.Rebuild(unitKey)
+    ns.Fire("PreviewOverrideChanged", unitKey)
+end
+
+-- skipRebuild：呼叫端接著就會 ApplySettings（Fire SettingsApplied → Rebuild），不必先重建一次
+function Preview.ClearOverride(unitKey, skipRebuild)
+    if not overrides[unitKey] then return end
+    overrides[unitKey] = nil
+    overrideTags[unitKey] = nil
+    for _, uf in ipairs(twins[unitKey] or {}) do uf.db = ns.GetUnitDB(unitKey) end
+    if not skipRebuild then
+        -- 戰鬥中（ESC 關面板）不能動孿生：底下帶著保護子物件，Show／Hide 會被封鎖（見 EditMode.lua）。
+        -- 預覽沒開時 Rebuild 本來就空轉。兩種都記著，下次開窗 OpenTwinsFor 補重建，
+        -- 不然孿生會穿著試穿的樣子出現
+        if InCombatLockdown() or not isOpen then
+            staleTwins[unitKey] = true
+        else
+            Preview.Rebuild(unitKey)
+        end
+    end
+    ns.Fire("PreviewOverrideChanged", unitKey)
+end
+
+function Preview.ClearOverrides()
+    local keys = {}
+    for key in pairs(overrides) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do Preview.ClearOverride(key) end
+end
+
+-- 這個單位正在試穿哪個樣式（沒有＝nil）
+function Preview.OverrideTag(unitKey)
+    return overrides[unitKey] and overrideTags[unitKey] or nil
+end
+
+-- 換設定檔：臨時表是照舊那份的保留欄位組出來的。ProfileChanged 在 RebindProfile 逐單位
+-- ApplySettings **之前**派送，清掉之後那一輪重建就直接讀新的設定檔
+ns.RegisterCallback("ProfileChanged", "previewOverrides", function()
+    Preview.ClearOverrides()
+end)
 
 ------------------------------------------------------------
 -- 假動畫（明文數字循環：掉血→補血→死亡→復活）
@@ -466,17 +641,20 @@ local function Tick()
                 ns.Refresh(uf, "power")
             end
         end
-        local hp = uf.cache.previewHP + STATES[stateIndex]
-        if hp > 100 then hp = 100 elseif hp < 0 then hp = 0 end
-        uf.cache.previewHP = hp
-        uf.cache.frachp = hp / 100
-        uf.cache.perchp = hp
-        uf.cache.previewValues.curhp = math.floor(1650000 * hp / 100)
-        uf.cache.previewValues.perchp = hp
-        uf.cache.dead = (hp == 0)
+        -- 固定狀態的格子（隊伍框的四格，見 PARTY_SLOTS）不跑掉血補血循環
+        if not uf.cache.previewFixed then
+            local hp = uf.cache.previewHP + STATES[stateIndex]
+            if hp > 100 then hp = 100 elseif hp < 0 then hp = 0 end
+            uf.cache.previewHP = hp
+            uf.cache.frachp = hp / 100
+            uf.cache.perchp = hp
+            uf.cache.previewValues.curhp = math.floor(FAKE_MAX_HP * hp / 100)
+            uf.cache.previewValues.perchp = hp
+            uf.cache.dead = (hp == 0)
 
-        ns.Refresh(uf, "health")
-        ns.Refresh(uf, "death")
+            ns.Refresh(uf, "health")
+            ns.Refresh(uf, "death")
+        end
 
         if auraSel then
             local aedb = uf.db.elements and uf.db.elements[auraSel]
@@ -562,24 +740,36 @@ local opener = CreateFrame("Frame")
 -- ⚠ 逐一隔離的對象就是它 —— Open 是面板 OnShow 呼叫的，任何一個 unitKey 拋錯
 -- （例如匯入字串帶進來的假單位）都會讓真實框已經藏起來、孿生只建到一半，
 -- 而且每次開面板重演一次。
-local function OpenTwinsFor(unitKey)
+-- ⚠ 停用的單位**不建**孿生：frame 刪不掉，建了就永久多幾顆藏著的框，Tick 還照樣每 0.8 秒
+--   重畫它們。隊伍框預設關、一建就是四格，最明顯。面板開著時才勾起來的由 Preview.Rebuild 補建
+--   （SettingsApplied 會帶它過去），看起來跟以前「建好藏著、勾了才顯示」一樣。
+function OpenTwinsFor(unitKey)
     -- 已經有孿生的話要重指 uf.db：換設定檔若在戰鬥中被排隊，脫戰時面板可能已經關了
     -- ⇒ RebindProfile 觸發的 SettingsApplied 被 Preview 的 `if not isOpen` 吃掉，
     -- 下次開窗孿生就還顯示上一份設定檔。
     if twins[unitKey] then
         for _, uf in ipairs(twins[unitKey]) do
-            uf.db = ns.GetUnitDB(unitKey)
+            uf.db = TwinDB(unitKey)
         end
     end
     if not twins[unitKey] then
+        local udb = ns.GetUnitDB(unitKey)
+        if not (udb and udb.enabled) then return end
         if ns.MULTI_UNIT_KEYS[unitKey] then
-            twins[unitKey] = { SpawnTwin(unitKey, 1), SpawnTwin(unitKey, 2), SpawnTwin(unitKey, 3) }
+            local list = {}
+            for i = 1, TWIN_COUNT[unitKey] or 3 do list[i] = SpawnTwin(unitKey, i) end
+            twins[unitKey] = list
         else
             twins[unitKey] = { SpawnTwin(unitKey) }
         end
     end
     for _, uf in ipairs(twins[unitKey]) do
         if uf.db.enabled then uf:Show() end
+    end
+    -- 上次脫下試穿時沒重建成（見 ClearOverride）：孿生的元件還是試穿的尺寸，照存檔重建一次
+    if staleTwins[unitKey] then
+        staleTwins[unitKey] = nil
+        Preview.Rebuild(unitKey)
     end
 end
 
@@ -593,12 +783,14 @@ local function DoOpen()
         uf:Hide()
     end
 
-    -- 孿生：每個 unitKey 一個；boss 顯示 3 個示意
+    -- 孿生：每個 unitKey 一個；首領顯示 3 個示意、隊伍 4 個（見 TWIN_COUNT）
     for unitKey in pairs(ns.db.units) do
         if unitKey ~= "totem" then
             xpcall(OpenTwinsFor, ns.ReportError, unitKey)
         end
     end
+
+    ReanchorTwins()     -- 全部建完才貼得到宿主（建的順序不保證）
 
     if not ticker then
         ticker = C_Timer.NewTicker(0.8, Tick)
@@ -617,6 +809,9 @@ opener:SetScript("OnEvent", function(self)
 end)
 
 function Preview.Open(user)
+    -- 進編輯模式：試穿是設定頁的事，編輯模式的拖曳 getter 讀的是 uf.db.frame（EditMode.lua），
+    -- 穿著臨時表進去的話拖完的位置寫進臨時表、放開就丟了 ⇒ 先脫掉
+    if user == "editmode" then Preview.ClearOverrides() end
     users[user or "options"] = true
     interactive = users.options and true or false
     if isOpen then
@@ -635,6 +830,8 @@ function Preview.Open(user)
 end
 
 function Preview.Close(user)
+    -- 關設定面板＝放掉試穿（編輯模式可能還開著，同一批孿生要回到存檔的樣子）
+    if (user or "options") == "options" then Preview.ClearOverrides() end
     users[user or "options"] = nil
     interactive = users.options and true or false
     if next(users) then

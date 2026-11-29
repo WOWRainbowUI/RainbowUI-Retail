@@ -95,6 +95,25 @@ local function RestoreCoveredTexts(f)
     end
 end
 
+-- 文字條目的字大約落在哪（上緣、下緣，條目自己的座標系）：照垂直對齊取一行字高。
+-- 「蓋到」看的是字實際落在哪，不是整個文字框：預設的文字框常常是 200×50 只為了對齊，
+-- 字只占其中一行，拿整個框去比會把施法條外面的字也藏掉（實際回報 2026-11-28：
+-- 能量條的「目前／最大」數字在施法條下緣外面，唱法時卻跟著消失）。
+-- 字高就抓字級（不加行距）：預設的能量數字貼著施法條下緣外側，多抓 2px 就會被算成蓋到。
+-- 會換行的長字串估不準，寧可少算不多算。
+local function TextRect(t)
+    local top = t.y or 0
+    local h = t.h or 12
+    local line = math.min(h, t.size or 12)
+    local jv = t.justifyV or "TOP"
+    if jv == "BOTTOM" then
+        top = top - (h - line)
+    elseif jv == "MIDDLE" then
+        top = top - (h - line) / 2
+    end
+    return top, top - line
+end
+
 local function ComputeCoveredTexts(f, uf, edb)
     local list
     local els = uf.db.elements
@@ -110,8 +129,9 @@ local function ComputeCoveredTexts(f, uf, edb)
             if bar then ox, oy = bar.x or 0, bar.y or 0 end
             for i, t in ipairs(texts) do
                 if type(t) == "table" and t.enabled ~= false then
-                    local bx1, by1 = ox + (t.x or 0), oy + (t.y or 0)
-                    local bx2, by2 = bx1 + (t.w or 100), by1 - (t.h or 12)
+                    local ty1, ty2 = TextRect(t)
+                    local bx1, by1 = ox + (t.x or 0), oy + ty1
+                    local bx2, by2 = bx1 + (t.w or 100), oy + ty2
                     if bx1 < ax2 and ax1 < bx2 and by2 < ay1 and ay2 < by1 then
                         list = list or {}
                         list[#list + 1] = { list = name, i = i }
@@ -409,7 +429,7 @@ end
 -- 施法目標：「這個單位正在對誰施法」
 --
 -- `UnitCastingInfo` 沒有目標欄位，只能問「這個施法者的目標是誰」——
--- 也就是 <unit>target token（targettarget / targettargettarget / focustarget / bossNtarget / pettarget）。
+-- 也就是 <unit>target token（targettarget / targettargettarget / focustarget / bossNtarget / pettarget / partyNtarget）。
 --
 -- ⚠ 受限身分的單位 `UnitName` 回**秘密字串**。照 Tags 的規則：秘密字串可以直接
 -- 餵 SetText，就是不能拿去比較。所以這裡對名字本身什麼都不判斷，拿到就設進去；
@@ -419,6 +439,8 @@ local TARGET_OF = {
     target = "targettarget", targettarget = "targettargettarget", focus = "focustarget",
     boss1 = "boss1target", boss2 = "boss2target", boss3 = "boss3target",
     boss4 = "boss4target", boss5 = "boss5target",
+    party1 = "party1target", party2 = "party2target",
+    party3 = "party3target", party4 = "party4target",
 }
 
 local function UpdateCastTarget(f)

@@ -364,7 +364,8 @@ local function QueueShowRefresh(uf)
 end
 
 ------------------------------------------------------------
--- 位置：CENTER 對 CENTER 偏移；boss1-5 依 growth/spacing（橫排是 hSpacing）疊排
+-- 位置：CENTER 對 CENTER 偏移；一份設定多個框（boss1-5、party1-4…）依 growth/spacing
+-- （橫排是 hSpacing）疊排，第幾格看 uf.stackIndex
 ------------------------------------------------------------
 -- 在指定的 effective scale 上對齊實體像素。
 -- ⚠ 不能用 ns.P.Scale：它一律拿 UIParent 的縮放去湊整數像素，框架自己 SetScale 之後
@@ -394,6 +395,234 @@ function ns.FrameScale(fdb)
     return s
 end
 
+------------------------------------------------------------
+-- 錨定在別的單位框上（frame.anchor）
+--
+-- frame.anchor = { on, to = 另一個單位的 DB key, side = "RIGHT"｜"LEFT"｜"TOP"｜"BOTTOM", x, y }
+--   * 只有預設值帶這張表的單位才有這個功能（目前：隊伍的目標 → 隊伍）。**永遠是表**，
+--     「不錨定」是 on = false —— 寫成 anchor = false 的話下次登入 MergeDefaults 會把整張表補回來。
+--   * 多格對多格是「第 n 格貼第 n 格」（stackIndex 對 ns.KEY_TOKENS 的第 n 個），所以宿主的
+--     格距、方向、樣式怎麼改，這一排都自己跟著走，不必再算一次 growth／spacing。
+--   * x／y 是貼上去之後的位移，單位跟 frame.x/y 一樣是畫面（UIParent）單位。
+--   * 宿主找不到（那個單位沒啟用、沒生出來）就退回 frame.x/y 的畫面座標 —— 不會消失。
+--   * 宿主藏著（沒有那個隊友）照樣錨得上去：藏著的框有矩形。
+-- 兩邊都是 protected 單位按鈕、錨定只在脫戰時做（ApplyFramePosition 的戰鬥閘），不會多出保護問題。
+------------------------------------------------------------
+-- side → 自己的點, 宿主的點。左右兩側頂緣對齊、上下兩側左緣對齊
+ns.ANCHOR_SIDES = {
+    RIGHT  = { "TOPLEFT",    "TOPRIGHT" },
+    LEFT   = { "TOPRIGHT",   "TOPLEFT" },
+    TOP    = { "BOTTOMLEFT", "TOPLEFT" },
+    BOTTOM = { "TOPLEFT",    "BOTTOMLEFT" },
+}
+
+-- 這個框現在要貼的宿主框（真實框找真實框、預覽孿生找孿生）；不錨定或找不到回 nil
+function ns.AnchorHost(uf, a)
+    if type(a) ~= "table" or not a.on or type(a.to) ~= "string" then return nil end
+    if not uf or a.to == uf.unitKey then return nil end
+    local idx = uf.stackIndex or 1
+    local host
+    if uf.isPreview then
+        host = ns.Preview and ns.Preview.TwinOf and ns.Preview.TwinOf(a.to, idx)
+    else
+        local tokens = ns.KEY_TOKENS[a.to]
+        host = tokens and ns.frames[tokens[idx]]
+    end
+    if host and host ~= uf then return host end
+    return nil
+end
+
+-- 拖曳要寫回哪張表：錨定中（而且宿主找得到）寫 anchor 的 x/y，不然寫 frame 的 x/y。
+-- 兩張表都有 x／y 欄位，拖曳那套游標差值的算法不必分兩份（見 EditMode.lua 的 ns.AttachDrag）
+function ns.DragDB(uf, fdb)
+    local a = fdb and fdb.anchor
+    if ns.AnchorHost(uf, a) then return a end
+    return fdb
+end
+
+-- 貼到宿主上；成功回 true。nx／ny 是畫面單位，SetPoint 的位移是框自己的單位 ⇒ 除回 scale
+function ns.SetAnchoredPoint(uf, a, host, nx, ny)
+    local pts = ns.ANCHOR_SIDES[a.side] or ns.ANCHOR_SIDES.RIGHT
+    local s = uf:GetScale()
+    if not s or s <= 0 then s = 1 end
+    uf:ClearAllPoints()
+    -- pcall：錨成一圈（宿主反過來依賴這個框）時 SetPoint 會拋錯，退回畫面座標
+    local ok = pcall(uf.SetPoint, uf, pts[1], host, pts[2], ns.P.Scale(nx or 0) / s, ns.P.Scale(ny or 0) / s)
+    if not ok then uf:ClearAllPoints() end
+    return ok
+end
+
+-- 宿主那個單位的框剛生出來／剛重建：貼著它的框重新定位一次（原本可能退回畫面座標了）
+function ns.ReanchorDependents(hostKey)
+    if InCombatLockdown() then return end
+    for _, other in pairs(ns.frames) do
+        local a = other.db and other.db.frame and other.db.frame.anchor
+        if type(a) == "table" and a.on and a.to == hostKey and other.unitKey ~= hostKey then
+            ns.ApplyFramePosition(other)
+        end
+    end
+end
+
+------------------------------------------------------------
+-- 玩家框底下那一疊（魔力小條 → 資源條 → 召喚物）：左緣與寬度跟著誰、沒顯示的往上遞補
+--
+-- 這三樣本來就錨在玩家框左下角（框搬家會跟著走），寫死的是「左緣 x = 8、寬 200」——
+-- 那兩個數字只在經典樣式對得上（剛好是往右下錯位的能量條）。換樣式、改條寬就對不齊了。
+-- 所以改成從目標算（各元件的 follow 欄位，使用者定案 2026-11-29）：
+--   "mpbar"  跟能量條（預設：經典樣式算出來就是 x = 8、寬 200，跟以前一模一樣）
+--   "hpbar"  跟血條
+--   "frame"  跟整個框
+--   "none"   不跟，用元件自己的 x／寬度（那兩個數字一直留著，切回來不會不見）
+-- 目標那條停用時依序退回：能量條 → 血條 → 整個框。
+-- 召喚物是四顆圖示不是一條條：只對齊左緣，圖示大小照自己的設定。
+--
+-- Y 也從目標起算：元件的 y 是「對齊的那條的底邊」往下的距離（不對齊時才是框底往下）。
+--
+-- 遞補：三樣各有自己的 y（對齊的那條底邊往下：魔力小條 +2、資源條 -6、召喚物 -17）。資源條不在時
+-- 召喚物往上補它的位置；魔力小條不在則**都不動**（見 ns.StackShift）。
+-- 只有 follow 不是 "none" 的召喚物才補，而且只往上補（資源條的位置要在它上面）——
+-- 玩家把它搬去別處（例如框的上方）的話，位置關係不是「一疊」，不該被拉走。
+------------------------------------------------------------
+-- 回傳：左緣 x、寬度、目標底邊相對「框底」的位移（框內單位，往下為負）。不跟隨回 nil。
+-- 第三個值是 Y 的起算點：經典樣式的能量條凸出框底 8（回 -8），精簡條／頭像卡的能量條就在
+-- 框底（回 0）。元件的 y 從這裡起算，所以「離對齊的那條多遠」在每個樣式都一樣
+-- （以前一律從框底起算 ⇒ 同一個 y 在精簡條／頭像卡離能量條多出 8，實際回報）。
+function ns.FollowSpan(udb, follow)
+    if not follow or follow == "none" or type(udb) ~= "table" then return nil end
+    local els, fdb = udb.elements or {}, udb.frame or {}
+    local fh = tonumber(fdb.h) or 0
+    local function Bar(name)
+        local e = els[name]
+        if type(e) == "table" and e.enabled ~= false and (tonumber(e.w) or 0) > 0 then
+            -- 條底在框內座標是 y − h（框頂為 0、往下為負），框底是 −fh ⇒ 相對框底 = y − h + fh
+            return tonumber(e.x) or 0, tonumber(e.w), (tonumber(e.y) or 0) - (tonumber(e.h) or 0) + fh
+        end
+    end
+    if follow == "mpbar" then
+        local x, w, b = Bar("mpbar")
+        if x then return x, w, b end
+        follow = "hpbar"
+    end
+    if follow == "hpbar" then
+        local x, w, b = Bar("hpbar")
+        if x then return x, w, b end
+    end
+    return 0, tonumber(fdb.w) or 200, 0
+end
+
+local function Following(edb)
+    return type(edb) == "table" and edb.follow ~= nil and edb.follow ~= "none"
+end
+
+-- which = "classpower"｜"totem"：這個元件要往上補多少（框內單位，≥ 0）
+--
+-- 使用者定案（2026-11-29）：**沒有魔力小條時什麼都不動** —— 多數職業平常就沒有魔力小條，
+-- 補位等於把資源條整個往上搬 8，那不是「補空格」而是改了大家看慣的位置。
+-- 所以只剩一種遞補：資源條不在（這個專精沒有、或被關掉）時，召喚物補到資源條的位置。
+function ns.StackShift(uf, which)
+    if which ~= "totem" or not (uf and uf.db) then return 0 end
+    local els = uf.db.elements or {}
+    local cp = els.classpower
+    local cf = uf.elements.classpower
+    local cpShown = cf ~= nil and cf:IsShown() and type(cp) == "table" and cp.enabled ~= false
+        and (cf.rowCount or 0) > 0
+    local tdb = ns.db.units.totem
+    local tfdb = tdb and tdb.frame
+    if not (tfdb and tonumber(tfdb.y) and Following(tfdb)) or cpShown then return 0 end
+    if type(cp) ~= "table" or not tonumber(cp.y) then return 0 end
+    -- 兩邊的 y 各自從自己對齊的那條的底邊起算，換成同一個基準（框底）再比
+    local _, _, cb = ns.FollowSpan(uf.db, cp.follow)
+    local _, _, tb = ns.FollowSpan(uf.db, tfdb.follow)
+    local cpY = tonumber(cp.y) + (cb or 0)
+    local tY = tonumber(tfdb.y) + (tb or 0)
+    if cpY > tY then return cpY - tY end
+    return 0
+end
+
+-- 把資源條擺到該在的位置（左緣跟隨；它自己不遞補）。Elements/ClassPower.lua 的 Build 與這裡的重排共用
+function ns.PlaceClassPower(uf)
+    local f = uf.elements.classpower
+    local edb = uf.db.elements and uf.db.elements.classpower
+    if not (f and type(edb) == "table") then return end
+    -- y 從對齊的那條的底邊起算（不對齊時從框底，fb 是 nil）
+    local fx, _, fb = ns.FollowSpan(uf.db, edb.follow)
+    local x = fx or edb.x or 0
+    local y = (edb.y or 0) + (fb or 0)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", uf, "BOTTOMLEFT", ns.P.Scale(x), ns.P.Scale(y))
+end
+
+-- 資源條列數變了（出現／消失）：召喚物重新遞補一次；順便把資源條照目前的跟隨目標重擺。
+-- ⚠ 資源條上掛著接 ping 的子框，可能讓它在戰鬥中受保護（保護往父層傳）⇒ 受保護就延到脫戰。
+local restackPending
+function ns.RestackBelow(uf)
+    if not uf or uf.unitKey ~= "player" then return end
+    local f = uf.elements.classpower
+    if f then
+        if InCombatLockdown() and f:IsProtected() then
+            restackPending = restackPending or {}
+            restackPending[uf] = true
+        else
+            ns.PlaceClassPower(uf)
+        end
+    end
+    -- 召喚物框只有一顆、跟著真實的玩家框（預覽孿生不管它）
+    if not uf.isPreview and ns.TotemsApplyPosition then ns.TotemsApplyPosition() end
+end
+ns.Events.Register("PLAYER_REGEN_ENABLED", "restack_below", function()
+    if not restackPending then return end
+    local list = restackPending
+    restackPending = nil
+    for uf in pairs(list) do ns.RestackBelow(uf) end
+end)
+
+------------------------------------------------------------
+-- 直排步距自動算（frame.autoSpacing，目前只有隊伍框開）
+--
+-- 步距 ＝ 這一格往下占到哪裡 ＋ 下一格往上占到哪裡 ＋ frame.stackGap（玩家設的「剩下的空隙」）。
+-- 「占到哪裡」只算框本身、血條／能量條（能量條可能往下露一截）、以及**有開的**增益／減益列：
+-- 關掉增益就扣掉增益那一排的高度，關掉減益也一樣（使用者指定），不必自己回來調格距。
+-- 小圖示（隊長、團標）不算：它們跨在框頂上是刻意的，本來就蓋在光環列上。
+-- 全部是未縮放的框內單位，呼叫端再乘縮放。
+--
+-- 光環塊的範圍照 Elements/Auras.lua 的錨點語意：往上長（growth 帶 BT）時 y 是塊的**底**，
+-- 否則 y 是塊的頂；先直後橫（T／B 開頭）時排數與每排顆數對調。
+------------------------------------------------------------
+local function AuraSpan(e)
+    if type(e) ~= "table" or e.enabled == false then return nil end
+    local n = math.max(1, math.min(tonumber(e.maxCount) or 1, 40))
+    local per = math.max(1, tonumber(e.perRow) or n)
+    local g = e.growth or "LRTB"
+    local first = g:sub(1, 1)
+    local lines = (first == "T" or first == "B") and math.min(n, per) or math.ceil(n / per)
+    local sp = tonumber(e.spacing) or 0
+    local height = lines * ((tonumber(e.h) or 0) + sp) - sp
+    local y = tonumber(e.y) or 0
+    if g:find("BT", 1, true) then return y + height, y end       -- 頂, 底
+    return y, y - height
+end
+
+function ns.AutoStackStep(udb)
+    local fdb, els = udb.frame, udb.elements or {}
+    local top, bottom = 0, -(tonumber(fdb.h) or 30)     -- 框本身：頂 0、底 -h
+    for _, name in ipairs({ "hpbar", "mpbar" }) do
+        local e = els[name]
+        if type(e) == "table" and e.enabled ~= false then
+            local y = tonumber(e.y) or 0
+            top = math.max(top, y)
+            bottom = math.min(bottom, y - (tonumber(e.h) or 0))
+        end
+    end
+    for _, name in ipairs({ "buffs", "debuffs" }) do
+        local t, b = AuraSpan(els[name])
+        if t then
+            top = math.max(top, t)
+            bottom = math.min(bottom, b)
+        end
+    end
+    return (top - bottom) + (tonumber(fdb.stackGap) or 4)
+end
+
 function ns.ApplyFramePosition(uf)
     if InCombatLockdown() then return end   -- uf 是 protected frame（SetScale 也受保護）
     local fdb = uf.db.frame
@@ -401,10 +630,10 @@ function ns.ApplyFramePosition(uf)
     -- 整框縮放：設定值是百分比（全域 × 個別，見 ns.FrameScale），w/h/元件座標全部維持
     -- 「未縮放」的語意，放大縮小交給 SetScale ⇒ 調縮放不會動到任何一個既有數字。
     local s = ns.FrameScale(fdb)
-    if uf.bossIndex and uf.bossIndex > 1 then
+    if uf.stackIndex and uf.stackIndex > 1 then
         -- 間距也跟著縮放：不跟的話放大後整疊首領框會互相重疊，
         -- 縮小後又散開一大片 —— 使用者要的是「整組一起變大」而不是「每格變大」。
-        local n = uf.bossIndex - 1
+        local n = uf.stackIndex - 1
         local growth = fdb.growth
         if growth == "RIGHT" or growth == "LEFT" then
             -- 橫排：間距是「格與格之間的空隙」，步距＝框寬＋空隙。不沿用直排的 spacing
@@ -413,7 +642,8 @@ function ns.ApplyFramePosition(uf)
             local step = ((fdb.w or 100) + (fdb.hSpacing or 10)) * s
             x = x + (growth == "RIGHT" and n or -n) * step
         else
-            local spacing = (fdb.spacing or 47) * s
+            -- autoSpacing：步距照框與有開的光環列自動算，設定的只是剩下的空隙（見 ns.AutoStackStep）
+            local spacing = (fdb.autoSpacing and ns.AutoStackStep(uf.db) or fdb.spacing or 47) * s
             if growth == "UP" then
                 y = y + n * spacing
             else
@@ -438,12 +668,17 @@ function ns.ApplyFramePosition(uf)
     local eff = UIParent:GetEffectiveScale() * s
     local w, h = SnapAt(fdb.w or 100, eff), SnapAt(fdb.h or 30, eff)
     uf:SetSize(w, h)
-    uf:ClearAllPoints()
-    local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
-    local vw, vh = w * s, h * s          -- 畫面上（UIParent 單位）的實際大小
-    uf:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
-                ns.P.Scale(pw / 2 + x - vw / 2) / s,
-                ns.P.Scale(ph / 2 + y - vh / 2) / s)
+    -- 錨定在別的單位框上（見上面 frame.anchor 的說明）：貼得上去就不走畫面座標
+    local a = fdb.anchor
+    local host = ns.AnchorHost(uf, a)
+    if not (host and ns.SetAnchoredPoint(uf, a, host, a.x, a.y)) then
+        uf:ClearAllPoints()
+        local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
+        local vw, vh = w * s, h * s          -- 畫面上（UIParent 單位）的實際大小
+        uf:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
+                    ns.P.Scale(pw / 2 + x - vw / 2) / s,
+                    ns.P.Scale(ph / 2 + y - vh / 2) / s)
+    end
     uf:SetFrameStrata(ns.db.global.strata or "LOW")
     -- 「隱藏時仍可點擊」的墊底按鈕照抄這裡算出來的位置（沒開過選項就沒有這顆）
     if uf.visCatcher then ns.Visibility.PlaceCatcher(uf) end
@@ -467,7 +702,13 @@ function ns.ApplyFrameFade(uf)
     if uf.isPreview or not uf.db.frame.fadeOutOfRange or (uf.baseUnit or uf.unit) == "player" then
         ns.Metro.Unbind(uf, key)
     else
-        uf.rangeFn = uf.rangeFn or function() ns.Visibility.ApplyAlpha(uf) end
+        -- ⚠ Metro.Bind 跟的是 IsShown，被顯示條件閘框藏起來的框（IsShown 真、IsVisible 假）
+        --   照樣在輪詢。最明顯的是隊伍框進團隊：party1-4 仍然存在、unit watch 照顯示，
+        --   只是被「只在小隊」藏住 ⇒ 整場團隊四格白輪詢。藏著就不算，閘框重新顯示時
+        --   OnGateShown 會補套一次透明度（Core/Visibility.lua）。
+        uf.rangeFn = uf.rangeFn or function()
+            if uf:IsVisible() then ns.Visibility.ApplyAlpha(uf) end
+        end
         -- ⚠ 距離沒有事件可訂閱（WoW 不發「距離變了」），只能輪詢 ⇒ **間隔就是延遲**。
         -- 0.3 秒時肉眼看得出遮罩／淡出慢半拍（實測回報）。收到 0.15：
         -- 探針是 IsSpellInRange 這種便宜的 C 呼叫，而且只掛在「有開淡出且正在顯示」
@@ -593,7 +834,7 @@ function ns.UpdateTargetHighlight(uf)
     if not (th and uf.targetHLOn) then return end
     if uf.isPreview then
         -- 預覽：第一格當示意（假資料，沒有真的目標可問）
-        th:SetAlpha((uf.bossIndex or 1) == 1 and 1 or 0)
+        th:SetAlpha((uf.stackIndex or 1) == 1 and 1 or 0)
         return
     end
     local same = UnitIsUnit(uf.unit, "target")
@@ -698,6 +939,12 @@ function ns.BuildElements(uf)
                 if def.disable then xpcall(def.disable, ns.ReportError, uf) end
                 uf.elements[def.name]:Hide()
             end
+        elseif uf.elements[def.name] then
+            -- 設定表裡整個沒有這個元件、框上卻已經建過：設定表被整張換掉了（套用／復原樣式，
+            -- Core/Styles.lua —— 專注目標的頭像卡借了一個頭像元件，換回經典時那一欄消失）。
+            -- 跟停用同一條路收掉；Refresh 的派發看不到 edb 也不會再更新它
+            if def.disable then xpcall(def.disable, ns.ReportError, uf) end
+            uf.elements[def.name]:Hide()
         end
     end
 end
@@ -872,14 +1119,14 @@ local function InstallMenuClassifierFix()
         --   Spotlight 框可以被指到 target/focus 那幾個），沒辦法按插件切一半，所以
         --   Cell 在就整組讓給它，Cell 不在才由我們接。
         if _G.CellUnitPopupClassifierFix then return end
-        -- ⚠⚠ raidN / partyN 不是死碼，別清掉：**我們自己沒有隊伍／團隊框**（見
-        --   ns.UNIT_KEYS），這兩條是為了別人的團隊框（沒有 Cell 的安裝、或暴雪原生框）。
+        -- ⚠⚠ raidN / partyN 不是死碼，別清掉：**我們自己沒有團隊框**，隊伍框（party1-4）
+        --   預設也關著，這兩條是為了別人的團隊／隊伍框（沒有 Cell 的安裝、或暴雪原生框）。
         --   raidN 在 SECURE_ACTIONS.togglemenu 沒有早退出分支，跟 target 一樣會走完整條
-        --   UnitIsUnit 鏈而被誤判成寵物。
+        --   UnitIsUnit 鏈而被誤判成寵物。（我們自己的 partyN 在字串分類那段就早退出了。）
         -- bossNtarget 跟 targettarget 同一類（指向不固定）。bossN **本身**不在裡面：
         -- 它在字串分類那段就早退出了，而且首領也不會是玩家。
         if not (MENU_FIX_TOKENS[lu] or lu:match("^raid%d+$") or lu:match("^party%d+$")
-                or lu:match("^boss%dtarget$")) then
+                or lu:match("^boss%dtarget$") or lu:match("^party%dtarget$")) then
             return
         end
         local guid = UnitGUID(unit)
@@ -918,9 +1165,16 @@ function ns.SpawnUnitFrame(unit)
     uf.cache = { unit = unit }
     uf.elements = {}
     if ns.MULTI_UNIT_KEYS[unitKey] then
-        -- "boss3" 與 "boss3target" 都取得到 3
-        uf.bossIndex = tonumber(unit:match("boss(%d)"))
+        -- 排在第幾格（版面用）："boss3"、"boss3target"、"party3" 都取得到 3
+        uf.stackIndex = tonumber(unit:match("(%d)"))
     end
+    -- 「第幾隻首領」只給 bossN 本身（頭像拿它對地城手冊的 displayID）。
+    -- bossNtarget 指的是首領在打的人、partyN 是隊友，都不能帶這個欄位
+    if unit:match("^boss%d$") then
+        uf.bossIndex = uf.stackIndex
+    end
+    -- 隊伍的目標框：隊友換目標的事件只在這種框真的存在時才註冊（見 Core/Events.lua）
+    if unitKey == "partytarget" then ns.Events.WatchPartyTargets() end
 
     uf:RegisterForClicks("AnyUp")
     uf:SetAttribute("*type1", "target")
@@ -1135,5 +1389,9 @@ function ns.ApplySettings(unitKey)
             end
         end
     end
+    -- 這個單位的框可能剛生出來（登入後才啟用）：貼著它的框原本退回了畫面座標，重貼一次
+    ns.ReanchorDependents(unitKey)
+    -- 玩家框的條寬／位置變了：底下那一疊（資源條、召喚物）照新的目標重排
+    if unitKey == "player" and ns.frames.player then ns.RestackBelow(ns.frames.player) end
     ns.Fire("SettingsApplied", unitKey)
 end

@@ -12,7 +12,7 @@ local L = ns.L          -- Locales\Locale.lua 在 TOC 排在本檔之前
 
 ns.ADDON_NAME  = ADDON
 ns.VERSION     = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
-ns.DB_VERSION  = 22          -- schemaVersion，遷移鏈用（DB.Migrate 加條目時一起 bump）
+ns.DB_VERSION  = 27          -- schemaVersion，遷移鏈用（DB.Migrate 加條目時一起 bump）
                              -- ⚠ 沒有 12：開發期間推到 12 又整包丟掉，本機 SV 的
                              -- schemaVersionSeen 記著 12，重用會讓那步遷移被靜默跳過
 
@@ -20,25 +20,49 @@ ns.DB_VERSION  = 22          -- schemaVersion，遷移鏈用（DB.Migrate 加條
 ns.UNITS = {
     "player", "target", "targettarget", "targettargettarget",
     "focus", "focustarget", "pet", "pettarget",
+    "party1", "party2", "party3", "party4",
+    "party1target", "party2target", "party3target", "party4target",
     "boss1", "boss2", "boss3", "boss4", "boss5",
     "boss1target", "boss2target", "boss3target", "boss4target", "boss5target",
 }
 
--- unit token → DB key（boss1-5 共用一份設定，boss1-5target 也是）
+-- unit token → DB key（boss1-5 共用一份設定，boss1-5target、party1-4 也是）
 ns.UNIT_KEYS = {
     player = "player", target = "target", targettarget = "targettarget",
     targettargettarget = "targettargettarget",
     focus = "focus", focustarget = "focustarget",
     pet = "pet", pettarget = "pettarget",
+    party1 = "party", party2 = "party", party3 = "party", party4 = "party",
+    party1target = "partytarget", party2target = "partytarget",
+    party3target = "partytarget", party4target = "partytarget",
     boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
     boss1target = "bosstarget", boss2target = "bosstarget", boss3target = "bosstarget",
     boss4target = "bosstarget", boss5target = "bosstarget",
 }
 
--- 一份設定對應多個框的單位（框自己帶 bossIndex，第 2 格起依 growth/spacing 排）。
--- 設定面板的「多個首領的排列」那一節、預覽的三顆孿生、SpawnUnitFrame 的 bossIndex
+-- 一份設定對應多個框的單位（框自己帶 stackIndex＝token 裡的數字，第 2 格起依 growth/spacing 排）。
+-- 設定面板的「多個首領的排列」那一節、預覽的多顆孿生、SpawnUnitFrame 的 stackIndex
 -- 都問這張表 —— 以前是三處各寫一次 `unitKey == "boss"`，加第二個就得三處都記得改。
-ns.MULTI_UNIT_KEYS = { boss = true, bosstarget = true }
+-- ⚠ 版面用途（排位／預覽第一格／編輯模式只有第一格可拖）一律讀 stackIndex。
+--   uf.bossIndex 只有 bossN 本身才有，語意是「這是第幾隻首領」（頭像拿它對地城手冊的
+--   displayID，見 Elements/Portrait.lua）——隊友框絕不能有，不然打首領時隊友頭像會換成首領。
+ns.MULTI_UNIT_KEYS = { boss = true, bosstarget = true, party = true, partytarget = true }
+
+-- 「某某的目標」：token 是 <別的單位>target，指向誰不固定、而且**沒有自己的單位事件**。
+-- 驅散類型邊框在這些框上整個不提供（見 Elements/DispelHighlight.lua 的 IsOn）。
+ns.INDIRECT_UNIT_KEYS = {
+    targettarget = true, targettargettarget = true, focustarget = true,
+    pettarget = true, partytarget = true, bosstarget = true,
+}
+
+-- DB key → 這個 key 底下的 token（照 ns.UNITS 的順序；多格單位第 n 個就是第 n 格）。
+-- 錨定用：「隊伍的目標第 3 格」要找「隊伍第 3 格」的框（見 Core/UnitFrame.lua 的 ns.AnchorHost）
+ns.KEY_TOKENS = {}
+for _, unit in ipairs(ns.UNITS) do
+    local key = ns.UNIT_KEYS[unit]
+    ns.KEY_TOKENS[key] = ns.KEY_TOKENS[key] or {}
+    tinsert(ns.KEY_TOKENS[key], unit)
+end
 
 -- 全域框架名（其他插件靠這些名字整合，例如 MiliUI Focuser）
 ns.GLOBAL_NAMES = {
@@ -46,6 +70,10 @@ ns.GLOBAL_NAMES = {
     targettarget = "MiliUIUF_TargetTarget", targettargettarget = "MiliUIUF_TargetTargetTarget",
     focus = "MiliUIUF_Focus", focustarget = "MiliUIUF_FocusTarget",
     pet = "MiliUIUF_Pet", pettarget = "MiliUIUF_PetTarget",
+    party1 = "MiliUIUF_Party1", party2 = "MiliUIUF_Party2",
+    party3 = "MiliUIUF_Party3", party4 = "MiliUIUF_Party4",
+    party1target = "MiliUIUF_Party1Target", party2target = "MiliUIUF_Party2Target",
+    party3target = "MiliUIUF_Party3Target", party4target = "MiliUIUF_Party4Target",
     boss1 = "MiliUIUF_Boss1", boss2 = "MiliUIUF_Boss2", boss3 = "MiliUIUF_Boss3",
     boss4 = "MiliUIUF_Boss4", boss5 = "MiliUIUF_Boss5",
     boss1target = "MiliUIUF_Boss1Target", boss2target = "MiliUIUF_Boss2Target",
@@ -58,7 +86,7 @@ ns.UNIT_LABELS = {
     player = L["Player"], target = L["Target"], targettarget = L["Target of Target"],
     targettargettarget = L["Target of Target of Target"],
     focus = L["Focus"], focustarget = L["Focus Target"],
-    pet = L["Pet"], pettarget = L["Pet Target"],
+    pet = L["Pet"], pettarget = L["Pet Target"], party = L["Party"], partytarget = L["Party Target"],
     boss = L["Boss"], bosstarget = L["Boss Target"], totem = L["Summons"],
 }
 

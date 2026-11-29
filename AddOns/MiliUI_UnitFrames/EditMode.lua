@@ -85,6 +85,12 @@ function ns.AttachDrag(handle, frame, getFDB, onMoved, applyPoint)
             applyPoint(nx, ny)
             return
         end
+        -- 錨定在別的單位框上（getFDB 回的是 frame.anchor，見 ns.DragDB）：拖的是貼上去之後的位移
+        local fdb = getFDB()
+        if fdb and fdb.side and ns.AnchorHost then
+            local host = ns.AnchorHost(frame, fdb)
+            if host and ns.SetAnchoredPoint(frame, fdb, host, nx, ny) then return end
+        end
         local s = frame:GetScale()
         if not s or s <= 0 then s = 1 end
         frame:ClearAllPoints()
@@ -179,14 +185,14 @@ local combatWatcher = CreateFrame("Frame")
 
 local function EnterPreview()
     ns.Preview.Open("editmode")
-    -- 孿生蓋選取框（boss 只有第一格可拖，拖了整組跟著走）
+    -- 孿生蓋選取框（一份設定多個框的——首領、隊伍——只有第一格可拖，拖了整組跟著走）
     ns.Preview.EachTwin(function(uf, unitKey)
-        if uf.bossIndex and uf.bossIndex > 1 then return end
+        if uf.stackIndex and uf.stackIndex > 1 then return end
         if not uf.db.enabled then return end
         local label = ns.UNIT_LABELS[unitKey] or unitKey
         local sel = AttachSelection(uf, L["MiliUI UF: "] .. label,
-            function() return uf.db.frame end, function()
-            ns.ApplySettings(unitKey)     -- 同步 boss2-5 與孿生
+            function() return ns.DragDB(uf, uf.db.frame) end, function()
+            ns.ApplySettings(unitKey)     -- 同步第 2 格以後（boss2-5、party2-4）與孿生
         end)
         uf:EnableMouse(true)
         sel:ShowHighlighted()
@@ -196,6 +202,8 @@ local function EnterPreview()
     if totem and ns.db.units.totem.enabled then
         local sel = AttachSelection(totem, L["MiliUI UF: Summons"],
             function() return ns.db.units.totem.frame end, function()
+            -- 拖過＝玩家要自己擺：關掉左緣跟隨與遞補，不然放手之後又被算回去
+            ns.db.units.totem.frame.follow = "none"
             if ns.TotemsApplySettings then ns.TotemsApplySettings() end
         end, ns.TotemsAnchorTo)
         totem:Show()      -- 框本身固定四格寬，選取框直接蓋得準

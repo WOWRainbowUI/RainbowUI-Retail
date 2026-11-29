@@ -29,6 +29,8 @@ local UNIT_LIST = {
     { key = "focustarget",  label = L["Focus Target"] },
     { key = "pet",          label = L["Pet"] },
     { key = "pettarget",    label = L["Pet Target"] },
+    { key = "party",        label = L["Party"] },
+    { key = "partytarget",  label = L["Party Target"] },
     { key = "boss",         label = L["Boss"] },
     { key = "bosstarget",   label = L["Boss Target"] },
 }
@@ -58,11 +60,16 @@ local ELEMENT_LIST = {
 ------------------------------------------------------------
 -- 左欄與 chip 列的尺寸
 --
--- 兩排的字都是會被翻譯的，而兩邊都沒有多的橫向空間可以拿：左欄右邊 x=128 就是分隔線，
+-- 兩排的字都是會被翻譯的，而兩邊都沒有多的橫向空間可以拿：左欄右邊就是分隔線，
 -- 再過去那 520 的表單寬是照最擠的一列量到的極限（見 Libs/MiliUIWidgets/Env.lua）。
 -- 所以兩排都改成「橫的放不下就往下長」：單位鈕字換行、按鈕長高，chip 整顆換到下一排。
+--
+-- 左欄寬度照中文最長的那顆「目標的目標的目標」（8 個字）一行放得下來定（使用者指定）：
+-- 原本按鈕 106 寬會換成兩行，加 28 ⇒ 134。這 28 是把整個視窗加寬換來的（Options/Panel.lua 的
+-- PANEL_W 700 → 728），分隔線與右邊整塊一起往右推，表單區的 520 不變。歐語更長的照舊換行。
 ------------------------------------------------------------
-local UNIT_BTN_W, UNIT_BTN_H, UNIT_BTN_GAP = 106, 24, 4
+local UNIT_COL_EXTRA = 28
+local UNIT_BTN_W, UNIT_BTN_H, UNIT_BTN_GAP = 106 + UNIT_COL_EXTRA, 24, 4
 local UNIT_BTN_X, UNIT_BTN_TOP = 12, -14
 
 local CHIP_H         = 20
@@ -71,7 +78,7 @@ local CHIP_TEXT_PAD  = 16      -- chip 的字左右各留一半
 local CHIP_GAP_X     = 3
 local CHIP_GAP_Y     = 3
 local CHIP_ROW_PAD   = 2       -- chipRow 比 chip 本身高出來的那一點（單排＝20+2＝22）
-local CHIP_ROW_X     = 140     -- chipRow 左緣離分頁左緣
+local CHIP_ROW_X     = 140 + UNIT_COL_EXTRA     -- chipRow 左緣離分頁左緣
 local CHIP_ROW_R     = 12      -- chipRow 右緣離分頁右緣
 -- 換排的門檻比 chipRow 本身寬一點：最後一顆可以伸進右邊留白的這幾 px 再換排。
 -- 繁中全展開 544 / 548 是剛好卡邊的，字寬的估算只要差 4px 就會變成兩排 —— 而改成
@@ -160,15 +167,62 @@ local function FrameSpecs(unitKey)
         { type = "slider", root = "frame", key = "scale", label = L["Scale (%)"], min = 50, max = 200, step = 1 },
         { type = "text", label = L["100 is the original size, multiplied by the global scale on the General tab. Everything on the frame scales with it, including the resource and mana bars anchored below; the frame grows around its center, so the position stays put."] },
     }
+    -- 錨定在別的單位框上（frame.anchor，只有預設值帶這張表的單位有；目前是隊伍的目標 → 隊伍）。
+    -- 接在「位置」那一列後面：開著的時候位置由宿主決定，上面那組 X／Y 只是備用。
+    local udb = ns.GetUnitDB(unitKey)
+    local anchor = udb and udb.frame and udb.frame.anchor
+    if type(anchor) == "table" then
+        local at
+        for i, spec in ipairs(list) do
+            if spec.type == "numbers" and spec.label == L["Position"] then at = i + 1 break end
+        end
+        local rows = {
+            { type = "toggle", root = "frame", sub = "anchor", key = "on",
+              label = L["Follow %s"]:format(ns.UNIT_LABELS[anchor.to] or anchor.to) },
+            { type = "text", label = L["Each frame sticks to its matching frame and moves with it, so layout and style changes there carry over. The position above is only used when this is off or that unit is disabled. Dragging adjusts the offset."] },
+            { type = "dropdown", root = "frame", sub = "anchor", key = "side", label = L["Attach side"],
+              items = { { text = L["Right side"], value = "RIGHT" }, { text = L["Left side"], value = "LEFT" },
+                        { text = L["Top side"], value = "TOP" }, { text = L["Bottom side"], value = "BOTTOM" } } },
+            { type = "numbers", root = "frame", sub = "anchor", label = L["Offset"],
+              fields = { { key = "x", label = "X" }, { key = "y", label = "Y" } } },
+        }
+        for i, spec in ipairs(rows) do tinsert(list, (at or #list + 1) + i - 1, spec) end
+    end
+    -- ⚠ 「啟用此單位框」與它的說明永遠是表單的頭兩列（使用者指定）：其他東西一律插在它們後面。
+    --   放在樣式那一節底下的話，那個勾選看起來像是樣式的一部分。
+    local at = 3
+    -- 隊伍框預設關，而且一開就會藏掉暴雪的隊伍框：啟用開關底下接著講清楚它是什麼、什麼時候出現
+    if unitKey == "party" then
+        tinsert(list, at, { type = "text", label = L["Off by default. Shows the other four members of a 5-player party; hidden in raids. Turning it on hides the default party frames."] })
+        at = at + 1
+    end
+    -- 樣式快速選擇（Options/StylePicker.lua）：啟用開關（與隊伍那行說明）之後，只有支援的單位有
+    local picker = ns.Options.StylePicker
+    if picker and ns.Styles and ns.Styles.Supports(unitKey) then
+        for i, spec in ipairs(picker.Specs(unitKey)) do
+            tinsert(list, at + i - 1, spec)
+        end
+    end
     if ns.MULTI_UNIT_KEYS[unitKey] then
-        tinsert(list, { type = "header", label = L["Multiple boss layout"] })
+        -- 同一節（方向／間距）首領與隊伍共用，只有標題換
+        tinsert(list, { type = "header", label = (unitKey == "party" or unitKey == "partytarget") and L["Party member layout"] or L["Multiple boss layout"] })
         tinsert(list, { type = "dropdown", root = "frame", key = "growth", label = L["Grow direction"],
                         items = { { text = L["Downward"], value = "DOWN" }, { text = L["Upward"], value = "UP" },
                                   { text = L["Rightward"], value = "RIGHT" }, { text = L["Leftward"], value = "LEFT" } } })
-        tinsert(list, { type = "slider", root = "frame", key = "spacing", label = L["Spacing"], min = 20, max = 120 })
+        local auto = udb and udb.frame and udb.frame.autoSpacing
+        if auto then
+            -- 自動步距（隊伍框）：框高與有開的光環列自動算，這裡調的只是剩下的空隙（ns.AutoStackStep）
+            tinsert(list, { type = "slider", root = "frame", key = "stackGap", label = L["Spacing"], min = 0, max = 60 })
+        else
+            tinsert(list, { type = "slider", root = "frame", key = "spacing", label = L["Spacing"], min = 20, max = 120 })
+        end
         -- 橫排的間距另存一份（hSpacing＝格與格之間的空隙），理由見 ns.ApplyFramePosition
         tinsert(list, { type = "slider", root = "frame", key = "hSpacing", label = L["Horizontal gap"], min = 0, max = 100 })
-        tinsert(list, { type = "text", label = L["Spacing is used when stacking up or down, measured from one frame's top to the next. Horizontal gap is the empty space between frames when laid out left or right."] })
+        if auto then
+            tinsert(list, { type = "text", label = L["When stacking up or down, room for the frame and for whichever buff and debuff rows are turned on is added automatically; Spacing is the empty space left between them. Horizontal gap is the empty space between frames when laid out left or right."] })
+        else
+            tinsert(list, { type = "text", label = L["Spacing is used when stacking up or down, measured from one frame's top to the next. Horizontal gap is the empty space between frames when laid out left or right."] })
+        end
     end
     ------------------------------------------------------------
     -- 顯示條件
@@ -252,11 +306,14 @@ local function FrameSpecs(unitKey)
 
     -- 驅散類型高亮（Elements/DispelHighlight.lua）。跟滑鼠高亮是同一圈邊框、壓在它上面，
     -- 所以緊接在它後面
-    tinsert(list, { type = "header", label = L["Debuff type highlight"] })
-    tinsert(list, { type = "toggle", root = "frame", key = "dispelHighlight",
-                    label = L["Color by type"] })
-    tinsert(list, { type = "text", label = L["While the unit has a Magic, Curse, Disease, Poison or Bleed debuff, the border turns that type's color, on top of the mouseover highlight. Hostile units show Enrage instead. Colors and thickness are set globally under General."] })
-    tinsert(list, { type = "custom", label = "", build = DispelTestRow(unitKey) })
+    -- 「某某的目標」沒有這一節：那些框上這個功能整個不提供（理由見 Elements/DispelHighlight.lua 的 IsOn）
+    if not ns.INDIRECT_UNIT_KEYS[unitKey] then
+        tinsert(list, { type = "header", label = L["Debuff type highlight"] })
+        tinsert(list, { type = "toggle", root = "frame", key = "dispelHighlight",
+                        label = L["Color by type"] })
+        tinsert(list, { type = "text", label = L["While the unit has a Magic, Curse, Disease, Poison or Bleed debuff, the border turns that type's color, on top of the mouseover highlight. Hostile units show Enrage instead. Colors and thickness are set globally under General."] })
+        tinsert(list, { type = "custom", label = "", build = DispelTestRow(unitKey) })
+    end
 
     tinsert(list, { type = "header", label = L["Reset"] })
     tinsert(list, { type = "button", label = L["Restore defaults"], text = L["Restore everything for this unit"], color = "red",
@@ -264,6 +321,8 @@ local function FrameSpecs(unitKey)
                               :format(ns.UNIT_LABELS[unitKey] or unitKey),
                     onClick = function()
                         ns.DB.ResetUnit(unitKey)
+                        -- 試穿中按恢復預設：孿生要回到（剛恢復的）存檔，不是繼續穿著樣式
+                        ns.Preview.ClearOverride(unitKey, true)
                         ns.ApplySettings(unitKey)
                     end })
     tinsert(list, { type = "text", label = L["Resets only this unit (position, elements, text). Other units and global styling are untouched."] })
@@ -654,6 +713,8 @@ local function PortraitSpecs()
         { type = "text", label = L["Enemies inside 12.1 instances have restricted identity and their 3D model can't be fetched (in practice it doesn't error, it just returns nothing). By default nothing is drawn in that case; turn this on to draw the 2D portrait instead. The client resolves 2D portraits itself, so even trash works. It's the same one Blizzard's own frames use."] },
         { type = "color", sub = "portrait", key = "bg", label = L["Backdrop color"] },
         { type = "text", label = L["Drop the background opacity to 0 for no backdrop, leaving the 3D model floating on screen. That's the boss frame default."] },
+        -- 頭像自己的 1px 邊框（Elements/Portrait.lua，只有 true 才畫）：頭像卡樣式會打開它
+        { type = "toggle", sub = "portrait", key = "border", label = L["Show border"] },
         { type = "slider", sub = "portrait", key = "modelAlpha", label = L["Model opacity"], min = 0, max = 1, step = 0.05 },
         { type = "text", label = L["Fades the 3D model itself, and it is what lets the health bar be bright. Without it the only ways to keep the model from shouting are a translucent bar fill and heavy missing-health darkening — both of which cost you bar color. Turn this down instead, then raise the fill opacity and lower the darkening."] },
         { type = "slider", sub = "portrait", key = "zoom", label = L["3D zoom"], min = 0, max = 1, step = 0.05 },
@@ -674,6 +735,11 @@ local function ManaBarSpecs()
         { type = "toggle", sub = "manabar", key = "enabled", label = L["Show"] },
         { type = "text", label = L["A small mana bar that only appears when mana isn't the main resource (cat, bear, elemental, shadow priest)."] },
         { type = "header", label = L["Position and size"] },
+        -- 左緣與寬度跟著哪條走、沒顯示的往上遞補（Core/UnitFrame.lua 的 ns.FollowSpan／ns.StackShift）
+        { type = "dropdown", sub = "manabar", key = "follow", label = L["Align to"],
+          items = { { text = L["Power bar"], value = "mpbar" }, { text = L["Health bar"], value = "hpbar" },
+                    { text = L["Whole frame"], value = "frame" }, { text = L["Not aligned (my own numbers)"], value = "none" } } },
+        { type = "text", label = L["The left edge and width come from the bar picked here, and Y is measured down from that bar's bottom edge, so this stays lined up when you change styles or bar sizes. The X and width below are only used when it is set to not aligned; Y is then measured from the bottom of the frame."] },
         PosSize("manabar"),
         { type = "dropdown", sub = "manabar", key = "fillDirection", label = L["Fill direction"], items = FILL_DIRECTION_ITEMS },
         { type = "text", label = L["Same coordinate meaning as the resource bars: Y starts at the bottom edge of the frame, negative goes down."] ..
@@ -785,9 +851,9 @@ local function BlacklistRow(unitKey, name)
 end
 
 -- 友方單位的減益，引擎只准用 ID 過濾標記 NeverSecret 的法術（疲勞、自律這類）。
--- 玩家／寵物永遠是友方 ⇒ 挑選視窗直接把過濾不了的灰掉（Options/AuraBlacklist.lua）；
+-- 玩家／寵物／隊友永遠是友方 ⇒ 挑選視窗直接把過濾不了的灰掉（Options/AuraBlacklist.lua）；
 -- 目標／專注目標這些**執行期**才知道是敵是友，所以全部放行，只在說明裡註明。
-local FRIENDLY_ONLY_UNITS = { player = true, pet = true }
+local FRIENDLY_ONLY_UNITS = { player = true, pet = true, party = true }
 ns.AURA_FRIENDLY_ONLY_UNITS = FRIENDLY_ONLY_UNITS
 
 local BLACKLIST_MARKER = {}     -- 佔位，下面換成黑名單那一列（減益另加說明）
@@ -859,6 +925,8 @@ local function IconSpecs(els)
         { key = "pvp",        label = "PvP" },
         -- 只有玩家／目標的預設值有 group 鍵，其他單位不會出現這一節
         { key = "group",      label = L["Group number"] },
+        -- 只有隊伍框的預設值有 role 鍵。標籤用暴雪的全域字串（「職責」），十二個語系都是官方用語
+        { key = "role",       label = _G.ROLE or "Role" },
         -- 永恆版的寵物框才有（預設值本身就只在永恆版建）；forever 這道閘是擋「從永恆版匯入的設定檔」
         { key = "happiness",  label = L["Pet happiness"], forever = true },
     }
@@ -993,9 +1061,18 @@ local function BuildPanel(unitKey, elementKey)
     -- textCount：文字表單的**結構**是 build 當下依條目數生的，記下來才比對得出
     -- 「新增／刪除／恢復預設之後條目數變了」（見底部的 SettingsApplied）。
     -- 每個面板只記自己的清單：框層文字面板記 texts、血條面板記 hpbar.texts、能量條記 mpbar.texts
+    -- 框架表單的樣式那一節依「單位有沒有啟用」多一行說明（停用時試穿沒有畫面），
+    -- 記下建表當下的狀態，啟用開關一動就重建（見底部的 SettingsApplied）。
+    -- 只有有樣式那一節的單位要記，其他單位的啟用開關維持原本「不重建」的行為。
+    -- ⚠ 不寫成 cond and (x and true or false) or nil：停用時那個 false 會被 or 吃成 nil
+    local enabledAtBuild
+    if elementKey == "frame" and ns.Styles and ns.Styles.Supports(unitKey) then
+        enabledAtBuild = udb.enabled and true or false
+    end
     return { frame = content, refreshers = refreshers, height = height + 24,
              rows = rows,
-             textCount = TEXT_PANEL_LISTS[elementKey] and TextCountOf(unitKey, elementKey) or nil }
+             textCount = TEXT_PANEL_LISTS[elementKey] and TextCountOf(unitKey, elementKey) or nil,
+             enabledAtBuild = enabledAtBuild }
 end
 
 ------------------------------------------------------------
@@ -1063,7 +1140,7 @@ end
 local function ChipRowWidth()
     local w = tab.chipRow:GetWidth()
     if type(w) ~= "number" or w < 1 then
-        w = (ns.Options.PANEL_W or 700) - CHIP_ROW_X - CHIP_ROW_R
+        w = (ns.Options.PANEL_W or 728) - CHIP_ROW_X - CHIP_ROW_R
     end
     return w + CHIP_ROW_SLACK
 end
@@ -1093,6 +1170,9 @@ local function RefreshChips(unitKey)
 end
 
 local function SelectUnit(unitKey)
+    -- 換單位＝放掉試穿（樣式卡只屬於那一個單位的表單；切走之後孿生還穿著的話，
+    -- 看起來就像那個單位的設定被改了）
+    if unitKey ~= currentUnit then ns.Preview.ClearOverrides() end
     currentUnit = unitKey
     RefreshChips(unitKey)
     ShowPanel(unitKey, currentElement)
@@ -1125,6 +1205,8 @@ function ns.Options.FocusUnitElement(unitKey, elementKey)
     if elementKey and ElementVisible(udb.elements, elementKey, unitKey) then
         currentElement = elementKey
     end
+    -- 點別的單位的孿生＝換單位，同 SelectUnit 放掉試穿（之後的 SelectUnit 看到的已經是同一個單位）
+    if unitKey ~= currentUnit then ns.Preview.ClearOverrides() end
     currentUnit = unitKey
 
     -- 面板可能停在別的分頁；帶 tabId 就不會被當成「再按一次＝關閉」
@@ -1174,8 +1256,8 @@ local function Init()
     local sep = ns.Media.NoSnap(tab:CreateTexture(nil, "ARTWORK"))   -- 1px 線：關像素貼齊
     sep:SetTexture("Interface\\BUTTONS\\WHITE8X8")
     sep:SetVertexColor(0, 0, 0, 1)
-    sep:SetPoint("TOPLEFT", 128, -10)
-    sep:SetPoint("BOTTOMLEFT", 128, 10)
+    sep:SetPoint("TOPLEFT", 128 + UNIT_COL_EXTRA, -10)
+    sep:SetPoint("BOTTOMLEFT", 128 + UNIT_COL_EXTRA, 10)
     sep:SetWidth(ns.P.Pixel(1))
 
     -- 右上：元件切換列
@@ -1247,6 +1329,12 @@ ns.RegisterCallback("SettingsApplied", "unitTabPanels", function(unitKey)
         local p = panels[unitKey .. "/" .. listName]
         if p and p.textCount ~= TextCountOf(unitKey, listName) then changed = true end
     end
+    -- 框架表單：啟用狀態跟建表時不同（樣式那一節的「停用中」說明要出現／消失）
+    local fp = panels[unitKey .. "/frame"]
+    local udb = ns.GetUnitDB(unitKey)
+    if fp and fp.enabledAtBuild ~= nil and udb and fp.enabledAtBuild ~= (udb.enabled and true or false) then
+        changed = true
+    end
     if not changed then return end
     InvalidatePanels(unitKey)
     -- 現在顯示的那份可能剛被丟掉 → 立刻重建，不然分頁會空著等使用者亂點。
@@ -1266,6 +1354,7 @@ ns.RegisterCallback("ShowOptionsTab", "unitTab", function(id)
     if id ~= "units" then
         if tab then tab:Hide() end
         if ns.TotemsSetPreview then ns.TotemsSetPreview(false) end   -- 停在召喚物時切走分頁
+        ns.Preview.ClearOverrides()      -- 切分頁＝放掉試穿（樣式卡在這一頁）
         return
     end
     Init()
@@ -1354,6 +1443,35 @@ function ns.Options.RebuildUnitPanel(unitKey, elementKey, keepScroll)
     forcedPanels[id] = { unitKey, elementKey, keepScroll or (req and req[3]) or false }
     ScheduleFlush()
 end
+
+------------------------------------------------------------
+-- 套用／復原樣式之後（Core/Styles.lua 的 Finish）
+--
+-- 一次換掉的是整個單位的設定：尺寸、文字條數、元件開關全部可能變。走同一套失效機制：
+--   * 這幾個單位**其他**的快取面板直接丟（下次點進去重建；範圍是四個單位時四個都丟）
+--   * 正在顯示的那一份走 RebuildUnitPanel 延一幀重建 —— 套用鈕就在這份表單裡，
+--     當場丟掉等於在按鈕的 OnClick 裡把它的父框拆掉
+------------------------------------------------------------
+ns.RegisterCallback("StyleApplied", "unitTabPanels", function(unitKeys)
+    local showing = tab and tab:IsShown() and currentUnit and (currentUnit .. "/" .. currentElement) or nil
+    local rebuildShowing = false
+    for _, key in ipairs(unitKeys or {}) do
+        local prefix = key .. "/"
+        for id, p in pairs(panels) do
+            if id:sub(1, #prefix) == prefix then
+                if id == showing then
+                    rebuildShowing = true
+                else
+                    p.frame:Hide()     -- frame 無法銷毀，丟掉參照＋藏起來就好
+                    panels[id] = nil
+                end
+            end
+        end
+    end
+    if rebuildShowing then
+        ns.Options.RebuildUnitPanel(currentUnit, currentElement, true)
+    end
+end)
 
 ns.RegisterCallback("ResourceCandidatesChanged", "unitTabChips", function()
     -- Reevaluate 在戰鬥中也會跑（UNIT_MAXPOWER、天賦），分頁沒開著就連 timer 都不排
