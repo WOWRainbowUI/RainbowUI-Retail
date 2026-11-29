@@ -642,6 +642,8 @@ english["Options.Soulstone.HideCooldown.Desc"] =
     "When enabled, warlocks won't see the soulstone reminder while the spell is on cooldown. Only applies to warlocks."
 english["Options.Soulstone.PinnedTarget"] = "Always cast on"
 english["Tooltip.PinNotInGroup"] = "(not in group)"
+english["Tooltip.NoneInRange"] = "nobody in range"
+english["Tooltip.Subgroup"] = "G%d"
 english["Tooltip.TargetLine"] = "Casts on: %s"
 english["Tooltip.Next"] = "Next:"
 english["Tooltip.ChoiceSpell"] = "· %s"
@@ -720,7 +722,7 @@ english["Options.ClickToCast.Custom.Desc"] =
 english["Options.HoverHighlight.Desc"] = "Show a subtle highlight when hovering over clickable buff icons."
 english["Options.RightClickMenu"] = "Right-click: snooze and settings menu"
 english["Options.RightClickMenu.Desc"] =
-    "Right-click a reminder icon that takes clicks to open a menu. The menu snoozes the reminder, its category, or all reminders, and opens the settings of the reminder. The menu works out of combat only. If this option is off, right-click does the same as left-click."
+    "Right-click a reminder icon that takes clicks to open a menu. The menu snoozes the reminder, its category, or all reminders, ends all snoozes, and opens the settings of the reminder. The menu works out of combat only. If this option is off, right-click does the same as left-click."
 english["Options.SubIconReveal"] = "Show alternatives"
 english["Options.SubIconReveal.Desc"] =
     "Some reminders show small icons for the alternatives. Examples: the other consumables in your bags, other blessings, other tracking, camp features, and the group or single version of a raid buff. With \"On hover\", the icons show while the cursor is on the reminder icon. Click an icon to use that alternative. A click needs \"Click to cast\" on in the category of the reminder (Categories tab). If \"Click to cast\" is off, the consumable icons show your items but do not take clicks, and the other alternatives do not show."
@@ -776,6 +778,7 @@ english["Options.TooltipModifier.Ctrl"] = "Ctrl"
 english["Options.TooltipModifier.Alt"] = "Alt"
 english["Menu.Snooze"] = "Snooze %s"
 english["Menu.SnoozeAll"] = "Snooze all reminders"
+english["Menu.UnsnoozeAll"] = "Unsnooze all reminders"
 english["Menu.AllReminders"] = "All reminders"
 english["Menu.Settings"] = "Settings..."
 english["Options.PetPassiveCombat"] = "Pet passive only in combat"
@@ -996,13 +999,13 @@ english["BuffPanel.Tracking.Racial"] = "Racial"
 english["BuffPanel.Tracking.Class"] = "Class"
 english["BuffPanel.GroupCast"] = "Auto group version (uses a reagent)"
 english["BuffPanel.GroupCast.Desc"] =
-    "If enough members of your party lack the buff and are in range, and you have the reagent, a left click casts the group version on you. Otherwise it casts the single-target version. Hover the icon to pick the other version for one cast."
+    "If enough members in range lack the buff or need a renewal, and you have the reagent, a left click casts the group version. In a raid, it goes to the group with the most of these members. Otherwise it casts the single-target version. Hover the icon to pick the other version for one cast."
 english["BuffPanel.GroupCast.Blessing.Desc"] =
     "If enough members of one class lack the same blessing, a click casts the Greater version (needs Symbol of Kings). Only when you give that blessing to the whole class."
 english["BuffPanel.GroupCastMin"] = "Group version at"
-english["BuffPanel.GroupCastMin.Suffix"] = " missing"
+english["BuffPanel.GroupCastMin.Suffix"] = " members"
 english["BuffPanel.GroupCastMin.Desc"] =
-    "How many members must lack the buff before a click casts the group version: in your party, or in one class for a Greater Blessing. One value for all buffs."
+    "How many members of one group must lack the buff or need a renewal before a click casts the group version. For a Greater Blessing, how many members of one class must lack it. One value for all buffs."
 english["DisabledReason.GroupCast"] = 'Turn on "Auto group version" first.'
 english["BuffPanel.PaladinAura.Hint"] =
     "Main aura per content. If another paladin gives it, you run the backup. An empty row accepts any aura. A resistance aura always counts while it runs."

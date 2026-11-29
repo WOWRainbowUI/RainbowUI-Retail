@@ -88,14 +88,17 @@ local DK_RUNEFORGES = {
 ---@field icons? IconSpec
 ---@field levelRequired? number
 ---@field playersOnly? boolean Exclude NPCs from the count (e.g. buffs NPCs provide themselves)
+---@field npcSpellID? number The entry of spellID that follower NPCs cast. A restricted read needs it only where follower NPCs join the group
 ---@field defaultEnabled? boolean Ships disabled when false (opt-in); enabled otherwise. Resolved at read time by IsBuffEnabled.
 ---@field chatRequestable? boolean Offer "request this buff in chat" on click for players who can't provide it
 ---@field castOnMissing? boolean The cast takes one target: the click casts on a member who lacks the buff
 ---@field castBlocked? fun(unit: string): boolean True when an aura on the unit makes the cast fail. That unit counts as buffed
+---@field renewBlocked? fun(unit: string): boolean True when the copy on the unit is stronger than the cast. The copy then gives the caster no warning
 ---@field groupCast? GroupCastRank[] Group ranks that use a reagent, highest first. The user turns them on per buff
 ---@field requiresKnownSpell? boolean Only a player who knows one of the spells sees it, except a chatRequestSpell requester. The talents of other members are unreadable
 ---@field chatRequestSpell? fun(): number? The spell that a player of another class asks for. That player checks only their own aura, out of combat. The chat request names the spell
 ---@field visibilityCondition? fun(): boolean Return false to hide the buff
+---@field predictedRemaining? fun(): number? Seconds left on the copy of the player while auras read secret. nil: the reminder hides
 ---@field classChoices? ClassChoiceGrid Each member wants a choice of their class list. The click casts the choice of the largest class set
 ---@field target? BuffTarget|fun(): BuffTarget A function reads a user setting. Default "group"
 ---@field subChoices? SubChoiceRow Choice icons beside the reminder
@@ -199,6 +202,9 @@ local DK_RUNEFORGES = {
 ---@field auraIDs number[] Buffs that the sacrifice gives
 ---@field reminderKey? string Self-buff reminder of the sacrifice. While it shows, it covers the missing pet
 
+-- Returns the end of a countdown that replaces the label, the sweep length, the progress text and an icon.
+---@alias Countdown fun(): number?, number?, string?, number?
+
 ---@class ConsumableBuff
 ---@field spellID? SpellID
 ---@field key string
@@ -229,6 +235,7 @@ local DK_RUNEFORGES = {
 ---@field noExpirationGlow? boolean
 ---@field addedIn? string Version cohort for the what's-new dot
 ---@field chatRequestable? boolean Offer "request this buff in chat" on click for players who can't provide it (e.g. non-warlock requesting a Healthstone)
+---@field countdown? Countdown Replaces the label while the reminder shows
 
 ---@class BuffGroup
 ---@field displayName string
@@ -657,7 +664,7 @@ local REPAIR_SOURCES = {
 ---@field showOnInstanceEntry? boolean  -- Only show briefly on dungeon entry (grouped, non-M+)
 ---@field visibilityCondition? fun(): boolean?
 ---@field customCheck? fun(isRestricted: boolean): boolean? true shows the reminder
----@field countdown? fun(): number?, number?, string? -- End of a countdown that replaces the label, sweep length, progress text
+---@field countdown? Countdown A running countdown shows the reminder
 ---@field renewAuraID? number Aura that the chore gives. While customCheck is false, the reminder warns before the aura ends
 ---@field canRenew? fun(isRestricted: boolean): boolean Gates the warning on whether the player can do the chore now
 ---@field addedIn? string Version cohort for the what's-new dot
@@ -679,13 +686,14 @@ local BUFF_TABLES = {
     raid = {
         {
             spellID = { 1459, 432778 },
+            npcSpellID = 432778,
             key = "intellect",
             name = L["Buff.ArcaneIntellect"],
             class = "MAGE",
             reach = "raid",
             levelRequired = 8,
             chatRequestable = true,
-        }, -- 432778 = NPC version
+        },
         {
             spellID = 6673,
             key = "attackPower",
@@ -722,13 +730,14 @@ local BUFF_TABLES = {
         },
         {
             spellID = { 1126, 432661 },
+            npcSpellID = 432661,
             key = "versatility",
             name = L["Buff.MarkOfTheWild"],
             class = "DRUID",
             reach = "raid",
             levelRequired = 10,
             chatRequestable = true,
-        }, -- 432661 = NPC version
+        },
         {
             spellID = 21562,
             key = "stamina",
@@ -1436,6 +1445,10 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFood"],
             groupId = "food",
             consumableCategory = "food",
+            -- State.lua loads after this file.
+            countdown = function()
+                return BR.StateHelpers.EatingCountdown()
+            end,
             visibilityCondition = IsNotEarthen,
             disabledInCompetitivePvP = true,
         },

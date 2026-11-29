@@ -903,6 +903,7 @@ local SYMBOL_OF_KINGS = 21177
 
 ---@class RankedBuff : StanceChoice, RankSpec
 ---@field blockers number[] The auras exclude each other, so the first one found decides
+---@field renewBlocked fun(unit: string): boolean
 
 -- A rank lands only on a target whose level is at least the rank level minus this span.
 local RANK_LEVEL_SPAN = 10
@@ -913,14 +914,22 @@ local RANK_POINTS = {}
 -- Every single-target rank, in the order of the definitions.
 local SINGLE_TARGET_RANKS = {}
 
----A cast that is not stronger than an aura of the same stat on the target fails:
----"A more powerful spell is already active". The rank is the one that the unit level
+---The blocked checks of a ranked buff. The cast rank is the one that the unit level
 ---accepts, else the highest rank. An aura with unreadable points blocks.
+---castBlocked: a cast that is not stronger than an aura of the same stat on the target
+---fails, "A more powerful spell is already active".
+---renewBlocked: a copy of the buff, single-target or group rank, blocks a renewal by a
+---weaker cast. A cast of equal points renews it.
 ---@param buff RankedBuff
----@return fun(unit: string): boolean
-local function CastBlockedBy(buff)
-    return function(unit)
-        for _, id in ipairs(buff.blockers) do
+---@return fun(unit: string): boolean castBlocked
+---@return fun(unit: string): boolean renewBlocked
+local function RankBlockers(buff)
+    ---@param ids number[]
+    ---@param unit string
+    ---@param equalBlocks boolean
+    ---@return boolean
+    local function Stronger(ids, unit, equalBlocks)
+        for _, id in ipairs(ids) do
             local aura = C_UnitAuras.GetUnitAuraBySpellID(unit, id)
             if aura then
                 local points = BR.Secret.AuraField(aura, "points")
@@ -929,10 +938,16 @@ local function CastBlockedBy(buff)
                     return true
                 end
                 local castID = BR.Ranks.Fit(buff.spellIDs, BR.Secret.Plain(UnitLevel(unit)) or -1)
-                return held >= (RANK_POINTS[castID or buff.spellIDs[1]] or 0)
+                local cast = RANK_POINTS[castID or buff.spellIDs[1]] or 0
+                return held > cast or (equalBlocks and held == cast)
             end
         end
         return false
+    end
+    return function(unit)
+        return Stronger(buff.blockers, unit, true)
+    end, function(unit)
+        return Stronger(buff.auraIDs, unit, false)
     end
 end
 
@@ -955,7 +970,7 @@ local function Ranked(spec)
     spec.spellIDs = spellIDs
     spec.auraIDs = auraIDs
     spec.blockers = spec.blockers or {}
-    spec.castBlocked = CastBlockedBy(spec)
+    spec.castBlocked, spec.renewBlocked = RankBlockers(spec)
     return spec
 end
 
@@ -1570,16 +1585,67 @@ local function AmmoThreshold()
 end
 
 local BATTLE_SHOUT = { 25289, 11551, 11550, 11549, 6192, 5242, 6673 }
+local IS_BATTLE_SHOUT = {}
+for _, id in ipairs(BATTLE_SHOUT) do
+    IS_BATTLE_SHOUT[id] = true
+end
 
--- Rage drains between fights, so the reminder shows only while the shout is castable.
+-- The shout on the player from the last plain read and the casts of the player. 0: absent. nil: unknown.
+---@type number?
+local shoutExpiresAt
+-- A talent lengthens the shout, so the last plain read sets the duration.
+local shoutDuration = 120
+
+---@return number expiresAt 0 when the shout is absent
+local function ReadShoutExpiry()
+    for _, id in ipairs(BATTLE_SHOUT) do
+        local aura = C_UnitAuras.GetPlayerAuraBySpellID(id)
+        if aura then
+            local duration = Plain(aura.duration)
+            if duration and duration > 0 then
+                shoutDuration = duration
+            end
+            return Plain(aura.expirationTime) or 0
+        end
+    end
+    return 0
+end
+
+-- The cast event carries a plain spell ID in combat, for the player only.
+local shoutCastFrame = CreateFrame("Frame")
+BR.Client.RegisterEvent(shoutCastFrame, "UNIT_SPELLCAST_SUCCEEDED", "player")
+shoutCastFrame:SetScript("OnEvent", function(_, _, _, _, spellID)
+    if IS_BATTLE_SHOUT[Plain(spellID)] then
+        shoutExpiresAt = GetTime() + shoutDuration
+        BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
+    end
+end)
+
+-- The shout of another warrior refreshes the copy of the player unseen.
+---@return number?
+local function PredictShoutRemaining()
+    if not shoutExpiresAt then
+        return nil
+    end
+    local warriors = 0
+    for _, data in ipairs(BR.StateHelpers.GetValidUnits()) do
+        if data.class == "WARRIOR" then
+            warriors = warriors + 1
+        end
+    end
+    if warriors > 1 then
+        return nil
+    end
+    return max(shoutExpiresAt - GetTime(), 0)
+end
+
+-- The reminder shows only while the shout is castable, in combat too.
 -- The usable check includes talents that change the rage cost.
 ---@return boolean
 local function BattleShoutReady()
-    if BR.GameContext.IsInCombat() or BR.BuffState.IsRestricted() then
-        return false
-    end
-    for _, id in ipairs(BATTLE_SHOUT) do
-        if C_UnitAuras.GetPlayerAuraBySpellID(id) then
+    if not BR.BuffState.IsRestricted() then
+        shoutExpiresAt = ReadShoutExpiry()
+        if shoutExpiresAt > 0 then
             return false
         end
     end
@@ -1629,26 +1695,31 @@ local function UnitHasAnyAura(unit, auraIDs)
     return false
 end
 
----Every known blessing except the one that the main click casts and the ones that
----the unit has from any paladin or cannot take. The class lists do not apply, so the
----row can override them. A blessing needs a rank that the level of the unit accepts.
+---A ChoiceRead of a group member, with the unit level as ctx. The row needs only
+---the absent blessings, so a copy from any paladin reads as Other. A blessing with
+---no rank for the level reads as Blocked.
+---@param unit string
+---@param choice StanceChoice
+---@param level number
+---@return ChoiceCopy
+local function ReadMemberBlessing(unit, choice, level)
+    local Copy = BR.ClassChoices.Copy
+    if UnitHasAnyAura(unit, choice.auraIDs) then
+        return Copy.Other
+    end
+    if choice.castBlocked(unit) or not BR.Ranks.Fit(choice.spellIDs, level) then
+        return Copy.Blocked
+    end
+    return Copy.None
+end
+
 ---@param unit string
 ---@param spellID number
 ---@return number[][]
 local function OtherBlessings(_, unit, spellID)
     wipe(otherBlessings)
-    local main = BLESSING_BY_SPELL[spellID]
     local level = BR.Secret.Plain(UnitLevel(unit)) or -1
-    for _, choice in ipairs(PALADIN_BLESSINGS) do
-        if
-            choice ~= main
-            and BR.Ranks.Fit(choice.spellIDs, level)
-            and not UnitHasAnyAura(unit, choice.auraIDs)
-            and not choice.castBlocked(unit)
-        then
-            otherBlessings[#otherBlessings + 1] = choice.spellIDs
-        end
-    end
+    BR.ClassChoices.Others(unit, PALADIN_BLESSINGS, spellID, ReadMemberBlessing, level, otherBlessings)
     return otherBlessings
 end
 
@@ -1690,10 +1761,14 @@ local restInstanceID, restStartedAt
 
 ---GetTime()-based moment of the next Well-Rested gain while the player rests in the bag:
 ---the full stack, or at full stacks the duration refresh.
----@return number? endsAt nil when the player is not in the bag
+---@return number? endsAt nil when the player is not in the bag or is at max level
 ---@return number? sweepSeconds
 ---@return string? stacksText
 local function SleepingBagRestEnd()
+    local GameContext = BR.GameContext
+    if GameContext.GetPlayerLevel() >= GameContext.GetMaxExpansionLevel() then
+        return nil
+    end
     local GetPlayerAura = C_UnitAuras.GetUnitAuraBySpellID
     local resting = GetPlayerAura("player", SLEEPING_BAG.restingID)
     if not resting then
@@ -1836,6 +1911,19 @@ local function ComputeCampStage()
     return nil
 end
 
+---GetTime()-based end of the Welcoming Campfire countdown while the player sits or crafts.
+---@return number? endsAt nil when no countdown runs
+---@return number? duration
+local function CampCountdownEnd()
+    for _, spellID in ipairs(CAMP.countdownIDs) do
+        local aura = C_UnitAuras.GetUnitAuraBySpellID("player", spellID)
+        if aura and aura.duration and aura.duration > 0 then
+            return aura.expirationTime, aura.duration
+        end
+    end
+    return nil
+end
+
 -- One refresh asks for the stage from several callbacks in the same frame.
 local campStageAt, campStage, campKitID
 ---@return "sit"|"camp"|nil stage
@@ -1963,6 +2051,7 @@ local BUFF_TABLES = {
         {
             spellID = ARCANE_INTELLECT.auraIDs,
             castBlocked = ARCANE_INTELLECT.castBlocked,
+            renewBlocked = ARCANE_INTELLECT.renewBlocked,
             key = "intellect",
             name = L["Buff.ArcaneIntellect"],
             class = "MAGE",
@@ -1980,10 +2069,12 @@ local BUFF_TABLES = {
             reach = "raid",
             requiresKnownSpell = true,
             visibilityCondition = BattleShoutReady,
+            predictedRemaining = PredictShoutRemaining,
         },
         {
             spellID = DIVINE_SPIRIT.auraIDs,
             castBlocked = DIVINE_SPIRIT.castBlocked,
+            renewBlocked = DIVINE_SPIRIT.renewBlocked,
             key = "spirit",
             name = L["Buff.DivineSpirit"],
             class = "PRIEST",
@@ -1997,6 +2088,7 @@ local BUFF_TABLES = {
         {
             spellID = MARK_OF_THE_WILD.auraIDs,
             castBlocked = MARK_OF_THE_WILD.castBlocked,
+            renewBlocked = MARK_OF_THE_WILD.renewBlocked,
             key = "versatility",
             name = L["Buff.MarkOfTheWild"],
             class = "DRUID",
@@ -2006,7 +2098,7 @@ local BUFF_TABLES = {
             groupCast = MARK_OF_THE_WILD.groupCast,
             chatRequestable = true,
         },
-        -- Each member gets the blessing of their class list in the options grid.
+        -- A member wants the blessing of their class list, unless they have one from the player.
         {
             spellID = ALL_BLESSING_IDS,
             key = "paladinBlessing",
@@ -2029,6 +2121,7 @@ local BUFF_TABLES = {
         {
             spellID = POWER_WORD_FORTITUDE.auraIDs,
             castBlocked = POWER_WORD_FORTITUDE.castBlocked,
+            renewBlocked = POWER_WORD_FORTITUDE.renewBlocked,
             key = "stamina",
             name = L["Buff.PowerWordFortitude"],
             class = "PRIEST",
@@ -2552,6 +2645,10 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFood"],
             groupId = "food",
             consumableCategory = "food",
+            -- State.lua loads after this file.
+            countdown = function()
+                return BR.StateHelpers.EatingCountdown()
+            end,
             disabledInCompetitivePvP = true,
         },
         -- A healthstone is unique and has one use. No Soulwell exists.
@@ -2681,6 +2778,7 @@ local BUFF_TABLES = {
                 end
                 return kitID and CAMP_KIT_MACROS[kitID]
             end,
+            countdown = CampCountdownEnd,
             customCheck = function(isAuraRestricted)
                 return CanRenewCamp(isAuraRestricted)
                     and not C_UnitAuras.GetUnitAuraBySpellID("player", CAMP.benefitsID)
@@ -2697,17 +2795,6 @@ local BUFF_TABLES = {
             clickItem = SLEEPING_BAG.itemID,
             countdown = SleepingBagRestEnd,
             customCheck = function(isAuraRestricted)
-                local GameContext = BR.GameContext
-                if isAuraRestricted or GameContext.IsInCombat() then
-                    return false
-                end
-                if GameContext.GetPlayerLevel() >= GameContext.GetMaxExpansionLevel() then
-                    return false
-                end
-                -- The bag itself makes the player rest, so this check comes before the rest check.
-                if SleepingBagRestEnd() then
-                    return true
-                end
                 return CanPlaceSleepingBag(isAuraRestricted)
                     and not C_UnitAuras.GetUnitAuraBySpellID("player", SLEEPING_BAG.auraID)
             end,

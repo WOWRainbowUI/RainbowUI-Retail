@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.1.1
+## Version: v7.1.3
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -69,6 +69,7 @@ Core\TalentLoadoutEx.lua
 Core\Loadouts.lua
 Core\LoadoutActions.lua
 Core\Visibility.lua
+Core\ClassChoices.lua
 Core\State.lua
 Core\State\Stances.lua
 Core\State\Pets.lua

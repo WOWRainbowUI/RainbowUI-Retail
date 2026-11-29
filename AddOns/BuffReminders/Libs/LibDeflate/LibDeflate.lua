@@ -75,9 +75,9 @@ Their original licenses shall be comply when used.
 ]] --[[
 	Curseforge auto-packaging replacements:
 
-	Project Date: 2026-11-27T11:27:53Z
-	Project Hash: 5efd113d9658acf18cb27a2d131fb4d0758e0661
-	Project Version: v7.1.1
+	Project Date: 2026-11-28T18:34:21Z
+	Project Hash: b8baafec06418bd8c0f4cb6a4d8561b6b0d4408e
+	Project Version: v7.1.3
 --]] local LibDeflate
 
 do

@@ -758,18 +758,24 @@ end
 ---@param spellID number? The spell of the stored action
 ---@return number? spellID nil casts nothing
 ---@return string? unit
+---@return boolean? blocked No member who needs the buff is in range
+---@return number? group The raid subgroup that a group rank reaches
 local function PickDefCast(pickDef, frame, spellID)
     if pickDef.subChoices then
         return CurrentPick(frame)
     end
-    local groupSpellID, groupUnit = BR.BuffState.GetGroupCastSpellID(pickDef)
+    local groupSpellID, groupUnit, group = BR.BuffState.GetGroupCastSpellID(pickDef)
     if groupSpellID then
-        return groupSpellID, groupUnit
+        return groupSpellID, groupUnit, nil, group
     end
     if pickDef.classChoices then
         return BR.BuffState.GetChoiceCast(pickDef)
     end
-    return spellID, BR.BuffState.GetCastUnit(pickDef, "raid")
+    local unit, blocked = BR.BuffState.GetCastUnit(pickDef, "raid")
+    if blocked then
+        return nil, nil, true
+    end
+    return spellID, unit
 end
 
 ---The target of a click on the frame, from the target rule of its category.
@@ -1087,6 +1093,17 @@ local function CreateClickOverlay(frame)
             elseif overlay._br_action_type ~= "" and unit and (pinned or Plain(UnitIsUnit(unit, "player")) ~= true) then
                 local _, unitClass = UnitClass(unit)
                 name, class, hint = Plain(GetUnitName(unit, true)), Plain(unitClass), def.targetHint
+            end
+        elseif def and def.castOnMissing and overlay._br_action_type ~= "" then
+            local stored = overlay._br_action
+            local _, unit, blocked, group = PickDefCast(def, frame, stored and stored.spellID)
+            if blocked then
+                name = L["Tooltip.NoneInRange"]
+            elseif unit and (group or Plain(UnitIsUnit(unit, "player")) ~= true) then
+                -- In a raid, a group rank names its target also when it is the player, so the subgroup shows.
+                local _, unitClass = UnitClass(unit)
+                name, class = Plain(GetUnitName(unit, true)), Plain(unitClass)
+                hint = group and L["Tooltip.Subgroup"]:format(group)
             end
         end
         -- The anchor is the overlay: the cursor is over the overlay, not over the
@@ -2417,8 +2434,8 @@ local function ResolveAction(frame, category, db)
         -- The stored unit is the current pick, for the hover highlight. PreClick
         -- picks again at click time, because the group can change in between.
         if category == "raid" and def and def.castOnMissing then
-            local _, pickUnit = PickDefCast(def, frame, castableID)
-            local action = SpellAction(castableID, pickUnit or "player")
+            local _, pickUnit, blocked = PickDefCast(def, frame, castableID)
+            local action = SpellAction(castableID, not blocked and (pickUnit or "player") or nil)
             action.pickDef = def
             return action
         end
