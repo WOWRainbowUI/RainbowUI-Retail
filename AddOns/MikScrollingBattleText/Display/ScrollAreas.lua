@@ -67,16 +67,6 @@ function ScrollAreas:Resolve(identifier)
 	return settings or self.areas[self.config.defaultArea]
 end
 
-function ScrollAreas:ResolveKey(settings)
-	for key, areaSettings in pairs(self.areas) do
-		if areaSettings == settings then
-			return key
-		end
-	end
-
-	return self.config.defaultArea
-end
-
 function ScrollAreas:IsActive(identifier)
 	local settings = self:Resolve(identifier)
 	return settings ~= nil and not settings.disabled

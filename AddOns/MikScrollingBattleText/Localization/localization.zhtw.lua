@@ -50,8 +50,6 @@ L.MSG_ENABLE				= "啟用插件."
 L.MSG_PROFILE_RESET			= "重置設定"
 L.MSG_HITS					= "擊中"
 L.MSG_CRIT					= "爆擊"
-L.MSG_CRITS					= "爆擊"
-L.MSG_MULTIPLE_TARGETS		= "多數目標"
 L.MSG_READY_NOW				= "準備完畢"
 
 
@@ -75,7 +73,6 @@ L.MSG_DISPEL					= "驅散魔法"
 L.MSG_KILLING_BLOW				= "擊殺"
 L.MSG_TRIGGER_LOW_HEALTH		= "生命值偏低"
 L.MSG_TRIGGER_LOW_MANA			= "法力值偏低"
-L.MSG_TRIGGER_LOW_PET_HEALTH	= "寵物生命偏低"
 
 
 L.CP_FULL = "終結技就緒！"

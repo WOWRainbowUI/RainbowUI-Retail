@@ -124,7 +124,6 @@ local function HandleItems(parserEvent)
 		return
 	end
 
-	local qualityColor = ITEM_QUALITY_COLORS[itemQuality]
 	if qualityPatterns[itemQuality] then
 		itemName = string_format(qualityPatterns[itemQuality], itemName)
 	end

@@ -7,7 +7,6 @@ local L = MikSBT.translations
 
 local string_find = string.find
 local string_gsub = string.gsub
-local string_format = string.format
 
 local CopyTable = MikSBT.CopyTable
 local EraseTable = MikSBT.EraseTable
@@ -18,17 +17,11 @@ local SplitString = MikSBT.SplitString
 local Client = MikSBT.Compatibility.Client
 
 local IsClassic = Client.isClassicContent
-local IsCataClassic = Client.isCataClassic
 
 local DEFAULT_PROFILE_NAME = "Default"
 
-local PET_SPACE = PET .. " "
-
 local FLAG_YOU					= 0xF0000000
-local TARGET_TARGET				= 0x00010000
 local REACTION_HOSTILE			= 0x00000040
-
-local SPELLID_ELUSIVE_BREW		= 126453
 
 local SPELLID_LAVA_SURGE		= not IsClassic and 77762
 local SPELLID_REVENGE			= 6572

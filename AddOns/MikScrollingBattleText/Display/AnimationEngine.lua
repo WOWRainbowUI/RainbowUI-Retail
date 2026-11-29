@@ -11,7 +11,6 @@ local DisplayService = MikSBT.Display.Service
 local RestrictedValue = MikSBT.API.RestrictedValue
 
 local table_remove = table.remove
-local string_find = string.find
 
 local IsModDisabled = MSBTProfiles.IsModDisabled
 
@@ -34,8 +33,6 @@ local DEFAULT_SCROLL_HEIGHT = 260
 local DEFAULT_SCROLL_WIDTH = 40
 local DEFAULT_ANIMATION_STYLE = "Straight"
 local DEFAULT_STICKY_ANIMATION_STYLE = "Pow"
-
-local DEFAULT_SOUND_PATH = "Interface\\AddOns\\MikScrollingBattleText\\Sounds\\"
 
 local TEMP_TEXTURE_PATH = "Interface\\Icons\\Temp"
 
