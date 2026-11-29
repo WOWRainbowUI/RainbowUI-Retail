@@ -2298,7 +2298,7 @@ function ns.ReadWandSchool()
         local text = type(line) == "table" and ns.Public(line) and line.leftText
         if ns.Text(text) then
             local lower = text:lower()
-            local low, high, word = lower:match("^(%d+) %- (%d+) (%a+) damage$")
+            local low, word = lower:match("^(%d+) %- %d+ (%a+) damage$")
             if low and SCHOOL_WORDS[word] then return SCHOOL_WORDS[word] end
             if lower:match("^%d+ %- %d+ damage$") then return ns.SCHOOL_PHYSICAL end
         end

@@ -20,7 +20,6 @@ local DisableControls = MSBTPopups.DisableControls
 
 local fonts = MSBTMedia.fonts
 
-local IsClassic = MikSBT.Compatibility.Client.isClassicContent
 local IsForever = MikSBT.Compatibility.Client.isForever
 
 
@@ -237,7 +236,15 @@ local function GeneralTab_ValidateFont(name, path)
 		tabFrames.general.fontPathValidationFontString = validator
 	end
 	local ok, loaded = pcall(validator.SetFont, validator, path, 14, "")
-	if not ok or loaded ~= true then return locale.invalidPath end
+	if not ok then return locale.invalidPath end
+	if loaded == true then return end
+	-- Forever can apply the font even when SetFont reports false.
+	if IsForever then
+		local readOk, appliedPath = pcall(validator.GetFont, validator)
+		local applied = readOk and NormalizeFontPath(appliedPath)
+		if applied and applied:lower() == path:lower() then return end
+	end
+	return locale.invalidPath
 end
 
 local function GeneralTab_ShowAddFont(parentFrame, anchorFrame, anchorPoint, relativePoint, hideHandler)

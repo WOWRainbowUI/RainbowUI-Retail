@@ -26,8 +26,6 @@ L.MSG_ENABLE					= "Мод включен."
 L.MSG_PROFILE_RESET				= "Сброс профиля"
 L.MSG_HITS						= "Попадания"
 L.MSG_CRIT						= "Крит"
-L.MSG_CRITS						= "Критов"
-L.MSG_MULTIPLE_TARGETS			= "Несколько"
 L.MSG_READY_NOW					= "Готов"
 
 L.MSG_INCOMING			= "Входящий"
@@ -42,7 +40,6 @@ L.MSG_DISPEL					= "Рассеяно"
 L.MSG_KILLING_BLOW				= "Победный удар!"
 L.MSG_TRIGGER_LOW_HEALTH		= "Малый запас здоровья"
 L.MSG_TRIGGER_LOW_MANA			= "Малый запас маны"
-L.MSG_TRIGGER_LOW_PET_HEALTH	= "Малый запас здоровья питомца"
 
 -- Recent feature translations (2026-11-13).
 L.COSMIC = "Космическая"

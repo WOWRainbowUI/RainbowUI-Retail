@@ -2,7 +2,6 @@
 local math_floor = math.floor
 local math_ceil = math.ceil
 local math_random = math.random
-local math_max = math.max
 local math_abs = math.abs
 local math_sqrt = math.sqrt
 

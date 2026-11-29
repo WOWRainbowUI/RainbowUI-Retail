@@ -39,8 +39,6 @@ L.MSG_ENABLE				= "Addon Abilitato."
 L.MSG_PROFILE_RESET			= "Profilo Reimpostato"
 L.MSG_HITS					= "Colpi"
 L.MSG_CRIT					= "Critico"
-L.MSG_CRITS					= "Critici"
-L.MSG_MULTIPLE_TARGETS		= "Multipli"
 L.MSG_READY_NOW				= "Pronto Ora"
 
 L.MSG_INCOMING			= "In Arrivo"
@@ -55,7 +53,6 @@ L.MSG_DISPEL					= "Dissipare"
 L.MSG_KILLING_BLOW				= "Colpo Mortale"
 L.MSG_TRIGGER_LOW_HEALTH		= "Vita Bassa"
 L.MSG_TRIGGER_LOW_MANA			= "Mana Basso"
-L.MSG_TRIGGER_LOW_PET_HEALTH	= "Vita Famiglio Bassa"
 
 -- Recent feature translations (2026-11-13).
 L.COSMIC = "Cosmico"

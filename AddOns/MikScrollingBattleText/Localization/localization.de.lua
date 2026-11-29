@@ -34,8 +34,6 @@ L.MSG_ENABLE				= "Addon aktiviert."
 L.MSG_PROFILE_RESET			= "Profil zurückgesetzt."
 L.MSG_HITS					= "Treffer"
 L.MSG_CRIT					= "Krit"
-L.MSG_CRITS					= "Krits"
-L.MSG_MULTIPLE_TARGETS		= "Mehrere"
 L.MSG_READY_NOW				= "verfügbar"
 
 L.MSG_INCOMING			= "Eingehend"
@@ -51,7 +49,6 @@ L.MSG_CONTROL_BROKEN			= "Kontrolleffekt gebrochen"
 L.MSG_KILLING_BLOW				= "Todesstoß"
 L.MSG_TRIGGER_LOW_HEALTH		= "Wenig Gesundheit"
 L.MSG_TRIGGER_LOW_MANA			= "Wenig Mana"
-L.MSG_TRIGGER_LOW_PET_HEALTH	= "Wenig Begleiter Gesundheit"
 
 -- Recent feature translations (2026-11-13).
 L.COSMIC = "Kosmisch"

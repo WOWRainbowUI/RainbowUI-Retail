@@ -36,8 +36,6 @@ L.MSG_ENABLE				= "애드온을 사용합니다."
 L.MSG_PROFILE_RESET			= "프로필이 초기화 되었습니다."
 L.MSG_HITS					= "회"
 L.MSG_CRIT					= "치명타"
-L.MSG_CRITS					= "x치명타"
-L.MSG_MULTIPLE_TARGETS		= "다수"
 L.MSG_READY_NOW				= "[대기완료]"
 
 L.MSG_INCOMING			= "자신이 받은 메세지"
@@ -52,7 +50,6 @@ L.MSG_DISPEL					= "해제"
 L.MSG_KILLING_BLOW				= "결정타"
 L.MSG_TRIGGER_LOW_HEALTH		= "생명력 낮음"
 L.MSG_TRIGGER_LOW_MANA			= "마나 낮음"
-L.MSG_TRIGGER_LOW_PET_HEALTH	= "소환수 생명력 낮음"
 
 -- Recent feature translations (2026-11-13).
 L.COSMIC = "우주"
