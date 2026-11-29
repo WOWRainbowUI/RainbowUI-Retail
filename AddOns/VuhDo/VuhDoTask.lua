@@ -66,6 +66,7 @@ VUHDO_DEFER_ACQUIRE_OVERLAY_CONTAINER = 42;
 VUHDO_DEFER_FLUSH_PENDING_OVERLAY_REBUILD = 43;
 VUHDO_DEFER_VOLATILE_PASS_FOR_BUTTON = 44;
 VUHDO_DEFER_SYNC_SWIFTMEND_OVERLAY_GATES = 45;
+VUHDO_DEFER_INIT_HEALTH_BARS_FOR = 46;
 
 local VUHDO_DEFERRED_TASK_TYPES = {
 	VUHDO_DEFER_UPDATE_HEALTH,
@@ -111,6 +112,7 @@ local VUHDO_DEFERRED_TASK_TYPES = {
 	VUHDO_DEFER_FLUSH_PENDING_OVERLAY_REBUILD,
 	VUHDO_DEFER_VOLATILE_PASS_FOR_BUTTON,
 	VUHDO_DEFER_SYNC_SWIFTMEND_OVERLAY_GATES,
+	VUHDO_DEFER_INIT_HEALTH_BARS_FOR,
 };
 
 local VUHDO_COMBAT_UNSAFE_TASKS = {
@@ -141,9 +143,14 @@ local sDeferredTaskDelegates;
 local sNextTaskEnqueueOrder = 0;
 local sCombatHeldTasks = { };
 local sCombatHeldTaskMap = { };
+local sCombatSafeTasks = { };
+local sCombatUnsafeTasks = { };
 local sSortedCostHistory = { };
 local sSkippedHighPriorityTasks = { };
 local sIsStarvationTaskDue = false;
+local sTaskDedupNilSentinel = { };
+local sTaskDedupRoots = { };
+local sTaskDedupNoArgLeaves = { };
 
 local VUHDO_DEFERRED_TASK_PROFILING_ENABLED = false;
 
@@ -260,6 +267,9 @@ local VUHDO_TASK_QUEUE_MAP = { };
 
 local VUHDO_processPendingAuraContainerBuilds;
 local VUHDO_processPendingNativeAuraSounds;
+local VUHDO_setBouquetEvalQueueing;
+local VUHDO_getPendingBouquetEvalCost;
+local VUHDO_processPendingBouquetEvals;
 
 local VUHDO_argToString = VUHDO_argToString;
 
@@ -377,6 +387,17 @@ end
 function VUHDO_deferUpdateHealthBarsFor(aUnit, aMode, aPriority)
 
 	VUHDO_deferTask(VUHDO_DEFER_UPDATE_HEALTH_BARS_FOR, aPriority or VUHDO_DEFERRED_TASK_PRIORITY_HIGH, aUnit, aMode);
+
+	return;
+
+end
+
+
+
+--
+function VUHDO_deferInitHealthBarsFor(aUnit, aPriority)
+
+	VUHDO_deferTask(VUHDO_DEFER_INIT_HEALTH_BARS_FOR, aPriority or VUHDO_DEFERRED_TASK_PRIORITY_HIGH, aUnit);
 
 	return;
 
@@ -646,12 +667,9 @@ end
 
 do
 	--
-	local sTaskDedupNilSentinel = { };
-	local sTaskDedupRoots = { };
-	local sTaskDedupNoArgLeaves = { };
 	local tDedupNode;
 	local tDedupArg;
-	local function VUHDO_getTaskKey(aType, aArgs)
+	function VUHDO_getTaskKey(aType, aArgs)
 
 		if #aArgs == 0 then
 			tDedupNode = sTaskDedupNoArgLeaves[aType];
@@ -696,56 +714,34 @@ do
 
 
 	--
-	local function VUHDO_heapCompare(aTaskA, aTaskB)
-
-		if aTaskA["priority"] ~= aTaskB["priority"] then
-			return aTaskA["priority"] > aTaskB["priority"];
-		end
-
-		if aTaskA["enqueueOrder"] ~= aTaskB["enqueueOrder"] then
-			return aTaskA["enqueueOrder"] < aTaskB["enqueueOrder"];
-		end
-
-		return aTaskA["heapIndex"] < aTaskB["heapIndex"];
-
-	end
-
-
-
-	--
-	local tTaskA;
-	local tTaskB;
-	local function VUHDO_heapSwap(aHeap, anIndexA, anIndexB)
-
-		tTaskA = aHeap[anIndexA];
-		tTaskB = aHeap[anIndexB];
-
-		aHeap[anIndexA] = tTaskB;
-		aHeap[anIndexB] = tTaskA;
-
-		tTaskA["heapIndex"] = anIndexB;
-		tTaskB["heapIndex"] = anIndexA;
-
-		return;
-
-	end
-
-
-
-	--
+	local tMovingTask;
+	local tMovingPriority;
+	local tMovingEnqueueOrder;
 	local tChildIndex;
 	local tParentIndex;
+	local tParentTask;
 	local function VUHDO_heapSiftUp(aHeap, anIndex)
 
+		tMovingTask = aHeap[anIndex];
+		tMovingPriority = tMovingTask["priority"];
+		tMovingEnqueueOrder = tMovingTask["enqueueOrder"];
 		tChildIndex = anIndex;
-		tParentIndex = floor(tChildIndex / 2);
 
-		while tChildIndex > 1 and VUHDO_heapCompare(aHeap[tChildIndex], aHeap[tParentIndex]) do
-			VUHDO_heapSwap(aHeap, tChildIndex, tParentIndex);
-
-			tChildIndex = tParentIndex;
+		while tChildIndex > 1 do
 			tParentIndex = floor(tChildIndex / 2);
+			tParentTask = aHeap[tParentIndex];
+
+			if tMovingPriority < tParentTask["priority"] or (tMovingPriority == tParentTask["priority"] and tMovingEnqueueOrder > tParentTask["enqueueOrder"]) then
+				break;
+			end
+
+			aHeap[tChildIndex] = tParentTask;
+			tParentTask["heapIndex"] = tChildIndex;
+			tChildIndex = tParentIndex;
 		end
+
+		aHeap[tChildIndex] = tMovingTask;
+		tMovingTask["heapIndex"] = tChildIndex;
 
 		return;
 
@@ -754,36 +750,63 @@ do
 
 
 	--
+	local tMovingTask;
+	local tMovingPriority;
+	local tMovingEnqueueOrder;
 	local tParentIndex;
 	local tLeftChildIndex;
 	local tRightChildIndex;
-	local tSwapIndex;
+	local tChildIndex;
+	local tChildTask;
+	local tChildPriority;
+	local tChildEnqueueOrder;
+	local tRightChildTask;
+	local tRightChildPriority;
+	local tRightChildEnqueueOrder;
 	local function VUHDO_heapSiftDown(aHeap, anIndex, aNumElements)
 
+		tMovingTask = aHeap[anIndex];
+		tMovingPriority = tMovingTask["priority"];
+		tMovingEnqueueOrder = tMovingTask["enqueueOrder"];
 		tParentIndex = anIndex;
 
 		while true do
 			tLeftChildIndex = tParentIndex * 2;
 			tRightChildIndex = tLeftChildIndex + 1;
 
-			tSwapIndex = tParentIndex;
-
-			if tLeftChildIndex <= aNumElements and VUHDO_heapCompare(aHeap[tLeftChildIndex], aHeap[tSwapIndex]) then
-				tSwapIndex = tLeftChildIndex;
-			end
-
-			if tRightChildIndex <= aNumElements and VUHDO_heapCompare(aHeap[tRightChildIndex], aHeap[tSwapIndex]) then
-				tSwapIndex = tRightChildIndex;
-			end
-
-			if tSwapIndex == tParentIndex then
+			if tLeftChildIndex > aNumElements then
 				break;
 			end
 
-			VUHDO_heapSwap(aHeap, tParentIndex, tSwapIndex);
+			tChildIndex = tLeftChildIndex;
+			tChildTask = aHeap[tChildIndex];
+			tChildPriority = tChildTask["priority"];
+			tChildEnqueueOrder = tChildTask["enqueueOrder"];
 
-			tParentIndex = tSwapIndex;
+			if tRightChildIndex <= aNumElements then
+				tRightChildTask = aHeap[tRightChildIndex];
+				tRightChildPriority = tRightChildTask["priority"];
+				tRightChildEnqueueOrder = tRightChildTask["enqueueOrder"];
+
+				if tChildPriority < tRightChildPriority or (tChildPriority == tRightChildPriority and tChildEnqueueOrder > tRightChildEnqueueOrder) then
+					tChildIndex = tRightChildIndex;
+					tChildTask = tRightChildTask;
+					tChildPriority = tRightChildPriority;
+					tChildEnqueueOrder = tRightChildEnqueueOrder;
+				end
+			end
+
+			if tMovingPriority > tChildPriority or (tMovingPriority == tChildPriority and tMovingEnqueueOrder < tChildEnqueueOrder) then
+				break;
+			end
+
+			aHeap[tParentIndex] = tChildTask;
+			tChildTask["heapIndex"] = tParentIndex;
+			tParentIndex = tChildIndex;
 		end
+
+		aHeap[tParentIndex] = tMovingTask;
+		tMovingTask["heapIndex"] = tParentIndex;
 
 		return;
 
@@ -848,7 +871,7 @@ do
 
 	--
 	local tOldPriority;
-	local function VUHDO_heapUpdateTask(aHeap, aTask, aNewPriority)
+	function VUHDO_heapUpdateTask(aHeap, aTask, aNewPriority)
 
 		tOldPriority = aTask["priority"];
 
@@ -863,9 +886,11 @@ do
 		return;
 
 	end
+end
 
 
 
+do
 	--
 	local tTaskChunkSnapshots;
 	local tNewSnapshot;
@@ -1070,7 +1095,7 @@ do
 		tMetrics["totalTimeUsByTypeSession"][aTaskType] = tMetrics["totalTimeUsByTypeSession"][aTaskType] + aTaskDurationUs;
 		tMetrics["queueTimeUsByTypeSession"][aTaskType] = tMetrics["queueTimeUsByTypeSession"][aTaskType] + (aQueueTimeUs or 0);
 
-		if aQueueTimeUs and aQueueTimeUs > 0 then
+		if aQueueTimeUs then
 			if not tMetrics["queueTimeTailMeanTrackerByType"] then
 				tMetrics["queueTimeTailMeanTrackerByType"] = { };
 			end
@@ -1187,7 +1212,7 @@ do
 			tNewTask["taskKey"] = VUHDO_getTaskKey(aType, tNewTask["args"]);
 
 			if VUHDO_DEFERRED_TASK_PROFILING_ENABLED then
-				tNewTask["enqueueTime"] = GetTime();
+				tNewTask["enqueueTime"] = debugprofilestop();
 			end
 
 			tTaskKey = tNewTask["taskKey"];
@@ -1528,7 +1553,7 @@ do
 			tQueueTimeUs = 0;
 
 			if tTask["enqueueTime"] then
-				tQueueTimeUs = (GetTime() - tTask["enqueueTime"]) * 1000000;
+				tQueueTimeUs = (debugprofilestop() - tTask["enqueueTime"]) * 1000;
 			end
 
 			VUHDO_DEFERRED_TASK_STATE["invocationCountByType"][tTaskType] = (VUHDO_DEFERRED_TASK_STATE["invocationCountByType"][tTaskType] or 0) + 1;
@@ -1637,7 +1662,7 @@ do
 		tQueueTimeUs = 0;
 
 		if aTask["enqueueTime"] then
-			tQueueTimeUs = (GetTime() - aTask["enqueueTime"]) * 1000000;
+			tQueueTimeUs = (debugprofilestop() - aTask["enqueueTime"]) * 1000;
 		end
 
 		VUHDO_updateDeferredTaskIndividualMetrics(aTaskType, aTaskDurationUs, tArgsSummary, #aTask["args"] or 0, tQueueTimeUs);
@@ -1759,7 +1784,7 @@ do
 				break;
 			end
 
-			if (debugprofilestop() * 1000) > tHardStopTime and tTasksCompleted >= tTaskConfig["MIN_TASKS_PER_FRAME"] then
+			if (debugprofilestop() * 1000) + VUHDO_getPendingBouquetEvalCost() > tHardStopTime and tTasksCompleted >= tTaskConfig["MIN_TASKS_PER_FRAME"] then
 				VUHDO_incrementDeferredTaskHardStops();
 
 				break;
@@ -1782,7 +1807,7 @@ do
 				if tTasksCompleted >= tTaskConfig["MIN_TASKS_PER_FRAME"] then
 					tNowUs = debugprofilestop() * 1000;
 
-					if tNowUs > tSoftStopTime or tNowUs + VUHDO_getTaskBudgetEstimate(tTaskType) > tHardStopTime then
+					if tNowUs > tSoftStopTime or tNowUs + VUHDO_getTaskBudgetEstimate(tTaskType) + VUHDO_getPendingBouquetEvalCost() > tHardStopTime then
 						break;
 					end
 				end
@@ -1824,7 +1849,7 @@ do
 				tNowUs = debugprofilestop() * 1000;
 				tBudgetUs = VUHDO_getTaskBudgetEstimate(tTaskType);
 
-				if tNowUs + tBudgetUs <= tHardStopTime then
+				if tNowUs + tBudgetUs + VUHDO_getPendingBouquetEvalCost() <= tHardStopTime then
 					_, _, tTaskDurationUs = VUHDO_executeSingleTask(tStarvationTask);
 
 					VUHDO_recordExecutedTaskMetrics(tStarvationTask, tTaskType, tTaskDurationUs, tBudgetUs, tTaskMetricsForSnapshot);
@@ -1875,6 +1900,8 @@ do
 			return;
 		end
 
+		VUHDO_setBouquetEvalQueueing(true);
+
 		if #VUHDO_TASK_PRIORITY_QUEUE > 0 or #sCombatHeldTasks > 0 then
 			if VUHDO_DEFERRED_TASK_PROFILING_ENABLED then
 				if MeasureCall then
@@ -1901,6 +1928,14 @@ do
 			else
 				tNumTasksProcessed = VUHDO_executeDeferredTaskChunk();
 			end
+		end
+
+		VUHDO_setBouquetEvalQueueing(false);
+
+		tDrainSuccess, tDrainError = xpcall(VUHDO_processPendingBouquetEvals, VUHDO_deferredTaskErrorHandler);
+
+		if not tDrainSuccess then
+			VUHDO_Msg(format("Pending bouquet eval failure:\nError: %s", tostring(tDrainError)));
 		end
 
 		if GetTime() - tTaskState["lastAdjustTime"] >= tTaskConfig["ADJUST_INTERVAL_SECS"] then
@@ -2067,6 +2102,7 @@ do
 	local tTasksPerSecond;
 	local tTasksPerCentumMs;
 	local tTotalQueueTimeUsForType;
+	local tAvgQueueTimeUsForType;
 	local tQueueTailMeans;
 	local tBudgetStats;
 	local tBudgetNowUs;
@@ -2200,13 +2236,15 @@ do
 					tQueueTailMeanValues[tIndex] = VUHDO_formatTime(tQueueTailMeans[tTailMeanKey] or 0) or "0 us";
 				end
 
-				tQueueFormatArgs = { VUHDO_formatTime(tTotalQueueTimeUsForType) };
+				tAvgQueueTimeUsForType = tProcessed > 0 and (tTotalQueueTimeUsForType / tProcessed) or 0;
+
+				tQueueFormatArgs = { VUHDO_formatTime(tTotalQueueTimeUsForType), VUHDO_formatTime(tAvgQueueTimeUsForType) };
 
 				for tIndex = 1, #tQueueTailMeanValues do
 					tinsert(tQueueFormatArgs, tQueueTailMeanValues[tIndex]);
 				end
 
-				VUHDO_Msg(format("    |cff98FB98Queue:|r Total=%s, " .. tTailMeanFormat, unpack(tQueueFormatArgs)));
+				VUHDO_Msg(format("    |cff98FB98Queue:|r Total=%s, Avg=%s, " .. tTailMeanFormat, unpack(tQueueFormatArgs)));
 
 				tBudgetStats = VUHDO_DEFERRED_TASK_STATE["budgetStatsByType"] and VUHDO_DEFERRED_TASK_STATE["budgetStatsByType"][tTaskType];
 
@@ -2342,8 +2380,6 @@ local tIterationCount;
 local tTotalTasksProcessed;
 local tCurrentTask;
 local tTasksProcessedThisIteration;
-local tCombatSafeTasks;
-local tCombatUnsafeTasks;
 function VUHDO_processCombatUnsafeTasksBeforeLockdown()
 
 	if not VUHDO_CONFIG["USE_DEFERRED_REDRAW"] then
@@ -2355,20 +2391,20 @@ function VUHDO_processCombatUnsafeTasksBeforeLockdown()
 
 	repeat
 		tTasksProcessedThisIteration = 0;
-		tCombatSafeTasks = { };
-		tCombatUnsafeTasks = { };
+		twipe(sCombatSafeTasks);
+		twipe(sCombatUnsafeTasks);
 
 		while #VUHDO_TASK_PRIORITY_QUEUE > 0 do
 			tCurrentTask = VUHDO_heapExtractTop(VUHDO_TASK_PRIORITY_QUEUE, VUHDO_TASK_QUEUE_MAP);
 
 			if VUHDO_COMBAT_UNSAFE_TASKS[tCurrentTask["type"]] then
-				tinsert(tCombatUnsafeTasks, tCurrentTask);
+				tinsert(sCombatUnsafeTasks, tCurrentTask);
 			else
-				tinsert(tCombatSafeTasks, tCurrentTask);
+				tinsert(sCombatSafeTasks, tCurrentTask);
 			end
 		end
 
-		for _, tTask in ipairs(tCombatUnsafeTasks) do
+		for _, tTask in ipairs(sCombatUnsafeTasks) do
 			tSuccess, _ = VUHDO_executeSingleTask(tTask);
 
 			if tSuccess then
@@ -2379,7 +2415,7 @@ function VUHDO_processCombatUnsafeTasksBeforeLockdown()
 			VUHDO_DEFERRED_TASK_POOL:release(tTask);
 		end
 
-		for _, tTask in ipairs(tCombatSafeTasks) do
+		for _, tTask in ipairs(sCombatSafeTasks) do
 			VUHDO_heapInsert(VUHDO_TASK_PRIORITY_QUEUE, tTask, VUHDO_TASK_QUEUE_MAP);
 		end
 
@@ -2387,6 +2423,9 @@ function VUHDO_processCombatUnsafeTasksBeforeLockdown()
 		VUHDO_checkAllSemaphoreTimeouts();
 
 	until tTasksProcessedThisIteration == 0 or tIterationCount > 10;
+
+	twipe(sCombatSafeTasks);
+	twipe(sCombatUnsafeTasks);
 
 	if VUHDO_DEFERRED_TASK_PROFILING_ENABLED then
 		VUHDO_Msg("WARNING: Processed " .. tTotalTasksProcessed .. " combat-unsafe tasks in " .. tIterationCount .. " iterations before combat lockdown.");
@@ -2411,6 +2450,7 @@ function VUHDO_initTaskSystem()
 		sDeferredTaskDelegates = {
 			[VUHDO_DEFER_UPDATE_HEALTH] = _G["VUHDO_updateHealth"],
 			[VUHDO_DEFER_UPDATE_HEALTH_BARS_FOR] = _G["VUHDO_updateHealthBarsFor"],
+			[VUHDO_DEFER_INIT_HEALTH_BARS_FOR] = _G["VUHDO_initHealthBarsFor"],
 			[VUHDO_DEFER_SET_HEALTH] = _G["VUHDO_setHealth"],
 			[VUHDO_DEFER_UPDATE_SHIELD_BAR] = _G["VUHDO_updateShieldBar"],
 			[VUHDO_DEFER_UPDATE_HEAL_ABSORB_BAR] = _G["VUHDO_updateHealAbsorbBar"],
@@ -2490,6 +2530,9 @@ function VUHDO_initTaskSystem()
 
 		VUHDO_processPendingAuraContainerBuilds = _G["VUHDO_processPendingAuraContainerBuilds"];
 		VUHDO_processPendingNativeAuraSounds = _G["VUHDO_processPendingNativeAuraSounds"];
+		VUHDO_setBouquetEvalQueueing = _G["VUHDO_setBouquetEvalQueueing"];
+		VUHDO_getPendingBouquetEvalCost = _G["VUHDO_getPendingBouquetEvalCost"];
+		VUHDO_processPendingBouquetEvals = _G["VUHDO_processPendingBouquetEvals"];
 
 		VUHDO_DEFERRED_TASK_STATE["isInit"] = true;
 	end

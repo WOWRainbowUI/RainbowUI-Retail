@@ -14,6 +14,9 @@ local VUHDO_removeHots;
 local VUHDO_removeAllDebuffIcons;
 local VUHDO_updateTargetBars;
 local VUHDO_updateHealthBarsFor;
+local VUHDO_initHealthBarsFor;
+local VUHDO_invalidateUnitBouquetChangeStates;
+local VUHDO_getUnitButtons;
 local VUHDO_getUnitButtonsSafe;
 local VUHDO_getPlayerTargetFrame;
 local VUHDO_cleanupSpellTraceForUnit;
@@ -39,6 +42,9 @@ function VUHDO_playerTargetEventHandlerInitLocalOverrides()
 	VUHDO_removeAllDebuffIcons = _G["VUHDO_removeAllDebuffIcons"];
 	VUHDO_updateTargetBars = _G["VUHDO_updateTargetBars"];
 	VUHDO_updateHealthBarsFor = _G["VUHDO_updateHealthBarsFor"];
+	VUHDO_initHealthBarsFor = _G["VUHDO_initHealthBarsFor"];
+	VUHDO_invalidateUnitBouquetChangeStates = _G["VUHDO_invalidateUnitBouquetChangeStates"];
+	VUHDO_getUnitButtons = _G["VUHDO_getUnitButtons"];
 	VUHDO_getUnitButtonsSafe = _G["VUHDO_getUnitButtonsSafe"];
 	VUHDO_getPlayerTargetFrame = _G["VUHDO_getPlayerTargetFrame"];
 	VUHDO_cleanupSpellTraceForUnit = _G["VUHDO_cleanupSpellTraceForUnit"];
@@ -58,7 +64,7 @@ local VUHDO_CURR_PLAYER_TARGET = nil;
 local tTargetUnit;
 local tOldTarget;
 local tEmptyInfo = { };
-function VUHDO_updatePlayerTarget()
+function VUHDO_updatePlayerTarget(anIsFullRefreshPending)
 
 	tTargetUnit = nil;
 
@@ -78,12 +84,19 @@ function VUHDO_updatePlayerTarget()
 		VUHDO_updateUnitRange("target");
 
 		VUHDO_determineIncHeal("target");
-		VUHDO_updateHealth("target", 9); -- VUHDO_UPDATE_INC
+
+		if not VUHDO_INTERNAL_TOGGLES[27] then -- VUHDO_UPDATE_PLAYER_TARGET
+			VUHDO_updateHealth("target", 9); -- VUHDO_UPDATE_INC
+		end
 	end
 
 	tOldTarget = VUHDO_CURR_PLAYER_TARGET;
 	VUHDO_CURR_PLAYER_TARGET = tTargetUnit; -- Wg. callback erst umkopieren
-	VUHDO_updateBouquetsForEvent(tOldTarget, 8); -- VUHDO_UPDATE_TARGET
+
+	if tOldTarget ~= tTargetUnit then
+		VUHDO_updateBouquetsForEvent(tOldTarget, 8); -- VUHDO_UPDATE_TARGET
+	end
+
 	VUHDO_updateBouquetsForEvent(tTargetUnit, 8); -- VUHDO_UPDATE_TARGET
 	VUHDO_clParserSetCurrentTarget(tTargetUnit);
 
@@ -98,6 +111,12 @@ function VUHDO_updatePlayerTarget()
 			VUHDO_fullAuraRefresh("target");
 
 			VUHDO_setHealth("target", 1); -- VUHDO_UPDATE_ALL
+
+			if anIsFullRefreshPending and VUHDO_getUnitButtons("target") then
+				VUHDO_invalidateUnitBouquetChangeStates("target");
+			else
+				VUHDO_initHealthBarsFor("target");
+			end
 
 		else
 			VUHDO_clearUnitAuraCache("target");
@@ -115,10 +134,9 @@ function VUHDO_updatePlayerTarget()
 			VUHDO_unregisterUnitForEvents("target");
 
 			VUHDO_RAID["target"] = nil;
-		end
 
-		VUHDO_updateHealthBarsFor("target", 1); -- VUHDO_UPDATE_ALL
-		VUHDO_initEventBouquetsFor("target");
+			VUHDO_initHealthBarsFor("target");
+		end
 
 	end
 

@@ -18,7 +18,7 @@
 				</Anchors>
 				<Layers>
 					<Layer>
-						<FontString name="$parentLabel" inherits="VuDoDefaultFontTemplate" text="特別注意: 法術按鍵設定不會儲存到設定檔中，請從 工具 => 按鍵配置 儲存法術按鍵設定。">
+						<FontString name="$parentLabel" inherits="VuDoDefaultFontTemplate" text="VUHDO_I18N_PROFILE_SPELL_ASSIGN_NOTE">
 							<Anchors>
 								<Anchor point="TOPLEFT" />
 								<Anchor point="BOTTOMRIGHT" />
@@ -699,7 +699,7 @@
 					<Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
 						<Layers>
 							<Layer>
-								<FontString name="$parentLabel" text="傳送設定檔" inherits="VuDoDefaultTitleFontTemplate">
+								<FontString name="$parentLabel" text="VUHDO_I18N_SEND_PROFILE" inherits="VuDoDefaultTitleFontTemplate">
 								</FontString>
 							</Layer>
 						</Layers>

@@ -274,6 +274,7 @@
 	</Frames>
 	<Scripts>
 		<OnShow>VUHDO_lnfPatchFont(self, "TitleString"); VUHDO_lnfColorSwatchInitFromModel(self)</OnShow>
+		<OnHide>VUHDO_lnfColorSwatchOnHide(self)</OnHide>
 		<OnMouseDown>VUHDO_lnfColorSwatchShowColorPicker(self, button)</OnMouseDown>
 		<OnEnter>VUHDO_lnfShowTooltip(self)</OnEnter>
 		<OnLeave>VUHDO_lnfHideTooltip(self)</OnLeave>
@@ -1336,7 +1337,7 @@
 	</Scripts>
 </Button>
 
-<Button name="VuhDoShareButtonTemplate" text="分享..." inherits="VuhDoIconButtonTemplate" virtual="true">
+<Button name="VuhDoShareButtonTemplate" text="VUHDO_I18N_SHARE_ELLIPSIS" inherits="VuhDoIconButtonTemplate" virtual="true">
 	<KeyValues>
 		<KeyValue key="skinIconKey" value="icon_share" type="string"/>
 	</KeyValues>
@@ -3116,7 +3117,7 @@
 <StatusBar name="VuhDoProgressBar" virtual="true" inherits="VuhDoStatusBar">
 	<Layers>
 		<Layer>
-			<FontString name="$parentText" text="請稍候" inherits="VuDoDarkTitleFontTemplate">
+			<FontString name="$parentText" text="VUHDO_I18N_PLEASE_WAIT" inherits="VuDoDarkTitleFontTemplate">
 			</FontString>
 		</Layer>
 	</Layers>

@@ -115,7 +115,7 @@ function VUHDO_keyLayoutInitSpecCheckButton(aCheckButton, aSpecId)
 		local _, tSpecName = GetSpecializationInfo(tSpecId);
 
 		if tSpecName then
-			_G[aCheckButton:GetName() .. "Label"]:SetText(tIndexName .. "\n(" .. string.sub(tSpecName,1,6) .. ")"); -- 暫時修正
+			_G[aCheckButton:GetName() .. "Label"]:SetText(tIndexName .. "\n(" .. VUHDO_utf8Cut(tSpecName, 4) .. ")");
 		end
 	end
 
@@ -413,11 +413,11 @@ end
 function VUHDO_shareCurrentKeyLayout(aUnitName, aKeyLayoutName)
 	local tLayout = VUHDO_SPELL_LAYOUTS[aKeyLayoutName];
 	if not tLayout then
-		VUHDO_Msg("沒有這個按鍵配置名稱 \"" .. (aKeyLayoutName or "") .. "\"", 1, 0.4, 0.4);
+		VUHDO_Msg(format(VUHDO_I18N_NO_KEY_LAYOUT_NAMED, aKeyLayoutName or ""), 1, 0.4, 0.4);
 		return;
 	end
 
-	local tQuestion = VUHDO_PLAYER_NAME .. " 請求傳送\n按鍵配置 " .. aKeyLayoutName .. " 給你。\n是否要接受?"
+	local tQuestion = format(VUHDO_I18N_SHARE_INCOMING_KEY_LAYOUT, VUHDO_PLAYER_NAME, aKeyLayoutName);
 	VUHDO_startShare(aUnitName, { aKeyLayoutName, tLayout }, VUHDO_sCmdKeyLayoutDataChunk, VUHDO_sCmdKeyLayoutDataEnd, tQuestion);
 end
 

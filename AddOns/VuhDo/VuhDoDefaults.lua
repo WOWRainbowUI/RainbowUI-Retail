@@ -2,6 +2,7 @@ local _;
 
 local pairs = pairs;
 local twipe = table.wipe;
+local format = string.format;
 
 local GetSpellName = C_Spell.GetSpellName;
 
@@ -151,7 +152,7 @@ function VUHDO_ensureSanity(aName, aValue, aSaneValue)
 	tRepairedArray = _VUHDO_ensureSanity(aName, aValue, tSaneValue);
 
 	if tCreated + tRepaired > 0 then
-		VUHDO_Msg("自動檢查模組完整性: " .. aName .. ": 已建立 " .. tCreated .. "，已修復 " .. tRepaired .. " 個值。");
+		VUHDO_Msg(format("自動檢查模組完整性: %s: 已建立 %d，已修復 %d 個值。", aName, tCreated, tRepaired));
 	end
 
 	return tRepairedArray;
@@ -793,6 +794,7 @@ local VUHDO_DEFAULT_CONFIG = {
 	["IS_USE_BUTTON_FACADE"] = false,
 	["IS_SHARE"] = true,
 	["IS_READY_CHECK_DISABLED"] = false,
+	["IS_FORCE_CYRILLIC_FALLBACK"] = false,
 	["SYNC_SUMMARY_LEVEL"] = 1,
 
 	["SHOW_SPELL_TRACE"] = false,
@@ -2960,7 +2962,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 		["maxRows"] = 1,
 		["sortRule"] = 3,
 		["sortDir"] = 0,
-		["size"] = 20,
+		["size"] = 30,
 		["barWidth"] = 100,
 		["barHeight"] = 12,
 		["barVertical"] = false,
@@ -2988,7 +2990,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 			["ANCHOR"] = "BOTTOMRIGHT",
 			["X_ADJUST"] = 25,
 			["Y_ADJUST"] = 0,
-			["SCALE"] = 40,
+			["SCALE"] = 60,
 			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
 			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1, 1, 1, 1, 1),
 			["USE_SHADOW"] = false,
@@ -2999,7 +3001,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 			["ANCHOR"] = "TOP",
 			["X_ADJUST"] = -25,
 			["Y_ADJUST"] = 0,
-			["SCALE"] = 40,
+			["SCALE"] = 60,
 			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
 			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1, 0, 1, 0, 1),
 			["USE_SHADOW"] = false,
@@ -3018,7 +3020,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 		["maxRows"] = 1,
 		["sortRule"] = 0,
 		["sortDir"] = 0,
-		["size"] = 20,
+		["size"] = 30,
 		["barWidth"] = 100,
 		["barHeight"] = 12,
 		["barVertical"] = false,
@@ -3046,7 +3048,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 			["ANCHOR"] = "BOTTOMRIGHT",
 			["X_ADJUST"] = 25,
 			["Y_ADJUST"] = 0,
-			["SCALE"] = 40,
+			["SCALE"] = 60,
 			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
 			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1, 1, 1, 1, 1),
 			["USE_SHADOW"] = false,
@@ -3057,7 +3059,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 			["ANCHOR"] = "TOP",
 			["X_ADJUST"] = -25,
 			["Y_ADJUST"] = 0,
-			["SCALE"] = 40,
+			["SCALE"] = 60,
 			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
 			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1, 0, 1, 0, 1),
 			["USE_SHADOW"] = false,
@@ -3101,7 +3103,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 			["ANCHOR"] = "BOTTOMRIGHT",
 			["X_ADJUST"] = 25,
 			["Y_ADJUST"] = 0,
-			["SCALE"] = 40,
+			["SCALE"] = 60,
 			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
 			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1, 1, 1, 1, 1),
 			["USE_SHADOW"] = false,
@@ -3112,7 +3114,7 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 			["ANCHOR"] = "TOP",
 			["X_ADJUST"] = -25,
 			["Y_ADJUST"] = 0,
-			["SCALE"] = 40,
+			["SCALE"] = 60,
 			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
 			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1, 0, 1, 0, 1),
 			["USE_SHADOW"] = false,
@@ -3379,7 +3381,10 @@ local tPrivateAura;
 local tBarColors;
 local tHealthLossColor;
 local tDebuffColor;
+local tIsFreshPanelSetup;
 function VUHDO_loadDefaultPanelSetup()
+
+	tIsFreshPanelSetup = not VUHDO_PANEL_SETUP;
 
 	if not VUHDO_PANEL_SETUP then
 		VUHDO_PANEL_SETUP = VUHDO_decompressOrCopy(VUHDO_DEFAULT_PANEL_SETUP);
@@ -3395,14 +3400,17 @@ function VUHDO_loadDefaultPanelSetup()
 
 			if VUHDO_DEFAULT_MODELS[tPanelNum] and VUHDO_ID_PRIVATE_TANKS == VUHDO_DEFAULT_MODELS[tPanelNum][1] then
 				tAktPanel["SCALING"]["ommitEmptyWhenStructured"] = false;
+
+				tAktPanel["AURA_ANCHORS"]["4"] = VUHDO_deepCopyTable(VUHDO_DEFAULT_AURA_ANCHORS["2"]);
+				tAktPanel["AURA_ANCHORS"]["4"]["groupId"] = "MY_DEBUFFS";
 			end
 
 			if GetLocale() == "zhCN" or GetLocale() == "zhTW" or GetLocale() == "koKR" then
 				tAktPanel["PANEL_COLOR"]["TEXT"]["font"] = "";
 				tAktPanel["PANEL_COLOR"]["HEADER"]["font"] = "";
 			else
-				tAktPanel["PANEL_COLOR"]["TEXT"]["font"] = VUHDO_LibSharedMedia:Fetch('font', "Emblem");
-				tAktPanel["PANEL_COLOR"]["HEADER"]["font"] = VUHDO_LibSharedMedia:Fetch('font', "Emblem");
+				tAktPanel["PANEL_COLOR"]["TEXT"]["font"] = VUHDO_LibSharedMedia:Fetch('font', "Friz Quadrata TT");
+				tAktPanel["PANEL_COLOR"]["HEADER"]["font"] = VUHDO_LibSharedMedia:Fetch('font', "Friz Quadrata TT");
 			end
 
 			if VUHDO_DEFAULT_MODELS[tPanelNum] and VUHDO_ID_MAINTANKS == VUHDO_DEFAULT_MODELS[tPanelNum][1] then
@@ -3613,7 +3621,7 @@ function VUHDO_loadDefaultPanelSetup()
 		VUHDO_PANEL_SETUP["HOTS"] = nil;
 	end
 
-	VUHDO_migrateOldConfigsToAuraAnchors();
+	VUHDO_migrateOldConfigsToAuraAnchors(tIsFreshPanelSetup);
 
 	VUHDO_PANEL_SETUP = VUHDO_ensureSanity("VUHDO_PANEL_SETUP", VUHDO_PANEL_SETUP, VUHDO_DEFAULT_PANEL_SETUP);
 	VUHDO_DEFAULT_PANEL_SETUP = VUHDO_compressAndPackTable(VUHDO_DEFAULT_PANEL_SETUP);

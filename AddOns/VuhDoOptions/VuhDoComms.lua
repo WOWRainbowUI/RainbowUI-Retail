@@ -212,7 +212,7 @@ end
 
 --
 local function VUHDO_allDataSentCallback()
-	VUHDO_Msg("完成。現在可以再次傳送給這位玩家。");
+	VUHDO_Msg(VUHDO_I18N_COMMS_ALL_SENT);
 	VuhDoLnfShareDialog:Hide();
 end
 
@@ -235,7 +235,7 @@ local function VUHDO_sendPacketedMessage(aUnitName, someData, aDataCommand, anEn
 	local tMaxLength = sMaxPacketSize - #VUHDO_COMMS_PREFIX - #aDataCommand - #sCommandSeparator;
 
 	tPackets = floor(#someData / (tMaxLength + 1));
-	VUHDO_Msg("正在傳送 " .. tPackets .. " 個封包給 " .. aUnitName .. "。");
+	VUHDO_Msg(format(VUHDO_I18N_COMMS_SENDING_PACKETS, tPackets, aUnitName));
 
 	while (tIndex < #someData) do
 		if (tIndex + tMaxLength < #someData) then
@@ -268,12 +268,12 @@ local function VUHDO_isVersionCompatible(aUnitName)
 	local tCommsVersion, tVuhDoVersion, tLocale = VUHDO_getFieldsFromReply(aUnitName, sCmdVersionReply);
 
 	if (tCommsVersion == nil or tVuhDoVersion == nil or tLocale == nil) then
-		VUHDO_Msg("程序中止：版本檢查不通過。", 1, 0.4, 0.4);
+		VUHDO_Msg(VUHDO_I18N_COMMS_VERSION_CHECK_FAILED, 1, 0.4, 0.4);
 		return false;
 	end
 
 	if (VUHDO_COMMS_VERSION ~= tonumber(tCommsVersion)) then
-		VUHDO_Msg("程序中止：VuhDo 資料傳輸版本不符合! 請使用相同版本的 VuhDo。", 1, 0.4, 0.4);
+		VUHDO_Msg(VUHDO_I18N_COMMS_PROTOCOL_MISMATCH, 1, 0.4, 0.4);
 		tIsCompatible = false;
 	end
 
@@ -285,17 +285,17 @@ local function VUHDO_isVersionCompatible(aUnitName)
 	end
 
 	if (tMyVersion ~= tOtherVersion) then
-		VUHDO_Msg("程序中止：VuhDo 版本不符合。請使用相同版本的 VuhDo! (我的是：" .. tMyVersion .. " / 接收者的是：" .. tOtherVersion .. ")", 1, 0.4, 0.4);
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_VERSION_MISMATCH, tMyVersion, tOtherVersion), 1, 0.4, 0.4);
 		tIsCompatible = false;
 	end
 
 	if (GetLocale() ~= tLocale) then
-		VUHDO_Msg("程序中止：介面語言不符合。傳送者的語言是 " .. tLocale, 1, 0.4, 0.4);
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_LOCALE_MISMATCH, tLocale), 1, 0.4, 0.4);
 		tIsCompatible = false;
 	end
 
 	if (tIsCompatible) then
-		VUHDO_Msg("-- " .. aUnitName .. " 的 VuhDo 是相容的版本。");
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_VERSION_COMPATIBLE, aUnitName));
 	else
 		VuhDoLnfShareDialog:Hide();
 	end
@@ -317,10 +317,10 @@ end
 local function VUHDO_confirmedUserYesNoQuestion(aUnitName)
 	local tAnswer = VUHDO_getFieldsFromReply(aUnitName, sCmdUserYesNoReply);
 	if (tostring(VUHDO_YES) == tAnswer) then
-		VUHDO_Msg("-- 使用者 " .. aUnitName .. " 已同意傳送資料。");
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_USER_CONFIRMED, aUnitName));
 		return true;
 	else
-		VUHDO_Msg("程序中止：使用者 " .. aUnitName .. " 已拒絕傳送資料。", 1, 0.4, 0.4);
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_USER_DECLINED, aUnitName), 1, 0.4, 0.4);
 		VuhDoLnfShareDialog:Hide();
 		return false;
 	end
@@ -393,7 +393,7 @@ local function VUHDO_addReplyData(aUnitName, aType, someNewData)
 	tReplyData = tReplyData .. someNewData;
 
 	if (#tReplyData > sMaxReceiveSize) then
-		VUHDO_Msg("程序中止：從使用者 " .. aUnitName .. " 接收的資料量已超出允許的最大上限!", 1, 0.4, 0.4);
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_DATA_TOO_LARGE, aUnitName), 1, 0.4, 0.4);
 		sBlockedSenders[aUnitName] = true;
 		VUHDO_sendMessage(aUnitName, sCmdAbortComms, nil);
 		VUHDO_removeCommsData(aUnitName);
@@ -411,12 +411,12 @@ local function VUHDO_handleCommandReceived(aSenderName, aCommand)
 	if (sCmdAbortComms == tCommandType) then
 		VUHDO_removeCommsData(aSenderName);
 		VuhDoYesNoFrame:Hide();
-		VUHDO_Msg("停止傳送資料，由 " .. aSenderName);
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_ABORTED_BY, aSenderName));
 	else
 		if(VUHDO_sCmdProfileDataChunk == tCommandType) then
 			VUHDO_addReplyData(aSenderName, VUHDO_sCmdProfileDataChunk, tData);
 			if (sNumChunks % 20 == 0) then
-				VUHDO_Msg("正在接收設定檔資料：" .. strrep(".", sNumChunks / 20 + 1));
+				VUHDO_Msg(format(VUHDO_I18N_COMMS_RECEIVING_PROFILE, strrep(".", sNumChunks / 20 + 1)));
 			end
 			sNumChunks = sNumChunks + 1;
 
@@ -434,7 +434,7 @@ local function VUHDO_handleCommandReceived(aSenderName, aCommand)
 			end
 			tinsert(VUHDO_PROFILES, tProfile);
 
-			VUHDO_Msg("資料傳送完成。設定檔 \"" .. tProfile["NAME"] .. "\" 已加入。");
+			VUHDO_Msg(format(VUHDO_I18N_COMMS_PROFILE_ADDED, tProfile["NAME"]));
 			VUHDO_removeCommsData(aSenderName);
 
 		elseif(VUHDO_sCmdKeyLayoutDataChunk == tCommandType) then
@@ -444,11 +444,11 @@ local function VUHDO_handleCommandReceived(aSenderName, aCommand)
 			while (VUHDO_SPELL_LAYOUTS[tKeyLayout[1]] ~= nil) do
 				tKeyLayout[1] = aSenderName .. ": " .. tKeyLayout[1];
 			end
-			VUHDO_Msg("資料傳送完成。按鍵配置 \"" .. tKeyLayout[1] .. "\" 已加入。");
+			VUHDO_Msg(format(VUHDO_I18N_COMMS_KEY_LAYOUT_ADDED, tKeyLayout[1]));
 			VUHDO_SPELL_LAYOUTS[tKeyLayout[1]] = tKeyLayout[2];
 			VUHDO_removeCommsData(aSenderName);
 		else
-			VUHDO_Msg("已阻擋無效的 VuhDo 指令，來自於 " .. aSenderName .. "。");
+			VUHDO_Msg(format(VUHDO_I18N_COMMS_INVALID_COMMAND, aSenderName));
 			sBlockedSenders[aSenderName] = true;
 		end
 	end
@@ -512,7 +512,7 @@ function VUHDO_parseVuhDoMessage(aSenderName, aMessage)
 
 	if (sBlockedSenders[aSenderName]) then
 		if (sReceiveMode < 4) then
-			VUHDO_Msg("阻擋來自於 " .. aSenderName .. " 的資料傳送。請輸入 /reload 來重置。", 1, 0.4, 0.4);
+			VUHDO_Msg(format(VUHDO_I18N_COMMS_BLOCKING_SENDER, aSenderName), 1, 0.4, 0.4);
 			sReceiveMode = 4;
 		end
 
@@ -521,7 +521,7 @@ function VUHDO_parseVuhDoMessage(aSenderName, aMessage)
 
 	if (not VUHDO_CONFIG["IS_SHARE"]) then
 		if (sReceiveMode > 0 and sReceiveMode < 4) then
-			VUHDO_Msg("已阻擋來自於 " .. aSenderName .. "的資料傳送。VuhDo 設定選項 => 工具  => 分享被停用。");
+			VUHDO_Msg(format(VUHDO_I18N_COMMS_BLOCKED_SHARE_DISABLED, aSenderName));
 			sReceiveMode = sReceiveMode + 1;
 		end
 
@@ -529,7 +529,7 @@ function VUHDO_parseVuhDoMessage(aSenderName, aMessage)
 	end
 
 	if (sReceiveMode > 0 and sReceiveMode < 4) then
-		VUHDO_Msg("已阻擋來自於 " .. aSenderName .. " 的資料傳送。VuhDo 設定選項視窗必須保持開啟。");
+		VUHDO_Msg(format(VUHDO_I18N_COMMS_BLOCKED_OPTIONS_CLOSED, aSenderName));
 		sReceiveMode = sReceiveMode + 1;
 		return;
 	elseif(sReceiveMode > 0) then
@@ -568,7 +568,7 @@ function VUHDO_updateRequestsInProgress()
 			if (GetTime() > tSomeReplyInfos[1]) then
 				VUHDO_sendMessage(tReceiverName, sCmdAbortComms, nil);
 				VUHDO_removeCommsData(tReceiverName);
-				VUHDO_Msg("程序中止：向 " .. tReceiverName .. " 的請求已逾時。", 1, 0.4, 0.4);
+				VUHDO_Msg(format(VUHDO_I18N_COMMS_REQUEST_TIMEOUT, tReceiverName), 1, 0.4, 0.4);
 				VuhDoLnfShareDialog:Hide();
 			end
 		end

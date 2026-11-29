@@ -4,6 +4,8 @@ end
 -- @EXACT = true: Translation has to be the exact(!) match in the clients language,
 --                beacause it carries technical semantics
 -- @EXACT = false: Translation can be done freely, because text is only descriptive
+-- @STABLE = true: Translate freely the first time, but never change once released,
+--                 because the text is saved in players' settings as a name (bouquets, skins, buff categories)
 -- Class Names
 -- @EXACT = false
 VUHDO_I18N_WARRIORS = "戰士";
@@ -97,30 +99,37 @@ VUHDO_I18N_BROADCAST_MTS = "同步主坦克";
 -- @EXACT = false
 -- Priest
 -- Shaman
+-- @STABLE = true
 VUHDO_I18N_BUFFC_FIRE_TOTEM = "火焰圖騰";
 VUHDO_I18N_BUFFC_AIR_TOTEM = "風之圖騰";
 VUHDO_I18N_BUFFC_EARTH_TOTEM = "大地圖騰";
 VUHDO_I18N_BUFFC_WATER_TOTEM = "水之圖騰";
 VUHDO_I18N_BUFFC_WEAPON_ENCHANT = "武器強化";
+-- @STABLE = false
 VUHDO_I18N_BUFFC_WEAPON_ENCHANT_2 = "副手武器強化";
+-- @STABLE = true
 VUHDO_I18N_BUFFC_SHIELDS = "盾";
 -- Paladin
+-- @STABLE = false
 VUHDO_I18N_BUFFC_BLESSING = "祝福";
 VUHDO_I18N_BUFFC_SEAL = "聖印";
 -- Druids
 -- Warlock
+-- @STABLE = true
 VUHDO_I18N_BUFFC_SKIN = "皮膚";
 -- Mage
 VUHDO_I18N_BUFFC_ARMOR_MAGE = "護甲";
 -- Death Knight
-VUHDO_BUFFC_PRESENCE    = "領域";
+VUHDO_BUFFC_PRESENCE = "領域";
 -- Warrior
+-- @STABLE = false
 VUHDO_I18N_BUFFC_SHOUT = "怒氣";
 -- Hunter
+-- @STABLE = true
 VUHDO_I18N_BUFFC_ASPECT = "守護";
 -- Monk
+-- @STABLE = false
 VUHDO_I18N_BUFFC_STANCE = "姿勢";
-
 -- Key Binding Headers/Names
 -- @EXACT = false
 BINDING_HEADER_VUHDO_TITLE = "VuhDo - 巫毒治療框架";
@@ -244,6 +253,7 @@ VUHDO_I18N_BOUQUET_STATUS_MANA = "狀態列: 法力值 %";
 VUHDO_I18N_BOUQUET_STATUS_OTHER_POWERS = "狀態列: 非法力值 %";
 VUHDO_I18N_BOUQUET_STATUS_INCOMING = "狀態列: 獲得治療 %";
 VUHDO_I18N_BOUQUET_STATUS_THREAT = "狀態列: 威脅值 %";
+-- @STABLE = true
 VUHDO_I18N_BOUQUET_NEW_ITEM_NAME = "-- 在這裡輸入增益/減益 --";
 VUHDO_I18N_DEF_BOUQUET_TANK_COOLDOWNS = "坦克冷卻";
 VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL = "真言術:盾 & 虛弱靈魂";
@@ -260,6 +270,7 @@ VUHDO_I18N_DEF_BOUQUET_THREAT_MARKS = "威脅值: 標記";
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ALL = "法力條: 所有能量";
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ONLY = "法力條: 只有法力";
 VUHDO_I18N_DEF_BOUQUET_BAR_THREAT = "威脅值: 狀態列";
+-- @STABLE = false
 VUHDO_I18N_CUSTOM_ICON_NONE = "- 無 / 預設 -";
 VUHDO_I18N_CUSTOM_ICON_GLOSSY = "光滑";
 VUHDO_I18N_CUSTOM_ICON_MOSAIC = "馬賽克";
@@ -279,12 +290,16 @@ VUHDO_I18N_COPY = "複製";
 VUHDO_I18N_OVERWRITE = "取代";
 VUHDO_I18N_DISCARD = "放棄";
 -- 2.0, alpha #2
+-- @STABLE = true
 VUHDO_I18N_DEF_BAR_BACKGROUND_SOLID = "背景: 固定顏色";
 VUHDO_I18N_DEF_BAR_BACKGROUND_CLASS_COLOR = "背景: 職業顏色";
 -- 2.0 alpha #9
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DEBUFF_BAR_COLOR = "標籤: 減益，根據設定";
 -- 2.0 alpha #11
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH = "血量 (通用，漸層)";
+-- @STABLE = false
 VUHDO_I18N_UPDATE_RAID_TARGET = "標籤: 團隊目標顏色";
 VUHDO_I18N_BOUQUET_OVERHEAL_HIGHLIGHT = "顏色: 顯示標示過量治療";
 VUHDO_I18N_BOUQUET_EMERGENCY_COLOR = "顏色: 緊急";
@@ -292,9 +307,11 @@ VUHDO_I18N_BOUQUET_HEALTH_ABOVE = "標籤: 血量 > %";
 VUHDO_I18N_BOUQUET_RESURRECTION = "標籤: 復活";
 VUHDO_I18N_BOUQUET_STACKS_COLOR = "顏色: 層數";
 -- 2.1
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_SOLID = "血量 (通用，固定顏色)";
 VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_CLASS_COLOR = "血量 (通用，職業顏色)";
 -- 2.9
+-- @STABLE = false
 VUHDO_I18N_NO_TARGET = "[沒有目標]";
 VUHDO_I18N_TT_LEFT = " 左鍵: ";
 VUHDO_I18N_TT_RIGHT = " 右鍵: ";
@@ -327,9 +344,17 @@ VUHDO_I18N_DC = "斷線";
 VUHDO_I18N_FOC = "專注";
 VUHDO_I18N_TAR = "目標";
 VUHDO_I18N_VEHICLE = "載具";
+VUHDO_I18N_BUFF_WATCH = "增益監控";
+-- @STABLE = true
+VUHDO_I18N_HOTS = "持續治療";
+-- @STABLE = false
+VUHDO_I18N_DEBUFFS = "減益";
+VUHDO_I18N_BOUQUET_PLAYER_FOCUS = "標籤: 玩家專注目標";
 -- 2.67
 VUHDO_I18N_BUFF_WATCH = "增益監控";
+-- @STABLE = true
 VUHDO_I18N_HOTS = "持續治療";
+-- @STABLE = false
 VUHDO_I18N_DEBUFFS = "減益";
 VUHDO_I18N_BOUQUET_PLAYER_FOCUS = "標籤: 玩家專注目標";
 -- 2.69
@@ -356,17 +381,21 @@ VUHDO_I18N_DISABLE_BY_MAX_VERSION = "!!! VUHDO 已被停用 !!! 此版本 (%s) �
 
 VUHDO_I18N_BOUQUET_STATUS_ALTERNATE_POWERS = "狀態列: 特殊能量 %"
 VUHDO_I18N_BOUQUET_ALTERNATE_POWERS_ABOVE = "標籤: 特殊能量 > %";
+-- @STABLE = true
 VUHDO_I18N_DEF_ALTERNATE_POWERS = "職業特殊能量";
 VUHDO_I18N_DEF_TANK_CDS_EXTENDED = "坦克冷卻延長";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_HOLY_POWER_EQUALS = "標籤: 我的聖能 ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_HOLY_POWER = "玩家聖能";
+-- @STABLE = false
 VUHDO_I18N_CUSTOM_ICON_ONE_THIRD = "三份: 一";
 VUHDO_I18N_CUSTOM_ICON_TWO_THIRDS = "三份: 二"
 VUHDO_I18N_CUSTOM_ICON_THREE_THIRDS = "三份: 三";
+-- @STABLE = true
 VUHDO_I18N_DEF_ROLE_ICON = "角色圖示";
-
 VUHDO_I18N_DEF_BOUQUET_TARGET_HEALTH = "血量 (通用，目標)";
-
+-- @STABLE = false
 VUHDO_I18N_TAPPED_COLOR = "標籤: 無效目標";
 VUHDO_I18N_ENEMY_STATE_COLOR = "顏色: 友方/敵方";
 VUHDO_I18N_FRIEND_STATUS = "標籤: 友方";
@@ -374,19 +403,22 @@ VUHDO_I18N_FOE_STATUS = "標籤: 敵方";
 VUHDO_I18N_BOUQUET_STATUS_ALWAYS_FULL = "狀態列: 永遠滿的";
 VUHDO_I18N_BOUQUET_STATUS_FULL_IF_ACTIVE = "狀態列: 啟動時滿的";
 VUHDO_I18N_AOE_ADVICE = "圖示: 團補建議";
+-- @STABLE = true
 VUHDO_I18N_DEF_AOE_ADVICE = "團補建議";
-
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DURATION_ABOVE = "標籤: 持續時間 > 秒";
 VUHDO_I18N_BOUQUET_DURATION_BELOW = "標籤: 持續時間 < 秒";
 VUHDO_I18N_DEF_WRACK = "賽斯特拉: 毀壞";
-
+-- @STABLE = true
 VUHDO_I18N_DEF_DIRECTION_ARROW = "方向箭頭";
 VUHDO_I18N_BOUQUET_DIRECTION_ARROW = "方向箭頭";
+-- @STABLE = false
 VUHDO_I18N_DEF_RAID_LEADER = "圖示: 團隊隊長";
 VUHDO_I18N_DEF_RAID_ASSIST = "圖示: 團隊助理";
 VUHDO_I18N_DEF_MASTER_LOOTER = "圖示: 主要分裝";
 VUHDO_I18N_DEF_PVP_STATUS = "圖示: PvP 狀態";
 
+-- @STABLE = true
 VUHDO_I18N_GRID_MOUSEOVER_SINGLE = "格子: 滑鼠指向單一";
 VUHDO_I18N_GRID_BACKGROUND_BAR = "格子: 背景條";
 VUHDO_I18N_DEF_BIT_O_GRID = "Bit'o'Grid";
@@ -394,26 +426,35 @@ VUHDO_I18N_DEF_VUHDO_ESQUE = "Vuhdo'esque";
 
 
 VUHDO_I18N_DEF_ROLE_COLOR = "角色顏色";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_ROLE_TANK = "標籤: 坦克角色";
 VUHDO_I18N_BOUQUET_ROLE_DAMAGE = "標籤: 傷害輸出角色";
 VUHDO_I18N_BOUQUET_ROLE_HEALER = "標籤: 治療者角色";
 
 VUHDO_I18N_BOUQUET_STACKS = "標籤: 層數 >";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_CHI = "玩家真氣";
 
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_TARGET_RAID_ICON = "圖示: 目標的團隊標記";
 VUHDO_I18N_BOUQUET_OWN_CHI_EQUALS = "標籤: 我的真氣 ==";
 VUHDO_I18N_CUSTOM_ICON_FOUR_THIRDS = "三份: 四";
 VUHDO_I18N_CUSTOM_ICON_FIVE_THIRDS = "三份: 五";
+-- @STABLE = true
 VUHDO_I18N_DEF_RAID_CDS = "團隊冷卻";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_STATUS_CLASS_COLOR_IF_ACTIVE = "標籤: 啟動時使用職業顏色";
 
+-- @STABLE = true
 VUHDO_I18N_LETHAL_POISONS = "致命毒藥";
 VUHDO_I18N_NON_LETHAL_POISONS = "非致命毒藥";
+-- @STABLE = false
 VUHDO_I18N_DEF_COUNTER_SHIELD_ABSORB = "計數器: 所有盾吸收量 #k";
+-- @STABLE = true
 VUHDO_I18N_BUFFC_WEAPON_ENCHANT_OFF = "武器強化 (副手)";
 
-VUHDO_I18N_DEF_PVP_FLAGS="PvP 標籤";
+VUHDO_I18N_DEF_PVP_FLAGS = "PvP 標籤";
+-- @STABLE = false
 VUHDO_I18N_DEF_STATUS_SHIELD = "狀態列: 盾";
 
 VUHDO_I18N_TARGET = "目標";
@@ -430,7 +471,9 @@ VUHDO_I18N_BOUQUET_MONK_TANK = "標籤: 坦克角色，武僧";
 VUHDO_I18N_BOUQUET_DRUID_TANK = "標籤: 坦克角色，德魯伊";
 
 -- 3.66
+-- @STABLE = true
 VUHDO_I18N_BOUQUET_PALADIN_BEACON = "聖騎士信標";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_STATUS_EXCESS_ABSORB = "狀態列: 過量吸收 %";
 VUHDO_I18N_BOUQUET_STATUS_TOTAL_ABSORB = "狀態列: 總吸收 %";
 
@@ -456,36 +499,54 @@ VUHDO_I18N_DEF_COUNTER_OVERFLOW_ABSORB = "計數器: 傳奇+ 過量吸收 #k";
 VUHDO_I18N_DEFAULT_RES_ANNOUNCE_MASS = "正在群體復活!";
 
 -- 3.81
+-- @STABLE = true
 VUHDO_I18N_BOUQUET_OVERFLOW_COUNTER = "傳奇+詞綴 溢流";
 
 -- 3.82
+-- @STABLE = false
 VUHDO_I18N_SPELL_TRACE = "圖示: 法術追蹤";
+-- @STABLE = true
 VUHDO_I18N_DEF_SPELL_TRACE = "法術追蹤";
+-- @STABLE = false
 VUHDO_I18N_TRAIL_OF_LIGHT = "圖示: 聖光顯跡";
+-- @STABLE = true
 VUHDO_I18N_DEF_TRAIL_OF_LIGHT = "聖光顯跡";
 
 -- 3.83
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_STATUS_MANA_HEALER_ONLY = "狀態列: 法力 % (治療者專用)";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_HEALER_ONLY = "法力條: 法力 (治療者專用)";
 
 -- 3.98
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_HAS_SUMMON_ICON = "圖示: 已召喚";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_HAS_SUMMON = "召喚狀態圖示";
 VUHDO_I18N_DEF_BOUQUET_ROLE_AND_SUMMON = "角色 & 召喚狀態圖示";
 
 -- 3.99
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_IS_PHASED = "圖示: 鏡像";
 VUHDO_I18N_BOUQUET_IS_WAR_MODE_PHASED = "圖示: 戰爭模式鏡像";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_IS_PHASED = "鏡像圖示";
 
 -- 3.101
 VUHDO_I18N_DEF_PLAYER_COMBO_POINTS = "玩家連擊點數";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_COMBO_POINTS_EQUALS = "標籤: 擁有的連擊點數 ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_SOUL_SHARDS = "玩家靈魂裂片";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_SOUL_SHARDS_EQUALS = "標籤: 擁有的靈魂裂片 ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_RUNES = "玩家符文";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_RUNES_EQUALS = "標籤: 擁有的符文 ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_ARCANE_CHARGES = "玩家祕法充能";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_ARCANE_CHARGES_EQUALS = "標籤: 擁有的祕法充能 ==";
 VUHDO_I18N_DEBUFF_BLACKLIST_ADDED = "新增 \"[%s] %s\" 到減益黑名單。";
 
@@ -496,10 +557,12 @@ VUHDO_I18N_PLAY_SOUND_FILE_CUSTOM_DEBUFF_ERR = "無法播放音效 \"%s\" (屬�
 
 -- 3.122
 VUHDO_I18N_BOUQUET_STATUS_POWER_TANK_ONLY = "狀態列: 能量 % (坦克專用)";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_TANK_ONLY = "法力條: 能量 (坦克專用)";
 
 -- 3.131
 VUHDO_I18N_DEF_COUNTER_HEAL_ABSORB = "數量: 所有治療吸收量 #k";
+-- @STABLE = false
 VUHDO_I18N_DEF_STATUS_HEAL_ABSORB = "狀態列: 治療吸收量";
 
 -- 3.135
@@ -543,6 +606,7 @@ VUHDO_I18N_TEXT_PROVIDER_MANA = "法力: <#n>";
 VUHDO_I18N_TEXT_PROVIDER_MANA_KILO = "法力: <#nk>";
 VUHDO_I18N_BOUQUET_STATUS_HEALTH_IF_ACTIVE = "狀態列: 血量 % (啟用時)";
 
+-- @STABLE = true
 VUHDO_I18N_DEF_COUNTER_ACTIVE_AURAS = "計數: 作用中的狀態群組光環 #k";
 
 VUHDO_I18N_BOUQUET_EVOKER_REVERSION = "喚能師 逆轉 (無回音)";
@@ -551,10 +615,14 @@ VUHDO_I18N_BOUQUET_EVOKER_DREAM_BREATH = "喚能師 夢境之息 (無回音)";
 VUHDO_I18N_BOUQUET_EVOKER_DREAM_BREATH_ECHO = "喚能師 夢境之息 (回音)";
 VUHDO_I18N_BOUQUET_EVOKER_ALL_ECHO = "喚能師所有持續性治療回音";
 
+-- @STABLE = false
 VUHDO_I18N_TRAIL_OF_LIGHT_NEXT = "標籤: 聖光顯跡 (下一個)";
+-- @STABLE = true
 VUHDO_I18N_DEF_TRAIL_OF_LIGHT_NEXT = "聖光顯跡 (下一個)";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DEBUFF_BLEED = "標籤: 流血減益";
 
+-- @STABLE = true
 VUHDO_I18N_DEF_SPELL_TRACE_INCOMING = "法術追蹤 (即將到來)";
 
 VUHDO_I18N_BOUQUET_CHI_HARMONY_ICON_MINE = "圖示: 真氣和諧 (我的)";
@@ -564,6 +632,7 @@ VUHDO_I18N_DEF_BOUQUET_CHI_HARMONY_ICON_OTHERS = "真氣和諧 (他人)";
 VUHDO_I18N_BOUQUET_CHI_HARMONY_ICON_BOTH = "圖示: 真氣和諧 (都有)";
 VUHDO_I18N_DEF_BOUQUET_CHI_HARMONY_ICON_BOTH = "真氣和諧 (都有)";
 
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DEBUFF_ENRAGE = "標籤: 減益 狂怒";
 
 VUHDO_I18N_AURA_GROUP_MY_HOTS = "我的 HoT（戰鬥光環）";
@@ -667,12 +736,20 @@ VUHDO_I18N_AURA_GROUP_RELEVANT_BUFFS = "相關增益";
 VUHDO_I18N_AURA_GROUP_RELEVANT_DEBUFFS = "相關減益";
 VUHDO_I18N_AURA_GROUP_TIMED_DEBUFFS = "限時減益";
 
-VUHDO_I18N_PT_NAME_AMBIGUOUS = "私人坦克名稱不明確：%s。請使用完整名稱（名字-伺服器或名字-姓氏）。";
 VUHDO_I18N_AURA_GROUP_PRIEST_WEAKENED_SOUL = "牧師虛弱靈魂";
+
 VUHDO_I18N_BW_MAIN_HAND = "主手";
 VUHDO_I18N_BW_OFF_HAND = "副手";
 VUHDO_I18N_ERROR_NO_LIST_GROUP_BOUQUET = "光環群組「%s」包含不存在的狀態組「%s」！";
+
 VUHDO_I18N_BOUQUET_STATUS_POWER_HEALER_ONLY = "狀態列：能量 %（僅治療者）";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_POWER_HEALER_ONLY = "能量條：能量（僅治療者）";
 VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL_ICONS = "真言術：盾與虛弱靈魂（圖示）";
+
+-- @STABLE = false
 VUHDO_I18N_CLICK_BINDING_CONFLICT = "警告：暴雪點擊施法將 |cffffffff\"%s\"|r 綁定至 |cffffffff%s|r，會覆蓋 VuhDo 的點擊綁定！請在遊戲選單 > 選項 > 遊戲 > 快捷鍵 > 點擊施法中移除。";
+
+VUHDO_I18N_AFK = "暫離";
+VUHDO_I18N_CUSTOM = "自訂";
+VUHDO_I18N_TEXT_PROVIDER_EMPTY = "- 空的 / 無 -";

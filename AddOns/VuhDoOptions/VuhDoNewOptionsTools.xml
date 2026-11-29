@@ -85,7 +85,7 @@
 						</Scripts>
 					</CheckButton>
 
-					<CheckButton name="$parentShareRadioButton" text="分享" inherits="VuhDoTabRadioButtonTemplate">
+					<CheckButton name="$parentShareRadioButton" text="VUHDO_I18N_SHARE" inherits="VuhDoTabRadioButtonTemplate">
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
@@ -97,7 +97,7 @@
 							<OnLoad>
 								self.tabPanel = "VuhDoNewOptionsToolsShare";
 								VUHDO_lnfCheckButtonOnLoad(self);
-								VUHDO_lnfSetTooltip(self, "設定來自於其他 VuhDo 使用者傳送資料的分享/傳輸屬性。");
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K923);
 							</OnLoad>
 						</Scripts>
 					</CheckButton>

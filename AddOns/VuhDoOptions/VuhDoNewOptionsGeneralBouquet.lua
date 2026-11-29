@@ -644,7 +644,7 @@ function VUHDO_rebuildBouquetContextEditors(anIndex)
 				tSlider = _G[tSubPanel:GetName() .. "Slider"];
 				VUHDO_lnfSetModel(tSlider, tModel .. ".custom.##1");
 				tSpecialName = VUHDO_BOUQUETS["STORED"][tBouquetName][tIndex]["name"];
-				VUHDO_lnfSliderOnLoad(tSlider, VUHDO_BOUQUET_BUFFS_SPECIAL[tSpecialName]["displayName"], 0, 100, " sec");
+				VUHDO_lnfSliderOnLoad(tSlider, VUHDO_BOUQUET_BUFFS_SPECIAL[tSpecialName]["displayName"], 0, 100, " " .. VUHDO_I18N_SEC);
 				tSubPanel:Show();
 			elseif (VUHDO_BOUQUET_BUFFS_SPECIAL[tBuffName]["custom_type"] == VUHDO_BOUQUET_CUSTOM_TYPE_STACKS) then
 				tSubPanel = _G[tInnerPanel:GetName() .. "PercentFrame"];
@@ -902,6 +902,10 @@ function VUHDO_bouquetsBuffComboValueChanged(aComboBox, aValue)
 	if (not VUHDO_SUPPRESS_COMBO_FEEDBACK) then
 		VUHDO_rebuildAllBouquetItems(nil, VUHDO_CURR_SELECTED_ITEM_INDEX);
 	end
+
+	VUHDO_lnfAutoCompleteMarkDirty(VUHDO_LF_AUTOCOMPLETE_AURAS);
+
+	return;
 
 end
 
@@ -1175,7 +1179,7 @@ end
 --
 function VUHDO_importBouquetOkayClicked(aButton)
 	VuhDoYesNoFrameText:SetText(VUHDO_I18N_REALLY_IMPORT);
-	
+
 	VuhDoYesNoFrame:SetAttribute("callback", VUHDO_yesNoImportBouquetCallback);
 	VuhDoYesNoFrame:SetAttribute("importStringEditBoxName", aButton:GetParent():GetName() .. "StringScrollFrameStringEditBox");
 
@@ -1194,7 +1198,13 @@ function VUHDO_bouquetItemAddClicked()
 	end
 
 	tinsert(tBouquet, VUHDO_deepCopyTable(VUHDO_SANE_BOUQUET_ITEM));
+
 	VUHDO_rebuildAllBouquetItems(nil, #tBouquet);
+
+	VUHDO_lnfAutoCompleteMarkDirty(VUHDO_LF_AUTOCOMPLETE_AURAS);
+
+	return;
+
 end
 
 

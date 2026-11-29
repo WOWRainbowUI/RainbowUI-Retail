@@ -87,6 +87,13 @@ local VUHDO_BOUQUET_LAYER_TYPE_SPRITECELL;
 local VUHDO_BOUQUET_LAYER_TYPE_BOOLEAN;
 local VUHDO_BOUQUET_CUSTOM_TYPE_STATUSBAR;
 
+local VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX;
+local VUHDO_BOUQUET_SIGNATURE_START_IDX;
+local VUHDO_BOUQUET_SIGNATURE_NONSECRET_FIELD_COUNT;
+local VUHDO_BOUQUET_SIGNATURE_DISPEL_FIELD_COUNT;
+local VUHDO_BOUQUET_SIGNATURE_SECRET;
+local VUHDO_BOUQUET_SIGNATURE_VERIFY_OFFSET;
+
 local VUHDO_AURA_NAME_MATCH_SPELL_NAMES;
 
 local VUHDO_LAST_EVALUATED_BOUQUETS = { };
@@ -131,6 +138,7 @@ local sValidatorEntryPool;
 
 local sGroupsWithEnabledAnchorReusable = { };
 local sReportedListBouquetEntries = { };
+local sSignatureUpdateId = 0;
 
 local sDispelTypeCurve;
 local sDispelTypeBorderCurve;
@@ -296,6 +304,13 @@ function VUHDO_bouquetsInitLocalOverrides()
 	VUHDO_BOUQUET_LAYER_TYPE_SPRITECELL = _G["VUHDO_BOUQUET_LAYER_TYPE_SPRITECELL"];
 	VUHDO_BOUQUET_LAYER_TYPE_BOOLEAN = _G["VUHDO_BOUQUET_LAYER_TYPE_BOOLEAN"];
 	VUHDO_BOUQUET_CUSTOM_TYPE_STATUSBAR = _G["VUHDO_BOUQUET_CUSTOM_TYPE_STATUSBAR"];
+
+	VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX = _G["VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX"];
+	VUHDO_BOUQUET_SIGNATURE_START_IDX = _G["VUHDO_BOUQUET_SIGNATURE_START_IDX"];
+	VUHDO_BOUQUET_SIGNATURE_NONSECRET_FIELD_COUNT = _G["VUHDO_BOUQUET_SIGNATURE_NONSECRET_FIELD_COUNT"];
+	VUHDO_BOUQUET_SIGNATURE_DISPEL_FIELD_COUNT = _G["VUHDO_BOUQUET_SIGNATURE_DISPEL_FIELD_COUNT"];
+	VUHDO_BOUQUET_SIGNATURE_SECRET = _G["VUHDO_BOUQUET_SIGNATURE_SECRET"];
+	VUHDO_BOUQUET_SIGNATURE_VERIFY_OFFSET = _G["VUHDO_BOUQUET_SIGNATURE_VERIFY_OFFSET"];
 
 	VUHDO_AURA_NAME_MATCH_SPELL_NAMES = _G["VUHDO_AURA_NAME_MATCH_SPELL_NAMES"];
 
@@ -1590,6 +1605,131 @@ end
 
 do
 	--
+	function VUHDO_isBouquetInterestListEmpty(aInterests)
+
+		if not aInterests then
+			return true;
+		end
+
+		return #aInterests == 0;
+
+	end
+
+
+
+	--
+	function VUHDO_addBouquetInterestsToSet(aDestSet, aInterests)
+
+		if not aInterests then
+			return;
+		end
+
+		for tCnt = 1, #aInterests do
+			aDestSet[aInterests[tCnt]] = true;
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tInterestSet;
+	function VUHDO_createBouquetInterestSet(aInterests)
+
+		tInterestSet = { };
+
+		VUHDO_addBouquetInterestsToSet(tInterestSet, aInterests);
+
+		return tInterestSet;
+
+	end
+end
+
+
+
+do
+	--
+	local tOverlaySpecial;
+	local tOverlayName;
+	local tOverlayBarColor;
+	local tSyntheticColor;
+	local tSyntheticItem;
+	local tOverlayTrueColor;
+	local tOverlayTrueTextColor;
+	function VUHDO_addSecretBoolOverlayValidator(aTemplate, aBouquetName, anItem, aSpecial, anIndex, aBoolIdx)
+
+		if not sSecretsEnabled or not aSpecial["secretBoolOverlay"] then
+			return aBoolIdx;
+		end
+
+		tOverlaySpecial = VUHDO_BOUQUET_BUFFS_SPECIAL[aSpecial["secretBoolOverlay"]["special"]];
+
+		if not tOverlaySpecial then
+			return aBoolIdx;
+		end
+
+		tOverlayName = VUHDO_getSecretBoolOverlayName(anItem["name"], aSpecial["secretBoolOverlay"]["special"]);
+		tOverlayBarColor = VUHDO_PANEL_SETUP and VUHDO_PANEL_SETUP["BAR_COLORS"] and VUHDO_PANEL_SETUP["BAR_COLORS"][aSpecial["secretBoolOverlay"]["barColorKey"]];
+
+		tSyntheticColor = {
+			["R"] = tOverlayBarColor and tOverlayBarColor["R"],
+			["G"] = tOverlayBarColor and tOverlayBarColor["G"],
+			["B"] = tOverlayBarColor and tOverlayBarColor["B"],
+			["O"] = tOverlayBarColor and tOverlayBarColor["O"],
+			["TR"] = tOverlayBarColor and tOverlayBarColor["TR"],
+			["TG"] = tOverlayBarColor and tOverlayBarColor["TG"],
+			["TB"] = tOverlayBarColor and tOverlayBarColor["TB"],
+			["TO"] = tOverlayBarColor and tOverlayBarColor["TO"],
+			["useBackground"] = tOverlayBarColor and tOverlayBarColor["useBackground"],
+			["useText"] = tOverlayBarColor and tOverlayBarColor["useText"],
+			["useOpacity"] = false,
+		};
+
+		tSyntheticItem = {
+			["name"] = tOverlayName,
+			["color"] = tSyntheticColor,
+			["custom"] = anItem["custom"],
+		};
+
+		aBoolIdx = aBoolIdx + 1;
+
+		aTemplate["hasBools"] = true;
+
+		aTemplate["booleanValidators"][aBoolIdx] = {
+			["item"] = tSyntheticItem,
+			["special"] = tOverlaySpecial,
+			["index"] = anIndex,
+			["interestSet"] = VUHDO_createBouquetInterestSet(tOverlaySpecial["interests"]),
+		};
+
+		if VUHDO_isBouquetInterestListEmpty(tOverlaySpecial["interests"]) then
+			aTemplate["isSecretSkippable"] = false;
+		end
+
+		tOverlayTrueColor = VUHDO_getBouquetBoolColor(aBouquetName, tOverlayName);
+		tOverlayTrueTextColor = VUHDO_getBouquetBoolTextColor(aBouquetName, tOverlayName);
+
+		aTemplate["booleanResults"][aBoolIdx] = {
+			["secretBool"] = nil,
+			["trueColorMixin"] = tOverlayTrueColor,
+			["falseColorMixin"] = sTransparentColor,
+			["color"] = tSyntheticColor,
+			["trueAlpha"] = 1,
+			["falseAlpha"] = 0,
+			["activeTextColorMixin"] = tOverlayTrueTextColor,
+		};
+
+		return aBoolIdx;
+
+	end
+end
+
+
+
+do
+	--
 	local tItem;
 	local tSpecial;
 	local tSecretType;
@@ -1612,11 +1752,7 @@ do
 	local tBuildGradMin;
 	local tBuildGradFactor;
 	local tTrueTextColor;
-	local tOverlaySpecial;
-	local tOverlayName;
-	local tOverlayBarColor;
-	local tSyntheticItem;
-	local tSyntheticColor;
+	local tForcedEventTypes;
 	function VUHDO_buildBouquetLayerTemplate(aBouquetName)
 
 		tBouquet = VUHDO_BOUQUETS["STORED"][aBouquetName];
@@ -1659,7 +1795,11 @@ do
 			["nonSecretResults"] = { },
 			["auraResults"] = { },
 			["alphaResults"] = { },
+			["forcedEventTypes"] = { },
+			["isSecretSkippable"] = true,
 		};
+
+		tForcedEventTypes = tTemplate["forcedEventTypes"];
 
 		tCurveIdx = 0;
 		tBoolIdx = 0;
@@ -1682,6 +1822,8 @@ do
 			end
 
 			if not tSpecial then
+				tTemplate["isSecretSkippable"] = false;
+
 				tAuraIdx = tAuraIdx + 1;
 
 				tTemplate["hasAuras"] = true;
@@ -1705,6 +1847,10 @@ do
 					["name"] = nil,
 				};
 			else
+				if tSpecial["updateCyclic"] then
+					tTemplate["isSecretSkippable"] = false;
+				end
+
 				tSecretType = tSpecial["secretType"] or VUHDO_SECRET_TYPE_NONE;
 
 				if tSecretType == VUHDO_SECRET_TYPE_HEALTH_PERCENT or tSecretType == VUHDO_SECRET_TYPE_POWER_PERCENT then
@@ -1717,6 +1863,12 @@ do
 						["special"] = tSpecial,
 						["index"] = tCnt,
 					};
+
+					VUHDO_addBouquetInterestsToSet(tForcedEventTypes, tSpecial["interests"]);
+
+					if VUHDO_isBouquetInterestListEmpty(tSpecial["interests"]) then
+						tTemplate["isSecretSkippable"] = false;
+					end
 
 					tTemplate["curveResults"][tCurveIdx] = {
 						["isActive"] = false,
@@ -1866,7 +2018,12 @@ do
 						["item"] = tItem,
 						["special"] = tSpecial,
 						["index"] = tCnt,
+						["interestSet"] = VUHDO_createBouquetInterestSet(tSpecial["interests"]),
 					};
+
+					if VUHDO_isBouquetInterestListEmpty(tSpecial["interests"]) then
+						tTemplate["isSecretSkippable"] = false;
+					end
 
 					tTrueColor = VUHDO_getBouquetBoolColor(aBouquetName, tItem["name"]);
 					tTrueTextColor = VUHDO_getBouquetBoolTextColor(aBouquetName, tItem["name"]);
@@ -1979,6 +2136,12 @@ do
 						["index"] = tCnt,
 					};
 
+					VUHDO_addBouquetInterestsToSet(tForcedEventTypes, tSpecial["interests"]);
+
+					if VUHDO_isBouquetInterestListEmpty(tSpecial["interests"]) then
+						tTemplate["isSecretSkippable"] = false;
+					end
+
 					tTemplate["spriteCellResults"][tSpriteCellIdx] = {
 						["isActive"] = false,
 						["icon"] = nil,
@@ -2017,57 +2180,7 @@ do
 					};
 				end
 
-				if sSecretsEnabled and tSpecial["secretBoolOverlay"] then
-					tOverlaySpecial = VUHDO_BOUQUET_BUFFS_SPECIAL[tSpecial["secretBoolOverlay"]["special"]];
-
-					if tOverlaySpecial then
-						tOverlayName = VUHDO_getSecretBoolOverlayName(tItem["name"], tSpecial["secretBoolOverlay"]["special"]);
-						tOverlayBarColor = VUHDO_PANEL_SETUP and VUHDO_PANEL_SETUP["BAR_COLORS"] and VUHDO_PANEL_SETUP["BAR_COLORS"][tSpecial["secretBoolOverlay"]["barColorKey"]];
-
-						tSyntheticColor = {
-							["R"] = tOverlayBarColor and tOverlayBarColor["R"],
-							["G"] = tOverlayBarColor and tOverlayBarColor["G"],
-							["B"] = tOverlayBarColor and tOverlayBarColor["B"],
-							["O"] = tOverlayBarColor and tOverlayBarColor["O"],
-							["TR"] = tOverlayBarColor and tOverlayBarColor["TR"],
-							["TG"] = tOverlayBarColor and tOverlayBarColor["TG"],
-							["TB"] = tOverlayBarColor and tOverlayBarColor["TB"],
-							["TO"] = tOverlayBarColor and tOverlayBarColor["TO"],
-							["useBackground"] = tOverlayBarColor and tOverlayBarColor["useBackground"],
-							["useText"] = tOverlayBarColor and tOverlayBarColor["useText"],
-							["useOpacity"] = false,
-						};
-
-						tSyntheticItem = {
-							["name"] = tOverlayName,
-							["color"] = tSyntheticColor,
-							["custom"] = tItem["custom"],
-						};
-
-						tBoolIdx = tBoolIdx + 1;
-
-						tTemplate["hasBools"] = true;
-
-						tTemplate["booleanValidators"][tBoolIdx] = {
-							["item"] = tSyntheticItem,
-							["special"] = tOverlaySpecial,
-							["index"] = tCnt,
-						};
-
-						tTrueColor = VUHDO_getBouquetBoolColor(aBouquetName, tOverlayName);
-						tTrueTextColor = VUHDO_getBouquetBoolTextColor(aBouquetName, tOverlayName);
-
-						tTemplate["booleanResults"][tBoolIdx] = {
-							["secretBool"] = nil,
-							["trueColorMixin"] = tTrueColor,
-							["falseColorMixin"] = sTransparentColor,
-							["color"] = tSyntheticColor,
-							["trueAlpha"] = 1,
-							["falseAlpha"] = 0,
-							["activeTextColorMixin"] = tTrueTextColor,
-						};
-					end
-				end
+				tBoolIdx = VUHDO_addSecretBoolOverlayValidator(tTemplate, aBouquetName, tItem, tSpecial, tCnt, tBoolIdx);
 			end
 		end
 
@@ -2162,6 +2275,8 @@ do
 		for _, tClassId in ipairs(VUHDO_ALL_CLASS_IDS) do
 			tTemplate["healthCurvesByClassId"][tClassId] = VUHDO_getHealthCurve(aBouquetName, tClassId);
 		end
+
+		VUHDO_buildSignatureSlotLists(tTemplate);
 
 		sBouquetLayerTemplates[aBouquetName] = tTemplate;
 
@@ -3649,6 +3764,657 @@ end
 
 do
 	--
+	local tEventSlots;
+	local function VUHDO_registerSignatureSlotForInterests(aTemplate, anEntry, aInterests)
+
+		if not aInterests or #aInterests == 0 then
+			tinsert(aTemplate["alwaysCheckedSignatureSlots"], anEntry);
+
+			return;
+		end
+
+		for tCnt = 1, #aInterests do
+			tEventSlots = aTemplate["signatureSlotsByEventType"][aInterests[tCnt]];
+
+			if not tEventSlots then
+				tEventSlots = { };
+
+				aTemplate["signatureSlotsByEventType"][aInterests[tCnt]] = tEventSlots;
+			end
+
+			tinsert(tEventSlots, anEntry);
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tSignatureIdx;
+	local tSlotEntry;
+	local tSlotValidator;
+	local tSlotInterests;
+	function VUHDO_buildSignatureSlotLists(aTemplate)
+
+		if not aTemplate["isSecretSkippable"] then
+			return;
+		end
+
+		aTemplate["allSignatureSlots"] = { };
+		aTemplate["alwaysCheckedSignatureSlots"] = { };
+		aTemplate["signatureSlotsByEventType"] = { };
+
+		tSignatureIdx = VUHDO_BOUQUET_SIGNATURE_START_IDX;
+
+		for tCnt = 1, #(aTemplate["nonSecretValidators"] or sEmpty) do
+			tSlotValidator = aTemplate["nonSecretValidators"][tCnt];
+
+			tSlotEntry = {
+				["type"] = VUHDO_BOUQUET_LAYER_TYPE_NONSECRET,
+				["result"] = aTemplate["nonSecretResults"][tCnt],
+				["signatureIdx"] = tSignatureIdx,
+				["lastUpdateId"] = 0,
+			};
+
+			tinsert(aTemplate["allSignatureSlots"], tSlotEntry);
+
+			tSlotInterests = tSlotValidator["special"] and tSlotValidator["special"]["interests"];
+			VUHDO_registerSignatureSlotForInterests(aTemplate, tSlotEntry, tSlotInterests);
+
+			tSignatureIdx = tSignatureIdx + VUHDO_BOUQUET_SIGNATURE_NONSECRET_FIELD_COUNT;
+		end
+
+		for tCnt = 1, #(aTemplate["dispelValidators"] or sEmpty) do
+			tSlotValidator = aTemplate["dispelValidators"][tCnt];
+
+			tSlotEntry = {
+				["type"] = VUHDO_BOUQUET_LAYER_TYPE_DISPEL,
+				["result"] = aTemplate["dispelResults"][tCnt],
+				["signatureIdx"] = tSignatureIdx,
+				["lastUpdateId"] = 0,
+			};
+
+			tinsert(aTemplate["allSignatureSlots"], tSlotEntry);
+
+			tSlotInterests = tSlotValidator["special"] and tSlotValidator["special"]["interests"];
+			VUHDO_registerSignatureSlotForInterests(aTemplate, tSlotEntry, tSlotInterests);
+
+			tSignatureIdx = tSignatureIdx + VUHDO_BOUQUET_SIGNATURE_DISPEL_FIELD_COUNT;
+		end
+
+		for tCnt = 1, #(aTemplate["booleanValidators"] or sEmpty) do
+			tSlotValidator = aTemplate["booleanValidators"][tCnt];
+
+			tSlotEntry = {
+				["type"] = VUHDO_BOUQUET_LAYER_TYPE_BOOLEAN,
+				["result"] = aTemplate["booleanResults"][tCnt],
+				["signatureIdx"] = tSignatureIdx,
+				["lastUpdateId"] = 0,
+			};
+
+			tinsert(aTemplate["allSignatureSlots"], tSlotEntry);
+
+			tSlotInterests = tSlotValidator["special"] and tSlotValidator["special"]["interests"];
+			VUHDO_registerSignatureSlotForInterests(aTemplate, tSlotEntry, tSlotInterests);
+
+			tSignatureIdx = tSignatureIdx + 1;
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local function VUHDO_updateSignatureValue(aState, anIndex, aValue)
+
+		if issecretvalue(aValue) then
+			aState[anIndex] = VUHDO_BOUQUET_SIGNATURE_SECRET;
+
+			return false;
+		end
+
+		if aState[anIndex] ~= aValue then
+			aState[anIndex] = aValue;
+
+			return false;
+		end
+
+		return true;
+
+	end
+
+
+
+	--
+	local function VUHDO_updateSignatureBoolean(aState, anIndex, aValue)
+
+		if issecretvalue(aValue) then
+			if aState[anIndex] == VUHDO_BOUQUET_SIGNATURE_SECRET then
+				return true;
+			end
+
+			aState[anIndex] = VUHDO_BOUQUET_SIGNATURE_SECRET;
+
+			return false;
+		end
+
+		return VUHDO_updateSignatureValue(aState, anIndex, aValue);
+
+	end
+
+
+
+	--
+	local tSignatureIdx;
+	local tColorHash;
+	local tIsSlotUnchanged;
+	local function VUHDO_updateNonSecretSignatureSlot(aState, aSignatureIdx, aResultSlot, anOffset)
+
+		tSignatureIdx = aSignatureIdx + anOffset;
+		tIsSlotUnchanged = true;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["isActive"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["icon"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["timer"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["counter"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["duration"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["timer2"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["clipL"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["clipR"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["clipT"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["clipB"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		tColorHash = aResultSlot["color"] and VUHDO_getColorHash(aResultSlot["color"]) or 0;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, tColorHash) then
+			tIsSlotUnchanged = false;
+		end
+
+		return tIsSlotUnchanged;
+
+	end
+
+
+
+	--
+	local tSignatureIdx;
+	local tIsSlotUnchanged;
+	local tBarColorHash;
+	local function VUHDO_updateDispelSignatureSlot(aState, aSignatureIdx, aResultSlot, anOffset)
+
+		tSignatureIdx = aSignatureIdx + anOffset;
+		tIsSlotUnchanged = true;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["isActive"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["auraInstanceId"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["r"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["g"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["b"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["a"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["tr"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["tg"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["tb"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["ta"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["useBackground"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, aResultSlot["useText"]) then
+			tIsSlotUnchanged = false;
+		end
+
+		tSignatureIdx = tSignatureIdx + 1;
+
+		tBarColorHash = aResultSlot["barColor"] and VUHDO_getColorHash(aResultSlot["barColor"]) or 0;
+
+		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, tBarColorHash) then
+			tIsSlotUnchanged = false;
+		end
+
+		return tIsSlotUnchanged;
+
+	end
+
+
+
+	--
+	local tSlotResult;
+	local tSignatureIdx;
+	local function VUHDO_updateSignatureSlot(aState, anEntry, anOffset)
+
+		tSlotResult = anEntry["result"];
+
+		if anEntry["type"] == VUHDO_BOUQUET_LAYER_TYPE_NONSECRET then
+			return VUHDO_updateNonSecretSignatureSlot(aState, anEntry["signatureIdx"], tSlotResult, anOffset);
+		end
+
+		if anEntry["type"] == VUHDO_BOUQUET_LAYER_TYPE_DISPEL then
+			return VUHDO_updateDispelSignatureSlot(aState, anEntry["signatureIdx"], tSlotResult, anOffset);
+		end
+
+		tSignatureIdx = anEntry["signatureIdx"] + anOffset;
+
+		return VUHDO_updateSignatureBoolean(aState, tSignatureIdx, tSlotResult["secretBool"]);
+
+	end
+
+
+
+	--
+	local tListEntry;
+	local tIsListUnchanged;
+	local function VUHDO_updateSignatureSlotList(aState, aSlotList)
+
+		if not aSlotList then
+			return true;
+		end
+
+		tIsListUnchanged = true;
+
+		for tCnt = 1, #aSlotList do
+			tListEntry = aSlotList[tCnt];
+
+			if tListEntry["lastUpdateId"] ~= sSignatureUpdateId then
+				tListEntry["lastUpdateId"] = sSignatureUpdateId;
+
+				if not VUHDO_updateSignatureSlot(aState, tListEntry, 0) then
+					tIsListUnchanged = false;
+				end
+			end
+		end
+
+		return tIsListUnchanged;
+
+	end
+
+
+
+	--
+	local tIsSignatureUnchanged;
+	local tIsFullSignature;
+	local tSlotsByEventType;
+	local tEventSlots;
+	function VUHDO_updateSecretSignatureForEvents(aState, aLayerTemplate, anEventType, aQueuedEventTypes, anIsFullSignature)
+
+		if not aState or not aLayerTemplate or not aLayerTemplate["allSignatureSlots"] then
+			return false;
+		end
+
+		tIsFullSignature = anIsFullSignature;
+		tIsSignatureUnchanged = true;
+
+		if aState[VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX] ~= aLayerTemplate then
+			aState[VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX] = aLayerTemplate;
+
+			tIsFullSignature = true;
+			tIsSignatureUnchanged = false;
+		end
+
+		sSignatureUpdateId = sSignatureUpdateId + 1;
+
+		if tIsFullSignature then
+			if not VUHDO_updateSignatureSlotList(aState, aLayerTemplate["allSignatureSlots"]) then
+				tIsSignatureUnchanged = false;
+			end
+		else
+			if not VUHDO_updateSignatureSlotList(aState, aLayerTemplate["alwaysCheckedSignatureSlots"]) then
+				tIsSignatureUnchanged = false;
+			end
+
+			tSlotsByEventType = aLayerTemplate["signatureSlotsByEventType"];
+
+			if aQueuedEventTypes then
+				for tEventType in pairs(aQueuedEventTypes) do
+					tEventSlots = tSlotsByEventType[tEventType];
+
+					if not VUHDO_updateSignatureSlotList(aState, tEventSlots) then
+						tIsSignatureUnchanged = false;
+					end
+				end
+			elseif anEventType then
+				tEventSlots = tSlotsByEventType[anEventType];
+
+				if not VUHDO_updateSignatureSlotList(aState, tEventSlots) then
+					tIsSignatureUnchanged = false;
+				end
+			end
+		end
+
+		return tIsSignatureUnchanged;
+
+	end
+
+
+
+	--
+	local tVerifyEntry;
+	local tIsVerifyUnchanged;
+	function VUHDO_updateVerifySecretSignature(aState, aLayerTemplate)
+
+		if not aState or not aLayerTemplate or not aLayerTemplate["allSignatureSlots"] then
+			return false;
+		end
+
+		tIsVerifyUnchanged = true;
+
+		for tCnt = 1, #aLayerTemplate["allSignatureSlots"] do
+			tVerifyEntry = aLayerTemplate["allSignatureSlots"][tCnt];
+
+			if not VUHDO_updateSignatureSlot(aState, tVerifyEntry, VUHDO_BOUQUET_SIGNATURE_VERIFY_OFFSET) then
+				tIsVerifyUnchanged = false;
+			end
+		end
+
+		return tIsVerifyUnchanged;
+
+	end
+end
+
+
+
+do
+	--
+	local function VUHDO_hasEventInterestOverlap(anEventType, aQueuedEventTypes, aInterestSet)
+
+		if not aInterestSet then
+			return false;
+		end
+
+		if aQueuedEventTypes then
+			for tEventType in pairs(aQueuedEventTypes) do
+				if aInterestSet[tEventType] then
+					return true;
+				end
+			end
+
+			return false;
+		end
+
+		if anEventType and aInterestSet[anEventType] then
+			return true;
+		end
+
+		return false;
+
+	end
+
+
+
+	--
+	local tForcedEventTypes;
+	local tInterestSet;
+	local tBooleanValidators;
+	local tBooleanResults;
+	local function VUHDO_isSecretRepaintForced(anEventType, aQueuedEventTypes, aLayerTemplate)
+
+		if not aLayerTemplate then
+			return false;
+		end
+
+		tForcedEventTypes = aLayerTemplate["forcedEventTypes"];
+
+		if VUHDO_hasEventInterestOverlap(anEventType, aQueuedEventTypes, tForcedEventTypes) then
+			return true;
+		end
+
+		tBooleanValidators = aLayerTemplate["booleanValidators"];
+		tBooleanResults = aLayerTemplate["booleanResults"];
+
+		if not tBooleanValidators or not tBooleanResults then
+			return false;
+		end
+
+		for tCnt = 1, #tBooleanResults do
+			if issecretvalue(tBooleanResults[tCnt]["secretBool"]) then
+				tInterestSet = tBooleanValidators[tCnt] and tBooleanValidators[tCnt]["interestSet"];
+
+				if VUHDO_hasEventInterestOverlap(anEventType, aQueuedEventTypes, tInterestSet) then
+					return true;
+				end
+			end
+		end
+
+		return false;
+
+	end
+
+
+
+	--
+	local tClearStates;
+	local tClearState;
+	function VUHDO_clearSecretBouquetSignature(aUnit, aBouquetName)
+
+		tClearStates = VUHDO_LAST_EVALUATED_BOUQUETS[aBouquetName];
+
+		if not tClearStates then
+			return;
+		end
+
+		tClearState = tClearStates[aUnit];
+
+		if tClearState then
+			tClearState[VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX] = nil;
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tEvalStates;
+	local tEvalState;
+	local function VUHDO_getOrCreateBouquetEvalState(aUnit, aBouquetName)
+
+		tEvalStates = VUHDO_LAST_EVALUATED_BOUQUETS[aBouquetName];
+
+		if not tEvalStates then
+			return nil;
+		end
+
+		tEvalState = tEvalStates[aUnit];
+
+		if not tEvalState then
+			tEvalState = sBouquetStatePool:get();
+
+			tEvalStates[aUnit] = tEvalState;
+		end
+
+		return tEvalState;
+
+	end
+
+
+
+	--
+	local function VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName)
+
+		VUHDO_invalidateBouquetChangeState(aUnit, aBouquetName);
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetSecretForced();
+		end
+
+		return true;
+
+	end
+
+
+
+	--
+	local tSecretEvalState;
+	local tIsFullSignature;
+	local tIsSignatureUnchanged;
+	local tIsVerifyUnchanged;
+	function VUHDO_hasSecretBouquetChanged(aUnit, aBouquetName, aLayerTemplate, anEventType, aQueuedEventTypes)
+
+		if not anEventType then
+			VUHDO_clearSecretBouquetSignature(aUnit, aBouquetName);
+
+			return VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName);
+		end
+
+		if not aLayerTemplate or not aLayerTemplate["isSecretSkippable"] then
+			return VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName);
+		end
+
+		tSecretEvalState = VUHDO_getOrCreateBouquetEvalState(aUnit, aBouquetName);
+
+		tIsFullSignature = anEventType == VUHDO_UPDATE_ALL;
+
+		if tSecretEvalState and tSecretEvalState[VUHDO_BOUQUET_SIGNATURE_TEMPLATE_IDX] ~= aLayerTemplate then
+			tIsFullSignature = true;
+		end
+
+		if tIsFullSignature or VUHDO_isSecretRepaintForced(anEventType, aQueuedEventTypes, aLayerTemplate) then
+			if tSecretEvalState then
+				VUHDO_updateSecretSignatureForEvents(tSecretEvalState, aLayerTemplate, anEventType, aQueuedEventTypes, tIsFullSignature);
+			end
+
+			return VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName);
+		end
+
+		if not tSecretEvalState then
+			return VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName);
+		end
+
+		tIsSignatureUnchanged = VUHDO_updateSecretSignatureForEvents(tSecretEvalState, aLayerTemplate, anEventType, aQueuedEventTypes, false);
+
+		if VUHDO_BOUQUET_CALLER_TRACE_ENABLED then
+			tIsVerifyUnchanged = VUHDO_updateVerifySecretSignature(tSecretEvalState, aLayerTemplate);
+
+			if tIsSignatureUnchanged and not tIsVerifyUnchanged then
+				VUHDO_recordBouquetSecretSkipMismatch(aBouquetName);
+			end
+		end
+
+		if tIsSignatureUnchanged then
+			if VUHDO_BOUQUET_PROFILING_ENABLED then
+				VUHDO_recordBouquetSecretSkipped();
+			end
+
+			return false;
+		end
+
+		return VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName);
+
+	end
+
+end
+
+
+
+do
+	--
 	local tEmptyInfo = { };
 	local tUnit;
 	local tInfo;
@@ -3658,7 +4424,7 @@ do
 	local tHasSecretResults;
 	local tEvalColorHash;
 	local tHasChanged;
-	function VUHDO_evaluateBouquet(aUnit, aBouquetName, anInfo)
+	function VUHDO_evaluateBouquet(aUnit, aBouquetName, anInfo, anEventType, aQueuedEventTypes)
 
 		tUnit = (VUHDO_RAID[aUnit] or tEmptyInfo)["isVehicle"] and VUHDO_RAID[aUnit]["petUnit"] or aUnit;
 		tInfo = anInfo or VUHDO_RAID[tUnit];
@@ -3721,11 +4487,13 @@ do
 			end
 
 			if tHasSecretResults then
-				VUHDO_invalidateBouquetChangeState(aUnit, aBouquetName);
-
-				tHasChanged = true;
+				tHasChanged = VUHDO_hasSecretBouquetChanged(aUnit, aBouquetName, tLayerTemplate, anEventType, aQueuedEventTypes);
 			else
 				tHasChanged = VUHDO_hasBouquetChanged(aUnit, aBouquetName, true, txState["icon"], txState["timer"], txState["counter"], txState["duration"], tEvalColorHash, txState["clipL"], txState["clipR"], txState["clipT"], txState["clipB"]);
+
+				if tHasChanged then
+					VUHDO_clearSecretBouquetSignature(aUnit, aBouquetName);
+				end
 			end
 
 			return true, txState["icon"], txState["timer"], txState["counter"], txState["duration"], txState["color"], txState["name"], tHasChanged,
@@ -3733,11 +4501,13 @@ do
 				tLayerTemplate, txState["isAliveTime"];
 		else
 			if tHasSecretResults then
-				VUHDO_invalidateBouquetChangeState(aUnit, aBouquetName);
-
-				tHasChanged = true;
+				tHasChanged = VUHDO_hasSecretBouquetChanged(aUnit, aBouquetName, tLayerTemplate, anEventType, aQueuedEventTypes);
 			else
 				tHasChanged = VUHDO_hasBouquetChanged(aUnit, aBouquetName, false);
+
+				if tHasChanged then
+					VUHDO_clearSecretBouquetSignature(aUnit, aBouquetName);
+				end
 			end
 
 			return false, nil, nil, nil, nil, nil, nil, tHasChanged, 0, 0, nil, nil, nil, nil, nil, tLayerTemplate, false;
@@ -5353,7 +6123,7 @@ do
 	--
 	local tHotSlots;
 	local tAlreadyRegistered = { };
-	function VUHDO_registerAllBouquets(aDoCompress)
+	function VUHDO_registerAllBouquets(aDoCompress, anIsFullRefreshPending)
 
 		twipe(VUHDO_REGISTERED_BOUQUETS);
 		twipe(VUHDO_CYCLIC_BOUQUETS);
@@ -5513,7 +6283,10 @@ do
 
 		VUHDO_updateGlobalToggles();
 		VUHDO_buildEventInterestCache();
-		VUHDO_initAllEventBouquets();
+
+		if not anIsFullRefreshPending then
+			VUHDO_initAllEventBouquets();
+		end
 
 		VUHDO_rebuildCanColorBarGroupsCache();
 
@@ -5528,31 +6301,33 @@ end
 
 
 
---
-local tBouquetStored;
-local tAuraGroupIdFromItem;
-function VUHDO_collectBouquetAuraGroupIds()
+do
+	--
+	local tBouquetStored;
+	local tAuraGroupIdFromItem;
+	function VUHDO_collectBouquetAuraGroupIds()
 
-	twipe(VUHDO_BOUQUET_TRACKED_AURA_GROUP_IDS);
+		twipe(VUHDO_BOUQUET_TRACKED_AURA_GROUP_IDS);
 
-	for tBouquetName, _ in pairs(VUHDO_REGISTERED_BOUQUETS) do
-		tBouquetStored = VUHDO_BOUQUETS["STORED"][tBouquetName];
+		for tBouquetName, _ in pairs(VUHDO_REGISTERED_BOUQUETS) do
+			tBouquetStored = VUHDO_BOUQUETS["STORED"][tBouquetName];
 
-		if tBouquetStored then
-			for _, tBouquetItemForAuraGroup in pairs(tBouquetStored) do
-				if "AURA_GROUP_ACTIVE" == tBouquetItemForAuraGroup["name"] and tBouquetItemForAuraGroup["custom"] then
-					tAuraGroupIdFromItem = tBouquetItemForAuraGroup["custom"]["auraGroupId"];
+			if tBouquetStored then
+				for _, tBouquetItemForAuraGroup in pairs(tBouquetStored) do
+					if "AURA_GROUP_ACTIVE" == tBouquetItemForAuraGroup["name"] and tBouquetItemForAuraGroup["custom"] then
+						tAuraGroupIdFromItem = tBouquetItemForAuraGroup["custom"]["auraGroupId"];
 
-					if tAuraGroupIdFromItem and tAuraGroupIdFromItem ~= "" then
-						VUHDO_BOUQUET_TRACKED_AURA_GROUP_IDS[tAuraGroupIdFromItem] = true;
+						if tAuraGroupIdFromItem and tAuraGroupIdFromItem ~= "" then
+							VUHDO_BOUQUET_TRACKED_AURA_GROUP_IDS[tAuraGroupIdFromItem] = true;
+						end
 					end
 				end
 			end
 		end
+
+		return;
+
 	end
-
-	return;
-
 end
 
 
@@ -5571,30 +6346,32 @@ end
 
 
 
---
-local tName;
-function VUHDO_isBouquetInterestedInEvent(aBouquetName, anEventType)
+do
+	--
+	local tName;
+	function VUHDO_isBouquetInterestedInEvent(aBouquetName, anEventType)
 
-	if not VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] then
-		VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] = 0;
+		if not VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] then
+			VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] = 0;
 
-		for _, tItem in pairs(VUHDO_BOUQUETS["STORED"][aBouquetName]) do
-			tName = tItem["name"];
+			for _, tItem in pairs(VUHDO_BOUQUETS["STORED"][aBouquetName]) do
+				tName = tItem["name"];
 
-			if VUHDO_BOUQUET_BUFFS_SPECIAL[tName] then
-				for _, tInterest in pairs(VUHDO_BOUQUET_BUFFS_SPECIAL[tName]["interests"]) do
-					if tInterest == anEventType then
-						VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] = 1;
+				if VUHDO_BOUQUET_BUFFS_SPECIAL[tName] then
+					for _, tInterest in pairs(VUHDO_BOUQUET_BUFFS_SPECIAL[tName]["interests"]) do
+						if tInterest == anEventType then
+							VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] = 1;
 
-						break;
+							break;
+						end
 					end
 				end
 			end
 		end
+
+		return 1 == VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] or 1 == anEventType; -- VUHDO_UPDATE_ALL
+
 	end
-
-	return 1 == VUHDO_EVENT_BOUQUETS[aBouquetName][anEventType] or 1 == anEventType; -- VUHDO_UPDATE_ALL
-
 end
 
 
@@ -5639,14 +6416,26 @@ do
 	local tMaxColor;
 	local tLayerTemplate;
 	local tIsAliveTime;
-	function VUHDO_updateEventBouquet(aUnit, aBouquetName, anEventType)
+	function VUHDO_updateEventBouquet(aUnit, aBouquetName, anEventType, aQueuedEventTypes)
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetEvalStart(aUnit, aBouquetName, anEventType);
+		end
 
 		tIsActive, tIcon, tTimer, tCounter, tDuration, tColor, tBuffName,
 			tHasChanged, tImpact, tTimer2, tClipL, tClipR, tClipT, tClipB, tMaxColor, tLayerTemplate, tIsAliveTime
-			= VUHDO_evaluateBouquet(aUnit, aBouquetName, nil);
+			= VUHDO_evaluateBouquet(aUnit, aBouquetName, nil, anEventType, aQueuedEventTypes);
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetEvalEnd(aBouquetName, tHasChanged);
+		end
 
 		if not tHasChanged then
 			return;
+		end
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetDelegatesStart();
 		end
 
 		for _, tDelegate in pairs(VUHDO_REGISTERED_BOUQUETS[aBouquetName]) do
@@ -5656,7 +6445,19 @@ do
 
 		VUHDO_ACTIVE_BOUQUETS[aUnit][aBouquetName] = tIsActive;
 
-		VUHDO_updateAllTextIndicatorsForEvent(aUnit, anEventType, aBouquetName, tIsActive);
+		if aQueuedEventTypes then
+			for tQueuedEventType = 1, 50 do
+				if aQueuedEventTypes[tQueuedEventType] then
+					VUHDO_updateAllTextIndicatorsForEvent(aUnit, tQueuedEventType, aBouquetName, tIsActive);
+				end
+			end
+		else
+			VUHDO_updateAllTextIndicatorsForEvent(aUnit, anEventType, aBouquetName, tIsActive);
+		end
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetDelegatesEnd(aBouquetName);
+		end
 
 		return;
 
@@ -5701,22 +6502,38 @@ end
 
 
 
---
-local tInterestedBouquets;
-function VUHDO_updateBouquetsForEvent(aUnit, anEventType)
+do
+	--
+	local tInterestedBouquets;
+	local tIsQueueing;
+	function VUHDO_updateBouquetsForEvent(aUnit, anEventType)
 
-	if aUnit then
-		tInterestedBouquets = VUHDO_EVENT_INTEREST_CACHE[anEventType];
-
-		for tName, _ in pairs(tInterestedBouquets) do
-			VUHDO_updateEventBouquet(aUnit, tName, anEventType);
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetEventStart(anEventType);
 		end
+
+		if aUnit then
+			tInterestedBouquets = VUHDO_EVENT_INTEREST_CACHE[anEventType];
+			tIsQueueing = VUHDO_shouldQueueBouquetEval(anEventType);
+
+			for tBouquetName, _ in pairs(tInterestedBouquets) do
+				if tIsQueueing then
+					VUHDO_queueBouquetEval(aUnit, tBouquetName, anEventType);
+				else
+					VUHDO_updateEventBouquet(aUnit, tBouquetName, anEventType);
+				end
+			end
+		end
+
+		VUHDO_updateAllTextIndicatorsForEvent(aUnit, anEventType);
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetEventEnd(anEventType, aUnit and VUHDO_EVENT_INTEREST_CACHE[anEventType]);
+		end
+
+		return;
+
 	end
-
-	VUHDO_updateAllTextIndicatorsForEvent(aUnit, anEventType);
-
-	return;
-
 end
 local VUHDO_updateBouquetsForEvent = VUHDO_updateBouquetsForEvent;
 
@@ -5727,14 +6544,16 @@ function VUHDO_initAllEventBouquets()
 
 	VUHDO_releaseAndWipeLastEvaluatedBouquets();
 
+	VUHDO_registerAllTextIndicators();
+
 	for tUnit, _ in pairs(VUHDO_RAID) do
-		VUHDO_updateBouquetsForEvent(tUnit, 1); -- VUHDO_UPDATE_ALL
+		if "focus" ~= tUnit and "target" ~= tUnit then
+			VUHDO_updateBouquetsForEvent(tUnit, 1); -- VUHDO_UPDATE_ALL
+		end
 	end
 
 	VUHDO_updateBouquetsForEvent("focus", 1); -- VUHDO_UPDATE_ALL
 	VUHDO_updateBouquetsForEvent("target", 1); -- VUHDO_UPDATE_ALL
-
-	VUHDO_registerAllTextIndicators();
 
 	return;
 
@@ -5747,14 +6566,16 @@ function VUHDO_deferInitAllEventBouquetsDelegate()
 
 	VUHDO_releaseAndWipeLastEvaluatedBouquets();
 
+	VUHDO_registerAllTextIndicators();
+
 	for tUnit, _ in pairs(VUHDO_RAID) do
-		VUHDO_deferUpdateBouquetsForEvent(tUnit, 1); -- VUHDO_UPDATE_ALL
+		if "focus" ~= tUnit and "target" ~= tUnit then
+			VUHDO_deferUpdateBouquetsForEvent(tUnit, 1); -- VUHDO_UPDATE_ALL
+		end
 	end
 
 	VUHDO_deferUpdateBouquetsForEvent("focus", 1); -- VUHDO_UPDATE_ALL
 	VUHDO_deferUpdateBouquetsForEvent("target", 1); -- VUHDO_UPDATE_ALL
-
-	VUHDO_registerAllTextIndicators();
 
 	return;
 
@@ -5773,59 +6594,77 @@ end
 
 
 
---
-local tUnitToInit;
-function VUHDO_initEventBouquetsFor(...)
+do
+	--
+	local tUnitChangeState;
+	function VUHDO_invalidateUnitBouquetChangeStates(aUnit)
 
-	for tCnt = 1, select('#', ...) do
-		tUnitToInit = select(tCnt, ...);
+		for _, tUnitStates in pairs(VUHDO_LAST_EVALUATED_BOUQUETS) do
+			tUnitChangeState = tUnitStates[aUnit];
 
-		for _, tAllBouquetUnits in pairs(VUHDO_LAST_EVALUATED_BOUQUETS) do
-			for tUnit, tAllResults in pairs(tAllBouquetUnits) do
-				if tUnit == tUnitToInit then
-					tAllResults[1] = nil; -- Change "active" flag to enforce re-evaluation
-				end
+			if tUnitChangeState then
+				tUnitChangeState[1] = nil; -- Change "active" flag to enforce re-evaluation
 			end
 		end
 
-		VUHDO_updateBouquetsForEvent(tUnitToInit, 1); -- VUHDO_UPDATE_ALL
+		return;
+
 	end
-
-	return;
-
 end
 
 
 
---
-local tRefreshIsRestricted;
-local tRefreshRestrictedMode;
-local tRefreshLastEval;
-function VUHDO_refreshListBouquetsForUnit(aUnit)
+do
+	--
+	local tUnitToInit;
+	function VUHDO_initEventBouquetsFor(...)
 
-	if not aUnit or not VUHDO_RAID[aUnit] then
-		return;
-	end
+		for tCnt = 1, select('#', ...) do
+			tUnitToInit = select(tCnt, ...);
 
-	tRefreshIsRestricted = VUHDO_isAuraDataRestricted();
+			VUHDO_invalidateUnitBouquetChangeStates(tUnitToInit);
 
-	for tRefreshBouquetName, _ in pairs(VUHDO_AURA_LIST_BOUQUETS or sEmpty) do
-		tRefreshRestrictedMode = VUHDO_classifyBouquetRestrictedMode(tRefreshBouquetName);
-
-		if not tRefreshIsRestricted or tRefreshRestrictedMode == VUHDO_BOUQUET_RESTRICTED_NON_AURA
-			or tRefreshRestrictedMode == VUHDO_BOUQUET_RESTRICTED_MIXED then
-			tRefreshLastEval = VUHDO_LAST_EVALUATED_BOUQUETS[tRefreshBouquetName] and VUHDO_LAST_EVALUATED_BOUQUETS[tRefreshBouquetName][aUnit];
-
-			if tRefreshLastEval then
-				tRefreshLastEval[1] = nil;
-			end
-
-			VUHDO_updateEventBouquet(aUnit, tRefreshBouquetName, 1);
+			VUHDO_updateBouquetsForEvent(tUnitToInit, 1); -- VUHDO_UPDATE_ALL
 		end
+
+		return;
+
 	end
+end
 
-	return;
 
+
+do
+	--
+	local tRefreshIsRestricted;
+	local tRefreshRestrictedMode;
+	local tRefreshLastEval;
+	function VUHDO_refreshListBouquetsForUnit(aUnit)
+
+		if not aUnit or not VUHDO_RAID[aUnit] then
+			return;
+		end
+
+		tRefreshIsRestricted = VUHDO_isAuraDataRestricted();
+
+		for tRefreshBouquetName, _ in pairs(VUHDO_AURA_LIST_BOUQUETS or sEmpty) do
+			tRefreshRestrictedMode = VUHDO_classifyBouquetRestrictedMode(tRefreshBouquetName);
+
+			if not tRefreshIsRestricted or tRefreshRestrictedMode == VUHDO_BOUQUET_RESTRICTED_NON_AURA
+				or tRefreshRestrictedMode == VUHDO_BOUQUET_RESTRICTED_MIXED then
+				tRefreshLastEval = VUHDO_LAST_EVALUATED_BOUQUETS[tRefreshBouquetName] and VUHDO_LAST_EVALUATED_BOUQUETS[tRefreshBouquetName][aUnit];
+
+				if tRefreshLastEval then
+					tRefreshLastEval[1] = nil;
+				end
+
+				VUHDO_updateEventBouquet(aUnit, tRefreshBouquetName, 1);
+			end
+		end
+
+		return;
+
+	end
 end
 
 
@@ -5917,7 +6756,7 @@ end
 
 
 --
-function VUHDO_bouqetsChanged()
+function VUHDO_bouqetsChanged(anIsFullRefreshPending)
 
 	twipe(VUHDO_EVENT_BOUQUETS);
 
@@ -5926,7 +6765,7 @@ function VUHDO_bouqetsChanged()
 	end
 
 	VUHDO_initFromSpellbook();
-	VUHDO_registerAllBouquets(false);
+	VUHDO_registerAllBouquets(false, anIsFullRefreshPending);
 
 	return;
 

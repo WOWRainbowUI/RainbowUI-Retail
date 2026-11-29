@@ -1,5 +1,6 @@
 local GetNumGroupMembers = GetNumGroupMembers;
 local twipe = table.wipe;
+local format = string.format;
 local tonumber = tonumber;
 local pairs = pairs;
 local ipairs = ipairs;
@@ -2720,7 +2721,7 @@ local function VUHDO_smartLoadFromProfile(aDestArray, aSourceArray, aProfileMode
 				if "table" == type(tDestValue) then
 					aDestArray[tKey] = VUHDO_smartLoadFromProfile(aDestArray[tKey], aSourceArray[tKey], tSubModel, tRootRule or aDerivedRule);
 				else
-					VUHDO_Msg("欄位中的資料結構不相容: " .. tKey);
+					VUHDO_Msg(format("欄位中的資料結構不相容: %s", tKey));
 				end
 			else -- Flacher Wert
 				local tRule = tSubModel or tRootRule or aDerivedRule;
@@ -2891,7 +2892,7 @@ function VUHDO_loadProfile(aName)
 	VUHDO_initPanelModels();
 	VUHDO_initDynamicPanelModels();
 	VUHDO_initDebuffs();
-	VUHDO_bouqetsChanged();
+	VUHDO_bouqetsChanged(not InCombatLockdown());
 	VUHDO_reloadUI(true);
 	VUHDO_resetTooltip();
 	VUHDO_initBlizzFrames();

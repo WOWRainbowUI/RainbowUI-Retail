@@ -1,3 +1,9 @@
+local _;
+
+local format = string.format;
+
+
+
 --
 local tLayoutAnchors;
 local tLayout;
@@ -68,7 +74,7 @@ function VUHDO_activateLayoutNoInit(aName)
 	end
 
 	VUHDO_SPEC_LAYOUTS["selected"] = aName;
-	VUHDO_Msg("按鍵配置 \"" .. aName .. "\" 已載入。");
+	VUHDO_Msg(format("按鍵配置 \"%s\" 已載入。", aName));
 
 end
 

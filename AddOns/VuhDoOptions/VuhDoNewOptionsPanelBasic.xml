@@ -441,11 +441,11 @@
 										{ 2, VUHDO_I18N_CLASS },
 										{ 3, VUHDO_I18N_MAX_HP },
 										{ 4, VUHDO_I18N_PANEL_MODEL },
-										{ 5, "坦克 => 輸出 => 治療" },
-										{ 6, "坦克 => 治療 => 輸出" },
-										{ 7, "治療 => 坦克 => 輸出" },
-										{ 8, "坦克=>主輸出=>其他輸出=>治療" },
-										{ 9, "坦克=>治療=>主輸出=>其他輸出" },
+										{ 5, VUHDO_I18N_SORT_TANK_DD_HEALER },
+										{ 6, VUHDO_I18N_SORT_TANK_HEALER_DD },
+										{ 7, VUHDO_I18N_SORT_HEALER_TANK_DD },
+										{ 8, VUHDO_I18N_SORT_TANK_MDPS_RDPS_HEALER },
+										{ 9, VUHDO_I18N_SORT_TANK_HEALER_MDPS_RDPS },
 									}
 								);
 								VUHDO_lnfSetTooltip(self, nil);

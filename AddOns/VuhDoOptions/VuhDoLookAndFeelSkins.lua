@@ -2052,6 +2052,52 @@ end
 
 do
 	--
+	local tComboItemColors;
+	local tAutoCompleteRowColor;
+	function VUHDO_lnfSkinApplyAutoCompleteRowBackdrop(aRow)
+
+		if not sSkinReady or not aRow or not aRow.SetBackdropColor then
+			return;
+		end
+
+		VUHDO_lnfSkinSnapshotBackdrop(aRow);
+
+		tComboItemColors = VUHDO_lnfSkinGetActiveEntry()["comboItemColors"];
+
+		if not tComboItemColors then
+			return;
+		end
+
+		if aRow["vuhdoAutoCompleteIsHighlighted"] then
+			tAutoCompleteRowColor = tComboItemColors["hover"];
+		else
+			tAutoCompleteRowColor = tComboItemColors["normal"];
+		end
+
+		if tAutoCompleteRowColor then
+			aRow:SetBackdropColor(tAutoCompleteRowColor[1], tAutoCompleteRowColor[2], tAutoCompleteRowColor[3], tAutoCompleteRowColor[4] or 1);
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_lnfSkinOnAutoCompleteRowHighlight(aRow)
+
+		VUHDO_lnfSkinApplyAutoCompleteRowBackdrop(aRow);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
 	local tComboName;
 	local tTable;
 	local tDropdownBox;
@@ -2912,6 +2958,16 @@ function VUHDO_lnfSkinDecorateSlider(aFrame)
 			tRegion:ClearAllPoints();
 			VUHDO_PixelUtil.SetPoint(tRegion, "TOP", tDecLeft, "BOTTOM", 0, -2);
 		end
+	elseif tSliderStyle == "arrows" then
+		if tLabel then
+			tLabel:ClearAllPoints();
+			VUHDO_PixelUtil.SetPoint(tLabel, "BOTTOMLEFT", tSlider, "TOPLEFT", 2, 5);
+		end
+
+		if tRegion then
+			tRegion:ClearAllPoints();
+			VUHDO_PixelUtil.SetPoint(tRegion, "BOTTOMRIGHT", tSlider, "TOPRIGHT", -2, 5);
+		end
 	else
 		if tLabel then
 			VUHDO_lnfSkinRestoreSliderLabelAnchors(tLabel);
@@ -3567,7 +3623,9 @@ function VUHDO_lnfSkinApplyToComponent(aComponent, aLabelName)
 		tName = tSliderParent and tSliderParent.GetName and tSliderParent:GetName();
 
 		if not (tName and _G[tName .. "Slider"] and (aComponent == _G[tName .. "DecLeft"] or aComponent == _G[tName .. "DecRight"])) then
-			if aComponent["skinListEntry"] then
+			if aComponent["skinAutoCompleteRow"] then
+				VUHDO_lnfSkinApplyAutoCompleteRowBackdrop(aComponent);
+			elseif aComponent["skinListEntry"] then
 				VUHDO_lnfSkinStyleListEntry(aComponent, aComponent["skinListEntrySelected"]);
 			elseif VUHDO_lnfSkinIsTriState(aComponent) then
 				VUHDO_lnfSkinApplyTriStateDot(aComponent);
@@ -3860,6 +3918,10 @@ function VUHDO_lnfSkinApplyAll()
 
 	if VuhDoYesNoFrame then
 		VUHDO_lnfSkinEnqueueFrameTree(VuhDoYesNoFrame);
+	end
+
+	if VuhDoAutoCompletePopup then
+		VUHDO_lnfSkinEnqueueFrameTree(VuhDoAutoCompletePopup);
 	end
 
 	for tPanelNum = 1, VUHDO_MAX_PANELS do
@@ -4451,6 +4513,7 @@ do
 			hooksecurefunc("VUHDO_lnfComboButtonClicked", VUHDO_lnfSkinOnComboButtonClicked);
 			hooksecurefunc("VUHDO_lnfCheckTreeRowOnEnter", VUHDO_lnfSkinOnCheckTreeRowOnEnter);
 			hooksecurefunc("VUHDO_lnfCheckTreeRowOnLeave", VUHDO_lnfSkinOnCheckTreeRowOnLeave);
+			hooksecurefunc("VUHDO_lnfAutoCompleteSetRowHighlight", VUHDO_lnfSkinOnAutoCompleteRowHighlight);
 
 			sHooked["combo"] = true;
 		end

@@ -204,6 +204,32 @@ end
 
 
 
+-- FIXME 12.1.5: remove when 12.1.7 is live
+do
+	--
+	local tHasEnchant;
+	local tTimeLeft;
+	local tCharges;
+	local tEnchantId;
+	local tWeaponEnchantInfo = { };
+	local tWeaponEnchantInfos = { tWeaponEnchantInfo };
+	function VUHDO_getWeaponEnchantInfo(aWeaponSlot)
+
+		tHasEnchant, tTimeLeft, tCharges, tEnchantId = select(aWeaponSlot * 4 + 1, GetWeaponEnchantInfo());
+
+		tWeaponEnchantInfo["hasEnchant"] = tHasEnchant or false;
+		tWeaponEnchantInfo["timeLeft"] = tTimeLeft or 0;
+		tWeaponEnchantInfo["charges"] = tCharges or 0;
+		tWeaponEnchantInfo["enchantID"] = tEnchantId or 0;
+		tWeaponEnchantInfo["enchantIconID"] = 0;
+
+		return tWeaponEnchantInfos;
+
+	end
+end
+
+
+
 --
 local tIconId;
 function VUHDO_getSpellBookItemTexture(aSpellId)
@@ -503,6 +529,80 @@ function VUHDO_tableGetKeyFromValue(aTable, aValue)
 
 	return nil;
 
+end
+
+
+
+do
+	--
+	local tMid;
+	function VUHDO_tableLowerBound(aSortedArray, aValue, aFirst, aLast, aLessThan)
+
+		aFirst = aFirst or 1;
+		aLast = aLast or #aSortedArray;
+
+		if aLessThan then
+			while aFirst <= aLast do
+				tMid = floor((aFirst + aLast) * 0.5);
+
+				if aLessThan(aSortedArray[tMid], aValue) then
+					aFirst = tMid + 1;
+				else
+					aLast = tMid - 1;
+				end
+			end
+		else
+			while aFirst <= aLast do
+				tMid = floor((aFirst + aLast) * 0.5);
+
+				if aSortedArray[tMid] < aValue then
+					aFirst = tMid + 1;
+				else
+					aLast = tMid - 1;
+				end
+			end
+		end
+
+		return aFirst;
+
+	end
+end
+
+
+
+do
+	--
+	local tMid;
+	function VUHDO_tableUpperBound(aSortedArray, aValue, aFirst, aLast, aLessThan)
+
+		aFirst = aFirst or 1;
+		aLast = aLast or #aSortedArray;
+
+		if aLessThan then
+			while aFirst <= aLast do
+				tMid = floor((aFirst + aLast) * 0.5);
+
+				if aLessThan(aValue, aSortedArray[tMid]) then
+					aLast = tMid - 1;
+				else
+					aFirst = tMid + 1;
+				end
+			end
+		else
+			while aFirst <= aLast do
+				tMid = floor((aFirst + aLast) * 0.5);
+
+				if aValue < aSortedArray[tMid] then
+					aLast = tMid - 1;
+				else
+					aFirst = tMid + 1;
+				end
+			end
+		end
+
+		return aFirst;
+
+	end
 end
 
 
@@ -1075,25 +1175,6 @@ end
 
 
 --
-local tName, tEnchant;
-function VUHDO_getWeaponEnchantName(aSlot)
-	VuhDoScanTooltip:SetOwner(VuhDo, "ANCHOR_NONE");
-	VuhDoScanTooltip:ClearLines();
-	VuhDoScanTooltip:SetInventoryItem("player", aSlot);
-	for tCnt = 1, VuhDoScanTooltip:NumLines() do
-		tName = strmatch(_G["VuhDoScanTooltipTextLeft" .. tCnt]:GetText(), "^.+ %(%d+%s+.+%)$");
-		if tName then
-			tEnchant = gsub(tName, " %(.+%)", "");
-			return tEnchant;
-		end
-	end
-
-	return "*";
-end
-
-
-
---
 function VUHDO_isInSameZone(aUnit)
 	return (VUHDO_RAID[aUnit] or sEmpty)["zone"] == (VUHDO_RAID["player"] or sEmpty)["zone"];
 end
@@ -1629,7 +1710,7 @@ function VUHDO_isActionValid(anActionName, anIsCustom, anIsHostile)
 	elseif IsUsableItem(anActionName) then
 		return VUHDO_I18N_ITEM, 1, 1, 0.8, "ITM";
 	elseif anIsCustom then
-		return "Custom", 0.9, 0.9, 0.2, "CUS";
+		return VUHDO_I18N_CUSTOM, 0.9, 0.9, 0.2, "CUS";
 	elseif tActionLowerName == "13" then
 		return VUHDO_I18N_TRINKET_1, 1, 1, 0.8, "TKT1";
 	elseif tActionLowerName == "14" then

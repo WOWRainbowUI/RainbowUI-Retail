@@ -160,7 +160,7 @@ function VUHDO_skinsInitAutoCheckButton(aButton, anIndex)
 			local _, tSpecName = GetSpecializationInfo(tSpecId);
 
 			if tSpecName then
-				_G[aButton:GetName() .. "Label"]:SetText(tIndexName .. "\n(" .. string.sub(tSpecName,1,6) .. ")"); -- 暫時修正
+				_G[aButton:GetName() .. "Label"]:SetText(tIndexName .. "\n(" .. VUHDO_utf8Cut(tSpecName, 4) .. ")");
 			end
 		end
 	end
@@ -474,7 +474,7 @@ function VUHDO_saveProfileClicked(aButton)
 
 	local _, tProfile = VUHDO_getProfileNamedCompressed(VUHDO_CURRENT_PROFILE);
 	if (tProfile ~= nil and tProfile["LOCKED"]) then
-		VUHDO_Msg("設定檔  " .. VUHDO_CURRENT_PROFILE .. " 目前為鎖定狀態，儲存前請先解除鎖定。");
+		VUHDO_Msg(format(VUHDO_I18N_PROFILE_LOCKED_UNLOCK_TO_SAVE, VUHDO_CURRENT_PROFILE));
 		return;
 	end
 	VUHDO_CONFIG["CURRENT_PROFILE"] = VUHDO_CURRENT_PROFILE;
@@ -619,7 +619,7 @@ function VUHDO_exportProfileClicked(aButton)
 	end
 
 	if (tProfile["HARDLOCKED"]) then
-		VUHDO_Msg("無法分享強制鎖定的設定檔，請先建立一份複製的版本。", 1, 0.4, 0.4);
+		VUHDO_Msg(VUHDO_I18N_CANNOT_SHARE_HARDLOCKED_PROFILE, 1, 0.4, 0.4);
 		return;
 	end
 
@@ -651,7 +651,7 @@ function VUHDO_profileExportButtonShown(aEditBox)
 	end
 
 	if (tProfile["HARDLOCKED"]) then
-		VUHDO_Msg("無法分享強制鎖定的設定檔，請先建立一份複製的版本。", 1, 0.4, 0.4);
+		VUHDO_Msg(VUHDO_I18N_CANNOT_SHARE_HARDLOCKED_PROFILE, 1, 0.4, 0.4);
 		return;
 	end
 
@@ -685,10 +685,10 @@ function VUHDO_shareCurrentProfile(aUnitName, aProfileName)
 		return;
 	end
 	if (tProfile["HARDLOCKED"]) then
-		VUHDO_Msg("無法分享強制鎖定的設定檔，請先建立一份複製的版本。", 1, 0.4, 0.4);
+		VUHDO_Msg(VUHDO_I18N_CANNOT_SHARE_HARDLOCKED_PROFILE, 1, 0.4, 0.4);
 		return;
 	end
-	local tQuestion = VUHDO_PLAYER_NAME .. " 請求傳送\n設定檔 " .. aProfileName .. " 給你。\n將會需要使用約 60 秒的時間，是否要繼續?"
+	local tQuestion = format(VUHDO_I18N_SHARE_INCOMING_PROFILE, VUHDO_PLAYER_NAME, aProfileName);
 	VUHDO_startShare(aUnitName, tProfile, VUHDO_sCmdProfileDataChunk, VUHDO_sCmdProfileDataEnd, tQuestion);
 end
 
