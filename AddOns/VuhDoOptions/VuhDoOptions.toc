@@ -3,7 +3,7 @@
 
 ## Title: VuhDo ['vu:du:] - Options
 ## Author: Iza@Gilneas, humfras, Ivaria@Hyjal
-## Version: 3.221
+## Version: 3.222
 ## Notes: VuhDo Options
 ## IconTexture: Interface\AddOns\VuhDo\Images\TemporaryPortrait-Female-BloodElf-VuhDo
 
@@ -35,6 +35,7 @@ Libs\ChatThrottleLib\ChatThrottleLib.xml
 VuhDoLookAndFeel.xml
 VuhDoLookAndFeelStandardFont.xml
 VuhDoLookAndFeelStandardShare.xml
+VuhDoLookAndFeelAutoComplete.xml
 
 VuhDoPanelConfig.xml
 VuhDoNewColorPicker.xml

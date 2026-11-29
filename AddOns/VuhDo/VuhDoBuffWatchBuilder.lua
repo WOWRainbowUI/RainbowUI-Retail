@@ -35,7 +35,8 @@ local function VUHDO_addBuffSwatch(aBuffPanel, aGroupName, aBuffInfo, aTargetMod
 	tSwatch:Show();
 
 	local tButton = _G[tSwatch:GetName() .. "GlassButton"];
-	if not tButton:GetAttribute("unit") then
+
+	if not VUHDO_isBuffButtonInitialized(tButton) then
 		VUHDO_setupAllBuffButtonsTo(tButton, tBuffName, "player", aBuffInfo[2]);
 	end
 
@@ -47,7 +48,7 @@ local function VUHDO_addBuffSwatch(aBuffPanel, aGroupName, aBuffInfo, aTargetMod
 		if tIsSingle then
 			VUHDO_setupAllBuffButtonsTo(tButton, tBuffName, tSwatch:GetAttribute("lowtarget"), aBuffInfo[2]);
 		else
-			VUHDO_setupAllBuffButtonUnits(tButton, tSwatch:GetAttribute("goodtarget"));
+			VUHDO_setupAllBuffButtonsTo(tButton, tBuffName, tSwatch:GetAttribute("goodtarget"), aBuffInfo[2]);
 		end
 	end
 
@@ -263,6 +264,7 @@ end
 
 --
 local sIsOutOfCombat = false;
+local sIsBuffPanelReloadPending = false;
 function VUHDO_getIsOutOfCombat()
 
 	return sIsOutOfCombat;
@@ -271,14 +273,20 @@ end
 
 
 
+--
 function VUHDO_setIsOutOfCombat(anIsEnded)
+
 	sIsOutOfCombat = anIsEnded;
 
-	if VuhDoBuffWatchMainFrame and sIsOutOfCombat and VUHDO_BUFF_SETTINGS["CONFIG"]["HIDE_OUT_OF_COMBAT"] then
-		VuhDoBuffWatchMainFrame:Hide();
-	else
+	if not VuhDoBuffWatchMainFrame or sIsBuffPanelReloadPending
+		or (VUHDO_BUFF_SETTINGS["CONFIG"] and VUHDO_BUFF_SETTINGS["CONFIG"]["HIDE_OUT_OF_COMBAT"]) then
 		VUHDO_reloadBuffPanel();
+	elseif not anIsEnded then
+		VUHDO_updateBuffPanel();
 	end
+
+	return;
+
 end
 
 
@@ -287,6 +295,10 @@ end
 function VUHDO_reloadBuffPanel()
 
 	if InCombatLockdown() or sIsForceHide then
+		if InCombatLockdown() then
+			sIsBuffPanelReloadPending = true;
+		end
+
 		return;
 	end
 
@@ -297,6 +309,8 @@ function VUHDO_reloadBuffPanel()
 
 		return;
 	end
+
+	sIsBuffPanelReloadPending = false;
 
 	VUHDO_resetBuffSwatchInfos();
 	VUHDO_resetAllBuffPanels();
@@ -329,5 +343,7 @@ function VUHDO_reloadBuffPanel()
 	else
 		VuhDoBuffWatchMainFrame:Hide();
 	end
+
+	return;
 
 end

@@ -4,6 +4,8 @@ end
 -- @EXACT = true: Translation has to be the exact(!) match in the clients language,
 --                beacause it carries technical semantics
 -- @EXACT = false: Translation can be done freely, because text is only descriptive
+-- @STABLE = true: Translate freely the first time, but never change once released,
+--                 because the text is saved in players' settings as a name (bouquets, skins, buff categories)
 -- Class Names
 -- @EXACT = false
 VUHDO_I18N_WARRIORS = "Krieger";
@@ -97,28 +99,36 @@ VUHDO_I18N_BROADCAST_MTS = "MTs übertragen";
 -- @EXACT = false
 -- Priest
 -- Shaman
+-- @STABLE = true
 VUHDO_I18N_BUFFC_FIRE_TOTEM = "Feuertotem";
 VUHDO_I18N_BUFFC_AIR_TOTEM = "Lufttotem";
 VUHDO_I18N_BUFFC_EARTH_TOTEM = "Erdtotem";
 VUHDO_I18N_BUFFC_WATER_TOTEM = "Wassertotem";
 VUHDO_I18N_BUFFC_WEAPON_ENCHANT = "Waffenverzauberung";
+-- @STABLE = false
 VUHDO_I18N_BUFFC_WEAPON_ENCHANT_2 = "Waffenverzauberung 2";
+-- @STABLE = true
 VUHDO_I18N_BUFFC_SHIELDS = "Schilde";
 -- Paladin
+-- @STABLE = false
 VUHDO_I18N_BUFFC_BLESSING = "Segen";
 VUHDO_I18N_BUFFC_SEAL = "Siegel";
 -- Druids
 -- Warlock
+-- @STABLE = true
 VUHDO_I18N_BUFFC_SKIN = "Rüstung";
 -- Mage
 VUHDO_I18N_BUFFC_ARMOR_MAGE = "Rüstung";
 -- Death Knight
 VUHDO_BUFFC_PRESENCE = "Präsenz";
 -- Warrior
+-- @STABLE = false
 VUHDO_I18N_BUFFC_SHOUT = "Ruf";
 -- Hunter
+-- @STABLE = true
 VUHDO_I18N_BUFFC_ASPECT = "Aspekt";
 -- Monk
+-- @STABLE = false
 VUHDO_I18N_BUFFC_STANCE = "Haltung";
 -- Key Binding Headers/Names
 -- @EXACT = false
@@ -240,6 +250,7 @@ VUHDO_I18N_BOUQUET_STATUS_MANA = "Statusbar: Mana %";
 VUHDO_I18N_BOUQUET_STATUS_OTHER_POWERS = "Statusbar: Nicht-Mana %";
 VUHDO_I18N_BOUQUET_STATUS_INCOMING = "Statusbar: Eingehende Heilung %";
 VUHDO_I18N_BOUQUET_STATUS_THREAT = "Statusbar: Bedrohung %";
+-- @STABLE = true
 VUHDO_I18N_BOUQUET_NEW_ITEM_NAME = "-- (de)buff hier eingeben  --";
 VUHDO_I18N_DEF_BOUQUET_TANK_COOLDOWNS = "Tank-Cooldowns";
 VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL = "Schild & Geschwächte Seele";
@@ -256,6 +267,7 @@ VUHDO_I18N_DEF_BOUQUET_THREAT_MARKS = "Bedrohung: Marken";
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ALL = "Manabars: Alle Energien";
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ONLY = "Manabars: Nur Mana";
 VUHDO_I18N_DEF_BOUQUET_BAR_THREAT = "Bedrohung: Statusbalken";
+-- @STABLE = false
 VUHDO_I18N_CUSTOM_ICON_NONE = "- Kein / Default -";
 VUHDO_I18N_CUSTOM_ICON_GLOSSY = "Glänzend";
 VUHDO_I18N_CUSTOM_ICON_MOSAIC = "Mosaik";
@@ -275,12 +287,16 @@ VUHDO_I18N_COPY = "Kopieren";
 VUHDO_I18N_OVERWRITE = "Überschreiben";
 VUHDO_I18N_DISCARD = "Verwerfen";
 -- 2.0, alpha #2
+-- @STABLE = true
 VUHDO_I18N_DEF_BAR_BACKGROUND_SOLID = "Hintergrund: Einfarbig";
 VUHDO_I18N_DEF_BAR_BACKGROUND_CLASS_COLOR = "Hintergrund: Klassenfarbe";
 -- 2.0 alpha #9
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DEBUFF_BAR_COLOR = "Flag: Debuff, konfiguriert";
 -- 2.0 alpha #11
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH = "Lebensbalken: (auto)";
+-- @STABLE = false
 VUHDO_I18N_UPDATE_RAID_TARGET = "Farbe: Schlachtzugsymbol";
 VUHDO_I18N_BOUQUET_OVERHEAL_HIGHLIGHT = "Farbe: Overheal Aufheller";
 VUHDO_I18N_BOUQUET_EMERGENCY_COLOR = "Farbe: Notfall";
@@ -288,9 +304,11 @@ VUHDO_I18N_BOUQUET_HEALTH_ABOVE = "Flag: Leben > %";
 VUHDO_I18N_BOUQUET_RESURRECTION = "Flag: Wiederbelebung";
 VUHDO_I18N_BOUQUET_STACKS_COLOR = "Farbe: #Stacks";
 -- 2.1
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_SOLID = "Leben: (auto, einfarbig)";
 VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_CLASS_COLOR = "Leben: (auto, Klassenfarben)";
 -- 2.9
+-- @STABLE = false
 VUHDO_I18N_NO_TARGET = "[kein Ziel]";
 VUHDO_I18N_TT_LEFT = " Links: ";
 VUHDO_I18N_TT_RIGHT = " Rechts: ";
@@ -326,7 +344,9 @@ VUHDO_I18N_VEHICLE = "O-O";
 VUHDO_I18N_BOUQUET_PLAYER_FOCUS = "Flag: Spielerfokus";
 -- 2.67
 VUHDO_I18N_BUFF_WATCH = "BuffWatch";
+-- @STABLE = true
 VUHDO_I18N_HOTS = "HoTs";
+-- @STABLE = false
 VUHDO_I18N_DEBUFFS = "Debuffs";
 VUHDO_I18N_BOUQUET_PLAYER_FOCUS = "Flag: Player Focus";
 -- 2.69
@@ -353,15 +373,21 @@ VUHDO_I18N_DISABLE_BY_MAX_VERSION = "!!! VUHDO IS DISABLED !!! This version (%s)
 
 VUHDO_I18N_BOUQUET_STATUS_ALTERNATE_POWERS = "Statusbar: Alt. Energie %"
 VUHDO_I18N_BOUQUET_ALTERNATE_POWERS_ABOVE = "Flag: Alt. Ernergie > %";
+-- @STABLE = true
 VUHDO_I18N_DEF_ALTERNATE_POWERS = "Alternative Energie";
 VUHDO_I18N_DEF_TANK_CDS_EXTENDED = "Tank-Cooldowns erw";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_HOLY_POWER_EQUALS = "Flag: Eigene Heilige Macht ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_HOLY_POWER = "Heilige Macht Spieler";
+-- @STABLE = false
 VUHDO_I18N_CUSTOM_ICON_ONE_THIRD = "Drittel: Eins";
 VUHDO_I18N_CUSTOM_ICON_TWO_THIRDS = "Drittel: Zwei";
 VUHDO_I18N_CUSTOM_ICON_THREE_THIRDS = "Drittel: Drei";
+-- @STABLE = true
 VUHDO_I18N_DEF_ROLE_ICON = "Rollen-Icon";
 VUHDO_I18N_DEF_BOUQUET_TARGET_HEALTH = "Leben: (auto, Ziele)";
+-- @STABLE = false
 VUHDO_I18N_TAPPED_COLOR = "Flag: Getappt";
 VUHDO_I18N_ENEMY_STATE_COLOR = "Farbe: Freund/Feind";
 VUHDO_I18N_FRIEND_STATUS = "Flag: Freund";
@@ -369,19 +395,24 @@ VUHDO_I18N_FOE_STATUS = "Flag: Feind";
 VUHDO_I18N_BOUQUET_STATUS_ALWAYS_FULL = "Statusbar: Immer voll";
 VUHDO_I18N_BOUQUET_STATUS_FULL_IF_ACTIVE = "Statusbar: voll wenn aktiv";
 VUHDO_I18N_AOE_ADVICE = "Icon: Gruppenheilung";
+-- @STABLE = true
 VUHDO_I18N_DEF_AOE_ADVICE = "Hinweis Gruppenheilung";
 
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DURATION_ABOVE = "Flag: Dauer > sec";
 VUHDO_I18N_BOUQUET_DURATION_BELOW = "Flag: Dauer < sec";
 VUHDO_I18N_DEF_WRACK = "Sinestra: Zermürben";
 
+-- @STABLE = true
 VUHDO_I18N_DEF_DIRECTION_ARROW = "Richtungspfeil";
 VUHDO_I18N_BOUQUET_DIRECTION_ARROW = "Richtungspfeil";
+-- @STABLE = false
 VUHDO_I18N_DEF_RAID_LEADER = "Icon: Raid-Leiter";
 VUHDO_I18N_DEF_RAID_ASSIST = "Icon: Raid-Assistent";
 VUHDO_I18N_DEF_MASTER_LOOTER = "Icon: Loot-Meister";
 VUHDO_I18N_DEF_PVP_STATUS = "Icon: PvP-Status";
 
+-- @STABLE = true
 VUHDO_I18N_GRID_MOUSEOVER_SINGLE = "Grid: Mouseover Einzeln";
 VUHDO_I18N_GRID_BACKGROUND_BAR = "Grid: Hintergrund";
 VUHDO_I18N_DEF_BIT_O_GRID = "Bit'o'Grid";
@@ -389,26 +420,35 @@ VUHDO_I18N_DEF_VUHDO_ESQUE = "Vuhdo'esque";
 
 
 VUHDO_I18N_DEF_ROLE_COLOR = "Rollen-Farbe";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_ROLE_TANK = "Flag: Rolle Tank";
 VUHDO_I18N_BOUQUET_ROLE_DAMAGE = "Flag: Rolle Damage-Dealer";
 VUHDO_I18N_BOUQUET_ROLE_HEALER = "Flag: Rolle Heiler";
 
 VUHDO_I18N_BOUQUET_STACKS = "Flag: Stacks >";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_CHI = "Player Chi";
 
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_TARGET_RAID_ICON = "Icon: Ziel-Schlachtzugsymbol";
 VUHDO_I18N_BOUQUET_OWN_CHI_EQUALS = "Flag: Eigenes Chi ==";
 VUHDO_I18N_CUSTOM_ICON_FOUR_THIRDS = "Drittel: Vier";
 VUHDO_I18N_CUSTOM_ICON_FIVE_THIRDS = "Drittel: Fünf";
+-- @STABLE = true
 VUHDO_I18N_DEF_RAID_CDS = "Raid Cooldowns";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_STATUS_CLASS_COLOR_IF_ACTIVE = "Flag: Klassenfarbe wenn aktiv";
 
+-- @STABLE = true
 VUHDO_I18N_LETHAL_POISONS = "Lethal Poisons";
 VUHDO_I18N_NON_LETHAL_POISONS = "Non-lethal Poisons";
+-- @STABLE = false
 VUHDO_I18N_DEF_COUNTER_SHIELD_ABSORB = "Counter: All Shield Absorb #k";
+-- @STABLE = true
 VUHDO_I18N_BUFFC_WEAPON_ENCHANT_OFF = "Weapon Enchant (offhand)";
 
 VUHDO_I18N_DEF_PVP_FLAGS="PvP-Flaggenträger";
+-- @STABLE = false
 VUHDO_I18N_DEF_STATUS_SHIELD = "Statusbar: Schilde";
 
 VUHDO_I18N_TARGET = "Ziel";
@@ -425,7 +465,9 @@ VUHDO_I18N_BOUQUET_MONK_TANK = "Flag: Role Tank, Monk";
 VUHDO_I18N_BOUQUET_DRUID_TANK = "Flag: Role Tank, Druid";
 
 -- 3.66
+-- @STABLE = true
 VUHDO_I18N_BOUQUET_PALADIN_BEACON = "Paladin Beacon";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_STATUS_EXCESS_ABSORB = "Statusbar: Excess Absorption %";
 VUHDO_I18N_BOUQUET_STATUS_TOTAL_ABSORB = "Statusbar: Total Absorption %";
 
@@ -451,36 +493,54 @@ VUHDO_I18N_DEF_COUNTER_OVERFLOW_ABSORB = "Counter: Mythic+ Overflow Absorb #k";
 VUHDO_I18N_DEFAULT_RES_ANNOUNCE_MASS = "Casting mass resurrection!";
 
 -- 3.81
+-- @STABLE = true
 VUHDO_I18N_BOUQUET_OVERFLOW_COUNTER = "Overflow Mythic+ Affix";
 
 -- 3.82
+-- @STABLE = false
 VUHDO_I18N_SPELL_TRACE = "Icon: Spell Trace";
+-- @STABLE = true
 VUHDO_I18N_DEF_SPELL_TRACE = "Spell Trace";
+-- @STABLE = false
 VUHDO_I18N_TRAIL_OF_LIGHT = "Icon: Trail of Light";
+-- @STABLE = true
 VUHDO_I18N_DEF_TRAIL_OF_LIGHT = "Trail of Light";
 
 -- 3.83
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_STATUS_MANA_HEALER_ONLY = "Statusbar: Mana % (Healer Only)";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_HEALER_ONLY = "Manabars: Mana (Healer Only)";
 
 -- 3.98
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_HAS_SUMMON_ICON = "Icon: Has Summon";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_HAS_SUMMON = "Summon Status Icon";
 VUHDO_I18N_DEF_BOUQUET_ROLE_AND_SUMMON = "Role & Summon Status Icon";
 
 -- 3.99
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_IS_PHASED = "Icon: Is Phased";
 VUHDO_I18N_BOUQUET_IS_WAR_MODE_PHASED = "Icon: Is War Mode Phased";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_IS_PHASED = "Is Phased Icon";
 
 -- 3.101
 VUHDO_I18N_DEF_PLAYER_COMBO_POINTS = "Player Combo Points";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_COMBO_POINTS_EQUALS = "Flag: Own Combo Points ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_SOUL_SHARDS = "Player Soul Shards";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_SOUL_SHARDS_EQUALS = "Flag: Own Soul Shards ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_RUNES = "Player Runes";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_RUNES_EQUALS = "Flag: Own Runes ==";
+-- @STABLE = true
 VUHDO_I18N_DEF_PLAYER_ARCANE_CHARGES = "Player Arcane Charges";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_OWN_ARCANE_CHARGES_EQUALS = "Flag: Own Arcane Charges ==";
 VUHDO_I18N_DEBUFF_BLACKLIST_ADDED = "Added \"[%s] %s\" to the debuff backlist.";
 
@@ -491,10 +551,12 @@ VUHDO_I18N_PLAY_SOUND_FILE_CUSTOM_DEBUFF_ERR = "Could not play sound \"%s\" for 
 
 -- 3.122
 VUHDO_I18N_BOUQUET_STATUS_POWER_TANK_ONLY = "Statusbar: Power % (Tank Only)";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_MANA_TANK_ONLY = "Manabars: Power (Tank Only)";
 
 -- 3.131
 VUHDO_I18N_DEF_COUNTER_HEAL_ABSORB = "Counter: All Heal Absorb #k";
+-- @STABLE = false
 VUHDO_I18N_DEF_STATUS_HEAL_ABSORB = "Statusbar: Heal Absorb";
 
 -- 3.135
@@ -520,6 +582,7 @@ VUHDO_I18N_SPELL_TRACE_HEAL = "Icon: Spell Trace (Heal)";
 -- 3.157
 VUHDO_I18N_BOUQUET_STATUS_HEALTH_IF_ACTIVE = "Statusbar: Health % if active";
 
+-- @STABLE = true
 VUHDO_I18N_DEF_COUNTER_ACTIVE_AURAS = "Counter: Active Bouquet Auras #k";
 
 VUHDO_I18N_BOUQUET_EVOKER_REVERSION = "Evoker Reversion (non-echo)";
@@ -528,10 +591,14 @@ VUHDO_I18N_BOUQUET_EVOKER_DREAM_BREATH = "Evoker Dream Breath (non-echo)";
 VUHDO_I18N_BOUQUET_EVOKER_DREAM_BREATH_ECHO = "Evoker Dream Breath (echo)";
 VUHDO_I18N_BOUQUET_EVOKER_ALL_ECHO = "Evoker All HoT Echoes";
 
+-- @STABLE = false
 VUHDO_I18N_TRAIL_OF_LIGHT_NEXT = "Flag: Trail of Light (Next)";
+-- @STABLE = true
 VUHDO_I18N_DEF_TRAIL_OF_LIGHT_NEXT = "Trail of Light (Next)";
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DEBUFF_BLEED = "Flag: Debuff Bleed";
 
+-- @STABLE = true
 VUHDO_I18N_DEF_SPELL_TRACE_INCOMING = "Spell Trace (Incoming)";
 
 VUHDO_I18N_BOUQUET_CHI_HARMONY_ICON_MINE = "Icon: Chi Harmony (Mine)";
@@ -541,6 +608,7 @@ VUHDO_I18N_DEF_BOUQUET_CHI_HARMONY_ICON_OTHERS = "Chi Harmony (Others)";
 VUHDO_I18N_BOUQUET_CHI_HARMONY_ICON_BOTH = "Icon: Chi Harmony (Both)";
 VUHDO_I18N_DEF_BOUQUET_CHI_HARMONY_ICON_BOTH = "Chi Harmony (Both)";
 
+-- @STABLE = false
 VUHDO_I18N_BOUQUET_DEBUFF_ENRAGE = "Flag: Debuff Enrage";
 
 VUHDO_I18N_AURA_GROUP_MY_HOTS = "Eigene HoTs (Kampf-Auras)";
@@ -655,7 +723,13 @@ VUHDO_I18N_BW_OFF_HAND = "Off Hand";
 VUHDO_I18N_ERROR_NO_LIST_GROUP_BOUQUET = "Aura group \"%s\" contains bouquet \"%s\" which doesn't exist!";
 
 VUHDO_I18N_BOUQUET_STATUS_POWER_HEALER_ONLY = "Statusbar: Power % (Healer Only)";
+-- @STABLE = true
 VUHDO_I18N_DEF_BOUQUET_BAR_POWER_HEALER_ONLY = "Manabars: Power (Healer Only)";
 VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL_ICONS = "PW:S & Weakened Soul (Icons)";
 
+-- @STABLE = false
 VUHDO_I18N_CLICK_BINDING_CONFLICT = "WARNING: Blizzard Click Casting binds |cffffffff\"%s\"|r to |cffffffff%s|r and overrides VuhDo's binding for that click! Remove it under Game Menu > Options > Gameplay > Keybindings > Click Casting.";
+
+VUHDO_I18N_AFK = "afk";
+VUHDO_I18N_CUSTOM = "Custom";
+VUHDO_I18N_TEXT_PROVIDER_EMPTY = "- empty / nothing -";

@@ -17,6 +17,8 @@ local tinsert = table.insert;
 local tremove = table.remove;
 local twipe = table.wipe;
 local floor = math.floor;
+local max = math.max;
+local min = math.min;
 local issecretvalue = issecretvalue;
 local SetCVar = SetCVar;
 local GetCVar = GetCVar;
@@ -88,7 +90,7 @@ local VUHDO_refreshAllTargetBars;
 local VUHDO_updateAllRaidTargetIndices;
 local VUHDO_updateDirectionFrame;
 local VUHDO_updateHealth;
-local VUHDO_updateHealthBarsFor;
+local VUHDO_initHealthBarsFor;
 local VUHDO_setHealth;
 local VUHDO_initAllEventBouquets;
 local VUHDO_redisplayAllUnitAuras;
@@ -560,6 +562,7 @@ local sLastShapeshiftTime = 0;
 local sIsKeyboardMacroRebuildPending = false;
 local sSpellbookRefreshScheduled = false;
 local sSpellbookRefreshNeedsBuffRetry = false;
+local sTimerDeadlines = { };
 
 local VuhDoGcdStatusBar;
 local VuhDoDirectionFrame;
@@ -593,7 +596,7 @@ local function VUHDO_eventHandlerInitFunctionOverrides()
 	VUHDO_UIFrameFlash_OnUpdate = _G["VUHDO_UIFrameFlash_OnUpdate"];
 	VUHDO_handleScaleChange = _G["VUHDO_handleScaleChange"];
 	VUHDO_updateBouquetsForEvent = _G["VUHDO_updateBouquetsForEvent"];
-	VUHDO_updateHealthBarsFor = _G["VUHDO_updateHealthBarsFor"];
+	VUHDO_initHealthBarsFor = _G["VUHDO_initHealthBarsFor"];
 	VUHDO_updateSpellTrace = _G["VUHDO_updateSpellTrace"];
 	VUHDO_setHealth = _G["VUHDO_setHealth"];
 	VUHDO_initAllEventBouquets = _G["VUHDO_initAllEventBouquets"];
@@ -648,7 +651,7 @@ local function VUHDO_eventHandlerInitLocalOverrides()
 	VUHDO_updateHealth = _G["VUHDO_deferUpdateHealth"];
 	VUHDO_updateBouquetsForEvent = _G["VUHDO_deferUpdateBouquetsForEvent"];
 	VUHDO_updateManaBars = _G["VUHDO_deferUpdateManaBars"];
-	VUHDO_updateHealthBarsFor = _G["VUHDO_deferUpdateHealthBarsFor"];
+	VUHDO_initHealthBarsFor = _G["VUHDO_deferInitHealthBarsFor"];
 	VUHDO_updateAllHoTs = _G["VUHDO_deferUpdateAllHoTs"];
 	VUHDO_updateAllCyclicBouquets = _G["VUHDO_deferUpdateAllCyclicBouquets"];
 	VUHDO_updateAllDebuffIcons = _G["VUHDO_deferUpdateAllDebuffIcons"];
@@ -757,6 +760,27 @@ VUHDO_TIMERS = {
 local VUHDO_TIMERS = VUHDO_TIMERS;
 
 
+
+--
+local tNow;
+local tDeadline;
+local function VUHDO_setCappedTimer(aTimerName, aDelay, aMaxWait)
+
+	tNow = GetTime();
+	tDeadline = tNow + aMaxWait;
+
+	if VUHDO_TIMERS[aTimerName] <= 0 or tDeadline < sTimerDeadlines[aTimerName] then
+		sTimerDeadlines[aTimerName] = tDeadline;
+	end
+
+	VUHDO_TIMERS[aTimerName] = max(0.01, min(aDelay, sTimerDeadlines[aTimerName] - tNow));
+
+	return;
+
+end
+
+
+
 VUHDO_CONFIG = nil;
 VUHDO_PANEL_SETUP = nil;
 VUHDO_SPELL_ASSIGNMENTS = nil;
@@ -858,6 +882,7 @@ function VUHDO_initAllBurstCaches()
 	VUHDO_bouquetValidatorsStatusInitLocalOverrides();
 	VUHDO_bouquetValidatorsInitLocalOverrides();
 	VUHDO_bouquetsInitLocalOverrides();
+	VUHDO_bouquetEvalQueueInitLocalOverrides();
 	VUHDO_bouquetLayersInitLocalOverrides();
 	VUHDO_textProvidersInitLocalOverrides();
 	VUHDO_textProviderHandlersInitLocalOverrides();
@@ -904,14 +929,14 @@ function VUHDO_loadCurrentProfile()
 
 		if tProfile then
 			if tProfile["LOCKED"] then
-				VUHDO_Msg("Profile " .. tProfile["NAME"] .. " is currently locked and has NOT been loaded.");
+				VUHDO_Msg(format("Profile %s is currently locked and has NOT been loaded.", tProfile["NAME"]));
 
 				return;
 			end
 
 			VUHDO_loadProfileNoInit(tName);
 		else
-			VUHDO_Msg("Error: Currently selected profile \"" .. tName .. "\" doesn't exist.", 1, 0.4, 0.4);
+			VUHDO_Msg(format("Error: Currently selected profile \"%s\" doesn't exist.", tName), 1, 0.4, 0.4);
 		end
 	end
 
@@ -935,7 +960,7 @@ local function VUHDO_loadCurrentKeyLayout()
 		if VUHDO_SPELL_LAYOUTS and VUHDO_SPELL_LAYOUTS[tName] then
 			VUHDO_activateLayoutNoInit(tName);
 		else
-			VUHDO_Msg("Error: Currently selected key layout \"" .. tName .. "\" doesn't exist.", 1, 0.4, 0.4);
+			VUHDO_Msg(format("Error: Currently selected key layout \"%s\" doesn't exist.", tName), 1, 0.4, 0.4);
 		end
 	end
 
@@ -958,14 +983,14 @@ local function VUHDO_loadDefaultProfile()
 
 		if tProfile then
 			if tProfile["LOCKED"] then
-				VUHDO_Msg("Profile " .. tProfile["NAME"] .. " is currently locked and has NOT been loaded.");
+				VUHDO_Msg(format("Profile %s is currently locked and has NOT been loaded.", tProfile["NAME"]));
 
 				return;
 			end
 
 			VUHDO_loadProfile(VUHDO_DEFAULT_PROFILE);
 		else
-			VUHDO_Msg("Error: Default profile \"" .. VUHDO_DEFAULT_PROFILE .. "\" doesn't exist.", 1, 0.4, 0.4);
+			VUHDO_Msg(format("Error: Default profile \"%s\" doesn't exist.", VUHDO_DEFAULT_PROFILE), 1, 0.4, 0.4);
 		end
 	end
 
@@ -1158,8 +1183,7 @@ local function VUHDO_updateBossUnits()
 
 			if tBossGuid then
 				VUHDO_setHealth(tBossUnit, 1); -- VUHDO_UPDATE_ALL
-				VUHDO_updateHealthBarsFor(tBossUnit, 1); -- VUHDO_UPDATE_ALL
-				VUHDO_initEventBouquetsFor(tBossUnit);
+				VUHDO_initHealthBarsFor(tBossUnit);
 
 				VUHDO_syncAuraContainersForUnit(tBossUnit);
 				VUHDO_syncOverlaysForUnit(tBossUnit);
@@ -1168,7 +1192,7 @@ local function VUHDO_updateBossUnits()
 			end
 
 			if VUHDO_TIMERS["RELOAD_ROSTER"] < 0.15 then
-				VUHDO_TIMERS["RELOAD_ROSTER"] = 0.15;
+				VUHDO_setCappedTimer("RELOAD_ROSTER", 0.15, 0.15);
 			end
 		elseif tBossGuid == sEmpty then
 			VUHDO_resetAuraContainersForUnit(tBossUnit);
@@ -1331,9 +1355,7 @@ do
 			if VUHDO_FIRST_RELOAD_UI then
 				VUHDO_normalRaidReload(true);
 
-				if VUHDO_TIMERS["RELOAD_ROSTER"] < 0.4 then
-					VUHDO_TIMERS["RELOAD_ROSTER"] = 0.6;
-				end
+				VUHDO_setCappedTimer("RELOAD_ROSTER", 0.6, 0.9);
 			end
 
 			if VUHDO_VARIABLES_LOADED then
@@ -1396,8 +1418,7 @@ do
 						VUHDO_RAID["focus"] = nil;
 					end
 
-					VUHDO_updateHealthBarsFor("focus", 1); -- VUHDO_UPDATE_ALL
-					VUHDO_initEventBouquetsFor("focus");
+					VUHDO_initHealthBarsFor("focus");
 				end
 
 				VUHDO_updateBouquetsForEvent("player", 23); -- VUHDO_UPDATE_PLAYER_FOCUS
@@ -1475,9 +1496,8 @@ do
 			if VUHDO_VARIABLES_LOADED then
 				VUHDO_cancelPendingTargetFocusInspect("target");
 
-				VUHDO_updatePlayerTarget();
+				VUHDO_updatePlayerTarget(true);
 
-				VUHDO_updateHealth("player", 1);
 				VUHDO_updateBouquetsForEvent("player", 22); -- VUHDO_UPDATE_UNIT_TARGET
 
 				if UnitExists("target") then
@@ -1561,7 +1581,9 @@ do
 			VUHDO_aoeUpdateSpellAverages();
 
 		elseif "LFG_PROPOSAL_SHOW" == anEvent then
-			VUHDO_buildSafeParty();
+			if VUHDO_VARIABLES_LOADED then
+				VUHDO_buildSafeParty();
+			end
 
 		elseif "LFG_PROPOSAL_FAILED" == anEvent then
 			VUHDO_quickRaidReload();
@@ -1616,7 +1638,7 @@ do
 			end
 
 		else
-			VUHDO_Msg("Error: Unexpected event: " .. anEvent);
+			VUHDO_Msg(format("Error: Unexpected event: %s", anEvent));
 		end
 
 		if VUHDO_HANDLER_PROFILING_ENABLED and anEvent then
@@ -1898,6 +1920,21 @@ do
 				VUHDO_printPoolMetrics();
 			end
 
+		elseif tCommandWord == "bouq" then
+			tSubCommand = strlower(tParsedTexts[2] or "");
+
+			if tSubCommand == "on" then
+				VUHDO_setBouquetProfiling(true);
+			elseif tSubCommand == "off" then
+				VUHDO_setBouquetProfiling(false);
+			elseif tSubCommand == "trace" then
+				VUHDO_setBouquetCallerTrace(not VUHDO_BOUQUET_CALLER_TRACE_ENABLED);
+			elseif strfind(tSubCommand, "res") then
+				VUHDO_resetBouquetMetrics();
+			else
+				VUHDO_printBouquetMetrics();
+			end
+
 		elseif tCommandWord == "task" then
 			tSubCommand = strlower(tParsedTexts[2] or "");
 
@@ -1965,17 +2002,20 @@ do
 				VUHDO_setDeferredTaskProfiling(true);
 				VUHDO_setPoolProfiling(true);
 				VUHDO_setSemaphoreProfiling(true);
+				VUHDO_setBouquetProfiling(true);
 			elseif tSubCommand == "off" then
 				VUHDO_setHandlerProfiling(false);
 				VUHDO_setDeferredTaskProfiling(false);
 				VUHDO_setPoolProfiling(false);
 				VUHDO_setSemaphoreProfiling(false);
+				VUHDO_setBouquetProfiling(false);
 			elseif strfind(tSubCommand, "res") then
 				VUHDO_resetHandlerMetrics();
 				VUHDO_resetDeferredTaskMetrics();
 				VUHDO_resetPoolMetrics();
 				VUHDO_resetSemaphoreMetrics();
 				VUHDO_resetAuraContainerMetrics();
+				VUHDO_resetBouquetMetrics();
 
 				VUHDO_Msg("All profiling metrics reset.");
 			elseif tSubCommand == "test" then
@@ -2089,9 +2129,9 @@ do
 					VUHDO_Msg("Aura mode auto - reloading UI...");
 					ReloadUI();
 				else
-					VUHDO_Msg("Aura mode: " .. (VUHDO_isAuraModeContainers() and "on" or "off"));
-					VUHDO_Msg("Aura data restricted: " .. (VUHDO_isAuraDataRestricted() and "yes" or "no"));
-					VUHDO_Msg("Force aura mode: " .. (VUHDO_FORCE_AURA_MODE == nil and "auto" or tostring(VUHDO_FORCE_AURA_MODE)));
+					VUHDO_Msg(format("Aura mode: %s", VUHDO_isAuraModeContainers() and "on" or "off"));
+					VUHDO_Msg(format("Aura data restricted: %s", VUHDO_isAuraDataRestricted() and "yes" or "no"));
+					VUHDO_Msg(format("Force aura mode: %s", VUHDO_FORCE_AURA_MODE == nil and "auto" or tostring(VUHDO_FORCE_AURA_MODE)));
 				end
 			else
 				VUHDO_auraHelp();
@@ -2267,7 +2307,7 @@ function VUHDO_normalRaidReload(anIsReloadBuffs)
 		return;
 	end
 
-	VUHDO_TIMERS["RELOAD_RAID"] = 2.3;
+	VUHDO_setCappedTimer("RELOAD_RAID", 2.3, 5);
 
 	if anIsReloadBuffs then
 		VUHDO_IS_RELOAD_BUFFS = true;
@@ -2282,7 +2322,7 @@ end
 --
 function VUHDO_quickRaidReload()
 
-	VUHDO_TIMERS["RELOAD_RAID"] = 0.3;
+	VUHDO_setCappedTimer("RELOAD_RAID", 0.3, 0.3);
 
 	return;
 
@@ -2294,7 +2334,20 @@ end
 function VUHDO_lateRaidReload()
 
 	if not VUHDO_isReloadPending() then
-		VUHDO_TIMERS["RELOAD_RAID"] = 5;
+		VUHDO_setCappedTimer("RELOAD_RAID", 5, 5);
+	end
+
+	return;
+
+end
+
+
+
+--
+function VUHDO_quickRaidReloadIfIdle()
+
+	if not VUHDO_isReloadPending() then
+		VUHDO_quickRaidReload();
 	end
 
 	return;
@@ -2420,7 +2473,7 @@ end
 
 
 --
-local function VUHDO_doReloadRoster(anIsQuick)
+local function VUHDO_doReloadRoster()
 
 	if not VUHDO_isConfigPanelShowing() then
 		if VUHDO_IS_RELOADING or VUHDO_isDeferredRefreshActive() or VUHDO_isDeferredRedrawActive() then
@@ -2446,7 +2499,7 @@ local function VUHDO_doReloadRoster(anIsQuick)
 
 				VUHDO_TIMERS["RELOAD_RAID"] = 0;
 
-				if VUHDO_IS_RELOAD_BUFFS and not anIsQuick then
+				if VUHDO_IS_RELOAD_BUFFS then
 					VUHDO_reloadBuffPanel();
 
 					VUHDO_IS_RELOAD_BUFFS = false;
@@ -2710,12 +2763,12 @@ do
 
 		-- Reload raid roster?
 		if VUHDO_checkTimer("RELOAD_RAID") and not VUHDO_loadChangedAutoProfile() then
-			VUHDO_doReloadRoster(false);
+			VUHDO_doReloadRoster();
 		end
 
 		-- Quick update after raid roster change?
 		if VUHDO_checkTimer("RELOAD_ROSTER") and not VUHDO_loadChangedAutoProfile() then
-			VUHDO_doReloadRoster(true);
+			VUHDO_doReloadRoster();
 		end
 
 		-- refresh HoTs, cyclic bouquets and custom debuffs?
@@ -3866,6 +3919,7 @@ function VUHDO_showProfilingMetrics()
 		VUHDO_printPoolMetrics();
 		VUHDO_printSemaphoreMetrics();
 		VUHDO_printAuraContainerMetrics();
+		VUHDO_printBouquetMetrics();
 	end);
 
 	return;

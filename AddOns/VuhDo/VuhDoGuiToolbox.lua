@@ -3,11 +3,15 @@ local _;
 VUHDO_COMBO_MAX_ENTRIES = 10000;
 
 local floor = floor;
+local abs = math.abs;
 local max = math.max;
 local tonumber = tonumber;
 local strsub = strsub;
 local pairs = pairs;
+local ipairs = ipairs;
 local format = format;
+local strupper = string.upper;
+local strlower = string.lower;
 local GetLocale = GetLocale;
 local InCombatLockdown = InCombatLockdown;
 local UnitExists = UnitExists;
@@ -27,6 +31,10 @@ local MEMBERS_PER_RAID_GROUP = MEMBERS_PER_RAID_GROUP or 5;
 local VUHDO_RAID_TARGET_TEXTURE_ROWS = 4;
 local VUHDO_RAID_TARGET_TEXTURE_COLUMNS = 4;
 
+local VUHDO_FONT_CYRILLIC_FALLBACK_PATH = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf";
+local VUHDO_FONT_FAMILY_ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditionalchinese" };
+local VUHDO_FONT_FAMILY_NON_ROMAN_ALPHABETS = { "russian", "korean", "simplifiedchinese", "traditionalchinese" };
+
 local sIsNotInChina = GetLocale() ~= "zhCN" and GetLocale() ~= "zhTW" and GetLocale() ~= "koKR";
 local sCjkFontSize = 12;
 local sIsManaBar = { };
@@ -45,6 +53,35 @@ local sCompactPartyOnShowHooked = false;
 local sBlizzRestoreNeedsReload = false;
 local sFontTestRegion;
 local sFontValidationCache = { };
+local sFontFamilyCache = { };
+local sFontFamilyCount = 0;
+local sAlphabetFontPathCache = { };
+
+local sNoCyrillicFontPaths = {
+	["Interface\\AddOns\\VuhDo\\Fonts\\Emblem.ttf"] = true,
+	["Interface\\AddOns\\VuhDo\\Fonts\\vixar.ttf"] = true,
+
+	["Interface\\AddOns\\SharedMedia\\fonts\\adventure\\Adventure.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\all_hooked_up\\HookedUp.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\bazooka\\Bazooka.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\black_chancery\\BlackChancery.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\doris_pp\\DorisPP.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\fitzgerald\\Fitzgerald.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\sf_atarian_system\\SFAtarianSystem.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\sf_covington\\SFCovington.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\sf_movie_poster\\SFMoviePoster-Bold.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\sf_wonder_comic\\SFWonderComic.ttf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\tex_gyre_adventor\\texgyreadventor-regular.otf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\tex_gyre_adventor\\texgyreadventor-bold.otf"] = true,
+	["Interface\\AddOns\\SharedMedia\\fonts\\yellowjacket\\yellow.ttf"] = true,
+};
+
+local sNoCyrillicFonts = { };
+
+for tNoCyrillicPath, _ in pairs(sNoCyrillicFontPaths) do
+	sNoCyrillicFonts[strlower(tNoCyrillicPath)] = true;
+end
+
 local sPendingAuraHostUpdates = { };
 
 local tEmptyColor = { };
@@ -66,7 +103,7 @@ local VUHDO_getRealParent;
 local VUHDO_getStatusbarOrientationString;
 local VUHDO_calculateDerivedOrientation;
 local VUHDO_setStatusBarOrientation;
-local VUHDO_refreshShieldMaskAnchors;
+local VUHDO_refreshPredictionAnchors;
 local VUHDO_STATUSBAR_BOTTOM_TO_TOP;
 
 -----------------------------------------------------------------------
@@ -101,7 +138,7 @@ function VUHDO_guiToolboxInitLocalOverrides()
 	VUHDO_getStatusbarOrientationString = _G["VUHDO_getStatusbarOrientationString"];
 	VUHDO_calculateDerivedOrientation = _G["VUHDO_calculateDerivedOrientation"];
 	VUHDO_setStatusBarOrientation = _G["VUHDO_setStatusBarOrientation"];
-	VUHDO_refreshShieldMaskAnchors = _G["VUHDO_refreshShieldMaskAnchors"];
+	VUHDO_refreshPredictionAnchors = _G["VUHDO_refreshPredictionAnchors"];
 	VUHDO_STATUSBAR_BOTTOM_TO_TOP = _G["VUHDO_STATUSBAR_BOTTOM_TO_TOP"];
 
 	for tPanelNum = 1, 10 do -- VUHDO_MAX_PANELS
@@ -466,7 +503,7 @@ function VUHDO_isValidFontPath(aFontPath)
 		sFontTestRegion = UIParent:CreateFontString(nil, "BACKGROUND");
 	end
 
-	tIsValid = pcall(sFontTestRegion.SetFont, sFontTestRegion, aFontPath, 10, "");
+	tIsValid = sFontTestRegion:SetFont(aFontPath, 10, "");
 
 	sFontValidationCache[aFontPath] = tIsValid;
 
@@ -502,6 +539,182 @@ function VUHDO_getFont(aFont)
 
 	return GameFontNormal:GetFont();
 
+end
+
+
+
+do
+	--
+	local tFileName;
+	local tBaseName;
+	local function VUHDO_getFontFileKey(aFontPath)
+
+		if (aFontPath or "") == "" then
+			return "";
+		end
+
+		tFileName = aFontPath:match("([^\\/]+)$");
+
+		if not tFileName then
+			return "";
+		end
+
+		tBaseName = tFileName:match("(.+)%..+$");
+
+		if not tBaseName then
+			return strupper(tFileName);
+		end
+
+		return strupper(tBaseName);
+
+	end
+
+
+
+	--
+	local tAlphabetFont;
+	local tAlphabetFontPath;
+	local function VUHDO_getAlphabetFontPath(anAlphabet)
+
+		tAlphabetFontPath = sAlphabetFontPathCache[anAlphabet];
+
+		if tAlphabetFontPath ~= nil then
+			return tAlphabetFontPath ~= false and tAlphabetFontPath or nil;
+		end
+
+		tAlphabetFont = GameFontNormal:GetFontObjectForAlphabet(anAlphabet);
+
+		if tAlphabetFont then
+			tAlphabetFontPath = tAlphabetFont:GetFont();
+		else
+			tAlphabetFontPath = nil;
+		end
+
+		sAlphabetFontPathCache[anAlphabet] = tAlphabetFontPath or false;
+
+		return tAlphabetFontPath;
+
+	end
+
+
+
+	--
+	local tCyrillicFontPath;
+	local tPairedFontPath;
+	local function VUHDO_resolveCyrillicFontPath(aFontPath)
+
+		tPairedFontPath = VUHDO_FONT_CYRILLIC_PAIRS[VUHDO_getFontFileKey(aFontPath)];
+
+		if tPairedFontPath and VUHDO_isValidFontPath(tPairedFontPath) then
+			return tPairedFontPath;
+		end
+
+		if not VUHDO_CONFIG["IS_FORCE_CYRILLIC_FALLBACK"]
+			and not sNoCyrillicFonts[strlower(aFontPath or "")] then
+			return aFontPath;
+		end
+
+		tCyrillicFontPath = VUHDO_getAlphabetFontPath("russian");
+
+		if tCyrillicFontPath and VUHDO_isValidFontPath(tCyrillicFontPath) then
+			return tCyrillicFontPath;
+		end
+
+		if VUHDO_isValidFontPath(VUHDO_FONT_CYRILLIC_FALLBACK_PATH) then
+			return VUHDO_FONT_CYRILLIC_FALLBACK_PATH;
+		end
+
+		return nil;
+
+	end
+
+
+
+	--
+	local tMemberPath;
+	local tMemberFont;
+	local tFamilyKey;
+	local tFamilyName;
+	local tMembers;
+	local tFamily;
+	local tShadowAlpha;
+	local function VUHDO_getFontFamily(aFontPath, aSize, aFlags, aShadowAlpha)
+
+		tShadowAlpha = aShadowAlpha or 1;
+
+		tFamilyKey = (aFontPath or "") .. "\031" .. (aSize or 0) .. "\031" .. (aFlags or "")
+			.. "\031" .. tostring(VUHDO_CONFIG["IS_FORCE_CYRILLIC_FALLBACK"])
+			.. "\031" .. tShadowAlpha;
+
+		tFamily = sFontFamilyCache[tFamilyKey];
+
+		if tFamily then
+			return tFamily;
+		end
+
+		tMembers = {
+			{
+				["alphabet"] = "roman",
+				["file"] = aFontPath,
+				["height"] = aSize,
+				["flags"] = aFlags or "",
+			},
+		};
+
+		for _, tAlphabet in ipairs(VUHDO_FONT_FAMILY_NON_ROMAN_ALPHABETS) do
+			if tAlphabet == "russian" then
+				tMemberPath = VUHDO_resolveCyrillicFontPath(aFontPath);
+			else
+				tMemberPath = VUHDO_getAlphabetFontPath(tAlphabet);
+
+				if tMemberPath and not VUHDO_isValidFontPath(tMemberPath) then
+					tMemberPath = nil;
+				end
+			end
+
+			if not tMemberPath then
+				tMemberPath = aFontPath;
+			end
+
+			tinsert(tMembers, {
+				["alphabet"] = tAlphabet,
+				["file"] = tMemberPath,
+				["height"] = aSize,
+				["flags"] = aFlags or "",
+			});
+		end
+
+		sFontFamilyCount = sFontFamilyCount + 1;
+		tFamilyName = "VuhDoFontFamily" .. sFontFamilyCount;
+
+		tFamily = CreateFontFamily(tFamilyName, tMembers);
+
+		tFamily:SetShadowOffset(1, -1);
+		tFamily:SetShadowColor(0, 0, 0, tShadowAlpha);
+
+		for _, tAlphabet in ipairs(VUHDO_FONT_FAMILY_ALPHABETS) do
+			tMemberFont = tFamily:GetFontObjectForAlphabet(tAlphabet);
+
+			tMemberFont:SetShadowOffset(1, -1);
+			tMemberFont:SetShadowColor(0, 0, 0, tShadowAlpha);
+		end
+
+		sFontFamilyCache[tFamilyKey] = tFamily;
+
+		return tFamily;
+
+	end
+
+
+
+	--
+	function VUHDO_setFontWithFallback(aFontString, aFontPath, aSize, aFlags, aShadowAlpha)
+
+		aFontString:SetFontObject(VUHDO_getFontFamily(aFontPath, aSize, aFlags, aShadowAlpha));
+
+		return;
+
+	end
 end
 
 
@@ -1295,14 +1508,21 @@ end
 
 
 --
-local tOldX, tOldY;
+local tCurrX, tCurrY;
+local tTargetX, tTargetY;
 function VUHDO_isDifferentButtonPoint(aRegion, aPointX, aPointY)
-	_, _, _, tOldX, tOldY	= aRegion:GetPoint();
-	if tOldX then
-		tOldX = floor(tOldX + 0.5);
-		tOldY = floor(tOldY + 0.5);
+
+	_, _, _, tCurrX, tCurrY = aRegion:GetPoint();
+
+	if not tCurrX then
+		return true;
 	end
-	return aPointX ~= tOldX or aPointY ~= tOldY;
+
+	tTargetX = VUHDO_PixelUtil.RoundToFramePixel(aRegion, aPointX);
+	tTargetY = VUHDO_PixelUtil.RoundToFramePixel(aRegion, aPointY);
+
+	return abs(tTargetX - tCurrX) > 0.01 or abs(tTargetY - tCurrY) > 0.01;
+
 end
 
 
@@ -2086,8 +2306,9 @@ do
 		end
 
 		aButton["healthBarGeometrySignature"] = tSignature;
+		aButton["isHealthLossAnchored"] = tIsHealthLossAnchored;
 
-		VUHDO_refreshShieldMaskAnchors(aButton, aPanelNum);
+		VUHDO_refreshPredictionAnchors(aButton, aPanelNum, true);
 
 		return;
 
