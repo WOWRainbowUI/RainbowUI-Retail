@@ -1279,8 +1279,6 @@ L["Options.ClickToCast.Custom.Desc"] = "使该类别图示在右键选单和悬�
 
 L["Options.RightClickMenu"] = "右键点击: 暂停和设定选单"
 
-L["Options.RightClickMenu.Desc"] = "右键点击需要点击多次才能打开的提醒图示，即可开启选单。此选单可以暂停提醒、暂停其所属类别或暂停所有提醒，并开启提醒的设定。此选单仅在非战斗状态下可用。如果此选项关闭，则右键单击与左键单击的功能相同。"
-
 L["Options.SubIconReveal"] = "显示替代的"
 
 L["Options.SubIconReveal.Desc"] = "某些提醒会显示替代方案的小图示。例如：背包中的其他消耗品、其他祝福、其他追踪功能、营地功能，以及团队或单人版本的团队增益效果。启用「悬停时」後，当游标停留在提醒图示上时，这些图示就会显示。点击图示即可使用对应的替代方案。点选操作需要在提醒类别（「类别」标签页）中启用「点击施放」选项。如果「点击施放」选项关闭，消耗品图示会显示您的物品，但无法点击，其他替代方案也不会显示。"
@@ -1469,15 +1467,9 @@ L["BuffPanel.BlessSelfOnly.Desc"] = "只检查并祝福自己"
 
 L["BuffPanel.GroupCast"] = "自动群体版本 (使用材料)"
 
-L["BuffPanel.GroupCast.Desc"] = "如果你的队伍中有足够多的成员没有增益效果且在有效范围内，并且你拥有所需的材料，则左键点击会对你施放群体版本。否则，会施放单体版本。将滑鼠悬停在图示上即可选择另一种施法版本。"
-
 L["BuffPanel.GroupCast.Blessing.Desc"] = "如果一个职业中有足够多的成员缺少相同的祝福，点击即可施放更强大的版本（需要王者印记）。只有当你将该祝福赋予整个职业时才会发生这种情况。"
 
 L["BuffPanel.GroupCastMin"] = "群体版本在"
-
-L["BuffPanel.GroupCastMin.Suffix"] = " 缺少"
-
-L["BuffPanel.GroupCastMin.Desc"] = "队伍中或某职业中，有多少成员没有该增益效果，点击即可施放群体版本的增益效果：对於强效祝福，则需满足此条件。所有增益效果适用相同数值。"
 
 L["BuffPanel.PaladinAura.Hint"] = "每个内容只能使用一个主要光环。如果其他圣骑士使用了该光环，则使用备用光环。空行可以接受任何光环。抗性光环在生效期间始终有效。"
 
@@ -1750,3 +1742,10 @@ L["CustomBuff.ItemIDs"] = "物品 ID"
 L["CustomBuff.Action.ItemHint"] = "点击後会使用物品清单中第一个持有的物品。"
 L["CustomBuff.Action.NoneHint"] = "若已学会追踪的法术并开启点击施法，点击後会施放该法术。"
 L["CustomBuff.Share.Items"] = "物品:"
+L["Tooltip.NoneInRange"] = "范围内没有成员"
+L["Tooltip.Subgroup"] = "第%d队"
+L["Options.RightClickMenu.Desc"] = "右键点击可接受点击的提醒图标即可打开菜单。可暂停该提醒、其分类或全部提醒，取消所有暂停，或打开该提醒的设置。菜单仅限非战斗时使用。禁用此选项后，右键的作用与左键相同。"
+L["Menu.UnsnoozeAll"] = "取消所有提醒的暂停"
+L["BuffPanel.GroupCast.Desc"] = "若范围内有足够多成员缺少增益效果或需要重新施放，且你有所需材料，左键点击便会施放群体版本。在团队中，会对这些成员最多的小队施放；否则施放单体版本。将鼠标移到图标上可选择另一个版本施放一次。"
+L["BuffPanel.GroupCastMin.Suffix"] = " 名成员"
+L["BuffPanel.GroupCastMin.Desc"] = "同一小队中，缺少增益效果或需要重新施放的成员达到多少人时，点击才施放群体版本。强效祝福则计算同一职业缺少祝福的人数。所有增益效果共用此数值。"

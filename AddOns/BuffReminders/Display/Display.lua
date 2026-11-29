@@ -702,7 +702,7 @@ end
 ---@param entry BuffStateEntry
 ---@return boolean
 local function IsCountdownText(entry)
-    return entry.isEating or entry.countdownExpirationTime ~= nil or entry.displayType == "expiring"
+    return entry.countdownExpirationTime ~= nil or entry.displayType == "expiring"
 end
 
 ---Get effective icon width (falls back to iconSize for square icons)
@@ -1776,7 +1776,7 @@ local function GenerateTestEntries()
         entry.shouldGlow = false
         entry.countText = nil
         entry.overlayText = nil
-        entry.isEating = nil
+        entry.countdownIcon = nil
         entry.countdownExpirationTime = nil
         entry.countdownDuration = nil
         entry.progressText = nil
@@ -1966,8 +1966,6 @@ local function HideAllDisplayFrames()
     end
     BR.SecureButtons.HideAllSecureFrames()
 end
-
-local EATING_ICON = BR.EATING_AURA_ICON
 
 ---Apply consumable overlays (stat label top-left, badge/quality bottom-left) to a frame.
 ---@param frame table
@@ -2215,23 +2213,34 @@ end
 -- Render a single visible entry into its frame using the appropriate display type.
 -- Returns true if the frame was shown, false if it was skipped (e.g. consumable
 -- with no bag items and showConsumablesWithoutItems off).
+local function ShouldShowBuffText()
+    local raidCs = BR.profile.categorySettings and BR.profile.categorySettings.raid
+    if raidCs and raidCs.showBuffReminder == false then
+        return false
+    end
+    return testMode or not BR.BuffState.IsAlone()
+end
+
 local function RenderVisibleEntry(frame, entry)
     -- Clear consumable overlays at the start of each render (re-applied by relevant paths below)
     ClearConsumableOverlays(frame)
+    if frame.buffText then
+        frame.buffText:SetShown(ShouldShowBuffText())
+    end
 
     frame.stackCount:Hide()
 
     -- State provides these fields as a snapshot, so the display
     -- never reads a live flag that can change mid-cycle.
-    if entry.isEating or entry.countdownExpirationTime then
+    local expTime = entry.countdownExpirationTime
+    if expTime then
         SetIconDesaturated(frame.icon, false)
-        if entry.isEating then
-            frame.icon:SetTexture(EATING_ICON)
-            frame._br_eating_icon = true
+        local icon = entry.countdownIcon or entry.dynamicIcon
+        if icon then
+            frame.icon:SetTexture(icon)
         end
-        local expTime = entry.countdownExpirationTime
         frame._br_countdown_exp = expTime
-        local remaining = expTime and expTime - GetTime() or 0
+        local remaining = expTime - GetTime()
         if remaining > 0 then
             SetCountText(frame, FormatCountdownTime(remaining), COUNT_TEXT_KEY)
             frame.count:Show()
@@ -2268,10 +2277,6 @@ local function RenderVisibleEntry(frame, entry)
         frame._br_countdown_onupdate = nil
     end
     frame._br_countdown_exp = nil
-    if frame._br_eating_icon then
-        frame._br_eating_icon = nil
-        ResolveConsumableFrame(frame)
-    end
 
     local glowKind = entry.glowKindOverride or (entry.displayType == "expiring" and "expiring" or "missing")
     local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, glowKind) or nil
@@ -2371,7 +2376,7 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
     -- Every variant fans out when the buff is fully gone. An expiring buff fans out
     -- only the other qualities of the stat it refreshes; food being eaten keeps one icon.
     local expiring = entry.displayType == "expiring"
-    if (entry.displayType ~= "text" and not expiring) or entry.isEating then
+    if (entry.displayType ~= "text" and not expiring) or entry.countdownExpirationTime then
         BR.SecureButtons.SetItemRow(frame, nil)
         return
     end
@@ -2706,6 +2711,9 @@ function BR.Display.OpenReminderMenu(owner, frame)
         root:CreateButton(L["Menu.SnoozeAll"], function()
             BR.Snooze("all", nil, L["Menu.AllReminders"])
         end)
+        root:CreateDivider()
+        local unsnooze = root:CreateButton(L["Menu.UnsnoozeAll"], ClearSnoozes)
+        unsnooze:SetEnabled(BR.BuffState.CountSnoozes() > 0)
         root:CreateDivider()
         root:CreateButton(L["Menu.Settings"], function()
             BR.Options.OpenReminderSettings(host.buffDef, category)
@@ -3471,7 +3479,6 @@ local function UpdateVisuals()
             end
         end
         if frame.buffText then
-            local raidCs = BR.profile.categorySettings and BR.profile.categorySettings.raid
             ApplyFont(
                 frame.buffText,
                 (BR.profile.defaults and BR.profile.defaults.captionTextSize) or CODE_DEFAULTS.captionTextSize
@@ -3479,12 +3486,7 @@ local function UpdateVisuals()
             frame.buffText:SetTextColor(tc[1], tc[2], tc[3], ta)
             local bz, bx, by = BR.TextPositions.Get("buffReminder")
             BR.TextPositions.Apply(frame.buffText, frame, bz, bx, by)
-            -- BUFF! text: use buff's actual category (raid only)
-            local showReminder = false
-            if frame.buffCategory == "raid" then
-                showReminder = not raidCs or raidCs.showBuffReminder ~= false
-            end
-            frame.buffText:SetShown(showReminder)
+            frame.buffText:SetShown(frame.buffCategory == "raid" and ShouldShowBuffText())
         end
         if frame.subLabel then
             ApplyFont(

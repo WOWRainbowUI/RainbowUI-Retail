@@ -22,7 +22,7 @@ local BR = ns
 ---@field overlayText string?                -- "NO\nAURA" for non-raid
 ---@field shouldGlow boolean                 -- Expiration glow?
 ---@field rebuffWarning boolean?             -- Consumable rebuff pulsing border?
----@field isEating boolean?                 -- Food entry: player is currently eating
+---@field countdownIcon number?            -- Icon that replaces the reminder icon while the countdown runs
 ---@field countdownExpirationTime number?   -- GetTime()-based end of a live countdown
 ---@field countdownDuration number?         -- Length of the progress sweep that ends with the countdown
 ---@field progressText string?              -- Progress toward the goal of the countdown, e.g. "1/3"
@@ -345,33 +345,35 @@ local includeNPCsInCounting = false
 local IsAuraSpellTrackable = BR.Restrictions.IsAuraSpellTrackable
 local CooldownsRestricted = BR.Restrictions.CooldownsRestricted
 
----Determine if a buff's detection method works in aura-restricted contexts (combat + M+ keystones).
----Non-aura detection (weapon enchants, inventory checks) is always safe.
----Aura-based detection requires every queried spell ID to classify as never secret.
+---The spell IDs that the aura check of a buff queries through UnitHasBuff.
 ---@param buff table Any buff table entry (RaidBuff, SelfBuff, ConsumableBuff, etc.)
----@return boolean
-local function ComputeAuraTrackable(buff)
+---@return SpellID|false|nil ids false: the check scans the aura list by icon. nil: the check reads no aura
+local function AuraQueryIDs(buff)
     if buff.checkWeaponEnchant or buff.checkWeaponEnchantOH then
-        return true
+        return nil
     end
     if buff.itemID and not buff.spellID and not buff.buffIconID then
-        return true
+        return nil
     end
-
-    -- Enchant-only detection (no aura check needed)
     if buff.enchantID and not buff.requiresBuffWithEnchant then
-        return true
+        return nil
     end
-
-    -- buffIconID (GetAuraDataByIndex iteration) is not safe in restricted contexts
     if buff.buffIconID then
         return false
     end
+    return buff.casterBuffId or buff.buffIdOverride or buff.spellID
+end
 
-    -- Determine which spell IDs actually get queried via UnitHasBuff
-    local idsToCheck = buff.casterBuffId or buff.buffIdOverride or buff.spellID
-
-    -- No aura spell IDs (e.g., pure customCheck pet buffs)
+---Determine if a buff's detection method works in aura-restricted contexts (combat + M+ keystones).
+---A check that reads no aura is always safe. An aura list scan throws in restricted contexts.
+---A spell ID query requires every queried ID except npcSpellID to classify as never secret.
+---@param buff table Any buff table entry (RaidBuff, SelfBuff, ConsumableBuff, etc.)
+---@return boolean
+local function ComputeAuraTrackable(buff)
+    local idsToCheck = AuraQueryIDs(buff)
+    if idsToCheck == false then
+        return false
+    end
     if not idsToCheck then
         return true
     end
@@ -380,7 +382,7 @@ local function ComputeAuraTrackable(buff)
         return IsAuraSpellTrackable(idsToCheck)
     end
     for _, id in ipairs(idsToCheck) do
-        if not IsAuraSpellTrackable(id) then
+        if id ~= buff.npcSpellID and not IsAuraSpellTrackable(id) then
             return false
         end
     end
@@ -399,12 +401,16 @@ local auraTrackableCache = setmetatable({}, { __mode = "k" })
 ---@param buff table Any buff table entry (RaidBuff, SelfBuff, ConsumableBuff, etc.)
 ---@return boolean
 local function IsAuraTrackable(buff)
-    local cached = auraTrackableCache[buff]
-    if cached ~= nil then
-        return cached
+    local result = auraTrackableCache[buff]
+    if result == nil then
+        result = ComputeAuraTrackable(buff)
+        auraTrackableCache[buff] = result
     end
-    local result = ComputeAuraTrackable(buff)
-    auraTrackableCache[buff] = result
+    -- Outside follower content, no member can carry the NPC copy, so its secrecy does not matter.
+    local npcID = buff.npcSpellID
+    if result and npcID and includeNPCsInCounting then
+        return IsAuraSpellTrackable(npcID)
+    end
     return result
 end
 
@@ -415,6 +421,8 @@ local AuraList = BR.Secret.AuraList
 local AuraField = BR.Secret.AuraField
 local AuraByIndex = BR.Secret.AuraByIndex
 local AuraByInstanceID = BR.Secret.AuraByInstanceID
+
+local ClassChoices = BR.ClassChoices
 
 -- The per-slot enchant list exists only on a client where one weapon holds a
 -- temporary enchant and an imbue together. The legacy GetWeaponEnchantInfo
@@ -1377,6 +1385,30 @@ end
 -- BUFF CHECK FUNCTIONS
 -- ============================================================================
 
+---Copies in their warning window that a click on a castOnMissing buff can renew, from
+---the last refresh. The player, if listed, is "player".
+---@class RenewTargets
+---@field units string[]
+---@field remaining table<string, number> Remaining time of the copy of each unit
+
+---Add a copy in its warning window to the renew targets, unless a cast cannot renew it.
+---@param renew RenewTargets
+---@param renewBlocked? fun(unit: string): boolean
+---@param unit string
+---@param remaining number
+---@return boolean added
+local function AddRenewTarget(renew, renewBlocked, unit, remaining)
+    if renewBlocked and renewBlocked(unit) then
+        return false
+    end
+    if unit ~= "player" and Plain(UnitIsUnit(unit, "player")) == true then
+        unit = "player"
+    end
+    renew.units[#renew.units + 1] = unit
+    renew.remaining[unit] = remaining
+    return true
+end
+
 ---Count group members missing a buff
 ---Uses currentValidUnits cache built at start of refresh cycle
 ---@param spellIDs SpellID
@@ -1388,6 +1420,8 @@ end
 ---@param floor number Input of Lead.Of
 ---@param missingUnits? string[] Wiped, then filled with the unit of each counted member who lacks the buff
 ---@param castBlocked? fun(unit: string): boolean
+---@param renew? RenewTargets Filled with each copy in its warning window that a cast can renew
+---@param renewBlocked? fun(unit: string): boolean A blocked copy does not warn the caster
 ---@return number missing
 ---@return number total
 ---@return number? minRemaining Remaining time of the copy that Lead.Pick chose
@@ -1402,7 +1436,9 @@ local function CountMissingBuff(
     threshold,
     floor,
     missingUnits,
-    castBlocked
+    castBlocked,
+    renew,
+    renewBlocked
 )
     if missingUnits then
         wipe(missingUnits)
@@ -1430,6 +1466,14 @@ local function CountMissingBuff(
             end
         elseif remaining then
             minLead = Lead.Of(duration, threshold, floor)
+            if
+                renew
+                and minLead
+                and remaining < minLead
+                and not AddRenewTarget(renew, renewBlocked, "player", remaining)
+            then
+                minLead = nil
+            end
             minRemaining = minLead and remaining
         end
         return missing, total, minRemaining, minLead
@@ -1462,8 +1506,16 @@ local function CountMissingBuff(
                             local isSelf = data.unit == "player" or Plain(UnitIsUnit(data.unit, "player")) == true
                             missingUnits[missing] = isSelf and "player" or data.unit
                         end
-                    elseif remaining then
+                    elseif remaining and not (renew and data.isPhased) then
                         local lead = Lead.Of(duration, threshold, floor)
+                        if
+                            renew
+                            and lead
+                            and remaining < lead
+                            and not AddRenewTarget(renew, renewBlocked, data.unit, remaining)
+                        then
+                            lead = nil
+                        end
                         if lead then
                             minRemaining, minLead, nextSlack =
                                 Lead.Pick(remaining, lead, minRemaining, minLead, nextSlack)
@@ -1852,12 +1904,15 @@ local function UpdateEatingState(updateInfo)
     end
 end
 
----Get expiration time of the eating aura (O(1) lookup via cached instance ID).
+---Countdown of the food entry while the player eats.
 ---eatingAuraInstanceID is always a plain value (only ever assigned via AuraField).
 ---AuraByInstanceID guards the lookup (the call throws in restricted contexts); the
 ---returned struct's field can still be secret, hence AuraField.
 ---@return number? expirationTime GetTime()-based expiration, nil if not eating or no duration
-local function GetEatingExpirationTime()
+---@return number? duration
+---@return string? progressText
+---@return number? icon
+local function EatingCountdown()
     if not eatingAuraInstanceID then
         return nil
     end
@@ -1866,7 +1921,7 @@ local function GetEatingExpirationTime()
     if not exp or exp == 0 then
         return nil
     end
-    return exp
+    return exp, AuraField(auraData, "duration"), nil, EATING_AURA_ICON
 end
 
 ---Check if a consumable buff is free/reusable (freeConsumable flag, or a permanent item of its category in bags)
@@ -2208,37 +2263,39 @@ end
 -- target from this list, so only a buff that the player can cast fills one.
 ---@type table<string, string[]>
 local missingUnitsByKey = {}
+-- The renew targets of a castOnMissing buff without classChoices, by buff key.
+-- A classChoices buff keeps its renewals in its choice state.
+---@type table<string, RenewTargets>
+local renewByKey = {}
 
 ---@param buff RaidBuff
 ---@param isAuraRestricted boolean A restricted aura read returns nil, so every member reads as missing
 ---@return string[]? list Empty list to fill, or nil when the buff needs none
+---@return RenewTargets? renew Empty renew targets to fill, or nil
 local function AcquireMissingUnits(buff, isAuraRestricted)
     if not buff.castOnMissing then
         return nil
     end
-    local list = missingUnitsByKey[buff.key]
+    local list, renew = missingUnitsByKey[buff.key], renewByKey[buff.key]
     if list then
         wipe(list)
     end
-    if isAuraRestricted or buff.class ~= playerClass then
-        return nil
+    if renew then
+        wipe(renew.units)
+        wipe(renew.remaining)
     end
-    local known = false
-    local spellIDs = AsSpellList(buff.spellID)
-    for i = 1, #spellIDs do
-        if IsPlayerSpellCached(spellIDs[i]) then
-            known = true
-            break
-        end
-    end
-    if not known then
+    if isAuraRestricted or buff.class ~= playerClass or not KnowsAnySpell(buff.spellID) then
         return nil
     end
     if not list then
         list = {}
         missingUnitsByKey[buff.key] = list
     end
-    return list
+    if not renew and not buff.classChoices then
+        renew = { units = {}, remaining = {} }
+        renewByKey[buff.key] = renew
+    end
+    return list, renew
 end
 
 ---Units that lacked the buff at the last refresh. The player, if listed, is "player".
@@ -2248,16 +2305,44 @@ function BuffState.GetMissingUnits(key)
     return missingUnitsByKey[key]
 end
 
----A secret or unchecked range reads as out of range.
----@param unit string
----@return boolean
-local function IsMissingUnitInRange(unit)
-    return unit == "player" or Plain(UnitInRange(unit)) == true
+---Copies that a click can renew, from the last refresh. nil for a classChoices buff.
+---@param key string
+---@return RenewTargets?
+function BuffState.GetRenewTargets(key)
+    return renewByKey[key]
 end
+
+---Whether a cast reaches the unit. The spell gives its own range. Without a spell, or
+---when the game cannot check it, the standard range of a helpful spell applies.
+---nil: unmeasured, because the game did not check the range or the answer is secret.
+---@param unit string
+---@param spellID? number Any known rank. The ranks of a spell share one range
+---@return boolean?
+local function CastRange(unit, spellID)
+    if unit == "player" then
+        return true
+    end
+    if spellID then
+        local inSpellRange = Plain(C_Spell.IsSpellInRange(spellID, unit))
+        if inSpellRange ~= nil then
+            return inSpellRange
+        end
+    end
+    local inRange, checked = UnitInRange(unit)
+    if Plain(inRange) == true then
+        return true
+    end
+    if Plain(checked) == true then
+        return false
+    end
+    return nil
+end
+BuffState.CastRange = CastRange
 
 ---@class ClassChoiceState
 ---@field missing number Members who lack their choice at the last refresh
 ---@field lists table<string, StanceChoice[]> Known choices of each class list, read once per refresh
+---@field known StanceChoice[] Known choices of the grid, read once per refresh
 ---@field wanted table<string, StanceChoice> The choice that each listed member wants
 ---@field classes table<string, string> The class of each listed member
 ---@field classWant table<string, StanceChoice|false> The choice that every counted member of a class wants. false when they differ
@@ -2272,73 +2357,84 @@ end
 ---@type table<string, ClassChoiceState>
 local classChoiceStates = {}
 
----The first choice of the list that no other caster gives the unit. Without a
----source read, a choice on the unit counts as cast by the player.
 ---@param unit string
----@param choices StanceChoice[]
----@param readSources boolean Only out of combat, because source reads need plain aura data
+---@param choice StanceChoice
+---@return ChoiceCopy
+local function AbsentChoiceCopy(unit, choice)
+    return (choice.castBlocked and choice.castBlocked(unit)) and ClassChoices.Copy.Blocked or ClassChoices.Copy.None
+end
+
+---A ChoiceRead with a source read. The same choice from two casters does not stack,
+---so a foreign instance covers the unit, also when the player's own instance is present.
+---@param unit string
+---@param choice StanceChoice
 ---@param memo? table<string, table<string, table|false>> Scan results by unit, then choice key. nil = no scan, because no other caster is in the group
----@return StanceChoice? wanted nil when other casters give every choice, or the unit cannot take it
----@return boolean has The unit has the wanted choice from the player
+---@return ChoiceCopy
 ---@return number? remaining
 ---@return number? duration
-local function WantedChoice(unit, choices, readSources, memo)
-    for i = 1, #choices do
-        local choice = choices[i]
-        local auraIDs = choice.auraIDs or choice.spellIDs
-        local has, remaining, sourceUnit, duration = UnitHasBuff(unit, auraIDs)
-        if not has then
-            -- A choice that the unit cannot take passes to the next one, as a foreign copy does.
-            if not (choice.castBlocked and choice.castBlocked(unit)) then
-                return choice, false
+local function ReadChoiceCopy(unit, choice, memo)
+    local auraIDs = choice.auraIDs or choice.spellIDs
+    local has, remaining, sourceUnit, duration = UnitHasBuff(unit, auraIDs)
+    if not has then
+        return AbsentChoiceCopy(unit, choice)
+    end
+    if not (sourceUnit and Plain(UnitIsUnit(sourceUnit, "player")) == true) then
+        return ClassChoices.Copy.Other
+    end
+    -- GetUnitAuraBySpellID returns one instance, so only a scan finds a second one.
+    -- A caster outside the group reads as a nil source on that one instance.
+    local foreign = false ---@type table|false
+    local unitMemo = memo and memo[unit]
+    local known = unitMemo and unitMemo[choice.key]
+    if known ~= nil then
+        foreign = known
+    elseif memo then
+        local index = 1
+        local aura = AuraByIndex(unit, index, "HELPFUL")
+        while aura do
+            local source = AuraField(aura, "sourceUnit")
+            if
+                AuraMatchesSpellIDs(aura, nil, auraIDs)
+                and not (source and Plain(UnitIsUnit(source, "player")) == true)
+            then
+                foreign = aura
+                break
             end
-        elseif not readSources then
-            return choice, true, remaining, duration
-        elseif sourceUnit and Plain(UnitIsUnit(sourceUnit, "player")) == true then
-            -- The same choice from two casters does not stack, so a foreign instance
-            -- covers the unit, also when the player's own instance is present.
-            -- GetUnitAuraBySpellID returns one instance, so only a scan finds a second one.
-            -- A caster outside the group reads as a nil source on that one instance.
-            local foreign = false ---@type table|false
-            local unitMemo = memo and memo[unit]
-            local known = unitMemo and unitMemo[choice.key]
-            if known ~= nil then
-                foreign = known
-            elseif memo then
-                local index = 1
-                local aura = AuraByIndex(unit, index, "HELPFUL")
-                while aura do
-                    local source = AuraField(aura, "sourceUnit")
-                    if
-                        AuraMatchesSpellIDs(aura, nil, auraIDs)
-                        and not (source and Plain(UnitIsUnit(source, "player")) == true)
-                    then
-                        foreign = aura
-                        break
-                    end
-                    index = index + 1
-                    aura = AuraByIndex(unit, index, "HELPFUL")
-                end
-                -- The player gets no group UNIT_AURA, which clears an entry, so the
-                -- player is scanned on each refresh.
-                if unit ~= "player" and Plain(UnitIsUnit(unit, "player")) ~= true then
-                    if not unitMemo then
-                        unitMemo = {}
-                        memo[unit] = unitMemo
-                    end
-                    unitMemo[choice.key] = foreign
-                end
+            index = index + 1
+            aura = AuraByIndex(unit, index, "HELPFUL")
+        end
+        -- The player gets no group UNIT_AURA, which clears an entry, so the
+        -- player is scanned on each refresh.
+        if unit ~= "player" and Plain(UnitIsUnit(unit, "player")) ~= true then
+            if not unitMemo then
+                unitMemo = {}
+                memo[unit] = unitMemo
             end
-            if not foreign then
-                return choice, true, remaining, duration
-            end
-            -- The removal of the foreign copy must refresh the group.
-            if unit ~= "player" then
-                RecordAuraInstance(unit, foreign)
-            end
+            unitMemo[choice.key] = foreign
         end
     end
-    return nil, false
+    if not foreign then
+        return ClassChoices.Copy.Own, remaining, duration
+    end
+    -- The removal of the foreign copy must refresh the group.
+    if unit ~= "player" then
+        RecordAuraInstance(unit, foreign)
+    end
+    return ClassChoices.Copy.Other
+end
+
+---A ChoiceRead without a source read: a choice on the unit counts as cast by the player.
+---@param unit string
+---@param choice StanceChoice
+---@return ChoiceCopy
+---@return number? remaining
+---@return number? duration
+local function ReadChoicePresence(unit, choice)
+    local has, remaining, _, duration = UnitHasBuff(unit, choice.auraIDs or choice.spellIDs)
+    if has then
+        return ClassChoices.Copy.Own, remaining, duration
+    end
+    return AbsentChoiceCopy(unit, choice)
 end
 
 ---Count the group members who lack the choice that they want from the player.
@@ -2365,11 +2461,13 @@ local function CountMissingClassChoice(buff, playerOnly, threshold, floor, missi
         wipe(state.renewUnits)
         wipe(state.renewChoices)
         wipe(state.renewRemaining)
+        wipe(state.known)
         state.selfWanted = nil
     else
         state = {
             missing = 0,
             lists = {},
+            known = {},
             wanted = {},
             classes = {},
             classWant = {},
@@ -2399,6 +2497,13 @@ local function CountMissingClassChoice(buff, playerOnly, threshold, floor, missi
         end
     end
     local memo = readSources and casters > 1 and state.foreign or nil
+    local read = readSources and ReadChoiceCopy or ReadChoicePresence
+    local all = state.known
+    for _, choice in ipairs(buff.classChoices.choices) do
+        if buff.classChoices.castID(choice) then
+            all[#all + 1] = choice
+        end
+    end
     for _, data in ipairs(currentValidUnits) do
         local class = data.class
         local isSelf = data.unit == "player" or (selfOnly and Plain(UnitIsUnit(data.unit, "player")) == true)
@@ -2414,7 +2519,7 @@ local function CountMissingClassChoice(buff, playerOnly, threshold, floor, missi
                 lists[class] = choices
             end
             if #choices > 0 then
-                local choice, has, remaining, duration = WantedChoice(data.unit, choices, readSources, memo)
+                local choice, has, remaining, duration = ClassChoices.Wanted(data.unit, choices, all, read, memo)
                 -- A phased member cannot receive a cast, so a gap on them does not count.
                 if not (data.isPhased and choice and not has) then
                     total = total + 1
@@ -2480,7 +2585,7 @@ local function PickChoiceTarget(key)
     wipe(inRange)
     local anyInRange = false
     for i = 1, #units do
-        local unitInRange = IsMissingUnitInRange(units[i])
+        local unitInRange = CastRange(units[i]) == true
         inRange[units[i]] = unitInRange
         anyInRange = anyInRange or unitInRange
     end
@@ -2534,7 +2639,7 @@ function BuffState.GetChoiceCast(buff)
         local candidate = renewUnits[i]
         if
             (not unit or renewRemaining[candidate] < renewRemaining[unit])
-            and (IsMissingUnitInRange(candidate) or Plain(UnitIsUnit(candidate, "player")) == true)
+            and (CastRange(candidate) == true or Plain(UnitIsUnit(candidate, "player")) == true)
         then
             unit = candidate
         end
@@ -2553,30 +2658,93 @@ function BuffState.GetChoiceRenewUnits(key)
     return state and state.renewUnits
 end
 
+---@type fun(missing: string[], renew: RenewTargets?, spellID: number, minCount: number): string?, number?
+local PickGroupTarget
+do
+    -- Scratch tables by raid subgroup, reused on each pick.
+    local counts, targets = {}, {}
+
+    ---The target of a group rank: the player in a party. In a raid, the rank reaches the
+    ---subgroup of its target, so the target is a member in range of the subgroup with the
+    ---most members in range who lack the buff or need a renewal. The player's subgroup
+    ---wins a tie, then the lowest subgroup.
+    ---@param missing string[]
+    ---@param renew RenewTargets?
+    ---@param spellID number The group rank
+    ---@param minCount number
+    ---@return string? unit nil when no subgroup has minCount such members
+    ---@return number? group nil outside a raid
+    PickGroupTarget = function(missing, renew, spellID, minCount)
+        local renewUnits = renew and renew.units or missing
+        local missingCount = #missing
+        local total = missingCount + (renew and #renewUnits or 0)
+        local subgroups = IsInRaid() and GetRaidSubgroups()
+        local playerGroup = subgroups and subgroups.player
+        if subgroups and not playerGroup then
+            return nil
+        end
+        wipe(counts)
+        wipe(targets)
+        for i = 1, total do
+            local member = i <= missingCount and missing[i] or renewUnits[i - missingCount]
+            -- Outside a raid, every member is in the party of the player: subgroup 0.
+            local group = 0 ---@type number?
+            if subgroups then
+                group = subgroups[member]
+            end
+            if group and CastRange(member, spellID) == true then
+                counts[group] = (counts[group] or 0) + 1
+                targets[group] = targets[group] or member
+            end
+        end
+        local best
+        for group, count in pairs(counts) do
+            local bestCount = best and counts[best]
+            if
+                count >= minCount
+                and (
+                    not bestCount
+                    or count > bestCount
+                    or (count == bestCount and best ~= playerGroup and (group == playerGroup or group < best))
+                )
+            then
+                best = group
+            end
+        end
+        if not best then
+            return nil
+        end
+        if not subgroups then
+            return "player"
+        end
+        return best == playerGroup and "player" or targets[best], best
+    end
+end
+
 ---Highest group rank of the buff that the player knows and has the reagent for, and
----its target, when the user turned on the group cast and enough members lack the buff.
----A group rank reaches only the party of its target. In a raid, each subgroup is a
----party. The rank goes on the player, so only the in-range members of the player's party count.
----A classChoices buff casts the group rank of the picked choice on a member of its
----class, because that rank reaches only the class of its target. Every counted member
----of that class must want the choice, because the group rank replaces the choice
----that the player gives each of them.
+---its target, when the user turned on the group cast and enough members in range lack
+---the buff or need a renewal. A group rank reaches the party of its target, which in a
+---raid is its subgroup. A classChoices buff casts the Greater rank of the picked choice
+---on a member of its class, because that rank reaches the whole class. Every counted
+---member of the class must want the choice, because the Greater rank replaces the
+---choice that the player gives each of them.
 ---@param buff RaidBuff
 ---@return number? spellID
 ---@return string? unit
+---@return number? group The raid subgroup that the rank reaches. nil outside a raid and for a classChoices buff
 function BuffState.GetGroupCastSpellID(buff)
     local enabled = BR.profile.groupCast
     local missingUnits = missingUnitsByKey[buff.key]
     local defaults = BR.profile.defaults
     local minCount = defaults and defaults.groupCastMin or 2
-    if not (enabled and enabled[buff.key]) or not missingUnits or #missingUnits < minCount then
+    if not (enabled and enabled[buff.key]) or not missingUnits then
         return nil
     end
-    local ranks = buff.groupCast
-    local unit = "player" ---@type string?
     if buff.classChoices then
-        local choice, count
-        unit, choice, count = PickChoiceTarget(buff.key)
+        if #missingUnits < minCount then
+            return nil
+        end
+        local unit, choice, count = PickChoiceTarget(buff.key)
         local state = classChoiceStates[buff.key]
         if
             not unit
@@ -2587,32 +2755,25 @@ function BuffState.GetGroupCastSpellID(buff)
         then
             return nil
         end
-        ranks = choice.groupCast
-    else
-        local subgroups = IsInRaid() and GetRaidSubgroups()
-        local playerGroup = subgroups and subgroups.player
-        if subgroups and not playerGroup then
+        local spellID = choice.groupCast and BuffState.GetGroupRank(choice.groupCast)
+        if not spellID then
             return nil
         end
-        local count = 0
-        for i = 1, #missingUnits do
-            local member = missingUnits[i]
-            if (not subgroups or subgroups[member] == playerGroup) and IsMissingUnitInRange(member) then
-                count = count + 1
-            end
-        end
-        if count < minCount then
-            return nil
-        end
-    end
-    if not ranks then
-        return nil
-    end
-    local spellID = BuffState.GetGroupRank(ranks)
-    if spellID then
         return spellID, unit
     end
-    return nil
+    local renew = renewByKey[buff.key]
+    if #missingUnits + (renew and #renew.units or 0) < minCount then
+        return nil
+    end
+    local spellID = buff.groupCast and BuffState.GetGroupRank(buff.groupCast)
+    if not spellID then
+        return nil
+    end
+    local unit, group = PickGroupTarget(missingUnits, renew, spellID, minCount)
+    if not unit then
+        return nil
+    end
+    return spellID, unit, group
 end
 
 ---Highest rank in the list that the player knows and has the reagent for.
@@ -2641,7 +2802,7 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
     local readSources = not isAuraRestricted and not GameContext.IsInCombat()
     for i, buff in ipairs(RaidBuffs) do
         local entry = GetOrCreateEntry(buff.key, "raid", i)
-        local missingUnits = AcquireMissingUnits(buff, isAuraRestricted)
+        local missingUnits, renew = AcquireMissingUnits(buff, isAuraRestricted)
         local scope = GetTrackingScope(
             trackingMode,
             buff.class,
@@ -2649,12 +2810,16 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
             HasCasterForBuff(buff.class, buff.levelRequired, buff.reach)
         )
         local requester = buff.chatRequestSpell ~= nil and playerClass ~= buff.class
-        local playerOnly = requester or scope.playerOnly
+        local predicted
+        if isAuraRestricted and buff.predictedRemaining then
+            predicted = buff.predictedRemaining()
+        end
+        local playerOnly = requester or scope.playerOnly or predicted ~= nil
 
         if
             not (bronzeHiddenInCombat and buff.key == "bronze")
             and IsBuffEnabled(buff.key)
-            and (not isAuraRestricted or IsAuraTrackable(buff))
+            and (not isAuraRestricted or predicted or IsAuraTrackable(buff))
             and raidVisible
             and scope.show
             and (not requester or (readSources and db.requestBuffInChat == true))
@@ -2664,7 +2829,12 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
             and (not buff.visibilityCondition or buff.visibilityCondition())
         then
             local missing, total, minRemaining, choice, minLead, nextSlack
-            if requester then
+            if predicted then
+                missing, total = predicted > 0 and 0 or 1, 1
+                if predicted > 0 then
+                    NoteChangeIn(predicted)
+                end
+            elseif requester then
                 -- Any copy of the buff covers the player, so only a missing buff shows.
                 local spellID = buff.chatRequestSpell()
                 missing, total = 0, 0
@@ -2697,7 +2867,9 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
                     raidThreshold,
                     raidFloor,
                     missingUnits,
-                    buff.castBlocked
+                    buff.castBlocked,
+                    renew,
+                    buff.renewBlocked
                 )
             end
 
@@ -2705,7 +2877,7 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
                 entry.visible = true
                 entry.displayType = "count"
                 local buffed = total - missing
-                entry.countText = playerOnly and ""
+                entry.countText = (playerOnly or cachedIsAlone) and ""
                     or (missingCountOnly and tostring(missing) or (buffed .. "/" .. total))
                 entry.shouldGlow = raidMissGlow
                 if minLead then
@@ -2816,11 +2988,15 @@ local function RefreshUtility(db, trackingMode, isAuraRestricted, hideExpiring)
             and IsBuffEnabled(settingKey)
             and PassesPreChecks(buff, nil, db, trackingMode)
         then
-            if not buff.customCheck or buff.customCheck(isAuraRestricted) then
+            -- A running countdown shows the reminder, whatever customCheck answers.
+            local endsAt, sweepSeconds, progressText, icon
+            if buff.countdown and not isAuraRestricted then
+                endsAt, sweepSeconds, progressText, icon = buff.countdown()
+            end
+            if endsAt or not buff.customCheck or buff.customCheck(isAuraRestricted) then
                 SetEntryText(entry, buff.overlayTextFn and buff.overlayTextFn() or buff.overlayText, utilityMissGlow)
-                if buff.countdown then
-                    entry.countdownExpirationTime, entry.countdownDuration, entry.progressText = buff.countdown()
-                end
+                entry.countdownExpirationTime, entry.countdownDuration = endsAt, sweepSeconds
+                entry.progressText, entry.countdownIcon = progressText, icon
             elseif buff.renewAuraID and not hideExpiring and (not buff.canRenew or buff.canRenew(isAuraRestricted)) then
                 local _, remaining, _, duration = UnitHasBuff("player", buff.renewAuraID)
                 local lead = Lead.Of(duration, utilityThreshold, utilityFloor)
@@ -3162,12 +3338,9 @@ local function RefreshConsumables(db, trackingMode, isAuraRestricted, hideExpiri
                                 end
                             end
                         end
-                        -- Eating state for food entries (display uses this for icon override + countdown)
-                        if entry.visible and buff.key == "food" then
-                            entry.isEating = IsPlayerEating()
-                            if entry.isEating then
-                                entry.countdownExpirationTime = GetEatingExpirationTime()
-                            end
+                        if entry.visible and buff.countdown then
+                            entry.countdownExpirationTime, entry.countdownDuration, entry.progressText, entry.countdownIcon =
+                                buff.countdown()
                         end
                     end
                 end
@@ -3326,7 +3499,7 @@ function BuffState.Refresh(refreshMode)
             entry.countText = nil
             entry.overlayText = nil
             entry.rebuffWarning = nil -- legacy field, still cleared for safety
-            entry.isEating = nil
+            entry.countdownIcon = nil
             entry.countdownExpirationTime = nil
             entry.countdownDuration = nil
             entry.progressText = nil
@@ -3897,12 +4070,12 @@ BR.StateHelpers = {
     ---@param entry BuffStateEntry
     ---@return boolean
     IsCountdownEntry = function(entry)
-        return entry.isEating == true or entry.countdownExpirationTime ~= nil
+        return entry.countdownExpirationTime ~= nil
     end,
     IsPlayerEating = IsPlayerEating,
     UpdateEatingState = UpdateEatingState,
     ScanEatingState = ScanEatingState,
-    GetEatingExpirationTime = GetEatingExpirationTime,
+    EatingCountdown = EatingCountdown,
     GetBuffSettingKey = GetBuffSettingKey,
     IsBuffEnabled = IsBuffEnabled,
     IsPlayerSpellCached = IsPlayerSpellCached,
@@ -3919,6 +4092,8 @@ BR.StateHelpers = {
     end,
     AsSpellList = AsSpellList,
     BuffTargets = BuffTargets,
+    AuraQueryIDs = AuraQueryIDs,
+    IsAuraTrackable = IsAuraTrackable,
 }
 
 BR.BuffState = BuffState
