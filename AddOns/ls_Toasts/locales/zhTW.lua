@@ -65,6 +65,7 @@ L["TYPE_LOOT_COMMON"] = "拾取(一般)"
 L["TYPE_LOOT_COMMON_DESC"] = "由聊天事件觸發的通知，例如：綠色藍色或某些史詩，一切其他不屬於特殊戰利品的處理。"
 L["TYPE_LOOT_CURRENCY"] = "拾取(貨幣)"
 L["TYPE_LOOT_GOLD"] = "拾取(金錢)"
+L["TYPE_LOOT_ITEM"] = "拾取（物品）"
 L["TYPE_LOOT_SPECIAL"] = "拾取(特殊)"
 L["TYPE_LOOT_SPECIAL_DESC"] = "由特殊戰利品觸發的通知，例如：贏得擲骰、傳說掉落、個人拾取..等等。"
 L["TYPE_RUNECARVING"] = "符文雕刻"
@@ -74,18 +75,12 @@ L["TYPE_WORLD_QUEST"] = "世界任務"
 L["VFX"] = "視覺效果"
 L["YOU_LOST"] = "你失去"
 L["YOU_RECEIVED"] = "你收到"
-
 -- 自行加入
 L["ADDON_NAME"] = "通知面板增強"
-
 L["GROWTH"] = "堆疊"
-
 L["IMPORT_INSTRUCTIONS"] = "匯入的配置資料將綁定目前啟用的編輯模式配置。"
-
 L["LAYOUT"] = "配置"
-
 L["PROFILE_AND_LAYOUT"] = "設定檔與配置"
-
 -- 本次作者新增顯示詞彙
 L["COPY_LAYOUT_DESC"] = "將其他版面配置的設定複製到目前版面配置。"
 L["DELETE_LAYOUT_DESC"] = "刪除其他版面配置的設定。"
@@ -93,7 +88,5 @@ L["LAYOUTS"] = "版面配置"
 L["LAYOUTS_DESC"] = "可在這裡重置、複製與刪除編輯模式版面配置的設定。\n請注意，這些資料都儲存在目前的設定檔中。"
 L["RESET_LAYOUT"] = "重置 |cffffffff\"%s\"|r"
 L["RESET_LAYOUT_DESC"] = "將目前版面配置的設定重置為預設值。"
-
 L["ANCHORS_EM_INFO"] = "錨點框架與其設定可在這裡找到：|cffffd200%s|r → |cffffd200%s|r。"
-
 L["TYPE_LOOT_ITEM"] = "拾取（物品）"
