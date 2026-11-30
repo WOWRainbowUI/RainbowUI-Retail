@@ -711,3 +711,9 @@ L['cartel_zo_dead_drop_label'] = '佐財團密信容器'
 L['cartel_zo_dead_drop_location'] = '在見到 {npc:247989} 前，沿著管道走到第一個魔力通風口。'
 L['cartel_dead_drop_warning'] = '{note:如果在本副本中已擊敗 {npc:247989}，此密信容器將無法取得。}'
 
+
+L["karazhan_catacombs_label"] = "{area:10638}"
+
+L["orb_2_note"] = "站在 {npc:153297} 旁邊，使用 {npc:147393} 的下列其中一份禮物：\n\n{item:168123}\n{item:175140}\n{item:168004}\n\n召喚 {item:49912} 並使用下列其中一套服裝：\n\n{item:229413}\n{item:116812}\n\n輸入 {emote:/pray} 並等待取得 {item:53156}。\n\n{note:附近其他玩家完成上述步驟時，你也能取得 {item:53156}。}\n\n回到 {area:10638}，使用鑰匙打開噴泉房間裡的兩扇門。"
+
+L["astral_rewards_note"] = "在 {object:星界濃湯} 釣魚以取得 {item:228965}。\n\n使用 {item:228965} 打開 {object:星界寶箱} 並取得 {item:228966}。\n\n現在可以從 {area:10638} 周圍的機器收集 {item:228967}。"
