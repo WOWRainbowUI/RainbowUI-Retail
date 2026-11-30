@@ -151,3 +151,4 @@ L["label_reset"] = "重置"
 
 -- 自行加入
 L["RaidFrameSettings"] = "內建團隊框架增強"
+L["hide_surname"] = "隱藏姓氏"
