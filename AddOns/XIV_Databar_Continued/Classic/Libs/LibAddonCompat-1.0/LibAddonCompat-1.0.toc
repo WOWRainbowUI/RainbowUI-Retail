@@ -2,6 +2,6 @@
 ## Title: LibAddonCompat-1.0
 ## Notes: Library to make addons compatible with classic and retail
 ## Author: Eliote
-## Version: v1.0.8
+## Version: 982a7f6
 
 LibAddonCompat-1.0.xml
