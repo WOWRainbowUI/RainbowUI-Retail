@@ -464,7 +464,7 @@ L['water_resistant_note'] = 'En el centro de un lago escondido en lo alto del ac
 L['peculiar_gem_note'] = 'Ves por la entrada del agujero oculto dentro de la cueva hasta {location:Pilar-Nido Vosh}.\n\n{note:El agujero está escondido contra la pared y requiere un salto inteligente.}\n\nAcércate a {npc:233550} y ella escapará dejando caer la {item:228938}.\n\n{note:Siguiente lugar:}\nSi {bug:no tienes} la {item:228941} ves al {location:Cráter de Un\'Goro} en {location:Kalimdor}.\n\nSi |cFF00FF00tienes|r la {item:228941} ves al {location:Paso de la Muerte} en los {location:Reinos del Este}.'
 
 -- KARAZHAN CATACOMBS
-L['karazhan_catacombs_label'] = 'Catacumbas de Karazhan'
+L['karazhan_catacombs_label'] = '{area:10638}'
 L['karazhan_catacombs_entrance_note'] = 'Coge la {item:228941} comenzando en el {location:Cráter de Un\'Goro} en {location:Kalimdor}\n\nCoge la {item:228938} comenzando en {location:Dornogal} en {location:Khaz Algar}\n\nCombina la gema y la llave para crear la {item:44124}.\n\nCon la {item:44124} en tu mochila y la {item:208092} activa, acércate a la puerta para revelar una entrada de instancia roja.'
 
 -- ORB 1
@@ -476,14 +476,14 @@ L['olgra_location'] = '{note:Hay cambios de ubicación según la finalización d
 
 -- ORB 2
 L['orb_2_label'] = 'Orbe 2'
-L['orb_2_note'] = 'Espera junto a {npc:153297} usando uno de los siguientes regalos de {npc:147393}:\n\n{item:168123}\n{item:175140}\n{item:168004}\n\nInvoca al {item:49912} y usa uno de los siguientes disfraces:\n\n{item:229413}\n{item:116812}\n\nEscribe {emote:/rezar} y espera a recibir la {item:53156}.\n\n{note:Otros jugadores alrededor que completen los pasos anteriores también pueden conseguir la {item:53156}.}\n\nVuelve a las {location:Catacumbas de Karazhan} y usa la llave para abrir ambas puertas en la sala con la fuente.'
+L['orb_2_note'] = 'Espera junto a {npc:153297} usando uno de los siguientes regalos de {npc:147393}:\n\n{item:168123}\n{item:175140}\n{item:168004}\n\nInvoca al {item:49912} y usa uno de los siguientes disfraces:\n\n{item:229413}\n{item:116812}\n\nEscribe {emote:/rezar} y espera a recibir la {item:53156}.\n\n{note:Otros jugadores alrededor que completen los pasos anteriores también pueden conseguir la {item:53156}.}\n\nVuelve a las {area:10638} y usa la llave para abrir ambas puertas en la sala con la fuente.'
 
 -- ORB 3
 L['orb_3_label'] = 'Orbe 3'
 
 L['astral_soup_label'] = 'Sopa astral'
 L['astral_chest_label'] = 'Cofre astral'
-L['astral_rewards_note'] = 'Ves a pescar en la {object:Sopa astral} para recibir la {item:228965}.\n\nUsa la {item:228965} para abrir el {object:Cofre astral} y conseguir las {item:228966}.\n\nAhora puedes recoger {item:228967} de las máquinas a lo largo de las {location:Catacumbas de Karazhan}.'
+L['astral_rewards_note'] = 'Ves a pescar en la {object:Sopa astral} para recibir la {item:228965}.\n\nUsa la {item:228965} para abrir el {object:Cofre astral} y conseguir las {item:228966}.\n\nAhora puedes recoger {item:228967} de las máquinas a lo largo de las {area:10638}.'
 
 L['decryption_machine_label'] = 'Máquina de descifrado'
 L['decryption_console_label'] = 'Consola de descifrado'
@@ -573,6 +573,28 @@ L['code_label'] = '%d en la %s'
 L['orb_9_label'] = 'Orbe 9'
 
 L['ak_decryption_console_note'] = 'Regresa a la entrada del agujero oculto dentro de la cueva hasta el {location:Pilar-Nido Vosh} de {location:Azj-Kahet}.\n\nEquípate tus {item:228966} para revelar una plataforma oculta.\n\nSeñala el {npc:230383} y usa las {item:228996} para alcanzar la plataforma. Teclea el código y abre el {object:Cofre cifrado} para recibir las {item:229348}.\n\n{object:Código}: 84847078'
+
+-- Orb 10
+L['orb_10_label'] = 'Orbe 10'
+L['orb_10_note'] = '1. Despoja una {item:200638} de {npc:197531} en el Bar de buceo con baño de burbujas de {location:Orillas del Despertar}. Debes estar muerto para despojarlo, o llevar las {item:202042}.\n\n2. Alimenta a {npc:182086} con la {item:200638} en la cueva para conseguir un {item:260522}.\n\n3. Coloca el {item:260522} en el nido de {location:Valdrakken}. Si {npc:197973} y el regalo brillante faltan, haz click en la {object:Pluma de papá} cercana para llamarlo de vuelta. Papá intercambia el {item:260522} por una {item:260532}.\n\n4. Haz sonar la {item:260532} para atraer al {npc:184166} del {location:Confín Olvidado} y selecciona la segunda opción de diálogo para conseguir el {item:260533}.'
+L['oddsight_hek_note'] = 'Despoja una {item:200638} de {npc:197531} en el Bar de buceo con baño de burbujas de {location:Orillas del Despertar}. Debes estar muerto para despojarlo, o llevar las {item:202042}.\n\nAlimenta a {npc:182086} con la {item:200638} para conseguir un {item:260522}.'
+L['oddsight_papa_note'] = 'Coloca el {item:260522} en el nido de {location:Valdrakken}. Si {npc:197973} y el regalo brillante faltan, haz click en la {object:Pluma de papá} cercana para llamarlo de vuelta.\n\nPapá intercambia el {item:260522} por una {item:260532}.'
+L['oddsight_tono_note'] = 'Haz sonar la {item:260532} para atraer al {npc:184166}, un vagabundo sigiloso del {location:Confín Olvidado}.\n\nSelecciona la segunda opción de diálogo para conseguir el {item:260533}.'
+
+-- Orb 11
+L['orb_11_label'] = 'Orbe 11'
+L['orb_11_note'] = '1. Consigue el {item:260533}.\n\n2. Únete a una raid de 40 jugadores en la {npc:255888} de {location:Santificación} y realizar gestos sincronizados al compás. El líder comienza y finaliza cada compás con {emote:/bow}. Un compás correcto garantiza Armonía mientras que uno incorrecto otorga Discordia.\n\n3. Completa los 25 compases para ganar el logro {achievement:61516}.\n\n{note:Opcional para la {item:246973}.}'
+L['radiant_singer_note'] = 'Requiere el {item:260533}.\n\nÚnete a una raid de 40 jugadores en la {npc:255888} de {location:Santificación} y realizar gestos sincronizados al compás.\n\nOtorga el logro {achievement:61516}. Opcional para la {item:246973}.'
+
+-- Orb 12
+L['orb_12_label'] = 'Orbe 12'
+L['orb_12_note'] =
+    '1. Forma un grupo y usa la {item:208092} cerca de la costa sureste de {location:Suramar} para buscar las sombras ocultas. La antorcha reacciona al acercarte, pero las sombras se mueven rápido, así que la habilidad extra {spell:1267094} puede aparecer solo por un instante cuando estés encima de ella. Interactúa con la {object:Telaraña de las Sombras} para liberar el {object:Lirio crepuscular} y aplicar {spell:1268667}.\n\n2. Escolta al jugador que lleva el {object:Lirio crepuscular} hasta {npc:88097} en {location:Azsuna}. {note:El portador no puede saltar, atacar criaturas, recibir daño ni caer al agua. Usa {spell:3714} y {spell:1706} para ayudar al portador a evitar el agua. El grupo debe derrotar a los {npc:256267} que aparecen constantemente y atacan al portador. Usa las {item:228966} para contrarrestar el efecto de visión de {spell:1279380}.}\n\n3. Entrega el {object:Lirio crepuscular} a {npc:88097} para conseguir una {item:262559} y un {item:262432} que contiene la {item:246973}.\n\n4. Vuelve a la sala del reloj de las {area:10638} y abre el {object:Baúl oculto} con los buffs del {item:260533} y las {item:228966} para conseguir {item:262561}.'
+L['felcyclist_lily_label'] = 'Lirio crepuscular'
+L['felcyclist_lily_note'] = 'Forma un grupo y usa la {item:208092} cerca de la costa sureste de {location:Suramar} para buscar las sombras ocultas. La antorcha reacciona al acercarte, pero las sombras se mueven rápido, así que la habilidad extra {spell:1267094} puede aparecer solo por un instante cuando estés encima de ella. Interactúa con la {object:Telaraña de las Sombras} para liberar el {object:Lirio crepuscular} y aplicar {spell:1268667}.\n\nEscolta al jugador que lleva el {object:Lirio crepuscular} hasta {npc:88097} en {location:Azsuna}. {note:El portador no puede saltar, atacar criaturas, recibir daño ni caer al agua. Usa {spell:3714} y {spell:1706} para ayudar al portador a evitar el agua. El grupo debe derrotar a los {npc:256267} que aparecen constantemente y atacan al portador. Usa las {item:228966} para contrarrestar el efecto de visión de {spell:1279380}.}'
+L['felcyclist_golk_note'] = 'Entrega el {object:Lirio crepuscular} a {npc:88097} para conseguir una {item:262559} y un {item:262432} que contiene la {item:246973}.'
+L['felcyclist_footlocker_note'] = 'En el centro la sala del reloj de las {area:10638}, sólo visible con los buffs del {item:260533} y las {item:228966}, hay un {object:Baúl oculto}.\n\nContiene {item:262561}.'
+L['felcyclist_footlocker_label'] = 'Baúl oculto'
 
 -------------------------------------------------------------------------------
 ---------------------------------- UNDERMINE ----------------------------------
