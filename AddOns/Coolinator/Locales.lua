@@ -882,3 +882,26 @@ L["WIDTH_RESTRICTION"] = "宽度限制"
 L["WORLD"] = "世界"
 
 L["WHEN_MISSING_RESOURCES"] = "资源不足时"
+Locales.zhTW["CHOOSE_WEAPON_IMBUE"] = "選擇武器強化"
+
+Locales.zhCN["CHOOSE_WEAPON_IMBUE"] = "选择武器强化"
+
+Locales.zhTW["CHOOSE_WEAPON_OIL"] = "選擇武器油"
+
+Locales.zhCN["CHOOSE_WEAPON_OIL"] = "选择武器油"
+
+Locales.zhTW["WEAPON_ENCHANT"] = "武器附魔"
+
+Locales.zhCN["WEAPON_ENCHANT"] = "武器附魔"
+
+Locales.zhTW["OIL"] = "武器油"
+
+Locales.zhCN["OIL"] = "武器油"
+
+Locales.zhTW["INDEX"] = "編號"
+
+Locales.zhCN["INDEX"] = "编号"
+
+Locales.zhTW["SHAPESHIFT"] = "變形"
+
+Locales.zhCN["SHAPESHIFT"] = "变形"
