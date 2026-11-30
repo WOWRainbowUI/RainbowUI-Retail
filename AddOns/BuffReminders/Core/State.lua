@@ -5,7 +5,7 @@ local BR = ns
 -- ============================================================================
 -- BUFF STATE MODULE
 -- ============================================================================
--- Pure data layer: computes "what buffs are missing" without any UI concerns.
+-- Computes the missing buffs and holds no UI code.
 -- The display render loop calls BuffState.Refresh, then reads the entries.
 
 -- ============================================================================
@@ -13,35 +13,33 @@ local BR = ns
 -- ============================================================================
 
 ---@class BuffStateEntry
----@field key string                         -- "intellect", "devotionAura", etc.
+---@field key string                         -- for example "intellect"
 ---@field category CategoryName
 ---@field sortOrder number                   -- Position within category for display ordering
----@field visible boolean                    -- Should show?
+---@field visible boolean
 ---@field displayType "count"|"text"|"expiring"
 ---@field countText string?                  -- "17/20" for raid buffs, "5m" for expiring consumables
 ---@field overlayText string?                -- "NO\nAURA" for non-raid
----@field shouldGlow boolean                 -- Expiration glow?
----@field rebuffWarning boolean?             -- Consumable rebuff pulsing border?
+---@field shouldGlow boolean
 ---@field countdownIcon number?            -- Icon that replaces the reminder icon while the countdown runs
 ---@field countdownExpirationTime number?   -- GetTime()-based end of a live countdown
 ---@field countdownDuration number?         -- Length of the progress sweep that ends with the countdown
----@field progressText string?              -- Progress toward the goal of the countdown, e.g. "1/3"
+---@field progressText string?              -- Progress toward the goal of the countdown, for example "1/3"
 ---@field stackText string?                 -- Bag count of the click item, shown above 1
 ---@field petActions PetActionList?           -- Expanded pet summon actions
----@field dynamicIcon number|string|nil      -- Dynamic icon texture override (e.g. next poison to cast)
----@field glowKindOverride "expiring"|"missing"|nil -- Override glow kind (e.g. healthstone low stock uses expiring glow)
----@field subLabel string?                    -- Wrapping label rendered below the icon (loadout reminders: the set/talent name)
+---@field dynamicIcon number|string|nil      -- Dynamic icon texture override, for example the next poison to cast
+---@field glowKindOverride GlowKind?
+---@field subLabel string?                    -- Wrapping label rendered below the icon (loadout reminders: the
+---set/talent name)
 ---@field noClick boolean?                    -- The click casts nothing
 
--- Lua stdlib locals (avoid repeated global lookups in hot paths)
 local ceil = math.ceil
 local format = string.format
 local tinsert = table.insert
 local tostring = tostring
 local IsSpellKnown = C_SpellBook.IsSpellKnown
 
--- Reusable single-element buffer to avoid { spellID } allocations in hot loops.
--- SAFETY: callers must consume the result immediately - the buffer is overwritten on next call.
+-- The next call overwrites the shared buffer, so a caller must consume the result at once.
 local singleSpellBuf = {}
 local function AsSpellList(val)
     if type(val) == "table" then
@@ -51,9 +49,8 @@ local function AsSpellList(val)
     return singleSpellBuf
 end
 
--- Localization (resolved once at load time)
--- Short "what's wrong" tags shown ON a loadout reminder icon (newline so they
--- wrap to two lines like "NO\nFLASK"); the specific name renders below the icon.
+-- Short tags on a loadout reminder icon, with a newline like "NO\nFLASK". The
+-- specific name renders below the icon.
 local LOADOUT_TAGS = {
     gear = BR.L["Loadout.Tag.Gear"],
     talent = BR.L["Loadout.Tag.Talent"],
@@ -63,25 +60,26 @@ local FMT_MINUTES = BR.L["Overlay.MinutesFormat"]
 local FMT_LESS_THAN_ONE = BR.L["Overlay.LessThanOneMinute"]
 local FMT_SECONDS = BR.L["Overlay.SecondsFormat"]
 
--- Buff tables from Buffs.lua (via BR namespace)
 local BUFF_TABLES = BR.BuffData.buffTables
 local BuffBeneficiaries = BR.BuffBeneficiaries
 local SpecBeneficiaries = BR.SpecBeneficiaries
 
--- Sticky target memory for cast-on-others buffs (Core/TargetMemory.lua)
 local TargetMemory = BR.TargetMemory
 local GameContext = BR.GameContext
 local GetCurrentContentType = GameContext.GetContentType
 local GetCurrentDifficultyKey = GameContext.GetDifficultyKey
 local GetDifficultyIDCached = GameContext.GetDifficultyID
+local Difficulty = BR.Difficulty
 local IsInCompetitivePvP = GameContext.IsInCompetitivePvP
+local IsAlone = GameContext.IsAlone
+local GetPlayerSpecId = GameContext.GetPlayerSpecId
 local IsCategoryVisibleForContent = BR.Visibility.IsCategoryVisibleForContent
 local IsCustomBuffVisibleForContent = BR.Visibility.IsCustomBuffVisibleForContent
 local IsLoadoutRuleVisibleForContent = BR.Visibility.IsLoadoutRuleVisibleForContent
 local IsFreeConsumableVisible = BR.Visibility.IsFreeConsumableVisible
 
--- Buffs with class-specific aura variants can resolve to a single spell ID per unit.
--- This avoids scanning every possible variant for every raid member on each refresh.
+-- A buff with class variants resolves to one spell ID per unit, so a scan does not
+-- query every variant on each member.
 local UNIT_CLASS_BUFF_SPELLS = {
     bronze = {
         DEATHKNIGHT = 381732,
@@ -112,7 +110,6 @@ end
 -- LibSpecialization: provides ally spec IDs via addon comms. Optional.
 local LibSpec = LibStub and LibStub("LibSpecialization", true)
 
--- Local aliases
 local RaidBuffs = BUFF_TABLES.raid
 local PresenceBuffs = BUFF_TABLES.presence
 local TargetedBuffs = BUFF_TABLES.targeted
@@ -224,37 +221,21 @@ end
 -- CACHED VALUES (invalidated by specific events)
 -- ============================================================================
 
--- Talent/spell knowledge cache
 local cachedSpellKnowledge = {}
 
--- Spec ID cache
-local cachedSpecId = nil
-
--- Active talent group cache
-local cachedSpecGroup = nil
-
--- Player role cache
-local cachedPlayerRole = nil
-
--- Item ownership cache
 ---@type table<string, table<number, boolean>>
 local cachedItemOwnership = {}
 
--- Loadout state cache: rule.key -> { satisfied, icon }. The detection calls
--- (IsSatisfied / GetRuleIcon) are read-only WoW lookups whose answers only change
--- on spec / talent / equipment / equipment-set events, so they are cached here and
--- reused on the 3s fallback ticker instead of re-queried every full refresh.
--- An unsettled answer stays out of the cache: no event announces the moment an
--- external loadout addon becomes able to answer.
+-- Keyed by rule.key. An unsettled answer stays uncached, because no event announces
+-- when an external loadout addon can answer.
 ---@type table<string, { satisfied: boolean, icon: number|string? }>
 local cachedLoadoutState = {}
 
--- Shared verdict for a rule that needs no reminder. Only the unsatisfied path
--- reads an icon, so a satisfied rule must not pay to resolve one. Never mutated,
--- so every satisfied rule can hold this one table.
+-- Shared verdict of every satisfied rule. It holds no icon, because only an unsatisfied
+-- rule shows one. Never mutate it.
 local SATISFIED_LOADOUT_STATE = { satisfied = true }
 
--- Weapon enchant info for current refresh cycle (set once per BuffState.Refresh())
+-- Weapon enchants of the current refresh.
 local currentWeaponEnchants = {
     hasMainHand = false,
     mainHandID = nil,
@@ -272,8 +253,6 @@ local currentWeaponEnchants = {
     mainHandImbueExpiration = nil,
     offHandImbueID = nil,
     offHandImbueExpiration = nil,
-    permanentMH = nil, -- permanent enchant ID from item link (MH)
-    permanentOH = nil, -- permanent enchant ID from item link (OH)
 }
 
 ---@param enchantID number|table<number, true> One enchant ID, or a set of accepted IDs
@@ -300,21 +279,12 @@ local function GetWeaponEnchantRemaining(enchantID)
     return expiration and expiration / 1000 or nil
 end
 
--- Valid group members for current refresh cycle (set once per BuffState.Refresh()).
--- Includes phased / out-of-broadcast-range allies (tagged via `isPhased`) so an
--- already-active buff on an unreachable ally still registers as covered.
--- Counting paths apply a "phased + missing -> skip" rule to keep unfixable gaps
--- out of the missing math; presence/targeted scans just iterate everyone.
+-- Valid group members of the current refresh. A phased ally stays in the list with
+-- `isPhased`, so a buff on it still counts as covered. A counting path skips a phased
+-- member that lacks the buff.
 ---@type {unit: string, class: string?, isPlayer: boolean, name: string?, isPhased: boolean, inPlayerParty: boolean}[]
 local currentValidUnits = {}
 
--- Solo snapshot from the most recent BuildValidUnitCache().
--- True when GetNumGroupMembers() <= 1: covers both open-world solo (reports 0) and
--- scenario solo such as rituals (reports 1 with only the player as the lone member).
--- Real groups (>= 2 members) set this to false.
-local cachedIsAlone = true
--- Whether any group member is assigned HEALER (nil = not computed this session yet).
-local cachedHealerInGroup = nil
 -- Whether the player is a tank (nil = not read since the last role event).
 ---@type boolean?
 local cachedPlayerTank = nil
@@ -322,13 +292,13 @@ local cachedPlayerTank = nil
 ---@type table<string, boolean>
 local cachedMainTanks = {}
 
--- Spec cache: playerName -> specId (populated by LibSpecialization callbacks for allies,
--- and by BuildValidUnitCache for the local player via GetPlayerSpecId())
+-- Player name -> spec ID. The player has an entry too, so one lookup serves every member.
+---@type table<string, number>
 local allySpecCache = {}
 
 -- Last class / role seen as a plain value, per group member name. UnitClass and
 -- UnitGroupRolesAssigned return secrets once a unit's identity is secret, so these
--- carry the value across restricted contexts. Pruned with allySpecCache.
+-- carry the value across restricted contexts.
 ---@type table<string, string>
 local allyClassCache = {}
 ---@type table<string, string>
@@ -346,7 +316,7 @@ local IsAuraSpellTrackable = BR.Restrictions.IsAuraSpellTrackable
 local CooldownsRestricted = BR.Restrictions.CooldownsRestricted
 
 ---The spell IDs that the aura check of a buff queries through UnitHasBuff.
----@param buff table Any buff table entry (RaidBuff, SelfBuff, ConsumableBuff, etc.)
+---@param buff BuffDef
 ---@return SpellID|false|nil ids false: the check scans the aura list by icon. nil: the check reads no aura
 local function AuraQueryIDs(buff)
     if buff.checkWeaponEnchant or buff.checkWeaponEnchantOH then
@@ -364,10 +334,10 @@ local function AuraQueryIDs(buff)
     return buff.casterBuffId or buff.buffIdOverride or buff.spellID
 end
 
----Determine if a buff's detection method works in aura-restricted contexts (combat + M+ keystones).
+---Whether the detection of a buff works in aura-restricted contexts.
 ---A check that reads no aura is always safe. An aura list scan throws in restricted contexts.
 ---A spell ID query requires every queried ID except npcSpellID to classify as never secret.
----@param buff table Any buff table entry (RaidBuff, SelfBuff, ConsumableBuff, etc.)
+---@param buff BuffDef
 ---@return boolean
 local function ComputeAuraTrackable(buff)
     local idsToCheck = AuraQueryIDs(buff)
@@ -389,16 +359,12 @@ local function ComputeAuraTrackable(buff)
     return true
 end
 
--- Memoized ComputeAuraTrackable: a function of the buff def and the per-spell
--- secrecy classification, called 1-3x per buff on every refresh. Weak-keyed side
--- table rather than a field on the def - custom buff / loadout defs are the live
--- SavedVariables tables, so a cache field leaks into the user's DB. Edited
--- custom buffs are new table objects, so they miss the cache and recompute.
--- InvalidateAuraTrackableCache resets it together with the classification cache.
+-- Keyed weakly by the buff def. A cache field on the def would leak into the saved
+-- data, because custom buff and loadout defs are the live SavedVariables tables.
 ---@type table<table, boolean>
 local auraTrackableCache = setmetatable({}, { __mode = "k" })
 
----@param buff table Any buff table entry (RaidBuff, SelfBuff, ConsumableBuff, etc.)
+---@param buff BuffDef
 ---@return boolean
 local function IsAuraTrackable(buff)
     local result = auraTrackableCache[buff]
@@ -414,8 +380,6 @@ local function IsAuraTrackable(buff)
     return result
 end
 
--- Secret-safe read helpers (see Core.lua). Aliased to file-scope locals so hot
--- loops pay only a local call, not a table lookup.
 local Plain = BR.Secret.Plain
 local AuraList = BR.Secret.AuraList
 local AuraField = BR.Secret.AuraField
@@ -450,11 +414,9 @@ do
     end
 end
 
--- Set of spell IDs the addon queries on GROUP MEMBERS, per-class variants
--- included. Used to filter group-unit UNIT_AURA payloads: an aura change outside
--- this set cannot affect what the addon displays. Player/pet-only detection is
--- irrelevant here - player/pet UNIT_AURA always refreshes. Built once from the
--- built-in buff tables; custom buffs are only ever scanned on the player.
+-- Spell IDs that the addon queries on group members, class variants included. An aura
+-- change of a group unit outside this set cannot change the display. Custom buffs
+-- scan only the player, so the set holds only the built-in tables.
 local groupTrackedSpells = {}
 do
     local function addSpells(val)
@@ -482,16 +444,13 @@ do
     end
 end
 
--- auraInstanceIDs of tracked auras found on group units during the most recent
--- scan (unit token -> instanceID set). Wiped at the start of every refresh and
--- repopulated by the scans, so removal/update payloads arriving between
--- refreshes can be matched against what the display actually reflects.
+-- Unit token -> auraInstanceIDs of the tracked auras that the last scan found. A
+-- removal payload between refreshes matches against this set.
 ---@type table<string, table<number, true>>
 local trackedAuraInstances = {}
 
----Record a found tracked aura's instance ID. A secret auraInstanceID (restricted
----context) reads as nil and is skipped - that aura's removal then falls back to
----the 3s ticker instead of the event fast path.
+---Record the instance ID of a found tracked aura. A secret auraInstanceID is
+---skipped, so the removal of that aura waits for the fallback ticker.
 ---@param unit string
 ---@param auraData table
 local function RecordAuraInstance(unit, auraData)
@@ -507,11 +466,11 @@ local function RecordAuraInstance(unit, auraData)
     set[inst] = true
 end
 
--- Reusable set for target-memory pruning (avoids per-refresh allocation)
+-- Each refresh reuses this set for target-memory pruning.
 ---@type table<string, true>
 local activeNames = {}
 
--- Pool of reusable unit entry tables (avoids creating new tables each refresh)
+-- Each refresh reuses the unit entry tables of this pool.
 ---@type {unit: string, class: string?, isPlayer: boolean, name: string?, isPhased: boolean, inPlayerParty: boolean}[]
 local unitEntryPool = {}
 local unitEntryPoolSize = 0
@@ -558,7 +517,7 @@ local function RecycleUnitEntries()
     end
 end
 
--- Max level per class for current refresh cycle (players only, for caster availability checks)
+-- Max level per class of the players in the current refresh
 ---@type table<ClassName, number>
 local classMaxLevels = {}
 -- The same, for the members in the player's raid subgroup only
@@ -598,37 +557,6 @@ local function GetRaidSubgroups()
     -- A secret roster read leaves the player's subgroup unknown, so the next refresh reads again
     raidSubgroupsValid = raidSubgroups.player ~= nil
     return raidSubgroups
-end
-
----Get the player's current spec ID (cached)
----@return number?
-local function GetPlayerSpecId()
-    if cachedSpecId then
-        return cachedSpecId
-    end
-    cachedSpecId = BR.Client.GetSpecID()
-    return cachedSpecId
-end
-
----@return number groupIndex 1 or 2
-local function GetPlayerSpecGroup()
-    if not cachedSpecGroup then
-        cachedSpecGroup = C_SpecializationInfo.GetActiveSpecGroup()
-    end
-    return cachedSpecGroup
-end
-
----Get the player's current role (cached)
----@return RoleType?
-local function GetPlayerRole()
-    if cachedPlayerRole then
-        return cachedPlayerRole
-    end
-    local _, specIndex = BR.Client.GetSpecID()
-    if specIndex then
-        cachedPlayerRole = GetSpecializationRole(specIndex)
-    end
-    return cachedPlayerRole
 end
 
 ---Whether a raid marks the unit as Main Tank. A secret answer reads as false and stays uncached.
@@ -703,16 +631,18 @@ local function HasItemInBags(itemID)
     if not ok or not count or count <= 0 then
         return false
     end
-    -- GetItemCount includes equipped items; subtract if equipped
+    -- GetItemCount also counts an equipped copy.
     if HasItemEquipped(itemID) then
         count = count - 1
     end
     return count > 0
 end
 
----Check if player has an item based on mode (cached)
+-- owned: in the bags or equipped.
+---@alias ItemMode "owned"|"equipped"|"bags"
+
 ---@param itemID number
----@param mode? "owned"|"equipped"|"bags" -- "owned" (default) = bags or equipped
+---@param mode? ItemMode
 ---@return boolean
 local function HasItemByMode(itemID, mode)
     mode = mode or "owned"
@@ -739,7 +669,7 @@ local function HasItemByMode(itemID, mode)
 end
 
 ---@param items number|number[]
----@param mode? "owned"|"equipped"|"bags"
+---@param mode? ItemMode
 ---@return number? itemID The first item in list order that the player has
 local function FirstOwnedItem(items, mode)
     for _, itemID in ipairs(AsSpellList(items)) do
@@ -753,7 +683,7 @@ end
 ---Where a custom buff looks for its items. With no item check, the click still
 ---needs an item that the player has.
 ---@param buff CustomBuff
----@return "owned"|"equipped"|"bags"
+---@return ItemMode
 local function CustomItemMode(buff)
     local gate = buff.itemGate
     if gate == "equipped" then
@@ -764,15 +694,11 @@ local function CustomItemMode(buff)
     return "owned"
 end
 
--- Item count cache (charges included), invalidated together with
--- cachedItemOwnership. Item counts only change on bag updates. Charge counts do
--- change without a bag event, so they stay out of this cache.
 ---@type table<number, number>
 local cachedItemCounts = {}
 
----Get the player's item count including charges.
----No bag event fires when an item keeps its slot and only its charges change,
----so a charge-bearing item must read live (see `itemHasCharges` in Buffs.lua).
+---Item count of the player, charges included. A charge change in the same slot fires
+---no bag event, so a caller must read a charged item live.
 ---@param itemID number
 ---@param live? boolean skip the cache
 ---@return number
@@ -790,8 +716,7 @@ local function GetItemCountCached(itemID, live)
         end
         return c
     end
-    -- Failed/nil read: do not cache, so the next refresh retries instead of
-    -- freezing a false 0 until the next bag event.
+    -- A failed read stays uncached, so the next refresh retries.
     return 0
 end
 
@@ -818,26 +743,20 @@ end
 -- UTILITY FUNCTIONS
 -- ============================================================================
 
----Check if an existing unit is a valid buff target for tracking.
----Caller must verify UnitExists first. Excludes: dead/ghost, disconnected,
----hostile (cross-faction in open world).
----Phased / out-of-broadcast-range allies still pass; their phase status is exposed via
----the `isPhased` flag on the cached entry so counting paths can apply the
----"phased + missing -> skip" rule without losing existing-buff coverage.
+---Whether an existing unit is a valid buff target. The caller must make sure that
+---the unit exists. A phased ally passes.
 ---@param unit string
 ---@return boolean
 local function IsValidBuffTarget(unit)
     return not UnitIsDeadOrGhost(unit) and UnitIsConnected(unit) and UnitCanAssist("player", unit)
 end
 
----Determine whether a unit is in a different phase from the player or out of
----broadcast range. Used to tag entries during cache rebuild; downstream consumers
----decide whether to include phased allies in their math.
+---Whether a unit is in another phase than the player or out of broadcast range.
 ---@param unit string
 ---@return boolean
 local function IsUnitPhased(unit)
-    -- A secret phase reason reads as "not phased": it is non-nil, so an unguarded
-    -- compare marks every member phased and drops them from the missing math
+    -- A secret phase reason reads as "not phased". It is non-nil, so an unguarded
+    -- compare marks every member phased.
     return not UnitIsVisible(unit) or Plain(UnitPhaseReason(unit)) ~= nil
 end
 
@@ -857,38 +776,29 @@ local function UnitBenefitsFromBuff(specBeneficiaries, beneficiaries, specId, cl
     return true -- no filter = everyone benefits
 end
 
----Build the list of valid units for the current refresh cycle
----Called once at the start of BuffState.Refresh()
+---Build the list of valid units for the current refresh.
 local function BuildValidUnitCache()
     RecycleUnitEntries()
     wipe(classMaxLevels)
     wipe(partyClassMaxLevels)
     wipe(activeNames)
-    -- Reset per-unit tracked-aura instance sets; the scans this refresh performs
-    -- repopulate them (sets are reused; stale unit keys stay empty)
     for _, set in pairs(trackedAuraInstances) do
         wipe(set)
     end
 
-    -- Keep player spec in allySpecCache so CountMissingBuff can use a single
-    -- lookup path (allySpecCache[name]) for both the player and allies.
     allySpecCache[playerName] = GetPlayerSpecId()
 
-    -- Follower dungeons and delves (scenarios) have NPC companions that can
-    -- receive player buffs. Other content (e.g. Legion artifact quests) has allied
-    -- NPCs that cannot, so NPCs stay out of the count by default.
+    -- Only the NPC companions of follower dungeons and delves can receive player buffs.
+    -- Other content, for example Legion artifact quests, has allied NPCs that cannot.
     do
         local difficultyID = GetDifficultyIDCached()
-        includeNPCsInCounting = difficultyID == 205 or difficultyID == 208 -- Follower dungeon / Delves
+        includeNPCsInCounting = difficultyID == Difficulty.FollowerDungeon or difficultyID == Difficulty.Delve
     end
 
     local inRaid = IsInRaid()
     local groupSize = GetNumGroupMembers()
-    cachedIsAlone = groupSize <= 1
 
-    -- Open-world solo (groupSize 0) has no roster but still needs the player in
-    -- the unit cache. Treat it as a 1-unit "group of player" so dead/phased/etc.
-    -- filtering via IsValidBuffTarget runs uniformly for solo and grouped paths.
+    -- Solo has no roster, so it reads as a group of one, and the player passes the same filters.
     local memberCount = groupSize == 0 and 1 or groupSize
 
     -- An unknown player subgroup counts every raid member as the player's party
@@ -906,16 +816,14 @@ local function BuildValidUnitCache()
         end
 
         if UnitExists(unit) then
-            -- Roster names feed target-memory pruning: collected for EVERY existing
-            -- member, dead/disconnected included - they have not left the group, so
-            -- target memory must survive wipes and reconnects.
+            -- Target-memory pruning needs every member, because a dead or disconnected
+            -- member has not left the group.
             local name = GetUnitName(unit, true)
             if name then
                 activeNames[name] = true
             end
             if IsValidBuffTarget(unit) then
-                -- class is used as a table key downstream (beneficiaries, per-class
-                -- spell variants, classMaxLevels) and a secret key throws
+                -- The class is a table key, and a secret key throws.
                 local _, class = UnitClass(unit)
                 class = Plain(class)
                 if name then
@@ -930,10 +838,7 @@ local function BuildValidUnitCache()
                 local inPlayerParty = not playerSubgroup or (subgroups and subgroups[unit]) == playerSubgroup
                 currentValidUnits[#currentValidUnits + 1] =
                     AcquireUnitEntry(unit, class, isPlayer, name, isPhased, inPlayerParty)
-                -- Track max level per class (players only, for buff caster checks).
-                -- Skip phased / out-of-broadcast-range allies: they cannot reliably
-                -- cast on the group now. The addon must not track a buff that no
-                -- reachable member can provide (e.g. priest outside the dungeon).
+                -- A phased ally does not count as a caster, for example a priest outside the dungeon.
                 if isPlayer and class and not isPhased then
                     local level = UnitLevel(unit)
                     if not classMaxLevels[class] or level > classMaxLevels[class] then
@@ -947,13 +852,10 @@ local function BuildValidUnitCache()
         end
     end
 
-    -- Prune target memory: forget targets who left the group (roster membership,
-    -- NOT buff-target validity - a dead or offline member has not left)
     TargetMemory.PruneToRoster(activeNames)
 end
 
 ---Check if any group member of the given class meets the level requirement
----Uses classMaxLevels cache built at start of refresh cycle
 ---@param requiredClass ClassName
 ---@param levelRequired? number
 ---@param reach? BuffReach "party" looks only in the player's raid subgroup
@@ -973,7 +875,7 @@ local Lead = {}
 Lead.share = 0.25
 
 ---Seconds before the end of an aura when its warning starts: a share of its full
----duration, at most the threshold. An aura of 5 min or less shows only when missing.
+---duration, at most the threshold. An aura of 5 minutes or less shows only when missing.
 ---The share rounds down to whole minutes (at least 1), so the first timer label
 ---that the icon shows matches the lead.
 ---An unknown duration (nil, 0, or secret) uses the threshold.
@@ -1046,7 +948,6 @@ end
 ---@return string? sourceUnit
 ---@return number? duration Full duration of the aura, nil or 0 when it never expires
 local function UnitHasBuff(unit, spellIDs)
-    -- Fast path: single numeric spellID (most common case, avoids table allocation)
     if type(spellIDs) == "number" then
         local auraData = C_UnitAuras.GetUnitAuraBySpellID(unit, spellIDs)
         if auraData then
@@ -1063,7 +964,6 @@ local function UnitHasBuff(unit, spellIDs)
         return false, nil, nil
     end
 
-    -- Table path: multiple spellIDs
     for _, id in ipairs(spellIDs) do
         local auraData = C_UnitAuras.GetUnitAuraBySpellID(unit, id)
         if auraData then
@@ -1095,10 +995,8 @@ local function GetUnitSpellIDs(buffKey, spellIDs, class)
     return spellIDs
 end
 
--- Per-aura match tests. Aura fields (spellId, icon) are secret values for
--- non-whitelisted auras in restricted contexts (combat, encounters, M+);
--- AuraField reads a secret as nil, so a secret aura never matches -
--- no pcall needed at the call site.
+-- Per-aura match tests. AuraField reads a secret field as nil, so a secret aura never
+-- matches and the call site needs no pcall.
 ---@param auraData table
 ---@param singleId number?
 ---@param spellIDs SpellID
@@ -1127,10 +1025,9 @@ local function AuraMatchesIcon(auraData, iconID)
     return AuraField(auraData, "icon") == iconID
 end
 
----Scan player-cast buffs on a unit looking for a spellID (or any of a list).
----Used as a fallback when GetUnitAuraBySpellID returns another player's instance
----(e.g., two Aug Evokers both casting Blistering Scales on the same tank).
----The "HELPFUL|PLAYER" filter narrows iteration to only the player's own buffs.
+---Scan the buffs that the player cast on a unit for a spell ID or any of a list.
+---GetUnitAuraBySpellID can return the copy of another caster, for example when two
+---Augmentation Evokers cast Blistering Scales on one tank.
 ---@param unit string
 ---@param spellIDs SpellID
 ---@return boolean found
@@ -1158,7 +1055,7 @@ local function UnitHasBuffFromPlayer(unit, spellIDs)
     return false, nil
 end
 
----Format remaining time in seconds to a short string (e.g., "5m" or "<1m")
+---Format remaining time in seconds to a short string, for example "5m" or "<1m"
 ---@param seconds number
 ---@return string
 local function FormatRemainingTime(seconds)
@@ -1170,7 +1067,7 @@ local function FormatRemainingTime(seconds)
     end
 end
 
----Format the remaining time of a live countdown (always shows the real value, e.g., "5m" or "23s")
+---Format the remaining time of a live countdown, always the real value, for example "5m" or "23s"
 ---@param seconds number
 ---@return string
 local function FormatCountdownTime(seconds)
@@ -1189,11 +1086,9 @@ local function GetBuffSettingKey(buff)
     return buff.groupId or buff.key
 end
 
--- Ship defaults for opt-in buffs. Built lazily from the buff definitions'
--- `defaultEnabled = false` field, keyed by setting key (groupId or key). A buff
--- absent here ships enabled. Resolving the default at read time (rather than
--- seeding `false` into every profile) keeps the buff def the single source of
--- truth and covers profiles created after install, which never run migrations.
+-- Ship defaults of opt-in buffs, keyed by setting key. A buff absent here ships enabled.
+-- The default resolves at read time, because a profile created after install never
+-- runs migrations.
 ---@type table<string, boolean>|nil
 local defaultEnabledByKey = nil
 local function GetDefaultEnabledLookup()
@@ -1212,8 +1107,7 @@ local function GetDefaultEnabledLookup()
     return lookup
 end
 
----Check if a buff is enabled. An explicit user choice wins; otherwise the buff's
----declared ship default applies (enabled unless the def sets defaultEnabled=false).
+---Whether a buff is enabled. An explicit user choice wins over the defaultEnabled of the buff def.
 ---@param key string setting key (groupId or individual key)
 ---@return boolean
 local function IsBuffEnabled(key)
@@ -1224,7 +1118,7 @@ local function IsBuffEnabled(key)
     return GetDefaultEnabledLookup()[key] ~= false
 end
 
--- Pre-allocated scope objects for GetTrackingScope (callers only read, never mutate)
+-- Shared results of GetTrackingScope. A caller must not mutate them.
 local SCOPE_HIDDEN = { show = false, playerOnly = false }
 local SCOPE_PLAYER_ONLY = { show = true, playerOnly = true }
 local SCOPE_GROUP = { show = true, playerOnly = false }
@@ -1236,9 +1130,8 @@ local function ModeHidesOtherClasses(trackingMode)
     return trackingMode == "my_buffs" or trackingMode == "self_only"
 end
 
--- Restrictiveness ranking for tracking modes (higher = narrower scope). Drives
--- override resolution: among the base mode and every active context override,
--- the most restrictive (highest rank) wins.
+-- A higher rank is a narrower scope. Among the base mode and every active context
+-- override, the highest rank wins.
 local MODE_RANK = {
     all = 1,
     smart = 2,
@@ -1264,11 +1157,9 @@ local function ApplyOverride(mode, rank, override)
     return mode, rank
 end
 
----Resolve the active tracking mode, applying per-context overrides. Each context
----(outside instances, combat, leveling) can narrow the base mode; when several
----apply at once, the most restrictive wins. Overrides only ever narrow - one that
----is wider than the current mode is inert.
----@param db table
+---Resolve the active tracking mode. A context override can only narrow the base mode,
+---so a wider override has no effect.
+---@param db BRProfile
 ---@return string
 local function GetEffectiveTrackingMode(db)
     local mode = db.buffTrackingMode or "all"
@@ -1299,8 +1190,8 @@ local BuffTargets = {
     DEFAULT_COPIES = { raid = "any", presence = "any", targeted = "own" },
 }
 
----@param buff table
----@param category "raid"|"presence"|"targeted"
+---@param buff BuffDef
+---@param category GroupBuffCategory
 ---@return BuffTarget
 function BuffTargets.Resolve(buff, category)
     local target = buff.target
@@ -1310,8 +1201,8 @@ function BuffTargets.Resolve(buff, category)
     return target or BuffTargets.DEFAULT_TARGET[category]
 end
 
----@param buff table
----@param category "raid"|"presence"|"targeted"
+---@param buff BuffDef
+---@param category GroupBuffCategory
 ---@return BuffCopies
 function BuffTargets.Copies(buff, category)
     return buff.copies or BuffTargets.DEFAULT_COPIES[category]
@@ -1332,7 +1223,7 @@ function BuffTargets.IncludesPlayer(target)
         return false
     end
     if target == "allyOrSelf" then
-        return cachedIsAlone
+        return IsAlone()
     end
     return true
 end
@@ -1352,7 +1243,7 @@ local function GetTrackingScope(trackingMode, buffClass, target, hasCaster)
     if ModeHidesOtherClasses(trackingMode) and buffClass ~= playerClass then
         return SCOPE_HIDDEN
     end
-    if target == "ally" and cachedIsAlone then
+    if target == "ally" and IsAlone() then
         return SCOPE_HIDDEN
     end
     if target == "self" then
@@ -1410,11 +1301,10 @@ local function AddRenewTarget(renew, renewBlocked, unit, remaining)
 end
 
 ---Count group members missing a buff
----Uses currentValidUnits cache built at start of refresh cycle
 ---@param spellIDs SpellID
 ---@param buffKey? string Used for class benefit filtering
 ---@param playerOnly? boolean Only check the player, not the group
----@param playersOnly? boolean Exclude NPCs from the count (e.g. buffs NPCs provide themselves)
+---@param playersOnly? boolean Exclude NPCs from the count, for example for a buff that NPCs provide themselves
 ---@param partyOnly? boolean In a raid, count only the player's subgroup
 ---@param threshold number Input of Lead.Of
 ---@param floor number Input of Lead.Of
@@ -1450,7 +1340,6 @@ local function CountMissingBuff(
     local specBeneficiaries = SpecBeneficiaries[buffKey]
 
     if playerOnly or #currentValidUnits <= 1 then
-        -- Solo/player-only: check if player benefits (spec-aware)
         if not UnitBenefitsFromBuff(specBeneficiaries, beneficiaries, GetPlayerSpecId(), playerClass) then
             return 0, 0, nil
         end
@@ -1481,11 +1370,8 @@ local function CountMissingBuff(
 
     local countNPCs = includeNPCsInCounting and not GameContext.IsInCombat() and not playersOnly
     for _, data in ipairs(currentValidUnits) do
-        -- Skip NPCs unless in whitelisted content. During combat, also skip NPCs
-        -- here: NPC-cast raid buff spell IDs (e.g. 432661) are not
-        -- combat-whitelisted, so UnitHasBuff returns nil and the missing count is
-        -- wrong. Targeted buffs use player-cast spell IDs that ARE whitelisted, so
-        -- they still include NPCs.
+        -- In combat, NPCs do not count: NPC-cast raid buff IDs, for example 432661, are
+        -- secret, so UnitHasBuff reads nil. Targeted buffs use readable player-cast IDs.
         if (data.isPlayer or countNPCs) and (data.inPlayerParty or not partyOnly) then
             if UnitBenefitsFromBuff(specBeneficiaries, beneficiaries, allySpecCache[data.name], data.class) then
                 local hasBuff, remaining, _, duration =
@@ -1493,9 +1379,7 @@ local function CountMissingBuff(
                 if not hasBuff and castBlocked and castBlocked(data.unit) then
                     hasBuff = true
                 end
-                -- A phased ally counts only when the buff is already on them. A
-                -- phased member without the buff is an unfixable gap - nobody can
-                -- cast on them - so both totals omit them.
+                -- A phased ally counts only when it has the buff, because nobody can cast on it.
                 if not (data.isPhased and not hasBuff) then
                     total = total + 1
                     if not hasBuff then
@@ -1530,7 +1414,6 @@ local function CountMissingBuff(
 end
 
 ---Check if anyone in the group has a presence buff active
----Uses currentValidUnits cache built at start of refresh cycle
 ---@param spellIDs SpellID
 ---@param playerOnly? boolean Only check the player, not the group
 ---@param playerCastOnly? boolean Count only auras cast by the player (copies = "own" for the caster class)
@@ -1559,12 +1442,9 @@ local function HasPresenceBuff(spellIDs, playerOnly, playerCastOnly, partyOnly, 
     local targetEntry = nil
 
     for _, data in ipairs(currentValidUnits) do
-        -- Skip NPCs in content where they cannot receive player buffs
         if (data.isPlayer or includeNPCsInCounting) and (data.inPlayerParty or not partyOnly) then
             local hasBuff, remaining, sourceUnit, duration = UnitHasBuff(data.unit, spellIDs)
-            -- With player-cast auras only, another player's cast can mask the
-            -- player's own via GetUnitAuraBySpellID. Fall back to a HELPFUL|PLAYER
-            -- scan.
+            -- The copy of another caster can hide the copy of the player.
             if playerCastOnly and hasBuff and not (sourceUnit and Plain(UnitIsUnit(sourceUnit, "player"))) then
                 hasBuff, remaining, duration = UnitHasBuffFromPlayer(data.unit, spellIDs)
             end
@@ -1574,7 +1454,7 @@ local function HasPresenceBuff(spellIDs, playerOnly, playerCastOnly, partyOnly, 
                     targetEntry = data
                 end
                 if not remaining then
-                    return true, nil, targetEntry -- no expiration, no need to keep scanning
+                    return true, nil, targetEntry -- a copy that never expires ends the scan
                 end
                 local lead = Lead.Of(duration, threshold, floor)
                 if lead then
@@ -1587,9 +1467,8 @@ local function HasPresenceBuff(spellIDs, playerOnly, playerCastOnly, partyOnly, 
     return found, minRemaining, targetEntry, minLead, nextSlack
 end
 
----Assigned role of a group member, or nil when it does not resolve. A secret role
----(secret unit identity) throws on compare, so it reads through Plain and falls
----back to the last plain value seen for this name.
+---Assigned role of a group member, or nil when it does not resolve. A secret role falls
+---back to the last plain role of the name.
 ---@param data {unit: string, name: string?}
 ---@return string?
 local function GetUnitRole(data)
@@ -1606,14 +1485,13 @@ local function GetUnitRole(data)
 end
 
 ---Check if player's buff is active on anyone in the group
----Uses currentValidUnits cache built at start of refresh cycle
 ---@param spellID number
 ---@param role? RoleType Only check units with this role
 ---@param threshold number Input of Lead.Of
 ---@param floor number Input of Lead.Of
 ---@return boolean
 ---@return number? minRemaining Remaining time of the copy that Lead.Pick chose
----@return table? targetEntry Unit entry of a non-player target with the buff (for last target cache)
+---@return table? targetEntry Unit entry of a non-player target with the buff, for target memory
 ---@return number? minLead Lead of that copy
 ---@return number? nextSlack Seconds until the next copy enters its window
 local function IsPlayerBuffActive(spellID, role, threshold, floor)
@@ -1622,7 +1500,6 @@ local function IsPlayerBuffActive(spellID, role, threshold, floor)
     local targetEntry = nil
     local hasBeneficiary = not role
     for _, data in ipairs(currentValidUnits) do
-        -- Skip NPCs in content where they cannot receive player buffs
         if data.isPlayer or includeNPCsInCounting then
             if not role or GetUnitRole(data) == role then
                 hasBeneficiary = true
@@ -1630,10 +1507,7 @@ local function IsPlayerBuffActive(spellID, role, threshold, floor)
                 if hasBuff then
                     local isFromPlayer = sourceUnit and Plain(UnitIsUnit(sourceUnit, "player"))
                     if not isFromPlayer then
-                        -- GetUnitAuraBySpellID returns one instance. If another
-                        -- player cast the same spell (e.g. two Aug Evokers), that
-                        -- instance can hide the player's own. Fall back to a full
-                        -- aura scan.
+                        -- The copy of another caster can hide the copy of the player.
                         isFromPlayer, remaining, duration = UnitHasBuffFromPlayer(data.unit, spellID)
                     end
                     if isFromPlayer then
@@ -1654,7 +1528,7 @@ local function IsPlayerBuffActive(spellID, role, threshold, floor)
             end
         end
     end
-    -- No alive beneficiary with this role -> treat as active (nothing to cast on)
+    -- With no living member of the role, nothing needs a cast.
     if not hasBeneficiary then
         return true
     end
@@ -1665,7 +1539,7 @@ end
 ---@param buff TargetedBuff
 ---@param threshold number Input of Lead.Of
 ---@param floor number Input of Lead.Of
----@return boolean? shouldShow Returns nil if player can't provide this buff
+---@return boolean? shouldShow nil when the player cannot provide this buff
 ---@return number? remainingTime
 ---@return number? lead Lead of the copy that remainingTime reads
 ---@return number? nextSlack Seconds until the next copy enters its window
@@ -1685,11 +1559,8 @@ local function AllyTargetState(buff, threshold, floor)
 
     if casterBuffId then
         local hasBuff, remaining, _, duration = UnitHasBuff("player", casterBuffId)
-        -- Scan the group for the original buff and record only on a hit. The
-        -- target-side spell can be unqueryable (off the aura whitelist in restricted
-        -- contexts like M+, or the target is phased / out of range), so a miss is
-        -- ambiguous and must NOT forget the memory. Roster pruning handles
-        -- departures, and a retarget overwrites on the next successful scan.
+        -- Record only on a hit. A miss can come from a secret spell or a phased target,
+        -- so it must keep the memory.
         if not GameContext.IsInCombat() and hasBuff then
             for _, data in ipairs(currentValidUnits) do
                 if not Plain(UnitIsUnit(data.unit, "player")) then
@@ -1708,8 +1579,7 @@ local function AllyTargetState(buff, threshold, floor)
     local isActive, remaining, targetEntry, lead, nextSlack =
         IsPlayerBuffActive(spellID, buff.beneficiaryRole, threshold, floor)
 
-    -- Update target memory (records even in combat: this path only runs for
-    -- whitelist-safe queries, gated by IsAuraTrackable at the call site)
+    -- Records in combat too, because the caller runs this path only for a trackable aura.
     TargetMemory.Observe(buffKey, isActive, targetEntry and targetEntry.name, targetEntry and targetEntry.class)
 
     return not isActive, remaining, lead, nextSlack
@@ -1738,7 +1608,7 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor)
         if
             not buff.chatRequestable
             or playerOnly
-            or cachedIsAlone
+            or IsAlone()
             or not IsPlayerTank()
             or not HasCasterForBuff(buff.class, buff.levelRequired)
         then
@@ -1750,7 +1620,7 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor)
         end
         local target, hasTank = nil, false
         local minRemaining, minLead, nextSlack
-        if not playerOnly and not cachedIsAlone then
+        if not playerOnly and not IsAlone() then
             for _, data in ipairs(currentValidUnits) do
                 if (data.isPlayer or includeNPCsInCounting) and IsUnitTank(data) then
                     hasTank = true
@@ -1784,13 +1654,13 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor)
     return not hasBuff, lead and remaining, lead
 end
 
----Check if player should cast their self buff or weapon imbue (returns true if missing)
+---Check if the player must cast a self buff or weapon imbue (returns true if missing)
 ---@param buff SelfBuff|CustomBuff
 ---@param skipSpellKnownCheck? boolean Skip the "player knows spell" check (for custom buffs)
 ---@param isRestricted? boolean Passed to customCheck
----@return boolean? Returns nil if player can't/shouldn't use this buff
+---@return boolean? nil when the player cannot use this buff
 local function ShouldShowSelfBuff(buff, skipSpellKnownCheck, isRestricted)
-    local spellID = buff.spellID --[[@as SpellID]]
+    local spellID = buff.spellID
     local requiredClass, requireSpecId = buff.class, buff.requireSpecId
     local enchantID, requiresSpell, excludeSpell = buff.enchantID, buff.requiresSpellID, buff.excludeSpellID
     local buffIdOverride, customCheck = buff.buffIdOverride, buff.customCheck
@@ -1802,7 +1672,6 @@ local function ShouldShowSelfBuff(buff, skipSpellKnownCheck, isRestricted)
         return nil
     end
 
-    -- Spell knowledge checks (before spell availability check for talent/ability-gated buffs)
     if requiresSpell and not IsPlayerSpellCached(requiresSpell) then
         return nil
     end
@@ -1813,8 +1682,10 @@ local function ShouldShowSelfBuff(buff, skipSpellKnownCheck, isRestricted)
     if customCheck then
         return customCheck(isRestricted == true)
     end
+    if not spellID then
+        return nil
+    end
 
-    -- For buffs with multiple spellIDs (like shields), check if the player knows ANY of them
     if not skipSpellKnownCheck then
         if type(spellID) == "number" then
             if not IsPlayerSpellCached(spellID) then
@@ -1834,12 +1705,10 @@ local function ShouldShowSelfBuff(buff, skipSpellKnownCheck, isRestricted)
         end
     end
 
-    -- Weapon imbue: check if an accepted enchant is on either weapon
     if enchantID then
         local hasEnchant = EnchantMatches(enchantID, currentWeaponEnchants.mainHandID)
             or EnchantMatches(enchantID, currentWeaponEnchants.offHandID)
 
-        -- For Paladin Rites: require BOTH enchant AND buff (Blizzard bug workaround)
         if requiresBuffWithEnchant then
             local hasBuff, _ = UnitHasBuff("player", buffIdOverride or spellID)
             return not (hasEnchant and hasBuff)
@@ -1854,16 +1723,15 @@ end
 
 local EATING_AURA_ICON = BR.EATING_AURA_ICON
 
--- Event-driven eating state: tracked via UNIT_AURA payload, no per-render scanning.
+-- The aura payloads of the player keep the eating state, so a render does not scan.
 local eatingAuraInstanceID = nil
 
----Check if the player is currently eating (reads cached flag, O(1))
 ---@return boolean
 local function IsPlayerEating()
     return eatingAuraInstanceID ~= nil
 end
 
----Full aura scan to seed eating state (call once on init / reload)
+---Seed the eating state with a full aura scan.
 local function ScanEatingState()
     eatingAuraInstanceID = nil
     local i = 1
@@ -1878,16 +1746,13 @@ local function ScanEatingState()
     end
 end
 
----Update eating state from UNIT_AURA payload (called on every player UNIT_AURA)
 ---@param updateInfo table? The updateInfo payload from UNIT_AURA
 local function UpdateEatingState(updateInfo)
     if not updateInfo then
         return
     end
-    -- A UNIT_AURA list container can itself be a secret value in restricted
-    -- contexts. AuraList yields an empty list then, so a secret payload is
-    -- skipped. ScanEatingState re-syncs on combat end, and eating cannot start in
-    -- combat, so a skip here loses nothing.
+    -- AuraList yields an empty list for a secret container. Eating cannot start in
+    -- combat, and ScanEatingState runs again at combat end, so the skip loses nothing.
     for _, aura in ipairs(AuraList(updateInfo.addedAuras)) do
         if AuraField(aura, "icon") == EATING_AURA_ICON then
             eatingAuraInstanceID = AuraField(aura, "auraInstanceID")
@@ -1905,9 +1770,8 @@ local function UpdateEatingState(updateInfo)
 end
 
 ---Countdown of the food entry while the player eats.
----eatingAuraInstanceID is always a plain value (only ever assigned via AuraField).
----AuraByInstanceID guards the lookup (the call throws in restricted contexts); the
----returned struct's field can still be secret, hence AuraField.
+---eatingAuraInstanceID is always plain, because only AuraField assigns it. A field
+---of the returned aura can still be secret.
 ---@return number? expirationTime GetTime()-based expiration, nil if not eating or no duration
 ---@return number? duration
 ---@return string? progressText
@@ -1924,7 +1788,7 @@ local function EatingCountdown()
     return exp, AuraField(auraData, "duration"), nil, EATING_AURA_ICON
 end
 
----Check if a consumable buff is free/reusable (freeConsumable flag, or a permanent item of its category in bags)
+---Check if a consumable buff is free or reusable (freeConsumable flag, or a permanent item of its category in bags)
 ---@param buff ConsumableBuff
 ---@return boolean
 local function IsFreeConsumable(buff)
@@ -1956,13 +1820,16 @@ local function SetActiveConsumableSpell(category, spellID)
 end
 
 ---Check if player is missing a consumable buff, weapon enchant, or inventory item (returns true if missing)
----@param buff table Consumable buff definition
+---@param buff ConsumableBuff
 ---@return boolean shouldShow
 ---@return number? remainingTime seconds remaining if buff is present and has a duration
 ---@return number? activeSpellID the specific spell ID that matched (for multi-spell consumables)
 ---@return number? itemCount total count of items in inventory (for item-based consumables)
 ---@return number? duration Full duration of the matched aura. A weapon enchant reports nil
 local function ShouldShowConsumableBuff(buff)
+    if buff.customCheck then
+        return buff.customCheck()
+    end
     if buff.spellID then
         local category = buff.consumableCategory
         for _, id in ipairs(AsSpellList(buff.spellID)) do
@@ -1977,7 +1844,7 @@ local function ShouldShowConsumableBuff(buff)
                 if category then
                     SetActiveConsumableSpell(category, id)
                 end
-                return false, remaining, id, nil, duration -- Has at least one of the consumable buffs
+                return false, remaining, id, nil, duration
             end
         end
         if category then
@@ -1985,7 +1852,7 @@ local function ShouldShowConsumableBuff(buff)
         end
     end
 
-    -- Check buff auras by icon ID (e.g., food buffs all use icon 136000)
+    -- Match by icon, for example icon 136000 of every food buff
     if buff.buffIconID then
         local i = 1
         local auraData = AuraByIndex("player", i, "HELPFUL")
@@ -1996,14 +1863,13 @@ local function ShouldShowConsumableBuff(buff)
                 if exp and exp > 0 then
                     remaining = exp - GetTime()
                 end
-                return false, remaining, nil, nil, AuraField(auraData, "duration") -- Has a buff with this icon
+                return false, remaining, nil, nil, AuraField(auraData, "duration")
             end
             i = i + 1
             auraData = AuraByIndex("player", i, "HELPFUL")
         end
     end
 
-    -- Check if any weapon enchant exists (oils, stones, shaman imbues, etc.)
     if buff.checkWeaponEnchant and currentWeaponEnchants.mainHandTempID then
         local exp = currentWeaponEnchants.mainHandTempExpiration
         return false, exp and exp / 1000 or nil
@@ -2014,9 +1880,8 @@ local function ShouldShowConsumableBuff(buff)
         return false, exp and exp / 1000 or nil
     end
 
-    -- Check inventory for item (counts cached, invalidated on bag/equipment events)
-    if buff.itemID then
-        local itemID = buff.itemID
+    local itemID = buff.itemID
+    if itemID then
         local live = buff.itemHasCharges
         local totalCount
         if type(itemID) == "table" then
@@ -2028,7 +1893,7 @@ local function ShouldShowConsumableBuff(buff)
             totalCount = GetItemCountCached(itemID, live)
         end
         if totalCount > 0 then
-            return false, nil, nil, totalCount -- Has the item in inventory
+            return false, nil, nil, totalCount
         end
     end
 
@@ -2043,21 +1908,20 @@ local function ShouldShowConsumableBuff(buff)
         return false, nil
     end
 
-    return true, nil -- Missing all consumable buffs/enchants/items
+    return true, nil
 end
 
----Check if buff passes common pre-conditions
----@param buff table Any buff type with optional pre-check fields
+---@param buff BuffDef
 ---@param presentClasses? table<ClassName, boolean>
----@param db table Database settings
----@param trackingMode string Effective tracking mode (already resolved once per refresh)
+---@param db BRProfile
+---@param trackingMode string
+---@param isAuraRestricted boolean
 ---@return boolean passes
-local function PassesPreChecks(buff, presentClasses, db, trackingMode)
-    if buff.visibilityCondition and not buff.visibilityCondition() then
+local function PassesPreChecks(buff, presentClasses, db, trackingMode, isAuraRestricted)
+    if buff.visibilityCondition and not buff.visibilityCondition(isAuraRestricted) then
         return false
     end
 
-    -- Ready check gate (for readyCheckOnly buffs like presence buffs)
     if buff.readyCheckOnly and not GameContext.IsInReadyCheck() then
         local overrides = db.readyCheckOnlyOverrides
         local settingKey = buff.groupId or buff.key
@@ -2139,7 +2003,7 @@ local function SetEntryText(entry, overlayText, glowEnabled)
     entry.shouldGlow = glowEnabled
 end
 
----Get glow settings for a category (hoisted to module level to avoid closure allocation)
+---Get glow settings for a category
 ---@param cat CategoryName
 ---@return boolean expiringGlow
 ---@return boolean missingGlow
@@ -2160,10 +2024,9 @@ local function GetCategoryGlowSettings(cat)
     return expiringGlow, missingGlow, threshold, floor
 end
 
--- Seconds until the earliest display change that no event announces: the countdown
--- text ticks a minute, remaining time crosses the warning lead, an
--- expiring buff runs out, item charges change, or a cooldown that hides a reminder ends.
--- Accumulated per refresh; Display arms one timer for it instead of polling.
+-- Seconds until the earliest display change that no event announces, for example a
+-- minute tick of the countdown text or a crossing of the warning lead. Each refresh
+-- accumulates it, and Display arms one timer for it.
 local nextTimedChangeIn = nil
 
 ---@param seconds number
@@ -2238,7 +2101,7 @@ end
 ---This path replaces ShouldShow* in restricted contexts, so it repeats the spec
 ---and spell-known gates. Without them a glow flag for an uncastable spell shows
 ---a reminder.
----@param buff table Buff entry with spellID field
+---@param buff BuffDef
 ---@return boolean
 local function IsAnySpellGlowing(buff)
     if buff.requireSpecId and GetPlayerSpecId() ~= buff.requireSpecId then
@@ -2345,13 +2208,16 @@ BuffState.CastRange = CastRange
 ---@field known StanceChoice[] Known choices of the grid, read once per refresh
 ---@field wanted table<string, StanceChoice> The choice that each listed member wants
 ---@field classes table<string, string> The class of each listed member
----@field classWant table<string, StanceChoice|false> The choice that every counted member of a class wants. false when they differ
+---@field classWant table<string, StanceChoice|false> The choice that every counted member of a class wants. false when
+---they differ
 ---@field inRange table<string, boolean> Range of each listed member, read once per pick
 ---@field selfWanted StanceChoice? The choice that the player lacks
----@field renewUnits string[] Members whose choice from the player is in its warning window. Filled only when sources are read
+---@field renewUnits string[] Members whose choice from the player is in its warning window. Filled only when sources
+---are read
 ---@field renewChoices table<string, StanceChoice>
 ---@field renewRemaining table<string, number>
----@field foreign table<string, table<string, table|false>> Foreign copies found by a scan, by unit, then choice key. Survives refreshes
+---@field foreign table<string, table<string, table|false>> Foreign copies found by a scan, by unit, then choice key.
+---Survives refreshes
 
 -- By buff key. A classChoices buff fills its state with its missing-units list.
 ---@type table<string, ClassChoiceState>
@@ -2570,7 +2436,7 @@ local function CountMissingClassChoice(buff, playerOnly, threshold, floor, missi
 end
 
 ---A member of the largest set of listed members who share a class and want the same
----choice. Members in range come first. Runs on a click and on a refresh that shows the icon.
+---choice. Members in range come first.
 ---@param key string
 ---@return string? unit
 ---@return StanceChoice? choice
@@ -2826,7 +2692,7 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
             and (not buff.requiresKnownSpell or requester or KnowsAnySpell(buff.castSpellID or buff.spellID))
             -- A caster who did not learn the buff yet cannot cast it.
             and (buff.class ~= playerClass or requester or KnowsAnySpell(buff.castSpellID or buff.spellID))
-            and (not buff.visibilityCondition or buff.visibilityCondition())
+            and (not buff.visibilityCondition or buff.visibilityCondition(isAuraRestricted))
         then
             local missing, total, minRemaining, choice, minLead, nextSlack
             if predicted then
@@ -2877,7 +2743,7 @@ local function RefreshRaid(db, trackingMode, isAuraRestricted, hideExpiring, mis
                 entry.visible = true
                 entry.displayType = "count"
                 local buffed = total - missing
-                entry.countText = (playerOnly or cachedIsAlone) and ""
+                entry.countText = (playerOnly or IsAlone()) and ""
                     or (missingCountOnly and tostring(missing) or (buffed .. "/" .. total))
                 entry.shouldGlow = raidMissGlow
                 if minLead then
@@ -2908,7 +2774,7 @@ local function RefreshSelf(isAuraRestricted, hideExpiring)
         if
             selfVisible
             and IsBuffEnabled(settingKey)
-            and (not buff.visibilityCondition or buff.visibilityCondition())
+            and (not buff.visibilityCondition or buff.visibilityCondition(isAuraRestricted))
         then
             local trackable = IsAuraTrackable(buff)
             local useGlowDet = isAuraRestricted and not trackable and buff.glowDetectable
@@ -2923,7 +2789,7 @@ local function RefreshSelf(isAuraRestricted, hideExpiring)
                     end
                 else
                     local shouldShow = ShouldShowSelfBuff(buff, false, isAuraRestricted)
-                    -- showWhenPresent inverts the logic (e.g., Burning Rush: show when active)
+                    -- showWhenPresent inverts the logic, for example Burning Rush shows while active.
                     local wantPresent = buff.showWhenPresent
                     local show = (wantPresent and shouldShow == false) or (not wantPresent and shouldShow)
                     if show then
@@ -2938,19 +2804,17 @@ local function RefreshSelf(isAuraRestricted, hideExpiring)
                         and not buff.noExpirationGlow
                         and not hideExpiring
                     then
-                        -- Buff present: check whether it expires soon.
-                        -- Weapon imbues (paladin rites, shaman imbues) time
-                        -- out on the enchant, not an aura.
+                        -- A weapon imbue times out on the enchant, not on an aura.
                         local remaining, expiringCastID, duration
+                        local auraID = buff.buffIdOverride or buff.spellID
                         if buff.enchantID then
                             remaining = GetWeaponEnchantRemaining(buff.enchantID)
                             duration = buff.enchantDuration
                         elseif buff.getExpirationInfo then
                             remaining, expiringCastID, duration = buff.getExpirationInfo()
                             duration = duration or buff.enchantDuration
-                        elseif buff.buffIdOverride or buff.spellID then
-                            _, remaining, _, duration =
-                                UnitHasBuff("player", (buff.buffIdOverride or buff.spellID) --[[@as SpellID]])
+                        elseif auraID then
+                            _, remaining, _, duration = UnitHasBuff("player", auraID)
                         end
                         if
                             TrySetEntryExpiring(
@@ -2986,7 +2850,7 @@ local function RefreshUtility(db, trackingMode, isAuraRestricted, hideExpiring)
             and utilityVisible
             and (not buff.class or buff.class == playerClass)
             and IsBuffEnabled(settingKey)
-            and PassesPreChecks(buff, nil, db, trackingMode)
+            and PassesPreChecks(buff, nil, db, trackingMode, isAuraRestricted)
         then
             -- A running countdown shows the reminder, whatever customCheck answers.
             local endsAt, sweepSeconds, progressText, icon
@@ -3036,7 +2900,7 @@ local function RefreshPresence(db, trackingMode, isAuraRestricted, hideExpiring)
                 elseif ssMode == "casterOnly" then
                     readyCheckOk = playerClass == "WARLOCK"
                 elseif ssMode == "readyCheckSolo" then
-                    readyCheckOk = cachedIsAlone
+                    readyCheckOk = IsAlone()
                 end
             end
             if not readyCheckOk and not dungeonEntryOk then
@@ -3048,11 +2912,9 @@ local function RefreshPresence(db, trackingMode, isAuraRestricted, hideExpiring)
                 and (readyCheckOk or dungeonEntryOk)
                 and scope.show
                 and (not buff.groupOnly or #currentValidUnits > 1) -- solo = 1 entry (player only)
-            -- Target memory of a one-unit buff (e.g. Soulstone) updates on every refresh
-            -- the aura API allows, independent of reminder visibility: Soulstone's
-            -- display is ready-check-gated, but the click macro needs current memory
-            -- at all times. The display branch below reuses this scan result, so the
-            -- buff is never scanned twice in one refresh.
+            -- The target memory of a one-unit buff, for example Soulstone, updates whatever the
+            -- visibility, because the click macro needs it while the display waits for a ready
+            -- check. The display branch below reuses this scan.
             local isOwnCaster = BuffTargets.Copies(buff, "presence") == "own" and buff.class == playerClass
             local hasBuff, minRemaining, targetEntry, minLead, nextSlack
             local scanned = false
@@ -3064,8 +2926,7 @@ local function RefreshPresence(db, trackingMode, isAuraRestricted, hideExpiring)
                 and IsBuffEnabled(buff.key)
                 and (not isAuraRestricted or IsAuraTrackable(buff))
             then
-                -- Full-group sweep (playerOnly=false): the buff lives on the target,
-                -- so a player-only scan never finds it.
+                -- The buff lives on the target, so a player-only scan never finds it.
                 hasBuff, minRemaining, targetEntry, minLead, nextSlack =
                     HasPresenceBuff(buff.spellID, false, true, false, presThreshold, presFloor)
                 scanned = true
@@ -3140,7 +3001,10 @@ local function RefreshTargeted(db, trackingMode, isAuraRestricted, hideExpiring)
         if targetedVisible and scope.show and IsBuffEnabled(settingKey) then
             local trackable = IsAuraTrackable(buff)
             local useGlowDet = isAuraRestricted and not trackable and buff.glowDetectable
-            if (not isAuraRestricted or trackable or useGlowDet) and PassesPreChecks(buff, nil, db, trackingMode) then
+            if
+                (not isAuraRestricted or trackable or useGlowDet)
+                and PassesPreChecks(buff, nil, db, trackingMode, isAuraRestricted)
+            then
                 if useGlowDet then
                     if IsAnySpellGlowing(buff) then
                         SetEntryText(entry, buff.overlayText, targMissGlow)
@@ -3198,7 +3062,7 @@ end
 ---@param isAuraRestricted boolean
 local function RefreshPet(isAuraRestricted)
     local petVisible = IsCategoryVisibleForContent("pet")
-    if IsMounted() or GameContext.IsPetDismountSuppressed() then
+    if GameContext.IsMounted() or GameContext.IsPetDismountSuppressed() then
         petVisible = false
     end
     local petPassiveHidden = BR.profile.petPassiveOnlyInCombat and not UnitAffectingCombat("player")
@@ -3211,7 +3075,7 @@ local function RefreshPet(isAuraRestricted)
             IsBuffEnabled(settingKey)
             and petVisible
             and not (buff.key == "petPassive" and petPassiveHidden)
-            and (not buff.visibilityCondition or buff.visibilityCondition())
+            and (not buff.visibilityCondition or buff.visibilityCondition(isAuraRestricted))
             and not (buff.petSacrifice and IsPetSacrificed(buff.petSacrifice, isAuraRestricted))
         then
             local shouldShow = ShouldShowSelfBuff(buff, false, isAuraRestricted)
@@ -3251,13 +3115,13 @@ local function RefreshConsumables(db, trackingMode, isAuraRestricted, hideExpiri
         local catVisible = buff.ignoresReadyCheckFilter and consumableVisibleNoReadyCheck or consumableVisible
 
         if buff.showOnInstanceEntry and (db.defaults and db.defaults.delveFoodTimer) then
-            -- Instance-entry-only consumable (e.g. delve food): shows for 30s after
-            -- entry, then hides. GameContext ends the window when combat starts.
+            -- An instance-entry consumable, for example delve food, shows only in the entry
+            -- window. Combat ends the window.
             if
                 GameContext.IsInDelveEntry()
                 and catVisible
                 and IsBuffEnabled(settingKey)
-                and PassesPreChecks(buff, nil, db, trackingMode)
+                and PassesPreChecks(buff, nil, db, trackingMode, isAuraRestricted)
             then
                 local shouldShow = ShouldShowConsumableBuff(buff)
                 if shouldShow then
@@ -3280,7 +3144,7 @@ local function RefreshConsumables(db, trackingMode, isAuraRestricted, hideExpiri
             -- The suppressor is a presence entry. A "group" refresh recomputes it without this
             -- entry, so the two icons can overlap until the next full refresh.
             local suppressor = buff.suppressedByEntry and BuffState.entries[buff.suppressedByEntry]
-            -- Boolean gates run first; IsAuraTrackable and PassesPreChecks come later.
+            -- Boolean gates run before IsAuraTrackable and PassesPreChecks.
             if
                 not (suppressor and suppressor.visible)
                 and IsBuffEnabled(settingKey)
@@ -3293,7 +3157,7 @@ local function RefreshConsumables(db, trackingMode, isAuraRestricted, hideExpiri
                 local useGlowDet = isAuraRestricted and not trackable and buff.glowDetectable
                 if
                     (not isAuraRestricted or trackable or useGlowDet)
-                    and PassesPreChecks(buff, nil, db, trackingMode)
+                    and PassesPreChecks(buff, nil, db, trackingMode, isAuraRestricted)
                     and not (buff.key ~= "delveFood" and delveFoodOnly)
                 then
                     if useGlowDet then
@@ -3398,7 +3262,6 @@ local function RefreshCustom(isAuraRestricted, hideExpiring)
         end
 
         if shouldProcess and useGlowFallback then
-            -- Aura API restricted: detect via action bar glow instead
             local mode = buff.glowMode or "whenGlowing"
             local anyGlowing = IsAnySpellGlowing(buff)
             local show = (mode == "whenGlowing" and anyGlowing) or (mode == "whenNotGlowing" and not anyGlowing)
@@ -3419,7 +3282,6 @@ local function RefreshCustom(isAuraRestricted, hideExpiring)
                 and not hideExpiring
                 and buff.spellID
             then
-                -- Buff is present (not missing), check if expiring (per-buff threshold)
                 local _, remaining, _, duration = UnitHasBuff("player", buff.spellID)
                 -- No proportional lead: the per-buff threshold is exact. An aura that
                 -- fits in it never warns.
@@ -3448,9 +3310,6 @@ local function RefreshLoadout()
     local Loadouts = BR.Loadouts
     for i, rule in ipairs(LoadoutRules) do
         local entry = GetOrCreateEntry(rule.key, "loadout", i)
-        -- The gating predicates stay live: they are DB and flag reads whose spec,
-        -- content and character inputs already resolve through caches. Only the
-        -- read-only API detection (satisfied + icon) is memoized per rule.
         if
             IsBuffEnabled(rule.key)
             and Loadouts.AppliesToCurrentCharacter(rule)
@@ -3475,8 +3334,7 @@ local function RefreshLoadout()
     end
 end
 
----Recompute buff states.
----@param refreshMode? "full"|"group" "group" only updates entries that depend on group-member state.
+---@param refreshMode? RefreshMode
 function BuffState.Refresh(refreshMode)
     local db = BR.profile
     if not db then
@@ -3498,7 +3356,6 @@ function BuffState.Refresh(refreshMode)
             entry.shouldGlow = false
             entry.countText = nil
             entry.overlayText = nil
-            entry.rebuffWarning = nil -- legacy field, still cleared for safety
             entry.countdownIcon = nil
             entry.countdownExpirationTime = nil
             entry.countdownDuration = nil
@@ -3515,7 +3372,6 @@ function BuffState.Refresh(refreshMode)
     BuildValidUnitCache()
 
     if not groupOnly then
-        -- Fetch weapon enchant info once per refresh cycle
         local we = currentWeaponEnchants
         if ReadWeaponEnchantSlots then
             local mhTemp, mhTempExp, mhImbue, mhImbueExp = ReadWeaponEnchantSlots(Enum.WeaponSlot.MainHand)
@@ -3544,12 +3400,6 @@ function BuffState.Refresh(refreshMode)
             we.offHandTempID = hasOff and (offID or 0) or nil
             we.offHandTempExpiration = offExp
         end
-
-        -- Fetch permanent enchant IDs from item links once per refresh cycle
-        local mhLink = GetInventoryItemLink("player", 16)
-        currentWeaponEnchants.permanentMH = mhLink and tonumber(mhLink:match("item:%d+:(%d+)")) or nil
-        local ohLink = GetInventoryItemLink("player", 17)
-        currentWeaponEnchants.permanentOH = ohLink and tonumber(ohLink:match("item:%d+:(%d+)")) or nil
     end
 
     local trackingMode = GetEffectiveTrackingMode(db)
@@ -3570,8 +3420,8 @@ function BuffState.Refresh(refreshMode)
         RefreshPet(isAuraRestricted)
         RefreshConsumables(db, trackingMode, isAuraRestricted, hideExpiring)
         RefreshCustom(isAuraRestricted, hideExpiring)
-        -- Loadout detection is aura-agnostic, but a gear or talent swap is blocked
-        -- in every restricted context, so the reminder there is unactionable noise.
+        -- Loadout detection reads no aura, but every restricted context blocks a gear or
+        -- talent swap, so the reminder cannot be acted on there.
         if not isAuraRestricted then
             RefreshLoadout()
         end
@@ -3585,7 +3435,6 @@ function BuffState.Refresh(refreshMode)
         end
     end
 
-    -- Build visibleByCategory in one pass from entries (reuse sub-tables)
     for _, list in pairs(BuffState.visibleByCategory) do
         wipe(list)
     end
@@ -3633,36 +3482,23 @@ function BuffState.Snooze(scope, id)
     return record
 end
 
----Whether the player is in a restricted context: aura queries return secret
----values. Measured through C_Secrets.ShouldAurasBeSecret.
+---Whether aura queries return secret values in the current context.
 ---@type fun(): boolean
 BuffState.IsRestricted = BR.Restrictions.AurasRestricted
-
----Whether the player has no allies in the group (open-world solo or scenario solo).
----Live check: covers both open-world solo (groupSize 0) and scenario solo such as
----rituals (groupSize 1, player only). Internal hot paths in Refresh() must read
----cachedIsAlone instead of this function.
----@return boolean
-function BuffState.IsAlone()
-    return GetNumGroupMembers() <= 1
-end
-
--- The "Decor Duel" brawl is hide-and-seek as furniture. Only its difficulty ID identifies it.
-local DECOR_DUEL_DIFFICULTY_ID = 253
 
 ---@alias HideAllReason "dead"|"decorDuel"|"solo"|"resting"|"combat"|"vehicle"|"mounted"|"legacyInstance"|"leveling"
 
 ---The reason to hide every display frame, or nil to show them. Safe to call every render pass.
----@param db table The active profile
+---@param db BRProfile
 ---@return HideAllReason?
 function BuffState.GetHideAllReason(db)
-    if UnitIsDeadOrGhost("player") then
+    if GameContext.IsDeadOrGhost() then
         return "dead"
     end
-    if GetDifficultyIDCached() == DECOR_DUEL_DIFFICULTY_ID then
+    if GetDifficultyIDCached() == Difficulty.DecorDuel then
         return "decorDuel"
     end
-    if db.showOnlyInGroup and BuffState.IsAlone() then
+    if db.showOnlyInGroup and IsAlone() then
         return "solo"
     end
     -- A sleeping bag makes the player rest, but its countdown must stay visible.
@@ -3675,7 +3511,7 @@ function BuffState.GetHideAllReason(db)
     if db.hideAllInVehicle and GameContext.IsInVehicle() then
         return "vehicle"
     end
-    if db.hideWhileMounted and IsMounted() then
+    if db.hideWhileMounted and GameContext.IsMounted() then
         return "mounted"
     end
     if db.hideInLegacyInstances and GameContext.IsLegacyInstance() then
@@ -3687,35 +3523,9 @@ function BuffState.GetHideAllReason(db)
     return nil
 end
 
----Whether any group member is assigned the HEALER role (cached; invalidated on
----roster / role-assignment events). The scan only runs outside restricted
----contexts, where roles read as plain values. The Plain guard covers a future
----caller that runs inside one.
----@return boolean
-function BuffState.HasHealerInGroup()
-    if cachedHealerInGroup ~= nil then
-        return cachedHealerInGroup
-    end
-    local result = false
-    local num = GetNumGroupMembers()
-    if num > 1 then
-        local inRaid = IsInRaid()
-        for i = 1, num do
-            local unit = inRaid and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-            if UnitExists(unit) and Plain(UnitGroupRolesAssigned(unit)) == "HEALER" then
-                result = true
-                break
-            end
-        end
-    end
-    cachedHealerInGroup = result
-    return result
-end
-
----Whether an added aura is one the addon tracks on group members. A secret
----spellId (non-whitelisted aura in a restricted context) reads as nil and is
----treated as not-tracked - fail-closed (a secret spellId cannot be a whitelisted
----spell, and only whitelisted spells are queried on group members there).
+---Whether an added aura is one that the addon tracks on group members. A secret spellId
+---reads as not tracked, because in a restricted context the addon queries only
+---NeverSecret spells on group members.
 ---@param aura table
 ---@return boolean
 local function IsTrackedAddedAura(aura)
@@ -3723,9 +3533,8 @@ local function IsTrackedAddedAura(aura)
     return sid ~= nil and groupTrackedSpells[sid] == true
 end
 
----Whether a removal/update instance ID matches one recorded in the last scan. A
----secret ID reads as nil and never matches - fail-closed. Recorded IDs are
----readable values from successful scans, so a secret ID cannot equal one.
+---Whether a removal or update instance ID matches one that the last scan recorded. A
+---secret ID never matches, because every recorded ID is plain.
 ---@param set table<number, true>
 ---@param id number
 ---@return boolean
@@ -3734,15 +3543,12 @@ local function IsRecordedInstance(set, id)
     return id ~= nil and set[id] == true
 end
 
----Decide whether a group unit's UNIT_AURA payload can affect tracked buff state,
----so irrelevant aura churn (HoTs, procs, debuffs) skips the group rescan.
----Fail-open on ambiguous payloads (nil updateInfo, isFullUpdate) that carry no
----incremental info to filter on. Everything else fails CLOSED via AuraList: a
----secret list container reads as empty, contributes no match, and the payload is
----skipped. In combat nearly every group payload container is secret. Individual
----secret entries read as absent. The 3s ticker bounds anything skipped. In restricted
----contexts this makes group refresh ticker-driven on purpose - a fail-open on a
----secret container rescans on every combat payload.
+---Whether the UNIT_AURA payload of a group unit can change tracked buff state, so other
+---aura changes skip the group rescan. A payload without incremental info matters.
+---AuraList reads a secret container as empty, so the payload is skipped and the fallback
+---ticker catches the change. In combat almost every container is secret, so the group
+---refresh follows the ticker there. A rescan on each secret payload would run on every
+---combat payload.
 ---@param unit string
 ---@param updateInfo table?
 ---@return boolean
@@ -3754,11 +3560,8 @@ function BuffState.GroupAuraUpdateMatters(unit, updateInfo)
     if not updateInfo then
         return true
     end
-    -- isFullUpdate can be a SECRET BOOLEAN in restricted contexts, and a boolean test
-    -- on a secret boolean THROWS (unlike a secret number/table, whose truthiness is
-    -- constant and safe to branch on). Plain() reads a secret as nil, so a secret
-    -- isFullUpdate reads as "not a full update" and falls through to the
-    -- fail-closed container checks below.
+    -- isFullUpdate can be a secret boolean, and a boolean test on it throws. A secret
+    -- isFullUpdate reads as "not a full update".
     if Plain(updateInfo.isFullUpdate) then
         return true
     end
@@ -3794,45 +3597,27 @@ function BuffState.InvalidateForeignAuraCache()
     end
 end
 
----Invalidate the aura-trackable caches.
----Blizzard can reclassify a spell's secrecy in a mid-session hotfix.
+---Invalidate the aura-trackable caches. A hotfix can reclassify a spell mid-session.
 function BuffState.InvalidateAuraTrackableCache()
     auraTrackableCache = setmetatable({}, { __mode = "k" })
     BR.Restrictions.InvalidateSpellSecrecyCache()
 end
 
----Invalidate spec ID cache
-function BuffState.InvalidateSpecCache()
-    cachedSpecId = nil
-    cachedSpecGroup = nil
-    cachedPlayerRole = nil
-end
-
----Invalidate group-healer cache
-function BuffState.InvalidateHealerCache()
-    cachedHealerInGroup = nil
+-- A group refresh skips the self category, so a tank change asks for a full render.
+---@return boolean changed Whether the player's tank state changed
+function BuffState.InvalidateTankCache()
     wipe(cachedMainTanks)
     local wasTank = cachedPlayerTank
     cachedPlayerTank = nil
-    -- A group refresh skips the self category, so a tank change asks for a full render.
-    if wasTank ~= nil and IsPlayerTank() ~= wasTank then
-        BR.CallbackRegistry:TriggerEvent("RenderRequested", false)
-    end
+    return wasTank ~= nil and IsPlayerTank() ~= wasTank
 end
 
 function BuffState.InvalidateSubgroupCache()
     raidSubgroupsValid = false
 end
 
----Get the player's current role (cached, invalidated on spec change)
----@return RoleType?
-BuffState.GetPlayerRole = GetPlayerRole
-
----Invalidate spell knowledge cache
 function BuffState.InvalidateSpellCache()
     cachedSpellKnowledge = {}
-    cachedSpecId = nil
-    cachedPlayerRole = nil
 end
 
 ---Get the cached off-hand enchant ID from the current refresh cycle
@@ -3842,13 +3627,13 @@ function BuffState.GetOffHandEnchantID()
 end
 
 ---The imbue on a weapon slot, from the current refresh cycle. Always nil on a client with no imbue slot.
----@param slot number Inventory slot ID (16 = MH, 17 = OH)
+---@param slot number INVSLOT_MAINHAND or INVSLOT_OFFHAND
 ---@return number? imbueID
 ---@return number? remaining seconds
 function BuffState.GetWeaponImbue(slot)
     local we = currentWeaponEnchants
     local id, exp
-    if slot == 16 then
+    if slot == INVSLOT_MAINHAND then
         id, exp = we.mainHandImbueID, we.mainHandImbueExpiration
     else
         id, exp = we.offHandImbueID, we.offHandImbueExpiration
@@ -3856,17 +3641,35 @@ function BuffState.GetWeaponImbue(slot)
     return id, exp and exp / 1000 or nil
 end
 
----Get the permanent enchant ID on a weapon slot (cached per refresh cycle)
----@param slot number Inventory slot ID (16 = MH, 17 = OH)
+-- Slot -> permanent enchant ID, or false for none. A missing key is unread.
+---@type table<number, number|false>
+local cachedPermanentEnchants = {}
+
+---Get the permanent enchant ID on a weapon slot (cached)
+---@param slot number INVSLOT_MAINHAND or INVSLOT_OFFHAND
 ---@return number|nil
 function BuffState.GetPermanentWeaponEnchantID(slot)
-    if slot == 16 then
-        return currentWeaponEnchants.permanentMH
+    local cached = cachedPermanentEnchants[slot]
+    if cached ~= nil then
+        return cached or nil
     end
-    return currentWeaponEnchants.permanentOH
+    local link = GetInventoryItemLink("player", slot)
+    if not link then
+        -- An equipped item reads no link until its data loads, so only an empty slot is cached.
+        if not GetInventoryItemID("player", slot) then
+            cachedPermanentEnchants[slot] = false
+        end
+        return nil
+    end
+    local id = tonumber(link:match("item:%d+:(%d+)"))
+    cachedPermanentEnchants[slot] = id or false
+    return id
 end
 
----Invalidate item ownership + count caches
+function BuffState.InvalidatePermanentEnchantCache()
+    wipe(cachedPermanentEnchants)
+end
+
 function BuffState.InvalidateItemCache()
     cachedItemOwnership = {}
     cachedItemCounts = {}
@@ -3880,7 +3683,6 @@ function BuffState.GetActiveConsumableSpell(category)
     return activeConsumableSpells[category]
 end
 
----Invalidate loadout state cache
 function BuffState.InvalidateLoadoutCache()
     cachedLoadoutState = {}
 end
@@ -3951,13 +3753,11 @@ do
         return usable
     end
 
-    ---@return boolean
-    function BuffState.HasSpellUsableCache()
-        return next(cachedSpellUsable) ~= nil
-    end
-
+    ---@return boolean held Whether the cache held data
     function BuffState.InvalidateSpellUsableCache()
+        local held = next(cachedSpellUsable) ~= nil
         wipe(cachedSpellUsable)
+        return held
     end
 end
 
@@ -3986,60 +3786,52 @@ do
         return readyAt <= GetTime()
     end
 
-    ---@return boolean
-    function BuffState.HasItemCooldownCache()
-        return next(cachedItemReadyAt) ~= nil
-    end
-
+    ---@return boolean held Whether the cache held data
     function BuffState.InvalidateItemCooldownCache()
+        local held = next(cachedItemReadyAt) ~= nil
         wipe(cachedItemReadyAt)
+        return held
     end
 end
 
 -- ============================================================================
 -- ALLY CACHE PRUNING
 -- ============================================================================
--- Drops spec / class / role for players who left the group. Pruning on the roster
--- event rather than per refresh keeps it out of combat, where a transiently
--- unresolved name can evict a member the class/role fallback still needs.
+-- A name can read unresolved for a moment, and a prune then evicts a member whose class
+-- and role the restricted fallback still needs. So the prune runs on roster events only.
 
-do
-    local rosterFrame = CreateFrame("Frame")
-    BR.Client.RegisterEvent(rosterFrame, "GROUP_ROSTER_UPDATE")
-    rosterFrame:SetScript("OnEvent", function()
-        local currentNames = {}
-        currentNames[playerName] = true
-        if IsInRaid() then
-            for i = 1, GetNumGroupMembers() do
-                local name = GetUnitName("raid" .. i, true)
-                if name then
-                    currentNames[name] = true
-                end
-            end
-        else
-            for i = 1, GetNumGroupMembers() - 1 do
-                local name = GetUnitName("party" .. i, true)
-                if name then
-                    currentNames[name] = true
-                end
+---Drop the spec, class and role of players who left the group. Keeps the entries of current members.
+function BuffState.PruneAllyCaches()
+    local currentNames = {}
+    currentNames[playerName] = true
+    if IsInRaid() then
+        for i = 1, GetNumGroupMembers() do
+            local name = GetUnitName("raid" .. i, true)
+            if name then
+                currentNames[name] = true
             end
         end
-        for _, cache in ipairs(nameKeyedAllyCaches) do
-            for name in pairs(cache) do
-                if not currentNames[name] then
-                    cache[name] = nil
-                end
+    else
+        for i = 1, GetNumGroupMembers() - 1 do
+            local name = GetUnitName("party" .. i, true)
+            if name then
+                currentNames[name] = true
             end
         end
-    end)
+    end
+    for _, cache in ipairs(nameKeyedAllyCaches) do
+        for name in pairs(cache) do
+            if not currentNames[name] then
+                cache[name] = nil
+            end
+        end
+    end
 end
 
 -- ============================================================================
 -- LIBSPECIALIZATION INTEGRATION
 -- ============================================================================
--- Caches ally spec IDs received via LibSpecialization addon comms.
--- When data is unavailable (lib missing, ally not broadcasting), CountMissingBuff
--- falls back to class-based BuffBeneficiaries.
+-- An ally without LibSpecialization reports no spec, so the beneficiary check falls back to the class.
 
 if LibSpec then
     local callbackTable = {}
@@ -4049,7 +3841,7 @@ if LibSpec then
         end
         local oldSpec = allySpecCache[sender]
         if oldSpec == specId then
-            return -- no change
+            return
         end
         allySpecCache[sender] = specId
         -- A known ally's spec change alters beneficiary counts, so ask for a render.
@@ -4061,8 +3853,6 @@ end
 
 -- Utility functions the display layer uses.
 BR.StateHelpers = {
-    GetPlayerSpecId = GetPlayerSpecId,
-    GetPlayerSpecGroup = GetPlayerSpecGroup,
     FormatRemainingTime = FormatRemainingTime,
     AuraLead = Lead.Of,
     FormatCountdownTime = FormatCountdownTime,
@@ -4100,10 +3890,11 @@ BR.BuffState = BuffState
 
 BR.GameContext.RegisterCache("auraTrackable", BuffState.InvalidateAuraTrackableCache)
 BR.GameContext.RegisterCache("spell", BuffState.InvalidateSpellCache)
-BR.GameContext.RegisterCache("spec", BuffState.InvalidateSpecCache)
-BR.GameContext.RegisterCache("healer", BuffState.InvalidateHealerCache)
+BR.GameContext.RegisterCache("tank", BuffState.InvalidateTankCache)
 BR.GameContext.RegisterCache("subgroup", BuffState.InvalidateSubgroupCache)
+BR.GameContext.RegisterCache("allies", BuffState.PruneAllyCaches)
 BR.GameContext.RegisterCache("item", BuffState.InvalidateItemCache)
+BR.GameContext.RegisterCache("permanentEnchant", BuffState.InvalidatePermanentEnchantCache)
 BR.GameContext.RegisterCache("loadout", BuffState.InvalidateLoadoutCache)
 BR.GameContext.RegisterCache("tracking", BuffState.InvalidateTrackingCache)
 BR.GameContext.RegisterCache("spellUsable", BuffState.InvalidateSpellUsableCache)

@@ -2,6 +2,7 @@ local _, ns = ...
 ---@class BR
 local BR = ns
 local L = BR.L
+local Spec = BR.Spec
 
 local IsSpellKnown = C_SpellBook.IsSpellKnown
 
@@ -17,16 +18,16 @@ local IsSpellKnown = C_SpellBook.IsSpellKnown
 ---@class PetAction
 ---@field key string
 ---@field spellID number
----@field spellName string             -- Localized spell name for SecureActionButton casting
+---@field spellName string Localized spell name for the SecureActionButton cast
 ---@field icon number
 ---@field label string
 ---@field sortOrder number
----@field petFamily? string            -- Pet specialization (hunter only, e.g. "Ferocity")
----@field petSpecIcon? number          -- Spec ability icon texture (hunter only)
----@field petSpiritBeast? boolean      -- True if Spirit Beast family
+---@field petFamily? string Hunter only: the pet specialization, for example "Ferocity"
+---@field petSpecIcon? number Hunter only: the icon of the spec ability
+---@field petSpiritBeast? boolean
 
 ---@class PetActionList : PetAction[]
----@field genericIndex? number  -- Preferred index for generic (collapsed) display mode
+---@field genericIndex? number Preferred index for the generic (collapsed) display mode
 
 local PET_SPELLS = BR.BuffData.petSpells
 
@@ -44,6 +45,7 @@ local PET_SPEC_ICONS = {
 local SUMMON_DEMON_FLYOUT = PET_SPELLS.demonFlyout
 local SUMMON_FELHUNTER = 691
 local SUMMON_FELGUARD = PET_SPELLS.felguard
+local UNBREAKABLE_BOND = PET_SPELLS.unbreakableBond
 
 -- Warlock summon spell ID -> short pet name (fallback: full spell name)
 local WARLOCK_PET_NAMES = {
@@ -56,7 +58,7 @@ local WARLOCK_PET_NAMES = {
 }
 
 -- Warlock summon spell ID -> creature family IDs that UnitCreatureFamily reports for
--- the pet. Cosmetic reskins (Wrathguard, Incubus, ...) report their own family.
+-- the pet. A cosmetic reskin, for example Wrathguard or Incubus, reports its own family.
 local WARLOCK_DEMON_FAMILIES = {
     [688] = { [23] = true, [100] = true }, -- Imp
     [697] = { [16] = true, [101] = true }, -- Voidwalker
@@ -77,7 +79,11 @@ local GetStablePetInfo = C_StableInfo and C_StableInfo.GetStablePetInfo
 ---@return PetAction[]?
 local function BuildHunterActions()
     -- Marksmanship hunters have no pet without Unbreakable Bond.
-    if BR.StateHelpers.GetPlayerSpecId() == 254 and not IsSpellKnown(1223323) then
+    if
+        UNBREAKABLE_BOND
+        and BR.GameContext.GetPlayerSpecId() == Spec.HunterMarksmanship
+        and not IsSpellKnown(UNBREAKABLE_BOND)
+    then
         return nil
     end
 
@@ -254,7 +260,7 @@ end
 ---@param preferred number
 ---@return number?
 local function ResolveWarlockGenericIndex(actions, preferred)
-    if SUMMON_FELGUARD and BR.StateHelpers.GetPlayerSpecId() == 266 then
+    if SUMMON_FELGUARD and BR.GameContext.GetPlayerSpecId() == Spec.WarlockDemonology then
         local idx = IndexOfSpell(actions, SUMMON_FELGUARD)
         if idx then
             return idx
@@ -302,7 +308,7 @@ end
 local cachedActions = nil
 local cacheValid = false
 local resolvedPreferredPet = nil
--- Single-entry list for the wrong-demon reminder: click summons the desired demon.
+-- Single-entry list for the wrong demon reminder: the click summons the wanted demon.
 ---@type PetActionList?
 local cachedDesiredDemonList = nil
 
@@ -316,8 +322,7 @@ for class, pet in pairs(SINGLE_PET) do
     end
 end
 
----Build and cache the list of pet summon actions for the given class.
----Returns cached result on subsequent calls until invalidated.
+---The pet summon actions of a class, cached until InvalidatePetActions.
 ---@param class ClassName?
 ---@return PetActionList?
 local function GetPetActions(class)
@@ -396,7 +401,6 @@ local function IsPetOnPassive()
     return nil
 end
 
----Invalidate cached pet actions (call on spec/talent/stable changes).
 local function InvalidatePetActions()
     cacheValid = false
     cachedActions = nil

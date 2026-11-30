@@ -21,14 +21,9 @@ local CreateButton = BR.CreateButton
 local CreateBuffIcon = BR.CreateBuffIcon
 local StyleEditBox = BR.StyleEditBox
 
-local UpdateDisplay = BR.Display.Update
 local ValidateSpellID = BR.Helpers.ValidateSpellID
 local ValidateItemID = BR.Helpers.ValidateItemID
 local GenerateCustomBuffKey = BR.Helpers.GenerateCustomBuffKey
-
-local CreateCustomBuffFrameRuntime = BR.CustomBuffs.CreateRuntime
-local RemoveCustomBuffFrame = BR.CustomBuffs.Remove
-local UpdateCustomBuffFrame = BR.CustomBuffs.UpdateFrame
 
 local tinsert = table.insert
 local ceil, floor, max = math.ceil, math.floor, math.max
@@ -59,7 +54,7 @@ local BODY_H = DIALOG_H - TITLE_H - HEADER_H - TAB_STRIP_H - FOOTER_H
 -- The row grid. Every label starts at x 0 and every field at FIELD_X, because
 -- Slider, Dropdown and TextInput all place their field at `label RIGHT + 5`.
 -- Their holders disagree on height (Dropdown 26, the rest 20), so AddControl
--- centres each one in a ROW_H slot instead of stacking raw holder heights.
+-- centers each one in a ROW_H slot instead of stacking raw holder heights.
 local LABEL_W = 82
 local FIELD_GAP = 5
 local FIELD_X = LABEL_W + FIELD_GAP
@@ -141,11 +136,11 @@ local Dialog = BR.Options.Helpers.CreateDialog({
 -- LAYOUT HELPERS
 -- ============================================================================
 
----Place a control centred in one ROW_H slot and advance a full row pitch, so
+---Place a control centered in one ROW_H slot and advance a full row pitch, so
 ---the gap between two rows never depends on which widgets they hold.
 ---@param layout table
 ---@param holder table
----@param x? number Left offset (default 0; pass FIELD_X for a label-less control)
+---@param x? number Left offset, default 0. Pass FIELD_X for a label-less control.
 local function AddControl(layout, holder, x)
     local height = (holder.GetHeight and holder:GetHeight()) or ROW_H
     local pad = max(0, floor((ROW_H - height) / 2))
@@ -389,13 +384,11 @@ StaticPopupDialogs["BUFFREMINDERS_DELETE_CUSTOM"] = {
     button2 = L["Dialog.Cancel"],
     OnAccept = function(_, data)
         if data and data.key then
-            BR.profile.customBuffs[data.key] = nil
             BR.profile.enabledBuffs[data.key] = nil
-            RemoveCustomBuffFrame(data.key)
+            BR.Config.Set("customBuffs." .. data.key, nil)
             if data.refreshPanel then
                 data.refreshPanel()
             end
-            UpdateDisplay()
         end
     end,
     timeout = 0,
@@ -403,10 +396,6 @@ StaticPopupDialogs["BUFFREMINDERS_DELETE_CUSTOM"] = {
     hideOnEscape = true,
     preferredIndex = 3,
 }
-
--- ============================================================================
--- BUFF TAB
--- ============================================================================
 
 -- ============================================================================
 -- BUFF TAB
@@ -457,8 +446,8 @@ local function BuildBuffTab(ctx, frame)
     rest:SetSize(CONTENT_W, 10)
     rest:SetPoint("TOPLEFT", trackBlock, "BOTTOMLEFT", 0, -ROW_GAP)
 
-    -- Bar glow closes the Spells section: it answers the same question the IDs
-    -- do - how the addon detects the buff - through the action bar instead.
+    -- Bar glow closes the Spells section, because it also tells how the addon
+    -- detects the buff, through the action bar.
     local restLayout = Components.VerticalLayout(rest, { x = 0, y = 0 })
     restLayout._sections = 1
 
@@ -1027,7 +1016,7 @@ end
 -- ============================================================================
 
 local function CollectLoadConditions(lc)
-    -- A difficulty sub-table with nothing turned off is the default; drop it.
+    -- A difficulty sub-table with nothing turned off is the default, so the save drops it.
     for _, diffKey in ipairs({ "scenarioDifficulty", "dungeonDifficulty", "raidDifficulty", "pvpType" }) do
         local diffTable = lc[diffKey]
         if diffTable then
@@ -1081,7 +1070,7 @@ local function SaveBuff(ctx)
         displayName = firstName or (L["CustomBuff.Action.Spell"] .. " " .. ids[1])
     end
 
-    local overlayText = strtrim(ctx.w.overlay:GetValue())
+    local overlayText = strtrim(ctx.w.overlay:GetValue()) ---@type string?
     if overlayText ~= "" then
         overlayText = overlayText:gsub("\\n", "\n")
     else
@@ -1126,13 +1115,7 @@ local function SaveBuff(ctx)
         loadConditions = CollectLoadConditions(ctx.loadConditions),
     }
 
-    BR.profile.customBuffs[key] = customBuff
-
-    if ctx.existingKey then
-        UpdateCustomBuffFrame(key, spellIDValue, displayName)
-    else
-        CreateCustomBuffFrameRuntime(customBuff)
-    end
+    BR.Config.Set("customBuffs." .. key, customBuff)
 
     return true
 end
@@ -1191,7 +1174,6 @@ local function Show(existingKey, refreshPanelCallback)
     local body, dialog = Dialog:Open(editing and L["CustomBuff.Edit"] or L["CustomBuff.Add"])
     activeCtx = ctx
 
-    -- ---- header: preview + name ------------------------------------------
     local header = CreateFrame("Frame", nil, body)
     header:SetPoint("TOPLEFT", 2, -TITLE_H)
     header:SetPoint("TOPRIGHT", -2, -TITLE_H)
@@ -1252,7 +1234,6 @@ local function Show(existingKey, refreshPanelCallback)
     subtitle:SetJustifyH("LEFT")
     subtitle:SetWordWrap(false)
 
-    -- ---- body ------------------------------------------------------------
     local scrollFrame = Components.ScrollableContainer(body, {
         width = BODY_W,
         scrollbarWidth = SCROLLBAR_W,
@@ -1272,14 +1253,12 @@ local function Show(existingKey, refreshPanelCallback)
         tabFrames[id] = frame
     end
 
-    -- ---- footer ----------------------------------------------------------
     local saveBtn = CreateButton(body, L["CustomBuff.Save"], function()
         if SaveBuff(ctx) then
             dialog:Hide()
             if refreshPanelCallback then
                 refreshPanelCallback()
             end
-            UpdateDisplay()
         end
     end)
     saveBtn:SetPoint("BOTTOMRIGHT", -MARGIN, 12)
@@ -1319,7 +1298,6 @@ local function Show(existingKey, refreshPanelCallback)
         saveHint:SetPoint("LEFT", exportBtn, "RIGHT", 8, 0)
     end
 
-    -- ---- tabs ------------------------------------------------------------
     -- No badge marks a tab that holds settings: the panel's dot already means
     -- "unacknowledged new feature", and a second meaning reads as an alert.
     -- The header summary carries the rules worth seeing from any tab.
@@ -1359,7 +1337,6 @@ local function Show(existingKey, refreshPanelCallback)
     end
     Components.TabBaseline(body, firstTab, BODY_W)
 
-    -- ---- live state ------------------------------------------------------
     function ctx.Sync()
         local validCount, first = 0, nil
         for _, row in ipairs(ctx.spellRows) do
@@ -1379,7 +1356,7 @@ local function Show(existingKey, refreshPanelCallback)
         end
         previewCount:SetShown(validCount > 1)
         if validCount > 1 then
-            previewCount:SetText(validCount)
+            previewCount:SetText(tostring(validCount))
         end
 
         namePlaceholder:SetShown(nameBox:GetText() == "")
