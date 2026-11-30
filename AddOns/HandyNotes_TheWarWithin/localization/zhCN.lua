@@ -463,7 +463,7 @@ L['water_resistant_note'] = '在 {location:艾基-卡赫特} 和 {location:陨�
 L['peculiar_gem_note'] = '到达 {location:沃什柱巢}，穿过山洞内隐藏的洞口。\n\n{note:洞口隐藏在墙壁上，需要巧妙跳跃。}\n\n接近 {npc:233550}，她会逃跑并丢下 {item:228938}。\n\n{note:下一个位置：}\n如果 {bug:*没有*} {item:228941}，请前往 {location:卡利姆多} 的 {location:安戈洛环形山}。\n\n如果 |cFF00FF00有|r {item:228941}，请前往 {location:东部王国} 的 {location:逆风小径}。'
 
 -- KARAZHAN CATACOMBS
-L['karazhan_catacombs_label'] = '卡拉赞墓穴'
+L['karazhan_catacombs_label'] = '{area:10638}'
 L['karazhan_catacombs_entrance_note'] = '从 {location:卡利姆多} 的 {location:安格洛环形山} 开始收集 {item:228941}\n\n从 {location:卡兹阿加} 的 {location:多恩诺嘉尔} 开始收集 {item:228938}\n\n将宝石和钥匙组合成 {item:44124}。\n\n将 {item:44124} 放入包中并激活 {item:208092}，接近大门即可看到一个红色的副本入口。'
 
 -- ORB 1
@@ -475,14 +475,14 @@ L['olgra_location'] = '{note:位置根据 {quest:35170} 的完成情况而改变
 
 -- ORB 2
 L['orb_2_label'] = '2号球'
-L['orb_2_note'] = '站在 {npc:153297} 旁边，使用 {npc:147393} 的以下礼物任意一个：\n\n{item:168123}\n{item:175140}\n{item:168004}\n\n召唤 {item:49912} 并使用以下服装任意一个：\n\n{item:229413}\n{item:116812}\n\n输入 {emote:/祈祷}、{emote:/pray} 表情并等待得到 {item:53156}。\n\n{note:周围的其他玩家完成以上步骤也可获得 {item:53156}。}\n\n返回 {location:卡拉赞墓穴} 并使用钥匙打开带有喷泉的房间的两扇门。'
+L['orb_2_note'] = '站在 {npc:153297} 旁边，使用 {npc:147393} 的以下礼物任意一个：\n\n{item:168123}\n{item:175140}\n{item:168004}\n\n召唤 {item:49912} 并使用以下服装任意一个：\n\n{item:229413}\n{item:116812}\n\n输入 {emote:/祈祷}、{emote:/pray} 表情并等待得到 {item:53156}。\n\n{note:周围的其他玩家完成以上步骤也可获得 {item:53156}。}\n\n返回 {area:10638} 并使用钥匙打开带有喷泉的房间的两扇门。'
 
 -- ORB 3
 L['orb_3_label'] = '3号球'
 
 L['astral_soup_label'] = '星界暖汤'
 L['astral_chest_label'] = '星界宝箱'
-L['astral_rewards_note'] = '在 {object:星界暖汤} 钓鱼获得 {item:228965}。\n\n使用 {item:228965} 打开 {object:星界宝箱} 并获得 {item:228966}。\n\n现在可以从 {location:卡拉赞墓穴} 周围的机器收集 {item:228967}。'
+L['astral_rewards_note'] = '在 {object:星界暖汤} 钓鱼获得 {item:228965}。\n\n使用 {item:228965} 打开 {object:星界宝箱} 并获得 {item:228966}。\n\n现在可以从 {area:10638} 周围的机器收集 {item:228967}。'
 
 L['decryption_machine_label'] = '解码机器'
 L['decryption_console_label'] = '解码控制台'
@@ -572,6 +572,27 @@ L['code_label'] = '将 %d 个雕像置于 %s'
 L['orb_9_label'] = '9号球'
 
 L['ak_decryption_console_note'] = '回到隐藏的洞穴，入口位于 {location:艾基-卡赫特} 的 {location:沃什柱巢} 洞穴内。\n\n装备 {item:228966} 将揭示一个隐藏的平台。\n\n目标为 {npc:230383} 并使用 {item:228996} 到达那里。输入密码解锁并打开 {object:加密的宝箱} 从中获得 {item:229348}。\n\n{object:密码}：84847078'
+
+-- Orb 10
+L['orb_10_label'] = '10号球'
+L['orb_10_note'] = '1. 在 {location:觉醒海岸} 海底的潜水酒吧从 {npc:197531} 身上拾取 {item:200638}，需要处于死亡状态，或佩戴 {item:202042}。\n\n2. 把 {item:200638} 喂给洞穴里的 {npc:182086}，获得 {item:260522}。\n\n3. 把 {item:260522} 放进 {location:瓦德拉肯} 的巢里。如果 {npc:197973} 和闪亮的礼物不在，点击附近的羽毛把他叫回来。他会用 {item:260522} 换给你 {item:260532}。\n\n4. 摇响 {item:260532} 引出 {location:禁忌离岛} 上的 {npc:184166}，选择第二项对话获得 {item:260533}。'
+L['oddsight_hek_note'] = '在 {location:觉醒海岸} 海底的潜水酒吧从 {npc:197531} 身上拾取 {item:200638}，需要处于死亡状态，或佩戴 {item:202042}。\n\n把 {item:200638} 喂给 {npc:182086}，获得 {item:260522}。'
+L['oddsight_papa_note'] = '把 {item:260522} 放进 {location:瓦德拉肯} 的巢里。如果 {npc:197973} 和闪亮的礼物不在，点击附近的羽毛把他叫回来。\n\n他会用 {item:260522} 换给你 {item:260532}。'
+L['oddsight_tono_note'] = '摇响 {item:260532} 引出 {location:禁忌离岛} 上潜行的 {npc:184166}。\n\n选择第二项对话可获得 {item:260533}。'
+
+-- Orb 11
+L['orb_11_label'] = '11号球'
+L['orb_11_note'] = '1. 获得 {item:260533}。\n\n2. 在 {location:陨圣峪} 的 {npc:255888} 加入40人团队，按小节同步做表情。每节由队长以 {emote:/鞠躬}、{emote:/bow} 开始和结束；正确完成一小节获得和谐，失误会叠加不和谐。\n\n3. 完成全部25小节，获得 {achievement:61516}。\n\n{note:此步对 {item:246973} 不是必需的。}'
+L['radiant_singer_note'] = '需要 {item:260533}。\n\n在 {location:陨圣峪} 的 {npc:255888} 加入40人团队并按小节同步做表情。\n\n奖励 {achievement:61516}。此步对 {item:246973} 不是必需的。'
+
+-- Orb 12
+L['orb_12_label'] = '12号球'
+L['orb_12_note'] = '1. 组队前往 {location:苏拉玛} 东南海岸，使用 {item:208092} 寻找隐藏的阴影。靠近时火炬会有反应，但阴影移动很快，只有站在它上面时额外动作法术 {spell:1267094} 才会短暂出现。与 {object:暗影之网} 互动可解救 {object:暮色百合} 并获得 {spell:1268667}。\n\n2. 护送携带 {object:暮色百合} 的玩家前往 {location:阿苏纳} 的 {npc:88097}。{note:携带者不能跳跃、攻击生物、受到攻击或掉进水里。可以使用 {spell:3714} 和 {spell:1706} 帮助携带者避免落水。队伍需要击杀不断刷新并攻击携带者的 {npc:256267}。可以使用 {item:228966} 抵消 {spell:1279380} 的视野影响。}\n\n3. 把 {object:暮色百合} 交给 {npc:88097}，获得 {item:262559} 和装有 {item:246973} 的 {item:262432}。\n\n4. 回到 {area:10638} 钟室，在 {item:260533} 和 {item:228966} 的增益效果下打开 {object:隐藏的手提箱}，获得 {item:262561}。'
+L['felcyclist_lily_label'] = '暮色百合'
+L['felcyclist_lily_note'] = '组队前往 {location:苏拉玛} 东南海岸，使用 {item:208092} 寻找隐藏的阴影。靠近时火炬会有反应，但阴影移动很快，只有站在它上面时额外动作法术 {spell:1267094} 才会短暂出现。与 {object:暗影之网} 互动可解救 {object:暮色百合} 并获得 {spell:1268667}。\n\n护送携带 {object:暮色百合} 的玩家前往 {location:阿苏纳} 的 {npc:88097}。{note:携带者不能跳跃、攻击生物、受到攻击或掉进水里。可以使用 {spell:3714} 和 {spell:1706} 帮助携带者避免落水。队伍需要击杀不断刷新并攻击携带者的 {npc:256267}。可以使用 {item:228966} 抵消 {spell:1279380} 的视野影响。}'
+L['felcyclist_golk_note'] = '把 {object:暮色百合} 交给 {npc:88097}，获得 {item:262559} 和装有 {item:246973} 的 {item:262432}。'
+L['felcyclist_footlocker_note'] = '在 {area:10638} 钟室中央，需要 {item:260533} 和 {item:228966} 的增益效果并持有 {item:262559} 才能看见。\n\n内含 {item:262561}。'
+L['felcyclist_footlocker_label'] = '隐藏的手提箱'
 
 -------------------------------------------------------------------------------
 ---------------------------------- UNDERMINE ----------------------------------
