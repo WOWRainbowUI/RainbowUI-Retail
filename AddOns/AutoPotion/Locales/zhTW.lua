@@ -172,3 +172,10 @@ L["Separate Mana Gem macro (AutoManaGem)"] = "獨立的法力寶石巨集（Auto
 L["Create a separate AutoManaGem macro for your best mana gem and keep AutoManaPotion for mana potions only."] = "為最佳的法力寶石建立獨立的 AutoManaGem 巨集，讓 AutoManaPotion 只使用法力藥水。"
 L["Your best conjured mana gem."] = "你持有的最佳召喚法力寶石。"
 L["AutoManaGem"] = "AutoManaGem"
+
+-- 新版食物與飲料設定
+L["Eats the best food and drinks the best drink with one press, with settings of its own."] = "按一下便會食用最佳食物並飲用最佳飲料，使用獨立設定。"
+L["Create the AutoFoodDrink macro"] = "建立 AutoFoodDrink 巨集"
+L["Create an AutoFoodDrink macro that eats your best food and drinks your best drink with one press. It takes one of your general macro slots; untick it to delete the macro."] = "建立按一下便會食用最佳食物並飲用最佳飲料的 AutoFoodDrink 巨集。會佔用一個共用巨集欄位；取消勾選即可刪除。"
+L["AutoFoodDrink Settings"] = "食物與飲料"
+L["AutoFoodDrink"] = "AutoFoodDrink"
