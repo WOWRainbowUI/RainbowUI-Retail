@@ -48,6 +48,7 @@ function addonTable.Core.MigrateSettings()
       local blank = addonTable.Config.GetEmptyTabConfig("COMBAT_LOG")
       blank.backgroundColor = "262626"
       blank.tabColor = "c97c48"
+      blank.notificationColor = "c97c48"
       blank.custom = "combat_log"
       table.insert(allWindows[1].tabs, blank)
     end
