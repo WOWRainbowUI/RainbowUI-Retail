@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.1.3
+## Version: v7.1.4
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -45,6 +45,7 @@ Locales\zhCN.lua
 Locales\zhTW.lua
 
 Core\Core.lua
+Core\GameIds.lua
 Core\Theme.lua
 Core\Restrictions.lua
 Core\TextPositions.lua

@@ -11,7 +11,6 @@ local Components = BR.Components
 local CreateButton = BR.CreateButton
 local StyleEditBox = BR.StyleEditBox
 
-local UpdateDisplay = BR.Display.Update
 local ValidateSpellID = BR.Helpers.ValidateSpellID
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
@@ -27,8 +26,8 @@ local CONTENT_W = DIALOG_WIDTH - CONTENT_LEFT * 2
 -- Shared label column so every labeled row lines its control up at the same x.
 local LABEL_W = 100
 local DROPDOWN_W = 180
--- Fixed-height slot that holds all three requirement targets (gear / talent /
--- loadout); only one is shown at a time, so the form below it never reflows.
+-- One fixed-height slot holds every requirement target. Only one target shows at
+-- a time, so the form below the slot never reflows.
 local TARGET_SLOT_H = 44
 local BUTTON_BAR = 40
 
@@ -43,8 +42,8 @@ local function LoadoutEntryId(source, key)
 end
 
 -- The dynamic scope region rebuilds its own children, so they never reach the
--- controller's tracker. RenderDynamic releases the batch it replaces; this holds
--- the last one, which no later render replaces.
+-- controller's tracker. RenderDynamic releases the batch that it replaces, and
+-- onTearDown releases the last batch.
 local dynChildren = {}
 
 local Dialog = BR.Options.Helpers.CreateDialog({
@@ -91,13 +90,11 @@ StaticPopupDialogs["BUFFREMINDERS_DELETE_LOADOUT"] = {
     button2 = L["Dialog.Cancel"],
     OnAccept = function(_, data)
         if data and data.key then
-            BR.profile.loadoutReminders[data.key] = nil
             BR.profile.enabledBuffs[data.key] = nil
-            BR.LoadoutReminders.Remove(data.key)
+            BR.Config.Set("loadoutReminders." .. data.key, nil)
             if data.refreshPanel then
                 data.refreshPanel()
             end
-            UpdateDisplay()
         end
     end,
     timeout = 0,
@@ -116,10 +113,9 @@ local function Show(existingKey, refreshPanelCallback)
 
     local body, dialog = Dialog:Open(editingRule and L["Loadout.Edit"] or L["Loadout.Add"])
 
-    -- ---- editable state (read on save) ----------------------------------
+    -- The save handler reads the state below.
     local requireType = (editingRule and editingRule.require) or "gear"
 
-    -- gear
     local sets = BR.Loadouts.ListEquipmentSets()
     local selectedSetID = editingRule and editingRule.gear and editingRule.gear.setID
 
@@ -143,7 +139,6 @@ local function Show(existingKey, refreshPanelCallback)
     local selectedSource = (selected and selected.source) or WOW_SOURCE
     local selectedLoadoutId = selected and LoadoutEntryId(selectedSource, selected.configID or selected.name or "")
 
-    -- scope / readyCheck / instances
     local prevWhen = editingRule and editingRule.when or nil
     local scope = (prevWhen and prevWhen.scope) or "dungeon"
     local readyCheckOnly = (prevWhen and prevWhen.readyCheckOnly) or false
@@ -180,7 +175,6 @@ local function Show(existingKey, refreshPanelCallback)
 
     local layout = Components.VerticalLayout(body, { x = CONTENT_LEFT, y = -44 })
 
-    -- Name
     local nameHolder = Components.TextInput(body, {
         label = L["Loadout.Name"],
         value = editingRule and editingRule.name or "",
@@ -191,10 +185,9 @@ local function Show(existingKey, refreshPanelCallback)
     Track(nameHolder)
     local nameBox = nameHolder.editBox
 
-    -- ---- EXPECT: requirement type + target -------------------------------
     LayoutSectionHeader(layout, body, L["Loadout.Expect"])
 
-    local UpdateTargetVisibility -- forward decl
+    local UpdateTargetVisibility
 
     local requireDropdown = Components.Dropdown(body, {
         label = L["Loadout.Requirement"],
@@ -231,7 +224,6 @@ local function Show(existingKey, refreshPanelCallback)
         return note
     end
 
-    -- gear target
     local gearWidget
     if #sets > 0 then
         local options = {}
@@ -255,13 +247,11 @@ local function Show(existingKey, refreshPanelCallback)
         gearWidget = NewNote(L["Loadout.NoSets"])
     end
 
-    -- loadout target
     local loadoutWidget
     if #loadoutEntries > 0 then
         local options = {}
         for _, e in ipairs(loadoutEntries) do
-            -- Tag TLEx entries so users can tell the two loadout sources apart when a
-            -- WoW loadout and a TLEx loadout share a name.
+            -- The tag tells the sources apart when a WoW loadout and a TLEx loadout share a name.
             local label = (e.source == TLX_SOURCE) and (e.name .. "  " .. L["Loadout.TLXTag"]) or e.name
             options[#options + 1] = { value = e.id, label = label }
         end
@@ -282,7 +272,6 @@ local function Show(existingKey, refreshPanelCallback)
         loadoutWidget = NewNote(L["Loadout.NoLoadouts"])
     end
 
-    -- talent target (label sits in the shared label column; input aligns with the dropdowns)
     local talentLabel = targetSlot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     talentLabel:SetPoint("TOPLEFT", 0, -2)
     talentLabel:SetWidth(LABEL_W)
@@ -315,13 +304,12 @@ local function Show(existingKey, refreshPanelCallback)
     end
     UpdateTargetVisibility()
 
-    -- ---- APPLIES TO: content scope + dynamic difficulty / instances ------
     layout:Space(SECTION_GAP)
     LayoutSeparator(layout, body)
     layout:Space(8)
     LayoutSectionHeader(layout, body, L["Loadout.Applies"])
 
-    local RenderDynamic, RecomputeHeight -- forward decls
+    local RenderDynamic, RecomputeHeight
 
     local contentOpts = {}
     for _, tier in ipairs(LOADOUT_SCOPES) do
@@ -346,18 +334,17 @@ local function Show(existingKey, refreshPanelCallback)
     layout:Add(contentDropdown, nil, COMPONENT_GAP)
     Track(contentDropdown)
 
-    -- Everything below the content dropdown is rebuilt when the scope changes, so the
-    -- difficulty row and instance list always match the selected content. The container
-    -- is created once at build time and only its children are swapped; a frame created
-    -- at runtime here renders nothing.
+    -- A scope change rebuilds the children of this container, so the difficulty row
+    -- and the instance list match the selected content. A container recreated on a
+    -- scope change rendered blank, so this one exists from build time.
     local dynTopY = layout:GetY()
     local dynFrame = CreateFrame("Frame", nil, body)
     dynFrame:SetPoint("TOPLEFT", CONTENT_LEFT, dynTopY)
     dynFrame:SetSize(CONTENT_W, 1)
 
-    -- Ready-check filter: independent of content scope, so it lives outside the
-    -- rebuilt region. Anchored to the dynamic frame's bottom edge, it rides along
-    -- as the difficulty / instance content grows and shrinks.
+    -- The ready-check filter does not depend on the scope, so it sits outside the
+    -- rebuilt region. Its anchor on the bottom edge of dynFrame moves it as that
+    -- region grows and shrinks.
     local readyToggle = Components.Toggle(body, {
         label = L["CustomBuff.ReadyCheckOnly"],
         get = function()
@@ -390,8 +377,7 @@ local function Show(existingKey, refreshPanelCallback)
             return w
         end
 
-        -- Specific-instance narrowing (raid / dungeon only). If the toggle is off, the
-        -- rule matches any instance of the selected content.
+        -- If the toggle is off, the rule matches any instance of the selected content.
         local instOpts = InstancesForScope()
         if #instOpts > 0 then
             local limitLabel = (scope == "raid") and L["Loadout.LimitRaids"] or L["Loadout.LimitDungeons"]
@@ -458,7 +444,6 @@ local function Show(existingKey, refreshPanelCallback)
     RenderDynamic()
     RecomputeHeight()
 
-    -- ---- bottom buttons -------------------------------------------------
     local cancelBtn = CreateButton(body, L["Dialog.Cancel"], function()
         dialog:Hide()
     end)
@@ -468,8 +453,7 @@ local function Show(existingKey, refreshPanelCallback)
         local typedName = nameBox:GetText()
         typedName = typedName and typedName:gsub("^%s*(.-)%s*$", "%1") or ""
 
-        -- Scope is always set (no "anywhere" tier), so `when` always carries the
-        -- content gate plus the optional instance narrowing / ready-check filter.
+        -- The scopes have no "anywhere" tier, so `when` always carries the content gate.
         local whenToStore = {
             scope = scope,
             readyCheckOnly = readyCheckOnly or nil,
@@ -482,7 +466,7 @@ local function Show(existingKey, refreshPanelCallback)
             require = requireType,
             when = whenToStore,
             clickToFix = true,
-            class = select(2, UnitClass("player")), -- class token; colors the binding label in the list
+            class = select(2, UnitClass("player")), -- Colors the binding label in the list.
         }
 
         if requireType == "gear" then
@@ -514,15 +498,15 @@ local function Show(existingKey, refreshPanelCallback)
                 UIErrorsFrame:AddMessage(L["Loadout.NoLoadoutSelected"], 1, 0.3, 0.3)
                 return
             end
-            rule.specID = specID > 0 and specID or nil -- 0 (no spec) is truthy in Lua; store nil
+            rule.specID = specID > 0 and specID or nil -- 0 means no spec, and 0 is truthy in Lua.
             local _, _, _, specIcon = GetSpecializationInfoByID(specID)
             if entry.source == TLX_SOURCE then
-                -- TLEx loadouts are account-wide by class + spec, so bind by spec only
-                -- (no character anchor); detection matches on name via TLEx's API.
+                -- TLEx loadouts are account-wide per class and spec, so the rule binds to the
+                -- spec only. Detection matches the name through the TLEx API.
                 rule.loadout = { name = entry.name, source = TLX_SOURCE }
                 rule.icon = entry.icon or specIcon
             else
-                rule.character = BR.Loadouts.GetCurrentCharacterKey() -- configID is per-character per-spec
+                rule.character = BR.Loadouts.GetCurrentCharacterKey() -- configID is per character and per spec.
                 rule.loadout = { name = entry.name, configID = entry.configID }
                 rule.icon = specIcon
             end
@@ -539,28 +523,21 @@ local function Show(existingKey, refreshPanelCallback)
                 return
             end
             rule.spellID = spellID
-            rule.specID = specID > 0 and specID or nil -- talents live in a spec tree; bind the rule to it (0 = no spec -> nil)
+            rule.specID = specID > 0 and specID or nil -- Talents live in a spec tree, so the rule binds to the spec.
             rule.icon = spellIcon
             rule.name = typedName ~= "" and typedName or spellName or L["Loadout.Require.Talent"]
             rule.overlayText = spellName or L["Loadout.Require.Talent"]
         end
 
-        BR.profile.loadoutReminders[key] = rule
         if BR.profile.enabledBuffs[key] == nil then
             BR.profile.enabledBuffs[key] = true
         end
-
-        -- Recreate the frame so the new def / icon take effect.
-        if existingKey then
-            BR.LoadoutReminders.Remove(key)
-        end
-        BR.LoadoutReminders.CreateRuntime(rule)
+        BR.Config.Set("loadoutReminders." .. key, rule)
 
         dialog:Hide()
         if refreshPanelCallback then
             refreshPanelCallback()
         end
-        UpdateDisplay()
     end)
     saveBtn:SetSize(90, 22)
     saveBtn:SetPoint("BOTTOMRIGHT", -CONTENT_LEFT, 14)

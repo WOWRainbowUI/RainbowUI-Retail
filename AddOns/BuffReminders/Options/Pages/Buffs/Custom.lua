@@ -5,22 +5,13 @@ local BR = ns
 -- ============================================================================
 -- CUSTOM BUFFS PAGE
 -- ============================================================================
--- List of user-defined custom buffs, one row per buff. Add and edit open
--- BR.Options.Dialogs.CustomBuff.Show.
---
--- Built on the shared BR.Options.Helpers.ListEditor skeleton: rows flow in the
--- page's own scroll container, with no nested scroll box. This page supplies
--- only the data source (getItems) and the row content (fillRow).
---
--- Display styling for the custom category lives on the Categories page's Custom
--- tab. This page is only the entry-list editor.
+-- The entry-list editor of the custom buffs. The styling of the category is on its
+-- Categories tab.
 
 local L = BR.L
 local Components = BR.Components
 local CreateButton = BR.CreateButton
 local ListEditor = BR.Options.Helpers.ListEditor
-
-local UpdateDisplay = BR.Display.Update
 
 local GetBuffIcons = BR.Icons.GetBuffIcons
 
@@ -54,12 +45,9 @@ local function FormatRestrictions(buff)
     return table.concat(parts, " \194\183 ")
 end
 
--- Fills one row with the per-buff widgets. The right-side controls are chained:
--- delete anchors to body.RIGHT and edit anchors to delete.LEFT. A change to a
--- width or a gap then needs no new absolute offsets.
 local function FillRowBody(body, key, buff, onEdit, onDelete)
-    -- The label is empty, so holderWidth is 18. The default of 200 pushes every
-    -- following widget 200px to the right.
+    -- The label is empty, so the holder fits the box. The default width pushes the
+    -- next widgets to the right.
     local checkbox = Components.Checkbox(body, {
         label = "",
         holderWidth = 18,
@@ -67,8 +55,7 @@ local function FillRowBody(body, key, buff, onEdit, onDelete)
             return BR.StateHelpers.IsBuffEnabled(key)
         end,
         onChange = function(checked)
-            BR.profile.enabledBuffs[key] = checked
-            UpdateDisplay()
+            BR.Config.Set("enabledBuffs." .. key, checked)
         end,
     })
     checkbox:SetPoint("LEFT", 0, 0)
@@ -92,9 +79,6 @@ local function FillRowBody(body, key, buff, onEdit, onDelete)
     editBtn:SetSize(ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT)
     editBtn:SetPoint("RIGHT", deleteBtn, "LEFT", -ACTION_BUTTON_GAP, 0)
 
-    -- Name + restrictions: bounded between iconTex.RIGHT and editBtn.LEFT so
-    -- long names truncate cleanly. Name centered when alone; stacked with
-    -- restriction otherwise.
     local restrictionLine = FormatRestrictions(buff)
     local hasRestrictions = restrictionLine ~= ""
     local nameY = hasRestrictions and 6 or 0
@@ -116,7 +100,6 @@ local function FillRowBody(body, key, buff, onEdit, onDelete)
     end
 end
 
--- Sorted {key, buff} list of the user's custom buffs, alphabetized by name.
 local function GetSortedBuffs()
     local buffs = BR.profile.customBuffs or {}
     local items = {}

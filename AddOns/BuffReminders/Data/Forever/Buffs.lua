@@ -235,7 +235,7 @@ local PET_HAPPINESS = {
     class = "HUNTER",
     overlayText = L["Overlay.FeedPet"],
     icons = { textures = { 132165 } }, -- Feed Pet
-    defaultEnabled = false, -- opt-in: a content pet still fights at full damage
+    defaultEnabled = false, -- A content pet still fights at full damage.
     requiresSpellID = FEED_PET,
     castSpellID = FEED_PET,
     customCheck = function()
@@ -319,7 +319,7 @@ end
 ---Row of a talent group grid for the active talent group.
 ---@return string
 local function TalentGroupRow()
-    return "spec" .. BR.StateHelpers.GetPlayerSpecGroup()
+    return "spec" .. BR.GameContext.GetPlayerSpecGroup()
 end
 
 ---Known demon of the first choice that a grid allows in a row.
@@ -614,16 +614,18 @@ local POISON_ITEMS = {
     [5761] = { 9186, 6951, 5237 }, -- Mind-numbing Poison
 }
 local POISONS_SKILL = 2842
-local POISON_HANDS = { { slot = 16, column = "mainHand" }, { slot = 17, column = "offHand" } }
+local FISHING_POLE = Enum.ItemWeaponSubclass.Fishingpole
+local POISON_HANDS =
+    { { slot = INVSLOT_MAINHAND, column = "mainHand" }, { slot = INVSLOT_OFFHAND, column = "offHand" } }
 
----@param slot number 16 (main hand) or 17 (off hand)
+---@param slot number INVSLOT_MAINHAND or INVSLOT_OFFHAND
 ---@return boolean
 local function HandHoldsWeapon(slot)
-    if slot == 17 then
+    if slot == INVSLOT_OFFHAND then
         return BR.BuffState.HasOffHandWeapon()
     end
-    local subclass = BR.BuffState.GetWeaponSubclass(16)
-    return subclass ~= nil and subclass ~= 20 -- Enum.ItemWeaponSubclass.Fishingpole
+    local subclass = BR.BuffState.GetWeaponSubclass(INVSLOT_MAINHAND)
+    return subclass ~= nil and subclass ~= FISHING_POLE
 end
 
 ---@param column string
@@ -895,65 +897,67 @@ end
 
 local SYMBOL_OF_KINGS = 21177
 
+---@class RankedGroupCast : GroupCastRank
+---@field points number Base points of the first effect
+
 ---@class RankSpec
 ---@field key string
 ---@field ranks number[][] Single-target ranks, highest first: spell ID, SpellLevel, base points of the first effect
----@field groupCast? GroupCastRank[] Highest rank first
----@field blockers? number[] Scroll auras. Each camp feature adds the aura of its buff
+---@field groupCast? RankedGroupCast[] Highest rank first
+---@field blockers? number[][] Scroll auras: aura ID, base points of the first effect. Each camp feature adds the
+---aura of its buff
 
 ---@class RankedBuff : StanceChoice, RankSpec
----@field blockers number[] The auras exclude each other, so the first one found decides
+---@field blockers number[][] The auras exclude each other, so the first one found decides
 ---@field renewBlocked fun(unit: string): boolean
 
 -- A rank lands only on a target whose level is at least the rank level minus this span.
 local RANK_LEVEL_SPAN = 10
 ---@type table<number, number> Single-target rank -> SpellLevel
 local RANK_LEVELS = {}
----@type table<number, number> Single-target rank -> base points of the first effect
+---@type table<number, number> Single-target or group rank -> base points of the first effect
 local RANK_POINTS = {}
 -- Every single-target rank, in the order of the definitions.
 local SINGLE_TARGET_RANKS = {}
 
 ---The blocked checks of a ranked buff. The cast rank is the one that the unit level
----accepts, else the highest rank. An aura with unreadable points blocks.
+---accepts, else the highest rank.
 ---castBlocked: a cast that is not stronger than an aura of the same stat on the target
 ---fails, "A more powerful spell is already active".
 ---renewBlocked: a copy of the buff, single-target or group rank, blocks a renewal by a
 ---weaker cast. A cast of equal points renews it.
+---The spell ID of an aura gives its points, not a read of the aura.
 ---@param buff RankedBuff
 ---@return fun(unit: string): boolean castBlocked
 ---@return fun(unit: string): boolean renewBlocked
 local function RankBlockers(buff)
-    ---@param ids number[]
     ---@param unit string
-    ---@param equalBlocks boolean
-    ---@return boolean
-    local function Stronger(ids, unit, equalBlocks)
-        for _, id in ipairs(ids) do
-            local aura = C_UnitAuras.GetUnitAuraBySpellID(unit, id)
-            if aura then
-                local points = BR.Secret.AuraField(aura, "points")
-                local held = points and BR.Secret.Plain(points[1])
-                if not held then
-                    return true
-                end
-                local castID = BR.Ranks.Fit(buff.spellIDs, BR.Secret.Plain(UnitLevel(unit)) or -1)
-                local cast = RANK_POINTS[castID or buff.spellIDs[1]] or 0
-                return held > cast or (equalBlocks and held == cast)
+    ---@return number
+    local function CastPoints(unit)
+        local castID = BR.Ranks.Fit(buff.spellIDs, BR.Secret.Plain(UnitLevel(unit)) or -1)
+        return RANK_POINTS[castID or buff.spellIDs[1]] or 0
+    end
+    return function(unit)
+        for _, blocker in ipairs(buff.blockers) do
+            if C_UnitAuras.GetUnitAuraBySpellID(unit, blocker[1]) then
+                return blocker[2] >= CastPoints(unit)
             end
         end
         return false
-    end
-    return function(unit)
-        return Stronger(buff.blockers, unit, true)
     end, function(unit)
-        return Stronger(buff.auraIDs, unit, false)
+        for _, id in ipairs(buff.auraIDs) do
+            if C_UnitAuras.GetUnitAuraBySpellID(unit, id) then
+                return (RANK_POINTS[id] or 0) > CastPoints(unit)
+            end
+        end
+        return false
     end
 end
 
 ---@param spec RankSpec
 ---@return RankedBuff
 local function Ranked(spec)
+    local groupCast = spec.groupCast or {}
     ---@cast spec RankedBuff
     local spellIDs, auraIDs = {}, {}
     for _, rank in ipairs(spec.ranks) do
@@ -964,8 +968,9 @@ local function Ranked(spec)
         RANK_LEVELS[id] = rank[2]
         RANK_POINTS[id] = rank[3]
     end
-    for _, rank in ipairs(spec.groupCast or {}) do
+    for _, rank in ipairs(groupCast) do
         auraIDs[#auraIDs + 1] = rank.spellID
+        RANK_POINTS[rank.spellID] = rank.points
     end
     spec.spellIDs = spellIDs
     spec.auraIDs = auraIDs
@@ -978,8 +983,8 @@ end
 local ARCANE_INTELLECT = Ranked({
     key = "intellect",
     ranks = { { 10157, 56, 31 }, { 10156, 42, 22 }, { 1461, 28, 15 }, { 1460, 14, 7 }, { 1459, 1, 2 } },
-    groupCast = { { spellID = 23028, reagent = 17020 } },
-    blockers = { 12176, 8098, 8097, 8096 }, -- Scroll of Intellect IV to I
+    groupCast = { { spellID = 23028, reagent = 17020, points = 31 } },
+    blockers = { { 12176, 16 }, { 8098, 12 }, { 8097, 8 }, { 8096, 4 } }, -- Scroll of Intellect IV to I
 })
 local MARK_OF_THE_WILD = Ranked({
     key = "versatility",
@@ -992,7 +997,10 @@ local MARK_OF_THE_WILD = Ranked({
         { 5232, 10, 88 },
         { 1126, 1, 34 },
     },
-    groupCast = { { spellID = 21850, reagent = 17026 }, { spellID = 21849, reagent = 17021 } },
+    groupCast = {
+        { spellID = 21850, reagent = 17026, points = 385 },
+        { spellID = 21849, reagent = 17021, points = 324 },
+    },
 })
 local POWER_WORD_FORTITUDE = Ranked({
     key = "stamina",
@@ -1004,14 +1012,17 @@ local POWER_WORD_FORTITUDE = Ranked({
         { 1244, 12, 10 },
         { 1243, 1, 4 },
     },
-    groupCast = { { spellID = 21564, reagent = 17029 }, { spellID = 21562, reagent = 17028 } },
-    blockers = { 12178, 8101, 8100, 8099 }, -- Scroll of Stamina IV to I
+    groupCast = {
+        { spellID = 21564, reagent = 17029, points = 70 },
+        { spellID = 21562, reagent = 17028, points = 56 },
+    },
+    blockers = { { 12178, 16 }, { 8101, 12 }, { 8100, 8 }, { 8099, 4 } }, -- Scroll of Stamina IV to I
 })
 local DIVINE_SPIRIT = Ranked({
     key = "spirit",
     ranks = { { 27841, 60, 40 }, { 14819, 50, 33 }, { 14818, 40, 23 }, { 14752, 30, 17 } },
-    groupCast = { { spellID = 27681, reagent = 17029 } },
-    blockers = { 12177, 8114, 8113, 8112 }, -- Scroll of Spirit IV to I
+    groupCast = { { spellID = 27681, reagent = 17029, points = 40 } },
+    blockers = { { 12177, 15 }, { 8114, 11 }, { 8113, 7 }, { 8112, 3 } }, -- Scroll of Spirit IV to I
 })
 
 -- A player keeps one blessing from each paladin, and the same blessing from two
@@ -1031,8 +1042,8 @@ local PALADIN_BLESSINGS = {
             { 19740, 4, 14 },
         },
         groupCast = {
-            { spellID = 25916, reagent = SYMBOL_OF_KINGS },
-            { spellID = 25782, reagent = SYMBOL_OF_KINGS },
+            { spellID = 25916, reagent = SYMBOL_OF_KINGS, points = 133 },
+            { spellID = 25782, reagent = SYMBOL_OF_KINGS, points = 112 },
         },
     }),
     Ranked({
@@ -1046,14 +1057,14 @@ local PALADIN_BLESSINGS = {
             { 19742, 14, 12 },
         },
         groupCast = {
-            { spellID = 25918, reagent = SYMBOL_OF_KINGS },
-            { spellID = 25894, reagent = SYMBOL_OF_KINGS },
+            { spellID = 25918, reagent = SYMBOL_OF_KINGS, points = 40 },
+            { spellID = 25894, reagent = SYMBOL_OF_KINGS, points = 36 },
         },
     }),
     Ranked({
         key = "kings",
         ranks = { { 20217, 20, 10 } },
-        groupCast = { { spellID = 25898, reagent = SYMBOL_OF_KINGS } },
+        groupCast = { { spellID = 25898, reagent = SYMBOL_OF_KINGS, points = 10 } },
     }),
 }
 
@@ -1526,9 +1537,9 @@ do
         235699,
         274388,
     }
-    AMMO_BY_WEAPON[2] = arrows -- Bow
-    AMMO_BY_WEAPON[18] = arrows -- Crossbow
-    AMMO_BY_WEAPON[3] = bullets -- Gun
+    AMMO_BY_WEAPON[Enum.ItemWeaponSubclass.Bows] = arrows
+    AMMO_BY_WEAPON[Enum.ItemWeaponSubclass.Crossbow] = arrows
+    AMMO_BY_WEAPON[Enum.ItemWeaponSubclass.Guns] = bullets
 end
 
 -- The client can lack the ranged slot, so the main hand is the fallback.
@@ -1536,7 +1547,7 @@ end
 local function AmmoWeaponSubclass()
     local subclass = INVSLOT_RANGED and BR.BuffState.GetWeaponSubclass(INVSLOT_RANGED)
     if not (subclass and AMMO_BY_WEAPON[subclass]) then
-        subclass = BR.BuffState.GetWeaponSubclass(16)
+        subclass = BR.BuffState.GetWeaponSubclass(INVSLOT_MAINHAND)
     end
     return subclass and AMMO_BY_WEAPON[subclass] and subclass or nil
 end
@@ -1574,7 +1585,7 @@ local function AmmoShots(subclass)
     return 0, total
 end
 
--- Hunters fire ammo all the time; other classes only pull with it.
+-- A hunter fires ammo all the time. Other classes only pull with it.
 ---@return number threshold In ammo, not stacks
 local function AmmoThreshold()
     local defaults = BR.profile.defaults
@@ -1639,18 +1650,23 @@ local function PredictShoutRemaining()
     return max(shoutExpiresAt - GetTime(), 0)
 end
 
--- The reminder shows only while the shout is castable, in combat too.
+-- By default the reminder shows only while the shout is castable, in combat too.
 -- The usable check includes talents that change the rage cost.
+---@param isAuraRestricted boolean
 ---@return boolean
-local function BattleShoutReady()
-    if not BR.BuffState.IsRestricted() then
+local function BattleShoutReady(isAuraRestricted)
+    if not isAuraRestricted then
         shoutExpiresAt = ReadShoutExpiry()
         if shoutExpiresAt > 0 then
             return false
         end
     end
     local castID = HighestKnownSpell(BATTLE_SHOUT)
-    return castID ~= nil and BR.BuffState.IsSpellUsable(castID)
+    if castID == nil then
+        return false
+    end
+    local defaults = BR.profile.defaults
+    return (defaults ~= nil and defaults.battleShoutWithoutRage == true) or BR.BuffState.IsSpellUsable(castID)
 end
 
 ---A single-target blessing rank that the level of the unit accepts.
@@ -1693,6 +1709,75 @@ local function UnitHasAnyAura(unit, auraIDs)
         end
     end
     return false
+end
+
+---@class ScrollStat
+---@field items number[] Highest rank first
+---@field auras number[] The aura of each rank
+---@field conflicts number[] Class buff auras that replace the scroll aura
+---@field beneficiaries? string Key in BR.BuffBeneficiaries. Absent: every class benefits
+
+local PickScroll
+do
+    ---@type ScrollStat[]
+    local SCROLLS = {
+        { -- Agility
+            items = { 10309, 4425, 1477, 3012 },
+            auras = { 12174, 8117, 8116, 8115 },
+            conflicts = {},
+            beneficiaries = "attackPower",
+        },
+        { -- Strength
+            items = { 10310, 4426, 2289, 954 },
+            auras = { 12179, 8120, 8119, 8118 },
+            conflicts = {},
+            beneficiaries = "attackPower",
+        },
+        { -- Protection
+            items = { 10305, 4421, 1478, 3013 },
+            auras = { 12175, 8095, 8094, 8091 },
+            conflicts = {},
+        },
+        { -- Stamina
+            items = { 10307, 4422, 1711, 1180 },
+            auras = { 12178, 8101, 8100, 8099 },
+            conflicts = POWER_WORD_FORTITUDE.auraIDs,
+        },
+        { -- Intellect
+            items = { 10308, 4419, 2290, 955 },
+            auras = { 12176, 8098, 8097, 8096 },
+            conflicts = ARCANE_INTELLECT.auraIDs,
+            beneficiaries = "intellect",
+        },
+        { -- Spirit
+            items = { 10306, 4424, 1712, 1181 },
+            auras = { 12177, 8114, 8113, 8112 },
+            conflicts = DIVINE_SPIRIT.auraIDs,
+            beneficiaries = "spirit",
+        },
+    }
+
+    ---The highest usable scroll of the first stat that the player lacks and benefits from.
+    ---@return number? itemID
+    function PickScroll()
+        local getCount = BR.StateHelpers.GetItemCountCached
+        for _, stat in ipairs(SCROLLS) do
+            local classes = stat.beneficiaries and BR.BuffBeneficiaries[stat.beneficiaries]
+            if not classes or classes[playerClass] then
+                for _, itemID in ipairs(stat.items) do
+                    if getCount(itemID) > 0 and C_Item.IsUsableItem(itemID) then
+                        if
+                            not UnitHasAnyAura("player", stat.auras) and not UnitHasAnyAura("player", stat.conflicts)
+                        then
+                            return itemID
+                        end
+                        break
+                    end
+                end
+            end
+        end
+        return nil
+    end
 end
 
 ---A ChoiceRead of a group member, with the unit level as ctx. The row needs only
@@ -1835,6 +1920,7 @@ end
 ---@field itemIDs number[] Highest tier first. A higher tier also gives the buff of its tier 1 feature
 ---@field auraID? number The feature buff, from the "mutually exclusive" spell tooltip
 ---@field conflict? RankedBuff The class buff that does not stack with the feature buff
+---@field points? number Base points of the first effect of the feature buff. Required with conflict
 ---@field conflictAuras? number[] Aura IDs of a totem or aura that does not stack with the feature buff
 
 -- The placeable features that give a buff to players who sit nearby. A feature needs
@@ -1842,23 +1928,23 @@ end
 ---@type CampFeature[]
 local CAMP_FEATURES = {
     -- Alchemy Laboratory, Fermenter, Mana Well
-    { itemIDs = { 279990, 279970, 279956 }, auraID = 1230587, conflict = BLESSING_BY_KEY.wisdom },
+    { itemIDs = { 279990, 279970, 279956 }, auraID = 1230587, points = 29, conflict = BLESSING_BY_KEY.wisdom },
     -- Master Forge, Anvil, Sharpening Wheel. Strength of Earth Totem ranks 5 to 1
     { itemIDs = { 279955, 279988, 279944 }, conflictAuras = { 25362, 10441, 8163, 8162, 8076 } },
     -- Arcane Forge, Arcane Salvager, Enchanted Lute
-    { itemIDs = { 279987, 279985, 279976 }, auraID = 1230653, conflict = MARK_OF_THE_WILD },
+    { itemIDs = { 279987, 279985, 279976 }, auraID = 1230653, points = 308, conflict = MARK_OF_THE_WILD },
     -- Plague Doctor's Laboratory, Toxin Study, First Aid Kit
-    { itemIDs = { 279951, 279940, 279968 }, auraID = 1230124, conflict = POWER_WORD_FORTITUDE },
+    { itemIDs = { 279951, 279940, 279968 }, auraID = 1230124, points = 56, conflict = POWER_WORD_FORTITUDE },
     -- Fishing Hut, Fishing Rack, Fish Bowl
-    { itemIDs = { 279966, 279965, 279967 }, auraID = 1230098, conflict = BLESSING_BY_KEY.kings },
+    { itemIDs = { 279966, 279965, 279967 }, auraID = 1230098, points = 8, conflict = BLESSING_BY_KEY.kings },
     -- Seed Hybridizer, Greenhouse, Incense Candle
-    { itemIDs = { 279947, 279964, 279962 }, auraID = 1229513, conflict = ARCANE_INTELLECT },
+    { itemIDs = { 279947, 279964, 279962 }, auraID = 1229513, points = 25, conflict = ARCANE_INTELLECT },
     -- Molten Foundry, Rock Garden, Lodestone
-    { itemIDs = { 279952, 279948, 279960 }, auraID = 1230164, conflict = BLESSING_BY_KEY.might },
+    { itemIDs = { 279952, 279948, 279960 }, auraID = 1230164, points = 90, conflict = BLESSING_BY_KEY.might },
     -- Field Guide, Camp Chair. Moonkin Aura
     { itemIDs = { 279969, 279979 }, conflictAuras = { 24907 } },
     -- Loom, Spinning Wheel, Faction Banner (Horde, Alliance)
-    { itemIDs = { 279959, 279943, 279972, 279973 }, auraID = 1229718, conflict = DIVINE_SPIRIT },
+    { itemIDs = { 279959, 279943, 279972, 279973 }, auraID = 1229718, points = 32, conflict = DIVINE_SPIRIT },
     -- Sewing Machine, Tanning Rack, Camp Tent
     { itemIDs = { 279945, 279941, 279978 } },
 }
@@ -1868,14 +1954,16 @@ for _, feature in ipairs(CAMP_FEATURES) do
     for _, itemID in ipairs(feature.itemIDs) do
         CAMP_FEATURE_CHOICES[itemID] = { itemID = itemID }
     end
-    if feature.conflict and feature.auraID then
+    if feature.conflict and feature.auraID and feature.points then
         local blockers = feature.conflict.blockers
-        blockers[#blockers + 1] = feature.auraID
+        blockers[#blockers + 1] = { feature.auraID, feature.points }
     end
 end
 
+---@alias CampStage "sit"|"camp"
+
 ---The next step toward Camp Benefits, also while the buff is present, so that the step renews it.
----@return "sit"|"camp"|nil stage
+---@return CampStage? stage
 ---@return number? kitID The kit that the click uses at the camp stage
 local function ComputeCampStage()
     local GetPlayerAura = C_UnitAuras.GetUnitAuraBySpellID
@@ -1926,7 +2014,7 @@ end
 
 -- One refresh asks for the stage from several callbacks in the same frame.
 local campStageAt, campStage, campKitID
----@return "sit"|"camp"|nil stage
+---@return CampStage? stage
 ---@return number? kitID
 local function CampStage()
     local now = GetTime()
@@ -1942,7 +2030,7 @@ end
 ---@return boolean
 local function CanRenewCamp(isAuraRestricted)
     local GameContext = BR.GameContext
-    if isAuraRestricted or GameContext.IsInCombat() or GameContext.IsResting() or IsMounted() then
+    if isAuraRestricted or GameContext.IsInCombat() or GameContext.IsResting() or GameContext.IsMounted() then
         return false
     end
     return CampStage() ~= nil
@@ -2140,7 +2228,7 @@ local BUFF_TABLES = {
             icons = { spells = { 10958 } },
             castOnMissing = true,
             groupCast = { { spellID = 27683, reagent = 17029 } },
-            defaultEnabled = false, -- opt-in: only shadow damage fights want it
+            defaultEnabled = false, -- Only fights with shadow damage need it.
             chatRequestable = true,
         },
     },
@@ -2252,7 +2340,7 @@ local BUFF_TABLES = {
             buffIdOverride = SKYBORNE_AURAS,
             getExpirationInfo = SkyborneAuraExpiration,
             key = "skyborneAttunement",
-            defaultEnabled = false, -- opt-in: ships disabled
+            defaultEnabled = false,
             name = L["Buff.SkyborneAttunement"],
             overlayText = L["Overlay.FindLeyline"],
             icons = {
@@ -2313,7 +2401,7 @@ local BUFF_TABLES = {
         -- The stance bar stays readable in combat, so this reminder works there.
         {
             key = "druidWrongForm",
-            defaultEnabled = false, -- opt-in: ships disabled
+            defaultEnabled = false,
             name = L["Buff.DruidForm"],
             class = "DRUID",
             overlayText = L["Overlay.WrongForm"],
@@ -2416,8 +2504,8 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.ApplyPoison"],
             requiresSpellID = POISONS_SKILL,
             castSpellID = POISONS_SKILL,
-            visibilityCondition = function()
-                return not BR.BuffState.IsRestricted()
+            visibilityCondition = function(isAuraRestricted)
+                return not isAuraRestricted
             end,
             customCheck = function()
                 return HandMissingPoison() ~= nil
@@ -2451,8 +2539,8 @@ local BUFF_TABLES = {
             enchantDuration = 3600, -- seconds
             -- An unarmed hand or a fishing pole takes no imbue.
             visibilityCondition = function()
-                local subclass = BR.BuffState.GetWeaponSubclass(16)
-                return subclass ~= nil and subclass ~= 20 -- Enum.ItemWeaponSubclass.Fishingpole
+                local subclass = BR.BuffState.GetWeaponSubclass(INVSLOT_MAINHAND)
+                return subclass ~= nil and subclass ~= FISHING_POLE
             end,
             icons = {
                 spells = { 16362, 16342, 16316, 16356 }, -- Windfury, Flametongue, Rockbiter, Frostbrand
@@ -2476,13 +2564,13 @@ local BUFF_TABLES = {
             enchantID = WARLOCK_STONE_ENCHANTS,
             enchantDuration = 7200, -- seconds
             visibilityCondition = function()
-                return HandHoldsWeapon(16)
+                return HandHoldsWeapon(INVSLOT_MAINHAND)
             end,
             customCheck = function()
                 if not HighestKnownSpell(WARLOCK_STONE_CREATE) then
                     return nil
                 end
-                local id = BR.BuffState.GetWeaponImbue(16)
+                local id = BR.BuffState.GetWeaponImbue(INVSLOT_MAINHAND)
                 local picked = PickedStone()
                 return not (id and (picked and picked.enchants or WARLOCK_STONE_ENCHANTS)[id])
             end,
@@ -2504,7 +2592,7 @@ local BUFF_TABLES = {
         -- The stance bar stays readable in combat, so this reminder works there.
         {
             key = "warriorWrongStance",
-            defaultEnabled = false, -- opt-in: ships disabled
+            defaultEnabled = false,
             name = L["Buff.WarriorStance"],
             class = "WARRIOR",
             overlayText = L["Overlay.WrongStance"],
@@ -2708,15 +2796,40 @@ local BUFF_TABLES = {
             key = "soulstoneItem",
             name = L["Buff.SoulstoneItem"],
             casterClass = "WARLOCK",
-            overlayText = L["Overlay.NoSoulstone"],
+            overlayText = L["Overlay.NoSoulstoneInBags"],
             icons = { spells = { 693 } }, -- Create Soulstone (Minor)
-            defaultEnabled = false, -- opt-in: ships disabled
+            defaultEnabled = false,
             suppressedByEntry = "soulstone", -- the Soulstone click creates a stone too
             visibilityCondition = function()
                 return playerClass == "WARLOCK" and HighestKnownSpell(CREATE_SOULSTONE) ~= nil
             end,
             clickMacro = function()
                 return CastHighestKnownMacro(CREATE_SOULSTONE)
+            end,
+        },
+        {
+            key = "scroll",
+            name = L["Buff.Scroll"],
+            overlayText = L["Overlay.UseScroll"],
+            infoTooltip = { title = L["Buff.Scroll"], desc = L["Tooltip.Scroll.Desc"] },
+            icons = {
+                textures = { 134938 },
+                dynamic = function()
+                    local itemID = PickScroll()
+                    return itemID and C_Item.GetItemIconByID(itemID)
+                end,
+            },
+            defaultEnabled = false,
+            visibilityCondition = function(isAuraRestricted)
+                return not isAuraRestricted
+            end,
+            customCheck = function()
+                return PickScroll() ~= nil
+            end,
+            tooltipItemID = PickScroll,
+            clickMacro = function()
+                local itemID = PickScroll()
+                return itemID and ("/use item:" .. itemID) or ""
             end,
         },
         {
@@ -2728,8 +2841,8 @@ local BUFF_TABLES = {
             groupId = "weaponBuff",
             icons = { textures = { 134727, 135252 } }, -- Brilliant Wizard Oil, Dense Sharpening Stone
             consumableCategory = "weapon",
-            visibilityCondition = function()
-                return not BR.BuffState.IsRestricted()
+            visibilityCondition = function(isAuraRestricted)
+                return not isAuraRestricted
             end,
             disabledInCompetitivePvP = true,
         },
@@ -2742,8 +2855,8 @@ local BUFF_TABLES = {
             groupId = "weaponBuff",
             icons = { textures = { 134727, 135252 } }, -- Brilliant Wizard Oil, Dense Sharpening Stone
             consumableCategory = "weapon",
-            visibilityCondition = function()
-                return not BR.BuffState.IsRestricted() and BR.BuffState.HasOffHandWeapon()
+            visibilityCondition = function(isAuraRestricted)
+                return not isAuraRestricted and BR.BuffState.HasOffHandWeapon()
             end,
             disabledInCompetitivePvP = true,
         },
@@ -2804,7 +2917,7 @@ local BUFF_TABLES = {
         -- spellID gives the click overlay a known spell. PreClick replaces it with the pick.
         {
             key = "driveByBuffs",
-            defaultEnabled = false, -- opt-in: casts on strangers
+            defaultEnabled = false, -- The click casts on strangers.
             name = L["Buff.DriveByBuffs"],
             spellID = SINGLE_TARGET_RANKS,
             icons = {
@@ -2899,7 +3012,7 @@ local BUFF_TABLES = {
         },
         {
             key = "repairGear",
-            defaultEnabled = false, -- opt-in: ships disabled
+            defaultEnabled = false,
             name = L["Buff.RepairGear"],
             icons = { textures = { 136241 } }, -- Trade_BlackSmithing
             overlayText = L["Overlay.Repair"],

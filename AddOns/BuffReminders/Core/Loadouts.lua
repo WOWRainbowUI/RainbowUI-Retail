@@ -9,22 +9,21 @@ end
 -- ============================================================================
 -- LOADOUT DETECTION (talents / talent loadouts / equipment sets)
 -- ============================================================================
--- Pure detection helpers for the "loadout" reminder category. None of them touch
--- the aura API, so they stay accurate in combat, encounters and M+.
+-- Detection helpers for the "loadout" reminder category. None of them read the aura
+-- API, so they stay accurate in combat, in encounters, and in Mythic+.
 --
--- BINDING. A rule stores the character and spec whose IDs its detection reads, so
--- a shared profile cannot leak one character's rules onto another as false
--- reminders. The save path stamps the binding; this module only reads it.
--- A rule with no stored specID or character applies everywhere.
+-- A rule stores the character and the spec whose IDs its detection reads, so a shared
+-- profile cannot show the rules of one character as false reminders on another. The
+-- save path writes this binding, and this module only reads it. A rule with no stored
+-- specID or character applies everywhere.
 
 local Loadouts = {}
 
 local TalentLoadoutEx = BR.TalentLoadoutEx
+local GetPlayerSpecId = BR.GameContext.GetPlayerSpecId
 
 local IsSpellInSpellBook = C_SpellBook.IsSpellInSpellBook
 local IsSpellKnown = C_SpellBook.IsSpellKnown
-local GetSpecialization = GetSpecialization
-local GetSpecializationInfo = GetSpecializationInfo
 local GetSpecializationInfoByID = GetSpecializationInfoByID
 local UnitName = UnitName
 local GetRealmName = GetRealmName
@@ -38,37 +37,19 @@ local DEFAULT_TALENT_ICON = 133741 -- inv_misc_book_09: generic talent/loadout b
 local DEFAULT_GEAR_ICON = 7539422 -- ui-transmog-showequippedgear: fallback for sets with no icon
 local QUESTION_MARK_ICON = 134400
 
--- Bodies stay at file scope, not inline `pcall(function() ... end)`, so the
--- refresh-path callers below do not allocate a closure per rule per refresh.
-local function ResolveCurrentSpecID()
-    local idx = GetSpecialization()
-    if not idx then
-        return 0
-    end
-    return (GetSpecializationInfo(idx)) or 0
-end
-
----Resolve the player's current spec ID (0 if none / not yet available).
----Prefers State's cached spec, so the per-rule refresh gating reuses one value
----instead of one spec API query per rule. Falls back to a live query while
----BR.StateHelpers is absent: Loadouts loads before State.
+---The player's spec ID, or 0 before the spec loads.
 ---@return number
 local function GetCurrentSpecID()
-    local helpers = BR.StateHelpers
-    if helpers and helpers.GetPlayerSpecId then
-        return helpers.GetPlayerSpecId() or 0
-    end
-    local ok, specID = pcall(ResolveCurrentSpecID)
-    return (ok and specID) or 0
+    return GetPlayerSpecId() or 0
 end
 Loadouts.GetCurrentSpecID = GetCurrentSpecID
 
--- Character identity never changes during a session, so memoize it once. Only
--- cached after name AND realm resolve, so an early call cannot poison it with "?".
+-- The key is memoized only after the name and the realm resolve, so an early call
+-- cannot cache a "?".
 local cachedCharacterKey
 
----Stable identity for the current character ("Name - Realm"). Equipment / loadout
----rules bind to this because their IDs (setID, configID) are per-character.
+---The "Name - Realm" key of the current character. Gear and loadout rules bind to it,
+---because setID and configID are per character.
 ---@return string
 function Loadouts.GetCurrentCharacterKey()
     if cachedCharacterKey then
@@ -105,67 +86,24 @@ local function CharacterDisplayName(character)
     return character:match("^(.-) %- ") or character
 end
 
----Whether a rule's saved binding (spec / character) matches the current character.
----See the BINDING note at the top of the file.
----@param rule LoadoutRule
+---@param rule LoadoutRule.Gear|LoadoutRule.Loadout
 ---@return boolean
-function Loadouts.AppliesToCurrentCharacter(rule)
-    if rule.require == "talent" then
-        if rule.specID and rule.specID ~= GetCurrentSpecID() then
-            return false
-        end
-    elseif rule.require == "loadout" then
-        if rule.character and rule.character ~= Loadouts.GetCurrentCharacterKey() then
-            return false
-        end
-        if rule.specID and rule.specID ~= GetCurrentSpecID() then
-            return false
-        end
-    elseif rule.require == "gear" then
-        if rule.character and rule.character ~= Loadouts.GetCurrentCharacterKey() then
-            return false
-        end
-    end
-    return true
+local function MatchesCharacter(rule)
+    return not rule.character or rule.character == Loadouts.GetCurrentCharacterKey()
 end
 
----Human-readable "what this rule was saved on" for the list page, plus the class
----token so the caller can class-color it:
----  * talent  -> "<Spec> <Class>" (no character anchor, so name the class)
----  * gear    -> "<Name>"
----  * loadout -> "<Spec> - <Name>"  (spec-first, matching the talent ordering)
----Realm is stripped for display (see CharacterDisplayName); it lives on the rule
----for matching only. Returns nil text when the rule stores no binding.
----@param rule LoadoutRule
----@return string? text, string? classToken
-function Loadouts.GetBindingLabel(rule)
-    if rule.require == "talent" then
-        local specName = ResolveSpecName(rule.specID)
-        if not specName then
-            return nil, rule.class
-        end
-        local className = rule.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[rule.class]
-        if className then
-            return BR.L["Loadout.SpecClass"]:format(specName, className), rule.class
-        end
-        return specName, rule.class
-    elseif rule.require == "gear" then
-        return CharacterDisplayName(rule.character), rule.class
-    elseif rule.require == "loadout" then
-        local specName = ResolveSpecName(rule.specID)
-        local charName = CharacterDisplayName(rule.character)
-        if charName and specName then
-            return specName .. " \194\183 " .. charName, rule.class
-        end
-        return charName or specName, rule.class
-    end
-    return nil, rule.class
+---@param rule LoadoutRule.Talent|LoadoutRule.Loadout
+---@return boolean
+local function MatchesSpec(rule)
+    return not rule.specID or rule.specID == GetCurrentSpecID()
 end
 
 -- ----------------------------------------------------------------------------
--- Requirement checks (return true == player is already correctly set up)
+-- Requirement checks: true when the player already meets the rule
 -- ----------------------------------------------------------------------------
 
+-- Bodies stay at file scope, not inline `pcall(function() ... end)`, so the
+-- refresh-path callers do not allocate a closure per rule per refresh.
 local function ResolveTalentKnown(spellID)
     return IsSpellInSpellBook(spellID, nil, true) or IsSpellKnown(spellID)
 end
@@ -183,7 +121,7 @@ end
 local function ResolveLoadoutActive(specID, name)
     local cfgID = C_ClassTalents and C_ClassTalents.GetLastSelectedSavedConfigID(specID)
     if not cfgID then
-        return false -- on a starter / unsaved build: no named loadout active
+        return false -- A starter or unsaved build has no named loadout.
     end
     local info = C_Traits and C_Traits.GetConfigInfo(cfgID)
     return info ~= nil and info.name == name
@@ -242,32 +180,193 @@ function Loadouts.IsSetEquipped(setID)
     return ok and equipped or false
 end
 
----Whether the rule's expectation is currently met (no reminder needed).
+-- ----------------------------------------------------------------------------
+-- Rule variants: one handler table for each value of `require`
+-- ----------------------------------------------------------------------------
+
+---@class LoadoutRuleHandlers
+---@field appliesToCurrentCharacter fun(rule: LoadoutRule): boolean
+---@field bindingLabel fun(rule: LoadoutRule): string?
+---@field isSatisfied fun(rule: LoadoutRule): satisfied: boolean, known: boolean
+---@field icon fun(rule: LoadoutRule): (number|string)? nil: the stored icon or the default applies
+
+---@param rule LoadoutRule.Gear
+---@return string?
+local function GearBindingLabel(rule)
+    return CharacterDisplayName(rule.character)
+end
+
+---@param rule LoadoutRule.Gear
+---@return boolean, boolean
+local function GearIsSatisfied(rule)
+    return Loadouts.IsSetEquipped(rule.gear and rule.gear.setID), true
+end
+
+---@param rule LoadoutRule.Gear
+---@return (number|string)?
+local function GearIcon(rule)
+    if not (rule.gear and rule.gear.setID) then
+        return nil
+    end
+    -- GetEquipmentSetInfo -> name, iconFileID, ...
+    local ok, _, icon = pcall(C_EquipmentSet.GetEquipmentSetInfo, rule.gear.setID)
+    if ok and icon and icon ~= QUESTION_MARK_ICON then
+        return icon
+    end
+    return DEFAULT_GEAR_ICON
+end
+
+---@param rule LoadoutRule.Talent
+---@return string?
+local function TalentBindingLabel(rule)
+    local specName = ResolveSpecName(rule.specID)
+    if not specName then
+        return nil
+    end
+    local className = rule.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[rule.class]
+    if className then
+        return BR.L["Loadout.SpecClass"]:format(specName, className)
+    end
+    return specName
+end
+
+---@param rule LoadoutRule.Talent
+---@return boolean, boolean
+local function TalentIsSatisfied(rule)
+    return Loadouts.IsTalentKnown(rule.spellID), true
+end
+
+---@param rule LoadoutRule.Talent
+---@return (number|string)?
+local function TalentIcon(rule)
+    return rule.spellID and BR.Icons.GetBuffTexture(rule.spellID) or nil
+end
+
+---@param rule LoadoutRule.Loadout
+---@return boolean
+local function LoadoutAppliesToCurrentCharacter(rule)
+    return MatchesCharacter(rule) and MatchesSpec(rule)
+end
+
+---@param rule LoadoutRule.Loadout
+---@return string?
+local function LoadoutBindingLabel(rule)
+    local specName = ResolveSpecName(rule.specID)
+    local charName = CharacterDisplayName(rule.character)
+    if charName and specName then
+        return specName .. " \194\183 " .. charName
+    end
+    return charName or specName
+end
+
+---@param rule LoadoutRule.Loadout
+---@return boolean, boolean
+local function LoadoutIsSatisfied(rule)
+    -- Loadouts are per-spec: a rule for another spec does not apply now.
+    if not MatchesSpec(rule) then
+        return true, true
+    end
+    if IsTLXRule(rule) then
+        return TalentLoadoutEx.IsLoadoutActive(rule.loadout.name)
+    end
+    return Loadouts.IsLoadoutActive(rule.specID, rule.loadout and rule.loadout.name), true
+end
+
+---@param rule LoadoutRule.Loadout
+---@return (number|string)?
+local function LoadoutIcon(rule)
+    -- A Talent Loadout Ex loadout carries its own icon, read live by name. The stored
+    -- icon applies when the addon is absent or the loadout is deleted.
+    if IsTLXRule(rule) then
+        local live = TalentLoadoutEx.GetLoadoutIcon(rule.loadout.name)
+        if live and live ~= QUESTION_MARK_ICON then
+            return live
+        end
+        if rule.icon and rule.icon ~= QUESTION_MARK_ICON then
+            return rule.icon
+        end
+    end
+    if rule.specID then
+        -- GetSpecializationInfoByID -> id, name, description, icon, ...
+        local ok, _, _, _, icon = pcall(GetSpecializationInfoByID, rule.specID)
+        if ok and icon then
+            return icon
+        end
+    end
+    return nil
+end
+
+---@type table<LoadoutRequire, LoadoutRuleHandlers>
+local HANDLERS = {
+    gear = {
+        appliesToCurrentCharacter = MatchesCharacter,
+        bindingLabel = GearBindingLabel,
+        isSatisfied = GearIsSatisfied,
+        icon = GearIcon,
+    },
+    talent = {
+        appliesToCurrentCharacter = MatchesSpec,
+        bindingLabel = TalentBindingLabel,
+        isSatisfied = TalentIsSatisfied,
+        icon = TalentIcon,
+    },
+    loadout = {
+        appliesToCurrentCharacter = LoadoutAppliesToCurrentCharacter,
+        bindingLabel = LoadoutBindingLabel,
+        isSatisfied = LoadoutIsSatisfied,
+        icon = LoadoutIcon,
+    },
+}
+
+---True when the spec and character binding of a rule matches the current character.
+---@param rule LoadoutRule
+---@return boolean
+function Loadouts.AppliesToCurrentCharacter(rule)
+    local handlers = HANDLERS[rule.require]
+    return not handlers or handlers.appliesToCurrentCharacter(rule)
+end
+
+---The binding label of a rule for the list page, and the class token for the class color.
+---The label omits the realm. Returns nil text when the rule stores no binding.
+---@param rule LoadoutRule
+---@return string? text, string? classToken
+function Loadouts.GetBindingLabel(rule)
+    local handlers = HANDLERS[rule.require]
+    return handlers and handlers.bindingLabel(rule), rule.class
+end
+
+---True when the player meets the rule and no reminder shows.
 ---The second return value reports whether the answer is settled. Callers must not
 ---cache an unsettled answer, because no event announces the moment it settles.
 ---@param rule LoadoutRule
 ---@return boolean satisfied
 ---@return boolean known
 function Loadouts.IsSatisfied(rule)
-    if rule.require == "gear" then
-        return Loadouts.IsSetEquipped(rule.gear and rule.gear.setID), true
-    elseif rule.require == "talent" then
-        return Loadouts.IsTalentKnown(rule.spellID), true
-    elseif rule.require == "loadout" then
-        -- Loadouts are per-spec: a rule for another spec does not apply now.
-        if rule.specID and rule.specID ~= GetCurrentSpecID() then
-            return true, true
-        end
-        if IsTLXRule(rule) then
-            return TalentLoadoutEx.IsLoadoutActive(rule.loadout.name)
-        end
-        return Loadouts.IsLoadoutActive(rule.specID, rule.loadout and rule.loadout.name), true
+    local handlers = HANDLERS[rule.require]
+    if not handlers then
+        return true, true
     end
-    return true, true
+    return handlers.isSatisfied(rule)
+end
+
+---The icon of a rule. A set or spec icon can change after the save, so the icon resolves
+---live. Falls back to the stored icon of the rule, then to a default for the rule type.
+---@param rule LoadoutRule
+---@return number|string
+function Loadouts.GetRuleIcon(rule)
+    local handlers = HANDLERS[rule.require]
+    local icon = handlers and handlers.icon(rule)
+    if icon then
+        return icon
+    end
+    if rule.icon and rule.icon ~= QUESTION_MARK_ICON then
+        return rule.icon
+    end
+    return DEFAULT_TALENT_ICON
 end
 
 -- ----------------------------------------------------------------------------
--- Instance context match (empty list == any)
+-- Instance context match: an empty list matches any instance
 -- ----------------------------------------------------------------------------
 
 ---@param instances table[]?
@@ -276,12 +375,9 @@ function Loadouts.CurrentInstanceMatches(instances)
     if not instances or #instances == 0 then
         return true
     end
-    -- Name is the one identifier that lines up across dungeons (GetMapUIInfo) and
-    -- raids (Encounter Journal) with GetInstanceInfo, so it is the primary key. The
-    -- challenge-map id is an exact match inside a keystone; mapID is a last resort.
-    -- Identity comes from State's content-type cache: one GetInstanceInfo per zone
-    -- instead of one per rule per refresh. State loads after this file, but only
-    -- State.Refresh calls this function, so the runtime access is safe.
+    -- Only the name matches GetInstanceInfo for both dungeons (GetMapUIInfo) and raids
+    -- (Encounter Journal), so it is the primary key. The challenge map ID matches
+    -- exactly inside a keystone, and mapID is the last resort.
     local name, instanceID, activeChallenge = BR.GameContext.GetInstanceContext()
     for _, inst in ipairs(instances) do
         if inst.name and inst.name == name then
@@ -298,7 +394,7 @@ function Loadouts.CurrentInstanceMatches(instances)
 end
 
 -- ----------------------------------------------------------------------------
--- Picker population (used by the rule editor dialog)
+-- Picker population
 -- ----------------------------------------------------------------------------
 
 ---List the saved talent loadouts for a spec.
@@ -346,7 +442,7 @@ function Loadouts.ListEquipmentSets()
     return out
 end
 
----List the current season's instances (M+ dungeons + current raid tier).
+---List the instances of the current season: the Mythic+ dungeons and the current raid tier.
 ---@return { id: number, mapID: number?, name: string, icon: number?, kind: string }[]
 function Loadouts.ListCurrentInstances()
     local out = {}
@@ -372,9 +468,7 @@ function Loadouts.ListCurrentInstances()
         EJ_SelectTier(EJ_GetCurrentTier())
         local i = 1
         while true do
-            -- 10th return = shouldDisplayDifficulty: false for world-boss groupings
-            -- (e.g. the "Midnight" world-boss zone), true for real raid instances.
-            -- (Slot 9 is the instance link string; mapID sits at 8, shifting this.)
+            -- shouldDisplayDifficulty is false for a world boss group and true for a raid.
             local instanceID, name, _, _, buttonImage, _, _, _, _, shouldDisplayDifficulty =
                 EJ_GetInstanceByIndex(i, true)
             if not instanceID then
@@ -387,56 +481,6 @@ function Loadouts.ListCurrentInstances()
         end
     end)
     return out
-end
-
--- ----------------------------------------------------------------------------
--- Display + fix helpers
--- ----------------------------------------------------------------------------
-
----Resolve the icon for a rule. The set or spec icon changes after the rule is
----saved, so this resolves live on each refresh. Falls back to the rule's cached
----icon, then to a per-type default.
----@param rule LoadoutRule
----@return number|string
-function Loadouts.GetRuleIcon(rule)
-    if rule.require == "talent" and rule.spellID then
-        local tex = BR.Icons.GetBuffTexture(rule.spellID)
-        if tex then
-            return tex
-        end
-    elseif rule.require == "gear" and rule.gear and rule.gear.setID then
-        -- GetEquipmentSetInfo -> name, iconFileID, ...
-        local ok, _, icon = pcall(C_EquipmentSet.GetEquipmentSetInfo, rule.gear.setID)
-        if ok and icon and icon ~= QUESTION_MARK_ICON then
-            return icon
-        end
-        return DEFAULT_GEAR_ICON
-    elseif rule.require == "loadout" then
-        -- A Talent Loadout Ex loadout carries its own icon. Resolve it live by name,
-        -- so a re-icon inside that addon shows up. Falls back to the rule's snapshot
-        -- when the addon is absent or the loadout is deleted.
-        if IsTLXRule(rule) then
-            local live = TalentLoadoutEx.GetLoadoutIcon(rule.loadout.name)
-            if live and live ~= QUESTION_MARK_ICON then
-                return live
-            end
-            if rule.icon and rule.icon ~= QUESTION_MARK_ICON then
-                return rule.icon
-            end
-            -- fall through to the spec icon below
-        end
-        if rule.specID then
-            -- GetSpecializationInfoByID -> id, name, description, icon, ...
-            local ok, _, _, _, icon = pcall(GetSpecializationInfoByID, rule.specID)
-            if ok and icon then
-                return icon
-            end
-        end
-    end
-    if rule.icon and rule.icon ~= QUESTION_MARK_ICON then
-        return rule.icon
-    end
-    return DEFAULT_TALENT_ICON
 end
 
 BR.Loadouts = Loadouts

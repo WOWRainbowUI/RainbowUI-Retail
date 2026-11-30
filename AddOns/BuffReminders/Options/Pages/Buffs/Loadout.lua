@@ -9,22 +9,13 @@ end
 -- ============================================================================
 -- LOADOUT REMINDERS PAGE
 -- ============================================================================
--- List of user-defined loadout reminders, one row per rule. Add and edit open
--- BR.Options.Dialogs.LoadoutReminder.Show.
---
--- Built on the shared BR.Options.Helpers.ListEditor skeleton: rows flow in the
--- page's own scroll container, with no nested scroll box. This page supplies
--- only the data source (getItems) and the row content (fillRow).
---
--- Display styling for the loadout category lives on the Categories page's
--- Loadout tab. This page is only the rule-list editor.
+-- The rule-list editor of the loadout reminders. The styling of the category is on its
+-- Categories tab.
 
 local L = BR.L
 local Components = BR.Components
 local CreateButton = BR.CreateButton
 local ListEditor = BR.Options.Helpers.ListEditor
-
-local UpdateDisplay = BR.Display.Update
 
 local TEXCOORD_INSET = BR.TEXCOORD_INSET
 
@@ -36,6 +27,7 @@ local ACTION_BUTTON_WIDTH = 60
 local ACTION_BUTTON_HEIGHT = 22
 local ACTION_BUTTON_GAP = 8
 
+---@type table<LoadoutRequire, string>
 local REQUIRE_LABELS = {
     gear = "Loadout.Require.Gear",
     talent = "Loadout.Require.Talent",
@@ -45,6 +37,7 @@ local REQUIRE_LABELS = {
 local SCOPE_LABELS = BR.Options.LoadoutScopeLabel
 
 ---One-line summary of a rule: requirement target + where it applies.
+---@param rule LoadoutRule
 local function FormatSummary(rule)
     local kind = L[REQUIRE_LABELS[rule.require] or "Loadout.Require.Gear"]
     local target
@@ -94,8 +87,7 @@ local function FillRowBody(body, key, rule, onEdit, onDelete)
             return BR.StateHelpers.IsBuffEnabled(key)
         end,
         onChange = function(checked)
-            BR.profile.enabledBuffs[key] = checked
-            UpdateDisplay()
+            BR.Config.Set("enabledBuffs." .. key, checked)
         end,
     })
     checkbox:SetPoint("LEFT", 0, 0)
@@ -149,7 +141,6 @@ local function FillRowBody(body, key, rule, onEdit, onDelete)
     end
 end
 
--- Sorted {key, rule} list of the user's loadout reminders, alphabetized by name.
 local function GetSortedRules()
     local rules = BR.profile.loadoutReminders or {}
     local items = {}
