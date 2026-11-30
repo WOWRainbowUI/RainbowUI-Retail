@@ -1,6 +1,6 @@
 ## Interface: 120100, 120105, 16001
 ## Title: Coolinator
-## Version: 172
+## Version: 175
 ## Author: plusmouse
 ## OptionalDeps: Masque
 ## SavedVariables: COOLINATOR_CONFIG
@@ -80,6 +80,7 @@ Display/Group.lua
 Display/Stack.lua
 Display/AbilityChargesStatusBar.lua
 Display/SwingBar.lua
+Display/WeaponEnchant.lua
 Display/Spacer.lua
 Display/AbilityTracking.lua
 Display/BaseLayout.lua

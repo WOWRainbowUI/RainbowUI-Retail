@@ -89,7 +89,6 @@ function addonTable.Display.AbilityStatusBarMixin:UpdateSpellByID(spellID)
       cooldownInfo = C_Spell.GetSpellCooldown(spellID)
       self:SetShown(cooldownInfo.isActive and (not self.ignoreGCD or not cooldownInfo.isOnGCD))
       if not self:IsShown() then
-        self:SetSize(0.001, 0.001)
         self.ticker:Cancel()
         self.ticker = nil
       end

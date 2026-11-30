@@ -70,6 +70,23 @@ local iconTexts = {
     widthLimit = 0.9,
   }
 }
+local enchantTexts = {
+  count = {
+    anchor = {"BOTTOMRIGHT", 18, -18},
+    scale = 1,
+    color = GetColor("ffffff"),
+    visible = true,
+    widthLimit = 0.8,
+  },
+  cooldown = {
+    anchor = {},
+    scale = 1.20,
+    color = GetColor("FFFFFF"),
+    visible = true,
+    showFractions = false,
+    widthLimit = 0.9,
+  }
+}
 local castBarTexts = {
   name = {
     anchor = {"LEFT", 8, 0},
@@ -339,6 +356,20 @@ addonTable.Designer.Defaults = {
     showIcon = true,
     whenCooldown = "desaturate",
     whenReady = "none",
+    glowColor = GetColor("ffe114"),
+  },
+  WeaponEnchantIcon = {
+    kind = "icon",
+    style = "blizzard",
+    resource = {kind = "weaponEnchant", spellID = nil, itemID = nil},
+    height = 1, scale = 1, alpha = 1,
+    texts = enchantTexts,
+    showSwipe = true,
+    swipeColor = GetColor("000000", 0.8),
+    reverse = true,
+    showIcon = true,
+    whenActive = "none",
+    whenInactive = "hide",
     glowColor = GetColor("ffe114"),
   },
   AuraBar = {

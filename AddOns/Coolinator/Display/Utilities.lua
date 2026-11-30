@@ -408,7 +408,38 @@ do
   local function ApplySpellRanks(target, spellID, index)
     if addonTable.Constants.IsForever and addonTable.Constants.TotemsRankMapping[spellID] then
       for _, altSpellID in pairs(addonTable.Constants.TotemsRankMapping[spellID]) do
-        target[altSpellID] = index
+        if target[altSpellID] then
+          if tIndexOf(target[altSpellID], index) == nil then
+            table.insert(target[altSpellID], index)
+            table.sort(target[altSpellID])
+          end
+        else
+          target[altSpellID] = {index}
+        end
+      end
+    end
+  end
+
+  local function AddSpellToIndex(target, spellID, index)
+    if target[spellID] then
+      if tIndexOf(target[spellID], index) == nil then
+        table.insert(target[spellID], index)
+        table.sort(target[spellID])
+      end
+    else
+      target[spellID] = {index}
+    end
+    ApplySpellRanks(target, spellID, index)
+  end
+
+  local function RemoveSpellsFromIndex(target, index)
+    for spellID, indexes in pairs(target) do
+      local i = tIndexOf(indexes, index)
+      if i ~= nil then
+        table.remove(indexes, i)
+        if #indexes == 0 then
+          target[spellID] = nil
+        end
       end
     end
   end
@@ -436,19 +467,14 @@ do
         totemMonitor:SetScript("OnUpdate", nil)
         table.sort(indexes)
         for _, index in ipairs(indexes) do
-          for spellID, otherIndex in pairs(spellIDToIndex) do
-            if index == otherIndex then
-              spellIDToIndex[spellID] = nil
-              break
-            end
-          end
+          RemoveSpellsFromIndex(spellIDToIndex, index)
           if GetTotemDuration(index) ~= nil then
             if queued then
-              spellIDToIndex[queued] = index
+              AddSpellToIndex(spellIDToIndex, queued, index)
               ApplySpellRanks(spellIDToIndex, queued, index)
               queued = addonTable.Constants.TotemSequenceOverrides[queued]
             elseif addonTable.Constants.ProcTotems[class] then
-              spellIDToIndex[addonTable.Constants.ProcTotems[class]] = index
+              AddSpellToIndex(spellIDToIndex, addonTable.Constants.ProcTotems[class], index)
             end
           end
           addonTable.CallbackRegistry:TriggerEvent("Update.Totems")
@@ -462,7 +488,7 @@ do
         if issecretvalue(spellID) then
           return
         elseif spellID then
-          tmp[spellID] = i
+          AddSpellToIndex(tmp, spellID, i)
           ApplySpellRanks(tmp, spellID, i)
         end
       end
@@ -550,25 +576,21 @@ do
       [Enum.PlayerSwingType.MainHand] = C_DurationUtil.CreateDuration(),
     }
   end
-  local timers = {}
 
   if C_EventUtils.IsEventValid("PLAYER_SWING") then
     local monitor = CreateFrame("Frame")
+    local signaller = C_Timer.NewTimedSignalMap(function(kind)
+      times[kind]:SetTimeFromStart(0, 0)
+      addonTable.CallbackRegistry:TriggerEvent("Update.SwingTimer", kind)
+    end)
     monitor:SetScript("OnEvent", function(_, eventName, ...)
       if eventName == "PLAYER_SWING" then
         local duration, kind = ...
         local start = GetTime()
         times[kind]:SetTimeFromStart(start, duration)
         addonTable.CallbackRegistry:TriggerEvent("Update.SwingTimer", kind)
-        if timers[kind] then
-          timers[kind]:Cancel()
-        end
-        timers[kind] = C_Timer.NewTimer(duration + 0.05, function()
-          if times[kind]:GetStartTime() == start then
-            times[kind]:SetTimeFromStart(0, 0)
-          end
-          addonTable.CallbackRegistry:TriggerEvent("Update.SwingTimer", kind)
-        end)
+        signaller:CancelSignal(kind)
+        signaller:SignalAfter(kind, duration + 0.05)
       end
     end)
     monitor:RegisterEvent("PLAYER_SWING")

@@ -264,6 +264,23 @@ local barTextureNoForegroundColor = {
     },
   }
 }
+local pipIndex = {
+  label = addonTable.Locales.GENERAL,
+  entries = {
+    {
+      label = addonTable.Locales.INDEX,
+      kind = "slider",
+      min = 1, max = 10,
+      valuePattern = "%d",
+      setter = function(details, value)
+        details.index = value
+      end,
+      getter = function(details)
+        return details.index
+      end,
+    },
+  }
+}
 local classBarThresholds = {
   label = addonTable.Locales.THRESHOLDS,
   entries = {
@@ -606,7 +623,19 @@ local auraGeneralSelf = {
       getter = function(details)
         return details.playerSourced
       end,
-    }
+    },
+    {
+      label = addonTable.Locales.INDEX,
+      kind = "slider",
+      min = 1, max = 10,
+      valuePattern = "%d",
+      setter = function(details, value)
+        details.index = value
+      end,
+      getter = function(details)
+        return details.index
+      end,
+    },
   },
 }
 
@@ -852,6 +881,88 @@ addonTable.Designer.WidgetConfiguration = {
                   "glow-marching-ants",
                   "glow-static",
                   "desaturate",
+                }
+              end,
+              setter = function(details, value)
+                details.whenInactive = value
+              end,
+              getter = function(details)
+                return details.whenInactive
+              end,
+            },
+            { kind = "spacer" },
+            {
+              label = addonTable.Locales.GLOW_COLOR,
+              kind = "colorPicker",
+              setter = function(details, value)
+                details.glowColor = value
+              end,
+              getter = function(details)
+                return details.glowColor
+              end,
+            },
+            {
+              label = addonTable.Locales.REVERSE_GLOW,
+              kind = "checkbox",
+              setter = function(details, value)
+                details.glowReverse = value
+              end,
+              getter = function(details)
+                return details.glowReverse
+              end,
+            },
+          },
+        },
+      }
+    },
+    ["weaponEnchant"] = {
+      ["*"] = {
+        iconTexts,
+        iconCooldown,
+        {
+          label = addonTable.Locales.ACTIVE,
+          entries = {
+            {
+              label = addonTable.Locales.WHEN_ACTIVE,
+              kind = "dropdown",
+              getInitData = function(details)
+                return {
+                  addonTable.Locales.NONE,
+                  addonTable.Locales.DESATURATE,
+                  addonTable.Locales.HIDE,
+                }, {
+                  "none",
+                  "desaturate",
+                  "hide",
+                }
+              end,
+              setter = function(details, value)
+                details.whenActive = value
+              end,
+              getter = function(details)
+                return details.whenActive
+              end,
+            },
+            {
+              label = addonTable.Locales.WHEN_INACTIVE,
+              kind = "dropdown",
+              getInitData = function(details)
+                return {
+                  addonTable.Locales.NOTHING,
+                  addonTable.Locales.DESATURATE,
+                  addonTable.Locales.HIDE,
+                  addonTable.Locales.PIXEL_GLOW,
+                  addonTable.Locales.MARCHING_ANTS_GLOW,
+                  addonTable.Locales.FLASH_GLOW,
+                  addonTable.Locales.STATIC_GLOW,
+                }, {
+                  "none",
+                  "desaturate",
+                  "hide",
+                  "glow-pixel",
+                  "glow-marching-ants",
+                  "glow-flash",
+                  "glow-static",
                 }
               end,
               setter = function(details, value)
@@ -1218,30 +1329,37 @@ addonTable.Designer.WidgetConfiguration = {
         --valueBarTexts,
       },
       ["holy-power"] = {
+        pipIndex,
         pipBarTextures,
         --valueBarTexts,
       },
       ["combo-points"] = {
+        pipIndex,
         comboPipBarTextures,
         --valueBarTexts,
       },
       ["soul-shards"] = {
+        pipIndex,
         pipBarTextures,
         --valueBarTexts,
       },
       ["essence"] = {
+        pipIndex,
         pipBarTextures,
         --valueBarTexts,
       },
       ["chi"] = {
+        pipIndex,
         pipBarTextures,
         --valueBarTexts,
       },
       ["maelstrom-weapon"] = {
+        pipIndex,
         pipBarTextures,
         --valueBarTexts,
       },
       ["arcane-charges"] = {
+        pipIndex,
         pipBarTextures,
         --valueBarTexts,
       },

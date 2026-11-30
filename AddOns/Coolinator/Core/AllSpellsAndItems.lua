@@ -29,16 +29,45 @@ elseif addonTable.Constants.IsForever then
     local auraTracked = C_CooldownViewer.GetCooldownViewerCategorySet(Enum.CooldownViewerCategory.TrackedBuff, true)
     local auraBars = C_CooldownViewer.GetCooldownViewerCategorySet(Enum.CooldownViewerCategory.TrackedBar, true)
 
+    for _, entry in ipairs(addonTable.Data.Spells[UnitClassBase("player")]) do
+      local spellID = entry.spells[#entry.spells]
+      if entry.auraTag and entry.auraTag:match("AURA") then
+        table.insert(result, spellID)
+        seen[spellID] = true
+      end
+      for _, altSpellID in ipairs(entry.spells) do
+        if altSpellID ~= spellID then
+          seen[altSpellID] = true
+        end
+      end
+    end
+
+    local function SeenAnySpell(cdmInfo)
+      if seen[cdmInfo.overrideTooltipSpellID] or seen[cdmInfo.overrideSpellID] or seen[cdmInfo.spellID] then
+        return true
+      end
+      if cdmInfo.linkedSpellIDs then
+        for _, spellID in ipairs(cdmInfo.linkedSpellIDs) do
+          if seen[spellID] then
+            return tru
+          end
+        end
+      end
+      return false
+    end
+
     for _, aura in ipairs(auraTracked) do
-      local spellID = addonTable.Core.GetSpellFromCDMInfo(C_CooldownViewer.GetCooldownViewerCooldownInfo(aura))
-      if spellID and not seen[spellID] then
+      local cdmInfo = C_CooldownViewer.GetCooldownViewerCooldownInfo(aura)
+      local spellID = addonTable.Core.GetSpellFromCDMInfo(cdmInfo)
+      if spellID and not SeenAnySpell(cdmInfo) then
         table.insert(result, spellID)
         seen[spellID] = true
       end
     end
     for _, aura in ipairs(auraBars) do
-      local spellID = addonTable.Core.GetSpellFromCDMInfo(C_CooldownViewer.GetCooldownViewerCooldownInfo(aura))
-      if spellID and not seen[spellID] then
+      local cdmInfo = C_CooldownViewer.GetCooldownViewerCooldownInfo(aura)
+      local spellID = addonTable.Core.GetSpellFromCDMInfo(cdmInfo)
+      if spellID and not SeenAnySpell(cdmInfo) then
         table.insert(result, spellID)
         seen[spellID] = true
       end
@@ -210,14 +239,26 @@ if addonTable.Constants.IsRetail then
     return result
   end
 else
+  local function AnySeen(seen, list)
+    for _, spellID in ipairs(list) do
+      if seen[spellID] then
+        return true
+      end
+    end
+    return false
+  end
   function addonTable.Core.GetAllClassAbilities()
     local result = {}
     local seen = {}
 
+    tAppendAll(result, GetCDMAbilities(seen))
+
     for _, entry in ipairs(addonTable.Data.Spells[UnitClassBase("player")]) do
-      local spellID = entry.spells[#entry.spells]
-      if not C_Spell.IsSpellPassive(spellID) and (not entry.auraTag or entry.auraTag == "ABILITYANDAURA") then
-        table.insert(result, spellID)
+      if not AnySeen(seen, entry.spells) then
+        local spellID = entry.spells[#entry.spells]
+        if not C_Spell.IsSpellPassive(spellID) and (not entry.auraTag or entry.auraTag == "ABILITYANDAURA") then
+          table.insert(result, spellID)
+        end
       end
       for _, spellID in ipairs(entry.spells) do
         seen[spellID] = true

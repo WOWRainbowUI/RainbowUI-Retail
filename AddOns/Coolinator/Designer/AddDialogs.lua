@@ -249,3 +249,27 @@ function addonTable.Designer.GetEquipmentDialog()
 
   return dialog
 end
+
+function addonTable.Designer.GetWeaponImbuesDialog()
+  local all = addonTable.Constants.Imbues
+  local dialog = GetSpellIconDialog(function()
+    return all
+  end, function()
+    return {}
+  end, Kind.Spell)
+  dialog:SetTitle(addonTable.Locales.CHOOSE_IMBUE)
+
+  return dialog
+end
+
+function addonTable.Designer.GetWeaponOilsDialog()
+  local all = addonTable.Constants.WeaponOils
+  local dialog = GetSpellIconDialog(function()
+    return all
+  end, function()
+    return {}
+  end, Kind.Item)
+  dialog:SetTitle(addonTable.Locales.CHOOSE_IMBUE)
+
+  return dialog
+end

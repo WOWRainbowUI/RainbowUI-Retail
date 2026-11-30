@@ -33,6 +33,7 @@ function addonTable.Display.LayoutManagerSharedMixin:OnLoad()
     totemIcon = addonTable.Display.GeneratePool(addonTable.Display.TotemIconMixin),
     castBar = addonTable.Display.GeneratePool(addonTable.Display.CastBarMixin),
     swingBar = addonTable.Display.GeneratePool(addonTable.Display.SwingBarMixin),
+    weaponEnchant = addonTable.Display.GeneratePool(addonTable.Display.WeaponEnchantIconMixin)
   }
 end
 
@@ -109,6 +110,13 @@ function addonTable.Display.LayoutManagerSharedMixin:GetIcon(details)
       return
     end
     local frame = self.pools.cooldown:Acquire()
+    frame:Show()
+    frame:Enable()
+    frame:Setup(details)
+    return frame
+
+  elseif details.resource.kind == "weaponEnchant" then
+    local frame = self.pools.weaponEnchant:Acquire()
     frame:Show()
     frame:Enable()
     frame:Setup(details)

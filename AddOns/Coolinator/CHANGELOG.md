@@ -1,8 +1,6 @@
 # Coolinator
 
-## [172](https://github.com/TheMouseNest/Coolinator/tree/172) (2026-11-25)
-[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/171...172) 
+## [175](https://github.com/TheMouseNest/Coolinator/tree/175) (2026-11-30)
+[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/174...175) 
 
-- Update stacks for paladin holy shield  
-- Fix error on reload while restrictions active  
-- Hardcode maelstrom weapons stacks  
+- Fix another typo  

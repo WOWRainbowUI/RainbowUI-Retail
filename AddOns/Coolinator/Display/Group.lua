@@ -220,17 +220,26 @@ end
 
 local isDruid = UnitClassBase("player") == "DRUID"
 
+local function IsDruidMount()
+  local form = GetShapeshiftForm()
+  if form == 0 or not form then
+    return false
+  end
+  local _, _, _, spellID = GetShapeshiftFormInfo(form)
+  return spellID == 783
+end
+
 local visibilityStates = {
   ["on-mount"] = {
     events = {"PLAYER_MOUNT_DISPLAY_CHANGED", "UPDATE_SHAPESHIFT_FORM"},
     checker = function()
-      return IsMounted() or isDruid and GetShapeshiftForm() == 3
+      return IsMounted() or isDruid and IsDruidMount()
     end,
   },
   ["off-mount"] = {
     events = {"PLAYER_MOUNT_DISPLAY_CHANGED", "UPDATE_SHAPESHIFT_FORM"},
     checker = function()
-      return not (IsMounted() or isDruid and GetShapeshiftForm() == 3)
+      return not (IsMounted() or isDruid and IsDruidMount())
     end,
   },
   ["skyriding"] = {
@@ -326,6 +335,34 @@ local visibilityStates = {
     end,
   },
 }
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:SetScript("OnEvent", function(_, event, isLogin)
+  if event == "PLAYER_ENTERING_WORLD" and isLogin then
+    frame:RegisterEvent("UNIT_AURA")
+    return
+  end
+  frame:UnregisterEvent("UNIT_AURA")
+  frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
+  if GetNumShapeshiftForms() > 0 then
+    for i = 1, GetNumShapeshiftForms() do
+      local _, _, _, targetSpellID = GetShapeshiftFormInfo(i)
+      visibilityStates["shapeshift-" .. targetSpellID] = {
+        events = {"UPDATE_SHAPESHIFT_FORM"},
+        checker = function()
+          local form = GetShapeshiftForm()
+          if form == 0 or not form then
+            return false
+          end
+          local _, _, _, spellID = GetShapeshiftFormInfo(form)
+          return spellID == targetSpellID
+        end
+      }
+    end
+  end
+end)
+
 function addonTable.Display.GroupMixin:SetupVisibility()
   if not self.details.visibility or self.details.layout == "standalone" then
     return
@@ -333,8 +370,11 @@ function addonTable.Display.GroupMixin:SetupVisibility()
 
   for _, state in ipairs(self.details.visibility) do
     for _, condition in ipairs(state.conditions) do
-      for _, event in ipairs(visibilityStates[condition].events) do
-        self:RegisterEvent(event)
+      local details = visibilityStates[condition]
+      if details then
+        for _, event in ipairs(details.events) do
+          self:RegisterEvent(event)
+        end
       end
     end
   end
@@ -347,15 +387,20 @@ function addonTable.Display.GroupMixin:UpdateVisibility(eventName)
 
   local any = false
   for _, state in ipairs(self.details.visibility) do
-    local all = true
+    local all, missing = true, false
     for _, condition in ipairs(state.conditions) do
-      all = all and visibilityStates[condition].checker(eventName)
-      if not all then
-        break
+      local details = visibilityStates[condition]
+      if details then
+        all = all and details.checker(eventName)
+        if not all then
+          break
+        end
+      else
+        missing = true
       end
     end
 
-    if all then
+    if all and not missing then
       if state.action == "fade" then
         self:SetAlpha(self.details.alpha * 0.5)
 

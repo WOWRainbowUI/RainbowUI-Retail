@@ -72,11 +72,11 @@ addonTable.Constants.ClassResources = {
   [1456] = {},
   -- Druid
   ["DRUID"] = {"combo-points", "mana", "rage", "energy"},
-  [102] = {"astral-power"}, -- Balance
-  [103] = {"combo-points", "energy"}, -- Feral
-  [104] = {"rage"}, -- Guardian
-  [105] = {"mana"}, -- Resto
-  [1447] = {},
+  [102] = {"astral-power", "combo-points", "mana", "energy"}, -- Balance
+  [103] = {"combo-points", "mana", "energy"}, -- Feral
+  [104] = {"rage", "combo-points", "mana", "energy"}, -- Guardian
+  [105] = {"combo-points", "mana", "energy"}, -- Resto
+  [1447] = {"combo-points", "mana", "energy"},
   -- Evoker
   ["EVOKER"] = {"essence", "mana"},
   [1467] = {"essence", "mana"}, -- Devastation
@@ -187,6 +187,7 @@ addonTable.Constants.IconResourceLabelMap = {
   ["ability"] = addonTable.Locales.ABILITY,
   ["item"] = addonTable.Locales.ITEM,
   ["equipment"] = addonTable.Locales.EQUIPMENT,
+  ["weaponEnchant"] = addonTable.Locales.WEAPON_ENCHANT,
 }
 
 addonTable.Constants.BarSwingResourceMap = {
@@ -301,17 +302,51 @@ if addonTable.Constants.IsRetail then
     [325197] = 0, -- Invoke Chi-Ji the Red Crane
     [322118] = 0, -- Invoke Yu'lon the Jade Serpent
   }
+  addonTable.Constants.WeaponOils = {}
+  addonTable.Constants.Imbues = {}
 elseif addonTable.Constants.IsForever then
   addonTable.Constants.Totems = {}
   addonTable.Constants.TotemsRankMapping = {}
 
-  if UnitClassBase("player") == "SHAMAN" then
+  local function ImportTotemAbility(details)
+    for _, spellID in pairs(details.spells) do
+      addonTable.Constants.Totems[spellID] = 0
+      addonTable.Constants.TotemsRankMapping[spellID] = details.spells
+    end
+  end
+
+  local class = UnitClassBase("player")
+  if class == "SHAMAN" then
     for _, details in ipairs(addonTable.Data.Spells.SHAMAN) do
       if details.name:match(" Totem$") then
-        for _, spellID in pairs(details.spells) do
-          addonTable.Constants.Totems[spellID] = 0
-          addonTable.Constants.TotemsRankMapping[spellID] = details.spells
-        end
+        ImportTotemAbility(details)
+      end
+    end
+  elseif class == "HUNTER" then
+    for _, details in ipairs(addonTable.Data.Spells.HUNTER) do
+      if details.name == "Summon Hawk" then
+        ImportTotemAbility(details)
+      end
+    end
+  end
+
+  addonTable.Constants.WeaponOils = {3829, 3824, 20749, 20750, 20748, 20747, 20744, 20746, 20745, 287979, 23123}
+  addonTable.Constants.Imbues = {}
+
+  local function ImportImbue(details)
+    table.insert(addonTable.Constants.Imbues, details.spells[#details.spells])
+  end
+
+  if class == "SHAMAN" then
+    for _, details in ipairs(addonTable.Data.Spells.SHAMAN) do
+      if details.name:match(" Weapon$") then
+        ImportImbue(details)
+      end
+    end
+  elseif class == "ROGUE" then
+    for _, details in ipairs(addonTable.Data.Spells.ROGUE) do
+      if details.name:match(" Poison$") then
+        ImportImbue(details)
       end
     end
   end
