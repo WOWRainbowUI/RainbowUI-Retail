@@ -796,6 +796,95 @@ function MenuModule:ShowButtonTooltip(name)
     GameTooltip:Show()
 end
 
+-- Same gold used for the realm. The character name uses the class color.
+local FRIEND_NAME_COLOR = "ffecd672"
+
+local function ClassFileFromLocalizedName(className)
+    if not className or className == "" then
+        return nil
+    end
+    local lists = {LOCALIZED_CLASS_NAMES_MALE, LOCALIZED_CLASS_NAMES_FEMALE}
+    for _, list in ipairs(lists) do
+        if list then
+            for classFile, localized in pairs(list) do
+                if localized == className then
+                    return classFile
+                end
+            end
+        end
+    end
+end
+
+local function IsForeverShard(name)
+    if not name then
+        return false
+    end
+    local upper = name:upper()
+    return (upper:find("CAMWOW", 1, true) or upper:find("CAZMWOW", 1, true)) and upper:find("REALM", 1, true)
+end
+
+-- FriendsFrame uses wowProjectID, not the realm string, to decide the game icon.
+local function IsKnownWowProject(projectId)
+    return projectId == WOW_PROJECT_MAINLINE
+        or projectId == WOW_PROJECT_CLASSIC
+        or projectId == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
+        or projectId == WOW_PROJECT_WRATH_CLASSIC
+        or projectId == _G.WOW_PROJECT_CATACLYSM_CLASSIC
+        or projectId == _G.WOW_PROJECT_MISTS_CLASSIC
+        or projectId == _G.WOW_PROJECT_WOWLABS
+end
+
+local function IsForeverGameAccount(gameAccount)
+    local client = gameAccount.clientProgram
+    if client ~= BNET_CLIENT_WOW and client ~= "WoW" then
+        return false
+    end
+    if compat.isForever and gameAccount.wowProjectID == WOW_PROJECT_ID then
+        return true
+    end
+    return gameAccount.wowProjectID and not IsKnownWowProject(gameAccount.wowProjectID)
+end
+
+local function IsForeverStyle(name)
+    if not name or name == "" then
+        return false
+    end
+    local key = name:upper():gsub("%s+", "")
+    return key == "PVE" or key == "PVP" or key == "RP" or key == "RPPVP"
+end
+
+local function ColorLevel(level)
+    if not level or level <= 0 then
+        return nil
+    end
+    local color
+    if NameplateLevelFrameMixin then
+        local diff = level - UnitEffectiveLevel("player")
+        color = NameplateLevelFrameMixin:GetDifficultyColor(diff)
+    else
+        color = GetCreatureDifficultyColor(level)
+    end
+    if not color then
+        return tostring(level)
+    end
+    local r = math.floor((color.r or 1) * 255 + 0.5)
+    local g = math.floor((color.g or 1) * 255 + 0.5)
+    local b = math.floor((color.b or 1) * 255 + 0.5)
+    return string.format("|cff%02x%02x%02x%s|r", r, g, b, level)
+end
+
+local function ColorFriendName(name, classFile, level)
+    local shown = name or L["NO_INFO"]
+    local classColor = classFile and RAID_CLASS_COLORS[classFile]
+    local colorHex = classColor and classColor.colorStr or FRIEND_NAME_COLOR
+    local coloredName = "|c" .. colorHex .. shown .. "|r"
+    local coloredLevel = ColorLevel(level)
+    if coloredLevel then
+        return coloredLevel .. " " .. coloredName
+    end
+    return coloredName
+end
+
 function MenuModule:SocialHover(hoverFunc)
     return function()
         -- get out of here if showTooltips in the options is set to false
@@ -1349,7 +1438,7 @@ function MenuModule:GuildHover(hoverFunc)
                 end
 
                 local lineLeft = string.format('%s |c%s%s|r %s |cffecd672%s|r',
-                    level or '',
+                    ColorLevel(level) or '',
                     colorHex,
                     charName or name or L["NO_INFO"],
                     statusText or '',
