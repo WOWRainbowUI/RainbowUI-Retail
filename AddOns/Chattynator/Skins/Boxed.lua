@@ -227,7 +227,9 @@ local skinners = {
     if tab.selected ~= nil then
       tab:SetSelected(tab.selected)
     end
-
+    hooksecurefunc(tab, "SetNotificationColor", function(_, r, g, b)
+      tab.notificationColor={r = r, g = g, b = b}
+    end)
     tab.FlashAnimation = tab:CreateAnimationGroup()
     tab.FlashAnimation:SetLooping("BOUNCE")
     local alpha2 = tab.FlashAnimation:CreateAnimation("Alpha")
@@ -237,8 +239,16 @@ local skinners = {
     alpha2:SetDuration(0.5)
     alpha2:SetOrder(1)
     hooksecurefunc(tab, "SetFlashing", function(_, state)
+      if not tab.isDraggable then
+        tab.Base:SetShown(state)
+      end
       tab:SetIgnoreParentAlpha(state)
       tab.FlashAnimation:SetPlaying(state)
+      if state then
+        tab.Base:SetColorTexture(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+      elseif tab.color then
+        tab.Base:SetColorTexture(tab.color.r, tab.color.g, tab.color.b)
+      end
     end)
   end,
   ResizeWidget = function(frame, tags)

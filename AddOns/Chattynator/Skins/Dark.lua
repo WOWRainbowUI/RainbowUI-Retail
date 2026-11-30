@@ -272,6 +272,9 @@ local skinners = {
     tab:HookScript("OnLeave", function()
       SetSelected(tab, tab.selected)
     end)
+    hooksecurefunc(tab, "SetNotificationColor", function(_, r, g, b)
+      tab.notificationColor={r = r, g = g, b = b}
+    end)
     hooksecurefunc(tab, "SetSelected", SetSelected)
     hooksecurefunc(tab, "SetColor", function(_, r, g, b)
       tab.Left:SetVertexColor(r, g, b)
@@ -315,8 +318,17 @@ local skinners = {
       tab.RightFlash:SetShown(state)
       tab.MiddleFlash:SetShown(state)
       if state then
+        tab.Left:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+        tab.Right:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+        tab.Middle:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+        tab.LeftFlash:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+        tab.RightFlash:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+        tab.MiddleFlash:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
         tab:SetHitRectInsets(0, 0, -2, 0)
       else
+        if tab.color then
+          tab:SetColor(tab.color.r, tab.color.g, tab.color.b)
+        end
         tab:SetHitRectInsets(0, 0, 0, 0)
       end
     end)

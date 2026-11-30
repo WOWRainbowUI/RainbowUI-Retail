@@ -750,12 +750,25 @@ local function SetupFormatting(parent)
     table.insert(allFrames, showItemIcons)
   end
   if addonTable.Constants.IsForever then
-    local hideLastNames = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.HIDE_LAST_NAMES, 28, function(state)
-      addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_NAMES, state)
+    local hideLastNamesDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.HIDE_LAST_NAMES, function(value)
+      return addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES) == value
+    end, function(value)
+      addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_NAMES, value)
     end)
-    hideLastNames.option = addonTable.Config.Options.HIDE_LAST_NAMES
-    hideLastNames:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
-    table.insert(allFrames, hideLastNames)
+    hideLastNamesDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+    do
+      local entries = {
+      addonTable.Locales.NONE,
+      addonTable.Locales.SELF,
+      addonTable.Locales.EVERYONE,
+      }
+      local values = {
+        "none",
+        "self",
+        "everyone",
+      }
+      hideLastNamesDropdown:Init(entries, values)
+    end
   end
 
   container:SetScript("OnShow", function()

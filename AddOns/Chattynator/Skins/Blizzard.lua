@@ -166,6 +166,7 @@ local skinners = {
     table.insert(toUpdate, function()
       tab:SetText(tab:GetText())
     end)
+    local activeNotification = false
     tab:HookScript("OnEnter", function()
       if not enableHooks then
         return
@@ -177,7 +178,11 @@ local skinners = {
       tab.background.ActiveRight:Show()
       tab.background.ActiveMiddle:Show()
       if not tab.selected then
-        tab:SetAlpha(0.6)
+        if activeNotification then
+          tab:SetAlpha(1)
+        else
+          tab:SetAlpha(0.6)
+        end
       else
         tab:SetAlpha(1)
       end
@@ -199,7 +204,11 @@ local skinners = {
         tab.background.ActiveLeft:Hide()
         tab.background.ActiveRight:Hide()
         tab.background.ActiveMiddle:Hide()
-        tab:SetAlpha(0.3)
+        if activeNotification then
+          tab:SetAlpha(1)
+        else
+          tab:SetAlpha(0.3)
+        end
       end
 
       if tab:IsMouseMotionFocus() then
@@ -225,6 +234,12 @@ local skinners = {
     if tab.selected ~= nil then
       tab:SetSelected(tab.selected)
     end
+    hooksecurefunc(tab, "SetNotificationColor", function(_, r, g, b)
+      if not enableHooks then
+        return
+      end
+      tab.notificationColor={r = r, g = g, b = b}
+    end)
 
     tab.background.FlashAnimation = tab.background:CreateAnimationGroup()
     tab.background.FlashAnimation:SetLooping("BOUNCE")
@@ -235,8 +250,17 @@ local skinners = {
     alpha2:SetDuration(0.8)
     alpha2:SetOrder(1)
     hooksecurefunc(tab, "SetFlashing", function(_, state)
+      alpha = 1 - addonTable.Config.Get("skins.blizzard.tab_transparency")
       if not enableHooks then
         return
+      end
+      if state then
+        activeNotification = true
+        tab.background.glow:SetVertexColor(tab.notificationColor.r, tab.notificationColor.g, tab.notificationColor.b)
+        tab:SetAlpha(1)
+      elseif tab.color then
+        activeNotification = false
+        tab.background.glow:SetVertexColor(tab.color.r, tab.color.g, tab.color.b)
       end
       tab.background.FlashAnimation:SetPlaying(state)
     end)

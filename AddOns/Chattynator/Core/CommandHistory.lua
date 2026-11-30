@@ -52,6 +52,9 @@ function addonTable.Core.InitializeChatCommandLogging()
       return
     end
     local chatRaw = GetCurrent(ChatFrame1EditBox)
+    if issecretvalue(chatRaw) then
+      return
+    end
     local command = text:match("(/[^ ]+)")
     if command and (IsSecureCmd(command) or commandBlacklist[command]) then
       return
