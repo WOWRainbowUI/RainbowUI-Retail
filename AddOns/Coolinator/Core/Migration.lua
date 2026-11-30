@@ -459,6 +459,17 @@ local function Iconsv30(group)
   end
 end
 
+local function Totemsv31(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" or entry.kind == "stack" then
+      Totemsv31(entry)
+    elseif entry.resource and entry.resource.kind:match("^aura") then
+      entry.index = 1
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -494,6 +505,8 @@ local steps = {
   Iconsv28,
   MouseMediav29,
   Iconsv30,
+  Totemsv31,
+  Totemsv31,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 

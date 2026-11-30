@@ -28,6 +28,34 @@ local visibilityCriteria = {
   {key = "no-target-assist", label = addonTable.Locales.NO_TARGET_ASSIST},
 }
 
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:SetScript("OnEvent", function(_, event, isLogin)
+  if event == "PLAYER_ENTERING_WORLD" and isLogin then
+    frame:RegisterEvent("UNIT_AURA")
+    return
+  end
+  frame:UnregisterEvent("UNIT_AURA")
+  frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
+  table.insert(visibilityCriteria, { title = addonTable.Locales.SHAPESHIFT })
+  local seenForms = {}
+  if GetNumShapeshiftForms() > 0 then
+    for i = 1, GetNumShapeshiftForms() do
+      local spellID = select(4, GetShapeshiftFormInfo(i))
+      local key = "shapeshift-" .. spellID
+      seenForms[key] = true
+      table.insert(visibilityCriteria, {
+        key = key,
+        label = C_Spell.GetSpellName(spellID)
+      })
+    end
+  end
+  table.insert(visibilityCriteria, {
+    key = "shapeshift-0",
+    label = UNKNOWN
+  })
+end)
+
 local actions = {
   {key = "show", label = addonTable.Locales.SHOW},
   {key = "hide", label = addonTable.Locales.HIDE},
@@ -272,12 +300,31 @@ local function GetCustomOptions(parent)
         else
           rootDescription:CreateCheckbox(criteria.label, function()
             local state = container.details.visibility[frame.index]
-            return state and tIndexOf(state.conditions, criteria.key) ~= nil
+            if not state then
+              return false
+            end
+            if criteria.key == "shapeshift-0" then
+              for _, c in ipairs(state.conditions) do
+                if c:match("^shapeshift") and not seenForms[c] then
+                  return true
+                end
+              end
+            end
+            return tIndexOf(state.conditions, criteria.key) ~= nil
           end, function()
             local state = container.details.visibility[frame.index]
             local index = tIndexOf(state.conditions, criteria.key)
             if index then
               table.remove(state.conditions, index)
+            elseif criteria.key == "shapeshift-0" then
+              if #state.conditions > 0 then
+                for i = #state.conditions, 1, -1 do
+                  local c = state.conditions[i]
+                  if c:match("^shapeshift") and not visibilityCriteria[c] then
+                    table.remove(state.conditions, i)
+                  end
+                end
+              end
             else
               table.insert(state.conditions, criteria.key)
             end
@@ -356,6 +403,12 @@ local function GetCustomOptions(parent)
 
     local offsetY = 0
     for index, state in ipairs(visibility) do
+      local missing = false
+      for _, c in ipairs(state.conditions) do
+        if not visibilityCriteria[c] then
+          missing = true
+        end
+      end
       local holder = holderPool:Acquire()
       holder:SetState(index)
       holder:SetPoint("TOP", 0, offsetY)

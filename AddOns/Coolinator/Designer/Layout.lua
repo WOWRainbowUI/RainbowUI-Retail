@@ -282,6 +282,8 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
   self.abilityChargesFrame = addonTable.Designer.GetAbilityChargesDialog()
   self.potionFrame = addonTable.Designer.GetPotionEffectDialog()
   self.equipmentFrame = addonTable.Designer.GetEquipmentDialog()
+  self.weaponImbuesFrame = addonTable.Designer.GetWeaponImbuesDialog()
+  self.weaponOilsFrame = addonTable.Designer.GetWeaponOilsDialog()
   self.selectParentButton = GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/chain.png")
   self.selectParentButton:SetScript("OnEnter", function()
     GameTooltip:SetOwner(self.selectParentButton, "ANCHOR_LEFT")
@@ -898,6 +900,31 @@ function addonTable.Designer.LayoutManagerMixin:AddEntryToInsert(rootDescription
     addonTable.Core.ApplyPresetToDetails(new)
     inserter(new)
   end)
+  if addonTable.Constants.IsForever then
+    local enchant = rootDescription:CreateButton(addonTable.Locales.WEAPON_ENCHANT)
+    if #addonTable.Constants.Imbues > 0 then
+      enchant:CreateButton(addonTable.Locales.ABILITY, function()
+        self.weaponImbuesFrame:Update(function(data)
+          local new = CopyTable(addonTable.Designer.Defaults.WeaponEnchantIcon)
+          new.resource.spellID = data
+          if origin.kind == "icon" and origin.resource.kind == "weaponEnchant" then
+            ImportStyle(new, origin)
+          end
+          inserter(new)
+        end)
+      end)
+    end
+    enchant:CreateButton(addonTable.Locales.OIL, function()
+      self.weaponOilsFrame:Update(function(data)
+        local new = CopyTable(addonTable.Designer.Defaults.WeaponEnchantIcon)
+        new.resource.itemID = data
+        if origin.kind == "icon" and origin.resource.kind == "weaponEnchant" then
+          ImportStyle(new, origin)
+        end
+        inserter(new)
+      end)
+    end)
+  end
   if not noGroups then
     rootDescription:CreateButton(addonTable.Locales.SPACER, function()
       local new = CopyTable(addonTable.Designer.Defaults.Spacer)

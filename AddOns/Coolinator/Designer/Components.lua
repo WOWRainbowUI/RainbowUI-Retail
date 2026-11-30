@@ -73,7 +73,7 @@ function addonTable.Designer.IconMixin:Setup(details)
       self.DebuffBorder:Show()
       self.DebuffBorder:Setup(details)
       self.DebuffBorder:SetFrameLevel(self:GetFrameLevel() + 4)
-    elseif details.resource.kind == "ability" then
+    elseif details.resource.kind == "ability" or details.resource.kind == "weaponEnchant" then
       self.Icon:SetDesaturated(not addonTable.Utilities.IsAbilitySpellKnown(details.resource.spellID))
     end
   elseif details.resource.itemID then
@@ -88,7 +88,7 @@ function addonTable.Designer.IconMixin:Setup(details)
   self.CountFrame.text:SetText("2")
   self:UpdateBindingText()
 
-  addonTable.Display.StyleIcon({id = self.details.style}, self, self.Icon, self.CountFrame.text, self.KeyBindingFrame.text, {self.Icon}, {{swipe = true, text = true, widget = self.BaseCooldown}})
+  addonTable.Display.StyleIcon({id = self.details.style}, self, self.Icon, self.CountFrame.text, self.details.texts and self.details.texts.keybinding and self.KeyBindingFrame.text, {self.Icon}, {{swipe = true, text = true, widget = self.BaseCooldown}})
 end
 
 function addonTable.Designer.IconMixin:OnEnter()

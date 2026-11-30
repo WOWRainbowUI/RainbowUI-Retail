@@ -116,6 +116,8 @@ L["CHOOSE_ABILITY"] = "Choose Ability"
 L["CHOOSE_POTION_EFFECT"] = "Choose Potion Effect"
 L["CHOOSE_ITEM"] = "Choose Item"
 L["CHOOSE_EQUIPMENT"] = "Choose Equipment"
+L["CHOOSE_WEAPON_IMBUE"] = "Choose Weapon Imbue"
+L["CHOOSE_WEAPON_OIL"] = "Choose Weapon Oil"
 L["EQUIPMENT"] = "Equipment"
 L["POTION_EFFECT"] = "Potion Effect"
 L["STACK"] = "Stack"
@@ -138,6 +140,8 @@ L["REVERSE"] = "Reverse"
 L["SWIPE_COLOR"] = "Swipe color"
 L["CENTER_HORIZONTAL"] = "Center Horizontal"
 L["CENTER_VERTICAL"] = "Center Vertical"
+L["WEAPON_ENCHANT"] = "Weapon Enchant"
+L["OIL"] = "Oil"
 
 L["LAYOUT"] = "Layout"
 L["TRANSPARENCY"] = "Transparency"
@@ -222,6 +226,7 @@ L["MAX"] = "Max"
 L["ROTATE"] = "Rotate"
 L["ONLY_SHOW_FOR_AURAS_FROM_YOU"] = "Only show for auras from you"
 L["SHOW_HARMFUL_TYPE_BORDER"] = "Show harmful type border"
+L["INDEX"] = "Index"
 
 L["SETTING_CHANGED_THAT_REQUIRES_A_RELOAD"] = "Setting changed that requires a reload."
 
@@ -305,9 +310,9 @@ L["SITUATION"] = "Situation"
 L["SHOW"] = "Show"
 L["HIDE"] = "Hide"
 L["FADE"] = "Fade"
+L["SHAPESHIFT"] = "Shapeshift"
 
 L["THANKS_FOR_USING_COOLINATOR_DONATE"] = "Thanks for using Coolinator. Consider donating to support development"
-
 
 local L = Locales.zhTW
 L["SHOW_HARMFUL_TYPE_BORDER"] = "顯示減益類型邊框"

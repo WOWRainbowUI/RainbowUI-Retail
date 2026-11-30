@@ -196,9 +196,9 @@ function addonTable.Display.CooldownMixin:Setup(details)
   end
 
   self.BaseCooldown:SetDrawSwipe(details.showSwipe)
+  self.BaseCooldown:SetCountdownFormatter(addonTable.Display.GetDurationFormatter(details.texts.cooldown.showFractions))
   self.ChargesCooldown:SetDrawEdge(details.showSwipe)
-  self.BaseCooldown:SetCountdownFormatter(addonTable.Display.GetDurationFormatter(details.texts.cooldown.showFractions))
-  self.BaseCooldown:SetCountdownFormatter(addonTable.Display.GetDurationFormatter(details.texts.cooldown.showFractions))
+  self.ChargesCooldown:SetCountdownFormatter(addonTable.Display.GetDurationFormatter(details.texts.cooldown.showFractions))
 
   self:UpdateBindingText()
   self:Style()
