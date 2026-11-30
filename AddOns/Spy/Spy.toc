@@ -1,6 +1,6 @@
-﻿## Interface: 120007
+﻿## Interface: 120105
 ## Title: Spy
-## Version: 3.12.1
+## Version: 3.12.2
 ## Notes: Detects and alerts you to the presence of nearby enemy players.
 ## Notes-deDE: Detektiert und warnt Sie vor, in der Nähe befindlichen, Gegnern.
 ## Notes-esES: Detecta y te alerta sobre la presencia de jugadores enemigos cercanos.
@@ -54,3 +54,4 @@ MainWindow.lua
 List.lua
 SpyStats.xml
 SpyData.lua
+RetailForever.lua

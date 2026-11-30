@@ -7,7 +7,7 @@ local fonts = SM:List("font")
 local _
 
 Spy = LibStub("AceAddon-3.0"):NewAddon("Spy", "AceConsole-3.0", "AceEvent-3.0", "AceComm-3.0", "AceTimer-3.0")
-Spy.Version = "3.12.1"
+Spy.Version = "3.12.2"
 Spy.DatabaseVersion = "1.1"
 Spy.Signature = "[Spy]"
 Spy.ButtonLimit = 15
@@ -1978,7 +1978,12 @@ end
 
 function Spy:ZoneChanged()
 	Spy.InInstance = false
-	local pvpType = GetZonePVPInfo()
+--	local pvpType = GetZonePVPInfo()
+	if C_PvP and C_PvP.GetZonePVPInfo then
+		local pvpType = C_PvP.GetZonePVPInfo()
+	else
+		local pvpType = GetZonePVPInfo()
+	end	
  	local zone = GetZoneText()
 	local subZone = GetSubZoneText()
 	local InFilteredZone = Spy:InFilteredZone(zone, subZone)
@@ -1993,13 +1998,13 @@ function Spy:ZoneChanged()
 		local inInstance, instanceType = IsInInstance()
 		if inInstance then
 			Spy.InInstance = true
---			if instanceType == "party" or instanceType == "raid" or (not Spy.db.profile.EnabledInBattlegrounds and instanceType == "pvp") or (not Spy.db.profile.EnabledInArenas and instanceType == "arena") then
+			if instanceType == "party" or instanceType == "raid" or (not Spy.db.profile.EnabledInBattlegrounds and instanceType == "pvp") or (not Spy.db.profile.EnabledInArenas and instanceType == "arena") then
 				Spy.EnabledInZone = false
---			end
+			end
 		elseif pvpType == "combat" then
---			if not Spy.db.profile.EnabledInWintergrasp then
+			if not Spy.db.profile.EnabledInWintergrasp then
 				Spy.EnabledInZone = false
---			end
+			end
 --		elseif (pvpType == "friendly" or pvpType == nil) then
 			elseif UnitIsPVP("player") == false and Spy.db.profile.DisableWhenPVPUnflagged then
 				Spy.EnabledInZone = false
