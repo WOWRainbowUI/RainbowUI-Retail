@@ -58,7 +58,7 @@ Pawn has other options for players who want more math in their Warcraft: check o
 If something doesn't seem to be working right, please send me a description of the problem, in addition to:
 
 1. The language that you play WoW in
-2. Which version of WoW it is (Midnight, Forever, Mists of Pandaria Classic, Classic Era, etc.)
+2. Which version of WoW it is (Midnight, Forever, Mists of Pandaria Classic, Burning Crusade Classic, Classic Era, etc.)
 3. The specific items that don't work as expected
 4. Your class and spec if you're using the built-in (not custom) stat weights
 
@@ -71,6 +71,12 @@ If you Alt+LeftClick on an item popup (whisper the item to yourself), you'll get
 If you copy and paste that for me, I can see the same item on my computer, and that's the most helpful thing you can do to help me track down the problem you're seeing. Screenshots are always great too!
 
 ## Updates
+
+### Version 2.14.9
+
+* Added a compatibility warning for DaylightUI Tooltips by Daylight, with instructions on which settings need to be changed to make it compatible with Pawn.
+* Pawn is now compatible with SpellPowerCoefficients without additional changes.
+* Added a note to the Compare tab to mention that you can also bind keys.
 
 ### Version 2.14.8
 

@@ -7,7 +7,7 @@
 -- Main non-UI code
 ------------------------------------------------------------
 
-PawnVersion = 2.1408
+PawnVersion = 2.1409
 
 -- Remove the two hyphens from the next line to re-enable upgrade information and Pawn scores on world quest rewards. (You'll have to /reload after you save the file.)
 -- local ShowWorldQuestUpgrades = true
@@ -35,7 +35,9 @@ local PawnIncompatibleAddons =
 {
 	["ClassCodex"] = "Class Codex",
 	["CombatNumbersSeparator"] = "Combat Numbers Separator",
+	["DaylightUI_Tooltip"] = "DaylightUI",
 	["FreeUI"] = "FreeUI",
+	["SpellPowerCoefficients"] = "SpellPowerCoefficients",
 }
 
 -- Name of our private tooltip defined in PawnUI.xml
@@ -564,6 +566,24 @@ function PawnOnLogout()
 	end
 end
 
+local function GetDaylightUIProfile()
+	if not DaylightUIDB then return nil end
+	local FirstName, LastName = UnitName("player")
+	local RealmName = GetNormalizedRealmName()
+	local CharacterName = FirstName .. (LastName and (" " .. LastName) or "") .. "-" .. RealmName
+
+	local ProfileName = DaylightUIDB.characters[CharacterName].profile
+	if not ProfileName then return nil end
+
+	return DaylightUIDB.profileData[ProfileName]
+end
+
+local function IsDaylightUIConfiguredProperly()
+	local Profile = GetDaylightUIProfile()
+	if not Profile or not Profile.modules or not Profile.modules.Tooltip then return false end
+	return Profile.modules.Tooltip.style == "simple" and Profile.modules.Tooltip.greenStats == false
+end
+
 function PawnOnAddonLoaded(AddonName)
 	-- Is Pawn hasn't initialized yet, skip this.  We'll rerun this from PawnInitialize later.
 	if not PawnIsInitialized then return end
@@ -594,6 +614,12 @@ function PawnOnAddonLoaded(AddonName)
 				return
 			end
 			tinsert(PawnIncompatibilitiesDetected.AddOns, { Name = PawnIncompatibleAddons[AddonName], Fix = PawnLocal.CompatFixClassCodex } )
+		elseif AddonName == "DaylightUI_Tooltip" then
+			if IsDaylightUIConfiguredProperly() then
+				-- Acceptable workaround, so don't warn.
+				return
+			end
+			tinsert(PawnIncompatibilitiesDetected.AddOns, { Name = PawnIncompatibleAddons[AddonName], Fix = PawnLocal.CompatFixDaylightUI } )
 		else
 			tinsert(PawnIncompatibilitiesDetected.AddOns, { Name = PawnIncompatibleAddons[AddonName] } )
 		end

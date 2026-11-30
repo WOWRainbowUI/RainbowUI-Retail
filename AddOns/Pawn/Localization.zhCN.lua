@@ -10,6 +10,7 @@
 local function PawnUseThisLocalization()
 PawnLocal =
 {
+	["CompatFixDaylightUI"] = "请打开 DaylightUI 的设置，在 Tooltips 部分将 Tooltip Style 改为 Simple，再到 Item and Spell Lines 部分取消勾选 Short, Colored Item Stats，然后输入 /reload。",
 	["CompatFixClassCodex"] = "请打开 Class Codex 的设置，在 Tooltips 部分取消勾选 Stat Priority Ranks，然后输入 /reload。",
 	["CompatHeading"] = "Pawn 需要你处理兼容性问题",
 	["CompatIntro"] = "以下插件导致 Pawn 无法正常运行：\n\n",
@@ -277,9 +278,7 @@ PawnLocal =
 		["CompareSwapTooltip"] = "将两边物品对调.",
 		["CompareTab"] = "比较",
 		["CompareVersus"] = "—vs.—",
-		["CompareWelcomeRight"] = [=[然后, 将一个物品放入此栏.
-
-Pawn 会将它与你装备的物品进行对比.]=],
+		["CompareWelcomeRight"] = "将物品放入此栏。\n\n使用左下角的图标与身上的装备比较，或将另一件物品放入另一栏。\n\n也可以使用按键绑定将物品放到这里。",
 		["CompareYourBest"] = "最好的槽",
 		["GemsColorHeader"] = "%s 宝石",
 		["GemsHeader"] = "适合 %s 的宝石",
