@@ -7,13 +7,10 @@ local L = ns.L
 
 local MEDIA_PATH = "Interface\\AddOns\\MiliUI_UnitFrames\\Media\\"
 
--- 在地化字型（FontString 寫死 FRIZQT__ 在 zhTW 會變方框，抄 BloodlustMusic）
-local LOCALE_FONTS = {
-    zhTW = "Fonts\\blei00d.TTF",
-    zhCN = "Fonts\\ARKai_T.ttf",
-    koKR = "Fonts\\2002.TTF",
-}
-local DEFAULT_FONT = LOCALE_FONTS[GetLocale()] or "Fonts\\FRIZQT__.TTF"
+-- 預設字型＝暴雪當前客戶端的標準字型 STANDARD_TEXT_FONT（Blizzard_Fonts_Shared 依語系設好：
+-- zhTW blei00d、zhCN ARKai_T、koKR 2002、ruRU FRIZQT___CYR、其餘 FRIZQT__）。不要自己照語系挑——
+-- 寫死 FRIZQT__ 在中文／韓文會變方框、在俄文變錯字。全域是 nil 才退回 FRIZQT__
+local DEFAULT_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
 ns.Media = {}
 local M = ns.Media
@@ -52,6 +49,114 @@ M.SHIELD_TEXTURE      = MEDIA_PATH .. "shield"
 M.OVERSHIELD_TEXTURE  = MEDIA_PATH .. "overshield"
 M.OVERSHIELD_R_TEXTURE = MEDIA_PATH .. "overshield_reversed"
 M.DEFAULT_TEXTURE = M.TEXTURES.satin
+
+------------------------------------------------------------
+-- 框外光暈（驅散類型高亮，Elements/DispelHighlight.lua）
+--
+-- 貼圖 Media/glow-edge.png ＝ MiliUI_CooldownManager 的 Media/shadow-edge.png 原檔複製
+-- （技能 miliui-cdm-shape-masks 的腳本畫的；白色、只有 alpha 漸層 ⇒ SetVertexColor 染色）。
+-- 128×16 八格，順序與朝向照暴雪 SharedXML/Backdrop.lua 的 textureUVs，排法同 MCDM 的
+-- Core/Shape.lua（邊緣陰影）：四個角固定 w 見方、四條直邊夾在兩角之間沿長度拉長，
+-- **八張全部畫在 host 矩形外面那一圈**，內緣最濃、往外淡掉，host 本身不蓋任何東西。
+--
+-- 不套 BackdropTemplate、自己建八張貼圖：驅散高亮建在 AuraButton 的 initializeFrame 裡，
+-- 那裡不能掛 script，BackdropTemplate 靠 OnSizeChanged 排九宮格。這支只做
+-- CreateTexture／SetTexture／SetTexCoord／SetVertexColor／SetSize／SetPoint，不讀任何值、
+-- 不 CreateColor —— initializeFrame 裡可以叫。
+------------------------------------------------------------
+M.GLOW_EDGE_TEXTURE = MEDIA_PATH .. "glow-edge.png"
+
+local GLOW_CS, GLOW_CE = 0.0625, 0.9375
+local GLOW_UV = {
+    TopLeftCorner     = { 0.5078125, GLOW_CS, 0.5078125, GLOW_CE, 0.6171875, GLOW_CS, 0.6171875, GLOW_CE },
+    TopRightCorner    = { 0.6328125, GLOW_CS, 0.6328125, GLOW_CE, 0.7421875, GLOW_CS, 0.7421875, GLOW_CE },
+    BottomLeftCorner  = { 0.7578125, GLOW_CS, 0.7578125, GLOW_CE, 0.8671875, GLOW_CS, 0.8671875, GLOW_CE },
+    BottomRightCorner = { 0.8828125, GLOW_CS, 0.8828125, GLOW_CE, 0.9921875, GLOW_CS, 0.9921875, GLOW_CE },
+    TopEdge           = { 0.2578125, GLOW_CE, 0.3671875, GLOW_CE, 0.2578125, GLOW_CS, 0.3671875, GLOW_CS },
+    BottomEdge        = { 0.3828125, GLOW_CE, 0.4921875, GLOW_CE, 0.3828125, GLOW_CS, 0.4921875, GLOW_CS },
+    LeftEdge          = { 0.0078125, GLOW_CS, 0.0078125, GLOW_CE, 0.1171875, GLOW_CS, 0.1171875, GLOW_CE },
+    RightEdge         = { 0.1328125, GLOW_CS, 0.1328125, GLOW_CE, 0.2421875, GLOW_CS, 0.2421875, GLOW_CE },
+}
+-- 角：{ 名稱, 自己的哪一點, 貼 host 的哪一點 } —— 角整塊落在 host 外側的那個象限
+local GLOW_CORNERS = {
+    { "TopLeftCorner",     "BOTTOMRIGHT", "TOPLEFT" },
+    { "TopRightCorner",    "BOTTOMLEFT",  "TOPRIGHT" },
+    { "BottomLeftCorner",  "TOPRIGHT",    "BOTTOMLEFT" },
+    { "BottomRightCorner", "TOPLEFT",     "BOTTOMRIGHT" },
+}
+-- 直邊：{ 名稱, TOPLEFT 錨哪個角, 那個角的哪一點, BOTTOMRIGHT 錨哪個角, 那個角的哪一點 }
+local GLOW_EDGES = {
+    { "TopEdge",    "TopLeftCorner",    "TOPRIGHT",   "TopRightCorner",    "BOTTOMLEFT" },
+    { "BottomEdge", "BottomLeftCorner", "TOPRIGHT",   "BottomRightCorner", "BOTTOMLEFT" },
+    { "LeftEdge",   "TopLeftCorner",    "BOTTOMLEFT", "BottomLeftCorner",  "TOPRIGHT" },
+    { "RightEdge",  "TopRightCorner",   "BOTTOMLEFT", "BottomRightCorner", "TOPRIGHT" },
+}
+
+-- host 外面一圈寬 w（版面單位）的光暈。回傳八張貼圖的陣列（給 PaintGlow 換色用）。
+function M.BuildOuterGlow(host, w, r, g, b, a)
+    local corner, list = {}, {}
+    local function Piece(name)
+        local t = host:CreateTexture(nil, "BACKGROUND")
+        t:SetTexture(M.GLOW_EDGE_TEXTURE)
+        t:SetTexCoord(unpack(GLOW_UV[name]))
+        t:SetVertexColor(r, g, b, a or 1)
+        M.NoSnap(t)
+        list[#list + 1] = t
+        return t
+    end
+    for _, c in ipairs(GLOW_CORNERS) do
+        local t = Piece(c[1])
+        t:SetSize(w, w)
+        t:SetPoint(c[2], host, c[3], 0, 0)
+        corner[c[1]] = t
+    end
+    for _, e in ipairs(GLOW_EDGES) do
+        local t = Piece(e[1])
+        t:SetPoint("TOPLEFT", corner[e[2]], e[3], 0, 0)
+        t:SetPoint("BOTTOMRIGHT", corner[e[4]], e[5], 0, 0)
+    end
+    return list
+end
+
+-- 換色／換寬（只給我們自己的 frame 用：AuraButton 子樹建完就碰不得）
+function M.PaintGlow(list, w, r, g, b, a)
+    for i, t in ipairs(list) do
+        t:SetVertexColor(r, g, b, a or 1)
+        if i <= #GLOW_CORNERS then t:SetSize(w, w) end
+    end
+end
+
+------------------------------------------------------------
+-- 水墨樣式的貼圖（潑墨／水墨／朱墨／一筆，Core/Ink.lua 與 Core/Styles.lua）
+--
+-- 白色剪影＋alpha，遊戲裡 SetVertexColor 上色（墨色、朱色都是設定值，不在圖裡）。
+-- 貼圖與下面的數字都由技能 miliui-ink-textures 的腳本產生，不要手改。
+--
+-- M.INK[樣式 id]（frame.ink 的值）：墨跡怎麼貼到框上（Core/Ink.lua 的 Geometry）
+--   files   一到兩張貼圖；朱墨兩層（底層 ink-wash 上朱色、上層 ink-wash-core 上墨色）
+--   hx／ex  貼圖裡「起筆（頭像中心）」與「血條遠端」的 x（0..1，從左往右）；ex 之後那段是拖出血條外的筆尾
+--   my      「名字行頂 ～ 能量條底」那一帶的中線落在貼圖的哪個 y（0..1，從上往下）
+--   aspect  貼圖的高 ÷ 寬
+--   k       垂直拉伸：原比例畫上去主幹太細、蓋不住名字＋兩條，所以壓扁的反方向拉高
+-- M.INK_ENSO：圓相頭像框（正方形）
+--   inner   內緣半徑 ÷ 半邊：圓形頭像的半徑要蓋到這裡，內緣毛邊才不會露出底下的空隙
+--   outer   筆觸外緣 ÷ 半邊：圓相凸出頭像 R × (outer ÷ inner − 1)，排版拿它讓位
+------------------------------------------------------------
+-- 由 .claude/skills/miliui-ink-textures/scripts/build.py 產生；重產貼圖後整段照貼
+M.INK = {
+    splash = { files = { MEDIA_PATH .. "ink-splash.png" },
+               hx = 0.2054, ex = 0.6022, my = 0.4975, aspect = 0.3301, k = 1.15 },
+    wash   = { files = { MEDIA_PATH .. "ink-wash.png" },
+               hx = 0.0869, ex = 0.7007, my = 0.4206, aspect = 0.2051, k = 1.15 },
+    zhu    = { files = { MEDIA_PATH .. "ink-wash.png", MEDIA_PATH .. "ink-wash-core.png" },
+               hx = 0.0869, ex = 0.7007, my = 0.4206, aspect = 0.2051, k = 1.15 },
+    stroke = { files = { MEDIA_PATH .. "ink-stroke.png" },
+               hx = 0.0494, ex = 0.7146, my = 0.4453, aspect = 0.0742, k = 1.7 },
+}
+M.INK_ENSO = { file = MEDIA_PATH .. "ink-enso.png", inner = 0.7000, outer = 0.9701 }
+
+-- 圓形遮罩（圓形頭像、樣式庫示意圖的圓頭像）：暴雪原生頭像框用的那一張
+M.CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 -- 登記到 LSM 用的顯示名。加前綴是因為 LSM **撞名會被拒絕**，而且失敗是靜默的；
 -- 套組其他插件也登記同一個名字＝同一張圖，誰先到都一樣

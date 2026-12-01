@@ -9,11 +9,11 @@
 -- 條搬到哪，條的文字跟到哪；條停用（或元件框不存在）時那條的文字一起藏。
 --
 -- 三個清單的文字框**全部掛在同一個覆蓋層 holder（uf.elements.texts）底下**，只有錨點
--- 不同：層級一律走 ns.OverlayLevel（墊到滑鼠／選取／驅散邊框之上），也不吃條的 alpha。
+-- 不同：層級一律走 ns.OverlayLevel（墊到滑鼠／選取邊框之上），也不吃條的 alpha。
 -- 改 parent 的話這兩件事都會跟著條走，條的 level 0–6 會把文字壓到邊框底下。
 --
 -- 存放：框層 uf.textFrames[i]；條 uf.barTextFrames[清單名][i]。
--- 外部（施法條遮字、/muf debug）一律經 ns.TextFramesOf(uf, 清單名) 拿，不要自己猜表名。
+-- 外部（/muf debug、ApplyHitArea）一律經 ns.TextFramesOf(uf, 清單名) 拿，不要自己猜表名。
 ------------------------------------------------------------
 local _, ns = ...
 
@@ -63,6 +63,79 @@ local function ListAnchor(uf, list, bar)
     return uf.elements[list]
 end
 
+------------------------------------------------------------
+-- 單行＋名字自動縮字
+--
+-- 所有文字一律單行（SetWordWrap(false)）：以前文字框夠高就會自動折成兩行（頭像卡的名字框
+-- 35 高，「7 亡靈衛兵薩爾坦」折成兩行壓到別的字）。單行放不下時引擎自己截斷加「…」。
+--
+-- 含名字標籤的條目再多一步：放不下先把字級往下縮（最多縮到 FIT_MIN_RATIO、不低於 FIT_MIN_SIZE），
+-- 縮到底還是放不下才交給引擎截斷。只做名字：名字只在換單位／info 桶重畫，血量那種每次事件
+-- 都重畫的文字不值得每次量寬＋SetFont。
+--
+-- ⚠ 量寬用獨立的量尺，不量畫面上那顆：FontString 只要 SetText 過一次秘密字串，之後
+--   GetStringWidth 永遠回秘密值（副本裡名字是秘密）。量尺只收明文；秘密名字不縮、照原字級
+--   交給引擎截斷（寬度拿不到，沒得算）。
+------------------------------------------------------------
+local FIT_MIN_RATIO, FIT_MIN_SIZE = 0.7, 8
+local NAME_TAGS = { "[name", "[firstname", "[fullname", "[surname" }
+
+local function HasNameTag(pattern)
+    if type(pattern) ~= "string" then return false end
+    for _, tag in ipairs(NAME_TAGS) do
+        if pattern:find(tag, 1, true) then return true end
+    end
+    return false
+end
+
+local ruler
+local function MeasureAt(text, size, flags)
+    if not ruler then
+        local holder = CreateFrame("Frame", nil, UIParent)
+        holder:SetSize(1, 1)
+        holder:SetPoint("BOTTOMLEFT")
+        holder:SetAlpha(0)
+        ruler = holder:CreateFontString(nil, "OVERLAY")
+        ruler:SetPoint("TOPLEFT")
+        ruler:SetWordWrap(false)
+    end
+    Media.SetFont(ruler, size, flags, ns.db.global.font)
+    ruler:SetText(text)
+    local w = ruler.GetUnboundedStringWidth and ruler:GetUnboundedStringWidth() or ruler:GetStringWidth()
+    if ns.IsSecret(w) or type(w) ~= "number" then return nil end
+    return w
+end
+
+-- text：Tags.Render 回傳的那一串（可能是秘密）
+local function FitName(f, entry, text)
+    if not f.fitName then return end
+    local fs = f.fontstring
+    local base = entry.size or 12
+    local size = base
+    local avail = f:GetWidth()
+    -- 有底板的條目字往內縮（見 BuildOne）：可用寬度要扣掉兩邊的內距
+    if f.boxPad and not ns.IsSecret(avail) and type(avail) == "number" then avail = avail - f.boxPad end
+    if text ~= nil and not ns.IsSecret(text) and text ~= ""
+        and not ns.IsSecret(avail) and type(avail) == "number" and avail > 0 then
+        local w = MeasureAt(text, base, entry.flags)
+        if w and w > avail then
+            local min = math.max(FIT_MIN_SIZE, math.floor(base * FIT_MIN_RATIO + 0.5))
+            if min > base then min = base end
+            -- 字寬大致跟字級成正比：先照比例跳到估計值，再一級一級往下確認
+            size = math.max(min, math.min(base, math.floor(base * avail / w)))
+            while size > min do
+                local w2 = MeasureAt(text, size, entry.flags)
+                if not w2 or w2 <= avail then break end
+                size = size - 1
+            end
+        end
+    end
+    if f.fitSize ~= size then
+        Media.SetFont(fs, size, entry.flags, ns.db.global.font)
+        f.fitSize = size
+    end
+end
+
 local function BuildOne(uf, frames, anchor, entry, index)
     local f = frames[index]
     if not f then
@@ -71,13 +144,13 @@ local function BuildOne(uf, frames, anchor, entry, index)
         f = CreateFrame("Frame", nil, uf.elements.texts)
         f.fontstring = f:CreateFontString(nil, "ARTWORK")
         f.fontstring:SetAllPoints(f)
-        f.fontstring:SetNonSpaceWrap(true)
+        f.fontstring:SetWordWrap(false)     -- 單行；放不下由引擎截斷（見上面「單行＋名字自動縮字」）
         frames[index] = f
     end
     f:SetSize(ns.P.Scale(entry.w or 100), ns.P.Scale(entry.h or 12))
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", anchor, "TOPLEFT", ns.P.Scale(entry.x or 0), ns.P.Scale(entry.y or 0))
-    -- 覆蓋層：墊到滑鼠／選取／驅散邊框之上（見 Core/UnitFrame.lua 的 ns.OverlayLevel）
+    -- 覆蓋層：墊到滑鼠／選取邊框之上（見 Core/UnitFrame.lua 的 ns.OverlayLevel）
     f:SetFrameLevel(ns.OverlayLevel(entry.level or 10))
 
     -- 玩家框：含 [name] 的文字條目掛「名字接收器」——字形範圍內一般 ping、其餘資源 ping。
@@ -94,6 +167,33 @@ local function BuildOne(uf, frames, anchor, entry, index)
     end
 
     local fs = f.fontstring
+    -- 底板（entry.box，預設沒有）：文字框的矩形鋪半透明黑底＋1px 邊框，字左右各內縮 3
+    -- （entry.boxPadL 再多讓左邊，給壓在底板左端的小圖示）。邊框預設是全域邊框色，
+    -- entry.boxAccent＝自己的職業色（HUD 皮的那圈邊）。底板跟文字同一層（覆蓋層），
+    -- 所以只適合放在不壓條的位置（條的上方、旁邊）。
+    local padL, padR = 0, 0
+    if entry.box then
+        if not f.boxBg then
+            f.boxBg = Media.NoSnap(f:CreateTexture(nil, "BACKGROUND"))
+            f.boxBg:SetAllPoints(f)
+            f.boxBorder = CreateFrame("Frame", nil, f, "BackdropTemplate")
+            f.boxBorder:SetAllPoints(f)
+        end
+        f.boxBg:SetColorTexture(0, 0, 0, tonumber(entry.boxAlpha) or 0.68)
+        f.boxBg:Show()
+        Media.ApplyBorder(f.boxBorder, entry.boxAccent and ns.AccentColor() or nil)
+        f.boxBorder:Show()
+        -- 內距預設 3；entry.boxPad 可以改（置中的數字小籤給 0：框只比字寬一點，再內縮就被截成「1…」）
+        padR = ns.P.Scale(tonumber(entry.boxPad) or 3)
+        padL = padR + ns.P.Scale(tonumber(entry.boxPadL) or 0)
+    elseif f.boxBg then
+        f.boxBg:Hide()
+        f.boxBorder:Hide()
+    end
+    f.boxPad = (padL + padR > 0) and (padL + padR) or nil
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", f, "TOPLEFT", padL, 0)
+    fs:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -padR, 0)
     Media.SetFont(fs, entry.size, entry.flags, ns.db.global.font)
     fs:SetJustifyH(entry.justifyH or "LEFT")
     fs:SetJustifyV(Media.JustifyV(entry.justifyV))
@@ -105,7 +205,9 @@ local function BuildOne(uf, frames, anchor, entry, index)
     f:Show()
     -- 立刻重畫：字型／對齊／顏色改完若沒跟著一次 render，畫面不會更新
     -- （FontString 換 justify 後要重設文字才會重新排版）
-    Tags.Render(uf, fs, entry.pattern, entry)
+    f.fitName = HasNameTag(entry.pattern)
+    f.fitSize = entry.size or 12        -- 上面的 SetFont 剛把字級設回設定值
+    FitName(f, entry, Tags.Render(uf, fs, entry.pattern, entry))
     return f
 end
 
@@ -195,7 +297,7 @@ local function UpdateList(uf, edbs, list, bucket)
         -- f:IsShown() 同時擋掉「條停用 ⇒ 整個清單藏起來」的情況
         if f and entry.enabled ~= false and f:IsShown() then
             if bucket == "unitchanged" or f.buckets[bucket] then
-                Tags.Render(uf, f.fontstring, entry.pattern, entry)
+                FitName(f, entry, Tags.Render(uf, f.fontstring, entry.pattern, entry))
                 -- 追「別人的資料跑進這個框」用：記下這次渲染當下的單位與身分判定。
                 -- 事後 /muf debug 比對「畫面上的字」與「畫它時看的是誰」，
                 -- 就知道是渲染錯了還是根本沒重畫。兩個欄位賦值，成本可忽略。

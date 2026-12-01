@@ -27,23 +27,58 @@ local DeepCopy = ns.MiliUIDB.DeepCopy
 ns.Styles = {}
 local Styles = ns.Styles
 
--- 有樣式的單位（設定頁只有這四個單位出現「樣式」那一節）
-Styles.UNITS = { "player", "target", "focus", "party" }
+-- 有樣式的單位＝全部十二種單位框（設定頁每個單位都有「樣式」那一節；範圍選「全部」就是這一串）。
+--   主框：玩家／目標／專注目標／寵物／隊伍，每款樣式各有自己的排法。
+--   首領：照該樣式「目標側」的排法，再由 BossFix 把施法條、光環、團標搬到不擋框的位置。
+--   「某某的目標」六種：照它主框同一款樣式的高度與條的位置排（MiniBuild），沒有頭像與施法條。
+Styles.UNITS = { "player", "target", "targettarget", "targettargettarget",
+                 "focus", "focustarget", "pet", "pettarget",
+                 "party", "partytarget", "boss", "bosstarget" }
 local SUPPORTED = {}
 for _, k in ipairs(Styles.UNITS) do SUPPORTED[k] = true end
 function Styles.Supports(unitKey) return SUPPORTED[unitKey] == true end
 
 -- ⚠ label 必須是 L["…"] 單一字面值（語系稽核靠這個對 key）
 Styles.LIST = {
+    -- 樣式庫每列三張，這裡的順序就是卡片的順序（使用者排的）：
+    --   第一列：原本的三款；第二列：刊頭／儀表／掛牌；第三列從大數字起，後面接水墨四款
     { id = "classic", label = L["Classic portrait"] },
     { id = "slim",    label = L["Slim bars"] },
     { id = "card",    label = L["Portrait card"] },
+    { id = "masthead", label = L["Masthead"] },
+    { id = "gauge",    label = L["Gauge"] },
+    { id = "plaque",   label = L["Pinned labels"] },
+    { id = "bignum",   label = L["Big number"] },
+    -- 水墨四款（框後面墊一張毛筆墨跡，Core/Ink.lua）；使用者排在大數字後面（2026-12-01）
+    { id = "splash",    label = L["Ink splash"] },
+    { id = "wash",      label = L["Ink wash"] },
+    { id = "zhu",       label = L["Vermilion ink"] },
+    { id = "stroke",    label = L["Single stroke"] },
+    { id = "nameline", label = L["Nameline"] },
+    { id = "banner",   label = L["Banner portrait"] },
+    { id = "twin",     label = L["Twin bars"] },
+    { id = "badge",    label = L["Portrait badge"] },
+    { id = "block",    label = L["Block bar"] },
+    { id = "versus",   label = L["Versus"] },
+    { id = "tab",       label = L["Name tab"] },
+    { id = "roster",    label = L["Roster"] },
+    { id = "token",     label = L["Portrait token"] },
+    { id = "panel",     label = L["Panel"] },
+    { id = "segmented", label = L["Segmented bar"] },
 }
-local KNOWN = { classic = true, slim = true, card = true }
+local KNOWN = {}
+for _, def in ipairs(Styles.LIST) do KNOWN[def.id] = true end
 
--- 目標側：頭像卡的頭像放右邊（跟玩家框鏡像，兩個框面對面）
-local TARGET_SIDE = { target = true, focus = true }
+-- 目標側：頭像卡的頭像放右邊（跟玩家框鏡像，兩個框面對面）。首領框也算（預設在畫面右邊）
+local TARGET_SIDE = { target = true, focus = true, boss = true }
 Styles.TARGET_SIDE = TARGET_SIDE
+
+-- 水墨四款（樣式 id 也是 frame.ink 的值，排法見下面「水墨」那一節）。
+-- 頭像在右的單位比目標側多一個寵物（理由見那一節）
+local INK_IDS = { "splash", "wash", "zhu", "stroke" }
+local INK_STYLE = {}
+for _, id in ipairs(INK_IDS) do INK_STYLE[id] = true end
+local INK_RIGHT = { target = true, focus = true, boss = true, pet = true }
 
 ------------------------------------------------------------
 -- 保留清單：套用（與試穿）時從玩家現有設定複製回來的欄位
@@ -72,10 +107,13 @@ local PRESERVE = {
 
     -- 框：位置、縮放、多格排列方向
     { "frame", "x" }, { "frame", "y" }, { "frame", "scale" },
+    -- 不錨定時貼畫面的哪一點（x／y 是從這兩個點量的，跟著 x／y 一起留）
+    { "frame", "point" }, { "frame", "relPoint" },
     { "frame", "growth" }, { "frame", "hSpacing" },
     -- 多格單位自動步距時玩家設的「剩下的空隙」（步距本身照框與光環列自動算，見 ns.AutoStackStep）
     { "frame", "autoSpacing" }, { "frame", "stackGap" },
-    -- 框：錨定在別的單位框上（整張表；現在有樣式的四個單位都沒有這張表，留著是「位置」這一類的完整性）
+    -- 框：錨定在別的單位框上（整張表）。樣式自己帶的貼法（頭像卡的寵物框貼玩家框左側）
+    -- 玩家沒動過的話不算他的選擇、換樣式時跟著樣式走，見 Styles.CopyPreserved 的 STYLE_ANCHOR 那一段
     { "frame", "anchor" },
     -- 框：顯示條件（Core/Visibility.lua 讀的全部鍵）
     { "frame", "visShowCombat" }, { "frame", "visShowTarget" },
@@ -88,6 +126,8 @@ local PRESERVE = {
     { "frame", "oocShowWhenHurt" }, { "frame", "oocShowWithTarget" },
     -- 框：滑鼠／選中／驅散高亮
     { "frame", "highlight" }, { "frame", "targetHighlight" }, { "frame", "dispelHighlight" },
+    -- 框：墨跡的不透明度與顏色（玩家選的色，換樣式不洗掉）。墨跡開不開（frame.ink）是長相、由樣式給，不在這裡
+    { "frame", "inkAlpha" }, { "frame", "inkColor" }, { "frame", "inkAccent" },
 
     -- 血條：上色
     { "elements", "hpbar", "colorMethod" }, { "elements", "hpbar", "bgColorMethod" },
@@ -127,14 +167,160 @@ local PRESERVE = {
     -- 觀察按鈕
     { "elements", "inspect", "enabled" }, { "elements", "inspect", "hideInCombat" },
     { "elements", "inspect", "style" },
+
+    -- 寵物快樂度表情（永恆版才有這個元件）：開關與「什麼時候顯示」是行為不是版面
+    { "elements", "icons", "happiness", "enabled" }, { "elements", "icons", "happiness", "showWhen" },
 }
 Styles.PRESERVE = PRESERVE
 
+-- 樣式自己帶的 frame.anchor（[單位][樣式]）。沒列的＝用預設值那一份（Core/DB.lua 的 ANCHOR_PAIRS
+-- 從預設位置換算的），預設值也沒有的單位就是不錨定（走 frame.x/y）。Styles.Build 照這張表蓋上去。
+--
+-- 水墨四款另有調整（寵物框間距、「某某的目標」讓開圓相），見下面的 InkAnchor 與 OwnAnchor。
+-- 寵物框：三種樣式都明寫一份、而且都是 DB.PET_ANCHOR（右緣中點貼玩家框左緣中點、留 10）。
+--   頭像卡的寵物卡寬 160（經典 120），照經典的畫面座標擺會往右多長 20、蓋住玩家框左端的頭像（實際回報）
+--   ⇒ 右緣貼玩家框左緣，玩家框搬家也跟著走。點選中點對中點 ⇒ 框高不同（卡 36 對 44、精簡條）也垂直置中。
+-- frame.x/y 不動：關掉錨定、或玩家框沒啟用時退回原本的畫面座標。
+local STYLE_ANCHOR = {
+    pet = {
+        classic = DB.PET_ANCHOR,
+        slim    = DB.PET_ANCHOR,
+        card    = DB.PET_ANCHOR,
+    },
+    -- 頭像方塊的隊伍是橫排的：隊伍的目標預設貼在隊伍框右邊會壓到下一格 ⇒ 改貼在每一格的正下方
+    partytarget = {
+        token = { on = true, to = "party", point = "TOP", relPoint = "BOTTOM", x = 0, y = -4 },
+    },
+}
+-- 水墨四款的寵物框：頭像在右（理由見「水墨」那一節），一樣右緣中點貼玩家框左緣中點，間距拉到 20：
+--   玩家圓相往左凸出 9 ＋ 寵物圓相往右凸出 6 ＋ 留 5 ＝ 20（凸出量見 INK_OUT_BIG／INK_OUT_NARROW）
+for _, id in ipairs(INK_IDS) do
+    STYLE_ANCHOR.pet[id] = { on = true, to = "player", point = "RIGHT", relPoint = "LEFT", x = -20, y = 0 }
+end
+-- 預設值帶的那份（只讀、不要改它）；false＝這個單位預設不錨定。算一次就留著：預設值不會在執行期變
+local defaultAnchor = {}
+local function DefaultAnchor(unitKey)
+    local a = defaultAnchor[unitKey]
+    if a == nil then
+        local u = DB.BuildDefaults().units[unitKey]
+        a = u and u.frame and type(u.frame.anchor) == "table" and u.frame.anchor or false
+        defaultAnchor[unitKey] = a
+    end
+    return a or nil
+end
+
+-- 水墨四款的「某某的目標」：從預設貼法（DefaultAnchor）出發，只有**宿主的頭像在右（INK_RIGHT）、
+-- 而且預設貼在宿主右側**（relPoint 含 RIGHT）的，x 再往外推 INK_ANCHOR_PUSH，讓開宿主往右凸出的圓相：
+--   目標的目標 → 目標右側 10 ⇒ 22；首領的目標 → 首領右側 2 ⇒ 14；專注的目標 → 專注右側 5 ⇒ 17
+--   寵物的目標預設貼在寵物**上方**（relPoint TOPLEFT）⇒ 不動。目標的目標的目標貼在目標的目標上方、
+--   隊伍的目標的宿主頭像在左 ⇒ 不在這張表裡，照預設。
+-- 12 ＝ 大框圓相凸出 9 ＋ 3。專注是窄框、只凸出 6，沿用同一個數（多留 3）。
+-- 跟預設值一樣算一次就留著（四款共用同一份）；false＝這個單位不調整
+local INK_ANCHOR_PUSH = 12
+local INK_ANCHOR_HOST = { targettarget = "target", focustarget = "focus", bosstarget = "boss", pettarget = "pet" }
+local inkAnchor = {}
+local function InkAnchor(unitKey)
+    local a = inkAnchor[unitKey]
+    if a == nil then
+        a = false
+        local host = INK_ANCHOR_HOST[unitKey]
+        local d = host and INK_RIGHT[host] and DefaultAnchor(unitKey)
+        if d and d.to == host then
+            local _, rel = DB.AnchorPoints(d)
+            if rel:find("RIGHT", 1, true) then
+                a = DeepCopy(d)
+                a.x = (tonumber(d.x) or 0) + INK_ANCHOR_PUSH
+            end
+        end
+        inkAnchor[unitKey] = a
+    end
+    return a or nil
+end
+
+-- 樣式自己帶的貼法：STYLE_ANCHOR 明寫的，或水墨四款調整過的；都沒有＝nil（跟著預設值）
+local function OwnAnchor(unitKey, styleId)
+    local byUnit = STYLE_ANCHOR[unitKey]
+    local own = byUnit and byUnit[styleId or "classic"]
+    if own then return own end
+    if INK_STYLE[styleId] then return InkAnchor(unitKey) end
+    return nil
+end
+-- 這個樣式實際用的貼法（**唯一來源**：Styles.Build 寫進去的、CopyPreserved 判斷「舊樣式帶的貼法」都問這支）。
+-- styleId 是 nil（從沒套過樣式）＝經典
+local function StyleAnchor(unitKey, styleId)
+    return OwnAnchor(unitKey, styleId) or DefaultAnchor(unitKey)
+end
+local function SameAnchor(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    local ap, ar = DB.AnchorPoints(a)
+    local bp, br = DB.AnchorPoints(b)
+    return (a.on and true or false) == (b.on and true or false)
+        and a.to == b.to and ap == bp and ar == br and a.x == b.x and a.y == b.y
+end
+
+-- 樣式自己帶的、平常在保留清單裡的欄位（[單位][樣式] = { { 路徑…, v = 值 }, … }）。
+-- Styles.Build 照這張表寫，Styles.CopyPreserved 不讓玩家存檔蓋掉它。
+--   對戰的玩家框：條的右端在畫面中央，血量要從外側（左）往中央扣 ⇒ 血條／能量條從右往左填。
+--     目標框的條左端在中央，預設的從左往右就是了，不必帶。
+--   頭像方塊的隊伍：一格是直的一張牌，四格橫排（格與格之間 8）。
+-- 跟 STYLE_ANCHOR 同一個道理：存檔裡的值若還等於它目前樣式帶的那份，那是上一個樣式的版面
+-- 不是玩家的選擇 ⇒ 換樣式時不保留，回到新樣式自己的（沒有就是預設值）。
+local STYLE_FORCE = {
+    player = { versus = { { "elements", "hpbar", "fillDirection", v = "rtl" },
+                          { "elements", "mpbar", "fillDirection", v = "rtl" } } },
+    party  = { token  = { { "frame", "growth", v = "RIGHT" },
+                          { "frame", "hSpacing", v = 8 } } },
+}
+-- 觀察按鈕（只有目標框有）：按鈕得放在框**左邊**外側的樣式一律先關掉（使用者定案：想要的人自己開）。
+-- 頭像在右端的樣式（頭像卡／徽章／對戰）按鈕浮在頭像角上，照常留著。開關平常在保留清單裡，
+-- 所以走這張表：玩家自己打開的（存檔不等於這裡帶的 false）換樣式時會留著，重新套用同一款則回到關。
+STYLE_FORCE.target = {}
+for _, id in ipairs({ "slim", "nameline", "banner", "twin", "bignum", "block",
+                      "tab", "roster", "token", "panel", "segmented",
+                      "masthead", "gauge", "plaque" }) do
+    STYLE_FORCE.target[id] = { { "elements", "inspect", "enabled", v = false } }
+end
+local function StyleForce(unitKey, styleId)
+    local byUnit = STYLE_FORCE[unitKey]
+    return byUnit and byUnit[styleId or "classic"] or nil
+end
+local function PathGet(t, path)
+    for i = 1, #path do
+        if type(t) ~= "table" then return nil end
+        t = t[path[i]]
+    end
+    return t
+end
+local function PathSet(t, path, v)
+    for i = 1, #path - 1 do
+        t = type(t) == "table" and t[path[i]] or nil
+    end
+    if type(t) == "table" then t[path[#path]] = v end
+end
+
 -- 把 src（玩家存檔）在保留清單上的值深拷貝進 dst（樣式那份）。dst 原地改、也回傳。
+-- dstAnchor：dst 這個樣式自己帶的 frame.anchor（Styles.Build 給的那份，沒有就 nil）。
+--   存檔裡的 anchor 若還**等於它目前樣式帶的那份**（玩家沒拖過、沒關掉），那是上一個樣式的
+--   版面不是玩家的選擇 ⇒ 不保留，換回 dst 樣式自己的（沒有就拿掉，回到 frame.x/y）。
+--   不這樣的話，某個樣式帶的貼法會被當成玩家的選擇、帶進下一個樣式（以前頭像卡的寵物框
+--   「左側、往下 4」帶回經典就差 4）。比對看 point／relPoint（DB.AnchorPoints，舊存檔的 side 也讀得懂）。
 -- 預覽孿生試穿時每次重建前都會再叫一次（Options/Preview.lua 的 Rebuild）：
 -- 試穿期間拖曳孿生、改顏色寫的是存檔，孿生要跟著反映。
-function Styles.CopyPreserved(dst, src)
+function Styles.CopyPreserved(dst, src, unitKey, dstStyle)
     if type(dst) ~= "table" or type(src) ~= "table" then return dst end
+    local own = StyleAnchor(unitKey, dstStyle)
+    local stale = type(src.frame) == "table"
+        and SameAnchor(src.frame.anchor, StyleAnchor(unitKey, src.style))
+    -- 樣式自己帶的欄位：先記下樣式那份建出來的值，保留清單跑完再決定要不要還原（見 STYLE_FORCE）。
+    -- restore[i] = { 路徑, 建出來的值 }：新樣式自己帶的一律還原；上一個樣式帶的，只有存檔還等於
+    -- 它帶的那個值（玩家沒改過）才還原
+    local restore = {}
+    for _, f in ipairs(StyleForce(unitKey, dstStyle) or {}) do
+        restore[#restore + 1] = { f, PathGet(dst, f) }
+    end
+    for _, f in ipairs(StyleForce(unitKey, src.style) or {}) do
+        if PathGet(src, f) == f.v then restore[#restore + 1] = { f, PathGet(dst, f) } end
+    end
     for _, path in ipairs(PRESERVE) do
         local s = src
         for i = 1, #path do
@@ -151,6 +337,10 @@ function Styles.CopyPreserved(dst, src)
             end
         end
     end
+    if stale and type(dst.frame) == "table" then
+        dst.frame.anchor = own and DeepCopy(own) or nil
+    end
+    for _, r in ipairs(restore) do PathSet(dst, r[1], r[2]) end
     return dst
 end
 
@@ -175,13 +365,46 @@ local function Icon(els, name, x, y, w, h)
 end
 
 ------------------------------------------------------------
+-- 框外側小圖示的位置（觀察按鈕、PvP）——每款樣式共用，不要各寫各的
+--
+-- 框的四周各有主：
+--   右邊外側：目標的目標貼在目標框右緣外 10（frame.anchor 的預設）⇒ 目標框右邊外側**不能放東西**
+--             （實機回報：觀察按鈕 25 寬放在右邊外側，整顆壓在目標的目標上）。
+--   左邊外側：寵物框貼在玩家框左緣外 10 ⇒ 玩家框左邊外側不能放東西。
+--   上方是減益列與團標、下方是增益列（玩家框是資源條那一疊）。
+-- 所以：
+--   觀察按鈕（只有目標框有）放**左邊**外側、垂直置中；頭像在右端的樣式另外指定（浮在頭像右上角，
+--   只凸出框外 5，碰不到隔 10 的目標的目標）。
+--   PvP：玩家放**右邊**外側；目標放左邊外側，觀察按鈕也在左邊時排在它外面。
+------------------------------------------------------------
+local INSPECT_SIZE, PVP_SIZE = 25, 28
+-- o.inspectX／o.inspectY＝這款樣式自己指定觀察按鈕；o.pvpX／o.pvpY 同理
+local function OuterIcons(u, unitKey, W, H, o)
+    o = o or {}
+    local els = u.elements
+    local ix = o.inspectX or -(INSPECT_SIZE + 3)
+    if els.inspect then
+        Put(els.inspect, { x = ix, y = o.inspectY or -(H - INSPECT_SIZE) / 2, w = INSPECT_SIZE, h = INSPECT_SIZE })
+    end
+    local px
+    if unitKey == "player" then
+        px = W + 2
+    elseif els.inspect and ix < 0 then
+        px = ix - 2 - PVP_SIZE          -- 觀察按鈕的外面
+    else
+        px = -(PVP_SIZE + 2)
+    end
+    Icon(els, "pvp", o.pvpX or px, o.pvpY or -math.max(0, (H - PVP_SIZE) / 2), PVP_SIZE)
+end
+
+------------------------------------------------------------
 -- 精簡條（slim）
 --
 -- 沒有頭像；血條不透明；能量條是血條正下方緊貼的一條細條（x 相同、不錯位），
 -- 能量條上緣跟血條下緣共用 1px 邊框。
 ------------------------------------------------------------
 -- 玩家／目標：寬 200（同經典寬度）。專注目標維持它經典的 120：它本來就是比目標小一號的框，
--- 精簡條把它撐到跟目標一樣寬反而變大了
+-- 精簡條把它撐到跟目標一樣寬反而變大了。寵物同理（經典也是 120）
 local SLIM_W    = 200
 local SLIM_FOCUS_W = 120
 local SLIM_HP_H = 22
@@ -203,6 +426,14 @@ local SLIM_P_SPACING = SLIM_P_H + 4 + SLIM_P_AURA + 4 + SLIM_P_AURA + 4
 
 local STATUS_FULL = L["[gray_if_oor:Out of Range ][gray_if_tapped:Tapped ][gray_if_offline:Offline ][gray_if_dead:Dead ][gray_if_ghost:Ghost ]"]
 local STATUS_SELF = L["[gray_if_dead:Dead][gray_if_ghost:Ghost]"]
+local STATUS_PET  = L["[gray_if_dead:Dead]"]   -- 同經典寵物框：只有死亡
+-- 窄框（120 寬）：專注目標與寵物，經典就是比玩家／目標小一號的框
+local NARROW = { focus = true, pet = true }
+local function StatusFor(unitKey)
+    if unitKey == "player" then return STATUS_SELF end
+    if unitKey == "pet" then return STATUS_PET end
+    return STATUS_FULL
+end
 -- 目標／專注：等級與分類寫在名字**前面、同一條文字裡**。分開兩條的話等級的寬度跟著
 -- 「精英／稀有精英」變，名字那條的 x 只能猜；同一條就由字型自己排，永遠不會疊字。
 local LEVEL_NAME = "[difficulty:level][difficulty:classification] [name]"
@@ -253,11 +484,11 @@ end
 
 local function SlimBig(u, unitKey)
     local els = u.elements
-    local narrow = (unitKey == "focus")
+    local narrow = NARROW[unitKey] == true
     local W, H = narrow and SLIM_FOCUS_W or SLIM_W, SLIM_H
     Put(u.frame, { w = W, h = H })
     if els.portrait then els.portrait.enabled = false end
-    -- 專注目標（120 寬）放不下「目前血量 | 百分比」兩條，只留百分比
+    -- 專注目標／寵物（120 寬）放不下「目前血量 | 百分比」兩條，只留百分比
     local hpTexts = SlimBigHPTexts(W, SLIM_HP_H)
     if narrow then hpTexts = { hpTexts[2] } end
     Put(els.hpbar, { x = 0, y = 0, w = W, h = SLIM_HP_H, barAlpha = 1, texts = hpTexts })
@@ -267,10 +498,10 @@ local function SlimBig(u, unitKey)
     -- 數字多半是 0 或空的，蓋在中間不會跟名字搶）。不放種族職業那一行。
     local name = TARGET_SIDE[unitKey] and LEVEL_NAME or "[name]"
     els.texts = {
-        -- 專注目標：120 - 3 - 42（留給「100%」）= 75
+        -- 專注目標／寵物：120 - 3 - 42（留給「100%」）= 75
         TextDef{ pattern = name, x = 3, y = 0, w = narrow and (W - 3 - 42) or 86, h = SLIM_HP_H,
                  size = 12, justifyV = "MIDDLE" },
-        TextDef{ pattern = unitKey == "player" and STATUS_SELF or STATUS_FULL,
+        TextDef{ pattern = StatusFor(unitKey),
                  x = 0, y = 0, w = W, h = SLIM_HP_H, size = 12,
                  justifyH = "CENTER", justifyV = "MIDDLE", level = 10 },
     }
@@ -279,6 +510,11 @@ local function SlimBig(u, unitKey)
     if els.castbar then
         if unitKey == "focus" then
             FocusCastbar(els.castbar, W)
+        elseif unitKey == "pet" then
+            -- 同經典寵物框：蓋在框上。法術名從 27 起、寬 120 - 27 - 44 = 49（字縮一號）
+            OverlayCastbar(els.castbar, W, H, W - 27 - 44)
+            els.castbar.spell.size = 11
+            els.castbar.time.size = 10
         else
             -- 法術名從 4 + 19 + 4 = 27 起、寬 125 ⇒ 到 152，秒數（約 40 寬）在 156～196
             OverlayCastbar(els.castbar, W, H, 125)
@@ -299,6 +535,10 @@ local function SlimBig(u, unitKey)
         -- 同經典：兩排都在框下方，減益貼框底留 1、增益接在下面（19 ＋ 1 間距）
         Aura(els, "debuffs", { y = -(H + 1) })            -- -28
         Aura(els, "buffs",   { y = -(H + 1) - 19 - 1 })   -- -48
+    elseif unitKey == "pet" then
+        -- 同經典：減益在框上方（y = 1，不變）、增益在框底往下留 4（經典 -(50 + 4) = -54）⇒ -31。
+        -- 留 4 是給層數的：數字頂緣高出圖示 4（stackY = 4），留 1 的話會壓在框體上
+        Aura(els, "buffs", { y = -(H + 4) })
     end
 
     -- 小圖示（狀態、隊長、小隊編號在框頂之上，框高變了不必動）
@@ -306,20 +546,19 @@ local function SlimBig(u, unitKey)
         -- 經典的團標在框頂正中（y = 12），跟浮在框上方的施法條（16..2）會疊在一起；
         -- 搬到框左邊外側、垂直置中：16 寬，右緣離框 4 ⇒ x = -20；y = -(27 - 16) / 2 ≈ -5
         Icon(els, "raidtarget", -20, -5, 16)
+    elseif unitKey == "pet" then
+        -- 快樂度表情（永恆版才有）：經典在框內右上角，精簡條那裡是百分比 ⇒ 搬到框**左**邊外側、
+        -- 垂直置中：15 寬、右緣離框 2 ⇒ x = -17；y = -(27 - 15) / 2 = -6。
+        -- 不放右邊：預設位置下寵物框右緣離玩家框左緣只有 10（-410 對 -400），放右邊會壓到玩家框
+        Icon(els, "happiness", -17, -(H - 15) / 2, 15)
     else
         -- 團標：水平置中 (200 - 20) / 2 = 90 ⇒ 90～110，在名字（到 89）右邊；y = 12 ⇒ 跨在框頂上、
         -- 下緣 -8（同頭像卡；經典 y = 10）
         Icon(els, "raidtarget", (W - 20) / 2, 12, 20)
-        -- PvP：經典在框左（玩家）／右（目標）裡面、28 高；精簡條只有 27 高、右邊外側又是觀察鈕，
-        -- 一律搬到框左邊外側：28 寬、右緣離框 2 ⇒ x = -30。
-        -- y = -4：上緣讓開狀態圖示（-8..6、下緣 -4）；下緣 -32，在框底 -27 與魔力小條上緣
-        -- （框底再往下 6 ＝ -33）之間
-        Icon(els, "pvp", -30, -4, 28)
     end
 
-    -- 觀察按鈕（只有目標框有）：經典在框右上角、往下伸到 -20，精簡條上會壓住百分比 ⇒
-    -- 搬到框右邊外側：x = 200 + 3 = 203；25 高、y = 1 ⇒ 下緣 -24，在框高 27 之內
-    if els.inspect then Put(els.inspect, { x = W + 3, y = 1, w = 25, h = 25 }) end
+    -- 觀察按鈕與 PvP：框外側，位置規則見上面的 OuterIcons
+    if not NARROW[unitKey] then OuterIcons(u, unitKey, W, H) end
 end
 
 local function SlimParty(u)
@@ -431,7 +670,7 @@ local function CardBig(u, unitKey)
     els.texts = {
         TextDef{ pattern = right and LEVEL_NAME or "[name]", x = nameX, y = 0, w = nameW, h = CARD_HP_H,
                  size = 13, justifyH = right and "RIGHT" or "LEFT", justifyV = "MIDDLE" },
-        TextDef{ pattern = unitKey == "player" and STATUS_SELF or STATUS_FULL,
+        TextDef{ pattern = StatusFor(unitKey),
                  x = bx, y = 0, w = bw, h = CARD_HP_H, size = 12,
                  justifyH = "CENTER", justifyV = "MIDDLE", level = 10 },
     }
@@ -472,11 +711,57 @@ local function CardBig(u, unitKey)
         -- 團標：條那一段的正中、跨在框頂（y = 12 ⇒ 下緣 -8；名字 13 號在 35 高的條裡置中，
         -- 字面上緣約 -11，不碰）。玩家 46 + (154 - 20) / 2 = 113；目標 (154 - 20) / 2 = 67
         Icon(els, "raidtarget", bx + (bw - 20) / 2, 12, 20)
-        -- PvP：框左邊外側、垂直置中 (44 - 28) / 2 = 8（玩家的頭像在左，放裡面會蓋住頭像）
-        Icon(els, "pvp", -30, -(H - 28) / 2, 28)
     end
-    -- 觀察按鈕（目標）：經典位置 (180, 5) 剛好浮在右邊頭像的右上角，跟經典一樣蓋在框角上
-    if els.inspect then Put(els.inspect, { x = 180, y = 5, w = 25, h = 25 }) end
+    -- 觀察按鈕（目標）：經典位置 (180, 5) 剛好浮在右邊頭像的右上角，跟經典一樣蓋在框角上（凸出框外 5）。
+    -- PvP 照 OuterIcons 的規則（玩家在右邊外側、目標在左邊外側）
+    if not NARROW[unitKey] then OuterIcons(u, unitKey, W, H, { inspectX = 180, inspectY = 5 }) end
+end
+
+-- 寵物：比玩家小一號的卡，尺寸比照隊伍框那一級（頭像在左，跟玩家同側）
+local CARD_PET_W, CARD_PET_H = 160, 36
+local CARD_PET_HP_H = 28
+local CARD_PET_MP_H = CARD_PET_H - CARD_PET_HP_H + 1    -- 9 = 36 - 28 + 1
+local CARD_PET_MP_Y = -(CARD_PET_HP_H - 1)              -- -27 ⇒ 底 -36
+
+local function CardPet(u)
+    local els = u.elements
+    local W, H = CARD_PET_W, CARD_PET_H
+    local px, bx, bw = CardColumns(W, H, false)   -- 0, 38, 122
+    Put(u.frame, { w = W, h = H })
+    if els.portrait then
+        Put(els.portrait, { enabled = true, x = px, y = 0, w = H, h = H,
+                            bg = { r = PORTRAIT_BG.r, g = PORTRAIT_BG.g, b = PORTRAIT_BG.b, a = 1 },
+                            border = true })
+    end
+    Put(els.hpbar, { x = bx, y = 0, w = bw, h = CARD_PET_HP_H, barAlpha = 1,
+                     texts = {
+                         -- 百分比貼右緣（「100%」12 號約 38 寬）
+                         TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = bw, h = CARD_PET_HP_H, size = 12,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = bx, y = CARD_PET_MP_Y, w = bw, h = CARD_PET_MP_H, texts = {} })
+    -- 名字：條內 3 起（框座標 41），寬 122 - 3 - 42（留給「100%」）= 77
+    els.texts = {
+        TextDef{ pattern = "[name]", x = bx + 3, y = 0, w = bw - 3 - 42, h = CARD_PET_HP_H, size = 12,
+                 justifyV = "MIDDLE" },
+        TextDef{ pattern = STATUS_PET, x = bx, y = 0, w = bw, h = CARD_PET_HP_H, size = 11,
+                 justifyH = "CENTER", justifyV = "MIDDLE", level = 10 },
+    }
+    -- 施法條：蓋在兩條上（不蓋頭像）。圖示 16（(36 - 16) / 2 = 10），法術名 4 + 16 + 4 = 24 起、
+    -- 寬 122 - 24 - 44 = 54，秒數（約 40 寬、靠右留 4）在 78～118
+    if els.castbar then
+        local cb = els.castbar
+        Put(cb, { x = bx, y = 0, w = bw, h = H })
+        Put(cb.icon,  { x = 4, y = -(H - 16) / 2, w = 16, h = 16 })
+        Put(cb.spell, { x = 24, y = 0, w = bw - 24 - 44, h = H, size = 11, justifyV = "MIDDLE" })
+        Put(cb.time,  { x = -4, y = 0, w = bw, h = H, size = 10, justifyH = "RIGHT", justifyV = "MIDDLE" })
+        Put(cb.castTarget, { x = -4, y = -1, w = bw, h = 10, size = 9, justifyH = "RIGHT", justifyV = "TOP" })
+    end
+    -- 光環：同經典寵物框，減益在框上方（y = 1，不變）、增益在框底往下留 4 ⇒ -(36 + 4) = -40
+    -- （留 4 給高出圖示的層數，同目標框）
+    Aura(els, "buffs", { y = -(H + 4) })
+    -- 快樂度表情（永恆版才有）：頭像右下角內側，15×15：x = 36 - 15 - 1 = 20、y = -20
+    Icon(els, "happiness", H - 15 - 1, -(H - 15 - 1), 15)
 end
 
 local function CardParty(u)
@@ -528,6 +813,1409 @@ local function CardParty(u)
 end
 
 ------------------------------------------------------------
+-- 第二批樣式共用的收尾：施法條、光環、小圖示、觀察按鈕
+--
+-- 規則全部比照精簡條（理由見 SlimBig／SlimParty 的註解），差別只有框的寬高與「條那一欄」在哪：
+--   o.cx／o.cw   條那一欄的左緣與寬（頭像在旁邊的樣式不是整個框寬）；施法條與團標的水平範圍
+--   o.cy／o.ch   施法條蓋住的那一段（預設整個框高）
+--   o.rtx        團標的 x（預設在那一欄正中）
+--   o.inspectX／o.inspectY／o.pvpX／o.pvpY  觀察按鈕與 PvP（預設照 OuterIcons 的規則）
+------------------------------------------------------------
+-- 蓋在框上的施法條，任意矩形：圖示 = 高 - 8（最大 20）、垂直置中；法術名接在圖示後面，
+-- 寬到秒數的字（約 40 寬、靠右留 4）之前。small＝窄框／隊伍（字縮一號）
+local function RectCastbar(cb, x, y, w, h, small)
+    local icon = math.max(8, math.min(h - 8, 20))
+    Put(cb, { x = x, y = y, w = w, h = h })
+    Put(cb.icon,  { x = 4, y = -(h - icon) / 2, w = icon, h = icon })
+    Put(cb.spell, { x = 4 + icon + 4, y = 0, w = math.max(20, w - (4 + icon + 4) - 44), h = h,
+                    size = small and 11 or nil, justifyV = "MIDDLE" })
+    Put(cb.time,  { x = -4, y = 0, w = w, h = h, size = small and 10 or 11,
+                    justifyH = "RIGHT", justifyV = "MIDDLE" })
+    Put(cb.castTarget, { x = 0, y = 12, w = w, h = 12, size = 9, justifyH = "RIGHT", justifyV = "BOTTOM" })
+end
+
+local function BigTail(u, unitKey, W, H, o)
+    o = o or {}
+    local els = u.elements
+    local cx, cw = o.cx or 0, o.cw or W
+    if els.castbar then
+        if unitKey == "focus" then
+            FocusCastbar(els.castbar, W)
+        else
+            RectCastbar(els.castbar, cx, o.cy or 0, cw, o.ch or H, unitKey == "pet")
+        end
+    end
+    -- 光環：同精簡條，只把框高代進去
+    if unitKey == "player" then
+        Aura(els, "buffs", { y = -(H + 27) })
+    elseif unitKey == "target" then
+        Aura(els, "buffs", { x = 0, y = -(H + 4), w = 24, h = 24 })
+    elseif unitKey == "focus" then
+        Aura(els, "debuffs", { y = -(H + 1) })
+        Aura(els, "buffs",   { y = -(H + 1) - 19 - 1 })
+    elseif unitKey == "pet" then
+        Aura(els, "buffs", { y = -(H + 4) })
+    end
+    -- 小圖示：同精簡條（專注的團標、寵物的快樂度在框左邊外側垂直置中；玩家／目標的團標跨在框頂、
+    -- PvP 在框左邊外側）
+    if unitKey == "focus" then
+        Icon(els, "raidtarget", -20, -(H - 16) / 2, 16)
+    elseif unitKey == "pet" then
+        Icon(els, "happiness", -17, -(H - 15) / 2, 15)
+    else
+        Icon(els, "raidtarget", o.rtx or (cx + (cw - 20) / 2), 12, 20)
+        OuterIcons(u, unitKey, W, H, o)
+    end
+end
+
+-- 隊伍：光環上下兩排（圖示 19：8 × 19 ＋ 7 ＝ 159 ＝ 160 − 1）、格距容得下兩排、施法條蓋在框上、
+-- 隊長與團標在框左邊外側（o.inPortrait＝頭像在左的樣式，收進頭像的兩個角，同頭像卡）
+local P_W, P_AURA = 160, 19
+local function PartyTail(u, H, o)
+    o = o or {}
+    local els = u.elements
+    local W = P_W
+    u.frame.spacing = H + 4 + P_AURA + 4 + P_AURA + 4
+    if els.castbar then
+        local cw = o.cw or W
+        RectCastbar(els.castbar, o.cx or 0, o.cy or 0, cw, o.ch or H, true)
+        -- 格距小，條上方放不下一行字：施法目標改成條內右上角（同精簡條）
+        Put(els.castbar.castTarget, { x = -4, y = -1, w = cw, h = 10, justifyV = "TOP" })
+    end
+    Aura(els, "debuffs", { x = 0, y = 4, w = P_AURA, h = P_AURA })
+    Aura(els, "buffs",   { x = 0, y = -(H + 4), w = P_AURA, h = P_AURA })
+    if o.inPortrait then
+        local ph = o.inPortrait
+        Icon(els, "leader", 1, -1, 10)
+        Icon(els, "raidtarget", ph - 14 - 1, -(ph - 14 - 1), 14)
+    else
+        Icon(els, "leader", -15, -1, 10)
+        Icon(els, "raidtarget", -17, -math.max(11, H - 14), 14)
+    end
+end
+
+local function StatusText(unitKey, x, y, w, h, size)
+    return TextDef{ pattern = StatusFor(unitKey), x = x, y = y, w = w, h = h, size = size or 11,
+                    justifyH = "CENTER", justifyV = "MIDDLE", level = 10 }
+end
+local function DarkPortrait(els, x, y, w, h)
+    if els.portrait then
+        Put(els.portrait, { enabled = true, x = x, y = y, w = w, h = h,
+                            bg = { r = PORTRAIT_BG.r, g = PORTRAIT_BG.g, b = PORTRAIT_BG.b, a = 1 },
+                            border = true })
+    end
+end
+local function NoPortrait(els)
+    if els.portrait then els.portrait.enabled = false end
+end
+-- 目標／專注的名字帶等級與分類（同一條文字，理由見 LEVEL_NAME）
+local function NameOf(unitKey) return TARGET_SIDE[unitKey] and LEVEL_NAME or "[name]" end
+
+------------------------------------------------------------
+-- 名條（nameline）
+--
+-- 名字與數字浮在條的**上方**一行，條只剩一道細條。沒有頭像。
+--   大框 200 × 28：文字 14（0..-14）、血條 11（-14..-25）、能量條 4（-24..-28，共用 1px）
+--   窄框 120 × 22：文字 12、血條 8（-12..-20）、能量條 3（-19..-22）
+--   隊伍 160 × 26：文字 13、血條 10（-13..-23）、能量條 4（-22..-26）
+-- 血量數字掛在 hpbar.texts（座標相對血條 TOPLEFT，y 為正＝在條的上方）。
+------------------------------------------------------------
+local function NamelineBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W = narrow and 120 or 200
+    local T, HP, MP = narrow and 12 or 14, narrow and 8 or 11, narrow and 3 or 4
+    local H = T + HP + MP - 1                      -- 28／22
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    -- 百分比貼右緣；大框再多一條目前血量（右緣在 200 - 40 = 160，留 40 給「100%」）
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = -1, y = T, w = W, h = T, size = narrow and 11 or 12,
+                 justifyH = "RIGHT", justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = -40, y = T, w = W, h = T, size = 10,
+                                     justifyH = "RIGHT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    -- 名字：大框寬 86（到 87；團標 90～110、目前血量從 160 往左長到 105～115）；窄框 120 - 1 - 40 = 79
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = 1, y = 0, w = narrow and (W - 1 - 40) or 86, h = T,
+                 size = narrow and 11 or 12, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, 0, W, T),
+    }
+    BigTail(u, unitKey, W, H)
+end
+
+local function NamelineParty(u)
+    local els = u.elements
+    local W, T, HP, MP = P_W, 13, 10, 4
+    local H = T + HP + MP - 1                      -- 26
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -1, y = T, w = W, h = T, size = 11,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    -- 職責 12 見方在文字那一行最左；名字 12 + 2 = 14 起、寬 104 ⇒ 到 118，百分比在 122 之後
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 14, y = 0, w = 104, h = T, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", 0, 0, W, T, 10),
+    }
+    Icon(els, "role", 0, -(T - 12) / 2, 12)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 橫幅頭像（banner）
+--
+-- 頭像是一條寬橫幅在最上面（深色底＋1px 邊框），名字壓在橫幅左下角，血條與能量條收在橫幅底下。
+--   大框 200 × 49：頭像 32（0..-32）、血條 14（-31..-45）、能量條 5（-44..-49）
+--   窄框 120 × 31：頭像 20、血條 10（-19..-29）、能量條 3（-28..-31）
+--   隊伍 160 × 35：頭像 22、血條 11（-21..-32）、能量條 4（-31..-35）
+-- 施法條蓋在橫幅上（條照常看得到）。
+------------------------------------------------------------
+local function BannerBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W = narrow and 120 or 200
+    local PT, HP, MP = narrow and 20 or 32, narrow and 10 or 14, narrow and 3 or 5
+    local H = PT + HP + MP - 2                     -- 49／31
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, 0, 0, W, PT)
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = W, h = HP, size = narrow and 9 or 11,
+                 justifyH = "RIGHT", justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = 4, y = 0, w = 100, h = HP, size = 10,
+                                     justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = 0, y = -(PT - 1), w = W, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = 0, y = -(PT + HP - 2), w = W, h = MP, texts = {} })
+    -- 名字貼橫幅底（大框：高 14、y = -(32 - 14 - 2) = -16；窄框：高 12、y = -7）。
+    -- 大框右下角是等級（玩家）／等級與分類（目標），寬 60
+    local nh = narrow and 12 or 14
+    local ny = -(PT - nh - (narrow and 1 or 2))
+    els.texts = {
+        TextDef{ pattern = "[name]", x = narrow and 3 or 4, y = ny, w = narrow and (W - 6) or (W - 4 - 64), h = nh,
+                 size = narrow and 10 or 12, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, 0, W, PT, narrow and 10 or 12),
+    }
+    if not narrow then
+        tinsert(els.texts, 2, TextDef{
+            pattern = TARGET_SIDE[unitKey] and "[difficulty:level][difficulty:classification]" or "[level]",
+            x = -4, y = ny, w = W, h = nh, size = 10, justifyH = "RIGHT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    -- 團標放橫幅右上角（正中是模型的臉）：20 寬、右緣離框 4 ⇒ x = W - 24
+    BigTail(u, unitKey, W, H, { cy = 0, ch = PT, rtx = W - 24 })
+end
+
+local function BannerParty(u)
+    local els = u.elements
+    local W, PT, HP, MP = P_W, 22, 11, 4
+    local H = PT + HP + MP - 2                     -- 35
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, 0, 0, W, PT)
+    Put(els.hpbar, { x = 0, y = -(PT - 1), w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = W, h = HP, size = 9,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(PT + HP - 2), w = W, h = MP, texts = {} })
+    -- 職責 14 見方在橫幅左側垂直置中 (22 - 14) / 2 = 4；名字 3 + 14 + 2 = 19 起
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 19, y = 0, w = W - 19 - 4, h = PT, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", 0, -(PT - 1), W, HP, 9),
+    }
+    Icon(els, "role", 3, -(PT - 14) / 2, 14)
+    PartyTail(u, H, { cy = 0, ch = PT })
+end
+
+------------------------------------------------------------
+-- 雙條（twin）
+--
+-- 能量條加厚到放得下數字，跟血條是上下兩條同等地位的條。沒有頭像。
+--   大框 200 × 32：血條 20、能量條 13（-19..-32），能量條上有目前值（左）與百分比（右）
+--   窄框 120 × 23：血條 16、能量條 8（-15..-23），能量條不放字
+--   隊伍 160 × 26：血條 18、能量條 9（-17..-26）
+------------------------------------------------------------
+local function TwinBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W = narrow and 120 or 200
+    local HP, MP = narrow and 16 or 20, narrow and 8 or 13
+    local H = HP + MP - 1                          -- 32／23
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    local hpTexts = SlimBigHPTexts(W, HP)
+    if narrow then hpTexts = { hpTexts[2] } end
+    Put(els.hpbar, { x = 0, y = 0, w = W, h = HP, barAlpha = 1, texts = hpTexts })
+    local mpTexts = {}
+    if not narrow then
+        mpTexts = {
+            TextDef{ pattern = "[curmp]", x = 4, y = 0, w = 100, h = MP, size = 9,
+                     justifyV = "MIDDLE", level = 11, color = GRAY_TEXT },
+            TextDef{ pattern = "[percmp]%", x = -3, y = 0, w = W, h = MP, size = 10,
+                     justifyH = "RIGHT", justifyV = "MIDDLE", level = 11 },
+        }
+    end
+    Put(els.mpbar, { x = 0, y = -(HP - 1), w = W, h = MP, texts = mpTexts })
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = 3, y = 0, w = narrow and (W - 3 - 42) or 86, h = HP,
+                 size = narrow and 11 or 12, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, 0, W, HP, 12),
+    }
+    BigTail(u, unitKey, W, H)
+end
+
+local function TwinParty(u)
+    local els = u.elements
+    local W, HP, MP = P_W, 18, 9
+    local H = HP + MP - 1                          -- 26
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = 0, w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = W, h = HP, size = 12,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(HP - 1), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 19, y = 0, w = 95, h = HP, size = 12, justifyV = "MIDDLE" },
+        StatusText("party", 0, 0, W, HP),
+    }
+    Icon(els, "role", 3, -(HP - 14) / 2, 14)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 徽章（badge）
+--
+-- 小方頭像在外側（玩家／寵物／隊伍在左、目標／專注在右），名字獨立一行在條的上方，條比頭像卡矮。
+--   大框 200 × 36：頭像 36、間隔 2、條欄 162；文字 17（0..-17）、血條 14（-17..-31）、能量條 6（-30..-36）
+--   窄框 120 × 24：頭像 24、條欄 94；文字 12、血條 9（-12..-21）、能量條 4（-20..-24）
+--   隊伍 160 × 30：頭像 30、條欄 128；文字 13、血條 12（-13..-25）、能量條 6（-24..-30）
+------------------------------------------------------------
+local function BadgeBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = TARGET_SIDE[unitKey] == true
+    local W, H = narrow and 120 or 200, narrow and 24 or 36
+    local T, HP, MP = narrow and 12 or 17, narrow and 9 or 14, narrow and 4 or 6
+    local px, bx, bw = CardColumns(W, H, right)    -- 大框：玩家 0,38,162／目標 164,0,162
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, px, 0, H, H)
+    -- 數字在**遠離頭像**那一側
+    local far  = right and "LEFT" or "RIGHT"
+    local near = right and "RIGHT" or "LEFT"
+    local fx, nx = right and 3 or -3, right and -3 or 3
+    local hpTexts
+    if narrow then
+        -- 窄框的血條只有 9 高放不下字：百分比放到文字那一行（條的上方）
+        hpTexts = { TextDef{ pattern = "[perchp]%", x = right and 1 or -1, y = T, w = bw, h = T, size = 10,
+                             justifyH = far, justifyV = "MIDDLE" } }
+    else
+        hpTexts = {
+            TextDef{ pattern = "[curhp]", x = nx, y = 0, w = bw, h = HP, size = 10,
+                     justifyH = near, justifyV = "MIDDLE", color = GRAY_TEXT },
+            TextDef{ pattern = "[perchp]%", x = fx, y = 0, w = bw, h = HP, size = 11,
+                     justifyH = far, justifyV = "MIDDLE" },
+        }
+    end
+    Put(els.hpbar, { x = bx, y = -T, w = bw, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = bx, y = -(T + HP - 1), w = bw, h = MP, texts = {} })
+    -- 名字在**靠近頭像**那一側。大框：目標側的等級寫在名字裡、名字用整欄寬；玩家另放一條等級在遠側（寬 30）。
+    -- 窄框：讓出百分比（約 36 寬）
+    local nameW = narrow and (bw - 2 - 38) or (right and (bw - 4) or (bw - 4 - 32))
+    local nameX = right and (bx + bw - 2 - nameW) or (bx + 2)
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = nameX, y = 0, w = nameW, h = T, size = narrow and 10 or 12,
+                 justifyH = near, justifyV = "MIDDLE" },
+        StatusText(unitKey, bx, -T, bw, HP, narrow and 9 or 11),
+    }
+    if not narrow and not right then
+        tinsert(els.texts, 2, TextDef{ pattern = "[level]", x = bx + bw - 2 - 30, y = 0, w = 30, h = T, size = 10,
+                                       justifyH = "RIGHT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    -- 施法條蓋在條那一欄（不蓋頭像）；觀察按鈕同頭像卡：浮在右邊頭像的右上角
+    BigTail(u, unitKey, W, H, { cx = bx, cw = bw, inspectX = W - 20, inspectY = 5 })
+    if unitKey == "pet" then
+        -- 快樂度表情（永恆版）：頭像右下角內側，同頭像卡的寵物
+        Icon(els, "happiness", H - 15 - 1, -(H - 15 - 1), 15)
+    end
+end
+
+local function BadgeParty(u)
+    local els = u.elements
+    local W, H, T, HP, MP = P_W, 30, 13, 12, 6
+    local px, bx, bw = CardColumns(W, H, false)    -- 0, 32, 128
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, px, 0, H, H)
+    Put(els.hpbar, { x = bx, y = -T, w = bw, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -1, y = T, w = bw, h = T, size = 11,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = bx, y = -(T + HP - 1), w = bw, h = MP, texts = {} })
+    -- 職責 12 見方在文字那一行（條欄左緣）；名字 32 + 12 + 2 = 46 起、寬 76 ⇒ 到 122，百分比在 124 之後
+    els.texts = {
+        TextDef{ pattern = "[name]", x = bx + 14, y = 0, w = 76, h = T, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", bx, -T, bw, HP, 10),
+    }
+    Icon(els, "role", bx, -(T - 12) / 2, 12)
+    PartyTail(u, H, { cx = bx, cw = bw, inPortrait = H })
+end
+
+------------------------------------------------------------
+-- 大數字（bignum）
+--
+-- 血量百分比放到最大，條退成底下一道細線。玩家／寵物／隊伍的數字在右、目標／專注在左（鏡像）。
+--   大框 200 × 34：文字 27（0..-27）、血條 5（-27..-32）、能量條 3（-31..-34）；數字 22 號
+--   窄框 120 × 21：文字 15、血條 4（-15..-19）、能量條 3（-18..-21）；數字 13 號
+--   隊伍 160 × 24：文字 17、血條 5（-17..-22）、能量條 3（-21..-24）；數字 15 號
+------------------------------------------------------------
+local function BignumBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = TARGET_SIDE[unitKey] == true     -- 目標側：數字在左、名字在右
+    local W = narrow and 120 or 200
+    local T, HP, MP = narrow and 15 or 27, narrow and 4 or 5, 3
+    local H = T + HP + MP - 1                      -- 34／21
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    local numSide  = right and "LEFT" or "RIGHT"
+    local nameSide = right and "RIGHT" or "LEFT"
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = right and 1 or -1, y = T, w = W, h = T, size = narrow and 13 or 22,
+                 justifyH = numSide, justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        -- 目前血量：名字底下第二行（框座標 -14..-26 ⇒ 相對血條 y = 27 - 14 = 13）
+        tinsert(hpTexts, TextDef{ pattern = "[curhp]", x = right and -1 or 1, y = 13, w = W, h = 12, size = 10,
+                                  justifyH = nameSide, justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    -- 名字寬：大框 86（團標在 90～110；「100%」22 號約 62 寬，在另一端）；窄框 120 - 1 - 44 = 75
+    local nameW = narrow and (W - 1 - 44) or 86
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = right and (W - 1 - nameW) or 1, y = narrow and 0 or -1,
+                 w = nameW, h = narrow and T or 13, size = narrow and 10 or 12,
+                 justifyH = nameSide, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, 0, W, T, narrow and 10 or 12),
+    }
+    BigTail(u, unitKey, W, H)
+end
+
+local function BignumParty(u)
+    local els = u.elements
+    local W, T, HP, MP = P_W, 17, 5, 3
+    local H = T + HP + MP - 1                      -- 24
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -1, y = T, w = W, h = T, size = 15,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    -- 職責 12 見方；名字 14 起、寬 96 ⇒ 到 110（「100%」15 號約 44 寬，從 159 往左到 115）
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 14, y = 0, w = 96, h = T, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", 0, 0, W, T, 10),
+    }
+    Icon(els, "role", 0, -(T - 12) / 2, 12)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 厚條（block）
+--
+-- 一整塊高血條、沒有頭像：名字在左上、目前血量在左下、百分比用大字靠右。
+--   大框 200 × 41：血條 36、能量條 6（-35..-41）；百分比 19 號
+--   窄框 120 × 27：血條 24、能量條 4（-23..-27）；百分比 13 號，不放目前血量
+--   隊伍 160 × 32：血條 28、能量條 5（-27..-32）；百分比 15 號
+------------------------------------------------------------
+local function BlockBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W = narrow and 120 or 200
+    local HP, MP = narrow and 24 or 36, narrow and 4 or 6
+    local H = HP + MP - 1                          -- 41／27
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = narrow and -4 or -5, y = 0, w = W, h = HP, size = narrow and 13 or 19,
+                 justifyH = "RIGHT", justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        -- 目前血量：第二行（-19..-32）
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = 5, y = -19, w = 120, h = 13, size = 10,
+                                     justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = 0, y = 0, w = W, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = 0, y = -(HP - 1), w = W, h = MP, texts = {} })
+    -- 名字：大框第一行（-3..-18）、寬 132（「100%」19 號約 54 寬，從 195 往左到 141）；
+    -- 窄框整條高度垂直置中、寬 120 - 4 - 44 = 72
+    if narrow then
+        els.texts = {
+            TextDef{ pattern = NameOf(unitKey), x = 4, y = 0, w = W - 4 - 44, h = HP, size = 11, justifyV = "MIDDLE" },
+            StatusText(unitKey, 0, 0, W, HP, 11),
+        }
+    else
+        els.texts = {
+            TextDef{ pattern = NameOf(unitKey), x = 5, y = -3, w = 132, h = 15, size = 13, justifyV = "MIDDLE" },
+            StatusText(unitKey, 0, 0, W, HP, 12),
+        }
+    end
+    -- 團標放右上角（正中上緣是名字）：百分比的字面上緣約 -9，團標下緣 -8
+    BigTail(u, unitKey, W, H, { rtx = W - 26 })
+end
+
+local function BlockParty(u)
+    local els = u.elements
+    local W, HP, MP = P_W, 28, 5
+    local H = HP + MP - 1                          -- 32
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = 0, w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -4, y = 0, w = W, h = HP, size = 15,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(HP - 1), w = W, h = MP, texts = {} })
+    -- 職責 14 見方垂直置中 (28 - 14) / 2 = 7；名字 4 + 14 + 2 = 20 起、寬 90 ⇒ 到 110
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 20, y = 0, w = 90, h = HP, size = 12, justifyV = "MIDDLE" },
+        StatusText("party", 0, 0, W, HP),
+    }
+    Icon(els, "role", 4, -(HP - 14) / 2, 14)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 對戰（versus）
+--
+-- 格鬥遊戲的血條：玩家與目標兩條長條面對面，頭像在外側兩端，血量從外側往中央扣
+-- （玩家的條從右往左填，見 STYLE_FORCE）。只有玩家與目標是這個長相；專注／寵物／隊伍用精簡條。
+--   276 × 34：頭像 34、間隔 2、條欄 240；名字 13（0..-13）、血條 16（-13..-29）、能量條 6（-28..-34）
+-- 名字在條的**上方**：玩家框底下掛著魔力小條與資源條（從能量條底邊起算），名字放下面會被壓到。
+-- 位置：樣式照例不動框的位置；設定頁套用時會問要不要搬到畫面上方中央（Styles.PLACE）。
+------------------------------------------------------------
+local VS_W, VS_H = 276, 34
+local function VersusBig(u, unitKey)
+    local els = u.elements
+    local right = TARGET_SIDE[unitKey] == true     -- 目標：頭像在右端、條的左端朝中央
+    local W, H, T, HP, MP = VS_W, VS_H, 13, 16, 6
+    local px, bx, bw = CardColumns(W, H, right)    -- 玩家 0,36,240／目標 242,0,240
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, px, 0, H, H)
+    -- 百分比在**朝中央**那一端、目前血量在外側那一端
+    local inner = right and "LEFT" or "RIGHT"
+    local outer = right and "RIGHT" or "LEFT"
+    Put(els.hpbar, { x = bx, y = -T, w = bw, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[curhp]", x = right and -4 or 4, y = 0, w = bw, h = HP, size = 10,
+                                  justifyH = outer, justifyV = "MIDDLE", color = GRAY_TEXT },
+                         TextDef{ pattern = "[perchp]%", x = right and 4 or -4, y = 0, w = bw, h = HP, size = 12,
+                                  justifyH = inner, justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = bx, y = -(T + HP - 1), w = bw, h = MP, texts = {} })
+    -- 名字在外側那一端、寬 108（團標在條欄正中 110～130）
+    local nameW = 108
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = right and (bx + bw - 1 - nameW) or (bx + 1), y = 0, w = nameW, h = T,
+                 size = 11, justifyH = outer, justifyV = "MIDDLE" },
+        StatusText(unitKey, bx, -T, bw, HP, 11),
+    }
+    -- 兩個框朝中央那一側只隔 16，放不下外側圖示：
+    --   目標的觀察按鈕浮在右端頭像的右上角（凸出框外 5）；
+    --   PvP 都放在自己頭像的正上方（玩家 x = 3、目標 x = 242 + 3，下緣離框頂 4）
+    BigTail(u, unitKey, W, H, { cx = bx, cw = bw, inspectX = W - 20, inspectY = 5,
+                                pvpX = px + (H - PVP_SIZE) / 2, pvpY = PVP_SIZE + 4 })
+end
+
+-- 套用「對戰」時把玩家／目標搬到畫面上方中央（玩家選了才搬）：框的上緣中點貼畫面上緣中點，
+-- 兩個框各往外推「半個框寬 ＋ 8」（中間留 16），往下 48（容得下框上方那排 24 的減益與狀態圖示）。
+-- x／y 是畫面單位、框寬要乘上縮放（框自己的 × 全域的）。錨定在別的框上的話關掉（on = false）。
+local function PlaceVersus(u, unitKey)
+    local sign = (unitKey == "player" and -1) or (unitKey == "target" and 1) or nil
+    local f = u.frame
+    if not sign or type(f) ~= "table" then return end
+    local g = (tonumber(ns.db and ns.db.global and ns.db.global.scale) or 100) / 100
+    local s = (tonumber(f.scale) or 100) / 100 * g
+    f.point, f.relPoint = "TOP", "TOP"
+    f.x = sign * math.floor(VS_W * s / 2 + 8 + 0.5)
+    f.y = -48
+    if type(f.anchor) == "table" then f.anchor.on = false end
+end
+-- [樣式] = 搬位置的函式(u, unitKey)。有這一格的樣式，設定頁套用前會先問（Options/StylePicker.lua）
+Styles.PLACE = { versus = PlaceVersus }
+function Styles.HasPlacement(styleId, unitKeys)
+    if not Styles.PLACE[styleId] then return false end
+    for _, key in ipairs(unitKeys or {}) do
+        if key == "player" or key == "target" then return true end
+    end
+    return false
+end
+
+------------------------------------------------------------
+-- 頁籤（tab）
+--
+-- 名字裝在一塊 HUD 皮的小牌子裡（黑透明底＋1px 自己職業色的邊，文字條目的 box／boxAccent），
+-- 掛在血條外側上緣（玩家／寵物／隊伍在左、目標／專注在右），牌子底邊跟血條頂共用 1px。
+--   大框 200 × 36：牌子 92 × 16（0..-16）、血條 18（-15..-33）、能量條 4（-32..-36）
+--   窄框 120 × 26：牌子 72 × 13、血條 12（-12..-24）、能量條 3（-23..-26）
+--   隊伍 160 × 30：牌子 84 × 14、血條 14（-13..-27）、能量條 4（-26..-30）
+------------------------------------------------------------
+local function TabBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = TARGET_SIDE[unitKey] == true
+    local W = narrow and 120 or 200
+    local T, HP, MP = narrow and 12 or 15, narrow and 12 or 18, narrow and 3 or 4
+    local H = T + HP + MP - 1                      -- 36／26
+    local TW = narrow and 72 or 92                 -- 牌子寬
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = W, h = HP, size = narrow and 10 or 12,
+                 justifyH = "RIGHT", justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = 4, y = 0, w = 110, h = HP, size = 10,
+                                     justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = right and (W - TW) or 0, y = 0, w = TW, h = T + 1,
+                 size = narrow and 10 or 11, justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = true },
+        StatusText(unitKey, 0, -T, W, HP, narrow and 10 or 11),
+    }
+    if not narrow then
+        -- 牌子另一側：等級（玩家）／等級與分類（目標）
+        tinsert(els.texts, 2, TextDef{
+            pattern = right and "[difficulty:level][difficulty:classification]" or "[level]",
+            x = right and 2 or (W - 2 - 100), y = -1, w = 100, h = T - 1, size = 10,
+            justifyH = right and "LEFT" or "RIGHT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    -- 施法條蓋在兩條上（不蓋牌子）；團標放沒有牌子的那一半
+    BigTail(u, unitKey, W, H, { cy = -T, ch = HP + MP - 1, rtx = right and 60 or (W - 80) })
+end
+
+local function TabParty(u)
+    local els = u.elements
+    local W, T, HP, MP, TW = P_W, 13, 14, 4, 84
+    local H = T + HP + MP - 1                      -- 30
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = W, h = HP, size = 11,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 0, y = 0, w = TW, h = T + 1, size = 10,
+                 justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = true },
+        StatusText("party", 0, -T, W, HP, 10),
+    }
+    -- 職責 12 見方接在牌子右邊（84 + 3）
+    Icon(els, "role", TW + 3, -(T - 12) / 2, 12)
+    PartyTail(u, H, { cy = -T, ch = HP + MP - 1 })
+end
+
+------------------------------------------------------------
+-- 名冊（roster）
+--
+-- 每個框切成兩欄：外側一格深色名字欄（文字條目的 box，黑邊），內側才是條，像計分板的一列。
+-- 玩家／寵物／隊伍的名字欄在左、目標／專注在右。名字欄與條共用 1px。
+--   大框 200 × 26：名字欄 72、條欄 129；血條 20、能量條 7（-19..-26）
+--   窄框 120 × 18：名字欄 46、條欄 75；血條 15、能量條 4（-14..-18）
+--   隊伍 160 × 22：名字欄 58（職責圖示在欄內左端）、條欄 103；血條 17、能量條 6（-16..-22）
+------------------------------------------------------------
+local function RosterColumns(W, NW, right)
+    local bw = W - NW + 1
+    if right then return W - NW, 0, bw end       -- 名字欄 x、條 x、條寬
+    return 0, NW - 1, bw
+end
+
+local function RosterBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = TARGET_SIDE[unitKey] == true
+    local W, NW = narrow and 120 or 200, narrow and 46 or 72
+    local HP, MP = narrow and 15 or 20, narrow and 4 or 7
+    local H = HP + MP - 1                          -- 26／18
+    local nx, bx, bw = RosterColumns(W, NW, right)
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    -- 數字在遠離名字欄那一端：百分比貼邊、目前血量接在它內側；靠名字欄那一端放等級
+    local far  = right and "LEFT" or "RIGHT"
+    local near = right and "RIGHT" or "LEFT"
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = right and 3 or -3, y = 0, w = bw, h = HP, size = narrow and 10 or 12,
+                 justifyH = far, justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = right and 44 or -44, y = 0, w = bw, h = HP, size = 10,
+                                     justifyH = far, justifyV = "MIDDLE", color = GRAY_TEXT })
+        tinsert(hpTexts, TextDef{
+            pattern = right and "[difficulty:level][difficulty:classification]" or "[level]",
+            x = right and -4 or 4, y = 0, w = bw, h = HP, size = 10,
+            justifyH = near, justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = bx, y = 0, w = bw, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = bx, y = -(HP - 1), w = bw, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = nx, y = 0, w = NW, h = H, size = narrow and 10 or 11,
+                 justifyH = near, justifyV = "MIDDLE", box = true, boxAlpha = 0.82 },
+        StatusText(unitKey, bx, 0, bw, HP, narrow and 10 or 11),
+    }
+    BigTail(u, unitKey, W, H, { cx = bx, cw = bw })
+end
+
+local function RosterParty(u)
+    local els = u.elements
+    local W, NW, HP, MP = P_W, 58, 17, 6
+    local H = HP + MP - 1                          -- 22
+    local nx, bx, bw = RosterColumns(W, NW, false) -- 0, 57, 103
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = bx, y = 0, w = bw, h = HP, barAlpha = 1,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = bw, h = HP, size = 11,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = bx, y = -(HP - 1), w = bw, h = MP, texts = {} })
+    -- 職責 12 見方在名字欄左端 (3, 垂直置中)；名字的字再往右讓 14（boxPadL）
+    els.texts = {
+        TextDef{ pattern = "[name]", x = nx, y = 0, w = NW, h = H, size = 10, justifyV = "MIDDLE",
+                 box = true, boxAlpha = 0.82, boxPadL = 14 },
+        StatusText("party", bx, 0, bw, HP, 10),
+    }
+    Icon(els, "role", 3, -(H - 12) / 2, 12)
+    PartyTail(u, H, { cx = bx, cw = bw })
+end
+
+------------------------------------------------------------
+-- 面板（panel）
+--
+-- 整個框是一塊 HUD 皮面板（frame.panel：黑透明底＋1px 自己職業色的邊），名字與數字在面板上半，
+-- 兩條細條收在面板裡面留邊。能量條的層級墊到 2（底板在 0，見 ns.ApplyPanel）。
+--   大框 200 × 38：內距 5；文字 15（-3..-18）、血條 10（-19..-29）、能量條 5（-28..-33）
+--   窄框 120 × 28：內距 4；文字 12（-3..-15）、血條 6（-16..-22）、能量條 3（-21..-24）
+--   隊伍 160 × 32：內距 4；文字 13（-3..-16）、血條 8（-17..-25）、能量條 4（-24..-28）
+-- 文字那一行的上緣一律離面板頂 3（實機回報：窄框只留 1，字黏在邊框上）、下緣離血條 1；
+-- 能量條底離面板底＝內距。
+------------------------------------------------------------
+local function PanelBars(els, pad, top, W, HP, MP, hpTexts)
+    Put(els.hpbar, { x = pad, y = -top, w = W - 2 * pad, h = HP, barAlpha = 1, texts = hpTexts })
+    Put(els.mpbar, { x = pad, y = -(top + HP - 1), w = W - 2 * pad, h = MP, texts = {}, level = 2 })
+end
+
+local function PanelBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W, H = narrow and 120 or 200, narrow and 28 or 38
+    local pad, top = narrow and 4 or 5, narrow and 16 or 19
+    local HP, MP = narrow and 6 or 10, narrow and 3 or 5
+    local th = narrow and 12 or 15                 -- 文字那一行的高；底邊貼血條頂上 1
+    Put(u.frame, { w = W, h = H, panel = true })
+    NoPortrait(els)
+    local bw = W - 2 * pad
+    -- 數字掛在血條上方（相對血條 TOPLEFT，y = 行高 + 1）
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = -1, y = th + 1, w = bw, h = th, size = narrow and 10 or 12,
+                 justifyH = "RIGHT", justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = -40, y = th + 1, w = bw, h = th, size = 10,
+                                     justifyH = "RIGHT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    PanelBars(els, pad, top, W, HP, MP, hpTexts)
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = pad + 1, y = -(top - th - 1), w = narrow and (bw - 1 - 40) or 86, h = th,
+                 size = narrow and 10 or 12, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, -(top - th - 1), W, th, narrow and 10 or 11),
+    }
+    BigTail(u, unitKey, W, H)
+end
+
+local function PanelParty(u)
+    local els = u.elements
+    local W, H, pad, top, HP, MP, th = P_W, 32, 4, 17, 8, 4, 13
+    Put(u.frame, { w = W, h = H, panel = true })
+    NoPortrait(els)
+    local bw = W - 2 * pad
+    PanelBars(els, pad, top, W, HP, MP, {
+        TextDef{ pattern = "[perchp]%", x = -1, y = th + 1, w = bw, h = th, size = 11,
+                 justifyH = "RIGHT", justifyV = "MIDDLE" },
+    })
+    -- 職責 12 見方在面板左上（內距 4 起）；名字 4 + 12 + 2 = 18 起、寬 98 ⇒ 到 116
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 18, y = -(top - th - 1), w = 98, h = th, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", 0, -(top - th - 1), W, th, 10),
+    }
+    Icon(els, "role", pad, -(top - th - 1) - (th - 12) / 2, 12)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 刻度條（segmented）
+--
+-- 血條上每 10% 一道刻度線（hpbar.ticks，Elements/Health.lua），其餘同精簡條的排法、血條高一點。
+--   大框 200 × 29：血條 24（十格）、能量條 6（-23..-29）
+--   窄框 120 × 20：血條 17（四格）、能量條 4（-16..-20）
+--   隊伍 160 × 25：血條 20（四格）、能量條 6（-19..-25）
+------------------------------------------------------------
+local function SegmentedBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W = narrow and 120 or 200
+    local HP, MP = narrow and 17 or 24, narrow and 4 or 6
+    local H = HP + MP - 1                          -- 29／20
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    local hpTexts = SlimBigHPTexts(W, HP)
+    if narrow then hpTexts = { hpTexts[2] } end
+    Put(els.hpbar, { x = 0, y = 0, w = W, h = HP, barAlpha = 1, texts = hpTexts, ticks = narrow and 4 or 10 })
+    Put(els.mpbar, { x = 0, y = -(HP - 1), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = 3, y = 0, w = narrow and (W - 3 - 42) or 86, h = HP,
+                 size = narrow and 11 or 12, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, 0, W, HP, 12),
+    }
+    BigTail(u, unitKey, W, H)
+end
+
+local function SegmentedParty(u)
+    local els = u.elements
+    local W, HP, MP = P_W, 20, 6
+    local H = HP + MP - 1                          -- 25
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = 0, w = W, h = HP, barAlpha = 1, ticks = 4,
+                     texts = {
+                         TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = W, h = HP, size = 12,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(HP - 1), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 19, y = 0, w = 95, h = HP, size = 12, justifyV = "MIDDLE" },
+        StatusText("party", 0, 0, W, HP),
+    }
+    Icon(els, "role", 3, -(HP - 14) / 2, 14)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 刊頭（masthead）
+--
+-- 名字用大字當主角，血條退成名字底下一道粗底線，百分比裝在一顆職業色邊的小籤裡（血條文字的 box）。
+-- 玩家／寵物／隊伍的小籤在右端、目標／專注在左端（鏡像）。
+--   大框 200 × 28：名字那一行 21（16 號）、小籤 46 × 16（-2..-18）、血條 5（-21..-26）、能量條 3（-25..-28）
+--   窄框 120 × 21：那一行 15（11 號）、小籤 34 × 12、血條 4（-15..-19）、能量條 3（-18..-21）
+--   隊伍 160 × 26：那一行 19（13 號）、小籤 40 × 14、血條 5（-19..-24）、能量條 3（-23..-26）
+------------------------------------------------------------
+-- 小籤：掛在 hpbar.texts（座標相對血條 TOPLEFT；fy＝相對框頂的 y）
+local function PctChip(x, fy, T, w, h, size, accent, alpha)
+    return TextDef{ pattern = "[perchp]%", x = x, y = fy + T, w = w, h = h, size = size,
+                    justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = accent, boxAlpha = alpha,
+                    boxPad = 0 }      -- 數字置中、不內縮（實機：內縮 3 之後「100」被截成「1…」）
+end
+
+local function MastheadBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = TARGET_SIDE[unitKey] == true
+    local W = narrow and 120 or 200
+    local T, HP, MP = narrow and 15 or 21, narrow and 4 or 5, 3
+    local H = T + HP + MP - 1                      -- 28／21
+    local CW, CH = narrow and 34 or 46, narrow and 12 or 16
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1,
+                     texts = { PctChip(right and 0 or (W - CW), narrow and -1 or -2, T, CW, CH, narrow and 9 or 12, true) } })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    local near = right and "RIGHT" or "LEFT"       -- 名字那一端
+    -- 名字：大框寬 86（團標在 90～110）；窄框讓出小籤
+    local nameW = narrow and (W - 1 - CW - 3) or 86
+    els.texts = {
+        TextDef{ pattern = "[name]", x = right and (W - 1 - nameW) or 1, y = 0, w = nameW, h = T,
+                 size = narrow and 11 or 16, justifyH = near, justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, 0, W, T, narrow and 10 or 12),
+    }
+    if not narrow then
+        -- 名字與小籤之間的小字：玩家是目前血量、目標側是等級與分類；靠小籤那一端對齊、貼那一行的下半
+        tinsert(els.texts, 2, TextDef{
+            pattern = right and "[difficulty:level][difficulty:classification]" or "[curhp]",
+            x = right and (CW + 4) or (W - CW - 4 - 62), y = -7, w = 62, h = 13, size = 10,
+            justifyH = right and "LEFT" or "RIGHT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    BigTail(u, unitKey, W, H)
+end
+
+local function MastheadParty(u)
+    local els = u.elements
+    local W, T, HP, MP, CW = P_W, 19, 5, 3, 40
+    local H = T + HP + MP - 1                      -- 26
+    Put(u.frame, { w = W, h = H })
+    NoPortrait(els)
+    Put(els.hpbar, { x = 0, y = -T, w = W, h = HP, barAlpha = 1,
+                     texts = { PctChip(W - CW, -2, T, CW, 14, 11, true) } })
+    Put(els.mpbar, { x = 0, y = -(T + HP - 1), w = W, h = MP, texts = {} })
+    -- 職責 12 見方；名字 14 起、寬 160 - 14 - 40 - 3 = 103
+    els.texts = {
+        TextDef{ pattern = "[name]", x = 14, y = 0, w = W - 14 - CW - 3, h = T, size = 13, justifyV = "MIDDLE" },
+        StatusText("party", 0, 0, W, T, 10),
+    }
+    Icon(els, "role", 0, -(T - 12) / 2, 12)
+    PartyTail(u, H)
+end
+
+------------------------------------------------------------
+-- 儀表（gauge）
+--
+-- 整個框是 HUD 皮面板（frame.panel），外側一格方形讀數窗顯示血量百分比（血條文字的 box，數字不帶 %：
+-- 窗只有 32 寬、「100%」放不下），旁邊是名字與帶刻度的血條。玩家／隊伍的讀數窗在左、目標在右。
+--   大框 200 × 40：讀數窗 32 × 32（內距 4）；條欄 154：名字 14（-4..-18）、血條 10 十格（-20..-30）、能量條 6（-29..-35）
+--   窄框 120 × 28：放不下讀數窗 ⇒ 面板的窄框排法＋血條四格
+--   隊伍 160 × 34：讀數窗 26 × 26；條欄 122：名字 13、血條 8 四格（-17..-25）、能量條 6（-24..-30）
+------------------------------------------------------------
+local function GaugeBig(u, unitKey)
+    if NARROW[unitKey] then
+        PanelBig(u, unitKey)
+        u.elements.hpbar.ticks = 4
+        return
+    end
+    local els = u.elements
+    local right = TARGET_SIDE[unitKey] == true
+    local W, H, pad, RD = 200, 40, 4, 32
+    local rx = right and (W - pad - RD) or pad                  -- 讀數窗 x：4／164
+    local bx, bw = right and 5 or (pad + RD + 5), 154           -- 條欄：41／5 起、寬 154
+    local top, HP, MP = 20, 10, 6
+    Put(u.frame, { w = W, h = H, panel = true })
+    NoPortrait(els)
+    Put(els.hpbar, { x = bx, y = -top, w = bw, h = HP, barAlpha = 1, ticks = 10,
+                     texts = {
+                         TextDef{ pattern = "[perchp]", x = rx - bx, y = top - pad, w = RD, h = RD, size = 13,
+                                  justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = true, boxAlpha = 0.5,
+                                  boxPad = 0 },
+                     } })
+    Put(els.mpbar, { x = bx, y = -(top + HP - 1), w = bw, h = MP, texts = {}, level = 2 })
+    -- 名字靠讀數窗那一端、寬 100；另一端的小字（玩家目前血量／目標等級與分類）寬 50
+    local near = right and "RIGHT" or "LEFT"
+    local far  = right and "LEFT" or "RIGHT"
+    els.texts = {
+        TextDef{ pattern = "[name]", x = right and (bx + bw - 1 - 100) or (bx + 1), y = -4, w = 100, h = 14,
+                 size = 12, justifyH = near, justifyV = "MIDDLE" },
+        TextDef{ pattern = right and "[difficulty:level][difficulty:classification]" or "[curhp]",
+                 x = right and (bx + 1) or (bx + bw - 1 - 50), y = -4, w = 50, h = 14, size = 10,
+                 justifyH = far, justifyV = "MIDDLE", color = GRAY_TEXT },
+        StatusText(unitKey, bx, -4, bw, 14, 11),
+    }
+    BigTail(u, unitKey, W, H, { cx = bx, cw = bw })
+end
+
+local function GaugeParty(u)
+    local els = u.elements
+    local W, H, pad, RD = P_W, 34, 4, 26
+    local bx, bw = pad + RD + 4, P_W - (pad + RD + 4) - 4       -- 34、122
+    local top, HP, MP = 17, 8, 6
+    Put(u.frame, { w = W, h = H, panel = true })
+    NoPortrait(els)
+    Put(els.hpbar, { x = bx, y = -top, w = bw, h = HP, barAlpha = 1, ticks = 4,
+                     texts = {
+                         TextDef{ pattern = "[perchp]", x = pad - bx, y = top - pad, w = RD, h = RD, size = 11,
+                                  justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = true, boxAlpha = 0.5,
+                                  boxPad = 0 },
+                     } })
+    Put(els.mpbar, { x = bx, y = -(top + HP - 1), w = bw, h = MP, texts = {}, level = 2 })
+    -- 職責 12 見方在條欄左上；名字接在後面
+    els.texts = {
+        TextDef{ pattern = "[name]", x = bx + 14, y = -3, w = bw - 14 - 2, h = 13, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", bx, -3, bw, 13, 10),
+    }
+    Icon(els, "role", bx, -3.5, 12)
+    PartyTail(u, H, { cx = bx, cw = bw })
+end
+
+------------------------------------------------------------
+-- 掛牌（plaque）
+--
+-- 橫幅頭像當底，名字裝在職業色邊的名牌裡、故意凸出頭像的外側上角（玩家／寵物／隊伍左上、目標／專注右上）；
+-- 百分比是一顆黑邊小籤，別在頭像另一側的下角、壓著血條的邊。血條四格刻度。
+--   大框 200 × 51：頭像 34、血條 14（-33..-47）、能量條 5（-46..-51）；名牌 96 × 16（凸出框頂 7、框側 4）、
+--                  小籤 44 × 15（-22..-37，凸出框側 4）
+--   窄框 120 × 30：頭像 20、血條 9（-19..-28）、能量條 3（-27..-30）；名牌 70 × 13（凸出 6／3），百分比壓在血條裡
+--   隊伍 160 × 37：頭像 24、血條 11（-23..-34）、能量條 4（-33..-37）；名牌 84 × 14、小籤 40 × 14
+-- 框上方的減益列往上讓到名牌之上（y = 名牌凸出的高 ＋ 3）。
+-- 名牌與小籤是掛在框上的牌子，唱法時要留在施法條**上面**（使用者定案 2026-12-01）：施法條蓋住整片橫幅，
+-- 文字一般在它底下（覆蓋層 10／11 < 施法條 12，子框到 16）⇒ 這兩個牌子放 17（同觀察鈕那一階，見 Core/DB.lua）。
+-- v32 遷移把已經套用掛牌的存檔一起改（Core/DB.lua）。
+------------------------------------------------------------
+local PLATE_LEVEL = 17
+Styles.PLATE_LEVEL = PLATE_LEVEL
+local function PlaqueBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = TARGET_SIDE[unitKey] == true
+    local W = narrow and 120 or 200
+    local PT, HP, MP = narrow and 20 or 34, narrow and 9 or 14, narrow and 3 or 5
+    local H = PT + HP + MP - 2                     -- 51／30
+    local NW, NH, up, out = narrow and 70 or 96, narrow and 13 or 16, narrow and 6 or 7, narrow and 3 or 4
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, 0, 0, W, PT)
+    local hpTexts
+    if narrow then
+        hpTexts = { TextDef{ pattern = "[perchp]%", x = right and 3 or -3, y = 0, w = W, h = HP, size = 9,
+                             justifyH = right and "LEFT" or "RIGHT", justifyV = "MIDDLE" } }
+    else
+        -- 小籤在名牌的對角：玩家右下（x = 200 - 44 + 4 = 160）、目標左下（x = -4）；
+        -- 目前血量壓在血條裡、靠名牌那一端
+        hpTexts = {
+            TextDef{ pattern = "[curhp]", x = right and -4 or 4, y = 0, w = W, h = HP, size = 10,
+                     justifyH = right and "RIGHT" or "LEFT", justifyV = "MIDDLE", color = GRAY_TEXT },
+            PctChip(right and -out or (W - 44 + out), -22, PT - 1, 44, 15, 12, false, 0.85),
+        }
+        hpTexts[2].level = PLATE_LEVEL
+    end
+    Put(els.hpbar, { x = 0, y = -(PT - 1), w = W, h = HP, barAlpha = 1, ticks = 4, texts = hpTexts })
+    Put(els.mpbar, { x = 0, y = -(PT + HP - 2), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = right and (W - NW + out) or -out, y = up, w = NW, h = NH,
+                 size = narrow and 10 or 11, justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = true,
+                 level = PLATE_LEVEL },
+        StatusText(unitKey, 0, 0, W, PT, narrow and 10 or 12),
+    }
+    if not narrow then
+        -- 等級（玩家）／等級與分類（目標）：頭像下緣、靠名牌那一側
+        tinsert(els.texts, 2, TextDef{
+            pattern = right and "[difficulty:level][difficulty:classification]" or "[level]",
+            x = right and (W - 4 - 100) or 4, y = -(PT - 14), w = 100, h = 12, size = 10,
+            justifyH = right and "RIGHT" or "LEFT", justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    -- 施法條蓋在橫幅上；團標放沒有名牌的那個上角
+    BigTail(u, unitKey, W, H, { cy = 0, ch = PT, rtx = right and 4 or (W - 24) })
+    -- 框上方的減益列讓開名牌（專注目標的兩排本來就在框下方）
+    if unitKey ~= "focus" then Aura(els, "debuffs", { y = up + 3 }) end
+    -- 玩家框左上角的狀態與隊長圖示（經典跨在框頂左端）正好是名牌的位置 ⇒ 搬到名牌正上方
+    if unitKey == "player" then
+        Icon(els, "status", 0, up + 15, 14)
+        Icon(els, "leader", 18, up + 13, 12)
+    end
+end
+
+local function PlaqueParty(u)
+    local els = u.elements
+    local W, PT, HP, MP = P_W, 24, 11, 4
+    local H = PT + HP + MP - 2                     -- 37
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, 0, 0, W, PT)
+    local chip = PctChip(W - 40 + 4, -13, PT - 1, 40, 14, 11, false, 0.85)
+    chip.level = PLATE_LEVEL
+    Put(els.hpbar, { x = 0, y = -(PT - 1), w = W, h = HP, barAlpha = 1, ticks = 4, texts = { chip } })
+    Put(els.mpbar, { x = 0, y = -(PT + HP - 2), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = -4, y = 6, w = 84, h = 14, size = 10,
+                 justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = true, level = PLATE_LEVEL },
+        StatusText("party", 0, 0, W, PT, 10),
+    }
+    -- 職責 12 見方接在名牌右邊（-4 + 84 + 3 = 83），跟名牌同高
+    Icon(els, "role", 83, 5, 12)
+    PartyTail(u, H, { cy = 0, ch = PT })
+    Aura(els, "debuffs", { y = 6 + 3 })
+end
+
+------------------------------------------------------------
+-- 頭像方塊（token）
+--
+-- 每個單位是一張直的牌：名字一行在最上面、方形頭像、血條與能量條貼在頭像底下。
+-- （名字不放最下面：玩家框底下掛著魔力小條與資源條，從能量條底邊起算。）
+--   大框  56 × 79：名字 13（文字框比牌寬：-20 起、寬 96）、頭像 56（-13..-69）、血條 8（-68..-76）、能量條 4（-75..-79）
+--   窄框  40 × 60：名字 12（-20 起、寬 80）、頭像 40（-12..-52）、血條 7（-51..-58）、能量條 3（-57..-60）
+--   隊伍  56 × 79：同大框，名字只比牌寬一點（-3 起、寬 62）；四格**橫排**、間隔 8（STYLE_FORCE）
+-- 百分比壓在頭像右下角。牌太窄，施法條放不進去 ⇒ 一條比牌寬的細條浮在牌的**上方**、水平置中
+-- （同專注目標經典的施法條）；本來在框上方的減益列再往上讓到 y = 20。
+-- 首領框不用這個排法（五張牌直排加上各自的施法條太佔位置）⇒ 用徽章的。
+-- 「某某的目標」沒有頭像：名字與兩條對齊主框的條（在整張牌的最底下那一段）；
+-- 隊伍的目標改貼在每一格正下方（STYLE_ANCHOR）、寬度同牌寬。
+------------------------------------------------------------
+local TOKEN_CB_W = { big = 140, narrow = 120 }
+local function TokenCore(u, unitKey, W, T, HP, MP, nameX, nameW, small)
+    local els = u.elements
+    local H = T + W + HP + MP - 2
+    Put(u.frame, { w = W, h = H })
+    DarkPortrait(els, 0, -T, W, W)
+    local ph = small and 12 or 14
+    Put(els.hpbar, { x = 0, y = -(T + W - 1), w = W, h = HP, barAlpha = 1,
+                     texts = {
+                         -- 頭像右下角：相對血條 TOPLEFT 往上 ph（+1 讓開共用的那 1px）
+                         TextDef{ pattern = "[perchp]%", x = -2, y = ph + 1, w = W, h = ph, size = small and 10 or 12,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = 0, y = -(T + W + HP - 2), w = W, h = MP, texts = {} })
+    els.texts = {
+        TextDef{ pattern = "[name]", x = nameX, y = 0, w = nameW, h = T, size = small and 10 or 11,
+                 justifyH = "CENTER", justifyV = "MIDDLE" },
+        StatusText(unitKey, 0, -T, W, W - ph, small and 9 or 10),
+    }
+    return H
+end
+
+local function TokenBig(u, unitKey)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local W, T = narrow and 40 or 56, narrow and 12 or 13
+    local H
+    if narrow then H = TokenCore(u, unitKey, W, T, 7, 3, -20, 80, true)
+    else H = TokenCore(u, unitKey, W, T, 8, 4, -20, 96, false) end
+    -- 觀察按鈕／PvP：照 OuterIcons 的左右規則，垂直對齊頭像頂
+    BigTail(u, unitKey, W, H, { rtx = 2, inspectY = -T, pvpY = -T })
+    -- 施法條：浮在牌上方、水平置中（FocusCastbar：高 14、下緣離框頂 2）
+    if els.castbar then
+        local cw = narrow and TOKEN_CB_W.narrow or TOKEN_CB_W.big
+        FocusCastbar(els.castbar, cw)
+        els.castbar.x = -(cw - W) / 2
+    end
+    -- 框上方的減益列讓到施法條之上（專注目標的兩排本來就在框下方）。
+    -- 寵物例外：寵物的目標貼在寵物框上方 22，減益再往上會壓到它 ⇒ 兩排都放框下方（減益在上、增益在下）
+    if unitKey == "pet" then
+        Aura(els, "debuffs", { y = -(H + 4) })
+        Aura(els, "buffs",   { y = -(H + 4) - 19 - 4 })
+    elseif unitKey ~= "focus" then
+        Aura(els, "debuffs", { y = 20 })
+    end
+    if not narrow then
+        -- 團標收進頭像左上角內側（框頂是名字與施法條）
+        Icon(els, "raidtarget", 2, -(T + 2), 16)
+    end
+end
+
+local function TokenParty(u)
+    local els = u.elements
+    local W, T = 56, 13
+    local H = TokenCore(u, "party", W, T, 8, 4, -3, W + 6, false)
+    PartyTail(u, H)
+    -- 橫排：一排光環只放得下三顆 18（3 × 18 ＋ 2 ＝ 56），最多兩排
+    Aura(els, "debuffs", { x = 0, y = 4, w = 18, h = 18, perRow = 3, maxCount = 6 })
+    Aura(els, "buffs",   { x = 0, y = -(H + 4), w = 18, h = 18, perRow = 3, maxCount = 6 })
+    -- 施法條（預設關）：頭像最底下那一條 14 高
+    if els.castbar then
+        RectCastbar(els.castbar, 0, -(T + W - 14), W, 14, true)
+        Put(els.castbar.castTarget, { x = -2, y = 0, w = W, h = 10, justifyV = "TOP" })
+    end
+    -- 小圖示全部收進頭像（左右都是隔壁的牌）：職責左上、隊長右上、團標左下
+    Icon(els, "role", 2, -(T + 2), 12)
+    Icon(els, "leader", W - 12, -(T + 2), 10)
+    Icon(els, "raidtarget", 2, -(T + W - 16), 14)
+end
+
+-- 頭像方塊裡隊伍的目標：貼在每一格正下方、寬度同牌寬，只有名字一行與兩條（不照主框那 79 高）
+local TOKEN_PT_HOST = {
+    frame = { h = 24 },
+    elements = { hpbar = { y = -13, h = 8, texts = {} }, mpbar = { y = -20, h = 4 }, texts = {} },
+}
+
+------------------------------------------------------------
+-- 水墨（splash 潑墨／wash 水墨／zhu 朱墨／stroke 一筆）
+--
+-- 參考 GW2UI 的「框後面墊一大團墨」：框後面一張毛筆墨跡（frame.ink ＝ 樣式 id，Core/Ink.lua 照條與頭像的
+-- 位置算矩形），頭像是圓形 2D 圖＋一圈圓相（Elements/Portrait.lua）。四款的條排法一模一樣，差別只有墨跡。
+-- 頭像側：玩家／隊伍在左；目標／專注／首領／寵物在右（INK_RIGHT）。寵物也放右邊：寵物框貼在玩家框左邊，
+-- 頭像在右、筆尾往左拖，才不會整條拖進玩家框。墨跡與圓相照頭像側翻轉（ringFlip）。
+-- 圓相凸出頭像 R × (outer ÷ inner − 1) ＝ R × (0.9701 ÷ 0.7 − 1) ≈ 0.386R（Core/Media.lua 的 M.INK_ENSO），
+-- 條那一欄讓開它再留 3（隊伍留 2）：
+--   大框 220 × 46（玩家／目標／首領）：頭像 46（R 23，凸出 8.9 ≈ 9）、條欄 162 ＝ 220 − 46 − 9 − 3
+--     名字行 14（-7..-21）、血條 12（-22..-34）、能量條 5（-33..-38，共用 1px）
+--     31 ＝ 14 ＋ 1 ＋ 12 ＋ 5 − 1，上下置中 (46 − 31) / 2 ＝ 7.5 取 7
+--   窄框 150 × 32（專注／寵物）：頭像 32（R 16，凸出 6.2 ≈ 6）、條欄 109 ＝ 150 − 32 − 6 − 3
+--     名字行 12（-4..-16）、血條 9（-17..-26）、能量條 3（-25..-28）；24 ＝ 12 ＋ 1 ＋ 9 ＋ 3 − 1，(32 − 24) / 2 ＝ 4
+--   隊伍 160 × 30：頭像 30（R 15，凸出 5.8 ≈ 6）在左、條欄 122 從 38 起（30 ＋ 6 ＋ 2）
+--     名字行 12（-2..-14）、血條 10（-15..-25）、能量條 4（-24..-28）；26 ＝ 12 ＋ 1 ＋ 10 ＋ 4 − 1，(30 − 26) / 2 ＝ 2
+-- 名字靠頭像那一側；百分比在名字那一行的遠側（掛在血條文字上，y 為正）；大框的目前血量壓在條裡、靠頭像那一側。
+-- 墨跡與圓形頭像都不進視覺框體（Core/UnitFrame.lua 的 BodyBounds）：光暈、滑鼠框與選取框只框條。
+-- 圓相凸出框頂與框底 ⇒ 框上方的減益列往上讓（大框 y = 10、隊伍 7、首領見 InkBossFix），
+-- 目標框底下的增益列往下讓。
+------------------------------------------------------------
+local INK_OUT_BIG    = 9      -- 23 × 0.386 ＝ 8.87
+local INK_OUT_NARROW = 6      -- 16 × 0.386 ＝ 6.17
+local INK_OUT_PARTY  = 6      -- 15 × 0.386 ＝ 5.79
+
+-- 頭像 x、條欄 x、條欄寬。gap ＝ 頭像與條欄之間（圓相凸出 ＋ 留白）
+local function InkColumns(W, PH, gap, right)
+    local bw = W - PH - gap
+    if right then return W - PH, 0, bw end
+    return 0, PH + gap, bw
+end
+
+-- 圓形 2D 頭像＋圓相（深色底一樣套圓形遮罩，沒抓到圖時是一顆深色的圓）。不畫方框
+local function InkPortrait(els, x, size, right)
+    if els.portrait then
+        Put(els.portrait, { enabled = true, x = x, y = 0, w = size, h = size, mode = "2d",
+                            shape = "circle", ring = "enso", ringFlip = right, border = false,
+                            bg = { r = PORTRAIT_BG.r, g = PORTRAIT_BG.g, b = PORTRAIT_BG.b, a = 1 }, level = 3 })
+    end
+end
+
+local function InkBig(u, unitKey, id)
+    local els = u.elements
+    local narrow = NARROW[unitKey] == true
+    local right = INK_RIGHT[unitKey] == true
+    local W, H = narrow and 150 or 220, narrow and 32 or 46
+    -- 大框：玩家 0,58,162／目標與首領 174,0,162；窄框（專注與寵物，頭像在右）118,0,109
+    local px, bx, bw = InkColumns(W, H, (narrow and INK_OUT_NARROW or INK_OUT_BIG) + 3, right)
+    local ny, T = narrow and -4 or -7, narrow and 12 or 14     -- 名字那一行的 y 與高
+    local HP, MP = narrow and 9 or 12, narrow and 3 or 5
+    local hy = ny - T - 1                                      -- 血條頂：名字行底再空 1（-22／-17）
+    Put(u.frame, { w = W, h = H, ink = id })
+    InkPortrait(els, px, H, right)
+    local far  = right and "LEFT" or "RIGHT"                   -- 遠離頭像那一側
+    local near = right and "RIGHT" or "LEFT"
+    -- 百分比：名字那一行的遠側（相對血條 TOPLEFT 往上 T ＋ 1 ⇒ 15／13），離條邊 1
+    local hpTexts = {
+        TextDef{ pattern = "[perchp]%", x = right and 1 or -1, y = T + 1, w = bw, h = T, size = narrow and 10 or 12,
+                 justifyH = far, justifyV = "MIDDLE" },
+    }
+    if not narrow then
+        -- 目前血量壓在條裡、靠頭像那一側（離條邊 3）。窄框的條只有 9 高，不放
+        tinsert(hpTexts, 1, TextDef{ pattern = "[curhp]", x = right and -3 or 3, y = 0, w = bw, h = HP, size = 10,
+                                     justifyH = near, justifyV = "MIDDLE", color = GRAY_TEXT })
+    end
+    Put(els.hpbar, { x = bx, y = hy, w = bw, h = HP, barAlpha = 1, texts = hpTexts })
+    -- 能量條疊在血條最下面那 1px 上（-33／-25）；層級墊到 2（墨跡在 0，見 Core/Ink.lua）
+    Put(els.mpbar, { x = bx, y = hy - HP + 1, w = bw, h = MP, texts = {}, level = 2 })
+    -- 名字靠頭像那一側、離條邊 1；寬讓出遠側的「100%」（12 號約 38 ＋ 留 6 ＝ 44；窄框 10 號約 30 ＋ 4 ＝ 34）
+    --   大框：玩家 58 ＋ 1 ＝ 59 起；目標右緣 162 − 1 ＝ 161 ⇒ x ＝ 161 − 118 ＝ 43
+    --   窄框（頭像在右）：右緣 109 − 1 ＝ 108 ⇒ x ＝ 108 − 75 ＝ 33
+    local nameW = bw - (narrow and 34 or 44)                   -- 118／75
+    els.texts = {
+        TextDef{ pattern = NameOf(unitKey), x = right and (bx + bw - 1 - nameW) or (bx + 1), y = ny, w = nameW, h = T,
+                 size = narrow and 10 or 12, justifyH = near, justifyV = "MIDDLE" },
+        StatusText(unitKey, bx, hy, bw, HP, narrow and 10 or 11),
+    }
+    -- 施法條蓋住名字行＋兩條（不蓋頭像）：高 T ＋ 1 ＋ HP ＋ MP − 1（31／24）。專注走 FocusCastbar（浮在框上方）。
+    -- 觀察按鈕（目標）浮在右邊頭像的右上角，同頭像卡：x ＝ 220 − 25 ＋ 5 ⇒ 凸出框外 5
+    BigTail(u, unitKey, W, H, { cx = bx, cw = bw, cy = ny, ch = T + HP + MP,
+                                inspectX = W - INSPECT_SIZE + 5, inspectY = 5 })
+    if unitKey == "pet" then
+        -- 快樂度表情（永恆版）：BigTail 放在框左邊外側，那裡是寵物框往左拖出去的筆尾 ⇒
+        -- 改放頭像左下角內側，15×15：x ＝ 118 ＋ 1、y ＝ -(32 − 15 − 1) ＝ -16
+        Icon(els, "happiness", px + 1, -(H - 15 - 1), 15)
+    end
+    -- 圓相凸出框頂 9：框上方的減益列（玩家／目標）往上讓到 9 ＋ 1 ＝ 10。
+    -- 專注的兩排本來就在框下方；首領在 Styles.Build 的 BossFix 之後另外讓（InkBossFix）。
+    -- 寵物不動：減益（y ＝ 1、寬 6 × 19 ＋ 5 ＝ 119）到 x 119 為止，圓相（中心 134、外緣半徑 22.2）
+    -- 在那裡只高出框頂 0.3；再往上讓會壓到貼在寵物框上方 22 的寵物的目標
+    if unitKey == "player" or unitKey == "target" then
+        Aura(els, "debuffs", { y = INK_OUT_BIG + 1 })
+    end
+    -- 目標框底下的增益列（BigTail 放在框底往下 4、寬 199 ⇒ 伸到右邊頭像底下）同理往下讓開圓相：
+    -- -(46 ＋ 9 ＋ 1) ＝ -56。玩家的增益在框下那疊之下（-73），碰不到
+    if unitKey == "target" then
+        Aura(els, "buffs", { y = -(H + INK_OUT_BIG + 1) })
+    end
+end
+
+local function InkParty(u, id)
+    local els = u.elements
+    local W, H = P_W, 30
+    local px, bx, bw = InkColumns(W, H, INK_OUT_PARTY + 2, false)   -- 0, 38, 122
+    local ny, T, HP, MP = -2, 12, 10, 4
+    local hy = ny - T - 1                                          -- -15
+    Put(u.frame, { w = W, h = H, ink = id })
+    InkPortrait(els, px, H, false)
+    Put(els.hpbar, { x = bx, y = hy, w = bw, h = HP, barAlpha = 1,
+                     texts = {
+                         -- 百分比：名字那一行的右端（相對血條往上 13）
+                         TextDef{ pattern = "[perchp]%", x = -1, y = T + 1, w = bw, h = T, size = 10,
+                                  justifyH = "RIGHT", justifyV = "MIDDLE" },
+                     } })
+    Put(els.mpbar, { x = bx, y = hy - HP + 1, w = bw, h = MP, texts = {}, level = 2 })   -- -24
+    -- 職責 12 見方在名字那一行最左 (38, -2)；名字 38 ＋ 14 ＝ 52 起、寬 122 − 14 − 34 ＝ 74 ⇒ 到 126，
+    -- 百分比（10 號「100%」約 30 寬）從 159 往左到 129
+    els.texts = {
+        TextDef{ pattern = "[name]", x = bx + 14, y = ny, w = bw - 14 - 34, h = T, size = 11, justifyV = "MIDDLE" },
+        StatusText("party", bx, hy, bw, HP, 10),
+    }
+    Icon(els, "role", bx, ny, 12)
+    -- 隊長與團標收進頭像的兩個角（同頭像卡）；施法條蓋住名字行＋兩條（高 12 ＋ 10 ＋ 4 ＝ 26）
+    PartyTail(u, H, { cx = bx, cw = bw, cy = ny, ch = T + HP + MP, inPortrait = H })
+    -- 圓相凸出框頂 6：減益列往上讓到 6 ＋ 1 ＝ 7，格距跟著多 3（PartyTail 的減益在 4）
+    Aura(els, "debuffs", { y = INK_OUT_PARTY + 1 })
+    u.frame.spacing = u.frame.spacing + (INK_OUT_PARTY + 1 - 4)
+end
+
+-- 首領：BossFix 把減益放在框上方 y ＝ 4、格距照那個位置算。圓相凸出框頂 9 ⇒ 減益搬到 10、
+-- 格距多 10 − 4 ＝ 6（下一格的減益列跟著往上 6）。施法條在框下方、只到條欄右緣 162，碰不到右端的圓相（165 起）
+local function InkBossFix(u)
+    Aura(u.elements, "debuffs", { y = INK_OUT_BIG + 1 })
+    u.frame.spacing = u.frame.spacing + (INK_OUT_BIG + 1 - 4)
+end
+
+------------------------------------------------------------
+-- 「某某的目標」的小號版本（目標的目標／目標的目標的目標／專注的目標／寵物的目標／隊伍的目標／首領的目標）
+--
+-- 這些框沒有頭像與施法條，寬度維持各自經典的寬（120／120／70／120／90／120）——它們是貼在主框
+-- 旁邊的（frame.anchor，保留清單會留著），寬度變了會擠到隔壁。
+--
+-- **高度與每一條的位置照抄它的主框**（MINI_HOST；主框＝同一款樣式建出來的那一份）：框一樣高、
+-- 血條與能量條一樣高、上緣在同一條線上。隊伍的目標貼在隊伍框右邊（頂緣對齊），兩邊的條不等高的話
+-- 一排看過去就是歪的（實機回報：名條／雙條／徽章／大數字／厚條／對戰都歪）。
+--   主框的血條上方有一行（名字那一行、橫幅的頭像）⇒ 名字與百分比放那一行的最底下 14 高；
+--   沒有 ⇒ 壓在血條裡。主框的百分比字級是大字（大數字）⇒ 這裡也放大一點，但不超過那一行。
+-- 寬度不到 90（專注的目標 70）放不下名字＋百分比：只留名字。
+------------------------------------------------------------
+local MINI_HOST = { targettarget = "target", targettargettarget = "target", focustarget = "focus",
+                    pettarget = "pet", partytarget = "party", bosstarget = "boss" }
+local MINI = MINI_HOST
+
+-- host：Styles.Build(主框, 同一款樣式) 的結果
+local function MiniBuild(u, unitKey, host)
+    local hhp, hmp = host.elements.hpbar, host.elements.mpbar
+    if not (type(hhp) == "table" and type(hmp) == "table") then return end
+    local els = u.elements
+    local W = u.frame.w
+    local H = host.frame.h
+    -- 主框開了底板（面板）⇒ 這裡也開，條照主框的內距往內縮；能量條墊到底板之上
+    -- 內距取條兩側留白較小的那邊（儀表的條欄一側讓給讀數窗，那一側不是內距）
+    local inset = 0
+    if host.frame.panel then
+        local l = hhp.x or 0
+        inset = math.max(0, math.min(l, (host.frame.w or 0) - l - (hhp.w or 0)))
+    end
+    local BW = W - 2 * inset
+    u.frame.panel = host.frame.panel and true or false
+    -- 主框是水墨 ⇒ 這裡也墊同一款墨跡。這些框沒有頭像：Core/Ink.lua 走「貼圖左緣對齊條」那條路
+    u.frame.ink = host.frame.ink or "none"
+    -- 主框的名字有底板（頁籤）⇒ 名字照樣裝底板，貼著血條頂（跟條共用 1px）
+    local box, boxAccent
+    for _, t in ipairs(host.elements.texts or {}) do
+        if t.box and type(t.pattern) == "string" and t.pattern:find("[name", 1, true) then
+            box, boxAccent = true, t.boxAccent
+        end
+    end
+    local T, HP = -(hhp.y or 0), hhp.h          -- 血條上方那一行的高、血條高
+    local wide = W >= 90
+    -- 經典那份若有狀態文字（首領的目標有），樣式照樣留一條
+    local status
+    for _, t in ipairs(els.texts or {}) do
+        if type(t.pattern) == "string" and t.pattern:find("gray_if", 1, true) then status = t.pattern end
+    end
+    -- 主框百分比的字級（找不到就 10）：大數字那種才放大
+    local hostPct = 10
+    for _, t in ipairs(hhp.texts or {}) do
+        if type(t.pattern) == "string" and t.pattern:find("[perchp]", 1, true) then hostPct = t.size or 12 end
+    end
+    -- 文字那一行：血條上方有 11 以上的空間就用它最底下 14 高；不然壓在血條裡
+    local above = T >= 11
+    -- 有底板的框：那一行的上緣離面板頂至少 3（不然字黏在邊框上）
+    local th = above and math.min(T - (inset > 0 and 3 or 0), 14) or HP
+    local ty = above and -(T - th) or -T        -- 相對框頂
+    box = box and above
+    -- 主框的百分比壓在血條裡、而且這裡的血條放得下（頁籤）⇒ 百分比也壓在條裡，上面那行整行給名字
+    local pctInBar = false
+    for _, t in ipairs(hhp.texts or {}) do
+        if type(t.pattern) == "string" and t.pattern:find("[perchp]", 1, true) and (t.y or 0) <= 0 then pctInBar = true end
+    end
+    pctInBar = above and pctInBar and HP >= 11
+    local pctSize = (above and hostPct >= 15) and math.max(10, math.min(14, th - 1)) or 10
+    local pctW = pctSize >= 13 and 46 or 38     -- 「100%」的寬 ＋ 留邊
+    local hpTexts = {}
+    if pctInBar then
+        hpTexts[1] = TextDef{ pattern = "[perchp]%", x = -3, y = 0, w = BW, h = HP, size = 10,
+                              justifyH = "RIGHT", justifyV = "MIDDLE" }
+    elseif wide then
+        -- 相對血條 TOPLEFT：y = ty + T（在條上方時是正的）
+        hpTexts[1] = TextDef{ pattern = "[perchp]%", x = above and -1 or -3, y = ty + T, w = BW, h = th, size = pctSize,
+                              justifyH = "RIGHT", justifyV = "MIDDLE" }
+    end
+    Put(els.hpbar, { x = inset, y = hhp.y or 0, w = BW, h = HP, barAlpha = 1, texts = hpTexts,
+                     ticks = (tonumber(hhp.ticks) or 0) >= 2 and 4 or 0 })
+    Put(els.mpbar, { x = inset, y = hmp.y or 0, w = BW, h = hmp.h, texts = {}, level = hmp.level })
+    if box then
+        -- 底板：寬到 76 為止（窄框整個框寬）、高＝那一行 ＋ 1（壓在血條最上面那 1px 上）
+        els.texts = {
+            TextDef{ pattern = "[name]", x = 0, y = ty, w = math.min(W, 76), h = th + 1, size = 10,
+                     justifyH = "CENTER", justifyV = "MIDDLE", box = true, boxAccent = boxAccent },
+        }
+    else
+        local nx = inset + (above and 1 or 3)
+        local full = pctInBar or not wide
+        els.texts = {
+            TextDef{ pattern = "[name]", x = nx, y = ty, w = full and (W - 2 * nx) or (W - nx - inset - pctW), h = th,
+                     size = (wide and th >= 13) and 11 or 10, justifyV = "MIDDLE" },
+        }
+    end
+    if status then
+        tinsert(els.texts, TextDef{ pattern = status, x = 0, y = ty, w = W, h = th, size = 10,
+                                    justifyH = "CENTER", justifyV = "MIDDLE", level = 10 })
+    end
+    Put(u.frame, { w = W, h = H })
+    -- 光環（預設多半是關的）：同經典的擺法，只把框高代進去。
+    --   專注的目標：兩排都在框下方（減益貼框底留 1、增益接在下面）；其餘：減益在框上方（y = 1 不動）、增益貼框底留 1
+    if unitKey == "focustarget" then
+        Aura(els, "debuffs", { y = -(H + 1) })
+        Aura(els, "buffs",   { y = -(H + 1) - 19 - 1 })
+    else
+        Aura(els, "buffs", { y = -(H + 1) })
+    end
+    -- 團標：框**右邊外側**、對著名字與兩條那一段垂直置中，大小維持經典。
+    -- 不放框頂正中：名字在條上方那一行的樣式，標記會直接壓在名字上（實機回報）。
+    -- 這些框都貼在主框的右邊或上方，自己的右邊外側是空的。
+    local rt = els.icons and els.icons.raidtarget
+    if rt then
+        local size = rt.w or 15
+        local top = above and ty or 0               -- 那一段的頂（頭像方塊：條在整張牌的最底下）
+        Icon(els, "raidtarget", W + 2, top - ((H + top) - size) / 2, size)
+    end
+end
+
+------------------------------------------------------------
+-- 首領框的收尾（每款樣式先照「目標側」排完再過這一支）
+--
+-- 首領一直在施法，施法條不能蓋在框上（會擋住名字與血量）⇒ 放框的**下方**，寬＝條那一欄。
+-- 減益（只看自己的，預設開）在框的上方、右緣對齊框右緣往左長（growth RLBT：x／y 釘右下角）；
+-- 增益（預設關）在框左邊外側往左長（RLTB：x 釘整排右緣）；團標在框左邊外側垂直置中，增益再往左讓開。
+-- 施法條跟框留 2px 縫：選取邊框（預設 2px）往框外長，要整條落在縫裡（施法條在覆蓋層、比邊框高）。
+-- 格距：框高 ＋ 施法條（2 ＋ 14）＋ 下一格的減益列（4 ＋ 18）＋ 層數與空隙 5 ⇒ 框高 ＋ 43
+-- （v31 縫從 1 加到 2 時沒動格距，空隙從 6 讓出 1，首領框的位置不變）
+------------------------------------------------------------
+local BOSS_CB_H = 14
+local function BossFix(u)
+    local els = u.elements
+    local W, H = u.frame.w, u.frame.h
+    local hp = els.hpbar
+    local cx, cw = hp.x or 0, hp.w or W
+    u.frame.spacing = H + 2 + BOSS_CB_H + 4 + 18 + 5
+    local cb = els.castbar
+    if cb then
+        Put(cb, { x = cx, y = -(H + 2), w = cw, h = BOSS_CB_H })
+        Put(cb.icon,  { x = 0, y = 0, w = BOSS_CB_H, h = BOSS_CB_H })
+        Put(cb.spell, { x = BOSS_CB_H + 3, y = 0, w = math.max(20, cw - BOSS_CB_H - 3 - 44), h = BOSS_CB_H,
+                        size = 10, justifyH = "LEFT", justifyV = "MIDDLE" })
+        Put(cb.time,  { x = -3, y = 0, w = cw, h = BOSS_CB_H, size = 9, justifyH = "RIGHT", justifyV = "MIDDLE" })
+        -- 施法目標（預設關）：條內右上角（條上方就是框本身）
+        Put(cb.castTarget, { x = -3, y = 0, w = cw, h = 10, size = 9, justifyH = "RIGHT", justifyV = "TOP" })
+    end
+    -- 名牌凸出框頂的樣式（掛牌）：減益列再往上讓開它
+    local over = 0
+    for _, t in ipairs(els.texts or {}) do
+        if t.box and (t.y or 0) > over then over = t.y end
+    end
+    Aura(els, "debuffs", { x = W, y = over > 0 and (over + 3) or 4 })
+    local bs = math.min(23, H)
+    Aura(els, "buffs", { x = -28, y = 0, w = bs, h = bs })
+    Icon(els, "raidtarget", -24, -math.max(0, (H - 20) / 2), 20)
+end
+
+------------------------------------------------------------
 -- 組裝
 ------------------------------------------------------------
 local BUILDERS = {
@@ -535,9 +2223,69 @@ local BUILDERS = {
         if unitKey == "party" then SlimParty(u) else SlimBig(u, unitKey) end
     end,
     card = function(u, unitKey)
-        if unitKey == "party" then CardParty(u) else CardBig(u, unitKey) end
+        if unitKey == "party" then CardParty(u)
+        elseif unitKey == "pet" then CardPet(u)
+        else CardBig(u, unitKey) end
+    end,
+    nameline = function(u, unitKey)
+        if unitKey == "party" then NamelineParty(u) else NamelineBig(u, unitKey) end
+    end,
+    banner = function(u, unitKey)
+        if unitKey == "party" then BannerParty(u) else BannerBig(u, unitKey) end
+    end,
+    twin = function(u, unitKey)
+        if unitKey == "party" then TwinParty(u) else TwinBig(u, unitKey) end
+    end,
+    badge = function(u, unitKey)
+        if unitKey == "party" then BadgeParty(u) else BadgeBig(u, unitKey) end
+    end,
+    bignum = function(u, unitKey)
+        if unitKey == "party" then BignumParty(u) else BignumBig(u, unitKey) end
+    end,
+    block = function(u, unitKey)
+        if unitKey == "party" then BlockParty(u) else BlockBig(u, unitKey) end
+    end,
+    masthead = function(u, unitKey)
+        if unitKey == "party" then MastheadParty(u) else MastheadBig(u, unitKey) end
+    end,
+    gauge = function(u, unitKey)
+        if unitKey == "party" then GaugeParty(u) else GaugeBig(u, unitKey) end
+    end,
+    plaque = function(u, unitKey)
+        if unitKey == "party" then PlaqueParty(u) else PlaqueBig(u, unitKey) end
+    end,
+    tab = function(u, unitKey)
+        if unitKey == "party" then TabParty(u) else TabBig(u, unitKey) end
+    end,
+    roster = function(u, unitKey)
+        if unitKey == "party" then RosterParty(u) else RosterBig(u, unitKey) end
+    end,
+    panel = function(u, unitKey)
+        if unitKey == "party" then PanelParty(u) else PanelBig(u, unitKey) end
+    end,
+    segmented = function(u, unitKey)
+        if unitKey == "party" then SegmentedParty(u) else SegmentedBig(u, unitKey) end
+    end,
+    token = function(u, unitKey)
+        if unitKey == "party" then TokenParty(u)
+        elseif unitKey == "boss" then BadgeBig(u, unitKey)
+        else TokenBig(u, unitKey) end
+    end,
+    versus = function(u, unitKey)
+        if unitKey == "party" then SlimParty(u)
+        elseif unitKey == "player" or unitKey == "target" then VersusBig(u, unitKey)
+        else SlimBig(u, unitKey) end
     end,
 }
+-- 水墨四款：同一套排法，frame.ink 帶樣式 id（首領另有 InkBossFix，見 Styles.Build）
+for _, id in ipairs(INK_IDS) do
+    BUILDERS[id] = function(u, unitKey)
+        if unitKey == "party" then InkParty(u, id) else InkBig(u, unitKey, id) end
+    end
+end
+-- 專注目標的經典版面沒有頭像元件；這幾個樣式要一個
+local FOCUS_NEEDS_PORTRAIT = { card = true, banner = true, badge = true, token = true, plaque = true }
+for _, id in ipairs(INK_IDS) do FOCUS_NEEDS_PORTRAIT[id] = true end
 
 -- 一張完整的單位設定表（跟 BuildDefaults().units[unitKey] 同形狀、全新的表）。
 -- 不含玩家的保留欄位；要套保留清單用 Styles.Compose。
@@ -546,13 +2294,39 @@ function Styles.Build(unitKey, styleId)
     local defaults = DB.BuildDefaults().units
     local u = defaults[unitKey]
     if not u then return nil end
-    -- 專注目標的經典版面沒有頭像元件；頭像卡要一個 ⇒ 借目標框預設的那份（3D、層級 3…），
-    -- 位置與尺寸由 CardBig 給。回到經典時整張表換掉，這個元件就跟著消失
-    if styleId == "card" and unitKey == "focus" and not u.elements.portrait then
+    -- 專注目標的經典版面沒有頭像元件；有頭像的樣式要一個 ⇒ 借目標框預設的那份（3D、層級 3…），
+    -- 位置與尺寸由各樣式給。回到經典時整張表換掉，這個元件就跟著消失
+    if FOCUS_NEEDS_PORTRAIT[styleId] and unitKey == "focus" and not u.elements.portrait then
         u.elements.portrait = defaults.target.elements.portrait
     end
-    local fn = BUILDERS[styleId]
-    if fn then fn(u, unitKey) end
+    if MINI[unitKey] then
+        -- 經典＝預設值原樣；其餘照主框同一款樣式的那一份排
+        if styleId ~= "classic" then
+            local host
+            if styleId == "token" and unitKey == "partytarget" then
+                u.frame.w = 56
+                host = TOKEN_PT_HOST
+            else
+                host = Styles.Build(MINI_HOST[unitKey], styleId)
+            end
+            if host then MiniBuild(u, unitKey, host) end
+        end
+    else
+        local fn = BUILDERS[styleId]
+        if fn then
+            fn(u, unitKey)
+            if unitKey == "boss" then
+                BossFix(u)
+                -- 水墨：BossFix 排完之後再讓開圓相（減益列與格距）
+                if INK_STYLE[styleId] then InkBossFix(u) end
+            end
+        end
+    end
+    -- 樣式自己帶的貼法（寵物框貼玩家框左側、水墨讓開圓相，理由與數字見 STYLE_ANCHOR／InkAnchor）
+    local own = OwnAnchor(unitKey, styleId)
+    if own then u.frame.anchor = DeepCopy(own) end
+    -- 樣式自己帶的欄位（見 STYLE_FORCE）
+    for _, f in ipairs(StyleForce(unitKey, styleId) or {}) do PathSet(u, f, f.v) end
     return u
 end
 
@@ -560,7 +2334,7 @@ end
 function Styles.Compose(unitKey, styleId)
     local u = Styles.Build(unitKey, styleId)
     if not u then return nil end
-    return Styles.CopyPreserved(u, ns.GetUnitDB(unitKey))
+    return Styles.CopyPreserved(u, ns.GetUnitDB(unitKey), unitKey, styleId)
 end
 
 ------------------------------------------------------------
@@ -590,7 +2364,8 @@ local function Finish(keys)
 end
 
 -- 回傳 true；戰鬥中或參數不對回 false（呼叫端印訊息）
-function Styles.ApplyMany(unitKeys, styleId)
+-- opts.place＝連位置一起搬（只有 Styles.PLACE 有列的樣式有這回事，設定頁問過玩家才帶）
+function Styles.ApplyMany(unitKeys, styleId, opts)
     if InCombatLockdown() then return false end
     if not (KNOWN[styleId] and ns.db and type(unitKeys) == "table") then return false end
     local keys, built, snap = {}, {}, {}
@@ -598,6 +2373,8 @@ function Styles.ApplyMany(unitKeys, styleId)
         local live = ns.GetUnitDB(key)
         local u = live and Styles.Compose(key, styleId)
         if u then
+            local place = opts and opts.place and Styles.PLACE[styleId]
+            if place then place(u, key) end
             keys[#keys + 1] = key
             built[key] = u
             snap[key] = DeepCopy(live)

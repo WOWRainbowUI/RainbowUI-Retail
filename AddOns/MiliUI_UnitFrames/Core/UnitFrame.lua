@@ -398,23 +398,20 @@ end
 ------------------------------------------------------------
 -- 錨定在別的單位框上（frame.anchor）
 --
--- frame.anchor = { on, to = 另一個單位的 DB key, side = "RIGHT"｜"LEFT"｜"TOP"｜"BOTTOM", x, y }
---   * 只有預設值帶這張表的單位才有這個功能（目前：隊伍的目標 → 隊伍）。**永遠是表**，
---     「不錨定」是 on = false —— 寫成 anchor = false 的話下次登入 MergeDefaults 會把整張表補回來。
+-- frame.anchor = { on, to = 另一個單位的 DB key, point = 自己的點, relPoint = 宿主的點, x, y }
+--   ⇔ SetPoint(point, 宿主, relPoint, x, y)。九個點任選（設定頁的雙九宮格，v30 起；以前只有四側，
+--     舊存檔的 side 由 v30 遷移換成等價的兩個點，見 Core/DB.lua 的 DB.LEGACY_SIDES）。
+--   * 每個單位都可以選貼哪個框（設定頁「錨定到」）；預設值帶的是「某某的目標」→ 主框、寵物 → 玩家，
+--     樣式帶的見 Core/Styles.lua 的 STYLE_ANCHOR。「不錨定」是 on = false（to 留著當上次選的）——
+--     寫成 anchor = false 的話下次登入 MergeDefaults 會把預設那張表補回來。沒有這張表的單位也是不錨定。
 --   * 多格對多格是「第 n 格貼第 n 格」（stackIndex 對 ns.KEY_TOKENS 的第 n 個），所以宿主的
 --     格距、方向、樣式怎麼改，這一排都自己跟著走，不必再算一次 growth／spacing。
+--     單格貼多格＝貼第 1 格。多格只能貼多格（設定頁的候選規則）。
 --   * x／y 是貼上去之後的位移，單位跟 frame.x/y 一樣是畫面（UIParent）單位。
 --   * 宿主找不到（那個單位沒啟用、沒生出來）就退回 frame.x/y 的畫面座標 —— 不會消失。
 --   * 宿主藏著（沒有那個隊友）照樣錨得上去：藏著的框有矩形。
 -- 兩邊都是 protected 單位按鈕、錨定只在脫戰時做（ApplyFramePosition 的戰鬥閘），不會多出保護問題。
 ------------------------------------------------------------
--- side → 自己的點, 宿主的點。左右兩側頂緣對齊、上下兩側左緣對齊
-ns.ANCHOR_SIDES = {
-    RIGHT  = { "TOPLEFT",    "TOPRIGHT" },
-    LEFT   = { "TOPRIGHT",   "TOPLEFT" },
-    TOP    = { "BOTTOMLEFT", "TOPLEFT" },
-    BOTTOM = { "TOPLEFT",    "BOTTOMLEFT" },
-}
 
 -- 這個框現在要貼的宿主框（真實框找真實框、預覽孿生找孿生）；不錨定或找不到回 nil
 function ns.AnchorHost(uf, a)
@@ -433,7 +430,8 @@ function ns.AnchorHost(uf, a)
 end
 
 -- 拖曳要寫回哪張表：錨定中（而且宿主找得到）寫 anchor 的 x/y，不然寫 frame 的 x/y。
--- 兩張表都有 x／y 欄位，拖曳那套游標差值的算法不必分兩份（見 EditMode.lua 的 ns.AttachDrag）
+-- 兩張表都有 x／y 欄位，拖曳那套游標差值的算法不必分兩份（見 EditMode.lua 的 ns.AttachDrag）；
+-- 分辨拿到的是哪一張看有沒有 to（只有 anchor 表有）
 function ns.DragDB(uf, fdb)
     local a = fdb and fdb.anchor
     if ns.AnchorHost(uf, a) then return a end
@@ -442,14 +440,65 @@ end
 
 -- 貼到宿主上；成功回 true。nx／ny 是畫面單位，SetPoint 的位移是框自己的單位 ⇒ 除回 scale
 function ns.SetAnchoredPoint(uf, a, host, nx, ny)
-    local pts = ns.ANCHOR_SIDES[a.side] or ns.ANCHOR_SIDES.RIGHT
+    local point, relPoint = ns.DB.AnchorPoints(a)
     local s = uf:GetScale()
     if not s or s <= 0 then s = 1 end
     uf:ClearAllPoints()
     -- pcall：錨成一圈（宿主反過來依賴這個框）時 SetPoint 會拋錯，退回畫面座標
-    local ok = pcall(uf.SetPoint, uf, pts[1], host, pts[2], ns.P.Scale(nx or 0) / s, ns.P.Scale(ny or 0) / s)
+    local ok = pcall(uf.SetPoint, uf, point, host, relPoint, ns.P.Scale(nx or 0) / s, ns.P.Scale(ny or 0) / s)
     if not ok then uf:ClearAllPoints() end
     return ok
+end
+
+-- 不錨定時貼到畫面上（拖曳中的即時定位用；ApplyFramePosition 另有對齊實體像素的版本）。
+-- nx／ny 是畫面單位：框的 point 貼畫面的 relPoint 再位移 (nx, ny)
+function ns.SetScreenPoint(uf, fdb, nx, ny)
+    local point, relPoint = ns.DB.ScreenPoints(fdb)
+    local s = uf:GetScale()
+    if not s or s <= 0 then s = 1 end
+    uf:ClearAllPoints()
+    uf:SetPoint(point, UIParent, relPoint, (nx or 0) / s, (ny or 0) / s)
+end
+
+------------------------------------------------------------
+-- 設定頁用的純換算：某個單位（第 1 格）現在在畫面上的矩形，{ 左, 底, 寬, 高 }（相對畫面中心）
+--
+-- 「錨定到」切換、改不錨定時的九宮格都要「畫面位置不變」，所以要知道框現在在哪。
+-- **不讀框的即時幾何**（設定面板開著時真實框藏著、預覽孿生可能在試穿，而且拖曳那套刻意不讀幾何），
+-- 照設定值用 UIParent 的寬高純算：錨定鏈一路往上解（宿主自己也可能貼在別人身上），
+-- 宿主不在（沒啟用也沒生出來）或錨成一圈就照執行期的退路用 frame.x/y。
+-- 對齊實體像素的那一點捨入不算（< 1 像素）。
+------------------------------------------------------------
+-- 宿主那個單位的框執行期找得到嗎（ns.AnchorHost 找得到＝真實框生出來了；設定面板開著時看孿生）
+function ns.AnchorHostAvailable(key)
+    local tokens = ns.KEY_TOKENS[key]
+    if not tokens then return false end
+    if ns.frames[tokens[1]] then return true end
+    if ns.Preview and ns.Preview.TwinOf and ns.Preview.TwinOf(key, 1) then return true end
+    local udb = ns.db and ns.db.units and ns.db.units[key]
+    return type(udb) == "table" and udb.enabled and true or false
+end
+
+function ns.UnitScreenRect(key, seen)
+    local udb = ns.db and ns.db.units and ns.db.units[key]
+    local f = type(udb) == "table" and udb.frame
+    if type(f) ~= "table" then return nil end
+    local g = (tonumber(ns.db.global and ns.db.global.scale) or 100) / 100
+    if g <= 0 then g = 1 end
+    local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
+    local a = f.anchor
+    seen = seen or {}
+    seen[key] = true
+    if type(a) == "table" and a.on and type(a.to) == "string" and a.to ~= key and not seen[a.to]
+            and ns.AnchorHostAvailable(a.to) then
+        local host = ns.UnitScreenRect(a.to, seen)
+        if host then
+            local _, vw, vh = ns.DB.FrameScaleOf(f, g)
+            local point, relPoint = ns.DB.AnchorPoints(a)
+            return ns.DB.PlaceRect(vw, vh, point, host, relPoint, tonumber(a.x) or 0, tonumber(a.y) or 0)
+        end
+    end
+    return ns.DB.ScreenFrameRect(f, g, pw, ph)
 end
 
 -- 宿主那個單位的框剛生出來／剛重建：貼著它的框重新定位一次（原本可能退回畫面座標了）
@@ -491,11 +540,19 @@ function ns.FollowSpan(udb, follow)
     if not follow or follow == "none" or type(udb) ~= "table" then return nil end
     local els, fdb = udb.elements or {}, udb.frame or {}
     local fh = tonumber(fdb.h) or 0
+    -- 開了底板（frame.panel）的框：條收在面板裡面、離面板底邊還有一段內距，照條底起算的話
+    -- 魔力小條會落在那段內距裡、黏在面板的邊框上（實機回報）。面板才是看得到的框體 ⇒ 起算點改成
+    -- 面板底邊再往下 PANEL_GAP：魔力小條（y = 2）的上緣離面板 2，跟其他樣式壓著能量條底 2 是同一個節奏
+    local PANEL_GAP = 4
+    local function Floor(b)
+        if fdb.panel and b > -PANEL_GAP then return -PANEL_GAP end
+        return b
+    end
     local function Bar(name)
         local e = els[name]
         if type(e) == "table" and e.enabled ~= false and (tonumber(e.w) or 0) > 0 then
             -- 條底在框內座標是 y − h（框頂為 0、往下為負），框底是 −fh ⇒ 相對框底 = y − h + fh
-            return tonumber(e.x) or 0, tonumber(e.w), (tonumber(e.y) or 0) - (tonumber(e.h) or 0) + fh
+            return tonumber(e.x) or 0, tonumber(e.w), Floor((tonumber(e.y) or 0) - (tonumber(e.h) or 0) + fh)
         end
     end
     if follow == "mpbar" then
@@ -507,7 +564,7 @@ function ns.FollowSpan(udb, follow)
         local x, w, b = Bar("hpbar")
         if x then return x, w, b end
     end
-    return 0, tonumber(fdb.w) or 200, 0
+    return 0, tonumber(fdb.w) or 200, Floor(0)
 end
 
 local function Following(edb)
@@ -672,12 +729,17 @@ function ns.ApplyFramePosition(uf)
     local a = fdb.anchor
     local host = ns.AnchorHost(uf, a)
     if not (host and ns.SetAnchoredPoint(uf, a, host, a.x, a.y)) then
+        -- 不錨定：框的 point 貼畫面的 relPoint 再位移 x/y（預設兩個 CENTER＝框中心相對畫面中心）。
+        -- 照樣換算成左下角相對 UIParent 左下角（理由見上面那段），只是要算的那一點一般化了：
+        --   左下 x ＝ 畫面寬 × FX(relPoint) ＋ x − 框寬 × FX(point)，y 同理
         uf:ClearAllPoints()
         local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
         local vw, vh = w * s, h * s          -- 畫面上（UIParent 單位）的實際大小
+        local point, relPoint = ns.DB.ScreenPoints(fdb)
+        local FX, FY = ns.DB.PointFX, ns.DB.PointFY
         uf:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
-                    ns.P.Scale(pw / 2 + x - vw / 2) / s,
-                    ns.P.Scale(ph / 2 + y - vh / 2) / s)
+                    ns.P.Scale(pw * FX(relPoint) + x - vw * FX(point)) / s,
+                    ns.P.Scale(ph * FY(relPoint) + y - vh * FY(point)) / s)
     end
     uf:SetFrameStrata(ns.db.global.strata or "LOW")
     -- 「隱藏時仍可點擊」的墊底按鈕照抄這裡算出來的位置（沒開過選項就沒有這顆）
@@ -725,22 +787,29 @@ end
 -- 滑鼠移過高亮
 --
 -- 一圈細邊框，層級要壓過光環容器的 holder（12），不然滑到有光環的框上時高亮會被
--- 光環蓋掉一角。EnableMouse(false)：它整片蓋在框體上，吃到滑鼠就會把單位框的點擊擋掉。
+-- 光環蓋掉一角。EnableMouse(false)：它蓋在框上，吃到滑鼠就會把單位框的點擊擋掉。
 ------------------------------------------------------------
--- 高過使用者能調的上限（條的層級滑桿是 0-15），邊框才不會被條遮掉。
--- 也壓得過光環按鈕最高的文字層（holder 12 → 容器 13 → 按鈕 14 → 文字 17）。
--- ⚠ 驅散類型高亮（Elements/DispelHighlight.lua）要蓋過滑鼠高亮，所以 滑鼠 19 < 驅散 20。
+-- 三種「框住整個框」的提示都畫在視覺框體（血條＋能量條）的**外面**（2026-12-01 定案）：
+--   * 滑鼠高亮、選取邊框：細線，從框體邊緣往外長自己的粗細（ns.PlaceOutsideBody）。
+--   * 驅散類型：框外的光暈（Elements/DispelHighlight.lua），層級壓到最底，誰都可以疊在它前面。
+-- 這樣三者都跟框體內的東西不重疊 ⇒ 施法條可以回到覆蓋層、用層級把底下的名字與血量數字
+-- 蓋住，邊框與光暈在唱法時照樣完整。（10-18 到 12-01 之間是反過來：邊框畫在框體內、
+-- 施法條只好留在邊框底下，蓋到的文字改成整個透明，玩家看到的是「字直接消失」。）
 --
--- 覆蓋層：文字／觀察按鈕／小圖示**一律墊在所有邊框之上**（使用者定案 2026-10-18：
--- 疾病等驅散邊框、首領框的選取邊框、滑鼠高亮都不准壓到文字與觀察鈕）。這幾個元件設定裡
--- 的 level 是覆蓋層**內部**的相對順序（文字 10／11 < 觀察鈕 17 < 小圖示 21），實際
--- frame level 一律經 ns.OverlayLevel 加上 OVERLAY_LEVEL_BASE —— 設定值不動、設定檔不用遷移。
--- ⚠ 施法條**不在**覆蓋層：它留在邊框底下（12，子框到 16），唱法時驅散邊框才看得到。
--- 「施法條要遮住底下的名字與血量數字」改由施法條自己把蓋到的文字調透明
---（Elements/Castbar.lua 的 SetCoveredAlpha），不靠層級。
+-- 細線的層級高過使用者能調的上限（條的層級滑桿是 0-15）與光環按鈕最高的文字層
+-- （holder 12 → 容器 13 → 按鈕 14 → 文字 17）：框外靠得很近的光環列不會壓到線。
+--
+-- 覆蓋層：文字／施法條／觀察按鈕／小圖示**一律墊在細線之上**（使用者定案 2026-10-18：
+-- 選取邊框、滑鼠高亮都不准壓到文字與觀察鈕）。這幾個元件設定裡的 level 是覆蓋層
+-- **內部**的相對順序（文字 10／11 < 施法條 12（子框到 16）< 觀察鈕 17 < 小圖示 21），
+-- 實際 frame level 一律經 ns.OverlayLevel 加上 OVERLAY_LEVEL_BASE —— 設定值不動、設定檔不用遷移。
+-- 施法條在文字之上 ⇒ 唱法時字墊在施法條半透明的底色下面（透出約兩成），就是「被蓋住」。
 local HIGHLIGHT_LEVEL = 19
-ns.DISPEL_HIGHLIGHT_LEVEL = 20
-ns.OVERLAY_LEVEL_BASE = ns.DISPEL_HIGHLIGHT_LEVEL + 1
+-- 驅散光暈（holder 在它下面一層）。在框體外、只有底板與墨跡（level 0，Core/Ink.lua）在它底下；
+-- 框體內的條跟它不重疊，所以多低都不會被條擋到
+ns.DISPEL_HIGHLIGHT_LEVEL = 2
+-- ⚠ 21 是寫死的：設定檔裡的覆蓋層 level 都是相對它存的，改了等於整層重排
+ns.OVERLAY_LEVEL_BASE = 21
 function ns.OverlayLevel(level)
     return ns.OVERLAY_LEVEL_BASE + (level or 0)
 end
@@ -754,20 +823,62 @@ end
 -- 玩家／目標框則是反過來：魔力條刻意往側邊與下方各露 8（見 notes 的「視覺框體」），
 -- 那一截整個被框在高亮外面。
 --
--- **只收血條與能量條** —— 這兩條是「框顯示著就一定看得到」的部分，取它們的聯集
--- 等於視覺框體。其餘元件都不收，各有各的理由：
+-- **收血條與能量條**，再加上**正在顯示、而且跟框體相連**的魔力小條與資源條（掛在框下方、玩家框才有，
+-- 見 Elements/ClassPower.lua）。前兩條是「框顯示著就一定看得到」的部分；後兩條會隨專精／型態／
+-- 主資源出現或消失，所以照它們**現在**顯不顯示來收，變了由 ns.RefreshBodyBounds 重貼
+-- （使用者定案 2026-12-01：元素薩的魔力小條貼在能量條下面，光暈與滑鼠框要把它一起框進來；
+-- 不收的話它層級比光暈高，光暈底邊整條被它蓋掉）。
+-- 「相連」＝跟目前的框體縫 ≤ BELOW_JOIN_GAP，一條一條接（能量條 → 魔力小條 → 資源條）：
+-- 增強薩沒有魔力小條，氣旋武器的資源條離能量條 6 ⇒ 是另一塊、不收（光暈 6 剛好落在那段縫裡）；
+-- 元素薩的魔力小條壓著能量條底 2 ⇒ 收，它下面隔 2 的資源條也接得上。開了底板就再把框架矩形收進來（見下）。
+-- 其餘元件都不收，各有各的理由：
 --   * 施法條**沒在唱法時是隱藏的**（見 Elements/Castbar.lua）。把它保留的位置收進來，
 --     九成時間高亮底下就多出一條空的長條，反而變鬆。首領框的施法條在能量條下方
---     留 1px 縫（y = -24；舊的 -22 跟能量條共用邊線，白框底線會畫在施法條與圖示的
---     上邊線那一列，v21 遷移挪開），唱法時它整條掛在高亮外面，讀起來仍然乾淨。
+--     留 2px 縫（y = -25），剛好放得下往外長的 2px 選取邊框；施法條在覆蓋層、比細線高，
+--     縫不夠的話唱法時會把白框底線吃掉一截（v21 從 -22 挪到 -24、v31 再挪到 -25）。
 --     （順帶一提，專注／目標的目標的施法條本來就在**框外上方**、寵物與專注的目標那條
 --     甚至比框還寬 —— 收進來會鬆掉一大塊。）
---   * 3D 頭像是浮在框上的模型，首領框的頭像整個在框上方 50。
+--   * 頭像**只收有外框、而且跟條相接的**（掛牌、橫幅、頭像方塊：整塊疊在條的正上方，跟條是同一塊；
+--     使用者 2026-12-01 指定掛牌與橫幅要框進來）。頭像卡／徽章／對戰的頭像在條旁邊隔 2，是另一塊；
+--     沒外框的是浮在框上的模型（經典首領框的頭像整個在框上方 50），都不收。
+--     掛牌／橫幅的施法條剛好蓋住頭像＋條，收進來之後它在框體內，唱法時細線不會被吃掉。
+--     **圓形頭像一律不收**（就算玩家打開外框）：圓形頭像跟條之間隔著圓相，不是同一塊
+--     （水墨四款，使用者指定光暈與滑鼠框只框條；圓相與框後面的墨跡也都是畫、不是框體）。
+--   * 文字只收**有底板（entry.box）、跟條等高、而且排在條旁邊**的（名冊的名字塊；使用者 2026-12-01 指定）。
+--     「旁邊」＝跟條（＋頭像）左右重疊不超過 2。疊在條上、只凸出一點點的小牌不收（掛牌的「%」牌：
+--     收了整個框往外撐 4，那一側的光暈跟條之間空一條，實機回報）；從條上方凸出去的名牌（掛牌、
+--     名牌標籤）也不收，收了整個框會被撐高一截。
 --   * 文字的 FontString 矩形跟字面對不起來（首領名字 18pt 塞在 14 高的框裡），
 --     拿它當邊界一樣會從字上劃過。
---   * 光環、團標、資源條本來就**故意**突出框體。
+--   * 光環、團標、召喚物本來就**故意**突出框體。
 ------------------------------------------------------------
 local BODY_ELEMENTS = { "hpbar", "mpbar" }
+
+-- 掛在框下方的兩條：TOPLEFT 錨在框的 BOTTOMLEFT，位置算法跟 Elements/ClassPower.lua 的
+-- Build／ns.PlaceClassPower／Relayout 同一套（ns.FollowSpan）。照設定值算、不讀 frame 的幾何：
+-- 框可能錨在別的框上，幾何讀起來不一定是明文。回傳框內座標（頂 0、往下為負），不顯示就 nil
+local BELOW_ELEMENTS = { "manabar", "classpower" }      -- 順序＝由上往下接
+local BELOW_JOIN_GAP = 2
+local function BelowBarRect(uf, name)
+    local f = uf.elements and uf.elements[name]
+    local e = uf.db.elements and uf.db.elements[name]
+    if not (f and f:IsShown() and type(e) == "table" and e.enabled ~= false) then return nil end
+    local fh = tonumber(uf.db.frame.h) or 0
+    local fx, fw, fb = ns.FollowSpan(uf.db, e.follow)
+    local x = fx or tonumber(e.x) or 0
+    local top = -fh + (tonumber(e.y) or 0) + (fb or 0)
+    local w, h
+    if name == "classpower" then
+        local n = f.rowCount or 0          -- Relayout 記的列數；0 列＝這個專精／型態沒有資源
+        if n <= 0 then return nil end
+        w = fw or tonumber(e.totalw) or 200
+        h = n * (tonumber(e.h) or 6) + (n - 1) * (tonumber(e.rowSpacing) or 2)
+    else
+        w = fw or tonumber(e.w) or 200
+        h = tonumber(e.h) or 6
+    end
+    return x, top, x + w, top - h
+end
 
 local function BodyBounds(uf)
     local l, t, r, b
@@ -784,11 +895,135 @@ local function BodyBounds(uf)
         end
     end
     -- 兩條都關掉就退回框架矩形，至少還有東西可以貼
-    if not l then return 0, 0, uf.db.frame.w or 0, -(uf.db.frame.h or 0) end
+    if not l then l, t, r, b = 0, 0, uf.db.frame.w or 0, -(uf.db.frame.h or 0) end
+    -- 有外框、貼著條的頭像（矩形相交或共用邊；理由見上面）。圓形頭像不收（同上）
+    local p = uf.db.elements and uf.db.elements.portrait
+    if type(p) == "table" and p.enabled ~= false and p.border == true and p.shape ~= "circle" then
+        local x1, y1 = p.x or 0, p.y or 0
+        local x2, y2 = x1 + (p.w or 0), y1 - (p.h or 0)
+        if x1 <= r and l <= x2 and y2 <= t and b <= y1 then
+            if x1 < l then l = x1 end
+            if y1 > t then t = y1 end
+            if x2 > r then r = x2 end
+            if y2 < b then b = y2 end
+        end
+    end
+    -- 有底板、跟條等高而且排在條旁邊的文字塊（理由見上面）。比的是條（＋頭像）的範圍，不是一路擴大後的
+    local els = uf.db.elements
+    if type(els) == "table" and ns.TEXT_LISTS and ns.TextListDB then
+        local bl, bt, br, bb = l, t, r, b
+        for _, list in ipairs(ns.TEXT_LISTS) do
+            local texts, bar = ns.TextListDB(els, list)
+            if type(texts) == "table" and not (bar and bar.enabled == false) then
+                -- 條的文字座標相對條 ⇒ 加回條的 x/y 換成框座標
+                local ox, oy = 0, 0
+                if bar then ox, oy = bar.x or 0, bar.y or 0 end
+                for _, tx in ipairs(texts) do
+                    if type(tx) == "table" and tx.box and tx.enabled ~= false then
+                        local x1, y1 = ox + (tx.x or 0), oy + (tx.y or 0)
+                        local x2, y2 = x1 + (tx.w or 0), y1 - (tx.h or 0)
+                        local fullHeight = math.abs(y1 - bt) <= 1 and math.abs(y2 - bb) <= 1
+                        local overlap = math.min(x2, br) - math.max(x1, bl)     -- 負的＝中間有縫
+                        if fullHeight and overlap >= 0 and overlap <= 2 then
+                            if x1 < l then l = x1 end
+                            if x2 > r then r = x2 end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- 開了底板（frame.panel，鋪滿框架矩形、自己有一圈職業色邊）⇒ 底板就是看得到的框，
+    -- 一起收進來：細線與光暈貼在底板外面，而不是夾在底板裡、條的旁邊。
+    -- 這幾款樣式（底板、儀表）的施法條剛好等於框架矩形，收進來之後它整條在框體內，
+    -- 唱法時不會把細線吃掉（v31 一起看過的，2026-12-01）。
+    -- ⚠ 要排在下面「相連」判斷之前：魔力小條掛在底板下方 2，跟條本身隔了底板的內距
+    if uf.db.frame.panel then
+        local fw, fh = uf.db.frame.w or 0, uf.db.frame.h or 0
+        if 0 < l then l = 0 end
+        if 0 > t then t = 0 end
+        if fw > r then r = fw end
+        if -fh < b then b = -fh end
+    end
+    for _, name in ipairs(BELOW_ELEMENTS) do
+        local x1, y1, x2, y2 = BelowBarRect(uf, name)
+        if x1 then
+            -- 跟目前的框體之間的縫（重疊時是 0）：水平、垂直各算一次取大的
+            local dx = math.max(l - x2, x1 - r, 0)
+            local dy = math.max(y2 - t, b - y1, 0)
+            if math.max(dx, dy) <= BELOW_JOIN_GAP then
+                if x1 < l then l = x1 end
+                if y1 > t then t = y1 end
+                if x2 > r then r = x2 end
+                if y2 < b then b = y2 end
+            end
+        end
+    end
     return l, t, r, b
 end
--- 驅散類型高亮貼同一個視覺框體（兩圈邊框要重合，驅散色才蓋得住滑鼠高亮）
+-- 驅散光暈也貼同一個視覺框體（光暈畫在它外面一圈）
 ns.BodyBounds = BodyBounds
+
+-- 把 f 擺成「框體往外撐 edge」的矩形：backdrop 的邊（edgeSize ＝ edge）就整條落在框體外面，
+-- 內緣貼齊條的外緣。edge 要跟 SetBackdrop 的 edgeSize 是同一個值（Media.BorderInset 換算後的）。
+-- 記在 f.edge，視覺框體變了（ns.RefreshBodyBounds）照同一個值重貼。
+function ns.PlaceOutsideBody(f, uf, edge)
+    local l, t, r, b = BodyBounds(uf)
+    edge = edge or 0
+    f.edge = edge
+    uf.bodyKey = nil        -- 有人照新的框體重貼過了：下一次 RefreshBodyBounds 不准拿舊 key 早退
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", uf, "TOPLEFT", Scale(l) - edge, Scale(t) + edge)
+    f:SetPoint("BOTTOMRIGHT", uf, "TOPLEFT", Scale(r) + edge, Scale(b) - edge)
+end
+
+-- 視覺框體變了（魔力小條／資源條出現或消失）：細線與驅散光暈重貼。
+-- 呼叫點：Elements/ClassPower.lua 兩條的 OnShow／OnHide 與資源條列數變化。值沒變就不動。
+-- 細線是我們自己的普通 frame，戰鬥中照貼；驅散光暈的 holder 底下有受保護的容器，
+-- 戰鬥中受保護就延到脫戰（Elements/DispelHighlight.lua 的 DH.Reposition）。
+function ns.RefreshBodyBounds(uf)
+    if not (uf and uf.db and uf.db.frame) then return end
+    local l, t, r, b = BodyBounds(uf)
+    local key = l .. "," .. t .. "," .. r .. "," .. b
+    if uf.bodyKey == key then return end
+    if uf.highlight and uf.highlight.edge then ns.PlaceOutsideBody(uf.highlight, uf, uf.highlight.edge) end
+    if uf.targetHL and uf.targetHL.edge then ns.PlaceOutsideBody(uf.targetHL, uf, uf.targetHL.edge) end
+    if ns.DispelHighlight and ns.DispelHighlight.Reposition then ns.DispelHighlight.Reposition(uf) end
+    uf.bodyKey = key        -- 最後才記：上面的重貼會把它清掉
+end
+
+-- 自己的職業色（HUD 皮的那圈邊）。player token 不受 12.1 身分限制
+local accent
+function ns.AccentColor()
+    if not accent then
+        local c = ns.playerClass and C_ClassColor and C_ClassColor.GetClassColor(ns.playerClass)
+        accent = c and { r = c.r, g = c.g, b = c.b, a = 1 } or { r = 1, g = 1, b = 1, a = 1 }
+    end
+    return accent
+end
+
+-- 框的底板（frame.panel，預設關）：整個框矩形鋪半透明黑底＋1px 自己職業色的邊，就是套組的 HUD 皮。
+-- 層級 0：在所有元件底下（元件層級從 0 起，開底板的樣式要把能量條墊到 2，見 Core/Styles.lua 的面板）
+function ns.ApplyPanel(uf)
+    local fdb = uf.db.frame
+    if not fdb.panel then
+        if uf.panel then uf.panel:Hide() end
+        return
+    end
+    local p = uf.panel
+    if not p then
+        p = CreateFrame("Frame", nil, uf, "BackdropTemplate")
+        p:SetAllPoints(uf)
+        p:EnableMouse(false)
+        p.bg = Media.NoSnap(p:CreateTexture(nil, "BACKGROUND"))
+        p.bg:SetAllPoints(p)
+        uf.panel = p
+    end
+    p:SetFrameLevel(0)
+    p.bg:SetColorTexture(0, 0, 0, tonumber(fdb.panelAlpha) or 0.6)
+    Media.ApplyBorder(p, ns.AccentColor())
+    p:Show()
+end
 
 function ns.ApplyHighlight(uf)
     local on = uf.db.frame.highlight ~= false
@@ -805,14 +1040,12 @@ function ns.ApplyHighlight(uf)
         uf.highlight = hl
     end
     -- ⚠ 錨點每次都要重下，不能只在建立時做一次：改了任何一條 bar 的位置／尺寸，
-    -- 視覺框體就跟著變了
-    local l, t, r, b = BodyBounds(uf)
-    hl:ClearAllPoints()
-    hl:SetPoint("TOPLEFT", uf, "TOPLEFT", Scale(l), Scale(t))
-    hl:SetPoint("BOTTOMRIGHT", uf, "TOPLEFT", Scale(r), Scale(b))
+    -- 視覺框體就跟著變了。線畫在框體外面（見 HIGHLIGHT_LEVEL 上面那段）
     local g = ns.db.global
+    local edge = Media.BorderInset(g.highlightSize or 1)
+    ns.PlaceOutsideBody(hl, uf, edge)
     local c = g.highlightColor or { r = 1, g = 1, b = 1, a = 0.7 }
-    hl:SetBackdrop({ edgeFile = Media.WHITE8X8, edgeSize = Media.BorderInset(g.highlightSize or 1) })
+    hl:SetBackdrop({ edgeFile = Media.WHITE8X8, edgeSize = edge })
     Media.NoSnapBackdrop(hl)
     hl:SetBackdropBorderColor(c.r, c.g, c.b, c.a or 0.7)
     hl:Hide()      -- 顯示與否由 OnEnter/OnLeave 決定
@@ -859,13 +1092,11 @@ function ns.ApplyTargetHighlight(uf)
         th:EnableMouse(false)
         uf.targetHL = th
     end
-    local l, t, r, b = BodyBounds(uf)
-    th:ClearAllPoints()
-    th:SetPoint("TOPLEFT", uf, "TOPLEFT", Scale(l), Scale(t))
-    th:SetPoint("BOTTOMRIGHT", uf, "TOPLEFT", Scale(r), Scale(b))
     local g = ns.db.global
+    local edge = Media.BorderInset(g.targetHighlightSize or 2)
+    ns.PlaceOutsideBody(th, uf, edge)
     local c = g.targetHighlightColor or { r = 1, g = 1, b = 1, a = 1 }
-    th:SetBackdrop({ edgeFile = Media.WHITE8X8, edgeSize = Media.BorderInset(g.targetHighlightSize or 2) })
+    th:SetBackdrop({ edgeFile = Media.WHITE8X8, edgeSize = edge })
     Media.NoSnapBackdrop(th)
     th:SetBackdropBorderColor(c.r, c.g, c.b, c.a or 1)
     th:Show()
@@ -927,6 +1158,10 @@ end
 -- 建構元件（冪等；設定變更後整組重跑）
 ------------------------------------------------------------
 function ns.BuildElements(uf)
+    -- 框的底板跟著元件一起重畫（真實框與預覽孿生都走這裡）；炸了不擋元件
+    xpcall(ns.ApplyPanel, ns.ReportError, uf)
+    -- 框後面的墨跡（Core/Ink.lua）同上
+    xpcall(ns.ApplyInk, ns.ReportError, uf)
     for _, def in ipairs(ns.ElementOrder) do
         local edb = uf.db.elements and uf.db.elements[def.name]
         if edb then

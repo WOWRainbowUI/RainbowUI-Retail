@@ -12,7 +12,7 @@ local L = ns.L          -- Locales\Locale.lua 在 TOC 排在本檔之前
 
 ns.ADDON_NAME  = ADDON
 ns.VERSION     = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
-ns.DB_VERSION  = 27          -- schemaVersion，遷移鏈用（DB.Migrate 加條目時一起 bump）
+ns.DB_VERSION  = 32          -- schemaVersion，遷移鏈用（DB.Migrate 加條目時一起 bump）
                              -- ⚠ 沒有 12：開發期間推到 12 又整包丟掉，本機 SV 的
                              -- schemaVersionSeen 記著 12，重用會讓那步遷移被靜默跳過
 
@@ -150,7 +150,7 @@ end
 --   東西上 —— 那一句就能把「我方 bug」和「taint 傳染」分開。共用層會一起印出來。
 ------------------------------------------------------------
 ns.Errors.Install(function(line)
-    print(ns.PREFIX_COLOR .. "[米利單位框架]|r |cffff5555" .. line .. "|r")
+    print(ns.PREFIX_COLOR .. "[米利頭像]|r |cffff5555" .. line .. "|r")
 end)
 
 ------------------------------------------------------------
