@@ -473,7 +473,7 @@ table.insert(flashingHighlight.entries,
   }
 )
 
-addonTable.CustomiseDialog.WidgetsConfig = {
+addonTable.Designer.WidgetsConfig = {
   ["bars"] = {
     ["*"] = {
       {

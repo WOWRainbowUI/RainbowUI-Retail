@@ -6,19 +6,11 @@ local function Announce()
 end
 
 local function GetSettings(kind)
-  if kind == "crowdControl" then
-    return addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS).crowdControl
+  if kind == "crowdControl" or addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS_GLOBAL) then
+    return addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS)[kind]
   else
     return addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS)[addonTable.Display.Utilities.GetSpecializationID()][kind]
   end
-end
-
-local function IsExcludedSpell(kind, spellID)
-  return GetSettings(kind).exclude[spellID] ~= nil
-end
-
-local function IsIncludedSpell(kind, spellID)
-  return GetSettings(kind).include[spellID] ~= nil
 end
 
 local function GetAuraOptions(parent, kind)
@@ -50,6 +42,10 @@ local function GetAuraOptions(parent, kind)
       excludeButton:SetEnabled(C_Spell.DoesSpellExist(spellID))
     end)
 
+    editBox:SetScript("OnEnterPressed", function()
+      includeButton:Click()
+    end)
+
     includeButton:SetScript("OnClick", function()
       local spellID = tonumber(editBox:GetText()) or 0
       if not C_Spell.DoesSpellExist(spellID) then
@@ -58,6 +54,7 @@ local function GetAuraOptions(parent, kind)
       end
       GetSettings(kind).include[spellID] = 1
       GetSettings(kind).exclude[spellID] = nil
+      editBox:SetText("")
       Announce()
       Refresh()
     end)
@@ -69,6 +66,7 @@ local function GetAuraOptions(parent, kind)
       end
       GetSettings(kind).include[spellID] = nil
       GetSettings(kind).exclude[spellID] = true
+      editBox:SetText("")
       Announce()
       Refresh()
     end)
@@ -81,6 +79,25 @@ local function GetAuraOptions(parent, kind)
     tooltipsCheckbox:SetScript("OnShow", function()
       tooltipsCheckbox:SetValue(C_CVar.GetCVarBool("tooltipShowAuraSpellIDs"))
     end)
+
+    if kind ~= "crowdControl" then
+      local useGloballyCheckbox = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.GLOBAL_FILTERS, -30, function(value)
+        if value ~= addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS_GLOBAL) then
+          addonTable.Config.Set(addonTable.Config.Options.AURA_FILTERS_GLOBAL, value)
+          Refresh()
+        end
+      end)
+      useGloballyCheckbox:SetPoint("RIGHT", editBox, "LEFT", -10, 0)
+      useGloballyCheckbox:SetPoint("LEFT", editBox, "LEFT", -150, 0)
+      useGloballyCheckbox:SetScript("OnShow", function()
+        useGloballyCheckbox:SetValue(addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS_GLOBAL))
+      end)
+    else
+      local fs = container:CreateFontString(nil, nil, "GameFontHighlight")
+      fs:SetText(addonTable.Locales.GLOBAL_FILTERS)
+      fs:SetPoint("RIGHT", editBox, "LEFT", -10, 0)
+      fs:SetPoint("LEFT", editBox, "LEFT", -150, 0)
+    end
   end
 
   local ScrollBox = CreateFrame("Frame", nil, container, "WowScrollBox")
@@ -116,35 +133,55 @@ local function GetAuraOptions(parent, kind)
 
     frame.Dropdown:SetupMenu(function(_, rootDescription)
       rootDescription:CreateRadio(addonTable.Locales.INCLUDE, function()
-        return GetSettings(kind).include[frame.spellID] ~= nil
+        return GetSettings(kind).include[frame.spellID] ~= nil and (addonTable.Constants.IsClassic or not GetSettings(kind).includeAllPlayers[frame.spellID])
       end, function()
         local spellID = frame.spellID
-        if not IsIncludedSpell(kind, frame.spellID) then
-          GetSettings(kind).include[spellID] = 1
-          GetSettings(kind).exclude[spellID] = nil
+        local settings = GetSettings(kind)
+        if settings.include[spellID] == nil or settings.includeAllPlayers[spellID] then
+          settings.include[spellID] = settings.include[spellID] or 1
+          settings.includeAllPlayers[spellID] = false
+          settings.exclude[spellID] = nil
           Announce()
           Refresh()
         end
       end)
+      if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
+        rootDescription:CreateRadio(addonTable.Locales.INCLUDE_ALL_PLAYERS, function()
+          return GetSettings(kind).include[frame.spellID] ~= nil and GetSettings(kind).includeAllPlayers[frame.spellID]
+        end, function()
+          local spellID = frame.spellID
+          local settings = GetSettings(kind)
+          if settings.include[spellID] == nil or not settings.includeAllPlayers[spellID] then
+            settings.include[spellID] = settings.include[spellID] or 1
+            settings.includeAllPlayers[spellID] = true
+            settings.exclude[spellID] = nil
+            Announce()
+            Refresh()
+          end
+        end)
+      end
       rootDescription:CreateRadio(addonTable.Locales.EXCLUDE, function()
         return GetSettings(kind).exclude[frame.spellID] ~= nil
       end, function()
         local spellID = frame.spellID
-        if not IsExcludedSpell(kind, frame.spellID) then
-          GetSettings(kind).include[spellID] = nil
-          GetSettings(kind).exclude[spellID] = true
+        local settings = GetSettings(kind)
+        if settings.exclude[spellID] == nil then
+          settings.include[spellID] = nil
+          settings.includeAllPlayers[spellID] = nil
+          settings.exclude[spellID] = true
           Announce()
           Refresh()
         end
       end)
     end)
 
-    if addonTable.Constants.IsRetail then
+    if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
       frame.prioritySlider = addonTable.CustomiseDialog.Components.GetSlider(frame, addonTable.Locales.PRIORITY, 1, 3, function(val)
         return val
       end, function(val)
-        if IsIncludedSpell(kind, frame.spellID) and GetSettings(kind).include[frame.spellID] ~= val then
-          GetSettings(kind).include[frame.spellID] = val
+        local settings = GetSettings(kind)
+        if settings.include[frame.spellID] ~= nil and settings.include[frame.spellID] ~= val then
+          settings.include[frame.spellID] = val
           Announce()
         end
       end)
@@ -373,7 +410,7 @@ function addonTable.CustomiseDialog.GetAuraFilters(parent)
     {name = addonTable.Locales.CROWD_CONTROL_ENEMY, container = GetAuraOptions(container, "crowdControl")},
   }
 
-  if addonTable.Constants.IsRetail then
+  if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
     table.insert(
       tabContainers,
       {name = addonTable.Locales.UNIQUE_DEBUFFS, container = GetDeduplicateOptions(container)}

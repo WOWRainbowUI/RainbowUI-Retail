@@ -6,11 +6,11 @@ local function GetColor(rgb, a)
   return {r = color.r, g = color.g, b = color.b, a = a}
 end
 
-local threatForDifferential = CopyTable(addonTable.CustomiseDialog.ColorsConfig["threat"].default)
+local threatForDifferential = CopyTable(addonTable.Designer.ColorsConfig["threat"].default)
 threatForDifferential.enabled.safe = true
 threatForDifferential.colors.safe = GetColor("00FF00")
 
-addonTable.CustomiseDialog.DesignWidgets = {
+addonTable.Designer.DesignWidgets = {
   {
     name = addonTable.Locales.BARS,
     special = "header",
@@ -48,10 +48,10 @@ addonTable.CustomiseDialog.DesignWidgets = {
         color = GetColor("FFFFFF"),
       },
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["classColors"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["tapped"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["threat"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["reaction"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["classColors"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["tapped"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["threat"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["reaction"].default),
       }
     },
   },
@@ -74,10 +74,10 @@ addonTable.CustomiseDialog.DesignWidgets = {
         applyColor = true,
       },
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["classColors"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["tapped"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["threat"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["reaction"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["classColors"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["tapped"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["threat"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["reaction"].default),
       }
     },
   },
@@ -88,9 +88,9 @@ addonTable.CustomiseDialog.DesignWidgets = {
       kind = "cast",
       anchor = {"TOPLEFT", -140, 50},
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["importantCast"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["uninterruptableCast"].default),
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["cast"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["importantCast"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["uninterruptableCast"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["cast"].default),
       },
       marker = {
         asset = "MM: Transparency",
@@ -126,7 +126,7 @@ addonTable.CustomiseDialog.DesignWidgets = {
       kind = "energy",
       anchor = {"TOPLEFT", -140, 50},
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["energy"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["energy"].default),
       },
       powerTypes = {
         mana = false,
@@ -189,7 +189,7 @@ addonTable.CustomiseDialog.DesignWidgets = {
       height = 1.54,
       color = GetColor("FFFFFF", 1),
       autoColors = {
-        addonTable.CustomiseDialog.AddAlphaToColors(CopyTable(addonTable.CustomiseDialog.ColorsConfig["threat"].default)),
+        addonTable.CustomiseDialog.AddAlphaToColors(CopyTable(addonTable.Designer.ColorsConfig["threat"].default)),
       },
       scale = 1,
       layer = 3,
@@ -321,7 +321,7 @@ addonTable.CustomiseDialog.DesignWidgets = {
       borderWidth = 1,
       color = GetColor("FFFFFF", 1),
       autoColors = {
-        addonTable.CustomiseDialog.AddAlphaToColors(CopyTable(addonTable.CustomiseDialog.ColorsConfig["importantCast"].default)),
+        addonTable.CustomiseDialog.AddAlphaToColors(CopyTable(addonTable.Designer.ColorsConfig["importantCast"].default)),
       },
       scale = 1,
       layer = 3,
@@ -339,7 +339,7 @@ addonTable.CustomiseDialog.DesignWidgets = {
       width = 1,
       color = GetColor("AAAAAA", 1),
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["importantCast"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["importantCast"].default),
       },
       scale = 1,
       layer = 0,
@@ -586,7 +586,7 @@ addonTable.CustomiseDialog.DesignWidgets = {
       showPercentSymbol = true,
       value = "raw",
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["threat"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["threat"].default),
       },
       showWhenGrouped = true,
     },
@@ -652,7 +652,7 @@ addonTable.CustomiseDialog.DesignWidgets = {
       shorten = "NONE",
       truncate = false,
       autoColors = {
-        CopyTable(addonTable.CustomiseDialog.ColorsConfig["difficulty"].default),
+        CopyTable(addonTable.Designer.ColorsConfig["difficulty"].default),
       },
       showModifiers = false,
     },

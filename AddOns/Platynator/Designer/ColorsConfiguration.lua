@@ -14,7 +14,7 @@ function addonTable.CustomiseDialog.AddAlphaToColors(details)
   return details
 end
 
-addonTable.CustomiseDialog.ColorsConfig = {
+addonTable.Designer.ColorsConfig = {
   ["tapped"] = {
     label = addonTable.Locales.TAPPED,
     default = {
@@ -1334,7 +1334,7 @@ addonTable.CustomiseDialog.ColorsConfig = {
   },
 }
 
-addonTable.CustomiseDialog.ColorsConfigOrder = {
+addonTable.Designer.ColorsConfigOrder = {
   "tapped",
   "target",
   "notTarget",

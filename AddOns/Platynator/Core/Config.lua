@@ -28,6 +28,7 @@ local settings = {
   SIMPLIFIED_ASSIGNED_FALLBACK = {key = "simplified_assigned_fallback", default = "_deer_simplified"},
 
   AURA_FILTERS = {key = "aura_filters", default = {crowdControl = {include = {}, exclude = {}}}},
+  AURA_FILTERS_GLOBAL = {key = "aura_filters_global", default = false, refresh = {addonTable.Constants.RefreshReason.Design}},
   AURA_DEDUPLICATE = {key = "aura_deduplicate", default = {["DEATHKNIGHT"] = {55078}}},
   AURA_HIGHLIGHTS = {key = "aura_highlights", default = {--[[ [265] = { -- Affliction Warlock
     buffs = {
