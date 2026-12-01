@@ -108,9 +108,8 @@ RGX:RegisterEvent("ADDON_LOADED", function(_, addon)
         -- Restore the operator's theme and corner preferences before any
         -- module builds UI. Stored by the framework settings panel.
         local Design = type(RGX.GetDesign) == "function" and RGX:GetDesign() or nil
-        -- The global theme override is a beta: off unless the operator turns it on, so every addon keeps its
-        -- own default look. Saving the explicit false lets addons that read the switch see the same answer.
-        if RGX.db.themeOverride == nil then RGX.db.themeOverride = false end
+        -- Shared RGX styling is the default; a saved explicit opt-out remains off.
+        if RGX.db.themeOverride == nil then RGX.db.themeOverride = true end
         -- Each interface style owns its corner shape; the old separate corner choice is retired.
         RGX.db.cornerStyle = nil
         if Design and RGX.db.themeOverride == true then

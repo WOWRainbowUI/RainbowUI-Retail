@@ -55,6 +55,7 @@ SM.excludedFolders = SM.excludedFolders or { ["rgx-framework"] = true }
 local MAX_SOUNDS_PER_SCAN   = 3000
 local MAX_TABLES_PER_SOURCE = 1500
 local MAX_SCAN_DEPTH        = 8
+local MAX_PROVIDER_TABLES   = 128
 
 local IGNORED_GLOBALS = {
     ["_G"] = true, ["RGXFramework"] = true, ["RGXSharedMedia"] = true,
@@ -74,6 +75,14 @@ local function NormalizePath(path)
     if type(path) ~= "string" then return nil end
     local ok, normalized = pcall(string.gsub, path, "/", "\\")
     return ok and type(normalized) == "string" and normalized or nil
+end
+
+-- FileDataIDs are assets, not filenames. Keep their type through registry,
+-- dedup and playback; never turn an ID into an invented file path.
+local function AssetKey(asset)
+    if type(asset) == "string" then return string.lower(asset) end
+    if type(asset) == "number" and asset > 0 and asset < math.huge
+        and asset == math.floor(asset) then return asset end
 end
 
 local function IsAudioPath(path)
@@ -192,11 +201,10 @@ end
 function SM:_Put(mediaType, id, name, path, packId, packName, isBridge, scanSource)
     EnsureType(self, mediaType)
 
-    local lowerPath = string.lower(path)
+    local lowerPath = AssetKey(path)
+    if not lowerPath then return false end
     if self._seenPaths[mediaType][lowerPath] then return false end
-    self._seenPaths[mediaType][lowerPath] = true
-
-    self.registry[mediaType][id] = {
+    local entry = {
         id       = id,
         name     = name,
         path     = path,
@@ -205,6 +213,8 @@ function SM:_Put(mediaType, id, name, path, packId, packName, isBridge, scanSour
         isBridge = isBridge or false,
         scanSource = scanSource,
     }
+    self.registry[mediaType][id] = entry
+    self._seenPaths[mediaType][lowerPath] = entry
 
     if packId then
         self.packs[mediaType][packId] = self.packs[mediaType][packId]
@@ -220,7 +230,8 @@ end
 -- Register a single media entry.
 -- opts: { packName, packId, isBridge }
 function SM:Register(mediaType, name, path, opts)
-    if type(mediaType) ~= "string" or type(name) ~= "string" or type(path) ~= "string" then
+    if type(mediaType) ~= "string" or type(name) ~= "string"
+        or (type(path) ~= "string" and not (mediaType == "sound" and AssetKey(path))) then
         return false
     end
 
@@ -245,17 +256,18 @@ function SM:RegisterPack(mediaType, packName, entries)
     ForEachSafe(entries, function(key, value)
         local name, path
 
-        if type(value) == "string" then
+        if type(value) == "string" or (mediaType == "sound" and AssetKey(value)) then
             -- { name = path } or { [i] = path }
             path = value
-            name = type(key) == "string" and key or FileNameFromPath(value)
+            name = type(key) == "string" and key
+                or (type(value) == "number" and tostring(value) or FileNameFromPath(value))
         elseif type(value) == "table" then
             -- { { name = "...", path = "..." } }
             path = value.path or value.file or value.sound
-            name = value.name or (path and FileNameFromPath(path))
+            name = value.name or (path and (type(path) == "number" and tostring(path) or FileNameFromPath(path)))
         end
 
-        if type(path) == "string" and type(name) == "string" then
+        if AssetKey(path) and type(name) == "string" then
             local normalizedPath = NormalizePath(path) or path
             if self:Register(mediaType, name, normalizedPath, { packName = packName }) then
                 registered = registered + 1
@@ -396,27 +408,54 @@ function SM:RegisterUserSounds(addonName, entries)
     return self:RegisterPack("sound", addonName .. " User Sounds", entries)
 end
 
-function SM:_BridgePath(path, preferredPackName, preferredDisplayName, scanSource)
-    if not IsAudioPath(path) then return false end
+function SM:_BridgePath(path, preferredPackName, preferredDisplayName, scanSource, labelPriority)
+    local isFileID = type(path) == "number" and AssetKey(path) ~= nil
+    if not isFileID and not IsAudioPath(path) then return false end
 
-    local normalizedPath = NormalizePath(path)
-    local lowerPath = string.lower(normalizedPath)
+    local normalizedPath = isFileID and path or NormalizePath(path)
+    local lowerPath = AssetKey(normalizedPath)
 
     -- Skip loose user-custom paths (bare Interface\AddOns\file.ogg)
-    if string.match(lowerPath, "^interface\\addons\\[^\\]+%.[^\\]+$") then return false end
-    if string.match(lowerPath, "^interface\\addons\\sounds\\[^\\]+%.[^\\]+$") then return false end
+    if not isFileID then
+        if string.match(lowerPath, "^interface\\addons\\[^\\]+%.[^\\]+$") then return false end
+        if string.match(lowerPath, "^interface\\addons\\sounds\\[^\\]+%.[^\\]+$") then return false end
 
-    -- Skip consumer-owned folders (they manage their own media directly)
-    if self:_IsExcludedPath(lowerPath) then return false end
+        -- Skip consumer-owned folders (they manage their own media directly)
+        if self:_IsExcludedPath(lowerPath) then return false end
+    end
 
-    local packName = preferredPackName or self:PackNameForPath(normalizedPath)
+    -- A pooled external registry does not retain originating-addon provenance
+    -- for client IDs. Say so instead of guessing a pack from its display name.
+    local packName = preferredPackName
+        or (isFileID and "External Media" or self:PackNameForPath(normalizedPath))
     local lowerPack = string.lower(packName)
-    if lowerPack == "sharedmedia" or lowerPack == "blizzard" then return false end
 
-    local displayName = preferredDisplayName or FileNameFromPath(normalizedPath)
-    local id = string.format("bridge:%s:%08x", string.gsub(lowerPack, "[^%w]", "_"), HashString(lowerPath))
+    local displayName = preferredDisplayName
+        or (isFileID and tostring(path) or FileNameFromPath(normalizedPath))
+    local id = string.format("bridge:%s:%08x", string.gsub(lowerPack, "[^%w]", "_"),
+        HashString(isFileID and ("fileid:" .. tostring(path)) or lowerPath))
 
-    return self:_Put("sound", id, displayName, normalizedPath, packName, packName, true, scanSource)
+    local existing = self._seenPaths.sound and self._seenPaths.sound[lowerPath]
+    if type(existing) == "table" and existing.isBridge and preferredDisplayName
+        and (labelPriority or 0) > (existing.labelPriority or 0) then
+        -- An explicit provider label is richer than a generic filename. Keep
+        -- it after full scans too, without duplicating the asset or changing a
+        -- direct consumer registration. A resolved catalog also supplies its
+        -- own pack identity, which a generic path crawl cannot infer.
+        if preferredPackName and existing.packId ~= packName then
+            self.registry.sound[existing.id] = nil
+            local oldPack = self.packs.sound[existing.packId]
+            if oldPack then oldPack.count = oldPack.count - 1 end
+            self._seenPaths.sound[lowerPath] = nil
+        else
+            existing.name = preferredDisplayName
+            existing.labelPriority = labelPriority
+            return false
+        end
+    end
+    local added = self:_Put("sound", id, displayName, normalizedPath, packName, packName, true, scanSource)
+    if added then self.registry.sound[id].labelPriority = labelPriority end
+    return added
 end
 
 -- Collect audio paths from a value recursively
@@ -439,12 +478,23 @@ local function CollectAudioPaths(value, found, visited, state, depth)
 
     if vtype ~= "table" or depth > MAX_SCAN_DEPTH then return end
     if visited[value] then return end
-    if state.tables >= MAX_TABLES_PER_SOURCE then return end
+    if state.tables >= (state.tableLimit or MAX_TABLES_PER_SOURCE) then return end
+    if state.entryLimit and (state.entries or 0) >= state.entryLimit then return end
 
     visited[value] = true
     state.tables = state.tables + 1
 
+    if state.labels then
+        local asset = rawget(value, "path") or rawget(value, "file") or rawget(value, "soundFileName")
+        local label = rawget(value, "name") or rawget(value, "label")
+        if IsAudioPath(asset) and type(label) == "string" then
+            state.labels[AssetKey(NormalizePath(asset))] = label
+        end
+    end
+
     ForEachSafe(value, function(k, v)
+        if state.entryLimit and (state.entries or 0) >= state.entryLimit then return false end
+        state.entries = (state.entries or 0) + 1
         if type(k) == "string" and IsAudioPath(k) then
             local p = NormalizePath(k)
             local lp = string.lower(p)
@@ -455,7 +505,111 @@ local function CollectAudioPaths(value, found, visited, state, depth)
         end
         CollectAudioPaths(v, found, visited, state, depth + 1)
         if state.total >= MAX_SOUNDS_PER_SCAN then return false end
+        if state.entryLimit and state.entries >= state.entryLimit then return false end
     end)
+end
+
+-- Bounded discovery over loaded addon roots and public export protocols, not
+-- a whole-_G crawl. No pack-name allowlist and no filesystem/path guessing.
+local function ScanProviders(self)
+    local count = 0
+    local function bridge(asset, pack, label, priority)
+        if count < MAX_SOUNDS_PER_SCAN and self:_BridgePath(asset, pack, label, "provider", priority) then
+            count = count + 1
+        end
+    end
+
+    -- Interoperate with an already-installed registry. RGX neither embeds nor
+    -- requires it; reads use its public HashTable, never its private tables.
+    local stub, external = _G.LibStub, nil
+    if type(stub) == "table" and type(rawget(stub, "GetLibrary")) == "function" then
+        local ok, lib = pcall(stub.GetLibrary, stub, "LibSharedMedia-3.0", true)
+        if ok and type(lib) == "table" then external = lib end
+    elseif type(stub) == "function" then
+        local ok, lib = pcall(stub, "LibSharedMedia-3.0", true)
+        if ok and type(lib) == "table" then external = lib end
+    end
+    if external and type(rawget(external, "HashTable")) == "function" then
+        local ok, sounds = pcall(external.HashTable, external, "sound")
+        if ok then
+            local examined = 0
+            ForEachSafe(sounds, function(label, asset)
+                examined = examined + 1
+                if type(label) == "string" then bridge(asset, nil, label, 2) end
+                if examined >= MAX_SOUNDS_PER_SCAN then return false end
+            end)
+        end
+        if self._externalMediaLibrary ~= external
+            and type(rawget(external, "RegisterCallback")) == "function" then
+            local registered = pcall(external.RegisterCallback, self, "LibSharedMedia_Registered",
+                function(_, mediaType)
+                    if mediaType == "sound" then self:QueueScan(0.05, false) end
+                end)
+            if registered then self._externalMediaLibrary = external end
+        end
+    end
+
+    local countOK, addonCount = pcall(GetAddonCount)
+    if not countOK or type(addonCount) ~= "number" then return count end
+    local getInfo = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
+    if type(getInfo) ~= "function" then return count end
+    local roots = {}
+    for index = 1, addonCount do
+        local ok, info = pcall(getInfo, index)
+        local name = ok and (type(info) == "table" and rawget(info, "name") or info)
+        if type(name) == "string" and not ShouldIgnoreGlobal(name) and IsAddonLoaded(name) then
+            local candidate = rawget(_G, name)
+                or rawget(_G, string.gsub(name, "[^%w_]", "_"))
+            if type(candidate) == "table" then
+                roots[#roots + 1] = candidate
+                -- Some providers publish a lazy soundFiles export. Use their
+                -- public initializer instead of reconstructing their private
+                -- filenames or making the player open that addon's browser.
+                local initialize = rawget(candidate, "ScanSoundFiles")
+                local soundFiles = rawget(candidate, "soundFiles")
+                if type(initialize) == "function" and type(soundFiles) == "table" and next(soundFiles) == nil then
+                    pcall(initialize, candidate)
+                end
+                -- Public catalog/resolver shape: ask for resolved file assets.
+                -- Relative/private catalog strings are deliberately not expanded.
+                local list, resolve = rawget(candidate, "List"), rawget(candidate, "AuraSound")
+                if type(list) == "function" and type(resolve) == "function" then
+                    local listed, records = pcall(list, "aura")
+                    if listed then
+                        local examined = 0
+                        ForEachSafe(records, function(_, record)
+                            examined = examined + 1
+                            if type(record) == "table" then
+                                local key, label = rawget(record, "key"), rawget(record, "label")
+                                if type(key) == "string" and type(label) == "string" then
+                                    local resolved, asset = pcall(resolve, key)
+                                    if resolved and type(asset) == "table" then
+                                        bridge(rawget(asset, "soundFileName") or rawget(asset, "soundFileID"), name, label, 3)
+                                    end
+                                end
+                            end
+                            if examined >= MAX_SOUNDS_PER_SCAN then return false end
+                        end)
+                    end
+                end
+            end
+        end
+    end
+
+    -- Process declared exports first. An unrelated wide root should not use
+    -- up the budget for a later provider's explicitly exported catalog.
+    for _, root in ipairs(roots) do
+        if count >= MAX_SOUNDS_PER_SCAN then break end
+        local found, labels = {}, {}
+        CollectAudioPaths(root, found, {}, {
+            total = 0, tables = 0, tableLimit = MAX_PROVIDER_TABLES, labels = labels,
+            entries = 0, entryLimit = MAX_SOUNDS_PER_SCAN,
+        }, 0)
+        for _, path in pairs(found) do
+            bridge(path, nil, labels[AssetKey(path)], 1)
+        end
+    end
+    return count
 end
 
 function SM:_ScanAddonGlobals()
@@ -520,7 +674,7 @@ function SM:Scan(includeGeneric)
     -- made every post-login ADDON_LOADED (any name containing "media",
     -- "pack", "sound", ...) erase the full login scan until the next full
     -- scan.
-    local wipeOnLightScan = {}
+    local wipeOnLightScan = { provider = true }
     local soundReg = self.registry["sound"]
     if soundReg then
         for id, entry in pairs(soundReg) do
@@ -545,9 +699,8 @@ function SM:Scan(includeGeneric)
     if soundReg then
         livePaths = {}
         for _, entry in pairs(soundReg) do
-            if type(entry.path) == "string" then
-                livePaths[string.lower(entry.path)] = true
-            end
+            local key = AssetKey(entry.path)
+            if key then livePaths[key] = true end
         end
     end
     for lp, _ in pairs(self._seenPaths["sound"]) do
@@ -561,6 +714,7 @@ function SM:Scan(includeGeneric)
         found = self:_ScanAddonGlobals()
         self._didGenericScan = true
     end
+    found = found + ScanProviders(self)
 
     RGX:Debug(string.format("[RGXSharedMedia] Scan complete — %d sound(s) found in installed addons", found))
 
@@ -605,12 +759,13 @@ end
 -- ── Event handling ────────────────────────────────────────────────────────────
 
 function SM:OnAddonLoaded(name)
-    if IsLikelyMediaProvider(name) then
+    if type(name) == "string" then
         self:QueueScan(0.25, false)
     end
 end
 
 function SM:OnPlayerLogin()
+    if RGX.isForever then self:QueueScan(0.10, false) end
     if not self._didGenericScan then
         if RGX.isForever then
             -- The generic global crawl causes a visible startup hitch on the

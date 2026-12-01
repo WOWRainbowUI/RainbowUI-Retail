@@ -40,11 +40,10 @@ local function BuildGuide(content, page)
     local Design = RGX:GetDesign()
     local theme = page == "theme" and ThemeConsumerLoaded() and UI:CreateCard(left, { title = "Change framework addon theme options" }) or nil
     if theme and Design and Design.THEME_PRESETS then
-        -- The framework theme is optional: with this off the saved colour and style are not applied
-        -- at login and addons keep their own look.
+        -- Shared styling is the default; an explicit opt-out keeps addon branding.
         local overrideSwitch = UI:CreateSwitch(theme.content, {
-            label = "Beta: override every RGX addon's theme",
-            storage = RGX.db, key = "themeOverride", default = false,
+            label = "Use the shared RGX theme",
+            storage = RGX.db, key = "themeOverride", default = true,
             onChange = function(on)
                 if on then
                     -- Apply the saved choices now, so windows built from here on use them.
@@ -77,7 +76,7 @@ local function BuildGuide(content, page)
                         -- A preset is a fresh pair: it replaces the custom primary and secondary picks.
                         RGX.db.themePrimary, RGX.db.themeSecondary = nil, nil
                         if theme.RefreshColors then theme.RefreshColors() end
-                        if RGX.db.themeOverride == true then
+                        if Design:IsThemeOverride() then
                             Design:SetThemePreset(value)
                             if Design.NotifyThemeChanged then Design:NotifyThemeChanged() end
                         end
@@ -94,7 +93,7 @@ local function BuildGuide(content, page)
                 return { r = c[1], g = c[2], b = c[3] }
             end
             local function applyColors()
-                if RGX.db.themeOverride == true then
+                if Design:IsThemeOverride() then
                     if Design.ApplyOverrideTheme then Design:ApplyOverrideTheme(RGX.db) end
                     if Design.NotifyThemeChanged then Design:NotifyThemeChanged() end
                 end
@@ -141,7 +140,7 @@ local function BuildGuide(content, page)
                         local id = Design:ResolveStyle(value)
                         if id then
                             RGX.db.style = id
-                            if RGX.db.themeOverride == true then
+                            if Design:IsThemeOverride() then
                                 Design:SetStyle(id)
                                 if Design.NotifyThemeChanged then Design:NotifyThemeChanged() end
                             else
@@ -154,7 +153,7 @@ local function BuildGuide(content, page)
             end
         end
         local note = UI:CreateLabel(theme.content, {
-            text = "Beta, global override: while it is on, the colour and interface style replace the own look of every RGX addon that follows the framework theme. Off (the default), each addon keeps its own theme. Each style has its own shape: RGX Material Round is rounded, RGX Framework is square, WoW Classic and WoW Forever use the game's own frames. Open RGX windows change at once; Reload UI re-skins anything that does not.",
+            text = "Shared RGX theme (on by default): the colour and interface style apply to every RGX addon that follows the framework theme. Off, each addon keeps its own theme. Saved choices are preserved. Each style has its own shape: RGX Material Round is rounded, RGX Framework is square, WoW Classic and WoW Forever use the game's own frames. Open RGX windows change at once; Reload UI re-skins anything that does not.",
             size = "small", color = "muted", wrap = true,
         })
         theme.flow:Add(note, { fill = true })
@@ -275,6 +274,5 @@ RGX:RegisterEvent("PLAYER_LOGIN", function()
             return tabs
         end)(),
         registerInSettings = false,
-        registerInSettings = true,
     })
 end, "RGX_GUIDE_PANEL")

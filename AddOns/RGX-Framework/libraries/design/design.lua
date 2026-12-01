@@ -735,12 +735,12 @@ function Design:WithTheme(theme, fn)
     return a, b, c   -- the builder's results (typically the frame it built)
 end
 
--- The global theme override (beta, RGXFrameworkDB.themeOverride == true): the framework's chosen main colour
--- preset and interface style replace every RGX addon's own pair and style. Read from the saved settings
--- directly so it answers the same before and after the framework applies them at login.
+-- The global theme override (on by default, RGXFrameworkDB.themeOverride ~= false): the framework's chosen
+-- main colour preset and interface style replace every RGX addon's own pair and style. Read from the saved
+-- settings directly so it answers the same before and after the framework applies them at login.
 function Design:IsThemeOverride()
     local db = rawget(_G, "RGXFrameworkDB")
-    return type(db) == "table" and db.themeOverride == true
+    return type(db) ~= "table" or db.themeOverride ~= false
 end
 
 -- What an addon should build with: its own brand pair and style, or the override's while it is on.
@@ -753,11 +753,12 @@ function Design:ResolveAddonTheme(brand, brandStyle)
         return { primary = brand.primary, accent = brand.accent }, style
     end
     local db = rawget(_G, "RGXFrameworkDB")
+    if type(db) ~= "table" then db = {} end
     local pair = self:GetOverrideTheme(db)
     local theme = (pair.primary or pair.accent) and { primary = pair.primary or brand.primary, accent = pair.accent or brand.accent }
         or { primary = brand.primary, accent = brand.accent }
     local chosen = type(db.style) == "string" and self:ResolveStyle(db.style) or nil
-    return theme, chosen or style
+    return theme, chosen or "framework"
 end
 
 -- Build in the resolved addon theme and style (scoped, restored afterwards). Returns the builder's results.
@@ -909,9 +910,112 @@ function Design:RGBToHex(r, g, b)
     )
 end
 
+local squarePieces = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+    "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
+local activePixelBackdrops = {}
+local pixelBackdropTimer
+
+local function PixelSize(frame)
+    local scale = frame.GetEffectiveScale and frame:GetEffectiveScale()
+    local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
+    return type(scale) == "number" and scale > 0 and factor / scale or nil
+end
+
+local function SnapSquareBackdrop(frame)
+    local state = frame._rgxPixelBackdrop
+    if not state or not state.enabled then return end
+    local l, b, w, h = frame:GetRect()
+    local pixel = PixelSize(frame)
+    if not l or not pixel or w < 2 * pixel or h < 2 * pixel then return end
+    if state.l == l and state.b == b and state.w == w and state.h == h and state.pixel == pixel then return end
+    state.l, state.b, state.w, state.h, state.pixel = l, b, w, h, pixel
+
+    -- Rounding the edge size alone leaves two half-pixel endpoints. Snap
+    -- the absolute endpoints first, then inset by exactly one device pixel.
+    local function delta(v) return math.floor(v / pixel + 0.5) * pixel - v end
+    local dl, dr, db, dt = delta(l), delta(l + w), delta(b), delta(b + h)
+    local function corner(part, anchor, x, y)
+        part:ClearAllPoints()
+        part:SetSize(pixel, pixel)
+        part:SetPoint(anchor, frame, anchor, x, y)
+    end
+    local function edge(part, start, x1, y1, finish, x2, y2)
+        part:ClearAllPoints()
+        part:SetPoint("TOPLEFT", frame, start, x1, y1)
+        part:SetPoint("BOTTOMRIGHT", frame, finish, x2, y2)
+    end
+    corner(frame.TopLeftCorner, "TOPLEFT", dl, dt)
+    corner(frame.TopRightCorner, "TOPRIGHT", dr, dt)
+    corner(frame.BottomLeftCorner, "BOTTOMLEFT", dl, db)
+    corner(frame.BottomRightCorner, "BOTTOMRIGHT", dr, db)
+    edge(frame.TopEdge, "TOPLEFT", dl + pixel, dt, "TOPRIGHT", dr - pixel, dt - pixel)
+    edge(frame.BottomEdge, "BOTTOMLEFT", dl + pixel, db + pixel, "BOTTOMRIGHT", dr - pixel, db)
+    edge(frame.LeftEdge, "TOPLEFT", dl, dt - pixel, "BOTTOMLEFT", dl + pixel, db + pixel)
+    edge(frame.RightEdge, "TOPRIGHT", dr - pixel, dt - pixel, "BOTTOMRIGHT", dr, db + pixel)
+end
+
+local function HidePixelBackdrop(frame)
+    activePixelBackdrops[frame] = nil
+    if pixelBackdropTimer and not next(activePixelBackdrops) then
+        RGX:CancelTimer(pixelBackdropTimer)
+        pixelBackdropTimer = nil
+    end
+end
+
+local function ShowPixelBackdrop(frame)
+    if not frame._rgxPixelBackdrop.enabled then return end
+    SnapSquareBackdrop(frame)
+    activePixelBackdrops[frame] = true
+    if not pixelBackdropTimer and RGX.Every and RGX.CancelTimer then
+        -- A parent can move (or scale) without resizing the card. One shared
+        -- ticker watches only shown opted-in backdrops and skips unchanged bounds.
+        pixelBackdropTimer = RGX:Every(1 / 30, function()
+            for visible in pairs(activePixelBackdrops) do SnapSquareBackdrop(visible) end
+        end, "square-backdrop-pixel-layout")
+    end
+end
+
+function Design:SetPixelBackdrop(frame, backdrop)
+    local square = backdrop and backdrop.edgeFile == "Interface\\Buttons\\WHITE8x8" and backdrop.edgeSize == 1
+    local pixel = square and PixelSize(frame)
+    if pixel then
+        local spec = {}
+        for key, value in pairs(backdrop) do spec[key] = value end
+        spec.edgeSize = pixel
+        backdrop = spec
+    end
+    frame:SetBackdrop(backdrop)
+
+    local canSnap = pixel and frame.GetRect and frame.HookScript and frame.IsVisible
+    if canSnap then
+        for _, name in ipairs(squarePieces) do
+            local part = frame[name]
+            if type(part) ~= "table" and type(part) ~= "userdata" then canSnap = false; break end
+        end
+    end
+    local state = frame._rgxPixelBackdrop
+    if not canSnap then
+        if state then state.enabled = false; HidePixelBackdrop(frame) end
+        return
+    end
+    if not state then
+        state = {}
+        frame._rgxPixelBackdrop = state
+        frame:HookScript("OnSizeChanged", SnapSquareBackdrop)
+        frame:HookScript("OnShow", ShowPixelBackdrop)
+        frame:HookScript("OnHide", HidePixelBackdrop)
+    end
+    state.enabled, state.pixel = true, nil
+    for _, name in ipairs(squarePieces) do
+        local part = frame[name]
+        if part.SetRoundLayoutToNearestPixel then part:SetRoundLayoutToNearestPixel(false) end
+    end
+    if frame:IsVisible() then ShowPixelBackdrop(frame) end
+end
+
 function Design:ApplyBackdrop(frame, variant, bgAlpha)
     local bd = BACKDROPS[variant] or BACKDROPS.dark
-    frame:SetBackdrop(bd)
+    self:SetPixelBackdrop(frame, bd)
     local r, g, b = self:Unpack("surface")
     frame:SetBackdropColor(r, g, b, bgAlpha or 0.95)
     frame:SetBackdropBorderColor(self:Unpack("border"))

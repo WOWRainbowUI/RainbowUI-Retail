@@ -263,6 +263,8 @@ function UI:CreateSlider(parent, options)
 	-- Static label above the track is the default. opts.noLabel drops it and
 	-- the label moves into the track hover tooltip instead ("label: value").
 	local hasLabel = options.noLabel ~= true
+	local fullWidthTrack = hasLabel and options.fullWidthTrack == true
+	local resetSpace = 28
 	if hasLabel then
 		container.label = self:CreateLabel(container, {
 			text = label,
@@ -276,12 +278,12 @@ function UI:CreateSlider(parent, options)
 		text = (storage[key] or default) .. suffix,
 		size = "normal"
 	})
-	container.valueLabel:SetPoint("TOPRIGHT", -28, 0)
+	container.valueLabel:SetPoint("TOPRIGHT", -resetSpace, 0)
 	if valueDisplay ~= "always" then container.valueLabel:Hide() end
 
 	local trackFrame = CreateFrame("Frame", nil, container)
 	trackFrame:SetPoint("TOPLEFT", container.label or container, hasLabel and "BOTTOMLEFT" or "TOPLEFT", 0, hasLabel and -4 or 0)
-	trackFrame:SetPoint("TOPRIGHT", container.valueLabel, "BOTTOMRIGHT", 0, hasLabel and -4 or 0)
+	trackFrame:SetPoint("TOPRIGHT", container.valueLabel, "BOTTOMRIGHT", fullWidthTrack and resetSpace or 0, hasLabel and -4 or 0)
 	trackFrame:SetHeight(18)
 
 	local button = CreateFrame("Button", nil, trackFrame)
@@ -482,7 +484,11 @@ function UI:CreateSlider(parent, options)
     -- The reset sits in the 28px the slider reserves at the right of its own row (the value label is inset by
     -- that much). It used to anchor to the PARENT's right edge minus 8, which put it 8px inside a card row
     -- and over the end of the track, and far from the slider whenever the slider was narrower than its parent.
-    self:AnchorRowReset(container, reset, trackFrame, 0)
+	if fullWidthTrack then
+		reset:SetPoint("RIGHT", container.valueLabel, "RIGHT", resetSpace, 0)
+	else
+		self:AnchorRowReset(container, reset, trackFrame, 0)
+	end
 
 	-- Re-place the thumb every time the slider is shown: the first apply() below
 	-- runs while the panel is usually still hidden (login/load), so this is what

@@ -71,7 +71,7 @@ RGX:RegisterSlashCommand({ "rgx", "rgxframework", "rgxf" }, function(msg)
         if not (Design and Design.STYLE_ORDER) then
             RGX:Print("The design module is not loaded.")
         elseif arg:match("^override") then
-            -- /rgx style override on|off: the beta global theme override switch (off by default).
+            -- /rgx style override on|off: the global theme override switch (on by default).
             local want = arg:match("^override%s+(%a+)$")
             if want == "on" or want == "off" then
                 if type(RGX.db) == "table" then RGX.db.themeOverride = (want == "on") end
@@ -84,9 +84,9 @@ RGX:RegisterSlashCommand({ "rgx", "rgxframework", "rgxf" }, function(msg)
                     if Design.SetThemePreset then Design:SetThemePreset("cyan") end
                 end
                 if Design.NotifyThemeChanged then Design:NotifyThemeChanged() end
-                RGX:Print("Global theme override (beta): " .. want .. ".")
+                RGX:Print("Global theme override: " .. want .. ".")
             else
-                RGX:Print("Global theme override (beta): " .. ((type(RGX.db) == "table" and RGX.db.themeOverride == true) and "on" or "off")
+                RGX:Print("Global theme override: " .. ((type(RGX.db) == "table" and RGX.db.themeOverride ~= false) and "on" or "off")
                     .. " (change with /rgx style override on|off)")
             end
         elseif arg == "" or arg == "list" then
@@ -94,9 +94,9 @@ RGX:RegisterSlashCommand({ "rgx", "rgxframework", "rgxf" }, function(msg)
             RGX:Print("Interface style: " .. tostring(saved)
                 .. " (choose with /rgx style " .. table.concat(Design.STYLE_ORDER, "|") .. ")")
         elseif Design:ResolveStyle(arg) then
-            -- Saved always; applied live only while the beta override is on, like the Theme tab.
+            -- Saved always; applied live only while the override is on, like the Theme tab.
             local id = Design:ResolveStyle(arg)
-            local on = type(RGX.db) == "table" and RGX.db.themeOverride == true
+            local on = type(RGX.db) == "table" and RGX.db.themeOverride ~= false
             if type(RGX.db) == "table" then RGX.db.style = id end
             if on then
                 Design:SetStyle(id)
