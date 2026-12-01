@@ -1754,5 +1754,15 @@ L["Overlay.NoSoulstoneInBags"] = "背包没有\n灵魂石"
 L["Overlay.UseScroll"] = "使用\n卷轴"
 L["Buff.Scroll"] = "卷轴"
 L["Tooltip.Scroll.Desc"] = "当背包内有适合你职业使用的卷轴，且你尚未获得其增益时显示。若已有可取代卷轴的职业增益（例如奥术智慧），便会隐藏。"
-L["BuffPanel.BattleShoutWithoutRage"] = "没有怒气时也显示"
-L["BuffPanel.BattleShoutWithoutRage.Desc"] = "关闭时，只有在怒气足以施放战斗怒吼时才会显示提醒。"
+L["BuffPanel.BattleShoutWithoutRage"] = "怒气不足时"
+L["BuffPanel.BattleShoutWithoutRage.Desc"] = "怒气不足以施放战斗怒吼时的提醒方式。战斗中缺少怒吼仍值得提醒，图标也不会随怒气变化而闪烁。"
+
+L["BuffPanel.BattleShoutWithoutRage.Hide"] = "隐藏"
+
+L["BuffPanel.BattleShoutWithoutRage.Combat"] = "战斗中显示"
+
+L["BuffPanel.BattleShoutWithoutRage.Show"] = "显示"
+
+L["BuffPanel.BattleShoutSeconds"] = "剩余秒数提醒阈值"
+
+L["BuffPanel.BattleShoutSeconds.Desc"] = "战斗怒吼剩余这些秒数时显示提醒。"
