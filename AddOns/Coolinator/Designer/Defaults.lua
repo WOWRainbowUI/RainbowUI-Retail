@@ -291,6 +291,7 @@ addonTable.Designer.Defaults = {
     kind = "icon",
     style = "blizzard",
     resource = {kind = "aura", spellID = 0},
+    index = 1,
     height = 1, scale = 1, alpha = 1,
     texts = iconTexts,
     showSwipe = true,
@@ -308,6 +309,7 @@ addonTable.Designer.Defaults = {
     kind = "icon",
     style = "blizzard",
     resource = {kind = "auraMissing", spellID = 0},
+    index = 1,
     height = 1, scale = 1, alpha = 1,
     swipeColor = GetColor("000000", 0.8),
     showIcon = true,
@@ -375,6 +377,7 @@ addonTable.Designer.Defaults = {
   AuraBar = {
     kind = "bar",
     resource = {kind = "aura", spellID = 0},
+    index = 1,
     width = 1,
     height = 1,
     scale = 1.5,

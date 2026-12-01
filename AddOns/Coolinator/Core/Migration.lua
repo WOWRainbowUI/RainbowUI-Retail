@@ -470,6 +470,17 @@ local function Totemsv31(group)
   end
 end
 
+local function IndexMissingv32(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" or entry.kind == "stack" then
+      IndexMissingv32(entry)
+    elseif entry.resource and entry.resource.kind:match("^aura") then
+      entry.index = entry.index or 1
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -507,6 +518,7 @@ local steps = {
   Iconsv30,
   Totemsv31,
   Totemsv31,
+  IndexMissingv32,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 
