@@ -6,6 +6,31 @@ end
 addonTable.Data.Spells[class] = {
   [1] = {
     ['spells'] = {
+      [1] = 53,
+      [2] = 2589,
+      [3] = 2590,
+      [4] = 2591,
+      [5] = 8721,
+      [6] = 11279,
+      [7] = 11280,
+      [8] = 11281
+    },
+    ['name'] = 'Backstab',
+    ['isRanked'] = true
+  },
+  [2] = {
+    ['spells'] = {
+      [1] = 1776,
+      [2] = 1777,
+      [3] = 8629,
+      [4] = 11285,
+      [5] = 11286
+    },
+    ['name'] = 'Gouge',
+    ['isRanked'] = true
+  },
+  [3] = {
+    ['spells'] = {
       [1] = 1752,
       [2] = 1757,
       [3] = 1758,
@@ -18,7 +43,25 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Sinister Strike',
     ['isRanked'] = true
   },
-  [2] = {
+  [4] = {
+    ['spells'] = {
+      [1] = 921
+    },
+    ['name'] = 'Pick Pocket',
+    ['isRanked'] = false
+  },
+  [5] = {
+    ['auraTag'] = 'ABILITYANDAURA',
+    ['spells'] = {
+      [1] = 1784,
+      [2] = 1785,
+      [3] = 1786,
+      [4] = 1787
+    },
+    ['name'] = 'Stealth',
+    ['isRanked'] = true
+  },
+  [6] = {
     ['spells'] = {
       [1] = 2098,
       [2] = 6760,
@@ -32,50 +75,8 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Eviscerate',
     ['isRanked'] = true
   },
-  [3] = {
-    ['auraTag'] = 'ABILITYANDAURA',
-    ['spells'] = {
-      [1] = 1784,
-      [2] = 1785,
-      [3] = 1786,
-      [4] = 1787
-    },
-    ['name'] = 'Stealth',
-    ['isRanked'] = true
-  },
-  [4] = {
-    ['spells'] = {
-      [1] = 53,
-      [2] = 2589,
-      [3] = 2590,
-      [4] = 2591,
-      [5] = 8721,
-      [6] = 11279,
-      [7] = 11280,
-      [8] = 11281
-    },
-    ['name'] = 'Backstab',
-    ['isRanked'] = true
-  },
-  [5] = {
-    ['spells'] = {
-      [1] = 921
-    },
-    ['name'] = 'Pick Pocket',
-    ['isRanked'] = false
-  },
-  [6] = {
-    ['spells'] = {
-      [1] = 1776,
-      [2] = 1777,
-      [3] = 8629,
-      [4] = 11285,
-      [5] = 11286
-    },
-    ['name'] = 'Gouge',
-    ['isRanked'] = true
-  },
   [7] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 5277
     },
@@ -192,13 +193,20 @@ addonTable.Data.Spells[class] = {
   },
   [19] = {
     ['spells'] = {
+      [1] = 1328825
+    },
+    ['name'] = 'Poised',
+    ['isRanked'] = false
+  },
+  [20] = {
+    ['spells'] = {
       [1] = 3420,
       [2] = 3421
     },
     ['name'] = 'Crippling Poison',
     ['isRanked'] = true
   },
-  [20] = {
+  [21] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 1943,
@@ -211,14 +219,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Rupture',
     ['isRanked'] = true
   },
-  [21] = {
+  [22] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 1725
     },
     ['name'] = 'Distract',
     ['isRanked'] = false
   },
-  [22] = {
+  [23] = {
     ['spells'] = {
       [1] = 1856,
       [2] = 1857
@@ -226,14 +235,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Vanish',
     ['isRanked'] = true
   },
-  [23] = {
+  [24] = {
     ['spells'] = {
       [1] = 2836
     },
     ['name'] = 'Detect Traps',
     ['isRanked'] = false
   },
-  [24] = {
+  [25] = {
     ['spells'] = {
       [1] = 5763,
       [2] = 8694,
@@ -242,14 +251,23 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Mind-numbing Poison',
     ['isRanked'] = true
   },
-  [25] = {
+  [26] = {
+    ['spells'] = {
+      [1] = 1329283,
+      [2] = 1329549
+    },
+    ['name'] = 'Shank',
+    ['isRanked'] = true
+  },
+  [27] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 1833
     },
     ['name'] = 'Cheap Shot',
     ['isRanked'] = false
   },
-  [26] = {
+  [28] = {
     ['spells'] = {
       [1] = 8681,
       [2] = 8687,
@@ -261,7 +279,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Instant Poison',
     ['isRanked'] = true
   },
-  [27] = {
+  [29] = {
     ['spells'] = {
       [1] = 2835,
       [2] = 2837,
@@ -271,14 +289,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Deadly Poison',
     ['isRanked'] = true
   },
-  [28] = {
+  [30] = {
     ['spells'] = {
       [1] = 1842
     },
     ['name'] = 'Disarm Trap',
     ['isRanked'] = false
   },
-  [29] = {
+  [31] = {
     ['spells'] = {
       [1] = 408,
       [2] = 8643
@@ -286,7 +304,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Kidney Shot',
     ['isRanked'] = true
   },
-  [30] = {
+  [32] = {
     ['spells'] = {
       [1] = 13220,
       [2] = 13228,
@@ -296,52 +314,57 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Wound Poison',
     ['isRanked'] = true
   },
-  [31] = {
+  [33] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 2094
     },
     ['name'] = 'Blind',
     ['isRanked'] = false
   },
-  [32] = {
+  [34] = {
     ['spells'] = {
       [1] = 6510
     },
     ['name'] = 'Blinding Powder',
     ['isRanked'] = false
   },
-  [33] = {
-    ['spells'] = {
-      [1] = 1310707,
-      [2] = 399956,
-      [3] = 1241582,
-      [4] = 1241584
-    },
-    ['name'] = 'Mutilate',
-    ['isRanked'] = true
-  },
-  [34] = {
+  [35] = {
     ['spells'] = {
       [1] = 1860
     },
     ['name'] = 'Safe Fall',
     ['isRanked'] = false
   },
-  [35] = {
-    ['spells'] = {
-      [1] = 1310703
-    },
-    ['name'] = 'Venom',
-    ['isRanked'] = false
-  },
   [36] = {
+    ['auraTag'] = 'ABILITYANDAURA',
+    ['spells'] = {
+      [1] = 1316709,
+      [2] = 1325756,
+      [3] = 1325757,
+      [4] = 1325758
+    },
+    ['name'] = 'Death Mark',
+    ['isRanked'] = true
+  },
+  [37] = {
+    ['spells'] = {
+      [1] = 399956,
+      [2] = 1241582,
+      [3] = 1241584
+    },
+    ['name'] = 'Mutilate',
+    ['isRanked'] = true
+  },
+  [38] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 14177
     },
     ['name'] = 'Cold Blood',
     ['isRanked'] = false
   },
-  [37] = {
+  [39] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 13750
@@ -349,14 +372,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Adrenaline Rush',
     ['isRanked'] = false
   },
-  [38] = {
+  [40] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 13877
     },
     ['name'] = 'Blade Flurry',
     ['isRanked'] = false
   },
-  [39] = {
+  [41] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 14251
@@ -364,35 +388,37 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Riposte',
     ['isRanked'] = false
   },
-  [40] = {
+  [42] = {
     ['spells'] = {
       [1] = 14183
     },
     ['name'] = 'Premeditation',
     ['isRanked'] = false
   },
-  [41] = {
+  [43] = {
     ['spells'] = {
       [1] = 14185
     },
     ['name'] = 'Preparation',
     ['isRanked'] = false
   },
-  [42] = {
+  [44] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 16511
     },
     ['name'] = 'Hemorrhage',
     ['isRanked'] = false
   },
-  [43] = {
+  [45] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 14278
     },
     ['name'] = 'Ghostly Strike',
     ['isRanked'] = false
   },
-  [44] = {
+  [46] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 1324485
@@ -400,7 +426,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Silenced - Kick',
     ['isRanked'] = false
   },
-  [45] = {
+  [47] = {
+    ['auraTag'] = 'HARMAURA',
+    ['spells'] = {
+      [1] = 18425
+    },
+    ['name'] = 'Silenced - Kick',
+    ['isRanked'] = false
+  },
+  [48] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 1324477
@@ -408,7 +442,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Blind',
     ['isRanked'] = false
   },
-  [46] = {
+  [49] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 14143
@@ -416,7 +450,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Remorseless',
     ['isRanked'] = false
   },
-  [47] = {
+  [50] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 14144
@@ -424,7 +458,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Remorseless Attacks',
     ['isRanked'] = false
   },
-  [48] = {
+  [51] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 1310703
+    },
+    ['name'] = 'Venom',
+    ['isRanked'] = false
+  },
+  [52] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 1324481
@@ -432,7 +474,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Gouge',
     ['isRanked'] = false
   },
-  [49] = {
+  [53] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 11327,
@@ -441,7 +483,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Vanish',
     ['isRanked'] = true
   },
-  [50] = {
+  [54] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 1324482,
@@ -451,7 +493,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Sap',
     ['isRanked'] = false
   },
-  [51] = {
+  [55] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 1324474,
@@ -459,5 +501,13 @@ addonTable.Data.Spells[class] = {
     },
     ['name'] = 'Kidney Shot',
     ['isRanked'] = false
-  }
+  },
+  [56] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 1329326
+    },
+    ['name'] = 'Ghostly Strike',
+    ['isRanked'] = false
+  },
 }

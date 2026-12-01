@@ -123,6 +123,7 @@ local Highlights = {
   ["MM: Feathered Holed"] = {file = prefix .. "Assets/%s/Highlights/feathered-holed-square.png", width = 60, height = 60, has4k = true, masked = true, tag = "soft", margin = 0.48, extra = 0, modifier = 0.25, DPIScale = 1/2, mode = renderMode.Sliced},
   ["MM: Blizzard Midnight Important Cast"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-midnight-important-cast.png", width = 79, height = 16, marginX = 0.42, marginY = 0.5, extra = 0, modifier = 1, mode = renderMode.Sliced},
   ["MM: Blizzard Midnight Targeted By Enemy"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-midnight-targetedbyenemy.png", width = 24, height = 24, margin = 0.42, extra = 0, modifier = 1, mode = renderMode.Sliced},
+  ["MM: Blurred Rectangle"] = {file = prefix .. "Assets/%s/Highlights/blurflash.png", width = 233, height = 100, marginX = 0.5, marginY = 0.4, extra = 0, modifier = 0.5, mode = renderMode.Sliced, has4k = true, DPIScale = 1/2},
 
   ["MM: Glow"] = {file = prefix .. "Assets/%s/Highlights/glow-100.png", width = 1563, height = 680, has4k = true, mode = renderMode.Stretch, tag = "glow"},
 
@@ -168,6 +169,11 @@ local BarSparks = {
   ["MM: Bevelled"] = {file = prefix .. "Assets/%s/BarPosition/bevelled.png", width = 28, height = 125, offset = 0, has4k = true, order = 8},
   ["MM: Bevelled (Cornered)"] = {file = prefix .. "Assets/%s/BarPosition/bevelled-cornered.png", width = 28, height = 125, offset = 0, has4k = true, order = 8},
   ["MM: GW2"] = {file = prefix .. "Assets/Special/BarPosition/gw2.png", width = 137, height = 125, offset = 0.5, order = 10},
+}
+
+local ClassIcons = {
+  ["MM: Cartoon"] = { file = prefix .. "Assets/Special/ClassIcons/cartoon.png", columns = 4, rows = 4, width = 400, height = 400},
+  ["MM: Game"] = { file = prefix .. "Assets/Special/ClassIcons/game.png", columns = 4, rows = 4, width = 400, height = 400},
 }
 
 local function ApplyScale()
@@ -280,10 +286,23 @@ local function ApplyScale()
     end
   end
 
+  local function IterateClassIcons(list)
+    for key, entry in pairs(list) do
+      LSM:Register("classicon", key, {
+        file = entry.file,
+        columns = entry.columns,
+        rows = entry.rows,
+        width = entry.width,
+        height = entry.height
+      })
+    end
+  end
+
   IterateLSMBackground(BarBackgrounds)
   IterateLSMSlicedBorder(BarBordersSliced, BarMasks)
   IterateLSMHighlights(Highlights)
   IterateBarSparks(BarSparks)
+  IterateClassIcons(ClassIcons)
 end
 
 ApplyScale()
