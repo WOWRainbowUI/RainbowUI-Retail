@@ -1,4 +1,4 @@
-﻿-- English localization for Accountant Classic
+-- English localization for Accountant Classic
 
 local AceLocale = LibStub:GetLibrary("AceLocale-3.0")
 local L = AceLocale:NewLocale("Accountant_Classic", "enUS", true, true)
@@ -126,8 +126,8 @@ L["Enhanced Tracking Options"] = "Enhanced Tracking Options"
 L["All Factions"] = "All Factions"
 L["All Servers"] = "All Servers"
 L["Unknown Realm"] = "Unknown Realm"
-L["Restored the realm of %d character(s) saved without a realm after the WoW Forever update."] = "Restored the realm of %d character(s) saved without a realm after the WoW Forever update."
-L["%d character(s) saved without a realm will be restored when they log in."] = "%d character(s) saved without a realm will be restored when they log in."
+L["Moved %d WoW Forever character record(s) to their ruleset (PvE, PvP, RP, ...)."] = "Moved %d WoW Forever character record(s) to their ruleset (PvE, PvP, RP, ...)."
+L["%d character(s) will be moved to their ruleset when they log in."] = "%d character(s) will be moved to their ruleset when they log in."
 
 -- Misc
 L["Are you sure you want to reset the \"%s\" data?"] = "Are you sure you want to reset the \"%s\" data?" -- %s would be the log mode, for example, Session, Day, Week, etc.
@@ -166,7 +166,7 @@ L["%d categories differ from today's classic data."] = "%d categories differ fro
 L["History tracking started today, so money logged earlier today exists only in the classic data."] = "History tracking started today, so money logged earlier today exists only in the classic data."
 L["Resetting the Day tab also causes differences; the history ledger is never reset with it."] = "Resetting the Day tab also causes differences; the history ledger is never reset with it."
 
-L["Realm repair failed: %s"] = "Realm repair failed: %s"
+L["Realm migration failed: %s"] = "Realm migration failed: %s"
 -- Zone Breakdown
 L["Zone Breakdown"] = "Zone Breakdown"
 L["Sub-zone Breakdown"] = "Sub-zone Breakdown"

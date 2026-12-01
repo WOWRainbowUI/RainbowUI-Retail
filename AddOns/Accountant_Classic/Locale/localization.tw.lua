@@ -1,4 +1,4 @@
-﻿-- Traditional Chinese localization for Accountant Classic
+-- Traditional Chinese localization for Accountant Classic
 
 local L = LibStub("AceLocale-3.0"):NewLocale("Accountant_Classic", "zhTW", false)
 
@@ -129,8 +129,8 @@ L["Enhanced Tracking Options"] = "更多的追蹤選項"
 L["All Factions"] = "所有陣營"
 L["All Servers"] = "所有伺服器"
 L["Unknown Realm"] = "未知伺服器"
-L["Restored the realm of %d character(s) saved without a realm after the WoW Forever update."] = "已將 WoW Forever 更新後沒有伺服器資訊的 %d 個角色紀錄還原到原本的伺服器。"
-L["%d character(s) saved without a realm will be restored when they log in."] = "另有 %d 個沒有伺服器資訊的角色紀錄，會在該角色登入時還原。"
+L["Moved %d WoW Forever character record(s) to their ruleset (PvE, PvP, RP, ...)."] = "已將 %d 個 WoW Forever 角色紀錄移至所屬的規則類型（PvE、PvP、RP 等）。"
+L["%d character(s) will be moved to their ruleset when they log in."] = "另有 %d 個角色紀錄，會在該角色登入時移至所屬的規則類型。"
 
 -- Misc
 L["Are you sure you want to reset the \"%s\" data?"] = "是否確定要將「%s」頁籤的資料歸零?"
@@ -169,7 +169,7 @@ L["%d categories differ from today's classic data."] = "有 %d 個類別與今�
 L["History tracking started today, so money logged earlier today exists only in the classic data."] = "歷史帳本今天才開始記錄，今天稍早的金流只存在於原有資料中。"
 L["Resetting the Day tab also causes differences; the history ledger is never reset with it."] = "重置「今日」分頁也會造成差異；歷史帳本不會跟著重置。"
 
-L["Realm repair failed: %s"] = "伺服器資料修復失敗：%s"
+L["Realm migration failed: %s"] = "伺服器資料遷移失敗：%s"
 -- 區域排行
 L["Zone Breakdown"] = "區域排行"
 L["Sub-zone Breakdown"] = "子區域明細"
