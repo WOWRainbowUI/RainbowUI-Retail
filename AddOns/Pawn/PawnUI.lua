@@ -2740,6 +2740,8 @@ function PawnUISwitchToTab(Tab)
 			ErrorText = ErrorText .. "\n\n"
 		end
 
+		ErrorText = ErrorText .. VgerCore.Color.Silver .. PawnLocal.CompatConflictExplanation .. VgerCore.Color.Reset
+
 		ErrorText = ErrorText .. VgerCore.Color.Silver .. PawnLocal.CompatVersionPrefix .. C_AddOns.GetAddOnMetadata("Pawn", "Version") .. PawnLocal.CompatVersionOn .. GetBuildInfo() .. " " .. GetLocale() .. "." .. VgerCore.Color.Reset
 
 		PawnUIFrame_IncompatibiltyLabel:SetText(ErrorText)

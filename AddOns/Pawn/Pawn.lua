@@ -7,7 +7,7 @@
 -- Main non-UI code
 ------------------------------------------------------------
 
-PawnVersion = 2.1409
+PawnVersion = 2.1410
 
 -- Remove the two hyphens from the next line to re-enable upgrade information and Pawn scores on world quest rewards. (You'll have to /reload after you save the file.)
 -- local ShowWorldQuestUpgrades = true
@@ -572,7 +572,9 @@ local function GetDaylightUIProfile()
 	local RealmName = GetNormalizedRealmName()
 	local CharacterName = FirstName .. (LastName and (" " .. LastName) or "") .. "-" .. RealmName
 
-	local ProfileName = DaylightUIDB.characters[CharacterName].profile
+	local CharacterInfo = DaylightUIDB.characters[CharacterName]
+	if not CharacterInfo then return nil end
+	local ProfileName = CharacterInfo.profile
 	if not ProfileName then return nil end
 
 	return DaylightUIDB.profileData[ProfileName]
