@@ -8,6 +8,7 @@ addonTable.Display = {}
 addonTable.Assets = {}
 addonTable.Design = {}
 addonTable.CustomiseDialog = {}
+addonTable.Designer = {}
 addonTable.Skins = {}
 
 Platynator = {}

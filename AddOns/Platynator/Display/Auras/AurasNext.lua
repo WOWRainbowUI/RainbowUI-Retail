@@ -302,28 +302,35 @@ local anchorMap = {
 
 local function ProcessSpells(kind)
   local settings
-  if kind == "crowdControl" then
-    settings = addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS).crowdControl
+  if kind == "crowdControl" or addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS_GLOBAL) then
+    settings = addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS)[kind]
   else
     settings = addonTable.Config.Get(addonTable.Config.Options.AURA_FILTERS)[addonTable.Display.Utilities.GetSpecializationID()][kind]
   end
 
-  local include = {}
+  local include, includeAllPlayers = {}, {}
   local exclude = {}
 
   for spellID, priority in pairs(settings.include) do
     exclude[spellID] = true
-    if not include[priority] then
-      include[priority] = {}
+    if settings.includeAllPlayers[spellID] then
+      if not includeAllPlayers[priority] then
+        includeAllPlayers[priority] = {}
+      end
+      includeAllPlayers[priority][spellID] = true
+    else
+      if not include[priority] then
+        include[priority] = {}
+      end
+      include[priority][spellID] = true
     end
-    include[priority][spellID] = true
   end
 
   for spellID in pairs(settings.exclude) do
     exclude[spellID] = true
   end
 
-  return include, exclude
+  return include, exclude, includeAllPlayers
 end
 
 local _, class = UnitClass("player")
@@ -335,14 +342,17 @@ local Kind = {
 
 function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
   local output = table.create(6)
-  local include, exclude = ProcessSpells(kind)
-  local includeFilter
+  local include, exclude, includeAllPlayers = ProcessSpells(kind)
+  local includeFilter, includeFilterAllPlayers
   if kind == "buffs" then
     includeFilter = settings.filters.playerFromYou and "HELPFUL|PLAYER" or "HELPFUL"
+    includeFilterAllPlayers = "HELPFUL"
   elseif kind == "debuffs" then
     includeFilter = settings.filters.fromYou and "HARMFUL|PLAYER" or "HARMFUL"
+    includeFilterAllPlayers = "HARMFUL"
   elseif kind == "crowdControl" then
     includeFilter = settings.filters.fromYou and "HARMFUL|PLAYER" or "HARMFUL"
+    includeFilterAllPlayers = "HARMFUL"
   end
   local customKind = kind == "buffs" and Kind.Friendly or Kind.Enemy
   local start, tail, deduplicate = 0, 0, 0
@@ -350,6 +360,10 @@ function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
     if include[i] then
       start = start + 1
       table.insert(output, {includeFilter, {includeSpellIDs = include[i]}, customKind})
+    end
+    if includeAllPlayers[i] then
+      start = start + 1
+      table.insert(output, {includeFilterAllPlayers, {includeSpellIDs = includeAllPlayers[i]}, customKind})
     end
   end
 
@@ -359,7 +373,10 @@ function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
       if not exclude[spellID] then
         deduplicate = deduplicate + 1
         exclude[spellID] = true
-        table.insert(output, {includeFilter, {includeSpellIDs = {[spellID] = true}}, Kind.Enemy, true})
+        table.insert(output, {
+          includeAllPlayers[spellID] and includeFilterAllPlayers or includeFilter,
+          {includeSpellIDs = {[spellID] = true}}, Kind.Enemy, true
+        })
       end
     end
   end
@@ -391,6 +408,7 @@ function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
         table.insert(output, {"HELPFUL|!IMPORTANT|!PLAYER", {
           includeDispelTypes = dispelTypes,
           excludeSpellIDs = exclude,
+          maxDuration = maxDuration,
         }, Kind.Enemy})
       end
       if settings.filters.dispellable then
@@ -438,6 +456,11 @@ function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
 
   if include[3] then
     table.insert(output, {includeFilter, {includeSpellIDs = include[3]}, customKind})
+    tail = tail + 1
+  end
+
+  if includeAllPlayers[3] then
+    table.insert(output, {includeFilter, {includeSpellIDs = includeAllPlayers[3]}, customKind})
     tail = tail + 1
   end
 

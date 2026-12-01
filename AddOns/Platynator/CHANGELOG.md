@@ -1,8 +1,16 @@
 # Platynator
 
-## [550](https://github.com/TheMouseNest/Platynator/tree/550) (2026-11-21)
-[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/549...550) 
+## [551](https://github.com/TheMouseNest/Platynator/tree/551) (2026-11-29)
+[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/550...551) 
 
-- Fix "Recent Player" colour option not displaying  
-- Fix pet checks for combat status being secret  
-- Midnight/Forever Next: Update for new absorb calculator setting  
+- Fix typo  
+- Aura filters: Fix aura order not persisting when swapping between include types  
+- Add option to make Buffs and Debuffs spell ID filters global  
+- Aura Filters: Fix swapping between "Include" and "... (all players)" not working  
+- Fix typo  
+- Aura filters: Add option to include buffs/debuffs from any player by spell ID  
+- Fix dragging widgets not working after latest refactor  
+- Reorganise files for designer  
+- Cleanup widget initialisation  
+- Remove unused pool  
+- Apply "long durations" settings to magic/enrage buffs  

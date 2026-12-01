@@ -35,6 +35,14 @@ addonTable.Constants = {
   ClickRegionBorderColor = CreateColor(3/255, 21/255, 124/255),
   StackRegionColor = CreateColor(198/255, 0/255, 0/255, 0.3),
   StackRegionBorderColor = CreateColor(104/255, 0/255, 0/255),
+
+  WidgetsInitializationOrder = {
+    {"bars", "Bars"},
+    {"texts", "Texts"},
+    {"highlights", "Highlights"},
+    {"specialBars", "SpecialBars"},
+    {"markers", "Markers"},
+  },
 }
 
 addonTable.Constants.IsClassic = addonTable.Constants.IsClassic and not addonTable.Constants.IsForever

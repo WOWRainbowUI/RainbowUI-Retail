@@ -214,7 +214,7 @@ local function UpgradeDesignv1(design)
         ac.colors = {}
       end
       if ac.kind == "cast" and ac.colors.uninterruptable then
-        local new = CopyTable(addonTable.CustomiseDialog.ColorsConfig["uninterruptableCast"].default)
+        local new = CopyTable(addonTable.Designer.ColorsConfig["uninterruptableCast"].default)
         new.colors.uninterruptable = ac.colors.uninterruptable
         table.insert(autoColors, index, new)
         ac.colors.uninterruptable = nil
@@ -286,14 +286,14 @@ local function UpgradeDesignv1(design)
       bar.border.asset = map[bar.border.asset]
     end
     if bar.kind == "health" and not bar.autoColors then
-      local classColors = CopyTable(addonTable.CustomiseDialog.ColorsConfig["classColors"].default)
-      local tapped = CopyTable(addonTable.CustomiseDialog.ColorsConfig["tapped"].default)
+      local classColors = CopyTable(addonTable.Designer.ColorsConfig["classColors"].default)
+      local tapped = CopyTable(addonTable.Designer.ColorsConfig["tapped"].default)
       if bar.colors and bar.colors.tapped then
         tapped.colors.tapped = bar.colors.tapped
       end
-      local threat = CopyTable(addonTable.CustomiseDialog.ColorsConfig["threat"].default)
+      local threat = CopyTable(addonTable.Designer.ColorsConfig["threat"].default)
       Mixin(threat.colors, bar.colors and bar.colors.threat or {})
-      local reaction = CopyTable(addonTable.CustomiseDialog.ColorsConfig["reaction"].default)
+      local reaction = CopyTable(addonTable.Designer.ColorsConfig["reaction"].default)
       Mixin(reaction.colors, bar.colors and bar.colors.npc or {})
       reaction.colors.tapped = nil
 
@@ -410,12 +410,12 @@ local function UpgradeDesignv1(design)
     end
     if text.kind == "creatureName" and not text.autoColors then
       if text.applyClassColors then
-        local classColors = CopyTable(addonTable.CustomiseDialog.ColorsConfig["classColors"].default)
-        local tapped = CopyTable(addonTable.CustomiseDialog.ColorsConfig["tapped"].default)
+        local classColors = CopyTable(addonTable.Designer.ColorsConfig["classColors"].default)
+        local tapped = CopyTable(addonTable.Designer.ColorsConfig["tapped"].default)
         if text.colors and text.colors.tapped then
           tapped.colors.tapped = text.colors.tapped
         end
-        local reaction = CopyTable(addonTable.CustomiseDialog.ColorsConfig["reaction"].default)
+        local reaction = CopyTable(addonTable.Designer.ColorsConfig["reaction"].default)
         Mixin(reaction.colors, text.colors and text.colors.npc or {})
         reaction.colors.tapped = nil
         text.autoColors = {classColors, tapped, reaction}
@@ -427,7 +427,7 @@ local function UpgradeDesignv1(design)
     end
     if text.kind == "level" and not text.autoColors then
       if text.applyDifficultyColors then
-        local difficulty = CopyTable(addonTable.CustomiseDialog.ColorsConfig["difficulty"].default)
+        local difficulty = CopyTable(addonTable.Designer.ColorsConfig["difficulty"].default)
         Mixin(difficulty.colors, text.colors and text.colors.difficulty or {})
         text.autoColors = {
           difficulty,
