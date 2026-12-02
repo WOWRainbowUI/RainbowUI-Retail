@@ -1,6 +1,7 @@
 # Syndicator
 
-## [293](https://github.com/TheMouseNest/Syndicator/tree/293) (2026-11-20)
-[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/292...293) 
+## [294](https://github.com/TheMouseNest/Syndicator/tree/294) (2026-12-01)
+[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/293...294) 
 
-- Specific "spell reagent" keyword  
+- Update toc for 12.1.7  
+- Remove unused code  
