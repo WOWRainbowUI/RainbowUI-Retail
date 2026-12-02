@@ -1,0 +1,14 @@
+## Interface: 120105, 16001
+## Version: 2026112601
+## Title: gmFonts
+## Notes: A small addon for changing default UI fonts and/or adding in SharedMedia
+## Author: gmarco
+## SavedVariables: GMFONTS
+## X-WoWI-ID: 24024
+## X-Curse-Project-ID: 86033
+## IconTexture: Interface\AddOns\gmFonts\icon.tga
+
+libs\LibStub.lua
+libs\CallbackHandler-1.0.lua
+libs\LibSharedMedia-3.0.lua
+core.lua
