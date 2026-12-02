@@ -9,8 +9,9 @@ if T.TenEnv then T.TenEnv() end
 
 local FULLNAME, SHORTNAME do
 	function EV.PLAYER_LOGIN()
-		local name, realm = UnitFullName("player")
-		FULLNAME, SHORTNAME = name .. "-" .. realm, name
+		local name, last = UnitNameUnmodified("player")
+		local _, realm = UnitFullName("player")
+		FULLNAME, SHORTNAME = name .. "-" .. (last or realm), name
 	end
 end
 
@@ -1443,21 +1444,19 @@ local function ringDropDown_EntryFormat(k)
 	return (typePrefix[ringTypeMap[k]] or "") .. (ringNameMap[k] or "?"), currentRingName == k
 end
 function ringDropDown:initialize(level, nameList)
-	local playerName, playerServer = UnitFullName("player")
-	local playerFullName = playerName .. "-" .. playerServer
 	local info = {func=api.selectRing, minWidth=level == 1 and (self:GetWidth()-40) or nil}
 	if level == 1 then
 		ringNames = {hidden={}, other={}, deleted={}}
 		for name, dname, active, _slices, internal, limit in RK:GetManagedRings() do
 			table.insert(active and (internal and ringNames.hidden or ringNames) or ringNames.other, name)
 			local isFactionLimit = (limit == "Alliance" or limit == "Horde") and limit:upper() or nil
-			local rtype = type(limit) ~= "string" and "GLOBAL" or limit == playerFullName and "MINE" or isFactionLimit or limit:match("[^A-Z]") and "PERSONAL" or limit
+			local rtype = type(limit) ~= "string" and "GLOBAL" or limit == FULLNAME and "MINE" or isFactionLimit or limit:match("[^A-Z]") and "PERSONAL" or limit
 			ringNameMap[name], ringOrderMap[name], ringTypeMap[name] = dname, (not active and (rtype == "PERSONAL" and 12 or 10)) or isFactionLimit and 4 or (limit and (limit:match("[^A-Z]") and 0 or 2)), rtype
 		end
 		for name, dname, _, _, _, limit in RK:GetDeletedRings() do
 			table.insert(ringNames.deleted, name)
 			local isFactionLimit = (limit == "Alliance" or limit == "Horde") and limit:upper() or nil
-			local rtype = type(limit) ~= "string" and "GLOBAL" or limit == playerFullName and "MINE" or isFactionLimit or limit:match("[^A-Z]") and "PERSONAL" or limit
+			local rtype = type(limit) ~= "string" and "GLOBAL" or limit == FULLNAME and "MINE" or isFactionLimit or limit:match("[^A-Z]") and "PERSONAL" or limit
 			ringNameMap[name], ringOrderMap[name], ringTypeMap[name] = dname, 0, rtype
 		end
 		table.sort(ringNames, sortNames)
@@ -1673,13 +1672,17 @@ function ringDetail.scope:set(arg1)
 	api.setRingProperty("limit", arg1)
 end
 function ringDetail.scope:text()
-	local limit = currentRing.limit
-	local isFactionLimit = (limit == "Alliance" or limit == "Horde")
-	self:SetText(type(limit) ~= "string" and L"All characters" or
-		isFactionLimit and (L"All %s characters"):format((limit == "Horde" and "|cffff3000" or "|cff00a0ff") .. (limit == "Horde" and FACTION_HORDE or FACTION_ALLIANCE) .. "|r") or
-		limit:match("[^A-Z]") and (L"Only %s"):format("|cff" .. (limit == FULLNAME and PLAYER_CLASS_COLOR_HEX .. SHORTNAME or ("d659ff" .. limit)) .. "|r") or
-		RAID_CLASS_COLORS[limit] and (L"All %s characters"):format("|cff" .. RAID_CLASS_COLORS[limit].colorStr:sub(3) .. (UnitSex("player") == 3 and LOCALIZED_CLASS_NAMES_FEMALE or LOCALIZED_CLASS_NAMES_MALE)[limit] .. "|r")
-	)
+	local limit, lt = currentRing.limit, "???"
+	if not limit or type(limit) ~= "string" then
+		lt = L"All characters"
+	elseif limit == "Alliance" or limit == "Horde" then
+		lt = (L"All %s characters"):format((limit == "Horde" and "|cffff3000" or "|cff00a0ff") .. (limit == "Horde" and FACTION_HORDE or FACTION_ALLIANCE) .. "|r")
+	elseif limit == FULLNAME or limit:match("[^A-Z]") then
+		lt = (L"Only %s"):format("|cff" .. (limit == FULLNAME and PLAYER_CLASS_COLOR_HEX .. SHORTNAME or ("d659ff" .. (CI_4E and limit:gsub("%-", " ", 1) or limit))) .. "|r")
+	elseif RAID_CLASS_COLORS[limit] then
+		lt = (L"All %s characters"):format("|c" .. RAID_CLASS_COLORS[limit].colorStr .. (UnitSex("player") == 3 and LOCALIZED_CLASS_NAMES_FEMALE or LOCALIZED_CLASS_NAMES_MALE)[limit] .. "|r")
+	end
+	self:SetText(lt)
 end
 function api.getRingProperty(key)
 	return currentRing[key]

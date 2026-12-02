@@ -640,6 +640,21 @@ securecall(function() -- Classic Mists: [spec:1] is stuck
 	end
 	EV.PLAYER_LOGIN = syncSpec
 end)
+securecall(function() -- Forever: [spec:1] is stuck
+	if not CI_4E then
+		return
+	end
+	local function syncSpec()
+		local sg = C_SpecializationInfo.GetActiveSpecGroup()
+		KR:SetStateConditionalValue("spec", sg == 2 and "2/s" or "1/p")
+	end
+	function EV:PLAYER_SPECIALIZATION_CHANGED(u)
+		if u == "player" then
+			syncSpec()
+		end
+	end
+	EV.PLAYER_LOGIN = syncSpec
+end)
 securecall(function() -- Modern [12.0]: Nether[-Swept] Drake spell is not castable
 	if not MODERN then return end
 	local NETHER_DRAKE_SID = 3363

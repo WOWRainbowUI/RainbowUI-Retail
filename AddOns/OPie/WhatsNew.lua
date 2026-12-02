@@ -1,7 +1,8 @@
 local _, T = ...
 
 function T.WhatsNewData(vh, uv, li)
-	vh("v8.10.4")
+	vh("v8.10.5")
+	uv("<tt>[spec:1/p]</tt> and <tt>[spec:2/s]</tt> can now be used to query for Primary/Secondary talents in OPie macros or conditions on Forever.")
 	uv("Compatibility improvements for WoW: Forever.")
 	vh("v8.10")
 	uv("<tt>/pingspell</tt> and <tt>/pingitem</tt> now provide feedback when used in OPie macros.")

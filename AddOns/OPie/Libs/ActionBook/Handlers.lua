@@ -223,7 +223,7 @@ securecall(function() -- mount: mount ID
 		return L"Mount", name, icon, nil, callMethod.SetMountBySpellID, sid, nil, actionFlags
 	end
 	AB:RegisterActionType("mount", createMount, describeMount, 1)
-	if MODERN then -- random
+	if MODERN or CI_4E then -- random
 		local mjID, rname, _, ricon = C_MountJournal.GetMountFromSpell(RAND_MOUNT_SID), GetSpellInfo(RAND_MOUNT_SID)
 		actionMap[0] = AB:CreateActionSlot(function()
 			return HasFullControl() and not IsIndoors(), IsMounted() and 1 or 0, ricon, rname, 0, 0, 0, callMethod.SetMountBySpellID, RAND_MOUNT_SID
@@ -1872,7 +1872,7 @@ securecall(function() -- uipanel: token
 	AB:RegisterActionType("uipanel", createPanel, describePanel, 1)
 end)
 securecall(function() -- outfit: id
-	if not MODERN then return end
+	if not (MODERN or CI_4E) then return end
 	local CTO_SID, UTO_SID = 1247917, 1247613
 	local SF_PICKUP_FID, SF_DROP_FID, SF_OPICKUP_FID = 567489, 567524, 567565
 	local CTO_NAME, CTO_ICON = C_Spell.GetSpellName(CTO_SID), C_Spell.GetSpellTexture(CTO_SID)

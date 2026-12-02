@@ -1,4 +1,4 @@
-local MAJ, REV, _, T = 3, 64, ...
+local MAJ, REV, _, T = 3, 65, ...
 local EV, ORI, PC = T.Evie, OPie.UI, T.OPieCore
 local AB, RW, IM = T.ActionBook:compatible(2,37), T.ActionBook:compatible("Rewire", 1,10), T.ActionBook:compatible("Imp", 1, 0)
 assert(ORI and AB and RW and IM and EV and PC and 1, "Missing required libraries")
@@ -560,8 +560,9 @@ local function svInitializer(event, _name, sv)
 		sv.OPieDeletedRings, sv.OPieFlagStore = next(RK_DeletedRings) and RK_DeletedRings, next(RK_FlagStore) and RK_FlagStore
 
 	elseif event == "LOGIN" and loadLock == 0 then
-		local name, realm, _ = UnitFullName("player")
-		FULLNAME, FACTION, _, CLASS = name .. '-' .. realm, UnitFactionGroup("player"), UnitClass("player")
+		local name, last = UnitNameUnmodified("player")
+		local _, realm = UnitFullName("player")
+		FULLNAME, FACTION, _, CLASS = name .. '-' .. (last or realm), UnitFactionGroup("player"), UnitClass("player")
 
 		local deleted, flags, mousemap = SV.OPieDeletedRings or RK_DeletedRings, SV.OPieFlagStore or RK_FlagStore
 		mousemap, SV.OPieDeletedRings, SV.OPieFlagStore = {PRIMARY=PC:GetOption("PrimaryButton"), SECONDARY=PC:GetOption("SecondaryButton")}
