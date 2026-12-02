@@ -10,8 +10,10 @@ L["PASTE"] = "붙여넣기"
 L["REPLACE"] = "바꾸기"
 L["CANCEL"] = "취소"
 L["WAY_PASTE_PROMPT"] = "/way 명령어를 입력하세요"
+L["WAY_NAME_PLACEHOLDER"] = "<name>"
 
 -- 폰트
+L["FONT_GAME_DEFAULT"] = "Game Font"
 L["TEXT_ALIGNMENT"] = "텍스트 정렬"
 L["LEADING"] = "줄 간격"
 L["JUSTIFIED"] = "양쪽 정렬"
@@ -29,6 +31,10 @@ L["MAPZEROTH"] = "Mapzeroth"
 -- 웨이포인트 시스템
 L["WAYPOINTSYSTEM_PINPOINT_QUEST_COMPLETE"] = "퀘스트 완료 후 보고 가능"
 L["WAYPOINTSYSTEM_COORDINATE_FORMAT"] = "%0.1f, %0.1f"
+L["WAYPOINTSYSTEM_DISTANCE_FORMAT_YARDS"] = "%s yds"
+L["WAYPOINTSYSTEM_DISTANCE_FORMAT_METERS"] = "%d m"
+L["WAYPOINTSYSTEM_DISTANCE_FORMAT_KILOMETERS"] = "%0.2f km"
+L["MAP_PIN_REMOVE_WITH_RIGHT_CLICK"] = "<Ctrl click or right click to remove pin>"
 
 -- 설정
 L["CONFIG_GENERAL"] = "일반"
@@ -145,6 +151,7 @@ L["CONFIG_APPEARANCE_COLOR_CUSTOMCOLOR_OTHER"] = "기타"
 L["CONFIG_AUDIO"] = "오디오"
 L["CONFIG_AUDIO_GENERAL"] = "일반"
 L["CONFIG_AUDIO_GENERAL_ENABLEGLOBALAUDIO"] = "오디오 활성화"
+L["CONFIG_AUDIO_GENERAL_WAYPOINTSOUNDVOLUME"] = "Waypoint Sound Volume"
 L["CONFIG_AUDIO_CUSTOMSOUNDID"] = "사운드 ID"
 L["CONFIG_AUDIO_CUSTOMSOUNDID_PLACEHOLDER"] = "사용자 지정 ID"
 L["CONFIG_AUDIO_PROXIMITY"] = "거리별 경보음"
@@ -177,6 +184,11 @@ L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_ENABLE"] = "RestedXP 웨이포인트 추적
 L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_ENABLE_DESCRIPTION"] = "RestedXP의 활성화된 화살표 목적지를 추적합니다. RestedXP 화살표 기능이 켜져 있어야 합니다."
 L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_AUTOREPLACEWAYPOINT"] = "웨이포인트 자동 교체"
 L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_AUTOREPLACEWAYPOINT_DESCRIPTION"] = "활성화된 웨이포인트를 새로 들어오는 RestedXP 웨이포인트로 자동으로 교체합니다."
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT"] = "Zygor Guides"
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_ENABLE"] = "Track Zygor Waypoints"
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_ENABLE_DESCRIPTION"] = "Tracks Zygor's active arrow destination. Requires Zygor's arrow to be enabled."
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_AUTOREPLACEWAYPOINT"] = "Auto-Replace Waypoint"
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_AUTOREPLACEWAYPOINT_DESCRIPTION"] = "Automatically replaces the active waypoint with the incoming Zygor waypoint."
 L["CONFIG_EXTENSIONS_DUGISSUPPORT"] = "Dugi 퀘스트 도우미"
 L["CONFIG_EXTENSIONS_DUGISSUPPORT_ENABLE"] = "Dugi 웨이포인트 추적"
 L["CONFIG_EXTENSIONS_DUGISSUPPORT_ENABLE_DESCRIPTION"] = "Waypoint UI로 Dugi 퀘스트 도우미 웨이포인트 추적을 지원합니다."
@@ -230,6 +242,8 @@ L["CONTRIBUTORS_HECTORZAGA"] = "HectorZaGa"
 L["CONTRIBUTORS_HECTORZAGA_DESCRIPTION"] = "코드: 버그 수정"
 L["CONTRIBUTORS_SYVERGISWOLD"] = "SyverGiswold"
 L["CONTRIBUTORS_SYVERGISWOLD_DESCRIPTION"] = "코드: 기능"
+L["CONTRIBUTORS_QIRENZHIFU"] = "骑人知福-正直"
+L["CONTRIBUTORS_QIRENZHIFU_DESCRIPTION"] = "Translator - Chinese (Simplified)"
 
 -- 라이브러리
 L["LIBRARIES_HEREBEDRAGONS"] = "HereBeDragons"
@@ -237,10 +251,13 @@ L["LIBRARIES_HEREBEDRAGONS_DESCRIPTION"] = "nevcairiel - https://www.curseforge.
 
 -- 확장 기능
 L["GUIDE_PIN_ASSISTANT_REPLACEPROMPT"] = "현재 웨이포인트를 \"%s\"로 교체하시겠습니까?"
+L["GUIDE_PIN_DEFAULT_NAME"] = "Guide Pin"
+L["DUGI_WAYPOINT_DEFAULT_NAME"] = "Dugi Waypoint"
 
 -- 지원되는 애드온
 L["TOMTOM_REPLACEPROMPT"] = "현재 웨이포인트를 TomTom 웨이포인트 \"%s\"로 교체하시겠습니까?"
 L["MAPZEROTH_REPLACEPROMPT"] = "현재 웨이포인트를 Mapzeroth 단계인 \"%s\"(으)로 교체하시겠습니까?"
 L["RESTEDXP_REPLACEPROMPT"] = "현재 웨이포인트를 RestedXP 웨이포인트인 \"%s\"(으)로 교체하시겠습니까?"
+L["ZYGOR_REPLACEPROMPT"] = "Do you want to replace your current waypoint with the Zygor waypoint \"%s\"?"
 L["DUGISGUIDEVIEWERZ_REPLACEPROMPT"] = "현재 웨이포인트를 Dugi 웨이포인트 \"%s\"로 교체하시겠습니까?"
 L["APR_REPLACEPROMPT"] = "현재 웨이포인트를 APR 웨이포인트 \"%s\"로 교체하시겠습니까?"

@@ -10,8 +10,10 @@ L["PASTE"] = "Вставить"
 L["REPLACE"] = "Заменить"
 L["CANCEL"] = "Отмена"
 L["WAY_PASTE_PROMPT"] = "Введите команды /way"
+L["WAY_NAME_PLACEHOLDER"] = "<name>"
 
 -- Font
+L["FONT_GAME_DEFAULT"] = "Game Font"
 L["TEXT_ALIGNMENT"] = "Выравнивание текста"
 L["LEADING"] = "По левому краю"
 L["JUSTIFIED"] = "По ширине"
@@ -29,6 +31,10 @@ L["MAPZEROTH"] = "Mapzeroth"
 -- Waypoint System
 L["WAYPOINTSYSTEM_PINPOINT_QUEST_COMPLETE"] = "Готов к сдаче"
 L["WAYPOINTSYSTEM_COORDINATE_FORMAT"] = "%0.1f, %0.1f"
+L["WAYPOINTSYSTEM_DISTANCE_FORMAT_YARDS"] = "%s yds"
+L["WAYPOINTSYSTEM_DISTANCE_FORMAT_METERS"] = "%d m"
+L["WAYPOINTSYSTEM_DISTANCE_FORMAT_KILOMETERS"] = "%0.2f km"
+L["MAP_PIN_REMOVE_WITH_RIGHT_CLICK"] = "<Ctrl click or right click to remove pin>"
 
 -- Config
 L["CONFIG_GENERAL"] = "Общие"
@@ -145,6 +151,7 @@ L["CONFIG_APPEARANCE_COLOR_CUSTOMCOLOR_OTHER"] = "Другое"
 L["CONFIG_AUDIO"] = "Аудио"
 L["CONFIG_AUDIO_GENERAL"] = "Общие"
 L["CONFIG_AUDIO_GENERAL_ENABLEGLOBALAUDIO"] = "Включить аудио"
+L["CONFIG_AUDIO_GENERAL_WAYPOINTSOUNDVOLUME"] = "Waypoint Sound Volume"
 L["CONFIG_AUDIO_CUSTOMSOUNDID"] = "Идентификатор звука"
 L["CONFIG_AUDIO_CUSTOMSOUNDID_PLACEHOLDER"] = "Пользовательский идентификатор"
 L["CONFIG_AUDIO_PROXIMITY"] = "Приближение"
@@ -177,6 +184,11 @@ L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_ENABLE"] = "Отслеживать точк
 L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_ENABLE_DESCRIPTION"] = "Отслеживает цель активной стрелки RestedXP. Требуется, чтобы стрелка RestedXP была включена."
 L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_AUTOREPLACEWAYPOINT"] = "Автозамена путевой точки"
 L["CONFIG_EXTENSIONS_RESTEDXPSUPPORT_AUTOREPLACEWAYPOINT_DESCRIPTION"] = "Автоматически заменяет активную путевую точку на новую входящую точку из RestedXP."
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT"] = "Zygor Guides"
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_ENABLE"] = "Track Zygor Waypoints"
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_ENABLE_DESCRIPTION"] = "Tracks Zygor's active arrow destination. Requires Zygor's arrow to be enabled."
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_AUTOREPLACEWAYPOINT"] = "Auto-Replace Waypoint"
+L["CONFIG_EXTENSIONS_ZYGORSUPPORT_AUTOREPLACEWAYPOINT_DESCRIPTION"] = "Automatically replaces the active waypoint with the incoming Zygor waypoint."
 L["CONFIG_EXTENSIONS_DUGISSUPPORT"] = "Поддержка Dugi Questing Essential"
 L["CONFIG_EXTENSIONS_DUGISSUPPORT_ENABLE"] = "Отслеживать метки Dugi"
 L["CONFIG_EXTENSIONS_DUGISSUPPORT_ENABLE_DESCRIPTION"] = "Включает поддержку отслеживания путевых точек аддона Dugi Questing Essential через Waypoint UI."
@@ -230,6 +242,8 @@ L["CONTRIBUTORS_HECTORZAGA"] = "HectorZaGa"
 L["CONTRIBUTORS_HECTORZAGA_DESCRIPTION"] = "Код - Исправление ошибок"
 L["CONTRIBUTORS_SYVERGISWOLD"] = "SyverGiswold"
 L["CONTRIBUTORS_SYVERGISWOLD_DESCRIPTION"] = "Код - Особенность"
+L["CONTRIBUTORS_QIRENZHIFU"] = "骑人知福-正直"
+L["CONTRIBUTORS_QIRENZHIFU_DESCRIPTION"] = "Translator - Chinese (Simplified)"
 
 -- Libraries
 L["LIBRARIES_HEREBEDRAGONS"] = "HereBeDragons"
@@ -237,10 +251,13 @@ L["LIBRARIES_HEREBEDRAGONS_DESCRIPTION"] = "nevcairiel - https://www.curseforge.
 
 -- Extensions
 L["GUIDE_PIN_ASSISTANT_REPLACEPROMPT"] = "Заменить текущую путевую точку на \"%s\"?"
+L["GUIDE_PIN_DEFAULT_NAME"] = "Guide Pin"
+L["DUGI_WAYPOINT_DEFAULT_NAME"] = "Dugi Waypoint"
 
 -- Supported Add-ons
 L["TOMTOM_REPLACEPROMPT"] = "Хотите ли вы заменить текущую путевую точку на путевую точку TomTom \"%s\"?"
 L["MAPZEROTH_REPLACEPROMPT"] = "Do you want to replace your current waypoint with the Mapzeroth step \"%s\"?"
 L["RESTEDXP_REPLACEPROMPT"] = "Do you want to replace your current waypoint with the RestedXP waypoint \"%s\"?"
+L["ZYGOR_REPLACEPROMPT"] = "Do you want to replace your current waypoint with the Zygor waypoint \"%s\"?"
 L["DUGISGUIDEVIEWERZ_REPLACEPROMPT"] = "Хотите ли вы заменить текущую путевую точку на путевую точку Dugi \"%s\"?"
 L["APR_REPLACEPROMPT"] = "Хотите ли вы заменить текущую путевую точку на путевую точку APR \"%s\"?"
