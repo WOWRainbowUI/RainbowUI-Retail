@@ -1,6 +1,6 @@
-## Interface: 110205, 110207, 120007, 120100, 120105
+## Interface: 110205, 110207, 120007, 120100, 120105, 120107
 ## Title: BtWQuests: The War Within
-## Version: 11.2
+## Version: v11.6
 ## Notes: The War Within quest data for BtWQuests
 ## Author: Breen
 ## Dependencies: BtWQuests
