@@ -1,4 +1,4 @@
-﻿-- Pawn by Vger-Azjol-Nerub
+-- Pawn by Vger-Azjol-Nerub
 -- www.vgermods.com
 -- © 2006-2026 Travis Spomer.  This mod is released under the Creative Commons Attribution-NonCommercial-NoDerivs 3.0 license.
 -- See Readme.md for more information.
@@ -11,7 +11,6 @@
 local function PawnUseThisLocalization()
 PawnLocal =
 {
-	["CompatFixDaylightUI"] = "To fix it, go to DaylightUI's options, in the Tooltips section, change Tooltip Style to Simple, and then in the Item and Spell Lines section, uncheck Short, Colored Item Stats. Then /reload.",
 	["CompatFixClassCodex"] = "To fix it, go to Class Codex's options, in the Tooltips section, and uncheck Stat Priority Ranks. Then /reload.",
 	["CompatHeading"] = "Pawn needs your attention",
 	["CompatConflictExplanation"] = "Addon conflicts aren't intentional; it's just how addons work. Pawn can't give you accurate advice until these are resolved.\n\n",

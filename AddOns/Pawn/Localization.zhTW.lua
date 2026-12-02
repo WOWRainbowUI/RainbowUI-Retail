@@ -1,4 +1,4 @@
-﻿-- Pawn by Vger-Azjol-Nerub
+-- Pawn by Vger-Azjol-Nerub
 -- www.vgermods.com
 -- © 2006-2026 Travis Spomer.  This mod is released under the Creative Commons Attribution-NonCommercial-NoDerivs 3.0 license.
 -- See Readme.md for more information.
@@ -10,7 +10,6 @@
 local function PawnUseThisLocalization()
 PawnLocal =
 {
-	["CompatFixDaylightUI"] = "請開啟 DaylightUI 的設定，在 Tooltips 區段將 Tooltip Style 改為 Simple，再到 Item and Spell Lines 區段取消勾選 Short, Colored Item Stats，然後輸入 /reload。",
 	["CompatFixClassCodex"] = "請開啟 Class Codex 的設定，在 Tooltips 區段取消勾選 Stat Priority Ranks，然後輸入 /reload。",
 	["CompatHeading"] = "Pawn 需要你處理相容性問題",
 	["CompatConflictExplanation"] = "插件衝突並非刻意造成，而是插件運作方式所致。解決這些衝突前，Pawn 無法提供準確的建議。\n\n",

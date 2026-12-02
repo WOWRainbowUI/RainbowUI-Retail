@@ -7,7 +7,7 @@
 -- Main non-UI code
 ------------------------------------------------------------
 
-PawnVersion = 2.1410
+PawnVersion = 2.1411
 
 -- Remove the two hyphens from the next line to re-enable upgrade information and Pawn scores on world quest rewards. (You'll have to /reload after you save the file.)
 -- local ShowWorldQuestUpgrades = true
@@ -35,7 +35,6 @@ local PawnIncompatibleAddons =
 {
 	["ClassCodex"] = "Class Codex",
 	["CombatNumbersSeparator"] = "Combat Numbers Separator",
-	["DaylightUI_Tooltip"] = "DaylightUI",
 	["FreeUI"] = "FreeUI",
 	["SpellPowerCoefficients"] = "SpellPowerCoefficients",
 }
@@ -566,26 +565,6 @@ function PawnOnLogout()
 	end
 end
 
-local function GetDaylightUIProfile()
-	if not DaylightUIDB then return nil end
-	local FirstName, LastName = UnitName("player")
-	local RealmName = GetNormalizedRealmName()
-	local CharacterName = FirstName .. (LastName and (" " .. LastName) or "") .. "-" .. RealmName
-
-	local CharacterInfo = DaylightUIDB.characters[CharacterName]
-	if not CharacterInfo then return nil end
-	local ProfileName = CharacterInfo.profile
-	if not ProfileName then return nil end
-
-	return DaylightUIDB.profileData[ProfileName]
-end
-
-local function IsDaylightUIConfiguredProperly()
-	local Profile = GetDaylightUIProfile()
-	if not Profile or not Profile.modules or not Profile.modules.Tooltip then return false end
-	return Profile.modules.Tooltip.style == "simple" and Profile.modules.Tooltip.greenStats == false
-end
-
 function PawnOnAddonLoaded(AddonName)
 	-- Is Pawn hasn't initialized yet, skip this.  We'll rerun this from PawnInitialize later.
 	if not PawnIsInitialized then return end
@@ -616,12 +595,6 @@ function PawnOnAddonLoaded(AddonName)
 				return
 			end
 			tinsert(PawnIncompatibilitiesDetected.AddOns, { Name = PawnIncompatibleAddons[AddonName], Fix = PawnLocal.CompatFixClassCodex } )
-		elseif AddonName == "DaylightUI_Tooltip" then
-			if IsDaylightUIConfiguredProperly() then
-				-- Acceptable workaround, so don't warn.
-				return
-			end
-			tinsert(PawnIncompatibilitiesDetected.AddOns, { Name = PawnIncompatibleAddons[AddonName], Fix = PawnLocal.CompatFixDaylightUI } )
 		else
 			tinsert(PawnIncompatibilitiesDetected.AddOns, { Name = PawnIncompatibleAddons[AddonName] } )
 		end
@@ -3802,13 +3775,23 @@ function PawnIsItemAnUpgrade(Item, DoNotRescan)
 						elseif Value2 and not Value1 then
 							BestData = { Value2, ItemLink2, PawnGetMaxLevelItemIsUsefulHeirloom(Item2) }
 						end
-					end
+					end -- if upgrade tracking is disabled
+
 					if BestData then
-						local BestValue = BestData[4] or BestData[1]
-						local BestItem = BestData[5] or BestData[2]
-						-- local BestMaxHeirloomLevel = BestData[6] or BestData[3]
+						-- If there are two items to compare against, we actually want the second-best one, with one exception:
+						-- If the second-best item has a value of 0, we want to compare against the best.
+						-- This handles an edge case for the "Rogue: Off Hand" scale in Classic, for players with a MH weapon.
+						-- Without this special case, equipped MH weapons have a value of 0 so any 1H or OH weapon appears as an upgrade, because any item is better than one worth 0.
+						-- This doesn't affect things when upgrade tracking is on, because in that case items with value 0 don't get added to the best-items lists.
+						local BestValue, BestItem
+						if BestData[4] == nil or BestData[4] == 0 then
+							BestValue = BestData[1]
+							BestItem = BestData[2]
+						else
+							BestValue = BestData[4]
+							BestItem = BestData[5]
+						end
 						if BestValue then
-							-- Don't bother looking for this item's value if we don't have a best item for this slot.
 							if not ThisValue then
 								if CompareUsingItemLevelOnly then
 									ThisValue = Item.Level
