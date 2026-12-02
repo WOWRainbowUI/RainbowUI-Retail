@@ -1,3 +1,7 @@
+# v11.6
+
+- Updated for 12.1.7
+
 # v11.5
 
 - Updated for 12.1.5
