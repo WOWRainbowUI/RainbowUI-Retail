@@ -1,6 +1,6 @@
-## Interface: 120007, 120100, 120105
+## Interface: 120007, 120100, 120105, 120107
 ## Title: BtWQuests
-## Version: v2.69.0
+## Version: v2.71.0
 ## Notes: 
 ## Author: Breen
 ## SavedVariables: BtWQuests_Characters BtWQuests_AccountSettings

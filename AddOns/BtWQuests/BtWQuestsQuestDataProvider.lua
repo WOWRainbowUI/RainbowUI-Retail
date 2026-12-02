@@ -19,7 +19,11 @@ function BtWQuestsQuestDataProviderMixin:RefreshAllData(fromOnShow)
 		if mapInfo and mapInfo.mapType ~= Enum.UIMapType.Continent and mapInfo.mapType ~= Enum.UIMapType.World and mapInfo.mapType ~= Enum.UIMapType.Cosmic then
 			local items = BtWQuestsDatabase:GetAvailableMapItems(mapID, BtWQuestsCharacters:GetPlayer())
 			for _,item in ipairs(items) do
-				local pin = self:GetMap():AcquirePin("BtWQuestsQuestPinTemplate", item.itemName);
+				local itemName = item.itemName
+				if GetCVar("showQuestLevel") == "1" then
+					itemName = "[" .. item.itemLevel .. "] " .. itemName
+				end
+				local pin = self:GetMap():AcquirePin("BtWQuestsQuestPinTemplate", itemName);
 				pin:SetPosition(item.x, item.y);
 				if BtWQuests.Settings.smallMapPins then
 					pin:SetSize(16, 16);
