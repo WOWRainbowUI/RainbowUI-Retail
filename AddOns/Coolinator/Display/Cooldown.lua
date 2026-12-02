@@ -231,8 +231,12 @@ function addonTable.Display.CooldownMixin:ApplyVisual(visual)
   self:Show()
   self.Glow:Hide()
   self.Icon:SetDesaturated(false)
+  self.Icon:SetVertexColor(1,1,1)
   if visual == "desaturate" then
     self.Icon:SetDesaturated(true)
+  elseif visual == "tint" then
+    local color = self.details.tintColor
+    self.NotUsable:SetVertexColor(color.r, color.g, color.b, color.a)
   elseif visual == "hide" then
     self:Hide()
   elseif visual ~= "none" then

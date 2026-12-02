@@ -320,6 +320,7 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
   end)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Close", function()
     self:Delayout()
+    self:HideSelectedButtons()
     self.selection = {}
     self.open = false
   end)

@@ -1,6 +1,8 @@
 # Coolinator
 
-## [177](https://github.com/TheMouseNest/Coolinator/tree/177) (2026-12-01)
-[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/176...177) 
+## [179](https://github.com/TheMouseNest/Coolinator/tree/179) (2026-12-01)
+[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/178...179) 
 
-- Fix index assigned in the wrong place  
+- Update toc for 12.1.7  
+- Update druid spell data  
+- Designer: Fix + staying visible after exiting designer when no widgets inserted  

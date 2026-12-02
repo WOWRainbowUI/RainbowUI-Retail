@@ -459,17 +459,6 @@ local function Iconsv30(group)
   end
 end
 
-local function Totemsv31(group)
-  for i = #group.entries, 1, -1 do
-    local entry = group.entries[i]
-    if entry.kind == "group" or entry.kind == "stack" then
-      Totemsv31(entry)
-    elseif entry.resource and entry.resource.kind:match("^aura") then
-      entry.index = 1
-    end
-  end
-end
-
 local function IndexMissingv32(group)
   for i = #group.entries, 1, -1 do
     local entry = group.entries[i]
@@ -477,6 +466,22 @@ local function IndexMissingv32(group)
       IndexMissingv32(entry)
     elseif entry.resource and entry.resource.kind:match("^aura") then
       entry.index = entry.index or 1
+    end
+  end
+end
+
+local function Iconsv33(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" or entry.kind == "stack" then
+      Iconsv27(entry)
+    elseif entry.kind == "icon" then
+      if entry.resource.kind == "ability" or entry.resource.kind == "auraMissing" or entry.resource.kind == "equipment" or entry.resource.kind == "item" then
+        entry.tintColor = GetColor("000000", 0.5)
+      end
+      if entry.resource.kind == "ability" and entry.whenResources == "none" then
+        entry.whenResources = "tint"
+      end
     end
   end
 end
@@ -516,8 +521,12 @@ local steps = {
   Iconsv28,
   MouseMediav29,
   Iconsv30,
-  Totemsv31,
-  Totemsv31,
+  IndexMissingv32,
+  IndexMissingv32,
+  IndexMissingv32,
+  Iconsv33,
+  Iconsv33,
+  Iconsv33,
   IndexMissingv32,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps

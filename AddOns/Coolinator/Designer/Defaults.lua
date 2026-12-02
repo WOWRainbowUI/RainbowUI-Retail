@@ -315,6 +315,7 @@ addonTable.Designer.Defaults = {
     showIcon = true,
     whenInactive = "none",
     whenActive = "hide",
+    tintColor = GetColor("6868ff", 0.5),
     glowColor = GetColor("ffe114"),
     playerSourced  = true,
   },
@@ -330,6 +331,7 @@ addonTable.Designer.Defaults = {
     showIcon = true,
     whenCooldown = "desaturate",
     whenReady = "none",
+    tintColor = GetColor("6868ff", 0.5),
     glowColor = GetColor("ffe114"),
   },
   ItemIcon = {
@@ -344,6 +346,7 @@ addonTable.Designer.Defaults = {
     showIcon = true,
     whenCooldown = "desaturate",
     whenReady = "none",
+    tintColor = GetColor("6868ff", 0.5),
     glowColor = GetColor("ffe114"),
   },
   EquipmentIcon = {
@@ -358,6 +361,7 @@ addonTable.Designer.Defaults = {
     showIcon = true,
     whenCooldown = "desaturate",
     whenReady = "none",
+    tintColor = GetColor("6868ff", 0.5),
     glowColor = GetColor("ffe114"),
   },
   WeaponEnchantIcon = {
@@ -429,6 +433,7 @@ addonTable.Designer.Defaults = {
   AuraStacksBar = {
     kind = "bar",
     resource = {kind = "auraStacks", spellID = 0},
+    index = 1,
     width = 1,
     height = 1,
     scale = 1.5,
