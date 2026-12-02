@@ -1144,6 +1144,11 @@ function addonTable.Display.GetAuraHighlight(frame, parent)
   frame.UpdateAuras = UpdateAuras
 end
 
+local markersUsingLSM = {
+  ["class"] = {key = "classicon", default = "MM: Cartoon", validator = function(details)
+    return type(details.rows) == "number" and type(details.columns) == "number" and details.columns * details.rows >= 13
+  end, width = 150/8, height = 150/8},
+}
 function addonTable.Display.GetMarker(frame, parent)
   frame = frame or CreateFrame("Frame", nil, parent or UIParent)
 
@@ -1153,8 +1158,19 @@ function addonTable.Display.GetMarker(frame, parent)
 
   function frame:Init(details)
     frame.details = details
+    frame.assetDetails = nil
 
-    local markerDetails = addonTable.Assets.Markers[details.asset]
+    local markerDetails
+    local lsmInfo = markersUsingLSM[details.kind]
+    if lsmInfo then
+      markerDetails = LSM:Fetch(lsmInfo.key, details.asset, true)
+      if not markerDetails or not lsmInfo.validator(markerDetails) then
+        markerDetails = LSM:Fetch(lsmInfo.key, lsmInfo.default)
+      end
+      frame.assetDetails = markerDetails
+    else
+      markerDetails = addonTable.Assets.Markers[details.asset]
+    end
 
     frame.marker:SetTexture(markerDetails.file)
     if details.color then
@@ -1181,6 +1197,8 @@ function addonTable.Display.GetMarker(frame, parent)
       Mixin(frame, addonTable.Display.FactionMarkerMixin)
     elseif details.kind == "boss" then
       Mixin(frame, addonTable.Display.BossMarkerMixin)
+    elseif details.kind == "class" then
+      Mixin(frame, addonTable.Display.ClassIconMarkerMixin)
     else
       assert(false)
     end
@@ -1201,7 +1219,13 @@ function addonTable.Display.GetMarker(frame, parent)
 
   function frame:ApplySize()
     local details = frame.details
-    local markerDetails = addonTable.Assets.Markers[details.asset]
+    local markerDetails
+    local lsmInfo = markersUsingLSM[details.kind]
+    if lsmInfo then
+      markerDetails = lsmInfo
+    else
+      markerDetails = addonTable.Assets.Markers[details.asset]
+    end
     SmartSize(frame, markerDetails.width * details.scale, markerDetails.height * details.scale)
   end
 

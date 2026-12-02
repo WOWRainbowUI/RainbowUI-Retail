@@ -177,7 +177,7 @@ function addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown,
         local mod = w.details.background.color
         w.background:SetTextColor(defaultColor.r * mod.r, defaultColor.g * mod.g, defaultColor.b * mod.b, mod.a)
       end
-    elseif w.kind == "markers" then
+    elseif w.kind == "markers" and w.details.kind ~= "class" then
       local asset = addonTable.Assets.Markers[w.details.asset]
       if asset.preview then
         w.marker:SetTexture(asset.preview)
@@ -185,6 +185,8 @@ function addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown,
       if w.details.kind == "castIcon" and w.details.square then
         w.background:Show()
       end
+    elseif w.kind == "markers" and w.details.kind == "class" then
+      w.marker:SetSpriteSheetCell(3, w.assetDetails.rows, w.assetDetails.columns)
     elseif w.kind == "highlights" then
       w:Show()
       if w.details.kind == "animatedBorder" or w.details.kind == "flashing" then
@@ -213,7 +215,7 @@ function addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown,
       NotifyMouseDown()
     end)
     w:SetScript("OnDragStart", function()
-      ForceSelection(fociOnDown)
+      ForceSelection()
       StartMovingSelection()
     end)
     w:SetScript("OnMouseUp", function(_, button)

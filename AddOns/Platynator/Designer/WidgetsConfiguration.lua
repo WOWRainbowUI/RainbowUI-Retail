@@ -276,12 +276,57 @@ local function GetLabelsValuesSparks()
       local text = "|T".. details.file .. ":" .. height .. ":" .. width .. "|t [Custom] " .. key
 
       table.insert(labels, text)
-      table.insert(values, {sliced = false, asset = key})
+      table.insert(values, key)
     end
   end
 
   return labels, values
 end
+
+local function GetLabelsValuesClassIcons()
+  local labels, values = {}, {}
+  local regularAssets = LSM:List("classicon")
+
+  local mouseRegularAssets = tFilter(regularAssets, function(a) return a:match("^MM: ") end, true)
+  table.sort(mouseRegularAssets)
+
+  local height = textureHeight - 3
+
+  local seen = {}
+
+  for _, asset in ipairs(mouseRegularAssets) do
+    seen[asset] = true
+    local details = LSM:Fetch("classicon", asset)
+    assert(details)
+
+    local text = CreateTextureMarkup(details.file, details.width, details.height, height, height, 0, 1/details.columns, 0, 1/details.rows) .. " " .. (asset:gsub("MM: ", ""))
+
+    table.insert(labels, text)
+    table.insert(values, asset)
+  end
+
+  for _, key in ipairs(regularAssets) do
+    if not seen[key] then
+      local details = LSM:Fetch("classicon", key)
+      assert(details)
+
+      local text = CreateTextureMarkup(details.file, details.width, details.height, height, height, 0, 1/details.columns * details.width, 0, 1/details.rows * details.height) .." [Custom] " .. key
+
+      table.insert(labels, text)
+      table.insert(values, key)
+    end
+  end
+
+  return labels, values
+end
+
+local function DefaultMarkerVisuals(details)
+  return GetLabelsValues(addonTable.Assets.Markers, function(a) return a.tag == details.kind end)
+end
+
+local markerVisualsGenerator = {
+  ["class"] = GetLabelsValuesClassIcons
+}
 
 local multipleValuesDisplay = {
   label = addonTable.Locales.MULTIPLE_VALUES_DISPLAY,
@@ -1360,7 +1405,7 @@ addonTable.Designer.WidgetsConfig = {
             label = addonTable.Locales.VISUAL,
             kind = "dropdown",
             getInitData = function(details)
-              return GetLabelsValues(addonTable.Assets.Markers, function(a) return a.tag == details.kind end)
+              return (markerVisualsGenerator[details.kind] or DefaultMarkerVisuals)(details)
             end,
             setter = function(details, value)
               details.asset = value
