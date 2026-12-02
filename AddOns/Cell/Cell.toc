@@ -1,8 +1,8 @@
 ## Dependencies: Ace3
 ## DefaultState: disabled
-## Interface: 120007, 120100, 120105, 16001
+## Interface: 120007, 120100, 120105, 120107, 16001
 ## Title: Cell
-## Version: r320_MiliUI
+## Version: r321_MiliUI
 ## Author: enderneko
 ## X-Flavor: Mainline
 ## SavedVariables: CellDB, CellDBBackup, CellDebugLog
