@@ -342,6 +342,7 @@ function RGX:GetSound()        return self:GetModule("sound")        end
 function RGX:GetCollectibles() return self:GetModule("collectibles") end
 function RGX:GetLoot()         return self:GetModule("loot")         end
 function RGX:GetInventory()    return self:GetModule("inventory")    end
+function RGX:GetProfession()   return self:GetModule("profession")   end
 function RGX:GetAchievement()  return self:GetModule("achievement")  end
 function RGX:GetLevelUp()      return self:GetModule("levelup")      end
 function RGX:GetQuest()        return self:GetModule("quest")        end

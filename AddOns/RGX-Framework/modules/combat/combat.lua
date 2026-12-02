@@ -11,6 +11,10 @@
 --   Combat:OnLeave(function() print("left combat") end)
 --   Combat:OnKill(function(victimName, victimGUID) ... end)
 --   Combat:OnPlayerDied(function() ... end)
+--   Combat:OnGroupMemberDied(function(name, guid, groupType) ... end) -- "party" | "raid"
+--   Combat:OnBloodlust(function(spellID) ... end)
+--   Combat:OnPowerInfusion(function() ... end)
+--   Combat:OnInterrupt(function(spellID, unit) ... end)
 --   Combat:OnPlayerDamaged(function(amount, spellName) ... end)
 --   Combat:OnPlayerHealed(function(amount, spellName) ... end)
 --   Combat:OnCrit(function(amount, spellName) ... end)
@@ -53,6 +57,10 @@ Combat._onEnter            = {}
 Combat._onLeave            = {}
 Combat._onKill             = {}
 Combat._onPlayerDied       = {}
+Combat._onGroupMemberDied  = {}
+Combat._onBloodlust        = {}
+Combat._onPowerInfusion    = {}
+Combat._onInterrupt        = {}
 Combat._onPlayerDamaged    = {}
 Combat._onPlayerHealed     = {}
 Combat._onCrit             = {}
@@ -68,6 +76,13 @@ Combat._onEncounterVictory = {}
 Combat._onPvPVictory       = {}
 
 Combat._prevHealthPct   = {}  -- ["player"|"target"] pct at last fire
+Combat._groupMembers    = {}  -- accessible GUID -> { name, groupType }
+Combat._hadLust         = nil
+Combat._hadPowerInfusion = nil
+Combat._auraStateInitialized = false
+Combat._interruptSourceGUID = nil
+Combat._interruptSpellID = nil
+Combat._interruptExpiresAt = 0
 local LOW_HEALTH_PCT    = 0.35
 local EXECUTE_PCT       = 0.20
 local RESOURCE_LOW_PCT  = 0.20
@@ -136,6 +151,21 @@ Combat.OnKillingBlow = Combat.OnKill
 
 -- Fired when the player dies.
 function Combat:OnPlayerDied(fn) return AddCb(self._onPlayerDied, fn) end
+
+-- Fired when another party or raid member dies. groupType is "party" or "raid".
+-- fn(name, guid, groupType); name may be nil when the client restricts it.
+function Combat:OnGroupMemberDied(fn) return AddCb(self._onGroupMemberDied, fn) end
+
+-- Fired when a Bloodlust-class aura or its exhaustion debuff appears on the player.
+-- fn(spellID) identifies the matching aura/debuff.
+function Combat:OnBloodlust(fn) return AddCb(self._onBloodlust, fn) end
+
+-- Fired when Power Infusion appears on the player.
+function Combat:OnPowerInfusion(fn) return AddCb(self._onPowerInfusion, fn) end
+
+-- Fired when the player or their pet successfully interrupts a target.
+-- fn(spellID, unit) identifies the interrupt spell and interrupted unit.
+function Combat:OnInterrupt(fn) return AddCb(self._onInterrupt, fn) end
 
 -- Fired when the player takes damage.
 -- fn(amount, spellName, school)
@@ -226,6 +256,133 @@ local function GetPlayerGUID()
         PLAYER_GUID = UnitGUID and UnitGUID("player") or ""
     end
     return PLAYER_GUID
+end
+
+-- ── Accessible aura and group-death triggers ─────────────────────────────────
+
+local LUST_AURA_IDS = {
+    [2825] = true,   -- Bloodlust
+    [32182] = true,  -- Heroism
+    [80353] = true,  -- Time Warp
+    [90355] = true,  -- Ancient Hysteria
+    [264667] = true, -- Primal Rage
+}
+local LUST_DEBUFF_IDS = {
+    [57723] = true,  -- Exhaustion (Heroism)
+    [57724] = true,  -- Sated (Bloodlust)
+    [80354] = true,  -- Temporal Displacement
+    [95809] = true,  -- Insanity
+    [264689] = true, -- Fatigued
+    [390435] = true, -- Exhaustion (Fury of the Aspects)
+}
+local POWER_INFUSION_SPELL_ID = 10060
+
+local function CanAccessValue(value)
+    if value == nil then return false end
+    local api = RGX and RGX.API
+    if api and type(api.CanAccessValue) == "function" then
+        return api.CanAccessValue(value) == true
+    end
+    return true
+end
+
+local function FindPlayerAura(spellIDs)
+    if type(RGX.GetAuras) ~= "function" then return nil end
+    local Auras = RGX:GetAuras()
+    if not Auras or type(Auras.HasPlayerAura) ~= "function" then return nil end
+    for spellID in pairs(spellIDs) do
+        if Auras:HasPlayerAura(spellID) then return spellID end
+    end
+    return nil
+end
+
+local function RefreshSpecialAuras()
+    local lust = FindPlayerAura(LUST_AURA_IDS) or FindPlayerAura(LUST_DEBUFF_IDS)
+    local powerInfusion = FindPlayerAura({ [POWER_INFUSION_SPELL_ID] = true })
+    if not Combat._auraStateInitialized then
+        Combat._hadLust = lust
+        Combat._hadPowerInfusion = powerInfusion
+        Combat._auraStateInitialized = true
+        return
+    end
+    if lust and not Combat._hadLust then
+        Fire(Combat._onBloodlust, lust)
+    end
+    if powerInfusion and not Combat._hadPowerInfusion then
+        Fire(Combat._onPowerInfusion)
+    end
+    Combat._hadLust = lust
+    Combat._hadPowerInfusion = powerInfusion
+end
+
+local function CacheGroupMember(unit, groupType)
+    if type(UnitGUID) ~= "function" then return end
+    local guid = UnitGUID(unit)
+    if not CanAccessValue(guid) then return end
+    local name
+    if type(UnitName) == "function" then
+        local value = UnitName(unit)
+        if CanAccessValue(value) then name = value end
+    end
+    Combat._groupMembers[guid] = { name = name, groupType = groupType }
+end
+
+local function UpdateGroupRoster()
+    Combat._groupMembers = {}
+    -- Raid entries intentionally run last: if a client exposes the same unit
+    -- through both token families, the more specific raid classification wins.
+    for index = 1, 4 do CacheGroupMember("party" .. index, "party") end
+    for index = 1, 40 do CacheGroupMember("raid" .. index, "raid") end
+end
+
+local function OnUnitDied(unitGUID)
+    if not CanAccessValue(unitGUID) then return end
+    local member = Combat._groupMembers[unitGUID]
+    if not member then return end
+    local playerGUID = GetPlayerGUID()
+    if type(playerGUID) ~= "string" or playerGUID == "" or unitGUID == playerGUID then return end
+    Fire(Combat._onGroupMemberDied, member.name, unitGUID, member.groupType)
+end
+
+-- ── Interrupt correlation ─────────────────────────────────────────────────────
+
+local INTERRUPT_SPELL_IDS = {
+    [2139] = true, [1766] = true, [6552] = true, [15487] = true,
+    [47528] = true, [96231] = true, [106839] = true, [116705] = true,
+    [147362] = true, [183752] = true, [351338] = true, [31935] = true,
+    [57994] = true, [78675] = true, [19647] = true, [132409] = true,
+    [119914] = true, [89766] = true,
+}
+local INTERRUPT_WINDOW = 0.25
+
+local function IsInterruptTargetUnit(unit)
+    if not CanAccessValue(unit) or type(unit) ~= "string" then return false end
+    return unit == "target" or unit == "mouseover" or unit == "focus"
+        or unit:find("^nameplate") ~= nil or unit:find("^boss") ~= nil or unit:find("^arena") ~= nil
+end
+
+local function OnSpellcastSucceeded(unit, spellID)
+    if (unit ~= "player" and unit ~= "pet") or not CanAccessValue(spellID) then return end
+    if not INTERRUPT_SPELL_IDS[spellID] then return end
+    local guid = UnitGUID and UnitGUID(unit) or nil
+    if not CanAccessValue(guid) then return end
+    Combat._interruptSourceGUID = guid
+    Combat._interruptSpellID = spellID
+    Combat._interruptExpiresAt = (GetTime and GetTime() or 0) + INTERRUPT_WINDOW
+end
+
+local function OnSpellcastStopped(unit, spellID, interruptedBy)
+    if not IsInterruptTargetUnit(unit) or not Combat._interruptSourceGUID then return end
+    if (GetTime and GetTime() or 0) > Combat._interruptExpiresAt then
+        Combat._interruptSourceGUID = nil
+        Combat._interruptSpellID = nil
+        return
+    end
+    if CanAccessValue(interruptedBy) and interruptedBy ~= Combat._interruptSourceGUID then return end
+    local sourceSpellID = Combat._interruptSpellID
+    Combat._interruptSourceGUID = nil
+    Combat._interruptSpellID = nil
+    Fire(Combat._onInterrupt, sourceSpellID, unit)
 end
 
 -- COMBAT_LOG_EVENT_UNFILTERED subevent dispatch
@@ -348,6 +505,8 @@ function Combat:Init()
     end
 
     PLAYER_GUID = nil  -- reset so it's fetched after login
+    UpdateGroupRoster()
+    RefreshSpecialAuras() -- seed aura state without emitting historical gains
 
     RGX:RegisterEvent("PLAYER_REGEN_DISABLED", function()
         Combat._inCombat = true
@@ -364,6 +523,31 @@ function Combat:Init()
         Fire(Combat._onPlayerDied)
     end)
 
+    RGX:RegisterEvent("UNIT_DIED", function(_, unitGUID)
+        OnUnitDied(unitGUID)
+    end)
+
+    RGX:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
+        OnSpellcastSucceeded(unit, spellID)
+    end)
+
+    RGX:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", function(_, unit, _, spellID, interruptedBy)
+        OnSpellcastStopped(unit, spellID, interruptedBy)
+    end)
+
+    RGX:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", function(_, unit, _, spellID, interruptedBy)
+        OnSpellcastStopped(unit, spellID, interruptedBy)
+    end)
+
+    RGX:RegisterEvent("GROUP_ROSTER_UPDATE", function()
+        UpdateGroupRoster()
+    end)
+
+    RGX:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        UpdateGroupRoster()
+        RefreshSpecialAuras()
+    end)
+
     if RGX:HasCapability("combatLogEvent") then
         RGX:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED", function(...)
             if not Combat._inCombat then return end
@@ -373,6 +557,8 @@ function Combat:Init()
 
     RGX:RegisterEvent("PLAYER_LOGIN", function()
         PLAYER_GUID = UnitGUID and UnitGUID("player") or ""
+        UpdateGroupRoster()
+        RefreshSpecialAuras()
     end)
 
     -- Health threshold crossings
@@ -419,10 +605,23 @@ function Combat:Init()
         end
     end)
 
-    -- Procs / auras
-    RGX:RegisterUnitEvent("UNIT_AURA", "player", function()
-        Fire(Combat._onProc)
-    end, "RGXCombat_Proc")
+    -- Procs / auras. RGXAuras owns registration, payload validation and the
+    -- accessible-only cache. Full snapshots deliberately emit no historical
+    -- callbacks; delta notifications preserve the existing proc semantics.
+    if type(RGX.GetAuras) == "function" then
+        local Auras = RGX:GetAuras()
+        if Auras and type(Auras.WatchUnit) == "function" then
+            Auras:WatchUnit("player")
+            local function OnAuraChanged(unit)
+                if unit ~= "player" then return end
+                RefreshSpecialAuras()
+                Fire(Combat._onProc)
+            end
+            Auras:OnApplied(OnAuraChanged)
+            Auras:OnUpdated(OnAuraChanged)
+            Auras:OnRemoved(OnAuraChanged)
+        end
+    end
 
     -- Encounter end
     RGX:RegisterEvent("ENCOUNTER_END", function(_, encounterID, encounterName, difficultyID, groupSize, success)

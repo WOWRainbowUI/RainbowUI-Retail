@@ -302,13 +302,139 @@ function UI:CreateFlowLayout(host, opts)
 end
 
 --[[============================================================================
+    Pill tabs
+
+    Sub-category navigation: a row of rounded chip buttons, one selected at a
+    time. Visuals come from Design (rounded panel, primary accent, text and
+    subtext roles), so the chips follow the active theme and per-addon brand
+    colours and repaint on a theme change. Use on its own, or hand `tabs`
+    labels to CreatePager to page with chips instead of Prev/Next.
+
+        local bar = UI:CreatePillTabs(host, {
+            items = { "Combat", "Alerts", "Music" },
+            onSelect = function(index) ... end,
+        })
+        bar:SetSelected(2)
+============================================================================]]
+
+function UI:CreatePillTabs(parent, opts)
+    opts = opts or {}
+    local items = opts.items or {}
+    local height = opts.height or 22
+    local gap = opts.gap or 6
+    local padX = opts.padX or 12
+    local onSelect = opts.onSelect
+    local D = RGX:GetDesign()
+    local selected = opts.selected or 1
+
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(height)
+    bar:SetWidth(opts.width or 10)
+
+    local buttons = {}
+
+    local function ItemLabel(item)
+        if type(item) == "table" then
+            return item.label or item.text or ""
+        end
+        return tostring(item)
+    end
+
+    local function Blend(from, to, amount)
+        return {
+            from[1] + (to[1] - from[1]) * amount,
+            from[2] + (to[2] - from[2]) * amount,
+            from[3] + (to[3] - from[3]) * amount,
+        }
+    end
+
+    local function Paint()
+        local surface = D:GetColor("surface") or { 0.1, 0.1, 0.13 }
+        local primary = D:GetColor("primary") or { 0, 0.9, 1 }
+        local ring = D:GetColor("border") or D:GetColor("ring") or { 0.2, 0.2, 0.26 }
+        local tr, tg, tb = D:Unpack("text")
+        local sr, sg, sb = D:Unpack("subtext")
+        for index, button in ipairs(buttons) do
+            local active = index == selected
+            local hover = button._hover and not active
+            if active then
+                button:SetPanelColor(Blend(surface, primary, 0.22), primary, 1)
+                button.label:SetTextColor(D:Unpack("primary"))
+            elseif hover then
+                button:SetPanelColor(Blend(surface, primary, 0.10), primary, 1)
+                button.label:SetTextColor(tr, tg, tb)
+            else
+                button:SetPanelColor(surface, ring, 1)
+                button.label:SetTextColor(sr, sg, sb)
+            end
+        end
+    end
+
+    local previous
+    for index, item in ipairs(items) do
+        local button = CreateFrame("Button", nil, bar)
+        button:SetHeight(height)
+        local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetPoint("CENTER", 0, 0)
+        label:SetText(ItemLabel(item))
+        local textWidth = label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or label:GetStringWidth()
+        button:SetWidth(math.ceil(textWidth or 40) + padX * 2)
+        button.label = label
+        button.index = index
+        D:ApplyPanel(button, { radius = math.floor(height / 2), color = "surface", borderColor = "border" })
+
+        if previous then
+            button:SetPoint("TOPLEFT", previous, "TOPRIGHT", gap, 0)
+        else
+            button:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+        end
+        previous = button
+
+        button:SetScript("OnEnter", function()
+            button._hover = true
+            Paint()
+        end)
+        button:SetScript("OnLeave", function()
+            button._hover = false
+            Paint()
+        end)
+        button:SetScript("OnClick", function()
+            bar:SetSelected(index)
+            if onSelect then
+                onSelect(index)
+            end
+        end)
+        buttons[index] = button
+    end
+
+    bar.buttons = buttons
+    function bar:SetSelected(index)
+        selected = math.min(math.max(1, index or 1), math.max(1, #buttons))
+        Paint()
+    end
+    function bar:GetSelected()
+        return selected
+    end
+    bar.Refresh = Paint
+
+    if D and type(D.OnThemeChanged) == "function" then
+        D:OnThemeChanged(Paint)
+    end
+
+    Paint()
+    return bar
+end
+
+--[[============================================================================
     Pager
 
     Consumer-style tab content paging: a "Page X of Y" label with Prev/Next
     buttons anchored top-right of the host, and N full-size page frames of
     which only the active one is shown. Single-page pagers hide the chrome
-    entirely. Visuals come from Design (buttons/labels); this module owns
-    only the paging algorithm.
+    entirely. Passing `tabs` (one label per page) replaces the Prev/Next
+    chrome with a pill-tab row along the top-left of the host; SetPage keeps
+    the chips in sync either way. Visuals come from Design (buttons/labels);
+    this module owns only the paging algorithm.
 ============================================================================]]
 
 function UI:CreatePager(parent, opts)
@@ -320,8 +446,9 @@ function UI:CreatePager(parent, opts)
     local buttonWidth = opts.buttonWidth or 56
     local buttonHeight = opts.buttonHeight or 20
     local D = RGX:GetDesign()
+    local useTabs = type(opts.tabs) == "table" and pageCount > 1
 
-    local navHeight = buttonHeight + 8
+    local navHeight = useTabs and ((opts.tabHeight or 22) + 8) or (buttonHeight + 8)
     local topOffset = pageCount > 1 and -navHeight or 0
 
     local frames = {}
@@ -350,7 +477,24 @@ function UI:CreatePager(parent, opts)
     label:SetJustifyH("RIGHT")
     label:SetTextColor(D:Unpack("subtext"))
 
+    -- Pill-tab navigation: the chips replace the Prev/Next row entirely but
+    -- drive the same SetPage path, so page callbacks behave identically.
+    local pillTabs
+    if useTabs then
+        pillTabs = UI:CreatePillTabs(parent, {
+            items = opts.tabs,
+            height = opts.tabHeight or 22,
+            onSelect = function(index) pager:SetPage(index) end,
+        })
+        pillTabs:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -4)
+        pillTabs:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, -4)
+        nav:Hide()
+    end
+
     local function UpdateNav()
+        if pillTabs then
+            pillTabs:SetSelected(pager.page)
+        end
         label:SetText(format("Page %d of %d", pager.page, pageCount))
         local tr, tg, tb = D:Unpack("text")
         local sr, sg, sb = D:Unpack("subtext")
@@ -376,6 +520,7 @@ function UI:CreatePager(parent, opts)
         label = label,
         prevBtn = prevBtn,
         nextBtn = nextBtn,
+        pillTabs = pillTabs,
         page = startPage,
         pageCount = pageCount,
         SetPage = function(self, n)

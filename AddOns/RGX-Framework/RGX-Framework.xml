@@ -62,6 +62,7 @@
   <Script file="modules/collectibles/collectibles.lua" />
   <Script file="modules/loot/loot.lua" />
   <Script file="modules/inventory/inventory.lua" />
+  <Script file="modules/profession/profession.lua" />
   <Script file="modules/triggers/triggers.lua" />
   <Script file="modules/worldmap/worldmap.lua" />
 
