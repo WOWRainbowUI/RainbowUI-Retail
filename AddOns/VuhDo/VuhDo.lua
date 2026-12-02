@@ -186,6 +186,18 @@ local sPrivateTankKeyMigrations = { };
 local sPrivateTankNameMatches = { };
 
 
+
+--
+function VUHDO_getEffectiveMode()
+
+	-- FIXME: operation modes other than neutral are not working post Midnight restrictions
+	return VUHDO_MODE_NEUTRAL;
+
+end
+
+
+
+--
 function VUHDO_vuhdoInitLocalOverrides()
 
 	VUHDO_CONFIG = _G["VUHDO_CONFIG"];
@@ -232,11 +244,8 @@ function VUHDO_vuhdoInitLocalOverrides()
 	VUHDO_INTERNAL_TOGGLES = _G["VUHDO_INTERNAL_TOGGLES"];
 	VUHDO_PANEL_UNITS = _G["VUHDO_PANEL_UNITS"];
 
-	-- FIXME: operation modes other than neutral with 100% trigger are bugged
-	--sTrigger = VUHDO_CONFIG["EMERGENCY_TRIGGER"];
-	--sCurrentMode = VUHDO_CONFIG["MODE"];
-	sTrigger = 100;
-	sCurrentMode = VUHDO_MODE_NEUTRAL;
+	sTrigger = VUHDO_CONFIG["EMERGENCY_TRIGGER"];
+	sCurrentMode = VUHDO_getEffectiveMode();
 
 	VUHDO_DEFAULT_PROFILE = _G["VUHDO_DEFAULT_PROFILE"];
 	VUHDO_DEFAULT_LAYOUT = _G["VUHDO_DEFAULT_LAYOUT"];

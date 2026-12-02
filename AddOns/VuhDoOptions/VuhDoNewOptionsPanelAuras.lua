@@ -117,6 +117,9 @@ local sDefaultAnchorEntry = {
 };
 
 local sLastAuraAnchorStyle = nil;
+local sPendingCopyPanelNum;
+local sPendingCopyAnchorKey;
+local sPendingCopySourceGroupId;
 
 
 
@@ -224,22 +227,9 @@ end
 
 
 --
-local tAnchorKey;
-local tGroupId;
-function VUHDO_panelAurasAnchorGroupButtonClicked(aButton)
+local function VUHDO_panelAurasOpenAuraGroupEditor(aGroupId)
 
-	if not DESIGN_MISC_PANEL_NUM or not VUHDO_PANEL_SETUP or not VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM] then
-		return;
-	end
-
-	tAnchorKey = tostring(VUHDO_PANEL_AURAS_SELECTED_ANCHOR or 1);
-	tGroupId = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"] and VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"][tAnchorKey] and VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"][tAnchorKey]["groupId"];
-
-	if not tGroupId or tGroupId == "" then
-		return;
-	end
-
-	VUHDO_AURA_GROUPS_PENDING_SELECTION = tGroupId;
+	VUHDO_AURA_GROUPS_PENDING_SELECTION = aGroupId;
 
 	VUHDO_MENU_RETURN_TARGET_MAIN = VuhDoNewOptionsTabbedFrameTabsPanelPanelsRadioButton;
 	VUHDO_MENU_RETURN_TARGET = VuhDoNewOptionsPanelPanelRadioPanelAurasRadioButton;
@@ -250,6 +240,112 @@ function VUHDO_panelAurasAnchorGroupButtonClicked(aButton)
 
 	return;
 
+end
+
+
+
+do
+	--
+	local tAnchorKey;
+	local tGroupId;
+	function VUHDO_panelAurasEditGroupButtonClicked(aButton)
+
+		if not DESIGN_MISC_PANEL_NUM or not VUHDO_PANEL_SETUP or not VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM] then
+			return;
+		end
+
+		tAnchorKey = tostring(VUHDO_PANEL_AURAS_SELECTED_ANCHOR or 1);
+		tGroupId = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"] and VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"][tAnchorKey] and VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"][tAnchorKey]["groupId"];
+
+		if not tGroupId or tGroupId == "" then
+			return;
+		end
+
+		if VUHDO_isBuiltInAuraGroup(tGroupId) then
+			sPendingCopyPanelNum = DESIGN_MISC_PANEL_NUM;
+			sPendingCopyAnchorKey = tAnchorKey;
+			sPendingCopySourceGroupId = tGroupId;
+
+			VuhDoYesNoFrameText:SetText(VUHDO_I18N_COPY_DEFAULT_AURA_GROUP_CONFIRM);
+			VuhDoYesNoFrame:SetAttribute("callback", VUHDO_yesNoCopyDefaultAuraGroupCallback);
+
+			VuhDoYesNoFrame:Show();
+
+			return;
+		end
+
+		VUHDO_panelAurasOpenAuraGroupEditor(tGroupId);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tPanelNum;
+	local tAnchorKey;
+	local tSourceGroupId;
+	local tCurrentGroupId;
+	local tNewGroupId;
+	local tGroupCombo;
+	function VUHDO_yesNoCopyDefaultAuraGroupCallback(aDecision)
+
+		tPanelNum = sPendingCopyPanelNum;
+		tAnchorKey = sPendingCopyAnchorKey;
+		tSourceGroupId = sPendingCopySourceGroupId;
+
+		sPendingCopyPanelNum = nil;
+		sPendingCopyAnchorKey = nil;
+		sPendingCopySourceGroupId = nil;
+
+		if VUHDO_YES ~= aDecision then
+			return;
+		end
+
+		if not tPanelNum or not tAnchorKey or not tSourceGroupId then
+			return;
+		end
+
+		if not VUHDO_PANEL_SETUP or not VUHDO_PANEL_SETUP[tPanelNum] or not VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"] then
+			return;
+		end
+
+		tCurrentGroupId = VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"][tAnchorKey] and VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"][tAnchorKey]["groupId"];
+
+		if tCurrentGroupId ~= tSourceGroupId then
+			return;
+		end
+
+		tNewGroupId = VUHDO_cloneAuraGroup(tSourceGroupId, VUHDO_ensureUniqueAuraGroupDisplayName(VUHDO_getAuraGroupDisplayName(tSourceGroupId) .. " (" .. VUHDO_I18N_COPY .. ")"));
+
+		if not tNewGroupId then
+			return;
+		end
+
+		VUHDO_resolveAuraGroupFilter(VUHDO_CONFIG["AURA_GROUPS"][tNewGroupId]);
+
+		VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"][tAnchorKey]["groupId"] = tNewGroupId;
+
+		VUHDO_markAuraGroupChanged(tNewGroupId, true, true);
+
+		VUHDO_initPanelAuraGroupsComboModel();
+
+		tGroupCombo = _G["VuhDoNewOptionsPanelAurasMainPanelAnchorContentPanelGroupCombo"];
+
+		if tGroupCombo then
+			VUHDO_lnfComboBoxInitFromModel(tGroupCombo);
+		end
+
+		VUHDO_panelAurasGroupIdChanged(nil, tNewGroupId);
+
+		VUHDO_panelAurasOpenAuraGroupEditor(tNewGroupId);
+
+		return;
+
+	end
 end
 
 

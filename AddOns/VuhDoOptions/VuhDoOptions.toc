@@ -1,11 +1,11 @@
 ## Title-zhTW: |cffFF7F00[團隊]|r 框架 (巫毒)-設定選項
 ## Notes-zhTW: VuhDo ['vu:du:] - Options |n巫毒治療框架的設定選項。|n|cffffd200使用方法：|r點小地圖按鈕開啟設定。
-## Interface: 120105, 16001
+## Interface: 120107, 120105, 16001
 ## AllowLoadGameType: standard, camelot
 
 ## Title: VuhDo ['vu:du:] - Options
 ## Author: Iza@Gilneas, humfras, Ivaria@Hyjal
-## Version: 3.222
+## Version: 3.223
 ## Notes: VuhDo Options
 ## IconTexture: Interface\AddOns\VuhDo\Images\TemporaryPortrait-Female-BloodElf-VuhDo
 
@@ -105,5 +105,3 @@ VuhDoNewOptionsMove.xml
 VuhDoNewOptionsTabbedFrame.xml
 
 VuhDoBuffWatchSetup.xml
-
-

@@ -22,6 +22,9 @@ local issecretvalue = issecretvalue;
 local ShouldUnitAuraInstanceBeSecret = C_Secrets and C_Secrets.ShouldUnitAuraInstanceBeSecret;
 
 local VUHDO_copyColorTo;
+local VUHDO_copyColorMixinTo;
+local VUHDO_hasSecretColorValues;
+local VUHDO_multiplyColorBrightness;
 local VUHDO_isConfigDemoUsers;
 local VUHDO_displayAurasAtAnchorFromCache;
 local VUHDO_isAuraDisplaySuspended;
@@ -123,16 +126,13 @@ local sEmpty = { };
 local sDebuffTypeCurves;
 local sPlayerArray = { };
 local sBouquetLayerTemplates = { };
-local sBouquetCurves = { };
+local sPowerColorChannelCache = { };
 local sBouquetColors = { };
 local sBouquetTextColors = { };
-local sCurveCache = { };
+local sHealthColorChannelCache = { };
 local sBrightnessCurveCache = { };
 local sTextBrightnessCurveCache = { };
-local sThresholds = { };
-
 local sBouquetStatePool;
-local sThresholdEntryPool;
 local sUnitBouquetActivePool;
 local sValidatorEntryPool;
 
@@ -201,7 +201,6 @@ local sBleedDispelCurve;
 local sEnrageDispelCurve;
 
 local sTransparentColor;
-local sWhiteColor;
 
 local sIsDispelColorType = { };
 
@@ -230,6 +229,9 @@ local sSoundMatcherSpellIds = { };
 local function VUHDO_bouquetsInitLocalOverridesFunctions()
 
 	VUHDO_copyColorTo = _G["VUHDO_copyColorTo"];
+	VUHDO_copyColorMixinTo = _G["VUHDO_copyColorMixinTo"];
+	VUHDO_hasSecretColorValues = _G["VUHDO_hasSecretColorValues"];
+	VUHDO_multiplyColorBrightness = _G["VUHDO_multiplyColorBrightness"];
 	VUHDO_isConfigDemoUsers = _G["VUHDO_isConfigDemoUsers"];
 	VUHDO_getAuraGroupRaw = _G["VUHDO_getAuraGroupRaw"];
 	VUHDO_getAuraGroupDisplayName = _G["VUHDO_getAuraGroupDisplayName"];
@@ -324,7 +326,6 @@ function VUHDO_bouquetsInitLocalOverrides()
 	sIsDispelColorType[VUHDO_AURA_GROUP_COLOR_ALL_DISPEL] = true;
 
 	sBouquetStatePool = VUHDO_createTablePool("BouquetState", 500);
-	sThresholdEntryPool = VUHDO_createTablePool("ThresholdEntry", 100);
 	sValidatorEntryPool = VUHDO_createTablePool("ValidatorEntry", 200);
 	sUnitBouquetActivePool = VUHDO_createTablePool("UnitBouquetActive", 50);
 
@@ -340,7 +341,6 @@ end
 function VUHDO_initSecretColorConstants()
 
 	sTransparentColor = CreateColor(0, 0, 0, 0);
-	sWhiteColor = CreateColor(1, 1, 1, 1);
 
 	return;
 
@@ -659,13 +659,16 @@ end
 
 
 
---
-local tCacheKey;
-function VUHDO_getHealthCurve(aBouquetName, aClassId)
+do
+	--
+	local tCacheKey;
+	function VUHDO_getHealthColorChannels(aBouquetName, aClassId)
 
-	tCacheKey = aBouquetName .. "_" .. (aClassId or 0);
+		tCacheKey = aBouquetName .. "_" .. (aClassId or 0);
 
-	return sCurveCache[tCacheKey] or sCurveCache[aBouquetName .. "_0"];
+		return sHealthColorChannelCache[tCacheKey] or sHealthColorChannelCache[aBouquetName .. "_0"];
+
+	end
 
 end
 
@@ -829,8 +832,8 @@ end
 --
 function VUHDO_clearCurveCache()
 
-	twipe(sCurveCache);
-	twipe(sBouquetCurves);
+	twipe(sHealthColorChannelCache);
+	twipe(sPowerColorChannelCache);
 	twipe(sBouquetColors);
 	twipe(sBouquetTextColors);
 	twipe(sTextBrightnessCurveCache);
@@ -843,236 +846,11 @@ end
 
 do
 	--
-	local tCurve;
-	local tRadio;
-	local tBaseColor;
-	local tLowColor;
-	local tMedColor;
-	local tHighColor;
-	local tClassColor;
-	local tThresholdFraction;
-	local tBaseColorMixin;
-	local tLowColorMixin;
-	local tMedColorMixin;
-	local tHighColorMixin;
-	local tCurrentX;
-	local tThresholdColorMixin;
-	local tItem;
-	local tName;
-	local tEntry;
-	local tHealthBright;
-	function VUHDO_buildCompositeHealthCurve(aBouquet, anInfo)
-
-		twipe(sThresholds);
-
-		tRadio = 3;
-		tBaseColor, tLowColor, tMedColor, tHighColor = nil, nil, nil, nil;
-		tHealthBright = 1;
-
-		if not VUHDO_USER_CLASS_COLORS or not VUHDO_USER_CLASS_GRADIENT_COLORS then
-			VUHDO_initClassColors();
-
-			VUHDO_USER_CLASS_COLORS = _G["VUHDO_USER_CLASS_COLORS"];
-			VUHDO_USER_CLASS_GRADIENT_COLORS = _G["VUHDO_USER_CLASS_GRADIENT_COLORS"];
-		end
-
-		for tCnt = 1, #aBouquet do
-			tItem = aBouquet[tCnt];
-			tName = tItem["name"];
-
-			if tName == "STATUS_HEALTH" then
-				tRadio = tItem["custom"]["radio"] or 3;
-				tHealthBright = tItem["custom"]["bright"] or 1;
-
-				if tRadio == 1 then
-					tBaseColor = tItem["color"];
-				elseif tRadio == 2 then
-					if tItem["custom"]["isClassGradient"] and VUHDO_USER_CLASS_GRADIENT_COLORS and VUHDO_USER_CLASS_GRADIENT_COLORS[anInfo["classId"]] then
-						tClassColor = VUHDO_USER_CLASS_GRADIENT_COLORS[anInfo["classId"]]["min"];
-						tBaseColor = tClassColor or tItem["color"];
-					else
-						tClassColor = VUHDO_USER_CLASS_COLORS and VUHDO_USER_CLASS_COLORS[anInfo["classId"]];
-						tBaseColor = tClassColor or tItem["color"];
-					end
-				else
-					tHighColor = tItem["custom"]["grad_high"] or tItem["color"];
-					tMedColor = tItem["custom"]["grad_med"];
-					tLowColor = tItem["custom"]["grad_low"];
-				end
-			elseif tName == "HEALTH_BELOW" then
-				tEntry = sThresholdEntryPool:get();
-
-				tEntry["type"] = "below";
-				tEntry["percent"] = tItem["custom"][1];
-				tEntry["color"] = tItem["color"];
-
-				tinsert(sThresholds, tEntry);
-			elseif tName == "HEALTH_ABOVE" then
-				tEntry = sThresholdEntryPool:get();
-
-				tEntry["type"] = "above";
-				tEntry["percent"] = tItem["custom"][1];
-				tEntry["color"] = tItem["color"];
-
-				tinsert(sThresholds, tEntry);
-			end
-		end
-
-		tsort(sThresholds, function(a, b) return a["percent"] < b["percent"]; end);
-
-		tCurve = CreateColorCurve();
-		tCurve:SetType(Enum.LuaCurveType.Linear);
-
-		tBaseColorMixin = nil;
-
-		if tBaseColor then
-			if 2 == tRadio then
-				tBaseColorMixin = CreateColor(tBaseColor["R"] * tHealthBright, tBaseColor["G"] * tHealthBright, tBaseColor["B"] * tHealthBright, tBaseColor["O"] or 1);
-			else
-				tBaseColorMixin = CreateColor(tBaseColor["R"], tBaseColor["G"], tBaseColor["B"], tBaseColor["O"] or 1);
-			end
-		end
-
-		tLowColorMixin, tMedColorMixin, tHighColorMixin = nil, nil, nil;
-
-		if tLowColor and tMedColor and tHighColor then
-			tLowColorMixin = CreateColor(tLowColor["R"], tLowColor["G"], tLowColor["B"], tLowColor["O"] or 1);
-			tMedColorMixin = CreateColor(tMedColor["R"], tMedColor["G"], tMedColor["B"], tMedColor["O"] or 1);
-			tHighColorMixin = CreateColor(tHighColor["R"], tHighColor["G"], tHighColor["B"], tHighColor["O"] or 1);
-		end
-
-		if #sThresholds == 0 then
-			if tRadio == 3 and tLowColorMixin then
-				tCurve:AddPoint(0.00, tLowColorMixin);
-				tCurve:AddPoint(0.25, tLowColorMixin);
-				tCurve:AddPoint(0.50, tMedColorMixin);
-				tCurve:AddPoint(0.70, tMedColorMixin);
-				tCurve:AddPoint(0.85, tHighColorMixin);
-				tCurve:AddPoint(1.00, tHighColorMixin);
-			elseif tBaseColorMixin then
-				tCurve:AddPoint(0.00, tBaseColorMixin);
-				tCurve:AddPoint(1.00, tBaseColorMixin);
-			else
-				tCurve:AddPoint(0.00, sWhiteColor);
-				tCurve:AddPoint(1.00, sWhiteColor);
-			end
-
-			return tCurve;
-		end
-
-		tCurrentX = 0;
-
-		for _, tThreshold in ipairs(sThresholds) do
-			tThresholdFraction = tThreshold["percent"] / 100;
-
-			tThresholdColorMixin = CreateColor(
-				tThreshold["color"]["R"], tThreshold["color"]["G"],
-				tThreshold["color"]["B"], tThreshold["color"]["O"] or 1
-			);
-
-			if tThreshold["type"] == "below" then
-				tCurve:AddPoint(tCurrentX, tThresholdColorMixin);
-				tCurve:AddPoint(tThresholdFraction - 0.005, tThresholdColorMixin);
-
-				tCurrentX = tThresholdFraction;
-
-			elseif tThreshold["type"] == "above" then
-				if tCurrentX < tThresholdFraction then
-					if tRadio == 3 and tLowColorMixin then
-						VUHDO_addGradientPointsToRange(tCurve, tCurrentX, tThresholdFraction,
-							tLowColorMixin, tMedColorMixin, tHighColorMixin);
-					elseif tBaseColorMixin then
-						tCurve:AddPoint(tCurrentX, tBaseColorMixin);
-						tCurve:AddPoint(tThresholdFraction - 0.005, tBaseColorMixin);
-					end
-				end
-
-				tCurve:AddPoint(tThresholdFraction, tThresholdColorMixin);
-				tCurve:AddPoint(1.00, tThresholdColorMixin);
-
-				tCurrentX = 1.00;
-			end
-		end
-
-		if tCurrentX < 1.00 then
-			if tRadio == 3 and tLowColorMixin then
-				VUHDO_addGradientPointsToRange(tCurve, tCurrentX, 1.00,
-					tLowColorMixin, tMedColorMixin, tHighColorMixin);
-			elseif tBaseColorMixin then
-				tCurve:AddPoint(tCurrentX, tBaseColorMixin);
-				tCurve:AddPoint(1.00, tBaseColorMixin);
-			end
-		end
-
-		for tIdx = 1, #sThresholds do
-			sThresholdEntryPool:release(sThresholds[tIdx]);
-		end
-
-		twipe(sThresholds);
-
-		return tCurve;
-
-	end
-end
-
-
-
-do
-	--
-	local tModi;
-	local tInvModi;
-	local tR;
-	local tG;
-	local tB;
-	local tRange;
-	local tX;
-	local tColorMixin;
-	function VUHDO_addGradientPointsToRange(aCurve, aStartX, aEndX, aLowColor, aMedColor, aHighColor)
-
-		tRange = aEndX - aStartX;
-
-		for tStep = 0, 6 do
-			tX = aStartX + (tStep / 6) * tRange;
-			tModi = (tX ^ 1.7) * 2;
-
-			if tModi > 1 then
-				tModi = tModi - 1;
-
-				if tModi > 1 then
-					tModi = 1;
-				end
-
-				tInvModi = 1 - tModi;
-
-				tR = aMedColor:GetRed() * tInvModi + aHighColor:GetRed() * tModi;
-				tG = aMedColor:GetGreen() * tInvModi + aHighColor:GetGreen() * tModi;
-				tB = aMedColor:GetBlue() * tInvModi + aHighColor:GetBlue() * tModi;
-			else
-				tInvModi = 1 - tModi;
-
-				tR = aLowColor:GetRed() * tInvModi + aMedColor:GetRed() * tModi;
-				tG = aLowColor:GetGreen() * tInvModi + aMedColor:GetGreen() * tModi;
-				tB = aLowColor:GetBlue() * tInvModi + aMedColor:GetBlue() * tModi;
-			end
-
-			tColorMixin = CreateColor(tR, tG, tB, 1);
-			aCurve:AddPoint(tX, tColorMixin);
-		end
-
-		return;
-
-	end
-end
-
-
-
-do
-	--
 	local tMockInfo;
 	local tItem;
 	local tRadio;
 	local tCacheKey;
-	function VUHDO_prebuildHealthCurvesForBouquet(aBouquetName, aBouquet)
+	function VUHDO_prebuildHealthColorChannels(aBouquetName, aBouquet)
 
 		for tCnt = 1, #aBouquet do
 			tItem = aBouquet[tCnt];
@@ -1087,7 +865,7 @@ do
 						};
 
 						tCacheKey = aBouquetName .. "_" .. tClassId;
-						sCurveCache[tCacheKey] = VUHDO_buildCompositeHealthCurve(aBouquet, tMockInfo);
+						sHealthColorChannelCache[tCacheKey] = VUHDO_buildHealthColorChannels(aBouquet, tMockInfo);
 					end
 				else
 					tMockInfo = {
@@ -1095,7 +873,7 @@ do
 					};
 
 					tCacheKey = aBouquetName .. "_0";
-					sCurveCache[tCacheKey] = VUHDO_buildCompositeHealthCurve(aBouquet, tMockInfo);
+					sHealthColorChannelCache[tCacheKey] = VUHDO_buildHealthColorChannels(aBouquet, tMockInfo);
 				end
 
 				return;
@@ -1111,18 +889,20 @@ end
 
 do
 	--
-	local tPowerCurve;
-	local tThreshold;
 	local tPowerBaseColor;
-	local tWarningColor;
-	local tPowerBaseColorMixin;
 	local tItem;
-	function VUHDO_buildCompositePowerCurve(aBouquet, aPowerType)
+	local tWarningR;
+	local tWarningG;
+	local tWarningB;
+	local tBaseR;
+	local tBaseG;
+	local tBaseB;
+	local tThresholdFraction;
+	function VUHDO_buildPowerColorChannels(aBouquet, aPowerType)
 
-		tPowerCurve = CreateColorCurve();
-		tPowerCurve:SetType(Enum.LuaCurveType.Linear);
+		VUHDO_resetColorPoints();
 
-		tThreshold = nil;
+		tThresholdFraction = nil;
 		tPowerBaseColor = VUHDO_POWER_TYPE_COLORS and VUHDO_POWER_TYPE_COLORS[aPowerType];
 
 		if not tPowerBaseColor then
@@ -1133,30 +913,34 @@ do
 			};
 		end
 
+		tBaseR = tPowerBaseColor["R"];
+		tBaseG = tPowerBaseColor["G"];
+		tBaseB = tPowerBaseColor["B"];
+
 		for tCnt = 1, #aBouquet do
 			tItem = aBouquet[tCnt];
 
 			if tItem["name"] == "MANA_BELOW" then
-				tThreshold = tItem["custom"][1];
+				tThresholdFraction = tItem["custom"][1] / 100;
 
-				tWarningColor = CreateColor(tItem["color"]["R"], tItem["color"]["G"], tItem["color"]["B"], 1);
+				tWarningR = tItem["color"]["R"];
+				tWarningG = tItem["color"]["G"];
+				tWarningB = tItem["color"]["B"];
 
-				tPowerCurve:AddPoint(0.00, tWarningColor);
-				tPowerCurve:AddPoint(tThreshold / 100 - 0.005, tWarningColor);
+				VUHDO_addColorPoint(0.00, tWarningR, tWarningG, tWarningB, 1);
+				VUHDO_addColorPoint(tThresholdFraction - 0.005, tWarningR, tWarningG, tWarningB, 1);
 			end
 		end
 
-		tPowerBaseColorMixin = CreateColor(tPowerBaseColor["R"], tPowerBaseColor["G"], tPowerBaseColor["B"], 1);
-
-		if tThreshold then
-			tPowerCurve:AddPoint(tThreshold / 100, tPowerBaseColorMixin);
+		if tThresholdFraction then
+			VUHDO_addColorPoint(tThresholdFraction, tBaseR, tBaseG, tBaseB, 1);
 		else
-			tPowerCurve:AddPoint(0.00, tPowerBaseColorMixin);
+			VUHDO_addColorPoint(0.00, tBaseR, tBaseG, tBaseB, 1);
 		end
 
-		tPowerCurve:AddPoint(1.00, tPowerBaseColorMixin);
+		VUHDO_addColorPoint(1.00, tBaseR, tBaseG, tBaseB, 1);
 
-		return tPowerCurve;
+		return VUHDO_buildColorChannels();
 
 	end
 end
@@ -1520,7 +1304,7 @@ do
 			return;
 		end
 
-		sBouquetCurves[aBouquetName] = { };
+		sPowerColorChannelCache[aBouquetName] = nil;
 		sBouquetColors[aBouquetName] = { };
 		sBouquetTextColors[aBouquetName] = { };
 
@@ -1565,17 +1349,17 @@ do
 		end
 
 		if tHasPowerValidator then
-			sBouquetCurves[aBouquetName]["power"] = { };
+			sPowerColorChannelCache[aBouquetName] = { };
 
 			for tPowerType = 0, 19 do
 				if VUHDO_POWER_TYPE_COLORS and VUHDO_POWER_TYPE_COLORS[tPowerType] then
-					sBouquetCurves[aBouquetName]["power"][tPowerType] = VUHDO_buildCompositePowerCurve(tBouquet, tPowerType);
+					sPowerColorChannelCache[aBouquetName][tPowerType] = VUHDO_buildPowerColorChannels(tBouquet, tPowerType);
 				end
 			end
 		end
 
 		if tHasHealthValidator then
-			VUHDO_prebuildHealthCurvesForBouquet(aBouquetName, tBouquet);
+			VUHDO_prebuildHealthColorChannels(aBouquetName, tBouquet);
 		end
 
 		VUHDO_buildBouquetLayerTemplate(aBouquetName);
@@ -1753,6 +1537,7 @@ do
 	local tBuildGradFactor;
 	local tTrueTextColor;
 	local tForcedEventTypes;
+	local tTextThreshold;
 	function VUHDO_buildBouquetLayerTemplate(aBouquetName)
 
 		tBouquet = VUHDO_BOUQUETS["STORED"][aBouquetName];
@@ -1785,6 +1570,8 @@ do
 			["booleanValidators"] = { },
 			["dispelValidators"] = { },
 			["spriteCellValidators"] = { },
+			["textThresholds"] = { },
+			["textCurvesByBaseColor"] = { },
 			["nonSecretValidators"] = { },
 			["auraValidators"] = { },
 			["alphaValidators"] = { },
@@ -1893,6 +1680,8 @@ do
 						["timer"] = 0,
 						["duration"] = 0,
 						["timer2"] = 0,
+						["isHealthThreshold"] = false,
+						["useBackground"] = false,
 					};
 
 					if tSpecial["custom_type"] == VUHDO_BOUQUET_CUSTOM_TYPE_STATUSBAR and not tSpecial["no_color"] and tItem["custom"] then
@@ -1996,17 +1785,41 @@ do
 						end
 					end
 
+					tCurveSlot = tTemplate["curveResults"][tCurveIdx];
+					tCurveSlot["useBarColorForText"] = false;
+					tCurveSlot["useThresholdTextCurve"] = false;
+					tCurveSlot["isHealthThreshold"] = tItem["name"] == "HEALTH_ABOVE" or tItem["name"] == "HEALTH_BELOW";
+					tCurveSlot["useBackground"] = tItem["color"] and tItem["color"]["useBackground"] and true or false;
+
 					if tItem["color"] then
 						if tItem["color"]["useBackground"] then
 							tTemplate["useBackground"] = true;
 						end
 
-						if tItem["color"]["useText"] then
-							tTemplate["useText"] = true;
-						end
-
 						if tItem["color"]["useOpacity"] then
 							tTemplate["useOpacity"] = true;
+						end
+
+						if tItem["color"]["useText"] then
+							tTemplate["useText"] = true;
+
+							if tCurveSlot["isHealthThreshold"] then
+								if #tTemplate["textThresholds"] == 0 then
+									tCurveSlot["useThresholdTextCurve"] = true;
+								end
+
+								tTextThreshold = {
+									["isAbove"] = tItem["name"] == "HEALTH_ABOVE",
+									["fraction"] = tItem["custom"][1] / 100,
+									["TR"] = tItem["color"]["TR"],
+									["TG"] = tItem["color"]["TG"],
+									["TB"] = tItem["color"]["TB"],
+								};
+
+								tinsert(tTemplate["textThresholds"], tTextThreshold);
+							else
+								tCurveSlot["useBarColorForText"] = true;
+							end
 						end
 					end
 				elseif tSecretType == VUHDO_SECRET_TYPE_BOOLEAN then
@@ -2268,12 +2081,18 @@ do
 
 		tTemplate["sortedValidators"] = tAllValidators;
 
-		tTemplate["healthCurvesByClassId"] = { };
+		tTemplate["healthChannelsByClassId"] = { };
 
-		tTemplate["healthCurvesByClassId"][0] = VUHDO_getHealthCurve(aBouquetName, nil);
+		tTemplate["healthChannelsByClassId"][0] = VUHDO_getHealthColorChannels(aBouquetName, nil);
 
 		for _, tClassId in ipairs(VUHDO_ALL_CLASS_IDS) do
-			tTemplate["healthCurvesByClassId"][tClassId] = VUHDO_getHealthCurve(aBouquetName, tClassId);
+			tTemplate["healthChannelsByClassId"][tClassId] = VUHDO_getHealthColorChannels(aBouquetName, tClassId);
+		end
+
+		if tTemplate["baseType"] == "health" then
+			tTemplate["thresholdOpacityCurve"] = VUHDO_buildHealthThresholdOpacityFactorCurve(tBouquet);
+			VUHDO_prebuildHealthThresholdOpacityCurves(tTemplate, tBouquet);
+			VUHDO_prebuildHealthThresholdTextCurves(tTemplate, tBouquet);
 		end
 
 		VUHDO_buildSignatureSlotLists(tTemplate);
@@ -2843,7 +2662,6 @@ do
 	local tDuration;
 	local tTimer2;
 	local tColor;
-	local tFactor;
 	local tMaxColor;
 	local tClipL;
 	local tClipR;
@@ -2876,19 +2694,18 @@ do
 						if not tColor then
 							tColor = tInfos["color"];
 						end
+					elseif tColor.GetRGBA then
+						tMaxColor = nil;
+
+						tColor = VUHDO_copyColorMixinTo(tColor, tInfos["color"], txState["workingColor"]);
+
+						if 4 == tSpecial["custom_type"] then
+							VUHDO_multiplyColorBrightness(tColor, tInfos["custom"]["bright"]);
+						end
 					elseif 4 == tSpecial["custom_type"] then
 						tMaxColor = nil;
 
-						tColor = VUHDO_copyColorTo(tColor, txState["workingColor"]);
-						tFactor = tInfos["custom"]["bright"];
-
-						if tColor["useBackground"] then
-							tColor["R"], tColor["G"], tColor["B"] = tColor["R"] * tFactor, tColor["G"] * tFactor, tColor["B"] * tFactor;
-						end
-
-						if tColor["useText"] then
-							tColor["TR"], tColor["TG"], tColor["TB"] = tColor["TR"] * tFactor, tColor["TG"] * tFactor, tColor["TB"] * tFactor;
-						end
+						tColor = VUHDO_multiplyColorBrightness(VUHDO_copyColorTo(tColor, txState["workingColor"]), tInfos["custom"]["bright"]);
 					else
 						tMaxColor = nil;
 					end
@@ -3063,6 +2880,103 @@ end
 
 do
 	--
+	local function VUHDO_evaluateHealthColorChannel(aUnit, aChannel)
+
+		if type(aChannel) == "number" then
+			return aChannel;
+		end
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetHealthColorCurveCall();
+		end
+
+		return UnitHealthPercent(aUnit, true, aChannel);
+
+	end
+
+
+
+	--
+	local function VUHDO_evaluatePowerColorChannel(aUnit, aPowerType, aChannel)
+
+		if type(aChannel) == "number" then
+			return aChannel;
+		end
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetPowerColorCurveCall();
+		end
+
+		return UnitPowerPercent(aUnit, aPowerType, false, aChannel);
+
+	end
+
+
+
+	--
+	local tChannels;
+	local function VUHDO_resolveHealthColor(aUnit, aSecretContext)
+
+		tChannels = aSecretContext["healthChannels"];
+
+		if not tChannels then
+			return nil;
+		end
+
+		if aSecretContext["isHealthColorResolved"] then
+			return aSecretContext["healthColorR"], aSecretContext["healthColorG"],
+				aSecretContext["healthColorB"], aSecretContext["healthColorA"];
+		end
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetColorResolution();
+		end
+
+		aSecretContext["healthColorR"] = VUHDO_evaluateHealthColorChannel(aUnit, tChannels["R"]);
+		aSecretContext["healthColorG"] = VUHDO_evaluateHealthColorChannel(aUnit, tChannels["G"]);
+		aSecretContext["healthColorB"] = VUHDO_evaluateHealthColorChannel(aUnit, tChannels["B"]);
+		aSecretContext["healthColorA"] = VUHDO_evaluateHealthColorChannel(aUnit, tChannels["A"]);
+		aSecretContext["isHealthColorResolved"] = true;
+
+		return aSecretContext["healthColorR"], aSecretContext["healthColorG"],
+			aSecretContext["healthColorB"], aSecretContext["healthColorA"];
+
+	end
+
+
+
+	--
+	local function VUHDO_resolvePowerColor(aUnit, aPowerType, aSecretContext)
+
+		tChannels = aSecretContext["powerChannels"] and aSecretContext["powerChannels"][aPowerType];
+
+		if not tChannels then
+			return nil;
+		end
+
+		if aSecretContext["powerColorType"] == aPowerType then
+			return aSecretContext["powerColorR"], aSecretContext["powerColorG"],
+				aSecretContext["powerColorB"], aSecretContext["powerColorA"];
+		end
+
+		if VUHDO_BOUQUET_PROFILING_ENABLED then
+			VUHDO_recordBouquetColorResolution();
+		end
+
+		aSecretContext["powerColorR"] = VUHDO_evaluatePowerColorChannel(aUnit, aPowerType, tChannels["R"]);
+		aSecretContext["powerColorG"] = VUHDO_evaluatePowerColorChannel(aUnit, aPowerType, tChannels["G"]);
+		aSecretContext["powerColorB"] = VUHDO_evaluatePowerColorChannel(aUnit, aPowerType, tChannels["B"]);
+		aSecretContext["powerColorA"] = VUHDO_evaluatePowerColorChannel(aUnit, aPowerType, tChannels["A"]);
+		aSecretContext["powerColorType"] = aPowerType;
+
+		return aSecretContext["powerColorR"], aSecretContext["powerColorG"],
+			aSecretContext["powerColorB"], aSecretContext["powerColorA"];
+
+	end
+
+
+
+	--
 	local tInfos;
 	local tSpecial;
 	local tSecretType;
@@ -3071,8 +2985,14 @@ do
 	local tTimer;
 	local tDuration;
 	local tTimer2;
-	local tSecretColor;
+	local tClassColor;
+	local tPowerType;
 	local tGradientClassId;
+	local tThresholdOpacityCurve;
+	local tR;
+	local tG;
+	local tB;
+	local tA;
 	function VUHDO_evaluateBouquetSecretCurveLayer(aUnit, aInfo, aBouquet, aLayerTemplate, aValidatorEntry, aCnt)
 
 		tInfos = aBouquet[aCnt];
@@ -3082,19 +3002,27 @@ do
 
 		if tSecretType == VUHDO_SECRET_TYPE_HEALTH_PERCENT then
 			if tResultSlot then
-				tIsActive, _, tTimer, _, tDuration, _, tTimer2, _, _, _, _, _, tSecretColor = tSpecial["validator"](aInfo, tInfos, sSecretsEnabled and txState["secretContext"] or nil);
+				tIsActive, _, tTimer, _, tDuration, _, tTimer2, _, _, _, _, _, tClassColor = tSpecial["validator"](aInfo, tInfos, sSecretsEnabled and txState["secretContext"] or nil);
 
 				tResultSlot["isActive"] = tIsActive;
 
 				if tIsActive then
-					if tSecretColor and tSecretColor.GetRGBA then
-						tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"] = tSecretColor:GetRGBA();
+					tR, tG, tB, tA = VUHDO_resolveHealthColor(aUnit, txState["secretContext"]);
+
+					if tR then
+						tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"] = tR, tG, tB, tA;
+					elseif tClassColor then
+						if VUHDO_BOUQUET_PROFILING_ENABLED then
+							VUHDO_recordBouquetClassColorFallback();
+						end
+
+						tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"] = tClassColor:GetRGBA();
 					end
 
 					tResultSlot["value"] = UnitHealthPercent(aUnit);
 					tResultSlot["timer"] = tTimer or 0;
 					tResultSlot["duration"] = tDuration or 0;
-					tResultSlot["timer2"] = tTimer2 or 0;
+					tResultSlot["timer2"] = tTimer2 or -1;
 				end
 
 				if tResultSlot["useBarTextureGradient"] and tIsActive and tResultSlot["gradientIsClassMode"] then
@@ -3103,23 +3031,42 @@ do
 					tResultSlot["gradientMinMixin"] = tResultSlot["gradientClassMinMixins"][tGradientClassId] or tResultSlot["gradientClassMinMixinFallback"];
 					tResultSlot["gradientMaxMixin"] = tResultSlot["gradientClassMaxMixins"][tGradientClassId] or tResultSlot["gradientClassMaxMixinFallback"];
 				end
+
+				if tResultSlot["useBarTextureGradient"] then
+					tThresholdOpacityCurve = aLayerTemplate["thresholdOpacityCurve"];
+
+					if tIsActive and tThresholdOpacityCurve then
+						tResultSlot["thresholdOpacity"] = UnitHealthPercent(aUnit, true, tThresholdOpacityCurve);
+					else
+						tResultSlot["thresholdOpacity"] = nil;
+					end
+				else
+					tResultSlot["thresholdOpacity"] = nil;
+				end
 			end
 		elseif tSecretType == VUHDO_SECRET_TYPE_POWER_PERCENT then
 			if tResultSlot then
-				tIsActive, _, tTimer, _, tDuration, _, tTimer2, _, _, _, _, _, tSecretColor = tSpecial["validator"](aInfo, tInfos, sSecretsEnabled and txState["secretContext"] or nil);
+				tIsActive, _, tTimer, _, tDuration, _, tTimer2 = tSpecial["validator"](aInfo, tInfos, sSecretsEnabled and txState["secretContext"] or nil);
 
 				tResultSlot["isActive"] = tIsActive;
 
 				if tIsActive then
-					if tSecretColor and not issecretvalue(tSecretColor) then
-						tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"] =
-						tSecretColor:GetRGBA();
+					tPowerType = tSpecial["curvePowerType"];
+
+					if tPowerType == nil then
+						tPowerType = aInfo["powertype"];
+					end
+
+					tR, tG, tB, tA = VUHDO_resolvePowerColor(aUnit, tPowerType, txState["secretContext"]);
+
+					if tR then
+						tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"] = tR, tG, tB, tA;
 					end
 
 					tResultSlot["value"] = UnitPowerPercent(aUnit, aInfo["powertype"]);
 					tResultSlot["timer"] = tTimer or 0;
 					tResultSlot["duration"] = tDuration or 0;
-					tResultSlot["timer2"] = tTimer2 or 0;
+					tResultSlot["timer2"] = tTimer2 or -1;
 				end
 
 				if tResultSlot["useBarTextureGradient"] and tIsActive and tResultSlot["gradientIsClassMode"] then
@@ -3136,15 +3083,17 @@ do
 
 			tTimer = tResultSlot["timer"] or 0;
 			tDuration = tResultSlot["duration"] or 0;
-			tTimer2 = tResultSlot["timer2"] or 0;
+			tTimer2 = tResultSlot["timer2"] or -1;
 
-			if (issecretvalue(tDuration) or tDuration >= 0) and (issecretvalue(tTimer) or tTimer >= 0) then
-				txState["timer"] = tTimer;
-				txState["duration"] = tDuration;
-			end
+			if issecretvalue(tDuration) or tDuration >= 0 then
+				if issecretvalue(tTimer) or tTimer >= 0 then
+					txState["timer"] = tTimer;
+					txState["duration"] = tDuration;
+				end
 
-			if issecretvalue(tTimer2) or tTimer2 >= 0 then
-				txState["timer2"] = tTimer2;
+				if issecretvalue(tTimer2) or tTimer2 >= 0 then
+					txState["timer2"] = tTimer2;
+				end
 			end
 		end
 
@@ -3338,7 +3287,7 @@ end
 
 do
 	--
-	local tHealthCurve;
+	local tHealthChannels;
 	local tValidatorEntry;
 	local tCnt;
 	local tResultSlot;
@@ -3348,17 +3297,19 @@ do
 		txState["activeAuras"] = 0;
 
 		if aLayerTemplate then
-			txState["secretContext"]["powerCurves"] = sBouquetCurves[aBouquetName] and sBouquetCurves[aBouquetName]["power"];
+			txState["secretContext"]["powerChannels"] = sPowerColorChannelCache[aBouquetName];
 			tClassId = aInfo["classId"] or 0;
-			tHealthCurve = aLayerTemplate["healthCurvesByClassId"][tClassId] or aLayerTemplate["healthCurvesByClassId"][0];
+			tHealthChannels = aLayerTemplate["healthChannelsByClassId"][tClassId] or aLayerTemplate["healthChannelsByClassId"][0];
 
 			txState["secretContext"]["blizzardClassColor"] = nil;
+			txState["secretContext"]["isHealthColorResolved"] = false;
+			txState["secretContext"]["powerColorType"] = nil;
 
-			if not tHealthCurve and aInfo["hasSecretClass"] then
+			if not tHealthChannels and aInfo["hasSecretClass"] then
 				txState["secretContext"]["blizzardClassColor"] = aInfo["blizzardClassColor"];
 			end
 
-			txState["secretContext"]["healthCurve"] = tHealthCurve;
+			txState["secretContext"]["healthChannels"] = tHealthChannels;
 			txState["secretContext"]["dispelCurves"] = sDebuffTypeCurves;
 			txState["secretContext"]["defaultDispelCurve"] = VUHDO_getDispelTypeCurve();
 
@@ -3390,6 +3341,7 @@ do
 					tResultSlot["timer"] = 0;
 					tResultSlot["duration"] = 0;
 					tResultSlot["timer2"] = 0;
+					tResultSlot["thresholdOpacity"] = nil;
 				end
 			end
 
@@ -3979,10 +3931,15 @@ do
 
 		tSignatureIdx = tSignatureIdx + 1;
 
-		tColorHash = aResultSlot["color"] and VUHDO_getColorHash(aResultSlot["color"]) or 0;
-
-		if not VUHDO_updateSignatureValue(aState, tSignatureIdx, tColorHash) then
+		if aResultSlot["color"] and VUHDO_hasSecretColorValues(aResultSlot["color"]) then
+			aState[tSignatureIdx] = VUHDO_BOUQUET_SIGNATURE_SECRET;
 			tIsSlotUnchanged = false;
+		else
+			tColorHash = aResultSlot["color"] and VUHDO_getColorHash(aResultSlot["color"]) or 0;
+
+			if not VUHDO_updateSignatureValue(aState, tSignatureIdx, tColorHash) then
+				tIsSlotUnchanged = false;
+			end
 		end
 
 		return tIsSlotUnchanged;
@@ -4408,7 +4365,6 @@ do
 		return VUHDO_forceSecretBouquetChanged(aUnit, aBouquetName);
 
 	end
-
 end
 
 
@@ -4466,7 +4422,8 @@ do
 			VUHDO_evaluateBouquetNonSecret(tUnit, tInfo, tBouquet, tAnzInfos);
 		end
 
-		tHasSecretResults = issecretvalue(txState["icon"]) or issecretvalue(txState["timer"]) or issecretvalue(txState["counter"]) or issecretvalue(txState["duration"]) or VUHDO_hasSecretBooleanResults(tLayerTemplate);
+		tHasSecretResults = issecretvalue(txState["icon"]) or issecretvalue(txState["timer"]) or issecretvalue(txState["counter"]) or issecretvalue(txState["duration"]) or VUHDO_hasSecretBooleanResults(tLayerTemplate)
+			or (txState["isColorInit"] and VUHDO_hasSecretColorValues(txState["color"]));
 
 		if txState["active"] then
 			if not txState["isColorInit"] then
@@ -4480,10 +4437,12 @@ do
 				txState["maxColor"]["TO"], txState["maxColor"]["O"] = 1, 1;
 			end
 
-			tEvalColorHash = VUHDO_getColorHash(txState["color"]);
+			if not tHasSecretResults then
+				tEvalColorHash = VUHDO_getColorHash(txState["color"]);
 
-			if txState["isMaxColorInit"] then
-				tEvalColorHash = tEvalColorHash + VUHDO_getColorHash(txState["maxColor"]) * 100000;
+				if txState["isMaxColorInit"] then
+					tEvalColorHash = tEvalColorHash + VUHDO_getColorHash(txState["maxColor"]) * 100000;
+				end
 			end
 
 			if tHasSecretResults then
@@ -5030,7 +4989,6 @@ do
 		return;
 
 	end
-
 end
 
 
@@ -5214,7 +5172,6 @@ do
 		return tResult;
 
 	end
-
 end
 
 
@@ -5427,7 +5384,6 @@ do
 		return;
 
 	end
-
 end
 
 

@@ -927,14 +927,20 @@ local function VUHDO_fastCacheInitButton(aPanelNum, aButtonNum)
 		VUHDO_HEALTH_BAR_TEXT[tButton][tIndex] = _G[tBar:GetName() .. "LabelLabel"];
 
 		tBar["secretCurveColor"] = { };
+
+		tBar["booleanTextInactiveMixin"] = CreateColor(1, 1, 1, 1);
 	end
 
 	for tIndex, tBar in pairs(VUHDO_BARS_PER_BUTTON[tTargetButton]) do
 		tBar["secretCurveColor"] = { };
+
+		tBar["booleanTextInactiveMixin"] = CreateColor(1, 1, 1, 1);
 	end
 
 	for tIndex, tBar in pairs(VUHDO_BARS_PER_BUTTON[tTotButton]) do
 		tBar["secretCurveColor"] = { };
+
+		tBar["booleanTextInactiveMixin"] = CreateColor(1, 1, 1, 1);
 	end
 
 	VUHDO_BUTTONS_PER_PANEL[aPanelNum][aButtonNum] = tButton;

@@ -74,13 +74,15 @@ VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 		["alt2"] = { "alt-", "2", "focus" },
 		["alt3"] = { "alt-", "3", "menu" },
 
-		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.LAY_ON_HANDS },
-		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.BLESSING_OF_PROTECTION },
+		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.REDEMPTION },
 		["ctrl3"] = { "ctrl-", "3", "menu" },
 
 		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.PALA_CLEANSE },
 		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.PURIFY },
 		["shift3"] = { "shift-", "3", "menu" },
+
+		["ctrlshift1"] = { "ctrl-shift-", "1", VUHDO_SPELL_ID.LAY_ON_HANDS },
+		["ctrlshift2"] = { "ctrl-shift-", "2", VUHDO_SPELL_ID.BLESSING_OF_PROTECTION },
 	},
 
 	["SHAMAN"] = {
@@ -131,13 +133,15 @@ VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 		["alt2"] = { "alt-", "2", "focus" },
 		["alt3"] = { "alt-", "3", "menu" },
 
-		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.INNERVATE },
+		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.REVIVE },
 		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.REMOVE_CURSE },
 		["ctrl3"] = { "ctrl-", "3", "menu" },
 
 		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.CURE_POISON_DRUID },
 		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.ABOLISH_POISON },
 		["shift3"] = { "shift-", "3", "menu" },
+
+		["ctrlshift1"] = { "ctrl-shift-", "1", VUHDO_SPELL_ID.INNERVATE },
 	},
 };
 
@@ -363,7 +367,6 @@ VUHDO_DEFAULT_AURA_GROUPS_FLAVOR_ENTRIES = {
 			["isFromPlayerOrPlayerPet"] = 3,
 			["canApplyAura"] = 3,
 			["nameplateShowAll"] = 3,
-			["nameplateShowPersonal"] = 3,
 		},
 		["conditionsVersion"] = VUHDO_AURA_GROUP_CONDITIONS_VERSION,
 		["isHarmful"] = true,

@@ -34,6 +34,11 @@ local VUHDO_isBossUnit;
 local VUHDO_syncAuraContainersForButton;
 local VUHDO_getDispelAbilities;
 local VUHDO_getPurgeAbilities;
+local VUHDO_initSpellbookSpellCache;
+local VUHDO_getSpellbookSpellId;
+local VUHDO_getSpellInfo;
+local VUHDO_getMouseFocus;
+local VUHDO_getUnitButtonsSafe;
 
 local GetMacroIndexByName = GetMacroIndexByName;
 local GetMacroInfo = GetMacroInfo;
@@ -43,11 +48,79 @@ local GetShapeshiftForm = GetShapeshiftForm;
 local InCombatLockdown = InCombatLockdown;
 local IsUsableItem = IsUsableItem or C_Item.IsUsableItem;
 local pairs = pairs;
+local ipairs = ipairs;
 local strlower = strlower;
+local strfind = string.find;
+local strmatch = string.match;
+local strupper = string.upper;
+local strtrim = strtrim;
+local gsub = string.gsub;
 local format = format;
+local tinsert = table.insert;
+local tconcat = table.concat;
+local twipe = table.wipe;
 local issecretvalue = issecretvalue;
+local HasPetSpells = C_SpellBook.HasPetSpells;
+local GetSpellBookItemInfo = C_SpellBook.GetSpellBookItemInfo;
+local SpellBookSpellBank = Enum.SpellBookSpellBank;
+local IsPossessBarVisible = IsPossessBarVisible or C_ActionBar.IsPossessBarVisible;
+local UnitIsCharmed = UnitIsCharmed;
+local UnitExists = UnitExists;
+local GetItemInfo = C_Item.GetItemInfo;
+local GetItemSpell = C_Item.GetItemSpell;
+local GetInventoryItemID = GetInventoryItemID;
+local GetBindingKey = GetBindingKey;
+local GetCVarBool = GetCVarBool;
+local GetModifiedClick = GetModifiedClick;
+local GetClickBindingProfileInfo = C_ClickBindings.GetProfileInfo;
+local GetStringFromModifiers = GetStringFromModifiers;
+local GetSpellName = C_Spell.GetSpellName;
+local ClickBindingType = Enum.ClickBindingType;
+local ClickBindingInteraction = Enum.ClickBindingInteraction;
 
 local sIsCliqueCompat;
+local sEmpty = { };
+local sKeyDumpActions = { };
+local sKeyDumpActionList = { };
+local sKeyDumpPetSpellNames = { };
+local sKeyDumpBlizzBindings = { };
+
+local sKeyDumpModifierOrder = {
+	"",
+	"alt",
+	"ctrl",
+	"shift",
+	"altctrl",
+	"altshift",
+	"ctrlshift",
+	"altctrlshift",
+};
+
+local sClickBindingTypeNames = {
+	[ClickBindingType.None] = "None",
+	[ClickBindingType.Spell] = "Spell",
+	[ClickBindingType.Macro] = "Macro",
+	[ClickBindingType.Interaction] = "Interaction",
+	[ClickBindingType.PetAction] = "PetAction",
+};
+
+local sKeyDumpLineEntries = { };
+local sKeyDumpLinePrefix = "";
+local sKeyDumpLineWidth = 0;
+local sKeyDumpMaxLineWidth = 90;
+local sKeyDumpNotes = { };
+
+local sKeyDumpBuiltInCommands = {
+	[VUHDO_SPELL_KEY_ASSIST] = true,
+	[VUHDO_SPELL_KEY_FOCUS] = true,
+	[VUHDO_SPELL_KEY_TARGET] = true,
+	[VUHDO_SPELL_KEY_EXTRAACTIONBUTTON] = true,
+	[VUHDO_SPELL_KEY_MENU] = true,
+	[VUHDO_SPELL_KEY_TELL] = true,
+	[VUHDO_SPELL_KEY_DROPDOWN] = true,
+	[VUHDO_SPELL_KEY_MOUSELOOK] = true,
+	[VUHDO_SPELL_KEY_PING] = true,
+};
 
 local sHealButtonAttributeChangedSnippet = [[
 	if name == "vuhdo-unit-exists" and value == "false" and sHealButton then
@@ -149,6 +222,11 @@ function VUHDO_keySetupInitLocalOverrides()
 	VUHDO_syncAuraContainersForButton = _G["VUHDO_syncAuraContainersForButton"];
 	VUHDO_getDispelAbilities = _G["VUHDO_getDispelAbilities"];
 	VUHDO_getPurgeAbilities = _G["VUHDO_getPurgeAbilities"];
+	VUHDO_initSpellbookSpellCache = _G["VUHDO_initSpellbookSpellCache"];
+	VUHDO_getSpellbookSpellId = _G["VUHDO_getSpellbookSpellId"];
+	VUHDO_getSpellInfo = _G["VUHDO_getSpellInfo"];
+	VUHDO_getMouseFocus = _G["VUHDO_getMouseFocus"];
+	VUHDO_getUnitButtonsSafe = _G["VUHDO_getUnitButtonsSafe"];
 
 	sIsCliqueCompat = VUHDO_CONFIG["IS_CLIQUE_COMPAT_MODE"];
 
@@ -336,7 +414,10 @@ local function _VUHDO_setupHealButtonAttributes(aModiKey, aButtonId, anAction, a
 		else
 			anAction = VUHDO_REPLACE_SPELL_NAME[anAction] or anAction;
 
-			if VUHDO_NATIVE_ASSIGN_SPELLS[anAction] then
+			if VUHDO_isItemIdAction(anAction) then
+				VUHDO_safeSetAttribute(aButton, aModiKey .. "type" .. aButtonId, "item");
+				VUHDO_safeSetAttribute(aButton, aModiKey .. "item" .. aButtonId, anAction);
+			elseif VUHDO_NATIVE_ASSIGN_SPELLS[anAction] then
 				VUHDO_safeSetAttribute(aButton, aModiKey .. "type" .. aButtonId, "spell");
 				VUHDO_safeSetAttribute(aButton, aModiKey .. "spell" .. aButtonId, anAction);
 			elseif VUHDO_isSpellKnown(anAction) or VUHDO_IN_COMBAT_RELOG or anAction == "13" or anAction == "14" then -- Spells may not be initialized yet
@@ -427,7 +508,9 @@ function VUHDO_getSecureActionForBinding(anAction, anUsesPet)
 	else
 		anAction = VUHDO_REPLACE_SPELL_NAME[anAction] or anAction;
 
-		if VUHDO_NATIVE_ASSIGN_SPELLS[anAction] then
+		if VUHDO_isItemIdAction(anAction) then
+			return "item", anAction;
+		elseif VUHDO_NATIVE_ASSIGN_SPELLS[anAction] then
 			return "spell", anAction;
 		elseif VUHDO_isSpellKnown(anAction) or VUHDO_IN_COMBAT_RELOG or anAction == "13" or anAction == "14" then
 			if VUHDO_REZ_SPELLS_NAMES[anAction] then
@@ -491,6 +574,10 @@ function VUHDO_getMacroTemplateForAction(anAction)
 	elseif "mouselook" == tActionLow then
 		return "";
 	elseif "menu" == tActionLow or "tell" == tActionLow or "dropdown" == tActionLow then
+		return "";
+	end
+
+	if VUHDO_isItemIdAction(anAction) then
 		return "";
 	end
 
@@ -888,6 +975,7 @@ local tUnit;
 local tInfo;
 local tBuff;
 function VUHDO_setupSmartCast(aButton)
+
 	if InCombatLockdown() or UnitIsDeadOrGhost("player")
 		or (VUHDO_PLAYER_CLASS == "PRIEST" and GetShapeshiftForm() == 4) then -- Priest Spirit of Redemption?
 		return false;
@@ -955,4 +1043,1113 @@ function VUHDO_setupSmartCast(aButton)
 	end
 
 	return false;
+end
+
+
+
+--
+local function VUHDO_keyDumpFormatYesNo(anIsYes)
+
+	if anIsYes then
+		return "|cff00ff00yes|r";
+	end
+
+	return "|cffff0000no|r";
+
+end
+
+
+
+--
+local function VUHDO_keyDumpFormatValue(aValue)
+
+	if aValue == nil or aValue == "" then
+		return "-";
+	end
+
+	return tostring(aValue);
+
+end
+
+
+
+--
+local function VUHDO_keyDumpFormatMacroText(aMacroText)
+
+	if not aMacroText or aMacroText == "" then
+		return "-";
+	end
+
+	return (gsub((gsub(tostring(aMacroText), "\r", "")), "\n", " | "));
+
+end
+
+
+
+--
+local function VUHDO_keyDumpMatchesFilter(anAction, aFilter)
+
+	if not aFilter or aFilter == "" then
+		return true;
+	end
+
+	return strlower(anAction) == strlower(aFilter);
+
+end
+
+
+
+--
+local function VUHDO_keyDumpStripColorCodes(aText)
+
+	return (gsub((gsub(aText, "|c%x%x%x%x%x%x%x%x", "")), "|r", ""));
+
+end
+
+
+
+--
+local function VUHDO_keyDumpFlushEntries()
+
+	if #sKeyDumpLineEntries == 0 then
+		return;
+	end
+
+	VUHDO_Msg(sKeyDumpLinePrefix .. tconcat(sKeyDumpLineEntries, "  "));
+	twipe(sKeyDumpLineEntries);
+	sKeyDumpLineWidth = 0;
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_keyDumpBeginEntries(aPrefix)
+
+	VUHDO_keyDumpFlushEntries();
+	sKeyDumpLinePrefix = aPrefix;
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tVisibleWidth;
+	function VUHDO_keyDumpAddEntry(anEntry)
+
+		tVisibleWidth = #VUHDO_keyDumpStripColorCodes(anEntry);
+
+		if tVisibleWidth > sKeyDumpMaxLineWidth then
+			VUHDO_keyDumpFlushEntries();
+			tinsert(sKeyDumpLineEntries, anEntry);
+			VUHDO_keyDumpFlushEntries();
+
+			return;
+		end
+
+		if sKeyDumpLineWidth > 0 and (sKeyDumpLineWidth + 2 + tVisibleWidth) > sKeyDumpMaxLineWidth then
+			VUHDO_keyDumpFlushEntries();
+		end
+
+		if sKeyDumpLineWidth > 0 then
+			sKeyDumpLineWidth = sKeyDumpLineWidth + 2;
+		end
+
+		tinsert(sKeyDumpLineEntries, anEntry);
+		sKeyDumpLineWidth = sKeyDumpLineWidth + tVisibleWidth;
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tUpperModifierText;
+	function VUHDO_keyDumpGetModifierKey(aModifierText)
+
+		if not aModifierText or aModifierText == "" then
+			return "";
+		end
+
+		tUpperModifierText = strupper(aModifierText);
+
+		return (strfind(tUpperModifierText, "ALT") and "alt" or "")
+			.. ((strfind(tUpperModifierText, "CTRL") or strfind(tUpperModifierText, "CONTROL")) and "ctrl" or "")
+			.. (strfind(tUpperModifierText, "SHIFT") and "shift" or "");
+
+	end
+end
+
+
+
+--
+local function VUHDO_keyDumpGetButtonId(aButtonName)
+
+	if aButtonName == "LeftButton" then
+		return "1";
+	elseif aButtonName == "RightButton" then
+		return "2";
+	elseif aButtonName == "MiddleButton" then
+		return "3";
+	end
+
+	return (strmatch(aButtonName, "^Button(%d+)$"));
+
+end
+
+
+
+--
+local function VUHDO_keyDumpGetModifierLabel(aModifierKey)
+
+	if aModifierKey == "" then
+		return "";
+	end
+
+	return aModifierKey .. "-";
+
+end
+
+
+
+--
+local function VUHDO_keyDumpFormatBindingKeys(aKey1, aKey2, anUnboundText)
+
+	if aKey1 and aKey2 then
+		return aKey1 .. "/" .. aKey2;
+	elseif aKey1 or aKey2 then
+		return aKey1 or aKey2;
+	end
+
+	return anUnboundText;
+
+end
+
+
+
+do
+	--
+	local tBlizzType;
+	function VUHDO_keyDumpGetBlizzConflictText(aModifierKey, aButtonId)
+
+		tBlizzType = sKeyDumpBlizzBindings[aModifierKey .. aButtonId];
+
+		if tBlizzType == ClickBindingType.Spell
+			or tBlizzType == ClickBindingType.Macro
+			or tBlizzType == ClickBindingType.PetAction then
+			return " |cffFF0000CONFLICT|r Blizzard click binding overrides";
+		end
+
+		return "";
+
+	end
+end
+
+
+
+--
+local function VUHDO_keyDumpQueueAction(anAction)
+
+	if sKeyDumpActions[anAction] then
+		return;
+	end
+
+	sKeyDumpActions[anAction] = true;
+	tinsert(sKeyDumpActionList, anAction);
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tIsKnown;
+	local tBookSpellId;
+	local tNameSpellId;
+	local tPetSpellId;
+	local tItemId;
+	local tItemName;
+	local tMacroId;
+	local tIsSpellIdMismatch;
+	local tEntry;
+	local tLabelLength;
+	function VUHDO_keyDumpAddNameResolutionEntry(anAction)
+
+		tEntry = "|cffB0E0E6" .. anAction .. ":|r";
+		tLabelLength = #tEntry;
+
+		if sKeyDumpBuiltInCommands[strlower(anAction)] then
+			tEntry = tEntry .. " command";
+			tMacroId = GetMacroIndexByName(anAction);
+
+			if tMacroId ~= 0 then
+				tEntry = tEntry .. " macro |cffFF0000AMBIGUOUS|r";
+			end
+
+			VUHDO_keyDumpAddEntry(tEntry);
+
+			return;
+		end
+
+		tIsKnown = VUHDO_isSpellKnown(anAction);
+		tBookSpellId = VUHDO_getSpellbookSpellId(anAction);
+		_, _, _, _, _, _, tNameSpellId = VUHDO_getSpellInfo(anAction);
+		tPetSpellId = sKeyDumpPetSpellNames[anAction];
+		tMacroId = GetMacroIndexByName(anAction);
+
+		tIsSpellIdMismatch = tNameSpellId ~= nil and tBookSpellId ~= nil and tNameSpellId ~= tBookSpellId;
+
+		if tIsSpellIdMismatch then
+			tEntry = tEntry .. " book " .. tBookSpellId .. " name " .. tNameSpellId .. " |cffFF0000MISMATCH|r";
+		elseif tBookSpellId then
+			tEntry = tEntry .. " book " .. tBookSpellId;
+		elseif tNameSpellId then
+			tEntry = tEntry .. " spell " .. tNameSpellId;
+		elseif tIsKnown then
+			tEntry = tEntry .. " known";
+		end
+
+		if tPetSpellId then
+			tEntry = tEntry .. " pet " .. tPetSpellId .. " |cffFF0000MISMATCH|r";
+		end
+
+		if VUHDO_isItemIdAction(anAction) then
+			tItemId = strmatch(anAction, "^item:(%d+)$");
+			tEntry = tEntry .. " item " .. tItemId;
+			tItemName = GetItemInfo(anAction);
+
+			if tItemName then
+				tEntry = tEntry .. " [" .. tItemName .. "]";
+			end
+		elseif anAction == "13" or anAction == "14" then
+			tEntry = tEntry .. " slot " .. anAction;
+		elseif IsUsableItem(anAction) then
+			tEntry = tEntry .. " item";
+		end
+
+		if tMacroId ~= 0 then
+			tEntry = tEntry .. " macro";
+		end
+
+		if #tEntry == tLabelLength then
+			tEntry = tEntry .. " none";
+		end
+
+		VUHDO_keyDumpAddEntry(tEntry);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tUpperModifierKey;
+	function VUHDO_keyDumpQueueCastKeyOverlapNote(aCastKey, aCastLabel, aModifierKey, aButtonId, anAction)
+
+		if not aCastKey or aCastKey == "" or aCastKey == "NONE" then
+			return;
+		end
+
+		tUpperModifierKey = strupper(aModifierKey);
+
+		if strfind(tUpperModifierKey, strupper(aCastKey)) then
+			tinsert(sKeyDumpNotes, format("  |cffFFA500** Note:|r %s key %s overlaps mouse binding %s%s: %s",
+				aCastLabel,
+				aCastKey,
+				VUHDO_keyDumpGetModifierLabel(aModifierKey),
+				aButtonId,
+				anAction));
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tBlizzProfileInfo;
+	local tBindingCount;
+	local tBlizzModifierText;
+	local tModifierKey;
+	local tButtonId;
+	local tBlizzActionText;
+	local tBlizzTypeName;
+	function VUHDO_keyDumpPrintBlizzBindings()
+
+		twipe(sKeyDumpBlizzBindings);
+		tBlizzProfileInfo = GetClickBindingProfileInfo();
+		tBindingCount = 0;
+
+		VUHDO_Msg("|cffFFA500** Blizzard Click Bindings:|r");
+
+		if not tBlizzProfileInfo then
+			VUHDO_Msg("  None");
+
+			return;
+		end
+
+		VUHDO_keyDumpBeginEntries("  ");
+
+		for _, tBlizzEntry in ipairs(tBlizzProfileInfo) do
+			if tBlizzEntry["button"] then
+				tBlizzModifierText = GetStringFromModifiers(tBlizzEntry["modifiers"]);
+				tModifierKey = VUHDO_keyDumpGetModifierKey(tBlizzModifierText);
+				tButtonId = VUHDO_keyDumpGetButtonId(tBlizzEntry["button"]);
+
+				if tButtonId then
+					sKeyDumpBlizzBindings[tModifierKey .. tButtonId] = tBlizzEntry["type"];
+				end
+
+				if tBlizzEntry["type"] == ClickBindingType.Spell or tBlizzEntry["type"] == ClickBindingType.PetAction then
+					tBlizzActionText = GetSpellName(tBlizzEntry["actionID"]) or tostring(tBlizzEntry["actionID"]);
+				elseif tBlizzEntry["type"] == ClickBindingType.Macro then
+					tBlizzActionText = GetMacroInfo(tBlizzEntry["actionID"]) or tostring(tBlizzEntry["actionID"]);
+				elseif tBlizzEntry["type"] == ClickBindingType.Interaction then
+					if tBlizzEntry["actionID"] == ClickBindingInteraction.Target then
+						tBlizzActionText = "Target";
+					else
+						tBlizzActionText = "Menu";
+					end
+				else
+					tBlizzActionText = "-";
+				end
+
+				tBlizzTypeName = sClickBindingTypeNames[tBlizzEntry["type"]] or "Unknown";
+
+				tBindingCount = tBindingCount + 1;
+
+				VUHDO_keyDumpAddEntry(format("%s-%s: %s %s",
+					tBlizzModifierText ~= "" and tBlizzModifierText or "none",
+					tBlizzEntry["button"],
+					tBlizzTypeName,
+					tBlizzActionText));
+			end
+		end
+
+		VUHDO_keyDumpFlushEntries();
+
+		if tBindingCount == 0 then
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+--
+function VUHDO_keyDumpPrintState(aNumPetSpells)
+
+	VUHDO_Msg("|cffFFA500** State:|r");
+	VUHDO_Msg(format("  |cffB0E0E6Pet:|r %s |cffB0E0E6Charmed:|r %s |cffB0E0E6Possess Bar:|r %s |cffB0E0E6Pet Spells:|r %s |cffB0E0E6Combat:|r %s",
+		VUHDO_keyDumpFormatYesNo(UnitExists("pet")),
+		VUHDO_keyDumpFormatYesNo(UnitIsCharmed("player")),
+		VUHDO_keyDumpFormatYesNo(IsPossessBarVisible()),
+		VUHDO_keyDumpFormatValue(aNumPetSpells or 0),
+		VUHDO_keyDumpFormatYesNo(InCombatLockdown())));
+
+	return;
+
+end
+
+
+
+--
+function VUHDO_keyDumpPrintCastSettings(aSelfCastKey, aFocusCastKey, aMouseoverCastKey)
+
+	VUHDO_Msg("|cffFFA500** Game Cast Settings:|r");
+	VUHDO_Msg(format("  |cffB0E0E6Auto Self Cast:|r %s |cffB0E0E6Self Cast Key:|r %s |cffB0E0E6Focus Cast Key:|r %s",
+		VUHDO_keyDumpFormatYesNo(GetCVarBool("autoSelfCast")),
+		VUHDO_keyDumpFormatValue(aSelfCastKey),
+		VUHDO_keyDumpFormatValue(aFocusCastKey)));
+	VUHDO_Msg(format("  |cffB0E0E6Mouseover Cast:|r %s |cffB0E0E6Mouseover Cast Key:|r %s |cffB0E0E6Key Down:|r %s |cffB0E0E6VuhDo Mouse Up:|r %s",
+		VUHDO_keyDumpFormatYesNo(GetCVarBool("enableMouseoverCast")),
+		VUHDO_keyDumpFormatValue(aMouseoverCastKey),
+		VUHDO_keyDumpFormatYesNo(GetCVarBool("ActionButtonUseKeyDown")),
+		VUHDO_keyDumpFormatYesNo(VUHDO_CONFIG["ON_MOUSE_UP"])));
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tSpellBookItemInfo;
+	local tIsPetSpellListed;
+	function VUHDO_keyDumpPrintPetSpellbook(aNumPetSpells)
+
+		VUHDO_Msg("|cffFFA500** Pet Spellbook:|r");
+
+		tIsPetSpellListed = false;
+
+		if aNumPetSpells and aNumPetSpells > 0 then
+			VUHDO_keyDumpBeginEntries("  ");
+
+			for tSlot = 1, aNumPetSpells do
+				tSpellBookItemInfo = GetSpellBookItemInfo(tSlot, SpellBookSpellBank.Pet);
+
+				if tSpellBookItemInfo and tSpellBookItemInfo["name"] then
+					tIsPetSpellListed = true;
+					sKeyDumpPetSpellNames[tSpellBookItemInfo["name"]] = tSpellBookItemInfo["spellID"];
+
+					VUHDO_keyDumpAddEntry(format("%s (%s)", tSpellBookItemInfo["name"], tostring(tSpellBookItemInfo["spellID"])));
+				end
+			end
+
+			VUHDO_keyDumpFlushEntries();
+		end
+
+		if not tIsPetSpellListed then
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tSpellAssignments;
+	local tHostileAssignments;
+	local tBindingCount;
+	local tBinding;
+	local tAction;
+	local tModifierLabel;
+	local tConflictText;
+	local tMacroId;
+	local tMacroBody;
+	function VUHDO_keyDumpPrintBindings(anActionFilter, aSelfCastKey, aFocusCastKey, aMouseoverCastKey)
+
+		tSpellAssignments = _G["VUHDO_SPELL_ASSIGNMENTS"] or sEmpty;
+		tHostileAssignments = _G["VUHDO_HOSTILE_SPELL_ASSIGNMENTS"] or sEmpty;
+
+		VUHDO_Msg("|cffFFA500** Bindings:|r");
+
+		tBindingCount = 0;
+
+		VUHDO_keyDumpBeginEntries("  |cffB0E0E6Mouse:|r ");
+
+		for _, tModifierKey in ipairs(sKeyDumpModifierOrder) do
+			for tCnt = 1, VUHDO_NUM_MOUSE_BUTTONS do
+				tBinding = tSpellAssignments[tModifierKey .. tCnt];
+
+				if tBinding then
+					tAction = tBinding[3];
+
+					if (tAction or "") ~= "" and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+						tBindingCount = tBindingCount + 1;
+						tModifierLabel = VUHDO_keyDumpGetModifierLabel(tModifierKey);
+						tConflictText = VUHDO_keyDumpGetBlizzConflictText(tModifierKey, tCnt);
+
+						VUHDO_keyDumpAddEntry(format("|cffB0E0E6%s%s:|r %s%s", tModifierLabel, tCnt, tAction, tConflictText));
+
+						VUHDO_keyDumpQueueAction(tAction);
+
+						VUHDO_keyDumpQueueCastKeyOverlapNote(aSelfCastKey, "Self cast", tModifierKey, tCnt, tAction);
+						VUHDO_keyDumpQueueCastKeyOverlapNote(aFocusCastKey, "Focus cast", tModifierKey, tCnt, tAction);
+						VUHDO_keyDumpQueueCastKeyOverlapNote(aMouseoverCastKey, "Mouseover cast", tModifierKey, tCnt, tAction);
+					end
+				end
+			end
+		end
+
+		VUHDO_keyDumpBeginEntries("  |cffB0E0E6Hostile:|r ");
+
+		for _, tModifierKey in ipairs(sKeyDumpModifierOrder) do
+			for tCnt = 1, VUHDO_NUM_MOUSE_BUTTONS do
+				tBinding = tHostileAssignments[tModifierKey .. tCnt];
+
+				if tBinding then
+					tAction = tBinding[3];
+
+					if (tAction or "") ~= "" and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+						tBindingCount = tBindingCount + 1;
+						tModifierLabel = VUHDO_keyDumpGetModifierLabel(tModifierKey);
+						tConflictText = VUHDO_keyDumpGetBlizzConflictText(tModifierKey, tCnt);
+
+						VUHDO_keyDumpAddEntry(format("|cffB0E0E6%s%s:|r %s%s", tModifierLabel, tCnt, tAction, tConflictText));
+
+						VUHDO_keyDumpQueueAction(tAction);
+					end
+				end
+			end
+		end
+
+		VUHDO_keyDumpFlushEntries();
+
+		for tNoteIdx = 1, #sKeyDumpNotes do
+			VUHDO_Msg(sKeyDumpNotes[tNoteIdx]);
+		end
+
+		if tBindingCount == 0 then
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tKeyboardSpells;
+	local tBindingCount;
+	local tAction;
+	local tMacroId;
+	local tMacroBody;
+	local tKey1;
+	local tKey2;
+	local tKeyLabel;
+	function VUHDO_keyDumpPrintGlobalKeys(anActionFilter)
+
+		tKeyboardSpells = _G["VUHDO_SPELLS_KEYBOARD"] or sEmpty;
+
+		VUHDO_Msg("|cffFFA500** Keys Global:|r");
+
+		tBindingCount = 0;
+
+		VUHDO_keyDumpBeginEntries("  ");
+
+		for tCnt = 1, VUHDO_NUM_KEYBOARD_KEYS do
+			tAction = tKeyboardSpells[format("SPELL%d", tCnt)];
+
+			if (tAction or "") ~= "" and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+				tBindingCount = tBindingCount + 1;
+				tKey1, tKey2 = GetBindingKey(format("VUHDO_KEY_ASSIGN_%d", tCnt));
+				tKeyLabel = VUHDO_keyDumpFormatBindingKeys(tKey1, tKey2, "|cffFF0000UNBOUND|r");
+
+				tMacroId = GetMacroIndexByName(format("VuhDoAuto%d", tCnt));
+
+				if tMacroId ~= 0 then
+					_, _, tMacroBody = GetMacroInfo(tMacroId);
+
+					VUHDO_keyDumpAddEntry(format("%d %s: %s [%s]", tCnt, tKeyLabel, tAction, VUHDO_keyDumpFormatMacroText(tMacroBody)));
+				else
+					VUHDO_keyDumpAddEntry(format("%d %s: %s", tCnt, tKeyLabel, tAction));
+				end
+
+				VUHDO_keyDumpQueueAction(tAction);
+			end
+		end
+
+		VUHDO_keyDumpFlushEntries();
+
+		tKey1, tKey2 = GetBindingKey("VUHDO_KEY_ASSIGN_SMART_BUFF");
+		tKeyLabel = VUHDO_keyDumpFormatBindingKeys(tKey1, tKey2, "none");
+
+		VUHDO_Msg(format("  |cffB0E0E6Smart Buff:|r %s", tKeyLabel));
+
+		if tBindingCount == 0 then
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tKeyboardSpells;
+	local tBindingCount;
+	local tAction;
+	local tKey;
+	local tCustomMacro;
+	local tEntry;
+	function VUHDO_keyDumpPrintLocalKeys(anActionFilter)
+
+		tKeyboardSpells = _G["VUHDO_SPELLS_KEYBOARD"] or sEmpty;
+
+		VUHDO_Msg("|cffFFA500** Keys Local:|r");
+
+		tBindingCount = 0;
+
+		VUHDO_keyDumpBeginEntries("  ");
+
+		for tIndex, tEntries in ipairs(tKeyboardSpells["INTERNAL"] or sEmpty) do
+			tAction = tEntries[1];
+			tKey = tEntries[2];
+			tCustomMacro = tEntries[3];
+
+			if (tAction or "") ~= "" and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+				tBindingCount = tBindingCount + 1;
+
+				if (tKey or "") == "" then
+					tEntry = format("|cffFF0000UNBOUND|r: %s", tAction);
+				else
+					tEntry = format("%s: %s", tKey, tAction);
+				end
+
+				if (tCustomMacro or "") ~= "" and not VUHDO_isActionValid(tAction, false) then
+					tEntry = tEntry .. " custom=[" .. VUHDO_keyDumpFormatMacroText(tCustomMacro) .. "]";
+				else
+					VUHDO_keyDumpQueueAction(tAction);
+				end
+
+				VUHDO_keyDumpAddEntry(tEntry);
+			end
+		end
+
+		VUHDO_keyDumpFlushEntries();
+
+		if tBindingCount == 0 then
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tKeyboardSpells;
+	local tBindingCount;
+	local tAssignIdx;
+	local tWheelEntry;
+	local tHostileEntry;
+	local tFriendlyAction;
+	local tHostileAction;
+	function VUHDO_keyDumpPrintWheel(anActionFilter)
+
+		tKeyboardSpells = _G["VUHDO_SPELLS_KEYBOARD"] or sEmpty;
+
+		VUHDO_Msg("|cffFFA500** Mouse Wheel:|r");
+
+		tBindingCount = 0;
+
+		VUHDO_keyDumpBeginEntries("  ");
+
+		for tIndex, tWheelLabel in ipairs(VUHDO_WHEEL_BINDINGS) do
+			tAssignIdx = VUHDO_WHEEL_INDEX_BINDING[tIndex];
+			tWheelEntry = (tKeyboardSpells["WHEEL"] or sEmpty)[tAssignIdx] or sEmpty;
+			tHostileEntry = (tKeyboardSpells["HOSTILE_WHEEL"] or sEmpty)[tAssignIdx] or sEmpty;
+			tFriendlyAction = tWheelEntry[3] or "";
+			tHostileAction = tHostileEntry[3] or "";
+
+			if (tFriendlyAction ~= "" or tHostileAction ~= "")
+				and (VUHDO_keyDumpMatchesFilter(tFriendlyAction, anActionFilter)
+					or VUHDO_keyDumpMatchesFilter(tHostileAction, anActionFilter)) then
+				tBindingCount = tBindingCount + 1;
+
+				if tFriendlyAction ~= "" then
+					VUHDO_keyDumpQueueAction(tFriendlyAction);
+				end
+
+				if tHostileAction ~= "" then
+					VUHDO_keyDumpQueueAction(tHostileAction);
+				end
+
+				if tFriendlyAction == "" then
+					tFriendlyAction = "-";
+				end
+
+				if tHostileAction == "" then
+					tHostileAction = "-";
+				end
+
+				VUHDO_keyDumpAddEntry(format("%s: %s / %s", tWheelLabel, tFriendlyAction, tHostileAction));
+			end
+		end
+
+		VUHDO_keyDumpFlushEntries();
+
+		if tBindingCount == 0 then
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tItemId;
+	local tItemName;
+	local tUseSpellName;
+	local tEntry;
+	function VUHDO_keyDumpAddAutoFireSlotEntry(aLabel, aSlotNum, anIsEnabled)
+
+		tEntry = format("|cffB0E0E6%s %d:|r %s", aLabel, aSlotNum, VUHDO_keyDumpFormatYesNo(anIsEnabled));
+
+		if anIsEnabled then
+			tItemId = GetInventoryItemID("player", aSlotNum);
+
+			if tItemId then
+				tItemName = GetItemInfo(tItemId);
+				_, tUseSpellName = GetItemSpell(tItemId);
+				tEntry = tEntry .. " " .. tostring(tItemId);
+
+				if tItemName then
+					tEntry = tEntry .. " [" .. tItemName .. "]";
+				end
+
+				if tUseSpellName then
+					tEntry = tEntry .. " use=" .. tUseSpellName;
+				else
+					tEntry = tEntry .. " |cffFF0000NO USE|r";
+				end
+			else
+				tEntry = tEntry .. " |cffFF0000NO USE|r";
+			end
+		end
+
+		VUHDO_keyDumpAddEntry(tEntry);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tSpellConfig;
+	local tIsMasterOn;
+	local tIsAnyFireOptionOn;
+	local tEntry;
+	local tCustomSpell;
+	local tCustomUnit;
+	local tIsCustomOn;
+	function VUHDO_keyDumpPrintAutoFire()
+
+		tSpellConfig = _G["VUHDO_SPELL_CONFIG"] or sEmpty;
+
+		VUHDO_Msg("|cffFFA500** Auto-Fire:|r");
+
+		tIsMasterOn = tSpellConfig["IS_AUTO_FIRE"];
+
+		VUHDO_Msg(format("  |cffB0E0E6Auto Fire:|r %s |cffB0E0E6Out Of Combat:|r %s |cffB0E0E6HoTs:|r %s",
+			VUHDO_keyDumpFormatYesNo(tIsMasterOn),
+			VUHDO_keyDumpFormatYesNo(tSpellConfig["IS_FIRE_OUT_FIGHT"]),
+			VUHDO_keyDumpFormatYesNo(tSpellConfig["IS_FIRE_HOT"])));
+
+		tIsAnyFireOptionOn = tSpellConfig["IS_FIRE_GLOVES"]
+			or tSpellConfig["IS_FIRE_TRINKET_1"]
+			or tSpellConfig["IS_FIRE_TRINKET_2"]
+			or (tSpellConfig["IS_FIRE_CUSTOM_1"] and not VUHDO_strempty(tSpellConfig["FIRE_CUSTOM_1_SPELL"]))
+			or (tSpellConfig["IS_FIRE_CUSTOM_2"] and not VUHDO_strempty(tSpellConfig["FIRE_CUSTOM_2_SPELL"]));
+
+		if not tIsMasterOn and tIsAnyFireOptionOn then
+			VUHDO_Msg("  |cffFF0000MASTER OFF|r sub-options enabled but will not fire");
+		end
+
+		VUHDO_keyDumpBeginEntries("  ");
+
+		VUHDO_keyDumpAddAutoFireSlotEntry("Gloves", 10, tSpellConfig["IS_FIRE_GLOVES"]);
+		VUHDO_keyDumpAddAutoFireSlotEntry("Trinket 1", 13, tSpellConfig["IS_FIRE_TRINKET_1"]);
+		VUHDO_keyDumpAddAutoFireSlotEntry("Trinket 2", 14, tSpellConfig["IS_FIRE_TRINKET_2"]);
+
+		for tCustomIdx = 1, 2 do
+			tIsCustomOn = tSpellConfig["IS_FIRE_CUSTOM_" .. tCustomIdx];
+			tCustomSpell = tSpellConfig["FIRE_CUSTOM_" .. tCustomIdx .. "_SPELL"];
+			tCustomUnit = tSpellConfig["custom" .. tCustomIdx .. "Unit"] or "";
+			tEntry = format("|cffB0E0E6Custom %d:|r %s", tCustomIdx, VUHDO_keyDumpFormatYesNo(tIsCustomOn));
+
+			if tIsCustomOn and not VUHDO_strempty(tCustomSpell) then
+				tEntry = tEntry .. " " .. tCustomSpell;
+
+				if tCustomUnit ~= "" then
+					tEntry = tEntry .. " unit=" .. tCustomUnit;
+				end
+
+				VUHDO_keyDumpQueueAction(tCustomSpell);
+			end
+
+			VUHDO_keyDumpAddEntry(tEntry);
+		end
+
+		VUHDO_keyDumpFlushEntries();
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tAttrType;
+	local tAttrSpell;
+	local tAttrItem;
+	local tAttrMacro;
+	local tLowerAttrType;
+	local tConflictText;
+	local tEntry;
+	function VUHDO_keyDumpAddButtonAttributeEntry(aButton, aLabel, anAttrPrefix, anAttrSuffix, aModifierKey, aButtonId)
+
+		tAttrType = aButton:GetAttribute(anAttrPrefix .. "type" .. anAttrSuffix);
+		tAttrSpell = aButton:GetAttribute(anAttrPrefix .. "spell" .. anAttrSuffix);
+		tAttrItem = aButton:GetAttribute(anAttrPrefix .. "item" .. anAttrSuffix);
+		tAttrMacro = aButton:GetAttribute(anAttrPrefix .. "macrotext" .. anAttrSuffix);
+
+		tLowerAttrType = tAttrType and strlower(tostring(tAttrType)) or "";
+		tConflictText = "";
+
+		if aModifierKey and aButtonId
+			and ("target" == tLowerAttrType or "menu" == tLowerAttrType or "togglemenu" == tLowerAttrType)
+			and not sKeyDumpBlizzBindings[aModifierKey .. aButtonId] then
+			tConflictText = " |cffFF0000CONFLICT|r no Blizzard interaction binding, click ignored";
+		end
+
+		tEntry = format("|cffB0E0E6%s:|r %s", aLabel, VUHDO_keyDumpFormatValue(tAttrType));
+
+		if tAttrSpell and tAttrSpell ~= "" then
+			tEntry = tEntry .. " spell=" .. tostring(tAttrSpell);
+		end
+
+		if tAttrItem and tAttrItem ~= "" then
+			tEntry = tEntry .. " item=" .. tostring(tAttrItem);
+		end
+
+		if tAttrMacro and tAttrMacro ~= "" then
+			tEntry = tEntry .. " macro=[" .. VUHDO_keyDumpFormatMacroText(tAttrMacro) .. "]";
+		end
+
+		tEntry = tEntry .. tConflictText;
+
+		VUHDO_keyDumpAddEntry(tEntry);
+
+		return;
+
+	end
+end
+
+
+
+--
+function VUHDO_keyDumpPrintAllNameResolutions()
+
+	VUHDO_Msg("|cffFFA500** Name Resolution:|r");
+
+	if #sKeyDumpActionList == 0 then
+		VUHDO_Msg("  None");
+	else
+		VUHDO_keyDumpBeginEntries("  ");
+
+		for tActionIdx = 1, #sKeyDumpActionList do
+			VUHDO_keyDumpAddNameResolutionEntry(sKeyDumpActionList[tActionIdx]);
+		end
+
+		VUHDO_keyDumpFlushEntries();
+	end
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tSpellAssignments;
+	local tKeyboardSpells;
+	local tFocusFrame;
+	local tButton;
+	local tButtons;
+	local tBinding;
+	local tAction;
+	local tModifierLabel;
+	local tAttrPrefix;
+	local tKey;
+	local tAssignIdx;
+	local tWheelEntry;
+	local tAttrSuffix;
+	local tLabel;
+	function VUHDO_keyDumpPrintButtonAttributes(anActionFilter)
+
+		tSpellAssignments = _G["VUHDO_SPELL_ASSIGNMENTS"] or sEmpty;
+		tKeyboardSpells = _G["VUHDO_SPELLS_KEYBOARD"] or sEmpty;
+
+		tFocusFrame = VUHDO_getMouseFocus();
+		tButton = tFocusFrame and VUHDO_findButtonFromChild(tFocusFrame);
+
+		if tButton and not VUHDO_BUTTON_CACHE[tButton] then
+			tButton = nil;
+		end
+
+		if not tButton then
+			tButtons = VUHDO_getUnitButtonsSafe("player");
+
+			for _, tUnitButton in pairs(tButtons) do
+				tButton = tUnitButton;
+
+				break;
+			end
+		end
+
+		if tButton then
+			VUHDO_Msg(format("|cffFFA500** Button Attributes:|r %s (%s)",
+				tostring(tButton:GetName()),
+				VUHDO_keyDumpFormatValue(tButton:GetAttribute("unit") or tButton["raidid"])));
+
+			VUHDO_keyDumpBeginEntries("  |cffB0E0E6Mouse:|r ");
+
+			for _, tModifierKey in ipairs(sKeyDumpModifierOrder) do
+				for tCnt = 1, VUHDO_NUM_MOUSE_BUTTONS do
+					tBinding = tSpellAssignments[tModifierKey .. tCnt];
+
+					if tBinding then
+						tAction = tBinding[3];
+
+						if (tAction or "") ~= "" and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+							tAttrPrefix = VUHDO_MODIFIER_KEYS[tModifierKey];
+							tModifierLabel = VUHDO_keyDumpGetModifierLabel(tModifierKey);
+							tLabel = tModifierLabel .. tCnt;
+
+							VUHDO_keyDumpAddButtonAttributeEntry(tButton, tLabel, tAttrPrefix, tCnt, tModifierKey, tCnt);
+						end
+					end
+				end
+			end
+
+			VUHDO_keyDumpFlushEntries();
+
+			VUHDO_keyDumpBeginEntries("  |cffB0E0E6Key:|r ");
+
+			for tIndex, tEntries in ipairs(tKeyboardSpells["INTERNAL"] or sEmpty) do
+				tAction = tEntries[1];
+				tKey = tEntries[2];
+				tAttrSuffix = "-ik" .. tIndex;
+
+				if (tAction or "") ~= "" and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+					if (tKey or "") == "" then
+						tLabel = format("ik%d", tIndex);
+					else
+						tLabel = tKey;
+					end
+
+					VUHDO_keyDumpAddButtonAttributeEntry(tButton, tLabel, "", tAttrSuffix);
+				end
+			end
+
+			VUHDO_keyDumpFlushEntries();
+
+			VUHDO_keyDumpBeginEntries("  |cffB0E0E6Wheel:|r ");
+
+			for tIndex, tWheelLabel in ipairs(VUHDO_WHEEL_BINDINGS) do
+				tAssignIdx = VUHDO_WHEEL_INDEX_BINDING[tIndex];
+				tWheelEntry = (tKeyboardSpells["WHEEL"] or sEmpty)[tAssignIdx];
+
+				if tWheelEntry then
+					tAction = tWheelEntry[3];
+					tAttrSuffix = tWheelEntry[2];
+
+					if (tAction or "") ~= "" and tAttrSuffix and VUHDO_keyDumpMatchesFilter(tAction, anActionFilter) then
+						VUHDO_keyDumpAddButtonAttributeEntry(tButton, tWheelLabel, "", tAttrSuffix);
+					end
+				end
+			end
+
+			VUHDO_keyDumpFlushEntries();
+		else
+			VUHDO_Msg("|cffFFA500** Button Attributes:|r");
+			VUHDO_Msg("  None");
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tActionFilter;
+	local tNumPetSpells;
+	local tSelfCastKey;
+	local tFocusCastKey;
+	local tMouseoverCastKey;
+	function VUHDO_dumpKeyDiagnostics(anActionFilter)
+
+		twipe(sKeyDumpActions);
+		twipe(sKeyDumpActionList);
+		twipe(sKeyDumpPetSpellNames);
+		twipe(sKeyDumpNotes);
+		twipe(sKeyDumpLineEntries);
+		sKeyDumpLineWidth = 0;
+		sKeyDumpLinePrefix = "";
+
+		tActionFilter = anActionFilter and strtrim(anActionFilter) or nil;
+
+		VUHDO_initSpellbookSpellCache();
+
+		tNumPetSpells = HasPetSpells();
+
+		VUHDO_Msg("|cffFFD100--- Key Binding Diagnostics ---|r");
+
+		if tActionFilter and tActionFilter ~= "" then
+			VUHDO_Msg(format("|cffFFA500** Filter:|r %s", tActionFilter));
+		end
+
+		tSelfCastKey = GetModifiedClick("SELFCAST");
+		tFocusCastKey = GetModifiedClick("FOCUSCAST");
+		tMouseoverCastKey = GetModifiedClick("MOUSEOVERCAST");
+
+		VUHDO_keyDumpPrintState(tNumPetSpells);
+		VUHDO_keyDumpPrintCastSettings(tSelfCastKey, tFocusCastKey, tMouseoverCastKey);
+		VUHDO_keyDumpPrintPetSpellbook(tNumPetSpells);
+		VUHDO_keyDumpPrintBlizzBindings();
+		VUHDO_keyDumpPrintBindings(tActionFilter, tSelfCastKey, tFocusCastKey, tMouseoverCastKey);
+		VUHDO_keyDumpPrintGlobalKeys(tActionFilter);
+		VUHDO_keyDumpPrintLocalKeys(tActionFilter);
+		VUHDO_keyDumpPrintWheel(tActionFilter);
+		VUHDO_keyDumpPrintAutoFire();
+		VUHDO_keyDumpPrintAllNameResolutions();
+		VUHDO_keyDumpPrintButtonAttributes(tActionFilter);
+
+		VUHDO_Msg("|cffFFD100--- End of Key Binding Diagnostics ---|r");
+
+		return;
+
+	end
+end
+
+
+
+--
+function VUHDO_keyHelp()
+
+	VUHDO_Msg("|cffFFD100--- Key Commands ---|r");
+	VUHDO_Msg("  |cffB0E0E6/vd key dump [action]|r - Dump mouse, keys global/local, wheel, auto-fire, conflicts, name resolution, and button attributes");
+	VUHDO_Msg("  |cffB0E0E6/vd key|r - Show this help");
+	VUHDO_Msg("|cffFFD100--- End of Key Commands ---|r");
+
+	return;
+
 end

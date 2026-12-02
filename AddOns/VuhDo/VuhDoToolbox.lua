@@ -1306,6 +1306,15 @@ end
 
 
 --
+function VUHDO_getSpellbookSpellId(aSpellName)
+
+	return VUHDO_SPELLBOOK_CACHE_SPELL_NAME[aSpellName];
+
+end
+
+
+
+--
 function VUHDO_initTalentSpellCaches()
 
 	if InCombatLockdown() then
@@ -1645,6 +1654,19 @@ end
 
 
 --
+function VUHDO_isItemIdAction(anAction)
+
+	if not anAction then
+		return false;
+	end
+
+	return strfind(anAction, "^item:%d+$") ~= nil;
+
+end
+
+
+
+--
 local tActionLowerName;
 local tIsMacroKnown;
 local tIsSpellKnown; 
@@ -1654,6 +1676,10 @@ function VUHDO_isActionValid(anActionName, anIsCustom, anIsHostile)
 
 	if (anActionName or "") == "" then
 		return nil;
+	end
+
+	if VUHDO_isItemIdAction(anActionName) then
+		return VUHDO_I18N_ITEM, 1, 1, 0.8, "ITM";
 	end
 
 	tIsHostileAction = false;
@@ -1807,18 +1833,34 @@ end
 
 --
 function VUHDO_compressAllBouquets()
+
+	if not VUHDO_BOUQUETS or not VUHDO_BOUQUETS["STORED"] then
+		return;
+	end
+
 	for tName, _ in pairs(VUHDO_BOUQUETS["STORED"]) do
 		VUHDO_BOUQUETS["STORED"][tName] = VUHDO_compressTable(VUHDO_BOUQUETS["STORED"][tName]);
 	end
+
+	return;
+
 end
 
 
 
 --
 function VUHDO_decompressAllBouquets()
+
+	if not VUHDO_BOUQUETS or not VUHDO_BOUQUETS["STORED"] then
+		return;
+	end
+
 	for tName, _ in pairs(VUHDO_BOUQUETS["STORED"]) do
 		VUHDO_BOUQUETS["STORED"][tName] = VUHDO_decompressIfCompressed(VUHDO_BOUQUETS["STORED"][tName]);
 	end
+
+	return;
+
 end
 
 

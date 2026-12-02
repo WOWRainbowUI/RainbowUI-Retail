@@ -5,6 +5,7 @@
 	<Script file="VuhDoFlavorRules.lua" />
 	<Script file="VuhDoClassData.lua" />
 	<Script file="VuhDoBuffData.lua" />
+	<Script file="VuhDoAuraRankData.lua" />
 	<Script file="VuhDoDebuffData.lua" />
 	<Script file="VuhDoDefaultsData.lua" />
 	<Script file="VuhDoBouquetData.lua" />

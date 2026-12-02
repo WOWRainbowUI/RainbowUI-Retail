@@ -94,12 +94,14 @@ VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 		["alt3"] = { "alt-", "3", "menu" },
 
 		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.HOLY_LIGHT },
-		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.LAY_ON_HANDS },
+		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.REDEMPTION },
 		["ctrl3"] = { "ctrl-", "3", "menu" },
 
 		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.LIGHT_OF_DAWN },
 		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.PALA_CLEANSE },
 		["shift3"] = { "shift-", "3", "menu" },
+
+		["ctrlshift1"] = { "ctrl-shift-", "1", VUHDO_SPELL_ID.LAY_ON_HANDS },
 	},
 
 	["SHAMAN"] = {
@@ -148,13 +150,15 @@ VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 		["alt2"] = { "alt-", "2", "focus" },
 		["alt3"] = { "alt-", "3", "menu" },
 
-		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.INNERVATE },
+		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.REVIVE },
 		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.LIFEBLOOM },
 		["ctrl3"] = { "ctrl-", "3", "menu" },
 
-		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.TRANQUILITY },
 		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.NATURES_CURE },
 		["shift3"] = { "shift-", "3", "menu" },
+
+		["ctrlshift1"] = { "ctrl-shift-", "1", VUHDO_SPELL_ID.INNERVATE },
+		["ctrlshift2"] = { "ctrl-shift-", "2", VUHDO_SPELL_ID.TRANQUILITY },
 	},
 
 	["MONK"] = {
@@ -168,13 +172,15 @@ VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 		["alt2"] = { "alt-", "2", "focus" },
 		["alt3"] = { "alt-", "3", "menu" },
 
-		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.REVIVAL },
-		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.LIFE_COCOON },
+		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.RESUSCITATE },
 		["ctrl3"] = { "ctrl-", "3", "menu" },
 
 		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.VIVIFY },
 		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.DETOX },
 		["shift3"] = { "shift-", "3", "menu" },
+
+		["ctrlshift1"] = { "ctrl-shift-", "1", VUHDO_SPELL_ID.REVIVAL },
+		["ctrlshift2"] = { "ctrl-shift-", "2", VUHDO_SPELL_ID.LIFE_COCOON },
 	},
 
 	["EVOKER"] = {
@@ -188,12 +194,14 @@ VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 		["alt3"] = { "alt-", "3", "menu" },
 
 		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.DREAM_BREATH },
-		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.DREAM_FLIGHT },
+		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.RETURN },
 		["ctrl3"] = { "ctrl-", "3", "menu" },
 
 		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.CAUTERIZING_FLAME },
 		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.NATURALIZE },
 		["shift3"] = { "shift-", "3", "menu" },
+
+		["ctrlshift2"] = { "ctrl-shift-", "2", VUHDO_SPELL_ID.DREAM_FLIGHT },
 	},
 };
 

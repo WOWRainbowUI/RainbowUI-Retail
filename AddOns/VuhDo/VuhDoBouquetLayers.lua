@@ -7,6 +7,8 @@ local format = string.format;
 
 local CreateFrame = CreateFrame;
 local InCombatLockdown = InCombatLockdown;
+local UnitHealthPercent = UnitHealthPercent;
+local issecretvalue = issecretvalue;
 
 local VUHDO_META_NEW_ARRAY = VUHDO_META_NEW_ARRAY;
 local VUHDO_BOUQUET_BUFFS_SPECIAL;
@@ -56,6 +58,10 @@ local VUHDO_copyStatusBarFillTexture;
 local VUHDO_getBouquetLayerTemplate;
 local VUHDO_invalidatePanelButtonInits;
 local VUHDO_deferSyncOverlaysForUnit;
+local VUHDO_buildHealthThresholdTextCurves;
+local VUHDO_getBaseTextColorKey;
+local VUHDO_getOpacityScaleKey;
+local VUHDO_copyStatusBarTextureUnclipped;
 
 local VUHDO_OVERLAY_CONTAINERS = VUHDO_OVERLAY_CONTAINERS or { };
 local VUHDO_OVERLAY_SLOT_HOSTS = VUHDO_OVERLAY_SLOT_HOSTS or { };
@@ -85,6 +91,13 @@ local VUHDO_TARGET_TYPE_TEXTURE = 2;
 local VUHDO_TARGET_TYPE_BORDER = 3;
 
 local sCurrentOpacity = 1;
+local sThresholdOpacityColor;
+local sPendingGradientOpacity;
+local sPendingGradientMinMixin;
+local sPendingGradientMaxMixin;
+local sBaseTextR;
+local sBaseTextG;
+local sBaseTextB;
 
 
 
@@ -170,6 +183,10 @@ function VUHDO_bouquetLayersInitLocalOverrides()
 	VUHDO_getBouquetLayerTemplate = _G["VUHDO_getBouquetLayerTemplate"];
 	VUHDO_invalidatePanelButtonInits = _G["VUHDO_invalidatePanelButtonInits"];
 	VUHDO_deferSyncOverlaysForUnit = _G["VUHDO_deferSyncOverlaysForUnit"];
+	VUHDO_buildHealthThresholdTextCurves = _G["VUHDO_buildHealthThresholdTextCurves"];
+	VUHDO_getBaseTextColorKey = _G["VUHDO_getBaseTextColorKey"];
+	VUHDO_getOpacityScaleKey = _G["VUHDO_getOpacityScaleKey"];
+	VUHDO_copyStatusBarTextureUnclipped = _G["VUHDO_copyStatusBarTextureUnclipped"];
 
 	sAlphaChainStepEntryPool = VUHDO_createTablePool("AlphaChainStepEntry", 100);
 	sAlphaChainPool = VUHDO_createTablePool("AlphaChain", 50, VUHDO_createAlphaChainDelegate, VUHDO_cleanupAlphaChainDelegate);
@@ -1105,132 +1122,405 @@ end
 
 
 
---
-local tBarText;
-local tBarTextSolo;
-local tLifeText;
-local tInactiveMixin;
-local function VUHDO_applyTextColorToBar(aBar, aR, aG, aB)
+do
+	--
+	local tBarText;
+	local tBarTextSolo;
+	local tLifeText;
+	function VUHDO_setBarTextColor(aBar, aR, aG, aB)
 
-	VUHDO_resetBarTextVertexColor(aBar);
-
-	if not aBar["booleanTextInactiveMixin"] then
-		aBar["booleanTextInactiveMixin"] = CreateColor(1, 1, 1, 1);
-	end
-
-	aBar["booleanTextInactiveMixin"]:SetRGBA(aR or 1, aG or 1, aB or 1, 1);
-
-	tBarText = VUHDO_getBarText(aBar);
-
-	if tBarText then
-		tBarText:SetTextColor(aR or 1, aG or 1, aB or 1);
-	end
-
-	tBarTextSolo = VUHDO_getBarTextSolo(aBar);
-
-	if tBarTextSolo then
-		tBarTextSolo:SetTextColor(aR or 1, aG or 1, aB or 1);
-	end
-
-	tLifeText = VUHDO_getLifeText(aBar);
-
-	if tLifeText then
-		tLifeText:SetTextColor(aR or 1, aG or 1, aB or 1);
-	end
-
-	return;
-
-end
-
-
-
---
-local tValidatorEntry;
-local tWinningTextIdx;
-local tWinningTextIndex;
-local tSpecial;
-local tTrueTextMixin;
-local tFalseTextMixin;
-local function VUHDO_applyBooleanTextToBar(aBar, aSecretBool, aTrueTextMixin, aFalseTextMixin)
-
-	tBarText = VUHDO_getBarText(aBar);
-
-	if tBarText then
-		tBarText:SetTextColor(1, 1, 1);
-		tBarText:SetVertexColorFromBoolean(aSecretBool, aTrueTextMixin, aFalseTextMixin);
-	end
-
-	tBarTextSolo = VUHDO_getBarTextSolo(aBar);
-
-	if tBarTextSolo then
-		tBarTextSolo:SetTextColor(1, 1, 1);
-		tBarTextSolo:SetVertexColorFromBoolean(aSecretBool, aTrueTextMixin, aFalseTextMixin);
-	end
-
-	tLifeText = VUHDO_getLifeText(aBar);
-
-	if tLifeText then
-		tLifeText:SetTextColor(1, 1, 1);
-		tLifeText:SetVertexColorFromBoolean(aSecretBool, aTrueTextMixin, aFalseTextMixin);
-	end
-
-	aBar["booleanTextStamped"] = true;
-
-	VUHDO_restoreLifeTextAlpha(aBar);
-
-	return;
-
-end
-
-
-
---
-local function VUHDO_applyBooleanTextLayers(aBar, aLayerTemplate)
-
-	if not aLayerTemplate["hasBools"] then
 		VUHDO_resetBarTextVertexColor(aBar);
 
+		tBarText = VUHDO_getBarText(aBar);
+
+		if tBarText then
+			tBarText:SetTextColor(aR or 1, aG or 1, aB or 1);
+		end
+
+		tBarTextSolo = VUHDO_getBarTextSolo(aBar);
+
+		if tBarTextSolo then
+			tBarTextSolo:SetTextColor(aR or 1, aG or 1, aB or 1);
+		end
+
+		tLifeText = VUHDO_getLifeText(aBar);
+
+		if tLifeText then
+			tLifeText:SetTextColor(aR or 1, aG or 1, aB or 1);
+		end
+
 		return;
+
 	end
 
-	tWinningTextIdx = nil;
-	tWinningTextIndex = nil;
 
-	for tIdx = 1, #aLayerTemplate["booleanResults"] do
-		tResultSlot = aLayerTemplate["booleanResults"][tIdx];
-		tValidatorEntry = aLayerTemplate["booleanValidators"][tIdx];
 
-		if tResultSlot["color"] and tResultSlot["color"]["useText"] and tResultSlot["activeTextColorMixin"] and tResultSlot["secretBool"] ~= nil then
-			if not tWinningTextIndex or tValidatorEntry["index"] < tWinningTextIndex then
-				tWinningTextIdx = tIdx;
-				tWinningTextIndex = tValidatorEntry["index"];
+	--
+	function VUHDO_setBarBooleanTextInactiveColor(aBar, aR, aG, aB)
+
+		aBar["booleanTextInactiveMixin"]:SetRGBA(aR or 1, aG or 1, aB or 1, 1);
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_applyBaseTextColorToBar(aBar, aR, aG, aB)
+
+		if aR and aG and aB and not issecretvalue(aR) and not issecretvalue(aG) and not issecretvalue(aB) then
+			sBaseTextR = aR;
+			sBaseTextG = aG;
+			sBaseTextB = aB;
+		end
+
+		VUHDO_setBarBooleanTextInactiveColor(aBar, aR, aG, aB);
+
+		VUHDO_setBarTextColor(aBar, aR, aG, aB);
+
+		return;
+
+	end
+
+
+
+	--
+	local tBarText;
+	local tBarTextSolo;
+	local tLifeText;
+	local function VUHDO_applyBooleanTextToBar(aBar, aSecretBool, aTrueTextMixin, aFalseTextMixin)
+
+		tBarText = VUHDO_getBarText(aBar);
+
+		if tBarText then
+			tBarText:SetTextColor(1, 1, 1);
+			tBarText:SetVertexColorFromBoolean(aSecretBool, aTrueTextMixin, aFalseTextMixin);
+		end
+
+		tBarTextSolo = VUHDO_getBarTextSolo(aBar);
+
+		if tBarTextSolo then
+			tBarTextSolo:SetTextColor(1, 1, 1);
+			tBarTextSolo:SetVertexColorFromBoolean(aSecretBool, aTrueTextMixin, aFalseTextMixin);
+		end
+
+		tLifeText = VUHDO_getLifeText(aBar);
+
+		if tLifeText then
+			tLifeText:SetTextColor(1, 1, 1);
+			tLifeText:SetVertexColorFromBoolean(aSecretBool, aTrueTextMixin, aFalseTextMixin);
+		end
+
+		aBar["booleanTextStamped"] = true;
+
+		VUHDO_restoreLifeTextAlpha(aBar);
+
+		return;
+
+	end
+
+
+
+	--
+	local tInactiveMixin;
+	local tValidatorEntry;
+	local tWinningResultIdx;
+	local tWinningPriority;
+	local tSpecial;
+	local tTrueTextMixin;
+	local tFalseTextMixin;
+	local tResultSlot;
+	function VUHDO_applyBooleanTextLayers(aBar, aLayerTemplate)
+
+		if not aLayerTemplate["hasBools"] then
+			VUHDO_resetBarTextVertexColor(aBar);
+
+			return;
+		end
+
+		tWinningResultIdx = nil;
+		tWinningPriority = nil;
+
+		for tIdx = 1, #aLayerTemplate["booleanResults"] do
+			tResultSlot = aLayerTemplate["booleanResults"][tIdx];
+			tValidatorEntry = aLayerTemplate["booleanValidators"][tIdx];
+
+			if tResultSlot["color"] and tResultSlot["color"]["useText"] and tResultSlot["activeTextColorMixin"] and tResultSlot["secretBool"] ~= nil then
+				if not tWinningPriority or tValidatorEntry["index"] < tWinningPriority then
+					tWinningResultIdx = tIdx;
+					tWinningPriority = tValidatorEntry["index"];
+				end
 			end
 		end
-	end
 
-	if not tWinningTextIdx then
-		VUHDO_resetBarTextVertexColor(aBar);
+		if not tWinningResultIdx then
+			VUHDO_resetBarTextVertexColor(aBar);
+
+			return;
+		end
+
+		tResultSlot = aLayerTemplate["booleanResults"][tWinningResultIdx];
+		tValidatorEntry = aLayerTemplate["booleanValidators"][tWinningResultIdx];
+		tSpecial = tValidatorEntry["special"];
+		tInactiveMixin = aBar["booleanTextInactiveMixin"] or sIdentityTextColor;
+
+		if tSpecial and tSpecial["isInverted"] then
+			tTrueTextMixin = tInactiveMixin;
+			tFalseTextMixin = tResultSlot["activeTextColorMixin"];
+		else
+			tTrueTextMixin = tResultSlot["activeTextColorMixin"];
+			tFalseTextMixin = tInactiveMixin;
+		end
+
+		VUHDO_applyBooleanTextToBar(aBar, tResultSlot["secretBool"], tTrueTextMixin, tFalseTextMixin);
 
 		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tFillTexture;
+	local function VUHDO_anchorBarGradientLayerMask(aMask, aBar)
+
+		tFillTexture = aBar:GetStatusBarTexture();
+
+		aMask:ClearAllPoints();
+
+		if tFillTexture then
+			VUHDO_PixelUtil.SetPoint(aMask, "TOPLEFT", tFillTexture, "TOPLEFT", 0, 0);
+			VUHDO_PixelUtil.SetPoint(aMask, "BOTTOMRIGHT", tFillTexture, "BOTTOMRIGHT", 0, 0);
+		end
+
+		return;
+
 	end
 
-	tResultSlot = aLayerTemplate["booleanResults"][tWinningTextIdx];
-	tValidatorEntry = aLayerTemplate["booleanValidators"][tWinningTextIdx];
-	tSpecial = tValidatorEntry["special"];
-	tInactiveMixin = aBar["booleanTextInactiveMixin"] or sIdentityTextColor;
 
-	if tSpecial and tSpecial["isInverted"] then
-		tTrueTextMixin = tInactiveMixin;
-		tFalseTextMixin = tResultSlot["activeTextColorMixin"];
-	else
-		tTrueTextMixin = tResultSlot["activeTextColorMixin"];
-		tFalseTextMixin = tInactiveMixin;
+
+	--
+	local tSourceTexture;
+	local tSourceAtlas;
+	local tSourceFile;
+	local function VUHDO_refreshBarGradientLayerTexture(aBar, aGradientTexture)
+
+		if not aBar or not aGradientTexture then
+			return;
+		end
+
+		tSourceTexture = aBar:GetStatusBarTexture();
+
+		if not tSourceTexture then
+			return;
+		end
+
+		tSourceAtlas = tSourceTexture:GetAtlas();
+
+		if tSourceAtlas then
+			if tSourceAtlas ~= aBar["gradientLayerSourceAtlas"] then
+				if VUHDO_copyStatusBarTextureUnclipped(aGradientTexture, aBar) then
+					aBar["gradientLayerSourceAtlas"] = tSourceAtlas;
+					aBar["gradientLayerSourceFile"] = nil;
+				end
+			end
+		else
+			tSourceFile = tSourceTexture:GetTexture();
+
+			if tSourceFile ~= aBar["gradientLayerSourceFile"] then
+				if VUHDO_copyStatusBarTextureUnclipped(aGradientTexture, aBar) then
+					aBar["gradientLayerSourceFile"] = tSourceFile;
+					aBar["gradientLayerSourceAtlas"] = nil;
+				end
+			end
+		end
+
+		return;
+
 	end
 
-	VUHDO_applyBooleanTextToBar(aBar, tResultSlot["secretBool"], tTrueTextMixin, tFalseTextMixin);
 
-	return;
 
+	--
+	local tGradientTexture;
+	local tGradientFrame;
+	local tGradientMask;
+	local tFillTexture;
+	local function VUHDO_getBarGradientLayer(aBar)
+
+		if not aBar then
+			return nil, nil;
+		end
+
+		tGradientTexture = aBar["gradientLayerTexture"];
+
+		if tGradientTexture then
+			return tGradientTexture, aBar["gradientLayerMask"];
+		end
+
+		if InCombatLockdown() then
+			return nil, nil;
+		end
+
+		tFillTexture = aBar:GetStatusBarTexture();
+
+		if not tFillTexture then
+			return nil, nil;
+		end
+
+		tGradientFrame = CreateFrame("Frame", nil, aBar);
+		aBar["gradientLayerFrame"] = tGradientFrame;
+
+		tGradientFrame:ClearAllPoints();
+		tGradientFrame:SetAllPoints(aBar);
+		VUHDO_PixelUtil.SetFrameLevel(tGradientFrame, aBar:GetFrameLevel());
+
+		tGradientTexture = tGradientFrame:CreateTexture(nil, "ARTWORK");
+		aBar["gradientLayerTexture"] = tGradientTexture;
+
+		tGradientTexture:ClearAllPoints();
+		tGradientTexture:SetAllPoints(aBar);
+
+		tGradientMask = tGradientFrame:CreateMaskTexture();
+		aBar["gradientLayerMask"] = tGradientMask;
+
+		tGradientMask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "NEAREST");
+
+		VUHDO_PixelUtil.ApplySettings(tGradientMask);
+
+		VUHDO_anchorBarGradientLayerMask(tGradientMask, aBar);
+
+		tGradientTexture:AddMaskTexture(tGradientMask);
+
+		VUHDO_refreshBarGradientLayerTexture(aBar, tGradientTexture);
+
+		tGradientFrame:Hide();
+
+		return tGradientTexture, tGradientMask;
+
+	end
+
+
+
+	--
+	local tFillTexture;
+	local function VUHDO_applyBarFillThresholdOpacity(aBar, aThresholdOpacity)
+
+		if aThresholdOpacity then
+			tFillTexture = aBar:GetStatusBarTexture();
+			tFillTexture:SetAlpha(aThresholdOpacity);
+			aBar["isFillAlphaOverridden"] = true;
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tUnit;
+	local tThresholdOpacityCurve;
+	local function VUHDO_getGradientThresholdOpacity(aButton, aLayerTemplate)
+
+		if sPendingGradientOpacity then
+			return sPendingGradientOpacity;
+		end
+
+		tUnit = aButton["raidid"];
+		tThresholdOpacityCurve = aLayerTemplate["thresholdOpacityCurve"];
+
+		if tUnit and tThresholdOpacityCurve then
+			return UnitHealthPercent(tUnit, true, tThresholdOpacityCurve);
+		end
+
+		return nil;
+
+	end
+
+
+
+	--
+	local tGradientFrame;
+	local function VUHDO_hideBarGradientLayer(aBar)
+
+		if not aBar then
+			return;
+		end
+
+		tGradientFrame = aBar["gradientLayerFrame"];
+
+		if tGradientFrame and aBar["isGradientLayerShown"] then
+			tGradientFrame:Hide();
+			aBar["isGradientLayerShown"] = nil;
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tGradientTexture;
+	local tGradientMask;
+	local tFillTexture;
+	local tGradientFrame;
+	local tBarFrameLevel;
+	local tThresholdOpacity;
+	function VUHDO_applyPendingBarGradient(aButton, aBar, aLayerTemplate)
+
+		if not aBar or not sPendingGradientMinMixin or not sPendingGradientMaxMixin then
+			VUHDO_hideBarGradientLayer(aBar);
+
+			return;
+		end
+
+		tGradientTexture, tGradientMask = VUHDO_getBarGradientLayer(aBar);
+
+		tFillTexture = aBar:GetStatusBarTexture();
+
+		if not tFillTexture then
+			return;
+		end
+
+		if tGradientTexture and tGradientMask then
+			VUHDO_refreshBarGradientLayerTexture(aBar, tGradientTexture);
+
+			tFillTexture:SetAlpha(0);
+			aBar["isFillAlphaOverridden"] = true;
+			tGradientTexture:SetGradient("HORIZONTAL", sPendingGradientMinMixin, sPendingGradientMaxMixin);
+
+			tGradientFrame = aBar["gradientLayerFrame"];
+
+			if tGradientFrame then
+				tBarFrameLevel = aBar:GetFrameLevel();
+
+				if tGradientFrame:GetFrameLevel() ~= tBarFrameLevel then
+					VUHDO_PixelUtil.SetFrameLevel(tGradientFrame, tBarFrameLevel);
+				end
+
+				tThresholdOpacity = VUHDO_getGradientThresholdOpacity(aButton, aLayerTemplate);
+
+				tGradientFrame:SetAlpha(tThresholdOpacity or 1);
+				tGradientFrame:Show();
+				aBar["isGradientLayerShown"] = true;
+			end
+
+			return;
+		end
+
+		tFillTexture:SetGradient("HORIZONTAL", sPendingGradientMinMixin, sPendingGradientMaxMixin);
+
+		tThresholdOpacity = VUHDO_getGradientThresholdOpacity(aButton, aLayerTemplate);
+		VUHDO_applyBarFillThresholdOpacity(aBar, tThresholdOpacity);
+
+		return;
+
+	end
 end
 
 
@@ -1260,204 +1550,385 @@ end
 
 
 
---
-local tResultSlot;
-local tColor;
-local tMaxSlotColor;
-local function VUHDO_applyNonSecretColorByIndex(aTarget, aTargetType, aLayerTemplate, aResultIdx)
+do
+	--
+	local function VUHDO_clearPendingBarGradient()
 
-	tResultSlot = aLayerTemplate["nonSecretResults"][aResultIdx];
+		sPendingGradientMinMixin = nil;
+		sPendingGradientMaxMixin = nil;
+		sPendingGradientOpacity = nil;
 
-	if not tResultSlot or not tResultSlot["color"] then
 		return;
+
 	end
 
-	tColor = tResultSlot["color"];
-	tMaxSlotColor = tResultSlot["maxColor"];
 
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and tColor["useBackground"] and aLayerTemplate["useBackground"] and
-		tMaxSlotColor and tMaxSlotColor["R"] and tMaxSlotColor["G"] and tMaxSlotColor["B"] and
-		tResultSlot["gradientMinMixin"] and tResultSlot["gradientMaxMixin"] then
-		aTarget:GetStatusBarTexture():SetGradient("HORIZONTAL", tResultSlot["gradientMinMixin"], tResultSlot["gradientMaxMixin"]);
-	else
+
+	--
+	local function VUHDO_trackThresholdOpacityColor(aColor)
+
+		if aColor["useBackground"] and aColor["useOpacity"] then
+			sThresholdOpacityColor = aColor;
+		elseif aColor["useBackground"] then
+			sThresholdOpacityColor = nil;
+			sPendingGradientOpacity = nil;
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tResultSlot;
+	local tColor;
+	local tMaxSlotColor;
+	local function VUHDO_applyNonSecretColorByIndex(aTarget, aTargetType, aLayerTemplate, aResultIdx)
+
+		tResultSlot = aLayerTemplate["nonSecretResults"][aResultIdx];
+
+		if not tResultSlot or not tResultSlot["color"] then
+			return;
+		end
+
+		tColor = tResultSlot["color"];
+		tMaxSlotColor = tResultSlot["maxColor"];
+
+		VUHDO_trackThresholdOpacityColor(tColor);
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tColor["useBackground"] and aLayerTemplate["useBackground"] and
+			tMaxSlotColor and tMaxSlotColor["R"] and tMaxSlotColor["G"] and tMaxSlotColor["B"] and
+			tResultSlot["gradientMinMixin"] and tResultSlot["gradientMaxMixin"] then
+			sThresholdOpacityColor = nil;
+			sPendingGradientMinMixin = tResultSlot["gradientMinMixin"];
+			sPendingGradientMaxMixin = tResultSlot["gradientMaxMixin"];
+		else
+			if tColor["useBackground"] and aLayerTemplate["useBackground"] then
+				VUHDO_clearPendingBarGradient();
+			end
+
+			VUHDO_applyBackgroundColorToTarget(aTarget, aTargetType, tColor);
+		end
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tColor["useText"] then
+			VUHDO_applyBaseTextColorToBar(aTarget, tColor["TR"], tColor["TG"], tColor["TB"]);
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tResultSlot;
+	local tColor;
+	local function VUHDO_applyAuraColorByIndex(aTarget, aTargetType, aLayerTemplate, aResultIdx)
+
+		tResultSlot = aLayerTemplate["auraResults"][aResultIdx];
+
+		if not tResultSlot or not tResultSlot["color"] then
+			return;
+		end
+
+		tColor = tResultSlot["color"];
+
+		VUHDO_trackThresholdOpacityColor(tColor);
+
+		if tColor["useBackground"] and aLayerTemplate["useBackground"] then
+			VUHDO_clearPendingBarGradient();
+		end
+
 		VUHDO_applyBackgroundColorToTarget(aTarget, aTargetType, tColor);
-	end
 
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and tColor["useText"] then
-		VUHDO_applyTextColorToBar(aTarget, tColor["TR"], tColor["TG"], tColor["TB"]);
-	end
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tColor["useText"] then
+			VUHDO_applyBaseTextColorToBar(aTarget, tColor["TR"], tColor["TG"], tColor["TB"]);
+		end
 
-	return;
-
-end
-
-
-
---
-local tResultSlot;
-local tColor;
-local function VUHDO_applyAuraColorByIndex(aTarget, aTargetType, aLayerTemplate, aResultIdx)
-
-	tResultSlot = aLayerTemplate["auraResults"][aResultIdx];
-
-	if not tResultSlot or not tResultSlot["color"] then
 		return;
+
 	end
 
-	tColor = tResultSlot["color"];
-
-	VUHDO_applyBackgroundColorToTarget(aTarget, aTargetType, tColor);
-
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and tColor["useText"] then
-		VUHDO_applyTextColorToBar(aTarget, tColor["TR"], tColor["TG"], tColor["TB"]);
-	end
-
-	return;
-
-end
 
 
+	--
+	local tTextR;
+	local tTextG;
+	local tTextB;
+	local tTextCurves;
+	local tBaseTextColorKey;
+	local tTextCurvesByBaseColor;
+	local tUnit;
+	local function VUHDO_applyThresholdTextColor(aButton, aBar, aLayerTemplate)
 
---
-local tResultSlot;
-local tR;
-local tG;
-local tB;
-local tA;
-local function VUHDO_applyCurveColorByIndex(aTarget, aTargetType, aLayerTemplate, aResultIdx)
+		tUnit = aButton["raidid"];
 
-	tResultSlot = aLayerTemplate["curveResults"][aResultIdx];
+		if not sBaseTextR or not tUnit then
+			return;
+		end
 
-	if not tResultSlot then
+		tBaseTextColorKey = VUHDO_getBaseTextColorKey(sBaseTextR, sBaseTextG, sBaseTextB);
+		tTextCurvesByBaseColor = aLayerTemplate["textCurvesByBaseColor"];
+		tTextCurves = tTextCurvesByBaseColor[tBaseTextColorKey];
+
+		if not tTextCurves then
+			if InCombatLockdown() then
+				return;
+			end
+
+			tTextCurves = VUHDO_buildHealthThresholdTextCurves(aLayerTemplate["textThresholds"], sBaseTextR, sBaseTextG, sBaseTextB);
+			tTextCurvesByBaseColor[tBaseTextColorKey] = tTextCurves;
+		end
+
+		if not tTextCurves then
+			return;
+		end
+
+		tTextR = UnitHealthPercent(tUnit, true, tTextCurves["R"]);
+		tTextG = UnitHealthPercent(tUnit, true, tTextCurves["G"]);
+		tTextB = UnitHealthPercent(tUnit, true, tTextCurves["B"]);
+		VUHDO_setBarBooleanTextInactiveColor(aBar, tTextR, tTextG, tTextB);
+		VUHDO_setBarTextColor(aBar, tTextR, tTextG, tTextB);
+
 		return;
+
 	end
 
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and tResultSlot["useBarTextureGradient"] and tResultSlot["gradientMinMixin"] and tResultSlot["gradientMaxMixin"] then
-		if tResultSlot["r"] and sSecretsEnabled then
-			tR, tG, tB, tA = tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"];
 
+
+	--
+	local tUnit;
+	local tOpacityScaleKey;
+	local tOpacityCurvesByScale;
+	local tScaledOpacityCurve;
+	local tFillTexture;
+	local function VUHDO_applyThresholdOpacityVertexColor(aButton, aBar, aLayerTemplate, aColor)
+
+		if not aColor or not aColor["useBackground"] then
+			return;
+		end
+
+		tUnit = aButton["raidid"];
+
+		if not tUnit then
+			return;
+		end
+
+		tOpacityScaleKey = VUHDO_getOpacityScaleKey(aColor["O"]);
+		tOpacityCurvesByScale = aLayerTemplate["thresholdOpacityCurvesByScale"];
+		tScaledOpacityCurve = tOpacityCurvesByScale and tOpacityCurvesByScale[tOpacityScaleKey];
+
+		if not tScaledOpacityCurve then
+			return;
+		end
+
+		tFillTexture = aBar:GetStatusBarTexture();
+		tFillTexture:SetVertexColor(aColor["R"] or 1, aColor["G"] or 1, aColor["B"] or 1, UnitHealthPercent(tUnit, true, tScaledOpacityCurve));
+
+		return;
+
+	end
+
+
+
+	--
+	local tResultSlot;
+	local tR;
+	local tG;
+	local tB;
+	local tA;
+	local function VUHDO_applyCurveColorByIndex(aButton, aTarget, aTargetType, aLayerTemplate, aResultIdx)
+
+		tResultSlot = aLayerTemplate["curveResults"][aResultIdx];
+
+		if not tResultSlot then
+			return;
+		end
+
+		if tResultSlot["isHealthThreshold"] and not tResultSlot["useBackground"] then
+			if aTargetType == VUHDO_TARGET_TYPE_BAR and tResultSlot["useThresholdTextCurve"] then
+				VUHDO_applyThresholdTextColor(aButton, aTarget, aLayerTemplate);
+			end
+
+			return;
+		end
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tResultSlot["useBarTextureGradient"] then
+			if tResultSlot["thresholdOpacity"] then
+				sPendingGradientOpacity = tResultSlot["thresholdOpacity"];
+			end
+		elseif aLayerTemplate["useBackground"] and tResultSlot["r"] then
+			sThresholdOpacityColor = nil;
+			VUHDO_clearPendingBarGradient();
+		end
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tResultSlot["useBarTextureGradient"] and tResultSlot["gradientMinMixin"] and tResultSlot["gradientMaxMixin"] then
+			sThresholdOpacityColor = nil;
+
+			if tResultSlot["r"] and sSecretsEnabled then
+				tR, tG, tB, tA = tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"];
+
+				aTarget["secretCurveColor"]["R"] = tR;
+				aTarget["secretCurveColor"]["G"] = tG;
+				aTarget["secretCurveColor"]["B"] = tB;
+				aTarget["secretCurveColor"]["O"] = tA;
+			end
+
+			sPendingGradientMinMixin = tResultSlot["gradientMinMixin"];
+			sPendingGradientMaxMixin = tResultSlot["gradientMaxMixin"];
+
+			if tResultSlot["useBarColorForText"] and tResultSlot["r"] then
+				tR, tG, tB = tResultSlot["r"], tResultSlot["g"], tResultSlot["b"];
+
+				VUHDO_applyBaseTextColorToBar(aTarget, tR, tG, tB);
+			end
+
+			if tResultSlot["useThresholdTextCurve"] then
+				VUHDO_applyThresholdTextColor(aButton, aTarget, aLayerTemplate);
+			end
+
+			return;
+		end
+
+		if not tResultSlot["r"] then
+			return;
+		end
+
+		tR, tG, tB, tA = tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"];
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and sSecretsEnabled then
 			aTarget["secretCurveColor"]["R"] = tR;
 			aTarget["secretCurveColor"]["G"] = tG;
 			aTarget["secretCurveColor"]["B"] = tB;
 			aTarget["secretCurveColor"]["O"] = tA;
 		end
 
-		if aLayerTemplate["useBackground"] then
-			aTarget:GetStatusBarTexture():SetGradient("HORIZONTAL", tResultSlot["gradientMinMixin"], tResultSlot["gradientMaxMixin"]);
+		VUHDO_applyRawColorToTarget(aTarget, aTargetType, tR, tG, tB, tA, aLayerTemplate);
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tResultSlot["useBarColorForText"] then
+			VUHDO_applyBaseTextColorToBar(aTarget, tR, tG, tB);
 		end
 
-		if aLayerTemplate["useText"] and tResultSlot["r"] then
-			tR, tG, tB = tResultSlot["r"], tResultSlot["g"], tResultSlot["b"];
-
-			VUHDO_applyTextColorToBar(aTarget, tR, tG, tB);
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and tResultSlot["useThresholdTextCurve"] then
+			VUHDO_applyThresholdTextColor(aButton, aTarget, aLayerTemplate);
 		end
 
 		return;
+
 	end
 
-	if not tResultSlot["r"] then
-		return;
-	end
-
-	tR, tG, tB, tA = tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], tResultSlot["a"];
-
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and sSecretsEnabled then
-		aTarget["secretCurveColor"]["R"] = tR;
-		aTarget["secretCurveColor"]["G"] = tG;
-		aTarget["secretCurveColor"]["B"] = tB;
-		aTarget["secretCurveColor"]["O"] = tA;
-	end
-
-	VUHDO_applyRawColorToTarget(aTarget, aTargetType, tR, tG, tB, tA, aLayerTemplate);
-
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and aLayerTemplate["useText"] then
-		VUHDO_applyTextColorToBar(aTarget, tR, tG, tB);
-	end
-
-	return;
-
-end
 
 
+	--
+	local tBarColor;
+	local tResultSlot;
+	local function VUHDO_applyDispelColorByIndex(aTarget, aTargetType, aLayerTemplate, aUnit, aResultIdx)
 
---
-local tBarColor;
-local tResultSlot;
-local function VUHDO_applyDispelColorByIndex(aTarget, aTargetType, aLayerTemplate, aUnit, aResultIdx)
+		tResultSlot = aLayerTemplate["dispelResults"][aResultIdx];
 
-	tResultSlot = aLayerTemplate["dispelResults"][aResultIdx];
+		if not tResultSlot then
+			return;
+		end
 
-	if not tResultSlot then
-		return;
-	end
-
-	if tResultSlot["barColor"] and tResultSlot["barColor"]["useBackground"] and aLayerTemplate["useBackground"] then
-		tBarColor = tResultSlot["barColor"];
-
-		VUHDO_applyRawColorToTarget(aTarget, aTargetType, tBarColor["R"], tBarColor["G"], tBarColor["B"], nil, aLayerTemplate);
-	elseif tResultSlot["r"] and tResultSlot["useBackground"] ~= false and aLayerTemplate["useBackground"] then
-		VUHDO_applyRawColorToTarget(aTarget, aTargetType, tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], nil, aLayerTemplate);
-	end
-
-	if aTargetType == VUHDO_TARGET_TYPE_BAR and aLayerTemplate["useText"] then
-		if tResultSlot["tr"] and tResultSlot["useText"] ~= false then
-			VUHDO_applyTextColorToBar(aTarget, tResultSlot["tr"], tResultSlot["tg"], tResultSlot["tb"]);
-		elseif tResultSlot["barColor"] and tResultSlot["barColor"]["useText"] then
+		if tResultSlot["barColor"] and tResultSlot["barColor"]["useBackground"] and aLayerTemplate["useBackground"] then
 			tBarColor = tResultSlot["barColor"];
 
-			VUHDO_applyTextColorToBar(aTarget, tBarColor["TR"], tBarColor["TG"], tBarColor["TB"]);
+			sThresholdOpacityColor = nil;
+			VUHDO_clearPendingBarGradient();
+			VUHDO_applyRawColorToTarget(aTarget, aTargetType, tBarColor["R"], tBarColor["G"], tBarColor["B"], nil, aLayerTemplate);
+		elseif tResultSlot["r"] and tResultSlot["useBackground"] ~= false and aLayerTemplate["useBackground"] then
+			sThresholdOpacityColor = nil;
+			VUHDO_clearPendingBarGradient();
+			VUHDO_applyRawColorToTarget(aTarget, aTargetType, tResultSlot["r"], tResultSlot["g"], tResultSlot["b"], nil, aLayerTemplate);
 		end
-	end
 
-	return;
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and aLayerTemplate["useText"] then
+			if tResultSlot["tr"] and tResultSlot["useText"] ~= false then
+				VUHDO_applyBaseTextColorToBar(aTarget, tResultSlot["tr"], tResultSlot["tg"], tResultSlot["tb"]);
+			elseif tResultSlot["barColor"] and tResultSlot["barColor"]["useText"] then
+				tBarColor = tResultSlot["barColor"];
 
-end
+				VUHDO_applyBaseTextColorToBar(aTarget, tBarColor["TR"], tBarColor["TG"], tBarColor["TB"]);
+			end
+		end
 
-
-
---
-local tEntry;
-local tType;
-local tResultIdx;
-local tResult;
-local function VUHDO_applySortedValidatorsToTarget(aButton, aTarget, aTargetType, aLayerTemplate)
-
-	if not aLayerTemplate["sortedValidators"] then
 		return;
+
 	end
 
-	sCurrentOpacity = 1;
 
-	for tIdx = 1, #aLayerTemplate["sortedValidators"] do
-		tEntry = aLayerTemplate["sortedValidators"][tIdx];
-		tType = tEntry["type"];
-		tResultIdx = tEntry["resultIdx"];
 
-		if tType == VUHDO_BOUQUET_LAYER_TYPE_NONSECRET then
-			tResult = aLayerTemplate["nonSecretResults"][tResultIdx];
+	--
+	local tEntry;
+	local tType;
+	local tResultIdx;
+	local tResult;
+	local tFillTexture;
+	function VUHDO_applySortedValidatorsToTarget(aButton, aTarget, aTargetType, aLayerTemplate)
 
-			if tResult["isActive"] then
-				VUHDO_applyNonSecretColorByIndex(aTarget, aTargetType, aLayerTemplate, tResultIdx);
+		if not aLayerTemplate["sortedValidators"] then
+			return;
+		end
+
+		sCurrentOpacity = 1;
+		sThresholdOpacityColor = nil;
+		sPendingGradientMinMixin = nil;
+		sPendingGradientMaxMixin = nil;
+		sPendingGradientOpacity = nil;
+		sBaseTextR = nil;
+		sBaseTextG = nil;
+		sBaseTextB = nil;
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR and aTarget["isFillAlphaOverridden"] then
+			tFillTexture = aTarget:GetStatusBarTexture();
+
+			if tFillTexture then
+				tFillTexture:SetAlpha(1);
 			end
-		elseif tType == VUHDO_BOUQUET_LAYER_TYPE_CURVE then
-			VUHDO_applyCurveColorByIndex(aTarget, aTargetType, aLayerTemplate, tResultIdx);
-		elseif tType == VUHDO_BOUQUET_LAYER_TYPE_DISPEL then
-			tResult = aLayerTemplate["dispelResults"][tResultIdx];
 
-			if tResult["isActive"] then
-				VUHDO_applyDispelColorByIndex(aTarget, aTargetType, aLayerTemplate, aButton["raidid"], tResultIdx);
-			end
-		elseif tType == VUHDO_BOUQUET_LAYER_TYPE_AURA then
-			tResult = aLayerTemplate["auraResults"][tResultIdx];
+			aTarget["isFillAlphaOverridden"] = nil;
+		end
 
-			if tResult["isActive"] then
-				VUHDO_applyAuraColorByIndex(aTarget, aTargetType, aLayerTemplate, tResultIdx);
+		for tIdx = 1, #aLayerTemplate["sortedValidators"] do
+			tEntry = aLayerTemplate["sortedValidators"][tIdx];
+			tType = tEntry["type"];
+			tResultIdx = tEntry["resultIdx"];
+
+			if tType == VUHDO_BOUQUET_LAYER_TYPE_NONSECRET then
+				tResult = aLayerTemplate["nonSecretResults"][tResultIdx];
+
+				if tResult["isActive"] then
+					VUHDO_applyNonSecretColorByIndex(aTarget, aTargetType, aLayerTemplate, tResultIdx);
+				end
+			elseif tType == VUHDO_BOUQUET_LAYER_TYPE_CURVE then
+				VUHDO_applyCurveColorByIndex(aButton, aTarget, aTargetType, aLayerTemplate, tResultIdx);
+			elseif tType == VUHDO_BOUQUET_LAYER_TYPE_DISPEL then
+				tResult = aLayerTemplate["dispelResults"][tResultIdx];
+
+				if tResult["isActive"] then
+					VUHDO_applyDispelColorByIndex(aTarget, aTargetType, aLayerTemplate, aButton["raidid"], tResultIdx);
+				end
+			elseif tType == VUHDO_BOUQUET_LAYER_TYPE_AURA then
+				tResult = aLayerTemplate["auraResults"][tResultIdx];
+
+				if tResult["isActive"] then
+					VUHDO_applyAuraColorByIndex(aTarget, aTargetType, aLayerTemplate, tResultIdx);
+				end
 			end
 		end
+
+		if aTargetType == VUHDO_TARGET_TYPE_BAR then
+			VUHDO_applyPendingBarGradient(aButton, aTarget, aLayerTemplate);
+
+			if sThresholdOpacityColor then
+				VUHDO_applyThresholdOpacityVertexColor(aButton, aTarget, aLayerTemplate, sThresholdOpacityColor);
+			end
+		end
+
+		return;
+
 	end
-
-	return;
-
 end
 
 

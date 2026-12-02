@@ -1887,8 +1887,6 @@ do
 	local tDrainError;
 	function VUHDO_processDeferredTaskQueue(aTimeDelta)
 
-		VUHDO_checkAllSemaphoreTimeouts();
-
 		tTaskState = VUHDO_DEFERRED_TASK_STATE;
 		tTaskConfig = VUHDO_DEFERRED_TASK_CONFIG;
 
@@ -2420,7 +2418,6 @@ function VUHDO_processCombatUnsafeTasksBeforeLockdown()
 		end
 
 		tIterationCount = tIterationCount + 1;
-		VUHDO_checkAllSemaphoreTimeouts();
 
 	until tTasksProcessedThisIteration == 0 or tIterationCount > 10;
 

@@ -16,9 +16,7 @@ local VUHDO_UNIT_POWER_RUNES = VUHDO_UNIT_POWER_RUNES;
 local VUHDO_UNIT_POWER_ARCANE_CHARGES = VUHDO_UNIT_POWER_ARCANE_CHARGES;
 
 local UnitHealthMissing = UnitHealthMissing;
-local UnitHealthPercent = UnitHealthPercent;
 local UnitPowerMissing = UnitPowerMissing;
-local UnitPowerPercent = UnitPowerPercent;
 local CreateUnitHealPredictionCalculator = CreateUnitHealPredictionCalculator;
 local UnitGetDetailedHealPrediction = UnitGetDetailedHealPrediction;
 
@@ -40,7 +38,6 @@ local VUHDO_unitDebuff;
 local sBarColors;
 local sSecretsEnabled = VUHDO_SECRETS_ENABLED;
 local sHealPredictionCalculator;
-local tSecretColor;
 
 
 
@@ -109,15 +106,7 @@ local function VUHDO_healthBelowValidator(anInfo, aSomeCustom, aSecretContext)
 	end
 
 	if aSecretContext then
-		tSecretColor = nil;
-
-		if aSecretContext["healthCurve"] then
-			tSecretColor = UnitHealthPercent(anInfo["unit"], true, aSecretContext["healthCurve"]);
-		elseif aSecretContext["blizzardClassColor"] then
-			tSecretColor = aSecretContext["blizzardClassColor"];
-		end
-
-		return true, nil, -1, -1, -1, nil, nil, nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, -1, -1, -1, nil, nil, nil, nil, nil, nil, nil, aSecretContext["blizzardClassColor"];
 	end
 
 	if not sSecretsEnabled then
@@ -145,15 +134,7 @@ local function VUHDO_healthAboveValidator(anInfo, aSomeCustom, aSecretContext)
 	end
 
 	if aSecretContext then
-		tSecretColor = nil;
-
-		if aSecretContext["healthCurve"] then
-			tSecretColor = UnitHealthPercent(anInfo["unit"], true, aSecretContext["healthCurve"]);
-		elseif aSecretContext["blizzardClassColor"] then
-			tSecretColor = aSecretContext["blizzardClassColor"];
-		end
-
-		return true, nil, -1, -1, -1, nil, nil, nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, -1, -1, -1, nil, nil, nil, nil, nil, nil, nil, aSecretContext["blizzardClassColor"];
 	end
 
 	if not sSecretsEnabled then
@@ -196,7 +177,6 @@ end
 
 
 --
-local tPowerCurve;
 local function VUHDO_manaBelowValidator(anInfo, aSomeCustom, aSecretContext)
 
 	if anInfo["powertype"] ~= 0 then
@@ -218,14 +198,7 @@ local function VUHDO_manaBelowValidator(anInfo, aSomeCustom, aSecretContext)
 	end
 
 	if aSecretContext then
-		tPowerCurve = aSecretContext["powerCurves"] and aSecretContext["powerCurves"][0];
-		tSecretColor = nil;
-
-		if tPowerCurve then
-			tSecretColor = UnitPowerPercent(anInfo["unit"], 0, false, tPowerCurve);
-		end
-
-		return true, nil, -1, -1, -1, nil, nil, nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, -1, -1, -1;
 	end
 
 	if not sSecretsEnabled then
@@ -585,15 +558,7 @@ local function VUHDO_statusHealthValidator(anInfo, _, aSecretContext)
 	end
 
 	if aSecretContext then
-		tSecretColor = nil;
-
-		if aSecretContext["healthCurve"] then
-			tSecretColor = UnitHealthPercent(anInfo["unit"], true, aSecretContext["healthCurve"]);
-		elseif aSecretContext["blizzardClassColor"] then
-			tSecretColor = aSecretContext["blizzardClassColor"];
-		end
-
-		return true, nil, anInfo["health"], -1, anInfo["healthmax"], nil, UnitHealthMissing(anInfo["unit"]), nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, anInfo["health"], -1, anInfo["healthmax"], nil, UnitHealthMissing(anInfo["unit"]), nil, nil, nil, nil, nil, aSecretContext["blizzardClassColor"];
 	end
 
 	return true, nil, anInfo["health"], -1, anInfo["healthmax"], nil, anInfo["health"];
@@ -618,14 +583,7 @@ local function VUHDO_statusManaValidator(anInfo, _, aSecretContext)
 	end
 
 	if aSecretContext then
-		tPowerCurve = aSecretContext["powerCurves"] and aSecretContext["powerCurves"][0];
-		tSecretColor = nil;
-
-		if tPowerCurve then
-			tSecretColor = UnitPowerPercent(anInfo["unit"], 0, false, tPowerCurve);
-		end
-
-		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[0]), UnitPowerMissing(anInfo["unit"], 0), nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[0]), UnitPowerMissing(anInfo["unit"], 0);
 	end
 
 	return true, nil, anInfo["power"], -1,
@@ -651,14 +609,7 @@ local function VUHDO_statusManaHealerOnlyValidator(anInfo, _, aSecretContext)
 	end
 
 	if aSecretContext then
-		tPowerCurve = aSecretContext["powerCurves"] and aSecretContext["powerCurves"][0];
-		tSecretColor = nil;
-
-		if tPowerCurve then
-			tSecretColor = UnitPowerPercent(anInfo["unit"], 0, false, tPowerCurve);
-		end
-
-		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[0]), UnitPowerMissing(anInfo["unit"], 0), nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[0]), UnitPowerMissing(anInfo["unit"], 0);
 	end
 
 	return true, nil, anInfo["power"], -1,
@@ -683,14 +634,7 @@ local function VUHDO_statusPowerTankOnlyValidator(anInfo, _, aSecretContext)
 	tPowerType = anInfo["powertype"];
 
 	if aSecretContext then
-		tPowerCurve = aSecretContext["powerCurves"] and aSecretContext["powerCurves"][tPowerType];
-		tSecretColor = nil;
-
-		if tPowerCurve then
-			tSecretColor = UnitPowerPercent(anInfo["unit"], tPowerType, false, tPowerCurve);
-		end
-
-		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType]), UnitPowerMissing(anInfo["unit"], tPowerType), nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType]), UnitPowerMissing(anInfo["unit"], tPowerType);
 	end
 
 	return true, nil, anInfo["power"], -1,
@@ -715,14 +659,7 @@ local function VUHDO_statusPowerHealerOnlyValidator(anInfo, _, aSecretContext)
 	tPowerType = anInfo["powertype"] or 0;
 
 	if aSecretContext then
-		tPowerCurve = aSecretContext["powerCurves"] and aSecretContext["powerCurves"][tPowerType];
-		tSecretColor = nil;
-
-		if tPowerCurve then
-			tSecretColor = UnitPowerPercent(anInfo["unit"], tPowerType, false, tPowerCurve);
-		end
-
-		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType]), UnitPowerMissing(anInfo["unit"], tPowerType), nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType]), UnitPowerMissing(anInfo["unit"], tPowerType);
 	end
 
 	return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType]);
@@ -745,14 +682,7 @@ local function VUHDO_statusOtherPowersValidator(anInfo, _, aSecretContext)
 	tPowerType = anInfo["powertype"];
 
 	if aSecretContext then
-		tPowerCurve = aSecretContext["powerCurves"] and aSecretContext["powerCurves"][tPowerType];
-		tSecretColor = nil;
-
-		if tPowerCurve then
-			tSecretColor = UnitPowerPercent(anInfo["unit"], tPowerType, false, tPowerCurve);
-		end
-
-		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType or 0]), UnitPowerMissing(anInfo["unit"], tPowerType), nil, nil, nil, nil, nil, tSecretColor;
+		return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType or 0]), UnitPowerMissing(anInfo["unit"], tPowerType);
 	end
 
 	return true, nil, anInfo["power"], -1, anInfo["powermax"], VUHDO_copyColor(VUHDO_POWER_TYPE_COLORS[tPowerType or 0]);
@@ -1150,6 +1080,7 @@ local VUHDO_BOUQUET_BUFFS_SPECIAL_STATUS = {
 		["custom_type"] = VUHDO_BOUQUET_CUSTOM_TYPE_PERCENT,
 		["interests"] = { VUHDO_UPDATE_MANA },
 		["secretType"] = VUHDO_SECRET_TYPE_POWER_PERCENT,
+		["curvePowerType"] = 0,
 		["hasValue"] = false,
 		["isGlobal"] = false,
 	},
@@ -1306,6 +1237,7 @@ local VUHDO_BOUQUET_BUFFS_SPECIAL_STATUS = {
 		["no_color"] = true,
 		["interests"] = { VUHDO_UPDATE_MANA, VUHDO_UPDATE_DC },
 		["secretType"] = VUHDO_SECRET_TYPE_POWER_PERCENT,
+		["curvePowerType"] = 0,
 		["valueType"] = VUHDO_BOUQUET_VALUE_TYPE_STATUS,
 		["statusType"] = VUHDO_BOUQUET_STATUS_TYPE_MANA,
 		["gateValidator"] = VUHDO_statusManaGate,
@@ -1319,6 +1251,7 @@ local VUHDO_BOUQUET_BUFFS_SPECIAL_STATUS = {
 		["no_color"] = true,
 		["interests"] = { VUHDO_UPDATE_MANA, VUHDO_UPDATE_DC },
 		["secretType"] = VUHDO_SECRET_TYPE_POWER_PERCENT,
+		["curvePowerType"] = 0,
 		["valueType"] = VUHDO_BOUQUET_VALUE_TYPE_STATUS,
 		["statusType"] = VUHDO_BOUQUET_STATUS_TYPE_MANA,
 		["gateValidator"] = VUHDO_statusManaHealerOnlyGate,
