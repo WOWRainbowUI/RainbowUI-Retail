@@ -454,10 +454,12 @@ local activeAbilityOptions = {
         return {
           addonTable.Locales.NOTHING,
           addonTable.Locales.DESATURATE,
+          addonTable.Locales.COLOR_TINT,
           addonTable.Locales.HIDE,
         }, {
             "none",
             "desaturate",
+            "tint",
             "hide",
           }
       end,
@@ -475,10 +477,12 @@ local activeAbilityOptions = {
         return {
           addonTable.Locales.NOTHING,
           addonTable.Locales.DESATURATE,
+          addonTable.Locales.COLOR_TINT,
           addonTable.Locales.HIDE,
         }, {
             "none",
             "desaturate",
+            "tint",
             "hide",
           }
       end,
@@ -496,6 +500,7 @@ local activeAbilityOptions = {
         return {
           addonTable.Locales.NOTHING,
           addonTable.Locales.DESATURATE,
+          addonTable.Locales.COLOR_TINT,
           addonTable.Locales.HIDE,
           addonTable.Locales.PIXEL_GLOW,
           addonTable.Locales.MARCHING_ANTS_GLOW,
@@ -504,6 +509,7 @@ local activeAbilityOptions = {
         }, {
           "none",
           "desaturate",
+          "tint",
           "hide",
           "glow-pixel",
           "glow-marching-ants",
@@ -516,6 +522,16 @@ local activeAbilityOptions = {
       end,
       getter = function(details)
         return details.whenReady
+      end,
+    },
+    {
+      label = addonTable.Locales.TINT_COLOR,
+      kind = "colorPicker",
+      setter = function(details, value)
+        details.tintColor = value
+      end,
+      getter = function(details)
+        return details.tintColor
       end,
     },
     {
@@ -806,7 +822,6 @@ addonTable.Designer.WidgetConfiguration = {
                 return details.whenInactive
               end,
             },
-            { kind = "spacer" },
             {
               label = addonTable.Locales.GLOW_COLOR,
               kind = "colorPicker",
@@ -875,12 +890,14 @@ addonTable.Designer.WidgetConfiguration = {
                   addonTable.Locales.MARCHING_ANTS_GLOW,
                   addonTable.Locales.STATIC_GLOW,
                   addonTable.Locales.DESATURATE,
+                  addonTable.Locales.COLOR_TINT,
                 }, {
                   "none",
                   "glow-pixel",
                   "glow-marching-ants",
                   "glow-static",
                   "desaturate",
+                  "tint",
                 }
               end,
               setter = function(details, value)
@@ -891,6 +908,16 @@ addonTable.Designer.WidgetConfiguration = {
               end,
             },
             { kind = "spacer" },
+            {
+              label = addonTable.Locales.TINT_COLOR,
+              kind = "colorPicker",
+              setter = function(details, value)
+                details.tintColor = value
+              end,
+              getter = function(details)
+                return details.tintColor
+              end,
+            },
             {
               label = addonTable.Locales.GLOW_COLOR,
               kind = "colorPicker",

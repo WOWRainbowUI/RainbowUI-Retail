@@ -43,6 +43,10 @@ function addonTable.Display.AuraInvertedIconMixin:OnLoad()
   self.iconWrapper:SetPoint("TOPLEFT", self.AuraWrapper, "TOPRIGHT")
   self.Icon = self.iconWrapper:CreateTexture()
   self.Icon:SetPoint("CENTER")
+  self.Icon.Tint = self.iconWrapper:CreateTexture(nil, "OVERLAY")
+  self.Icon.Tint:SetTexture("Interface/AddOns/Coolinator/Assets/Special/white.png")
+  self.Icon.Tint:SetAllPoints()
+  self.Icon.Tint:Hide()
   self.iconWrapper.Icon = self.Icon
 
   self.Glow = addonTable.Utilities.InitFrameWithMixin(self.iconWrapper, addonTable.Display.GlowMixin)
@@ -126,7 +130,7 @@ function addonTable.Display.AuraInvertedIconMixin:Setup(details)
   end
 
   self.Icon:SetTexture(C_Spell.GetSpellTexture(self.details.resource.spellID))
-  addonTable.Display.StyleIcon({id = details.style}, self.iconWrapper, self.Icon, nil, nil, {self.Icon}, {})
+  addonTable.Display.StyleIcon({id = details.style}, self.iconWrapper, self.Icon, nil, nil, {self.Icon, self.Icon.Tint}, {})
 
   if addonTable.Constants.GlowsMap[details.whenInactive] then
     self.Glow:Show()
@@ -135,6 +139,11 @@ function addonTable.Display.AuraInvertedIconMixin:Setup(details)
     self.Glow:Hide()
   end
   self.Icon:SetDesaturated(details.whenInactive == "desaturate")
+  self.Icon.Tint:SetShown(details.whenInactive == "tint")
+  if details.whenInactive == "tint" then
+    local color = details.tintColor
+    self.Icon.Tint:SetVertexColor(color.r, color.g, color.b, color.a)
+  end
 end
 
 function addonTable.Display.AuraInvertedIconMixin:ApplySize()
