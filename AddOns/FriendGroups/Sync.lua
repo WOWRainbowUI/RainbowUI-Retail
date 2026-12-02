@@ -201,7 +201,9 @@ local function EncodeMap(map, valEncoder)
     local out = {}
     for _, k in ipairs(SortedKeys(map)) do
         local v = map[k]
-        local ev = valEncoder and valEncoder(v) or tostring(v)
+        -- Not `enc and enc(v) or tostring(v)`: an encoder's nil must skip the entry.
+        local ev
+        if valEncoder then ev = valEncoder(v) else ev = tostring(v) end
         if ev ~= nil and ev ~= false then
             out[#out + 1] = Esc(k) .. "~" .. Esc(ev)
         end
@@ -233,8 +235,51 @@ end
 -- [[ ALT CACHE ENCODE / DECODE ]] account ~ rec ^ rec ; ...  (record fields joined by ,)
 -- Append-only, like BOOL_FIELDS: older decoders read the first ten and ignore the rest.
 local ALT_FIELDS = { "key", "charName", "realm", "level", "class", "faction", "zone", "guild", "project", "timestamp",
-    "ruleset", "region" }
-local ALT_NUM = { level = true, project = true, timestamp = true }
+    "ruleset", "region", "guildSeen" }
+local ALT_NUM = { level = true, project = true, timestamp = true, guildSeen = true }
+
+-- Removals: key ~ guild,char,char ^ guild,* ; "*" marks a snapshot not yet taken.
+local function EncodeRemovals(removed)
+    if type(removed) ~= "table" then return "" end
+    return EncodeMap(removed, function(guilds)
+        if type(guilds) ~= "table" then return nil end
+        local parts = {}
+        for _, guild in ipairs(SortedKeys(guilds)) do
+            local entry = guilds[guild]
+            local fields = { Esc(SanitizeLabel(guild, 32)) }
+            if type(entry) == "table" and entry.pending then
+                fields[2] = "*"
+            elseif type(entry) == "table" then
+                for _, charKey in ipairs(SortedKeys(entry)) do fields[#fields + 1] = Esc(charKey) end
+            end
+            parts[#parts + 1] = table.concat(fields, ",")
+        end
+        return #parts > 0 and table.concat(parts, "^") or nil
+    end)
+end
+
+local function DecodeRemovals(str, into)
+    DecodeMap(str, function(key, val)
+        local guilds = {}
+        for _, part in ipairs(SplitRaw(val, "^")) do
+            local f = SplitRaw(part, ",")
+            local guild = SanitizeLabel(Unesc(f[1] or ""), 32)
+            if guild ~= "" then
+                local entry = {}
+                if f[2] == "*" then
+                    entry.pending = true
+                else
+                    for i = 2, #f do
+                        local charKey = Unesc(f[i])
+                        if charKey ~= "" and #charKey <= 64 and not charKey:find("[|%c]") then entry[charKey] = true end
+                    end
+                end
+                guilds[guild] = entry
+            end
+        end
+        if next(guilds) then into[key] = guilds end
+    end)
+end
 
 local function EncodeAltCache(altCache)
     if type(altCache) ~= "table" then return "" end
@@ -340,9 +385,9 @@ function M.Serialize(sv, timestamp)
         "F" .. EncodeMap(sv.font_colors),
         "n" .. EncodeMap(sv.nicknames, function(v) return SanitizeLabel(v) end),
         "m" .. EncodeMap(sv.manual_mains),
-        -- main_guild: the selected main's guild per friend, so the guild group
-        -- converges across boxes even where the main isn't locally cached.
-        "g" .. EncodeMap(sv.main_guild, function(v) return SanitizeLabel(v, 32) end),
+        -- Saved auto guild placement per contact. Older builds read this tag as main_guild.
+        "g" .. EncodeMap(sv.guild_placement or sv.main_guild, function(v) return SanitizeLabel(v, 32) end),
+        "R" .. EncodeRemovals(sv.guild_removed),
         -- Full comprehensive backup: the observed known-alts database and the
         -- set of guilds the player has belonged to.
         "A" .. EncodeAltCache(sv.alt_cache),
@@ -402,7 +447,8 @@ function M.Deserialize(str)
         font_colors = {},
         nicknames = {},
         manual_mains = {},
-        main_guild = {},
+        guild_placement = {},
+        guild_removed = nil,
         -- nil (not {}) so a backup that predates these fields leaves them untouched
         -- on import, rather than wiping the local alt database.
         alt_cache = nil,
@@ -454,9 +500,12 @@ function M.Deserialize(str)
             DecodeMap(body, function(id, val)
                 local clean = SanitizeLabel(val, 32)
                 if clean ~= "" and clean ~= "NONE" and clean ~= "-" then
-                    profile.main_guild[id] = clean
+                    profile.guild_placement[id] = clean
                 end
             end)
+        elseif tag == "R" then
+            profile.guild_removed = profile.guild_removed or {}
+            DecodeRemovals(body, profile.guild_removed)
         elseif tag == "A" then
             profile.alt_cache = profile.alt_cache or {}
             DecodeAltCache(body, profile.alt_cache)
@@ -505,7 +554,10 @@ function M.Apply(profile)
     sv.font_colors = profile.font_colors or {}
     sv.nicknames     = profile.nicknames     or {}
     sv.manual_mains  = profile.manual_mains  or {}
-    sv.main_guild    = profile.main_guild    or {}
+    sv.guild_placement = profile.guild_placement or {}
+    sv.main_guild = nil
+    -- Older backups carry no removals; keep the local ones rather than wiping them.
+    if profile.guild_removed then sv.guild_removed = profile.guild_removed end
 
     -- Nicknames live in Battle.net notes; sv.nicknames is only a cache that reconcile would
     -- overwrite. Reverting the schema stamp sends them through the confirmed note push instead.
