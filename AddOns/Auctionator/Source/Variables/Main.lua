@@ -115,12 +115,12 @@ function Auctionator.Variables.InitializeDatabase()
       return
     end
     local parts = {{}}
-    local counter = 5000
+    local counter = 10000
     for key, value in pairs(AUCTIONATOR_PRICE_DATABASE[realm]) do
       counter = counter - 1
       if counter < 0 then
         table.insert(parts, {})
-        counter = 5000
+        counter = 10000
       end
       parts[#parts][key] = value
     end
