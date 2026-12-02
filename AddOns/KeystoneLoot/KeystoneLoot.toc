@@ -1,4 +1,4 @@
-## Interface: 120107
+## Interface: 120105, 120100
 ## Title: |cff9d5db8KeystoneLoot|r
 ## Notes: Shows the items from the mythic plus instances in a compact overview
 ## Notes-ruRU: Отображает уровни предметов из подземелий М+
