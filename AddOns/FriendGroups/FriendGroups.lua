@@ -695,7 +695,12 @@ local settingsMenuItems = {
             if FriendGroups_SavedVars.known_player_guilds then
                 wipe(FriendGroups_SavedVars.known_player_guilds)
             end
-            
+            -- Placements are derived; removals are the player's own choices and stay.
+            if FriendGroups_SavedVars.guild_placement then
+                wipe(FriendGroups_SavedVars.guild_placement)
+                FriendGroups_ResetGuildPlacement(nil)
+            end
+
             -- Hide static panel if it is currently open
             if FriendGroupsAltTooltip then
                 FriendGroupsAltTooltip:Hide()
@@ -809,14 +814,20 @@ local settingsMenuItems = {
 ]] --
 
 -- ============================================================================
--- [[ GUILD CACHE ENGINE (OPTIMIZED: LAZY HEARTBEAT & FINGERPRINTING) ]]
+-- [[ GUILD CACHE ENGINE ]] Rebuilt on first use after a roster event; no timer.
 -- ============================================================================
 local FriendGroups_GuildCacheDirty = true
 local FriendGroups_PlayerGuildName = ""
 local FriendGroups_LiveGuildSessionDict = {} -- [[ NEW: Fast O(1) Memory-Safe Lookup ]]
+-- Bumped whenever a saved guild placement or removal changes; part of the assignment cache key.
+local FG_GuildPlacementVersion = 0
+local FG_SightIndexDirty = true
 
 -- A closure, because a string can't be shared by reference. Declared after the local it reads.
-addonTable.State.GetPlayerGuildName = function() return FriendGroups_PlayerGuildName end
+addonTable.State.GetPlayerGuildName = function()
+    FriendGroups_BuildGuildCache()
+    return FriendGroups_PlayerGuildName
+end
 
 local fgGuildEventFrame = CreateFrame("Frame")
 Compat.RegisterEvents(fgGuildEventFrame, {
@@ -852,9 +863,127 @@ function FG_IsCharOnline(charKey)
     return false
 end
 
-function FriendGroups_BuildGuildCache()
-    if not FriendGroups_GuildCacheDirty then return end
-    
+-- Characters of a placement key (BattleTag or WoW friend name) present in the loaded roster.
+local function FG_KeyRosterChars(key)
+    local out = {}
+    local alts = type(FriendGroups_SavedVars.alt_cache) == "table" and FriendGroups_SavedVars.alt_cache[key]
+    if type(alts) == "table" then
+        for _, alt in ipairs(alts) do
+            if type(alt) == "table" and alt.key and FriendGroups_LiveGuildSessionDict[alt.key] then
+                out[alt.key] = true
+            end
+        end
+    elseif FriendGroups_LiveGuildSessionDict[key] then
+        out[key] = true
+    end
+    return out
+end
+
+-- Offline members are only listed when the roster shows them; snapshots and pruning need them.
+local function FG_RosterIsFull(numTotal)
+    if not numTotal or numTotal <= 0 then return false end
+    return not GetGuildRosterShowOffline or GetGuildRosterShowOffline() and true or false
+end
+
+-- A removed contact returns once a character not in the removal snapshot shows up in the roster.
+local function FG_ReconcileGuildRemovals(guild, full)
+    local removedAll = FriendGroups_SavedVars.guild_removed
+    if type(removedAll) ~= "table" then return end
+    for key, guilds in pairs(removedAll) do
+        local entry = type(guilds) == "table" and guilds[guild]
+        if type(entry) == "table" then
+            local now = FG_KeyRosterChars(key)
+            if entry.pending then
+                if full then guilds[guild] = now end
+            else
+                local returned = false
+                for charKey in pairs(now) do
+                    if not entry[charKey] then returned = true break end
+                end
+                if returned then
+                    guilds[guild] = nil
+                    if not next(guilds) then removedAll[key] = nil end
+                    FG_GuildPlacementVersion = FG_GuildPlacementVersion + 1
+                elseif full then
+                    for charKey in pairs(entry) do
+                        if not now[charKey] then entry[charKey] = nil end
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Menu: take a contact out of its auto guild group, or put it back.
+function FriendGroups_RemoveAutoGuild(key, guild)
+    local sv = FriendGroups_SavedVars
+    if not (sv and key and guild) then return end
+    sv.guild_removed = sv.guild_removed or {}
+    sv.guild_removed[key] = sv.guild_removed[key] or {}
+    FriendGroups_BuildGuildCache()
+    local numTotal = (C_GuildInfo and C_GuildInfo.GetNumGuildMembers) and C_GuildInfo.GetNumGuildMembers() or GetNumGuildMembers()
+    if guild == FriendGroups_PlayerGuildName and FG_RosterIsFull(numTotal) then
+        sv.guild_removed[key][guild] = FG_KeyRosterChars(key)
+    else
+        sv.guild_removed[key][guild] = { pending = true }
+    end
+    if sv.guild_placement and sv.guild_placement[key] == guild then sv.guild_placement[key] = nil end
+    FG_GuildPlacementVersion = FG_GuildPlacementVersion + 1
+    FriendGroups_FriendsListUpdate(true)
+end
+
+function FriendGroups_RestoreAutoGuild(key, guild)
+    local sv = FriendGroups_SavedVars
+    if not (sv and key and guild) then return end
+    local guilds = sv.guild_removed and sv.guild_removed[key]
+    if guilds then
+        guilds[guild] = nil
+        if not next(guilds) then sv.guild_removed[key] = nil end
+    end
+    sv.guild_placement = sv.guild_placement or {}
+    sv.guild_placement[key] = guild
+    FG_GuildPlacementVersion = FG_GuildPlacementVersion + 1
+    FriendGroups_FriendsListUpdate(true)
+end
+
+-- Clears a saved placement so the next build places the contact again (Selected Main changed).
+function FriendGroups_ResetGuildPlacement(key)
+    local sv = FriendGroups_SavedVars
+    if sv and key and type(sv.guild_placement) == "table" then sv.guild_placement[key] = nil end
+    FG_GuildPlacementVersion = FG_GuildPlacementVersion + 1
+end
+
+-- One-time: saves today's guild groups as placements before any tag can change.
+function FriendGroups_MigrateGuildPlacement()
+    local sv = FriendGroups_SavedVars
+    if type(sv) ~= "table" then return end
+    if type(sv.guild_removed) ~= "table" then sv.guild_removed = {} end
+    if type(sv.guild_placement) == "table" then return end
+    local placements = {}
+    local function valid(g) return type(g) == "string" and g ~= "" and g ~= "NONE" and g ~= "-" end
+    if type(sv.main_guild) == "table" then
+        for key, g in pairs(sv.main_guild) do
+            if valid(g) then placements[key] = g end
+        end
+    end
+    local known = type(sv.known_player_guilds) == "table" and sv.known_player_guilds or {}
+    if type(sv.alt_cache) == "table" then
+        for key, list in pairs(sv.alt_cache) do
+            if not placements[key] and type(list) == "table" then
+                for _, alt in ipairs(list) do
+                    if type(alt) == "table" and valid(alt.guild) and known[alt.guild] then
+                        placements[key] = alt.guild
+                        break
+                    end
+                end
+            end
+        end
+    end
+    sv.guild_placement = placements
+    sv.main_guild = nil
+end
+
+local function FG_BuildGuildCacheBody()
     if not FriendGroups_SavedVars.known_player_guilds then
         FriendGroups_SavedVars.known_player_guilds = {}
     end
@@ -890,24 +1019,104 @@ function FriendGroups_BuildGuildCache()
                 end
             end
         end
+        if numTotal > 0 then
+            FG_ReconcileGuildRemovals(FriendGroups_PlayerGuildName, FG_RosterIsFull(numTotal))
+        end
     else
         wipe(FriendGroups_LiveGuildSessionDict)
     end
-    
+
     if FriendGroups_SavedVars.alt_guild_rosters then FriendGroups_SavedVars.alt_guild_rosters = nil end
     if FriendGroups_SavedVars.bnet_guild_map then FriendGroups_SavedVars.bnet_guild_map = nil end
-    
+
     FriendGroups_GuildCacheDirty = false
 end
 
--- [[ THE LAZY HEARTBEAT ]]
-local function FriendGroups_LazyGuildScanner()
-    if FriendGroups_GuildCacheDirty then
-        FriendGroups_BuildGuildCache()
-    end
-    C_Timer.After(180, FriendGroups_LazyGuildScanner)
+function FriendGroups_BuildGuildCache()
+    if not FriendGroups_GuildCacheDirty or not FriendGroups_SavedVars then return end
+    addonTable.Perf.Time("fg.guildcache", FG_BuildGuildCacheBody)
 end
-C_Timer.After(5, FriendGroups_LazyGuildScanner)
+
+-- [[ GUILD SIGHTINGS ]] Party, raid and target units refresh a cached alt's guild tag.
+-- Event-driven; strangers stop at one index lookup. Never changes which group a contact is in.
+local FG_SightIndex, FG_SightIndexSource = {}, nil
+local FG_SightPending = false
+
+function FriendGroups_MarkSightIndexDirty() FG_SightIndexDirty = true end
+
+local function FG_Plain(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+local function FG_SightReady()
+    local sv = FriendGroups_SavedVars
+    if not FriendGroups_Loaded or type(sv) ~= "table" or sv.show_known_alts == false then return false end
+    if type(sv.alt_cache) ~= "table" or type(sv.guild_placement) ~= "table" or InCombatLockdown() then return false end
+    if FG_SightIndexDirty or FG_SightIndexSource ~= sv.alt_cache then
+        wipe(FG_SightIndex)
+        for _, list in pairs(sv.alt_cache) do
+            if type(list) == "table" then
+                for _, alt in ipairs(list) do
+                    if type(alt) == "table" and type(alt.charName) == "string" and alt.charName ~= "" then
+                        FG_SightIndex[alt.charName .. "-" .. FriendGroups_CleanRealmName(alt.realm or "")] = alt
+                    end
+                end
+            end
+        end
+        FG_SightIndexSource, FG_SightIndexDirty = sv.alt_cache, false
+    end
+    return true
+end
+
+local function FG_SightUnit(unit)
+    if not FG_Plain(UnitIsPlayer(unit)) or FG_Plain(UnitIsUnit(unit, "player")) then return end
+    local name, realm = UnitFullName(unit)
+    name, realm = FG_Plain(name), FG_Plain(realm)
+    if type(name) ~= "string" or name == "" then return end
+    if Compat.IS_FOREVER then
+        realm = Compat.FOREVER_REALM
+    elseif type(realm) ~= "string" or realm == "" then
+        realm = GetNormalizedRealmName()
+        if type(realm) ~= "string" or realm == "" then return end
+    end
+    local alt = FG_SightIndex[name .. "-" .. FriendGroups_CleanRealmName(realm)]
+    if not alt then return end
+    -- Nil means no guild or not loaded yet; only a real name changes the tag.
+    local guild = FG_Plain((GetGuildInfo(unit)))
+    if type(guild) ~= "string" or guild == "" then return end
+    if alt.guild ~= guild then
+        alt.guild = guild
+        alt.guildSeen = time()
+    end
+end
+
+local function FG_SightGroupBody()
+    if not FG_SightReady() then return end
+    local n = GetNumGroupMembers() or 0
+    if IsInRaid() then
+        for i = 1, n do FG_SightUnit("raid" .. i) end
+    else
+        for i = 1, n - 1 do FG_SightUnit("party" .. i) end
+    end
+end
+
+local function FG_SightGroup()
+    FG_SightPending = false
+    addonTable.Perf.Time("fg.sight", FG_SightGroupBody)
+end
+
+local fgSightFrame = CreateFrame("Frame")
+Compat.RegisterEvents(fgSightFrame, { "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED" })
+fgSightFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_TARGET_CHANGED" then
+        if FG_SightReady() then FG_SightUnit("target") end
+    elseif not FG_SightPending then
+        -- Raid joins arrive in bursts: one scan after they settle.
+        FG_SightPending = true
+        C_Timer.After(1, FG_SightGroup)
+    end
+end)
 
 
 --[[
@@ -2350,6 +2559,7 @@ function FriendGroups_SetGroups(id, buttonType, passedAccountInfo)
         and cache.offlineSetting == FriendGroups_SavedVars.offline_tracker
         and cache.favSetting == FriendGroups_SavedVars.add_favorite_group
         and cache.manualMain == manualMain
+        and cache.placeVersion == FG_GuildPlacementVersion
 
     if not isCacheValid then
         if buttonType == FRIENDS_BUTTON_TYPE_BNET and accountIdentifier then
@@ -2404,11 +2614,11 @@ function FriendGroups_SetGroups(id, buttonType, passedAccountInfo)
                 end
             end
             
-            local matchedGuild = nil
-            local mainGuild = nil
+            local mainGuild, hasMain = nil, false
             if buttonType == FRIENDS_BUTTON_TYPE_BNET then
                 -- [[ AKA SOURCE: MANUAL MAIN ONLY ]]
                 if FriendGroups_SavedVars and FriendGroups_SavedVars.manual_mains and accountIdentifier and FriendGroups_SavedVars.manual_mains[accountIdentifier] then
+                    hasMain = true
                     local manualMainKey = FriendGroups_SavedVars.manual_mains[accountIdentifier]
                     if FriendGroups_SavedVars.alt_cache and FriendGroups_SavedVars.alt_cache[accountIdentifier] then
                         for _, alt in ipairs(FriendGroups_SavedVars.alt_cache[accountIdentifier]) do
@@ -2417,8 +2627,6 @@ function FriendGroups_SetGroups(id, buttonType, passedAccountInfo)
                                 akaName = alt.charName
                                 akaClass = alt.class
                                 akaRealm = alt.realm
-                                -- Manual main trumps all: its guild defines the guild group,
-                                -- regardless of which character the friend is logged in on.
                                 if alt.guild and alt.guild ~= "" and alt.guild ~= "NONE" and alt.guild ~= "-" then
                                     mainGuild = alt.guild
                                 end
@@ -2426,60 +2634,61 @@ function FriendGroups_SetGroups(id, buttonType, passedAccountInfo)
                             end
                         end
                     end
-
-                    -- Fall back to the synced seed if this box hasn't cached the main yet,
-                    -- and keep the seed fresh from any local observation above.
-                    if not mainGuild and FriendGroups_SavedVars.main_guild then
-                        local seed = FriendGroups_SavedVars.main_guild[accountIdentifier]
-                        if seed and seed ~= "" and seed ~= "NONE" and seed ~= "-" then
-                            mainGuild = seed
-                        end
-                    end
-                    if mainGuild then
-                        if not FriendGroups_SavedVars.main_guild then FriendGroups_SavedVars.main_guild = {} end
-                        FriendGroups_SavedVars.main_guild[accountIdentifier] = mainGuild
-                    end
                 end
+            end
 
-                if not mainGuild and not hasManualGuild then
-                    if isOnline and client == BNET_CLIENT_WOW and isRetail and charName ~= "" then
-                        local friendAccountInfo = passedAccountInfo or Compat.GetFriendAccountInfo(id)
-                        if friendAccountInfo and friendAccountInfo.gameAccountInfo then
-                            local rName = (type(friendAccountInfo.gameAccountInfo.realmName) == "string") and friendAccountInfo.gameAccountInfo.realmName or ""
-                            local fullName = charName
-                            if rName ~= "" then fullName = charName .. "-" .. FriendGroups_CleanRealmName(rName) end
+            -- The saved placement is the group; character tags never move a placed contact.
+            local placeKey = (buttonType == FRIENDS_BUTTON_TYPE_BNET and accountIdentifier)
+                or (buttonType == FRIENDS_BUTTON_TYPE_WOW and charName ~= "" and charName) or nil
+            local effectiveGuild = nil
+            if placeKey and (hasMain or not hasManualGuild) then
+                local sv = FriendGroups_SavedVars
+                if type(sv.guild_placement) ~= "table" then sv.guild_placement = {} end
+                local removed = type(sv.guild_removed) == "table" and sv.guild_removed[placeKey] or nil
+                local known = sv.known_player_guilds or {}
+                local function allowed(g)
+                    return type(g) == "string" and g ~= "" and g ~= "NONE" and g ~= "-" and not (removed and removed[g])
+                end
+                effectiveGuild = sv.guild_placement[placeKey]
+                if effectiveGuild and not allowed(effectiveGuild) then effectiveGuild = nil end
 
-                            if FriendGroups_LiveGuildSessionDict[fullName] or FriendGroups_LiveGuildSessionDict[charName] then
-                                matchedGuild = FriendGroups_PlayerGuildName
+                -- First placement: the main's guild, else the roster and tag heuristics.
+                if not effectiveGuild then
+                    local playerGuild = allowed(FriendGroups_PlayerGuildName) and FriendGroups_PlayerGuildName or nil
+                    if mainGuild and known[mainGuild] and allowed(mainGuild) then
+                        effectiveGuild = mainGuild
+                    elseif hasManualGuild then
+                        effectiveGuild = nil -- manual tags suppress the heuristics
+                    elseif buttonType == FRIENDS_BUTTON_TYPE_BNET then
+                        if playerGuild and isOnline and client == BNET_CLIENT_WOW and isRetail and charName ~= "" then
+                            local friendAccountInfo = passedAccountInfo or Compat.GetFriendAccountInfo(id)
+                            if friendAccountInfo and friendAccountInfo.gameAccountInfo then
+                                local rName = (type(friendAccountInfo.gameAccountInfo.realmName) == "string") and friendAccountInfo.gameAccountInfo.realmName or ""
+                                local fullName = charName
+                                if rName ~= "" then fullName = charName .. "-" .. FriendGroups_CleanRealmName(rName) end
+                                if FriendGroups_LiveGuildSessionDict[fullName] or FriendGroups_LiveGuildSessionDict[charName] then
+                                    effectiveGuild = playerGuild
+                                end
                             end
                         end
-                    end
-                    
-                    if not matchedGuild and accountIdentifier and FriendGroups_SavedVars.alt_cache and FriendGroups_SavedVars.alt_cache[accountIdentifier] then
-                        for _, alt in ipairs(FriendGroups_SavedVars.alt_cache[accountIdentifier]) do
-                            if alt.guild and alt.guild ~= "" and alt.guild ~= "NONE" and alt.guild ~= "-" then
-                                if FriendGroups_SavedVars.known_player_guilds and FriendGroups_SavedVars.known_player_guilds[alt.guild] then
-                                    matchedGuild = alt.guild
+                        if not effectiveGuild and sv.alt_cache and sv.alt_cache[placeKey] then
+                            for _, alt in ipairs(sv.alt_cache[placeKey]) do
+                                if allowed(alt.guild) and known[alt.guild] then
+                                    effectiveGuild = alt.guild
+                                    break
+                                end
+                                if playerGuild and (FriendGroups_LiveGuildSessionDict[alt.key] or FriendGroups_LiveGuildSessionDict[alt.charName]) then
+                                    effectiveGuild = playerGuild
                                     break
                                 end
                             end
-                            if FriendGroups_LiveGuildSessionDict[alt.key] or FriendGroups_LiveGuildSessionDict[alt.charName] then
-                                matchedGuild = FriendGroups_PlayerGuildName
-                                break
-                            end
                         end
+                    elseif playerGuild and FriendGroups_LiveGuildSessionDict[charName] then
+                        effectiveGuild = playerGuild
                     end
-                end
-            elseif buttonType == FRIENDS_BUTTON_TYPE_WOW then
-                if not hasManualGuild and charName ~= "" then
-                    if FriendGroups_LiveGuildSessionDict[charName] then
-                        matchedGuild = FriendGroups_PlayerGuildName
-                    end
+                    if effectiveGuild then sv.guild_placement[placeKey] = effectiveGuild end
                 end
             end
-            
-            -- A manually-selected main's guild takes precedence over the heuristic match.
-            local effectiveGuild = mainGuild or matchedGuild
             if effectiveGuild then
                 local formattedGuildGroup = string.format(L["FORMAT_GUILD_TAG"], L["GROUP_GUILDMATES"], effectiveGuild)
                 local alreadyExists = false
@@ -2542,6 +2751,7 @@ function FriendGroups_SetGroups(id, buttonType, passedAccountInfo)
             offlineSetting = FriendGroups_SavedVars.offline_tracker,
             favSetting = FriendGroups_SavedVars.add_favorite_group,
             manualMain = manualMain,
+            placeVersion = FG_GuildPlacementVersion,
             groups = resolvedGroups,
             -- Identical to `groups` unless exclusive offline filing dropped something; the
             -- alt tooltip reads this one so it can still describe a contact the list has
@@ -3207,9 +3417,7 @@ function FriendGroups_AddDropDownNew(ownerRegion, rootDescription, contextData)
             local clearMain = mainSubMenu:CreateButton(MENU_TICK_BLANK .. L["DROP_CLEAR_MAIN"], function(data)
                 if FriendGroups_SavedVars and FriendGroups_SavedVars.manual_mains then
                     FriendGroups_SavedVars.manual_mains[data.accountIdentifier] = nil
-                    if FriendGroups_SavedVars.main_guild then
-                        FriendGroups_SavedVars.main_guild[data.accountIdentifier] = nil
-                    end
+                    FriendGroups_ResetGuildPlacement(data.accountIdentifier)
                     FriendGroups_FriendsListUpdate(true)
                 end
             end, { accountIdentifier = accountIdentifier })
@@ -3235,6 +3443,7 @@ function FriendGroups_AddDropDownNew(ownerRegion, rootDescription, contextData)
                     mainSubMenu:CreateButton(displayLabel, function(data)
                         if not FriendGroups_SavedVars.manual_mains then FriendGroups_SavedVars.manual_mains = {} end
                         FriendGroups_SavedVars.manual_mains[data.accountIdentifier] = data.altKey
+                        FriendGroups_ResetGuildPlacement(data.accountIdentifier)
                         FriendGroups_FriendsListUpdate(true)
                     end, { accountIdentifier = accountIdentifier, altKey = altUniqueKey })
                 end
@@ -3284,7 +3493,6 @@ function FriendGroups_AddDropDownNew(ownerRegion, rootDescription, contextData)
     end
 
     -- The friend's MANUAL guild tags (<GuildName> in the note). These can be removed.
-    -- Auto-detected (roster) guild membership has no note tag and is not removable.
     local manualGuilds = {}
     if type(note) == "string" then
         for gname in string.gmatch(note, "<([^>]+)>") do
@@ -3293,6 +3501,23 @@ function FriendGroups_AddDropDownNew(ownerRegion, rootDescription, contextData)
                 manualGuilds[#manualGuilds + 1] = gname
             end
         end
+    end
+
+    -- Auto guild placement (saved per contact) and auto groups the player removed them from.
+    -- Mirrors the gate in the assignment pass: manual tags hide the auto group unless a main is set.
+    local sv = FriendGroups_SavedVars
+    local placeKey = bnetfriend and accountIdentifier or wowName
+    local hasMain = bnetfriend and accountIdentifier and sv.manual_mains and sv.manual_mains[accountIdentifier]
+    local autoGuild = nil
+    if placeKey and sv.show_guildmates and (hasMain or #manualGuilds == 0) and type(sv.guild_placement) == "table" then
+        autoGuild = sv.guild_placement[placeKey]
+        if autoGuild and FriendGroups_HasValue(manualGuilds, autoGuild) then autoGuild = nil end
+    end
+    local removedSet = placeKey and type(sv.guild_removed) == "table" and sv.guild_removed[placeKey] or nil
+    local removedGuilds = {}
+    if removedSet then
+        for gname in pairs(removedSet) do removedGuilds[#removedGuilds + 1] = gname end
+        table.sort(removedGuilds)
     end
 
     -- [[ ADD TO GUILD GROUP ]] writes a manual <GuildName> tag (works for auto guild
@@ -3307,10 +3532,20 @@ function FriendGroups_AddDropDownNew(ownerRegion, rootDescription, contextData)
             end
         end
     end
+    for _, gname in ipairs(removedGuilds) do
+        if not FriendGroups_HasValue(guildOptions, gname) and not FriendGroups_HasValue(manualGuilds, gname) then
+            guildOptions[#guildOptions + 1] = gname
+        end
+    end
     if #guildOptions > 0 then
         local addGuild = rootDescription:CreateButton(L["DROP_ADD_GUILD"])
         for _, gname in ipairs(guildOptions) do
             addGuild:CreateButton(gname, function(data)
+                -- A guild the player removed them from goes back as auto, not as a note tag.
+                if data.restore then
+                    FriendGroups_RestoreAutoGuild(data.placeKey, data.guildName)
+                    return
+                end
                 local newNote = FriendGroups_AddGuildTag(data.note, data.guildName)
                 if data.bnetfriend then
                     if C_BattleNet and C_BattleNet.SetFriendNote then
@@ -3321,13 +3556,19 @@ function FriendGroups_AddDropDownNew(ownerRegion, rootDescription, contextData)
                 else
                     C_FriendList.SetFriendNotes(data.name, newNote)
                 end
-            end, { guildName = gname, note = note, id = bnetIDAccount, name = wowName, bnetfriend = bnetfriend })
+            end, { guildName = gname, note = note, id = bnetIDAccount, name = wowName, bnetfriend = bnetfriend,
+                   restore = (removedSet and removedSet[gname]) and true or nil, placeKey = placeKey })
         end
     end
 
-    -- [[ REMOVE FROM GUILD GROUP ]] strips a manual <GuildName> tag from the note.
-    if #manualGuilds > 0 then
+    -- [[ REMOVE FROM GUILD GROUP ]] strips a manual <GuildName> tag, or takes them out of the auto group.
+    if #manualGuilds > 0 or autoGuild then
         local removeGuild = rootDescription:CreateButton(L["DROP_REMOVE_GUILD"])
+        if autoGuild then
+            removeGuild:CreateButton(autoGuild, function(data)
+                FriendGroups_RemoveAutoGuild(data.placeKey, data.guildName)
+            end, { guildName = autoGuild, placeKey = placeKey })
+        end
         for _, gname in ipairs(manualGuilds) do
             removeGuild:CreateButton(gname, function(data)
                 local newNote = FriendGroups_RemoveGuildTag(data.note, data.guildName)
@@ -4299,9 +4540,7 @@ EnableFriendGroups = function()
     if FriendGroups_SavedVars.group_order == nil then
         FriendGroups_SavedVars.group_order = {}
     end
-    if FriendGroups_SavedVars.main_guild == nil then
-        FriendGroups_SavedVars.main_guild = {}
-    end
+    FriendGroups_MigrateGuildPlacement()
 
     -- Nicknames moved into the friend note in 13.0.1. Decides whether the reconcile
     -- pass may run, or whether the one-time migration must be offered first.
@@ -5399,6 +5638,9 @@ function FriendGroups_FriendsListUpdateBody(forceUpdate)
         return
     end
 
+    -- Before the visibility guard: a roster return also invalidates cached assignments.
+    FriendGroups_BuildGuildCache()
+
     -- Visibility guard routed through Compat: on 12.1 FriendsListFrame still exists but is
     -- permanently hidden, so testing it directly would block every update on that client.
     if (not Compat.IsContactListShown() and not forceUpdate) then return end
@@ -6476,6 +6718,7 @@ FriendGroups_SaveToAltCache = function(accountIdentifier, gameInfo)
     local project = isForever and Compat.FOREVER_PROJECT or (gameInfo.wowProjectID or WOW_PROJECT_MAINLINE)
     if isForever and region then FG_ForeverRegionByName[charName] = region end
 
+    FriendGroups_BuildGuildCache()
     local detectedGuild = nil
     if FriendGroups_LiveGuildSessionDict[uniqueKey] or FriendGroups_LiveGuildSessionDict[charName] then
         detectedGuild = FriendGroups_PlayerGuildName
@@ -6525,7 +6768,7 @@ FriendGroups_SaveToAltCache = function(accountIdentifier, gameInfo)
 
         -- STRICT PRESERVATION: Only update if a valid guild was detected. Never overwrite with nil.
         if detectedGuild and existingAlt.guild ~= detectedGuild then 
-            existingAlt.guild = detectedGuild; dataChanged = true 
+            existingAlt.guild = detectedGuild; existingAlt.guildSeen = time(); dataChanged = true
         end
         
         if dataChanged then
@@ -6541,6 +6784,7 @@ FriendGroups_SaveToAltCache = function(accountIdentifier, gameInfo)
             faction = faction,
             zone = zone,
             guild = detectedGuild,
+            guildSeen = detectedGuild and time() or nil,
             project = project,
             ruleset = ruleset,
             region = region,
@@ -6551,6 +6795,7 @@ FriendGroups_SaveToAltCache = function(accountIdentifier, gameInfo)
             searchClass = class:lower(),
             searchZone = zone:lower()
         })
+        FG_SightIndexDirty = true
         
         -- [[ RECENT-10 CAP ]] Drop the oldest non-main; a manual main is never evicted.
         while #altList > 10 do
@@ -6585,7 +6830,10 @@ local function FG_MergeAlt(into, from)
         into.level, into.zone, into.faction, into.timestamp = from.level, from.zone, from.faction, from.timestamp
     end
     if (not into.class or into.class == "") and from.class and from.class ~= "" then into.class = from.class end
-    into.guild = into.guild or from.guild
+    if from.guild and from.guild ~= "" and (not into.guild or into.guild == ""
+        or (tonumber(from.guildSeen) or 0) > (tonumber(into.guildSeen) or 0)) then
+        into.guild, into.guildSeen = from.guild, from.guildSeen
+    end
     into.ruleset = into.ruleset or from.ruleset
     into.region = into.region or from.region
 end
@@ -6637,6 +6885,7 @@ function FriendGroups_NormalizeForeverAlts()
                     if first then
                         FG_MergeAlt(first, alt)
                         table.remove(list, i)
+                        FG_SightIndexDirty = true
                         merged = true
                     else
                         byKey[newKey] = alt
@@ -6799,7 +7048,7 @@ local function FriendGroups_DrawAltTooltip(anchorFrame, accountIdentifier, charK
             masterDict[renderKey] = {
                 key = renderKey, charName = alt.charName, realm = realm,
                 class = alt.class, faction = alt.faction, level = alt.level,
-                zone = alt.zone, guild = alt.guild, timestamp = alt.timestamp,
+                zone = alt.zone, guild = alt.guild, guildSeen = alt.guildSeen, timestamp = alt.timestamp,
                 ruleset = ruleset, region = region
             }
         else
@@ -6807,10 +7056,11 @@ local function FriendGroups_DrawAltTooltip(anchorFrame, accountIdentifier, charK
             existing.ruleset = existing.ruleset or ruleset
             existing.region = existing.region or region
 
-            -- ALWAYS preserve a valid guild tag
+            -- A valid tag is never dropped; the newer sighting wins between two.
             if alt.guild and alt.guild ~= "NONE" and alt.guild ~= "-" and alt.guild ~= "" then
-                if not existing.guild or existing.guild == "NONE" or existing.guild == "-" or existing.guild == "" then
-                    existing.guild = alt.guild
+                if not existing.guild or existing.guild == "NONE" or existing.guild == "-" or existing.guild == ""
+                    or (tonumber(alt.guildSeen) or 0) > (tonumber(existing.guildSeen) or 0) then
+                    existing.guild, existing.guildSeen = alt.guild, alt.guildSeen
                 end
             end
 
@@ -7312,6 +7562,7 @@ local function FriendGroups_OnGuildRosterEnter(owner, memberInfo)
     end
 
     FriendGroups_CurrentHoverAnchor = owner
+    FriendGroups_BuildGuildCache()
 
     -- Offline members get timestamp 0 so the roster's stale zone never reads as "Just now".
     local inGame = FG_RosterInGame(memberInfo)
@@ -7348,7 +7599,7 @@ local function FriendGroups_OnGuildRosterEnter(owner, memberInfo)
                 faction   = resolved.faction or "",
                 level     = tonumber(FG_PlainOrNil(memberInfo.level)) or resolved.level or 1,
                 zone      = FG_PlainOrNil(memberInfo.zoneName) or FG_PlainOrNil(memberInfo.zone) or resolved.zone or L["UNKNOWN_ZONE"],
-                guild     = FriendGroups_PlayerGuildName,
+                guild     = FriendGroups_LiveGuildSessionDict[resolved.key] and FriendGroups_PlayerGuildName or nil,
                 timestamp = (inGame == false) and 0 or time(),
                 isLive    = (inGame == true),
             }
@@ -7425,7 +7676,8 @@ local function FriendGroups_OnGuildRosterEnter(owner, memberInfo)
         faction = factionFallback, 
         level = tonumber(memberInfo.level) or 1,
         zone = memberInfo.zoneName or memberInfo.zone or L["UNKNOWN_ZONE"],
-        guild = FriendGroups_PlayerGuildName, -- [[ FIX: Supply local guild explicitly ]]
+        -- Community rosters list non-guild members too; only roster presence proves the guild.
+        guild = FriendGroups_LiveGuildSessionDict[charKey] and FriendGroups_PlayerGuildName or nil,
         timestamp = (inGame == false) and 0 or time(),
         isLive = (inGame == true),
     }
