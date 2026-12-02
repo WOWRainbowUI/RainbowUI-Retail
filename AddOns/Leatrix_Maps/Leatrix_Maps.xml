@@ -1,5 +1,13 @@
 ﻿<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/..\FrameXML\UI.xsd">
 	<Frame name="LeaMapsGlobalPinTemplate" inherits="BaseHighlightableMapPoiPinTemplate" enableMouseClicks="true" enableMouseMotion="true" mixin="LeaMapsGlobalPinMixin" virtual="true" />
+	<ScrollFrame name="LeaMapsConfigurationPanelScrollFrameTemplate" inherits="ScrollFrameTemplate" virtual="true">
+		<KeyValues>
+			<KeyValue key="scrollBarX" value="12" type="number"/>
+			<KeyValue key="scrollBarTopY" value="0" type="number"/>
+			<KeyValue key="scrollBarBottomY" value="-2" type="number"/>
+			<KeyValue key="scrollBarTemplate" value="MinimalScrollBar" type="string"/>
+		</KeyValues>
+	</ScrollFrame>
 	<Slider name="LeaMapsConfigurationPanelSliderTemplate" orientation="HORIZONTAL" enableMouse="true" virtual="true">
 		<HitRectInsets>
 			<AbsInset left="0" right="0" top="-10" bottom="-10"/>
