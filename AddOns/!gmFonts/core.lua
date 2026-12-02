@@ -117,6 +117,7 @@ end
 
 -- Returns the font file per style key, or nil if default fonts are in use
 local function GetPaths()
+	if GMFONTS.N == "遊戲預設值" then return nil end
 	if GMFONTS.N then return {N=GMFONTS.N, B=GMFONTS.B or GMFONTS.N, BI=GMFONTS.BI or GMFONTS.N, I=GMFONTS.I or GMFONTS.N, NR=GMFONTS.NR or GMFONTS.N} end
 	if GMFONTS.lsm and LSM then
 		local p = LSM:Fetch("font", GMFONTS.lsm, true)
@@ -165,7 +166,16 @@ local function RefreshPanel()
 	if not panel then return end
 	local paths = GetPaths()
 	UIDropDownMenu_SetText(famDD, GMFONTS.family or "遊戲預設值")
-	UIDropDownMenu_SetText(lsmDD, GMFONTS.lsm or "（無）")
+	local retainedFont
+    if GMFONTS.N and GMFONTS.N ~= "遊戲預設值" then
+        retainedFont = GMFONTS.N
+        if LSM then
+            for _, name in ipairs(LSM:List("font")) do
+                if LSM:Fetch("font", name, true) == GMFONTS.N then retainedFont = name; break end
+            end
+        end
+    end
+    UIDropDownMenu_SetText(lsmDD, GMFONTS.lsm or (retainedFont and ("原有字體：" .. retainedFont)) or "（無）")
 	slider:SetValue(GMFONTS.delta or 0)
 	sliderValue:SetText(GMFONTS.delta or 0)
 	if paths then
