@@ -478,12 +478,16 @@ function Presentation:Out(record)
 	local spell = result.spell or result.procSpell
 	if result.melee then spell = result.hand == "ranged" and 5019 or 6603 end
 	local icon = record.icon or (spell and self.config.getSpellTexture(spell))
+	local inferredProcIcon
 	if result.melee and result.who == "pet" and result.hand ~= "ranged"
 		and not record.icon then
 		icon = PetIcon()
 	end
-	if result.ambiguous or (not result.melee and not spell) then
+	if result.ambiguous then
 		spell, icon = nil, nil
+	elseif not result.melee and not spell then
+		inferredProcIcon = record.inferredProcIcon
+		icon = inferredProcIcon
 	end
 	local inferenceGroup
 	if record.event == "damage" and result.who == "you" and not spell
@@ -518,7 +522,7 @@ function Presentation:Out(record)
 			self.config.batcher:Queue(
 				spell, record.amount, record.crit, icon, isSpell,
 				result.who == "pet", result.tick, key, nil, school, candidateSpell,
-				inferenceGroup)
+				inferenceGroup, inferredProcIcon)
 		end
 		return
 	end
