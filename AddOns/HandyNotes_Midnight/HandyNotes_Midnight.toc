@@ -1,6 +1,6 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: HandyNotes: Midnight
-## Version: 173
+## Version: 177
 ## Notes: Midnight Notes
 ## OptionalDeps: Ace3
 ## RequiredDeps: HandyNotes, Ace3
