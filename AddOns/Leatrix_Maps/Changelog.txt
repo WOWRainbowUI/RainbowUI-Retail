@@ -1,4 +1,15 @@
-﻿12.1.20 - 26th November 2026
+﻿12.1.21 - 1st December 2026
+- The configuration panel has been redesigned.
+- Many options no longer require a reload.  The code for those options will be skipped over when you login if the option is unchecked.
+- Added a search box to the top right of the options panel.  Type to find any option or configuration panel setting and click a result to go to it.
+- Added a new option 'Enhance player icons' which contains the 'Enlarge player arrow' and 'Class colored icons' settings.
+- For 'Unlock map frame' and 'Unlock battlefield map', the reset button in the configuration panels for those options will also reset the size and position of those frames.
+- The 'Show unexplored areas' and 'Show discovery button' options now have a new color picker.
+- The dropdown menus and configuration panel tooltips have been refreshed.
+- Fixed a rare, situational issue with Gemfall which could have caused progress to be lost if you reloaded or logged out while gems were moving.
+- Updated for game patch 12.1.7.
+
+12.1.20 - 26th November 2026
 - Gemfall no longer gives you free hints.
 
 12.1.19 - 20th November 2026
