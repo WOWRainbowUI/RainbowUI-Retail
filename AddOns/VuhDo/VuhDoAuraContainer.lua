@@ -160,6 +160,7 @@ local VUHDO_getHealthBar;
 local VUHDO_setStatusBarOrientation;
 local VUHDO_setLlcStatusBarTexture;
 local VUHDO_copyStatusBarFillTexture;
+local VUHDO_copyStatusBarTextureUnclipped;
 local VUHDO_getClassColor;
 local VUHDO_backColorWithFallback;
 local VUHDO_customizeIconText;
@@ -526,6 +527,7 @@ function VUHDO_auraContainerInitLocalOverrides()
 	VUHDO_setStatusBarOrientation = _G["VUHDO_setStatusBarOrientation"];
 	VUHDO_setLlcStatusBarTexture = _G["VUHDO_setLlcStatusBarTexture"];
 	VUHDO_copyStatusBarFillTexture = _G["VUHDO_copyStatusBarFillTexture"];
+	VUHDO_copyStatusBarTextureUnclipped = _G["VUHDO_copyStatusBarTextureUnclipped"];
 	VUHDO_getClassColor = _G["VUHDO_getClassColor"];
 	VUHDO_backColorWithFallback = _G["VUHDO_backColorWithFallback"];
 	VUHDO_customizeIconText = _G["VUHDO_customizeIconText"];
@@ -2946,12 +2948,17 @@ end
 do
 	--
 	local tOverlayHostTargetBarName;
-	local tOverlayHostFrameName;
 	local tOverlayHostFrame;
 	function VUHDO_getOverlayHostFrame(aTargetBar)
 
 		if not aTargetBar then
 			return nil;
+		end
+
+		tOverlayHostFrame = aTargetBar["VuhDoOverlayHostFrame"];
+
+		if tOverlayHostFrame then
+			return tOverlayHostFrame;
 		end
 
 		tOverlayHostTargetBarName = aTargetBar:GetName();
@@ -2960,17 +2967,12 @@ do
 			return nil;
 		end
 
-		tOverlayHostFrameName = tOverlayHostTargetBarName .. "OlHost";
-		tOverlayHostFrame = aTargetBar["VuhDoOverlayHostFrame"];
+		tOverlayHostFrame = _G[tOverlayHostTargetBarName .. "OlHost"];
 
-		if not tOverlayHostFrame then
-			tOverlayHostFrame = _G[tOverlayHostFrameName];
-
-			if tOverlayHostFrame then
-				aTargetBar["VuhDoOverlayHostFrame"] = tOverlayHostFrame;
-			elseif not aTargetBar:IsObjectType("Frame") then
-				tOverlayHostFrame = aTargetBar:GetParent();
-			end
+		if tOverlayHostFrame then
+			aTargetBar["VuhDoOverlayHostFrame"] = tOverlayHostFrame;
+		elseif not aTargetBar:IsObjectType("Frame") then
+			tOverlayHostFrame = aTargetBar:GetParent();
 		end
 
 		return tOverlayHostFrame;
@@ -4745,48 +4747,6 @@ end
 
 do
 	--
-	local tSourceTexture;
-	local tSourceFile;
-	local tSourceAtlas;
-	function VUHDO_copyMissingBuffBarTexture(aDestTexture, aSourceBar)
-
-		if "StatusBar" ~= aSourceBar:GetObjectType() then
-			return;
-		end
-
-		tSourceTexture = aSourceBar:GetStatusBarTexture();
-
-		if not tSourceTexture then
-			return;
-		end
-
-		tSourceAtlas = tSourceTexture:GetAtlas();
-
-		if tSourceAtlas then
-			aDestTexture:SetAtlas(tSourceAtlas);
-		else
-			tSourceFile = tSourceTexture:GetTexture();
-
-			if not tSourceFile then
-				return;
-			end
-
-			aDestTexture:SetTexture(tSourceFile, "CLAMP", "CLAMP", "NEAREST");
-		end
-
-		aDestTexture:SetTexCoord(0, 1, 0, 1);
-
-		VUHDO_PixelUtil.ApplySettings(aDestTexture);
-
-		return true;
-
-	end
-end
-
-
-
-do
-	--
 	local tBarTexture;
 	local tFrame;
 	local tTargetBar;
@@ -4831,7 +4791,7 @@ do
 			tCopySucceeded = false;
 
 			if tBarTexture and tTargetBar then
-				tCopySucceeded = VUHDO_copyMissingBuffBarTexture(tBarTexture, tTargetBar);
+				tCopySucceeded = VUHDO_copyStatusBarTextureUnclipped(tBarTexture, tTargetBar);
 			end
 
 			if tCopySucceeded then

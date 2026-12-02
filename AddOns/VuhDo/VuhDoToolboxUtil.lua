@@ -720,6 +720,96 @@ local VUHDO_REGISTERED_SEMAPHORES = { };
 local VUHDO_SEMAPHORE_PROFILING_ENABLED = false;
 local VUHDO_SEMAPHORE_DEFAULT_TIMEOUT_MS = 250;
 local sSemaphoreId = 0;
+local sSemaphoreWaitId = 0;
+local sSemaphoreTasksByWaitId = { };
+local sSemaphoreSignalMap;
+
+
+
+--
+local function VUHDO_cancelSemaphoreWait(aTask)
+
+	if not aTask or not aTask["waitId"] then
+		return;
+	end
+
+	sSemaphoreSignalMap:CancelSignal(aTask["waitId"]);
+
+	sSemaphoreTasksByWaitId[aTask["waitId"]] = nil;
+	aTask["waitId"] = nil;
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_scheduleSemaphoreWait(aTask, aSemaphore)
+
+	sSemaphoreWaitId = sSemaphoreWaitId + 1;
+
+	aTask["waitId"] = sSemaphoreWaitId;
+	aTask["owner"] = aSemaphore;
+
+	sSemaphoreTasksByWaitId[aTask["waitId"]] = aTask;
+
+	sSemaphoreSignalMap:SignalAt(aTask["waitId"], aTask["timeoutTime"]);
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tTask;
+	local tSemaphore;
+	local tMetrics;
+	local function VUHDO_onSemaphoreWaitTimeout(aWaitId)
+
+		tTask = sSemaphoreTasksByWaitId[aWaitId];
+
+		sSemaphoreTasksByWaitId[aWaitId] = nil;
+
+		if not tTask then
+			return;
+		end
+
+		tSemaphore = tTask["owner"];
+
+		if not tSemaphore or VUHDO_REGISTERED_SEMAPHORES[tSemaphore["name"]] ~= tSemaphore then
+			return;
+		end
+
+		for tIndex = #tSemaphore["waitingTasks"], 1, -1 do
+			if tSemaphore["waitingTasks"][tIndex]["waitId"] == aWaitId then
+				tremove(tSemaphore["waitingTasks"], tIndex);
+
+				break;
+			end
+		end
+
+		if VUHDO_SEMAPHORE_PROFILING_ENABLED then
+			tMetrics = tSemaphore["metrics"];
+
+			tMetrics["timeouts"] = tMetrics["timeouts"] + 1;
+		end
+
+		tSemaphore:validateAndRecoverState(1);
+
+		VUHDO_deferTask(tTask["type"], tTask["priority"], unpack(tTask["args"]));
+
+		return;
+
+	end
+
+
+
+	sSemaphoreSignalMap = C_Timer.NewTimedSignalMap(VUHDO_onSemaphoreWaitTimeout);
+
+end
 
 
 
@@ -771,7 +861,7 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 	local tMetrics;
 	local tTask;
 	local tAllDependenciesZero;
-	local tTasksToProcess;
+	local tTasksToProcess = { };
 	local tIndex;
 	local tShouldProcess;
 	local tShouldMigrate;
@@ -789,7 +879,7 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 			self["count"] = self["count"] - 1;
 
 			if self["count"] == 0 then
-				tTasksToProcess = { };
+				twipe(tTasksToProcess);
 				tIndex = 1;
 
 				while tIndex <= #self["waitingTasks"] do
@@ -825,9 +915,13 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 					if tShouldProcess then
 						tremove(self["waitingTasks"], tIndex);
 
+						VUHDO_cancelSemaphoreWait(tTask);
+
 						tinsert(tTasksToProcess, tTask);
 					elseif tShouldMigrate and tMigrateToSemaphore then
 						tremove(self["waitingTasks"], tIndex);
+
+						tTask["owner"] = tMigrateToSemaphore;
 
 						tinsert(tMigrateToSemaphore["waitingTasks"], tTask);
 					else
@@ -838,6 +932,8 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 				for _, tTask in ipairs(tTasksToProcess) do
 					VUHDO_deferTask(tTask["type"], tTask["priority"], unpack(tTask["args"]));
 				end
+
+				twipe(tTasksToProcess);
 			end
 		end
 
@@ -848,6 +944,7 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 	local tIsProfile;
 	local tMetrics;
 	local tTaskKey;
+	local tTask;
 	function tSemaphore:waitFor(aTaskType, aPriority, ...)
 
 		if not self then
@@ -868,8 +965,8 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 
 		tTaskKey = tostring(aTaskType);
 
-		for i = 1, select("#", ...) do
-			tTaskKey = tTaskKey .. "|" .. tostring(select(i, ...) or "");
+		for tCnt = 1, select("#", ...) do
+			tTaskKey = tTaskKey .. "|" .. tostring(select(tCnt, ...) or "");
 		end
 
 		for _, tExistingTask in ipairs(self["waitingTasks"]) do
@@ -878,14 +975,17 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 			end
 		end
 
-		tinsert(self["waitingTasks"], {
+		tTask = {
 			["type"] = aTaskType,
 			["priority"] = aPriority,
 			["args"] = { ... },
-			["startTime"] = GetTime() * 1000,
-			["timeoutTime"] = GetTime() * 1000 + self["timeoutMs"],
+			["timeoutTime"] = GetTime() + self["timeoutMs"] / 1000,
 			["taskKey"] = tTaskKey,
-		});
+		};
+
+		tinsert(self["waitingTasks"], tTask);
+
+		VUHDO_scheduleSemaphoreWait(tTask, self);
 
 		return false;
 
@@ -911,60 +1011,6 @@ function VUHDO_createSemaphore(aSemaphoreName, aInitialCount, aMaxCount, aTimeou
 					tMetrics["decrements"] = tMetrics["decrements"] + tOrphanedIncrements;
 				end
 			end
-		end
-
-		return;
-
-	end
-
-	local tCurrentTime;
-	local tIsProfile;
-	local tMetrics;
-	local tTask;
-	local tTimedOutCount;
-	local tTimedOutTasks = { };
-	function tSemaphore:checkTimeouts()
-
-		if #self["waitingTasks"] == 0 then
-			return;
-		end
-
-		tCurrentTime = GetTime() * 1000;
-		tIsProfile = VUHDO_SEMAPHORE_PROFILING_ENABLED;
-		tTimedOutCount = 0;
-
-		twipe(tTimedOutTasks);
-
-		if tIsProfile then
-			tMetrics = self["metrics"];
-		end
-
-		for tIndex = #self["waitingTasks"], 1, -1 do
-			tTask = self["waitingTasks"][tIndex];
-
-			if tCurrentTime >= tTask["timeoutTime"] then
-				tTimedOutCount = tTimedOutCount + 1;
-
-				if tIsProfile then
-					tMetrics["timeouts"] = tMetrics["timeouts"] + 1;
-				end
-
-				tinsert(tTimedOutTasks, tTask);
-
-				tremove(self["waitingTasks"], tIndex);
-			end
-		end
-
-		if tTimedOutCount > 0 then
-			self:validateAndRecoverState(tTimedOutCount);
-
-			for tTimedOutCnt = 1, #tTimedOutTasks do
-				tTask = tTimedOutTasks[tTimedOutCnt];
-
-				VUHDO_deferTask(tTask["type"], tTask["priority"], unpack(tTask["args"]));
-			end
-
-			twipe(tTimedOutTasks);
 		end
 
 		return;
@@ -1011,16 +1057,28 @@ end
 
 
 
---
-function VUHDO_releaseSemaphore(aSemaphoreName)
+do
+	--
+	local tSemaphore;
+	function VUHDO_releaseSemaphore(aSemaphoreName)
 
-	if not aSemaphoreName then
+		if not aSemaphoreName then
+			return;
+		end
+
+		tSemaphore = VUHDO_REGISTERED_SEMAPHORES[aSemaphoreName];
+
+		if tSemaphore then
+			for _, tTask in ipairs(tSemaphore["waitingTasks"]) do
+				VUHDO_cancelSemaphoreWait(tTask);
+			end
+		end
+
+		VUHDO_REGISTERED_SEMAPHORES[aSemaphoreName] = nil;
+
 		return;
+
 	end
-
-	VUHDO_REGISTERED_SEMAPHORES[aSemaphoreName] = nil;
-
-	return;
 
 end
 
@@ -1044,106 +1102,103 @@ end
 
 
 
---
-function VUHDO_checkAllSemaphoreTimeouts()
+do
+	--
+	local tAllZero;
+	local tTaskKey;
+	local tTask;
+	local tAlreadyWaiting;
+	local tFirstNonZeroSemaphore;
+	local tMaxTimeout;
+	function VUHDO_waitForSemaphores(aSemaphores, aTaskType, aPriority, ...)
 
-	for tSemaphoreName, tSemaphore in pairs(VUHDO_REGISTERED_SEMAPHORES) do
-		tSemaphore:checkTimeouts();
-	end
-
-	return;
-
-end
-
-
-
---
-local tAllZero;
-local tTaskKey;
-local tAlreadyWaiting;
-local tFirstNonZeroSemaphore;
-local tMaxTimeout;
-function VUHDO_waitForSemaphores(aSemaphores, aTaskType, aPriority, ...)
-
-	if not aSemaphores or #aSemaphores == 0 then
-		return true;
-	end
-
-	tAllZero = true;
-	tFirstNonZeroSemaphore = nil;
-	tMaxTimeout = 0;
-
-	for _, tSemaphore in ipairs(aSemaphores) do
-		if tSemaphore and tSemaphore["count"] > 0 then
-			tAllZero = false;
-
-			if not tFirstNonZeroSemaphore then
-				tFirstNonZeroSemaphore = tSemaphore;
-			end
-
-			tMaxTimeout = max(tMaxTimeout, tSemaphore["timeoutMs"]);
+		if not aSemaphores or #aSemaphores == 0 then
+			return true;
 		end
-	end
 
-	if tAllZero then
-		return true;
-	end
+		tAllZero = true;
+		tFirstNonZeroSemaphore = nil;
+		tMaxTimeout = 0;
 
-	tTaskKey = tostring(aTaskType);
+		for _, tSemaphore in ipairs(aSemaphores) do
+			if tSemaphore and tSemaphore["count"] > 0 then
+				tAllZero = false;
 
-	for i = 1, select("#", ...) do
-		tTaskKey = tTaskKey .. "|" .. tostring(select(i, ...) or "");
-	end
+				if not tFirstNonZeroSemaphore then
+					tFirstNonZeroSemaphore = tSemaphore;
+				end
 
-	tAlreadyWaiting = false;
+				tMaxTimeout = max(tMaxTimeout, tSemaphore["timeoutMs"]);
+			end
+		end
 
-	for _, tSemaphore in ipairs(aSemaphores) do
-		if tSemaphore then
-			for _, tWaitingTask in ipairs(tSemaphore["waitingTasks"]) do
-				if tWaitingTask["taskKey"] == tTaskKey then
-					tAlreadyWaiting = true;
+		if tAllZero then
+			return true;
+		end
 
+		tTaskKey = tostring(aTaskType);
+
+		for tCnt = 1, select("#", ...) do
+			tTaskKey = tTaskKey .. "|" .. tostring(select(tCnt, ...) or "");
+		end
+
+		tAlreadyWaiting = false;
+
+		for _, tSemaphore in ipairs(aSemaphores) do
+			if tSemaphore then
+				for _, tWaitingTask in ipairs(tSemaphore["waitingTasks"]) do
+					if tWaitingTask["taskKey"] == tTaskKey then
+						tAlreadyWaiting = true;
+
+						break;
+					end
+				end
+
+				if tAlreadyWaiting then
 					break;
 				end
 			end
-
-			if tAlreadyWaiting then
-				break;
-			end
 		end
-	end
 
-	if not tAlreadyWaiting and tFirstNonZeroSemaphore then
-		tinsert(tFirstNonZeroSemaphore["waitingTasks"], {
-			["type"] = aTaskType,
-			["priority"] = aPriority,
-			["args"] = { ... },
-			["startTime"] = GetTime() * 1000,
-			["timeoutTime"] = GetTime() * 1000 + tMaxTimeout,
-			["taskKey"] = tTaskKey,
-			["allDependencies"] = aSemaphores,
-		});
-	end
+		if not tAlreadyWaiting and tFirstNonZeroSemaphore then
+			tTask = {
+				["type"] = aTaskType,
+				["priority"] = aPriority,
+				["args"] = { ... },
+				["timeoutTime"] = GetTime() + tMaxTimeout / 1000,
+				["taskKey"] = tTaskKey,
+				["allDependencies"] = aSemaphores,
+			};
 
-	return false;
+			tinsert(tFirstNonZeroSemaphore["waitingTasks"], tTask);
+
+			VUHDO_scheduleSemaphoreWait(tTask, tFirstNonZeroSemaphore);
+		end
+
+		return false;
+
+	end
 
 end
 
 
 
---
-local tInconsistentSemaphores = { };
-function VUHDO_validateAllSemaphoreStates()
+do
+	--
+	local tInconsistentSemaphores = { };
+	function VUHDO_validateAllSemaphoreStates()
 
-	twipe(tInconsistentSemaphores);
+		twipe(tInconsistentSemaphores);
 
-	for _, tSemaphore in ipairs(VUHDO_REGISTERED_SEMAPHORES) do
-		if tSemaphore["count"] > 0 and #tSemaphore["waitingTasks"] == 0 then
-			table.insert(tInconsistentSemaphores, tSemaphore);
+		for _, tSemaphore in pairs(VUHDO_REGISTERED_SEMAPHORES) do
+			if tSemaphore["count"] > 0 and #tSemaphore["waitingTasks"] == 0 then
+				tinsert(tInconsistentSemaphores, tSemaphore);
+			end
 		end
-	end
 
-	return tInconsistentSemaphores;
+		return tInconsistentSemaphores;
+
+	end
 
 end
 

@@ -3164,7 +3164,7 @@ end
 local tSpellComboEditBox;
 local tText;
 local tValue;
-local tSpellIdFromMatch;
+local tSpellId;
 local tIsNameMatch;
 function VUHDO_auraGroupsListAddSpell()
 
@@ -3196,17 +3196,17 @@ function VUHDO_auraGroupsListAddSpell()
 		return;
 	end
 
-	tSpellIdFromMatch = string.match(tText, "^%[([^%]]+)%]");
+	tSpellId = string.match(tText, "^%[([^%]]+)%]");
 
-	if tSpellIdFromMatch then
-		tValue = tonumber(tSpellIdFromMatch) or tSpellIdFromMatch;
+	if tSpellId then
+		tValue = tonumber(tSpellId) or tSpellId;
 	else
 		tValue = tonumber(tText) or tText;
 	end
 
 	tIsNameMatch = nil;
 
-	if tSpellIdFromMatch and type(tValue) == "number" then
+	if type(tValue) == "number" then
 		tIsNameMatch = true;
 	end
 

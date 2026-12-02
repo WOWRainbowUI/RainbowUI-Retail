@@ -5,12 +5,15 @@ local twipe = table.wipe;
 local format = format;
 local gsub = gsub;
 local strfind = strfind;
+local strlower = string.lower;
+local tonumber = tonumber;
 
 local GetMacroIndexByName = GetMacroIndexByName;
 local GetMacroInfo = GetMacroInfo;
 local GetItemInfo = C_Item.GetItemInfo;
 local GetSpellName = C_Spell.GetSpellName;
 local InCombatLockdown = InCombatLockdown;
+local IsUsableItem = IsUsableItem or C_Item.IsUsableItem;
 
 VUHDO_IS_SFX_ENABLED = true;
 VUHDO_IS_SOUND_ERRORSPEECH_ENABLED = true;
@@ -29,6 +32,8 @@ local sFireText = nil;
 
 CreateFrame("Button", "VDSTB", nil, "SecureActionButtonTemplate"):SetAttribute("type", "stop"); -- Calls SpellStopTargeting
 local sStopTargetText = "/click VDSTB LeftButton\n";
+
+local sKeyBindingPrefix = "VUHDO_KEY_ASSIGN_";
 
 local sBattleRezListenerFrame = CreateFrame("Frame", "VuhDoBattleRezListener");
 local sBattleRezItemsPending = 0;
@@ -251,6 +256,22 @@ end
 
 
 --
+local tStopText;
+local function VUHDO_getMacroPreambleText(anAction)
+
+	if VUHDO_SPELL_CONFIG["IS_CANCEL_CURRENT"] then
+		tStopText = "/stopcasting\n";
+	else
+		tStopText = "";
+	end
+
+	return sStopTargetText .. tStopText .. VUHDO_getFireText(anAction);
+
+end
+
+
+
+--
 local function VUHDO_getMacroPetUnit(aTarget)
 	if VUHDO_RAID[aTarget] and not VUHDO_RAID[aTarget]["isPet"] then
 		return VUHDO_RAID[aTarget]["petUnit"];
@@ -262,11 +283,53 @@ end
 
 
 --
+local function VUHDO_isUsableItemAction(anAction)
+
+	if not anAction or anAction == "" then
+		return false;
+	end
+
+	if VUHDO_isItemIdAction(anAction) then
+		return true;
+	end
+
+	return IsUsableItem(anAction);
+
+end
+
+
+
+--
+local tLowerHostile;
+local function VUHDO_getEnemyActionText(aHostileAction)
+
+	tLowerHostile = strlower(aHostileAction);
+
+	if "target" == tLowerHostile then
+		return "/tar [harm,@vuhdo]";
+	elseif "focus" == tLowerHostile then
+		return "/focus [harm,@vuhdo]";
+	elseif "assist" == tLowerHostile then
+		return "/assist [harm,@vuhdo]";
+	elseif #aHostileAction > 0 and GetSpellName(aHostileAction) then
+		return "/cast [harm,@vuhdo] " .. aHostileAction;
+	elseif VUHDO_isUsableItemAction(aHostileAction) then
+		return "/use [harm,@vuhdo] " .. aHostileAction;
+	end
+
+	return "";
+
+end
+
+
+
+--
 local tFriendText;
 local tEnemyText;
 local tModiSpell;
 local tMacroId, tMacroText;
-local tLowerFriendly, tLowerHostile, tStopText;
+local tLowerFriendly;
+local tStopText;
 local tIsNoHelp;
 local function VUHDO_generateTargetMacroText(aTarget, aFriendlyAction, aHostileAction)
 	if not aFriendlyAction or not aHostileAction then	return ""; end
@@ -284,19 +347,7 @@ local function VUHDO_generateTargetMacroText(aTarget, aFriendlyAction, aHostileA
 	if tMacroId ~= 0 then
 		_, _, tMacroText = GetMacroInfo(tMacroId);
 
-		tLowerHostile = strlower(aHostileAction);
-
-		if "target" == tLowerHostile then
-			tEnemyText = "/tar [harm,@vuhdo]";
-		elseif "focus" == tLowerHostile then
-			tEnemyText = "/focus [harm,@vuhdo]";
-		elseif "assist" == tLowerHostile then
-			tEnemyText = "/assist [harm,@vuhdo]";
-		elseif #aHostileAction > 0 and GetSpellName(aHostileAction) then
-			tEnemyText = "/use [harm,@vuhdo] " .. aHostileAction;
-		else
-			tEnemyText = "";
-		end
+		tEnemyText = VUHDO_getEnemyActionText(aHostileAction);
 
 		if tEnemyText == "" then
 			return tMacroText;
@@ -309,12 +360,6 @@ local function VUHDO_generateTargetMacroText(aTarget, aFriendlyAction, aHostileA
 		end
 
 		return format("%s%s%s\n/stopmacro [harm,@vuhdo]\n%s", sStopTargetText, tStopText, tEnemyText, tMacroText);
-	end
-
-	if VUHDO_SPELL_CONFIG["IS_CANCEL_CURRENT"] then
-		tStopText = "/stopcasting\n";
-	else
-		tStopText = "";
 	end
 
 	tLowerFriendly = strlower(aFriendlyAction);
@@ -336,16 +381,13 @@ local function VUHDO_generateTargetMacroText(aTarget, aFriendlyAction, aHostileA
 			tModiSpell = "[noharm,@vuhdo] ";
 		end
 
-		-- Legion introduced an Order Hall follower for Shamans which yields a mission reward
-		-- This reward is an item ambiguously named 'Healing Stream Totem'
-		-- Explicitly use '/cast' so that the 'Healing Stream Totem' spell is used instead
-		if tLowerFriendly == strlower(VUHDO_SPELL_ID.BUFF_HEALING_STREAM_TOTEM) then
-			tFriendText = "/cast ";
-		else
-			tFriendText = "/use ";
-		end
+		tFriendText = "/cast " .. tModiSpell .. aFriendlyAction .. "\n";
 
-		tFriendText = tFriendText .. tModiSpell .. aFriendlyAction .. "\n";
+		if VUHDO_SPELL_CONFIG["IS_AUTO_TARGET"] then
+			tFriendText = tFriendText .. "/tar [@vuhdo]\n";
+		end
+	elseif VUHDO_isUsableItemAction(aFriendlyAction) then
+		tFriendText = "/use [noharm,@vuhdo] " .. aFriendlyAction .. "\n";
 
 		if VUHDO_SPELL_CONFIG["IS_AUTO_TARGET"] then
 			tFriendText = tFriendText .. "/tar [@vuhdo]\n";
@@ -354,22 +396,13 @@ local function VUHDO_generateTargetMacroText(aTarget, aFriendlyAction, aHostileA
 		tFriendText = "";
 	end
 
-	tLowerHostile = strlower(aHostileAction);
 	if tIsNoHelp then
 		tEnemyText = "";
-	elseif "target" == tLowerHostile then
-		tEnemyText = "/tar [harm,@vuhdo]";
-	elseif "focus" == tLowerHostile then
-		tEnemyText = "/focus [harm,@vuhdo]";
-	elseif "assist" == tLowerHostile then
-		tEnemyText = "/assist [harm,@vuhdo]";
-	elseif #aHostileAction > 0 and GetSpellName(aHostileAction) then
-		tEnemyText = "/use [harm,@vuhdo] " .. aHostileAction;
 	else
-		tEnemyText = "";
+		tEnemyText = VUHDO_getEnemyActionText(aHostileAction);
 	end
 
-	return sStopTargetText .. tStopText .. VUHDO_getFireText(aFriendlyAction) .. tFriendText .. tEnemyText;
+	return VUHDO_getMacroPreambleText(aFriendlyAction) .. tFriendText .. tEnemyText;
 end
 
 
@@ -476,7 +509,7 @@ local VUHDO_PROHIBIT_HELP = {
 
 --
 local tRezText;
-local tRezPrefix;
+local tRezConditions;
 local tItemName;
 local tUnitRef;
 local function VUHDO_getAutoBattleRezText(anIsKeyboard, anActionToSkip, aUnitToken)
@@ -493,30 +526,30 @@ local function VUHDO_getAutoBattleRezText(anIsKeyboard, anActionToSkip, aUnitTok
 		tUnitRef = "vuhdo";
 	end
 
-	tRezPrefix = "/use [dead,combat,@" .. tUnitRef;
+	tRezConditions = "[dead,combat,@" .. tUnitRef;
 
 	if VUHDO_SPELL_CONFIG["smartCastModi"] ~= "all" then
-		tRezPrefix = tRezPrefix .. ",mod:" .. VUHDO_SPELL_CONFIG["smartCastModi"];
+		tRezConditions = tRezConditions .. ",mod:" .. VUHDO_SPELL_CONFIG["smartCastModi"];
 	end
 
-	tRezPrefix = tRezPrefix .. "] ";
+	tRezConditions = tRezConditions .. "] ";
 	tRezText = "";
 
 	if "DRUID" == VUHDO_PLAYER_CLASS and anActionToSkip ~= VUHDO_SPELL_ID.REBIRTH then
-		tRezText = tRezText .. tRezPrefix .. VUHDO_SPELL_ID.REBIRTH .. "\n";
+		tRezText = tRezText .. "/cast " .. tRezConditions .. VUHDO_SPELL_ID.REBIRTH .. "\n";
 	elseif "PALADIN" == VUHDO_PLAYER_CLASS and anActionToSkip ~= VUHDO_SPELL_ID.INTERCESSION then
-		tRezText = tRezText .. tRezPrefix .. VUHDO_SPELL_ID.INTERCESSION .. "\n";
+		tRezText = tRezText .. "/cast " .. tRezConditions .. VUHDO_SPELL_ID.INTERCESSION .. "\n";
 	elseif "DEATHKNIGHT" == VUHDO_PLAYER_CLASS and anActionToSkip ~= VUHDO_SPELL_ID.RAISE_ALLY then
-		tRezText = tRezText .. tRezPrefix .. VUHDO_SPELL_ID.RAISE_ALLY .. "\n";
+		tRezText = tRezText .. "/cast " .. tRezConditions .. VUHDO_SPELL_ID.RAISE_ALLY .. "\n";
 	elseif "WARLOCK" == VUHDO_PLAYER_CLASS and anActionToSkip ~= VUHDO_SPELL_ID.SOULSTONE then
-		tRezText = tRezText .. tRezPrefix .. VUHDO_SPELL_ID.SOULSTONE .. "\n";
+		tRezText = tRezText .. "/cast " .. tRezConditions .. VUHDO_SPELL_ID.SOULSTONE .. "\n";
 	end
 
 	for _, tItemID in ipairs(VUHDO_BATTLE_REZ_ITEM_IDS) do
 		tItemName = VUHDO_getItemNameSafe(tItemID);
 
 		if tItemName then
-			tRezText = tRezText .. tRezPrefix .. tItemName .. "\n";
+			tRezText = tRezText .. "/use " .. tRezConditions .. tItemName .. "\n";
 		end
 	end
 
@@ -531,16 +564,10 @@ local tText;
 local tModiSpell;
 local tSpellPost;
 local tVehicleCond;
-local tStopText;
-local tCastText;
+local tSlashCommand;
 local function VUHDO_generateRaidMacroTemplate(anAction, anIsKeyboard, aTarget, aPet)
-	if VUHDO_SPELL_CONFIG["IS_CANCEL_CURRENT"] then
-		tStopText = "/stopcasting\n";
-	else
-		tStopText = "";
-	end
 
-	tText = sStopTargetText .. tStopText .. VUHDO_getFireText(anAction);
+	tText = VUHDO_getMacroPreambleText(anAction);
 
 	if (VUHDO_SPELLS[anAction] or sEmpty)["nohelp"] or VUHDO_PROHIBIT_HELP[anAction] then
 		tModiSpell = "";
@@ -550,17 +577,14 @@ local function VUHDO_generateRaidMacroTemplate(anAction, anIsKeyboard, aTarget, 
 
 	tSpellPost = VUHDO_getAutoBattleRezText(anIsKeyboard);
 
-	-- Legion introduced an Order Hall follower for Shamans which yields a mission reward
-	-- This reward is an item ambiguously named 'Healing Stream Totem'
-	-- Explicitly use '/cast' so that the 'Healing Stream Totem' spell is used instead
-	if strlower(anAction) == strlower(VUHDO_SPELL_ID.BUFF_HEALING_STREAM_TOTEM) then
-		tCastText = "/cast ";
+	if VUHDO_isItemIdAction(anAction) or anAction == "13" or anAction == "14" then
+		tSlashCommand = "/use ";
 	else
-		tCastText = "/use ";
+		tSlashCommand = "/cast ";
 	end
 
 	if anIsKeyboard then
-		tText = tText .. tCastText .. "[" .. tModiSpell .. "@mouseover] " .. anAction .. "\n";
+		tText = tText .. tSlashCommand .. "[" .. tModiSpell .. "@mouseover] " .. anAction .. "\n";
 		tText = tText .. tSpellPost;
 	else
 		if aPet and VUHDO_SPELL_ID.REBIRTH ~= anAction and VUHDO_SPELL_ID.INTERCESSION ~= anAction then
@@ -570,8 +594,8 @@ local function VUHDO_generateRaidMacroTemplate(anAction, anIsKeyboard, aTarget, 
 		end
 		-- Blizzard has broken the way vehicles work for the Antoran High Command encounter
 		-- For now just disable vehicle support (note: this breaks encounters like Malygos)
-		--tText = tText .. tCastText .. "[" .. tModiSpell .. "nounithasvehicleui,@vuhdo]" .. tVehicleCond .. " " .. anAction .. "\n";
-		tText = tText .. tCastText .. "[" .. tModiSpell .. "@vuhdo]" .. tVehicleCond .. " " .. anAction .. "\n";
+		--tText = tText .. tSlashCommand .. "[" .. tModiSpell .. "nounithasvehicleui,@vuhdo]" .. tVehicleCond .. " " .. anAction .. "\n";
+		tText = tText .. tSlashCommand .. "[" .. tModiSpell .. "@vuhdo]" .. tVehicleCond .. " " .. anAction .. "\n";
 		tText = tText .. tSpellPost;
 		if aPet then
 			tText = tText .. "/tar [unithasvehicleui,@vdpet]\n";
@@ -698,7 +722,7 @@ local tTemplate;
 function VUHDO_buildRezSecureMacroTemplate(anAction)
 
 	tTemplate = VUHDO_getAutoBattleRezText(false, anAction, "SECURE_UNIT");
-	tTemplate = tTemplate .. "/tar [@SECURE_UNIT]\n/use " .. anAction .. "\n";
+	tTemplate = tTemplate .. "/tar [@SECURE_UNIT]\n/cast " .. anAction .. "\n";
 
 	if not VUHDO_SPELL_CONFIG["IS_AUTO_TARGET"] then
 		tTemplate = tTemplate .. "/targetlasttarget\n";
@@ -715,7 +739,7 @@ local tTemplate;
 function VUHDO_buildPurgeSecureMacroTemplate(anAction)
 
 	tTemplate = VUHDO_getAutoBattleRezText(false, anAction, "SECURE_UNIT");
-	tTemplate = tTemplate .. format("/use [@SECURE_UNIT] %s\n", anAction);
+	tTemplate = tTemplate .. format("/cast [@SECURE_UNIT] %s\n", anAction);
 
 	if VUHDO_SPELL_CONFIG["IS_AUTO_TARGET"] then
 		tTemplate = tTemplate .. "/tar [@SECURE_UNIT]\n";
@@ -747,6 +771,19 @@ end
 
 
 --
+local function VUHDO_warnIfKeyboardMacroTooLong(anAction, aMacroText)
+
+	if #aMacroText > 256 then
+		VUHDO_Msg(VUHDO_I18N_MACRO_KEY_ERR_1 .. anAction .. " (" .. #aMacroText .. VUHDO_I18N_MACRO_KEY_ERR_2, 1, 0.3, 0.3);
+	end
+
+	return;
+
+end
+
+
+
+--
 local tIndex;
 local tPet;
 local tText;
@@ -765,10 +802,39 @@ function VUHDO_buildMacroText(anAction, anIsKeyboard, aTarget)
 
 	tText = VUHDO_replaceMacroTemplates(VUHDO_RAID_MACRO_CACHE[tIndex], aTarget);
 	--VUHDO_DEBUG[tIndex] = tText;
-	if anIsKeyboard and #tText > 256 then
-		VUHDO_Msg(VUHDO_I18N_MACRO_KEY_ERR_1 .. anAction .. " (" .. #tText .. VUHDO_I18N_MACRO_KEY_ERR_2, 1, 0.3, 0.3);
+	if anIsKeyboard then
+		VUHDO_warnIfKeyboardMacroTooLong(anAction, tText);
 	end
+
 	return tText;
+end
+
+
+
+--
+local tMacroId;
+local tMacroText;
+local tMacroBody;
+local function VUHDO_buildKeyboardMacroText(anAction)
+
+	if VUHDO_isItemIdAction(anAction) or VUHDO_isSpellKnown(anAction) or VUHDO_IN_COMBAT_RELOG or anAction == "13" or anAction == "14" then
+		return VUHDO_buildMacroText(anAction, true, nil);
+	end
+
+	tMacroId = GetMacroIndexByName(anAction);
+
+	if tMacroId ~= 0 then
+		_, _, tMacroText = GetMacroInfo(tMacroId);
+
+		tMacroBody = VUHDO_getMacroPreambleText(anAction) .. VUHDO_replaceMacroTemplates(tMacroText, "mouseover");
+	else
+		tMacroBody = VUHDO_getMacroPreambleText(anAction) .. format("/use [@mouseover] %s\n", anAction);
+	end
+
+	VUHDO_warnIfKeyboardMacroTooLong(anAction, tMacroBody);
+
+	return tMacroBody;
+
 end
 
 
@@ -778,7 +844,7 @@ local tPurgeText;
 function VUHDO_buildPurgeMacroText(anAction, aTarget)
 
 	tPurgeText = VUHDO_getAutoBattleRezText(false, anAction, aTarget);
-	tPurgeText = tPurgeText .. format("/use [@%s] %s\n", aTarget, anAction);
+	tPurgeText = tPurgeText .. format("/cast [@%s] %s\n", aTarget, anAction);
 
 	if VUHDO_SPELL_CONFIG["IS_AUTO_TARGET"] then
 		tPurgeText = format("%s/tar [@%s]\n", tPurgeText, aTarget);
@@ -796,7 +862,7 @@ function VUHDO_buildRezMacroText(anAction, aTarget)
 
 	tRezMacroText = VUHDO_getAutoBattleRezText(false, anAction, aTarget);
 	tRezMacroText = tRezMacroText .. format("/tar [@%s]\n", aTarget);
-	tRezMacroText = format("%s/use %s\n", tRezMacroText, anAction);
+	tRezMacroText = format("%s/cast %s\n", tRezMacroText, anAction);
 
 	if not VUHDO_SPELL_CONFIG["IS_AUTO_TARGET"] then
 		tRezMacroText = format("%s/targetlasttarget\n", tRezMacroText);
@@ -829,48 +895,69 @@ end
 
 
 
---
-function VUHDO_initKeyboardMacros()
+do
+	--
 	local tBindingName;
 	local tMacroId;
-	local tSpell;
-	local tBody;
-	local tKey1, tKey2;
-	local tBindPrefix = "VUHDO_KEY_ASSIGN_";
+	local tAction;
+	local tMacroBody;
+	local tKey1;
+	local tKey2;
+	function VUHDO_initKeyboardMacros()
 
-	VUHDO_IS_SFX_ENABLED = tonumber(GetCVar("Sound_EnableSFX")) == 1;
-	VUHDO_IS_SOUND_ERRORSPEECH_ENABLED = tonumber(GetCVar("Sound_EnableErrorSpeech")) == 1;
+		VUHDO_IS_SFX_ENABLED = tonumber(GetCVar("Sound_EnableSFX")) == 1;
+		VUHDO_IS_SOUND_ERRORSPEECH_ENABLED = tonumber(GetCVar("Sound_EnableErrorSpeech")) == 1;
 
-	if not VUHDO_SPELLS_KEYBOARD then return; end
-
-	ClearOverrideBindings(VuhDo);
-	for tCnt = 1, 16 do
-		tSpell = VUHDO_SPELLS_KEYBOARD[format("SPELL%d", tCnt)];
-		tBindingName = format("%s %d", VUHDO_I18N_MOUSE_OVER_BINDING, tCnt);
-
-		if VUHDO_strempty(tSpell) then
-			tBindingName = format("%s\n|cff505050%s|r", tBindingName, VUHDO_I18N_UNASSIGNED);
-		else
-			tBindingName = format("%s\n(|cff%s00%s|r)", tBindingName, VUHDO_isSpellKnown(tSpell) and "00ff" or "ff00", tSpell);
+		if not VUHDO_SPELLS_KEYBOARD then
+			return;
 		end
 
-		_G[format("BINDING_NAME_%s%d", tBindPrefix, tCnt)] = tBindingName;
+		ClearOverrideBindings(VuhDo);
 
-		tKey1, tKey2 = GetBindingKey(tBindPrefix .. tCnt);
-		if not VUHDO_strempty(tSpell) and (tKey1 or tKey2) then
-			tBody = VUHDO_buildMacroText(tSpell, true, nil);
-			tMacroId = VUHDO_createOrUpdateMacro(tCnt, tBody, tSpell);
-			if tMacroId then
-				if tKey1 then SetOverrideBindingMacro(VuhDo, true, tKey1, tMacroId); end
-				if tKey2 then SetOverrideBindingMacro(VuhDo, true, tKey2, tMacroId); end
+		for tCnt = 1, 16 do
+			tAction = VUHDO_SPELLS_KEYBOARD[format("SPELL%d", tCnt)];
+			tBindingName = format("%s %d", VUHDO_I18N_MOUSE_OVER_BINDING, tCnt);
+
+			if VUHDO_strempty(tAction) then
+				tBindingName = format("%s\n|cff505050%s|r", tBindingName, VUHDO_I18N_UNASSIGNED);
+			else
+				tBindingName = format("%s\n(|cff%s00%s|r)", tBindingName, VUHDO_isActionValid(tAction) and "00ff" or "ff00", tAction);
 			end
-		else
-			DeleteMacro(format("VuhDoAuto%d", tCnt));
-		end
-	end
 
-	-- Buff watch smart cast binding
-	tKey1, tKey2 = GetBindingKey(tBindPrefix .. "SMART_BUFF");
-	if tKey1 then SetOverrideBindingClick(VuhDo, true, tKey1, "VuhDoSmartCastGlassButton", "LeftButton"); end
-	if tKey2 then SetOverrideBindingClick(VuhDo, true, tKey2, "VuhDoSmartCastGlassButton", "LeftButton"); end
+			_G[format("BINDING_NAME_%s%d", sKeyBindingPrefix, tCnt)] = tBindingName;
+
+			tKey1, tKey2 = GetBindingKey(sKeyBindingPrefix .. tCnt);
+
+			if not VUHDO_strempty(tAction) and (tKey1 or tKey2) then
+				tMacroBody = VUHDO_buildKeyboardMacroText(tAction);
+
+				tMacroId = VUHDO_createOrUpdateMacro(tCnt, tMacroBody, tAction);
+
+				if tMacroId then
+					if tKey1 then
+						SetOverrideBindingMacro(VuhDo, true, tKey1, tMacroId);
+					end
+
+					if tKey2 then
+						SetOverrideBindingMacro(VuhDo, true, tKey2, tMacroId);
+					end
+				end
+			else
+				DeleteMacro(format("VuhDoAuto%d", tCnt));
+			end
+		end
+
+		tKey1, tKey2 = GetBindingKey(sKeyBindingPrefix .. "SMART_BUFF");
+
+		if tKey1 then
+			SetOverrideBindingClick(VuhDo, true, tKey1, "VuhDoSmartCastGlassButton", "LeftButton");
+		end
+
+		if tKey2 then
+			SetOverrideBindingClick(VuhDo, true, tKey2, "VuhDoSmartCastGlassButton", "LeftButton");
+		end
+
+		return;
+
+	end
 end

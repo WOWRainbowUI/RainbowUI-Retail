@@ -73,7 +73,6 @@ local sSelectedIndex;
 local sShownResults = { };
 local sShownCount;
 local sIsInitialized;
-local sLowerFocusText;
 local sFriendlyCommands = { };
 local sHostileCommands = { };
 local sEventFrame;
@@ -411,6 +410,7 @@ do
 	local tItemId;
 	local tItemName;
 	local tDisplay;
+	local tItemAction;
 	local tIsItemDataPending;
 	function VUHDO_lnfAutoCompleteCollectEquippedItemEntries(aSeenTexts, aKeyedEntries)
 
@@ -426,8 +426,9 @@ do
 					tIsItemDataPending = true;
 				elseif GetItemSpell(tItemId) then
 					tDisplay = format("%s (%s)", tItemName, VUHDO_I18N_ITEM);
+					tItemAction = "item:" .. tItemId;
 
-					VUHDO_lnfAutoCompleteAddEntry(aSeenTexts, aKeyedEntries, tDisplay, tItemName, tItemName, nil, tItemName,
+					VUHDO_lnfAutoCompleteAddEntry(aSeenTexts, aKeyedEntries, tDisplay, tItemAction, tItemAction, nil, tItemName,
 						GetInventoryItemTexture("player", tSlot) or false, strlower(tItemName));
 				end
 			end
@@ -793,7 +794,7 @@ do
 			anEntry["lowerPlainText"] = tLowerPlainText;
 		end
 
-		if tLowerPlainText == sLowerFocusText or tLowerPlainText == aPrefix then
+		if tLowerPlainText == aPrefix then
 			return true;
 		end
 
@@ -1180,8 +1181,6 @@ do
 	function VUHDO_lnfAutoCompleteOnEditFocusGained(anEditBox)
 
 		sActiveEditBox = anEditBox;
-
-		sLowerFocusText = strlower(strtrim(anEditBox:GetText() or ""));
 
 		VUHDO_lnfAutoCompleteGetIndex(anEditBox["vuhdoAutoCompleteProvider"], true);
 

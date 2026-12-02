@@ -14,6 +14,7 @@ local debugprofilestop = debugprofilestop;
 local MeasureCall = C_AddOnProfiler and C_AddOnProfiler.MeasureCall;
 local format = string.format;
 local tinsert = table.insert;
+local tconcat = table.concat;
 local tremove = table.remove;
 local twipe = table.wipe;
 local floor = math.floor;
@@ -882,6 +883,7 @@ function VUHDO_initAllBurstCaches()
 	VUHDO_bouquetValidatorsStatusInitLocalOverrides();
 	VUHDO_bouquetValidatorsInitLocalOverrides();
 	VUHDO_bouquetsInitLocalOverrides();
+	VUHDO_bouquetHealthCurvesInitLocalOverrides();
 	VUHDO_bouquetEvalQueueInitLocalOverrides();
 	VUHDO_bouquetLayersInitLocalOverrides();
 	VUHDO_textProvidersInitLocalOverrides();
@@ -1764,6 +1766,7 @@ do
 	local tCount;
 	local tDumpIndicator;
 	local tDumpVerbose;
+	local tActionFilter;
 	function VUHDO_slashCmd(aCommand)
 
 		tParsedTexts = VUHDO_textParse(aCommand);
@@ -2107,7 +2110,7 @@ do
 					end
 				end
 
-				VUHDO_dumpAuraDiagnostics(tUnit, tDumpIndicator, tDumpVerbose);
+				VUHDO_showDebugOutput("VuhDo Aura Diagnostics", VUHDO_dumpAuraDiagnostics, tUnit, tDumpIndicator, tDumpVerbose);
 			elseif strfind(tSubCommand, "rebuild") then
 				VUHDO_rebuildAuraOverlays();
 			elseif strfind(tSubCommand, "restrict") then
@@ -2135,6 +2138,17 @@ do
 				end
 			else
 				VUHDO_auraHelp();
+			end
+
+		elseif tCommandWord == "key" then
+			tSubCommand = strlower(tParsedTexts[2] or "");
+
+			if strfind(tSubCommand, "dump") then
+				tActionFilter = string.match(aCommand, "^%s*%S+%s+%S+%s+(.-)%s*$");
+
+				VUHDO_showDebugOutput("VuhDo Key Diagnostics", VUHDO_dumpKeyDiagnostics, tActionFilter);
+			else
+				VUHDO_keyHelp();
 			end
 
 		elseif tCommandWord == "ab" or tCommandWord == "about" then
@@ -3713,32 +3727,33 @@ end
 
 
 --
-local sProfilingFrame;
-local sProfilingScrollFrame;
-local sProfilingScrollChildFrame;
-local sProfilingEditBox;
-local sProfilingCopyButton;
+local sDebugOutputFrame;
+local sDebugOutputScrollFrame;
+local sDebugOutputScrollChildFrame;
+local sDebugOutputEditBox;
+local sDebugOutputSelectAllButton;
+local sDebugOutputTitle;
+local sDebugOutputLines = { };
 
 
 
 --
-local tTitle;
-local tProfilingCloseButton;
+local tDebugOutputCloseButton;
 local tLeft;
 local tRight;
 local tMiddle;
-function VUHDO_ensureProfilingFrames()
+function VUHDO_ensureDebugOutputFrames()
 
-	if sProfilingFrame then
+	if sDebugOutputFrame then
 		return;
 	end
 
-	sProfilingFrame = CreateFrame("Frame", "VuhDoProfilingFrame", UIParent, "BackdropTemplate");
+	sDebugOutputFrame = CreateFrame("Frame", "VuhDoDebugOutputFrame", UIParent, "BackdropTemplate");
 
-	sProfilingFrame:SetSize(800, 600);
-	sProfilingFrame:SetPoint("CENTER");
+	sDebugOutputFrame:SetSize(800, 600);
+	sDebugOutputFrame:SetPoint("CENTER");
 
-	sProfilingFrame:SetBackdrop( {
+	sDebugOutputFrame:SetBackdrop( {
 		["bgFile"] = "Interface\\Buttons\\WHITE8x8",
 		["edgeFile"] = "Interface\\Tooltips\\UI-Tooltip-Border",
 		["tile"] = true,
@@ -3751,43 +3766,42 @@ function VUHDO_ensureProfilingFrames()
 			["bottom"] = 4,
 		},
 	} );
-	sProfilingFrame:SetBackdropColor(0.1, 0.1, 0.1, 0.9);
-	sProfilingFrame:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8);
+	sDebugOutputFrame:SetBackdropColor(0.1, 0.1, 0.1, 0.9);
+	sDebugOutputFrame:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8);
 
-	sProfilingFrame:SetMovable(true);
-	sProfilingFrame:EnableMouse(true);
+	sDebugOutputFrame:SetMovable(true);
+	sDebugOutputFrame:EnableMouse(true);
 
-	sProfilingFrame:RegisterForDrag("LeftButton");
-	sProfilingFrame:SetScript("OnDragStart", sProfilingFrame.StartMoving);
-	sProfilingFrame:SetScript("OnDragStop", sProfilingFrame.StopMovingOrSizing);
+	sDebugOutputFrame:RegisterForDrag("LeftButton");
+	sDebugOutputFrame:SetScript("OnDragStart", sDebugOutputFrame.StartMoving);
+	sDebugOutputFrame:SetScript("OnDragStop", sDebugOutputFrame.StopMovingOrSizing);
 
-	tTitle = sProfilingFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge");
+	sDebugOutputTitle = sDebugOutputFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge");
 
-	tTitle:SetPoint("TOP", 0, -8);
-	tTitle:SetText("VuhDo Profiling Metrics");
+	sDebugOutputTitle:SetPoint("TOP", 0, -8);
 
-	sProfilingScrollFrame = CreateFrame("ScrollFrame", "VuhDoProfilingFrameScrollFrame", sProfilingFrame, "UIPanelScrollFrameTemplate");
+	sDebugOutputScrollFrame = CreateFrame("ScrollFrame", "VuhDoDebugOutputFrameScrollFrame", sDebugOutputFrame, "UIPanelScrollFrameTemplate");
 
-	sProfilingScrollFrame:SetPoint("TOPLEFT", 12, -40);
-	sProfilingScrollFrame:SetPoint("BOTTOMRIGHT", -32, 50);
+	sDebugOutputScrollFrame:SetPoint("TOPLEFT", 12, -40);
+	sDebugOutputScrollFrame:SetPoint("BOTTOMRIGHT", -32, 50);
 
-	sProfilingScrollChildFrame = CreateFrame("Frame", nil, sProfilingScrollFrame);
+	sDebugOutputScrollChildFrame = CreateFrame("Frame", nil, sDebugOutputScrollFrame);
 
-	sProfilingScrollChildFrame:SetPoint("TOPLEFT");
-	sProfilingScrollChildFrame:SetPoint("TOPRIGHT");
-	sProfilingScrollChildFrame:SetSize(756, 400);
+	sDebugOutputScrollChildFrame:SetPoint("TOPLEFT");
+	sDebugOutputScrollChildFrame:SetPoint("TOPRIGHT");
+	sDebugOutputScrollChildFrame:SetSize(756, 400);
 
-	sProfilingEditBox = CreateFrame("EditBox", nil, sProfilingScrollChildFrame, "InputBoxTemplate");
+	sDebugOutputEditBox = CreateFrame("EditBox", nil, sDebugOutputScrollChildFrame, "InputBoxTemplate");
 
-	sProfilingEditBox:SetPoint("TOPLEFT");
-	sProfilingEditBox:SetPoint("TOPRIGHT");
-	sProfilingEditBox:SetMultiLine(true);
-	sProfilingEditBox:SetAutoFocus(false);
-	sProfilingEditBox:SetFontObject("GameFontHighlight");
+	sDebugOutputEditBox:SetPoint("TOPLEFT");
+	sDebugOutputEditBox:SetPoint("TOPRIGHT");
+	sDebugOutputEditBox:SetMultiLine(true);
+	sDebugOutputEditBox:SetAutoFocus(false);
+	sDebugOutputEditBox:SetFontObject("GameFontHighlight");
 
-	tLeft = sProfilingEditBox["Left"];
-	tRight = sProfilingEditBox["Right"];
-	tMiddle = sProfilingEditBox["Middle"];
+	tLeft = sDebugOutputEditBox["Left"];
+	tRight = sDebugOutputEditBox["Right"];
+	tMiddle = sDebugOutputEditBox["Middle"];
 
 	if tLeft then
 		tLeft:SetVertexColor(1, 1, 1, 0);
@@ -3801,40 +3815,40 @@ function VUHDO_ensureProfilingFrames()
 		tMiddle:SetVertexColor(1, 1, 1, 0);
 	end
 
-	sProfilingEditBox:SetScript("OnEscapePressed", function()
+	sDebugOutputEditBox:SetScript("OnEscapePressed", function()
 		if not InCombatLockdown() then
-			sProfilingFrame:Hide();
+			sDebugOutputFrame:Hide();
 		end
 	end);
 
-	sProfilingScrollFrame:SetScrollChild(sProfilingScrollChildFrame);
+	sDebugOutputScrollFrame:SetScrollChild(sDebugOutputScrollChildFrame);
 
-	sProfilingCopyButton = CreateFrame("Button", nil, sProfilingFrame, "GameMenuButtonTemplate");
+	sDebugOutputSelectAllButton = CreateFrame("Button", nil, sDebugOutputFrame, "GameMenuButtonTemplate");
 
-	sProfilingCopyButton:SetSize(100, 25);
-	sProfilingCopyButton:SetPoint("BOTTOMLEFT", 12, 12);
-	sProfilingCopyButton:SetText("Select All");
+	sDebugOutputSelectAllButton:SetSize(100, 25);
+	sDebugOutputSelectAllButton:SetPoint("BOTTOMLEFT", 12, 12);
+	sDebugOutputSelectAllButton:SetText("Select All");
 
-	sProfilingCopyButton:SetScript("OnClick", function()
-		if sProfilingCopyButton:GetText() == "Select All" then
-			sProfilingEditBox:SetFocus();
-			sProfilingEditBox:HighlightText();
-			sProfilingCopyButton:SetText("Unselect All");
+	sDebugOutputSelectAllButton:SetScript("OnClick", function()
+		if sDebugOutputSelectAllButton:GetText() == "Select All" then
+			sDebugOutputEditBox:SetFocus();
+			sDebugOutputEditBox:HighlightText();
+			sDebugOutputSelectAllButton:SetText("Unselect All");
 		else
-			sProfilingEditBox:HighlightText(0, 0);
-			sProfilingCopyButton:SetText("Select All");
+			sDebugOutputEditBox:HighlightText(0, 0);
+			sDebugOutputSelectAllButton:SetText("Select All");
 		end
 	end);
 
-	tProfilingCloseButton = CreateFrame("Button", nil, sProfilingFrame, "GameMenuButtonTemplate");
+	tDebugOutputCloseButton = CreateFrame("Button", nil, sDebugOutputFrame, "GameMenuButtonTemplate");
 
-	tProfilingCloseButton:SetSize(100, 25);
-	tProfilingCloseButton:SetPoint("BOTTOMRIGHT", -12, 12);
-	tProfilingCloseButton:SetText("Close");
+	tDebugOutputCloseButton:SetSize(100, 25);
+	tDebugOutputCloseButton:SetPoint("BOTTOMRIGHT", -12, 12);
+	tDebugOutputCloseButton:SetText("Close");
 
-	tProfilingCloseButton:SetScript("OnClick", function()
+	tDebugOutputCloseButton:SetScript("OnClick", function()
 		if not InCombatLockdown() then
-			sProfilingFrame:Hide();
+			sDebugOutputFrame:Hide();
 		end
 	end);
 
@@ -3845,17 +3859,18 @@ end
 
 
 --
-function VUHDO_showProfilingFrame()
+function VUHDO_showDebugOutputFrame(aTitle)
 
 	if InCombatLockdown() then
-		VUHDO_Msg("Cannot show profiling frame during combat.");
+		VUHDO_Msg("Cannot show debug output during combat.");
 
 		return;
 	end
 
-	VUHDO_ensureProfilingFrames();
+	VUHDO_ensureDebugOutputFrames();
 
-	sProfilingFrame:Show();
+	sDebugOutputTitle:SetText(aTitle);
+	sDebugOutputFrame:Show();
 
 	return;
 
@@ -3864,43 +3879,93 @@ end
 
 
 --
-local tCapturedOutput;
+local function VUHDO_appendDebugOutputLine(aMessage)
+
+	tinsert(sDebugOutputLines, aMessage);
+
+	return;
+
+end
+
+
+
+--
 local tOriginalMsg;
+local tOriginalMsgC;
 local tOutputText;
-function VUHDO_captureProfilingOutput(aCallback)
+local tSuccess;
+local tError;
+function VUHDO_captureDebugOutput(aCallback, ...)
 
 	if InCombatLockdown() then
-		VUHDO_Msg("Cannot capture profiling output during combat.");
+		VUHDO_Msg("Cannot capture debug output during combat.");
 
 		return;
 	end
 
-	VUHDO_ensureProfilingFrames();
+	VUHDO_ensureDebugOutputFrames();
 
-	tCapturedOutput = { };
+	twipe(sDebugOutputLines);
 	tOriginalMsg = VUHDO_Msg;
+	tOriginalMsgC = VUHDO_MsgC;
 
-	VUHDO_Msg = function(aMessage, aRed, aGreen, aBlue)
-		tinsert(tCapturedOutput, aMessage);
+	VUHDO_Msg = VUHDO_appendDebugOutputLine;
+	VUHDO_MsgC = VUHDO_appendDebugOutputLine;
 
-		return;
-	end
-
-	aCallback();
+	tSuccess, tError = pcall(aCallback, ...);
 
 	VUHDO_Msg = tOriginalMsg;
+	VUHDO_MsgC = tOriginalMsgC;
 
-	tOutputText = "";
+	tOutputText = tconcat(sDebugOutputLines, "\n");
 
-	for _, tLine in ipairs(tCapturedOutput) do
-		tOutputText = tOutputText .. tLine .. "\n";
+	if not tSuccess then
+		if tOutputText ~= "" then
+			tOutputText = tOutputText .. "\n";
+		end
+
+		tOutputText = tOutputText .. tostring(tError);
 	end
 
-	sProfilingEditBox:SetText(tOutputText);
-	sProfilingCopyButton:SetText("Select All");
-	sProfilingEditBox:HighlightText(0, 0);
+	sDebugOutputEditBox:SetText(tOutputText);
+	sDebugOutputSelectAllButton:SetText("Select All");
+	sDebugOutputEditBox:HighlightText(0, 0);
 
-	sProfilingScrollFrame:SetVerticalScroll(0);
+	sDebugOutputScrollFrame:SetVerticalScroll(0);
+
+	return;
+
+end
+
+
+
+--
+function VUHDO_showDebugOutput(aTitle, aCallback, ...)
+
+	if InCombatLockdown() then
+		aCallback(...);
+
+		return;
+	end
+
+	VUHDO_showDebugOutputFrame(aTitle);
+	VUHDO_captureDebugOutput(aCallback, ...);
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_printAllProfilingMetrics()
+
+	VUHDO_printHandlerMetrics();
+	VUHDO_printDeferredTaskMetrics(false);
+	VUHDO_printPoolMetrics();
+	VUHDO_printSemaphoreMetrics();
+	VUHDO_printAuraContainerMetrics();
+	VUHDO_printBouquetMetrics();
 
 	return;
 
@@ -3911,16 +3976,7 @@ end
 --
 function VUHDO_showProfilingMetrics()
 
-	VUHDO_showProfilingFrame();
-
-	VUHDO_captureProfilingOutput(function()
-		VUHDO_printHandlerMetrics();
-		VUHDO_printDeferredTaskMetrics(false);
-		VUHDO_printPoolMetrics();
-		VUHDO_printSemaphoreMetrics();
-		VUHDO_printAuraContainerMetrics();
-		VUHDO_printBouquetMetrics();
-	end);
+	VUHDO_showDebugOutput("VuhDo Profiling Metrics", VUHDO_printAllProfilingMetrics);
 
 	return;
 

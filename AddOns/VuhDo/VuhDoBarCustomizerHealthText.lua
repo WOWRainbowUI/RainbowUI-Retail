@@ -66,9 +66,14 @@ local function VUHDO_buildHideIrrelevantCurve()
 	tCurve = CreateCurve();
 	tCurve:SetType(Enum.LuaCurveType.Step);
 
-	-- FIXME: operation modes other than neutral with 100% trigger are bugged
-	--tThresholdDecimal = VUHDO_CONFIG["EMERGENCY_TRIGGER"] / 100;
-	tThresholdDecimal = 1;
+	tThresholdDecimal = VUHDO_CONFIG["EMERGENCY_TRIGGER"] / 100;
+
+	if tThresholdDecimal <= 0 or tThresholdDecimal >= 1 then
+		tCurve:AddPoint(0.0, 1);
+		tCurve:AddPoint(1.0, 1);
+
+		return tCurve;
+	end
 
 	tCurve:AddPoint(0.0, 1);
 	tCurve:AddPoint(tThresholdDecimal, 0);
@@ -128,9 +133,14 @@ local function VUHDO_buildShowWhenIrrelevantCurve()
 	tCurve = CreateCurve();
 	tCurve:SetType(Enum.LuaCurveType.Step);
 
-	-- FIXME: operation modes other than neutral with 100% trigger are bugged
-	--tThresholdDecimal = VUHDO_CONFIG["EMERGENCY_TRIGGER"] / 100;
-	tThresholdDecimal = 1;
+	tThresholdDecimal = VUHDO_CONFIG["EMERGENCY_TRIGGER"] / 100;
+
+	if tThresholdDecimal <= 0 or tThresholdDecimal >= 1 then
+		tCurve:AddPoint(0.0, 0);
+		tCurve:AddPoint(1.0, 0);
+
+		return tCurve;
+	end
 
 	tCurve:AddPoint(0.0, 0);
 	tCurve:AddPoint(tThresholdDecimal, 1);
@@ -602,9 +612,7 @@ function VUHDO_customizeText(aButton, aMode, anIsTarget)
 	if sSecretsEnabled and tInfo["hasSecretHealth"] and tLifeConfig["hideIrrelevant"] then
 		tIsHideIrrel = false;
 	else
-		-- FIXME: operation modes other than neutral with 100% trigger are bugged
-		--tIsHideIrrel = tLifeConfig["hideIrrelevant"] and VUHDO_getUnitHealthPercent(tInfo) >= VUHDO_CONFIG["EMERGENCY_TRIGGER"];
-		tIsHideIrrel = tLifeConfig["hideIrrelevant"] and VUHDO_getUnitHealthPercent(tInfo) >= 100;
+		tIsHideIrrel = tLifeConfig["hideIrrelevant"] and VUHDO_getUnitHealthPercent(tInfo) >= VUHDO_CONFIG["EMERGENCY_TRIGGER"];
 	end
 
 	tIsShowLife = tLifeConfig["show"] and not tIsHideIrrel;

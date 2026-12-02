@@ -61,6 +61,7 @@ local VUHDO_SPELL_NAME_TO_ID;
 local VUHDO_DEFAULT_AURA_GROUPS;
 local VUHDO_BUFF_WATCH_AURA_SPELL_IDS;
 local VUHDO_AURA_SPELL_VARIANTS;
+local VUHDO_AURA_RANK_GROUPS;
 local VUHDO_CONFIG;
 local VUHDO_AURA_RADIOVALUE_POSITIONS;
 local VUHDO_AURA_FIXED_STRAIGHT_POSITIONS;
@@ -103,6 +104,8 @@ local VUHDO_getAuraBarHeightPixelsVertical;
 local VUHDO_deepCopyTable;
 
 local sEmpty = { };
+
+local sSpellIdToAuraRankGroup = { };
 
 local sNonNegatableFilterTokens = {
 	["INCLUDE_NAME_PLATE_ONLY"] = true,
@@ -225,6 +228,7 @@ function VUHDO_auraContainerFiltersInitLocalOverrides()
 	VUHDO_DEFAULT_AURA_GROUPS = _G["VUHDO_DEFAULT_AURA_GROUPS"];
 	VUHDO_BUFF_WATCH_AURA_SPELL_IDS = _G["VUHDO_BUFF_WATCH_AURA_SPELL_IDS"];
 	VUHDO_AURA_SPELL_VARIANTS = _G["VUHDO_AURA_SPELL_VARIANTS"];
+	VUHDO_AURA_RANK_GROUPS = _G["VUHDO_AURA_RANK_GROUPS"];
 	VUHDO_CONFIG = _G["VUHDO_CONFIG"];
 	VUHDO_AURA_RADIOVALUE_POSITIONS = _G["VUHDO_AURA_RADIOVALUE_POSITIONS"];
 	VUHDO_AURA_FIXED_STRAIGHT_POSITIONS = _G["VUHDO_AURA_FIXED_STRAIGHT_POSITIONS"];
@@ -266,10 +270,136 @@ function VUHDO_auraContainerFiltersInitLocalOverrides()
 	VUHDO_deepCopyTable = _G["VUHDO_deepCopyTable"];
 
 	VUHDO_rebuildDispelTypeNameMaps();
+	VUHDO_rebuildAuraRankGroupIndex();
 	VUHDO_rebuildDefaultAuraNameSpellIds();
 
 	return;
 
+end
+
+
+
+do
+	--
+	local tRankGroup;
+	function VUHDO_rebuildAuraRankGroupIndex()
+
+		twipe(sSpellIdToAuraRankGroup);
+
+		for tGroupCnt = 1, #VUHDO_AURA_RANK_GROUPS do
+			tRankGroup = VUHDO_AURA_RANK_GROUPS[tGroupCnt];
+
+			for tSpellCnt = 1, #tRankGroup do
+				sSpellIdToAuraRankGroup[tRankGroup[tSpellCnt]] = tRankGroup;
+			end
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_addAuraSpellIdWithRanks(aDest, aSpellId)
+
+		if not aDest or not aSpellId then
+			return;
+		end
+
+		aDest[aSpellId] = true;
+
+		tRankGroup = sSpellIdToAuraRankGroup[aSpellId];
+
+		if not tRankGroup then
+			return;
+		end
+
+		for tSpellCnt = 1, #tRankGroup do
+			aDest[tRankGroup[tSpellCnt]] = true;
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tMappedIds;
+	function VUHDO_addExpandedAuraContainerSpellId(aDest, aSpellId)
+
+		if not aDest or not aSpellId then
+			return;
+		end
+
+		VUHDO_addAuraSpellIdWithRanks(aDest, aSpellId);
+
+		tMappedIds = VUHDO_AURA_CONTAINER_MAPPED_SPELL_IDS[aSpellId];
+
+		if tMappedIds then
+			for tMappedCnt = 1, #tMappedIds do
+				aDest[tMappedIds[tMappedCnt]] = true;
+			end
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tSpellId;
+	local tResolvedSpellId;
+	local tNameIds;
+	function VUHDO_addResolvedAuraContainerSpellIds(aDest, aValue)
+
+		if not aDest or aValue == nil then
+			return;
+		end
+
+		if type(aValue) == "number" then
+			aDest[aValue] = true;
+
+			return;
+		end
+
+		if type(aValue) ~= "string" then
+			return;
+		end
+
+		tSpellId = tonumber(aValue);
+
+		if tSpellId then
+			aDest[tSpellId] = true;
+
+			return;
+		end
+
+		tNameIds = VUHDO_AURA_NAME_TO_SPELL_IDS[aValue];
+
+		if tNameIds then
+			for tNameSpellId, _ in pairs(tNameIds) do
+				VUHDO_addExpandedAuraContainerSpellId(aDest, tNameSpellId);
+			end
+		else
+			tResolvedSpellId = VUHDO_SPELL_NAME_TO_ID[aValue];
+
+			if not tResolvedSpellId then
+				tResolvedSpellId = GetSpellIDForSpellIdentifier(aValue);
+			end
+
+			if tResolvedSpellId then
+				VUHDO_addExpandedAuraContainerSpellId(aDest, tResolvedSpellId);
+			end
+		end
+
+		return;
+
+	end
 end
 
 
@@ -302,7 +432,7 @@ function VUHDO_rebuildDefaultAuraNameSpellIds()
 			for tVariantCnt = 1, #tVariantList do
 				tSpellId = tVariantList[tVariantCnt];
 
-				tNameIds[tSpellId] = true;
+				VUHDO_addAuraSpellIdWithRanks(tNameIds, tSpellId);
 			end
 		end
 	end
@@ -330,7 +460,7 @@ function VUHDO_rebuildDefaultAuraNameSpellIds()
 								VUHDO_AURA_NAME_TO_SPELL_IDS[tSpellName] = tNameIds;
 							end
 
-							tNameIds[tSpellId] = true;
+							VUHDO_addAuraSpellIdWithRanks(tNameIds, tSpellId);
 
 							VUHDO_AURA_NAME_PREFERRED_SPELL_ID[tSpellName] = VUHDO_AURA_NAME_PREFERRED_SPELL_ID[tSpellName] or tSpellId;
 						end
@@ -361,7 +491,7 @@ function VUHDO_rebuildDefaultAuraNameSpellIds()
 								VUHDO_AURA_NAME_TO_SPELL_IDS[tSpellName] = tNameIds;
 							end
 
-							tNameIds[tSpellId] = true;
+							VUHDO_addAuraSpellIdWithRanks(tNameIds, tSpellId);
 
 							VUHDO_AURA_NAME_PREFERRED_SPELL_ID[tSpellName] = VUHDO_AURA_NAME_PREFERRED_SPELL_ID[tSpellName] or tSpellId;
 						end
@@ -384,7 +514,7 @@ function VUHDO_rebuildDefaultAuraNameSpellIds()
 			end
 
 			for _, tAuraSpellId in ipairs(tAuraSpellIds) do
-				tNameIds[tAuraSpellId] = true;
+				VUHDO_addAuraSpellIdWithRanks(tNameIds, tAuraSpellId);
 
 				VUHDO_AURA_NAME_PREFERRED_SPELL_ID[tSpellName] = VUHDO_AURA_NAME_PREFERRED_SPELL_ID[tSpellName] or tAuraSpellId;
 			end
@@ -679,7 +809,6 @@ do
 		return false;
 
 	end
-
 end
 
 
@@ -885,7 +1014,6 @@ do
 		return tCached;
 
 	end
-
 end
 
 
@@ -1410,80 +1538,6 @@ function VUHDO_getAuraListEntryMatchValue(anEntry)
 	end
 
 	return anEntry["value"];
-
-end
-
-
-
---
-local tNumVal;
-local tMappedIds;
-local tResolvedSpellIds;
-local tResolveSpellId;
-function VUHDO_addResolvedAuraContainerSpellIds(aDest, aValue)
-
-	if not aDest or aValue == nil then
-		return;
-	end
-
-	if type(aValue) == "number" then
-		aDest[aValue] = true;
-
-		return;
-	end
-
-	if type(aValue) ~= "string" then
-		return;
-	end
-
-	tNumVal = tonumber(aValue);
-
-	if tNumVal then
-		aDest[tNumVal] = true;
-
-		return;
-	end
-
-	tResolvedSpellIds = nil;
-	tNameIds = VUHDO_AURA_NAME_TO_SPELL_IDS[aValue];
-
-	if tNameIds then
-		for tSpellId, _ in pairs(tNameIds) do
-			aDest[tSpellId] = true;
-			tResolvedSpellIds = tResolvedSpellIds or { };
-			tResolvedSpellIds[tSpellId] = true;
-		end
-	else
-		tResolveSpellId = VUHDO_SPELL_NAME_TO_ID[aValue];
-
-		if tResolveSpellId then
-			aDest[tResolveSpellId] = true;
-			tResolvedSpellIds = tResolvedSpellIds or { };
-			tResolvedSpellIds[tResolveSpellId] = true;
-		else
-			tResolveSpellId = GetSpellIDForSpellIdentifier(aValue);
-
-			if tResolveSpellId then
-				aDest[tResolveSpellId] = true;
-				tResolvedSpellIds = tResolvedSpellIds or { };
-				tResolvedSpellIds[tResolveSpellId] = true;
-			end
-		end
-	end
-
-	if tResolvedSpellIds then
-		for tResolvedSpellId, _ in pairs(tResolvedSpellIds) do
-			tMappedIds = VUHDO_AURA_CONTAINER_MAPPED_SPELL_IDS[tResolvedSpellId];
-
-			if tMappedIds then
-				for tMappedCnt = 1, #tMappedIds do
-					aDest[tMappedIds[tMappedCnt]] = true;
-				end
-			end
-		end
-	end
-
-	return;
 
 end
 
@@ -2055,7 +2109,6 @@ do
 		return tGroups, tLeadingSpacing;
 
 	end
-
 end
 
 

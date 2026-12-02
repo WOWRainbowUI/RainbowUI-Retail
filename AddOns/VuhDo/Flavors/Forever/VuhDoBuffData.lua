@@ -376,6 +376,6 @@ VUHDO_AURA_SPELL_VARIANTS = {
 	[22419] = { 22419, 405168, 405194, 405321, 405324, 408521, 409954, 1239242, 1239243 }, -- Riptide
 	[1022] = { 1022, 5599, 10278 }, -- Blessing of Protection
 	[6940] = { 6940, 20729 }, -- Blessing of Sacrifice
-	[14893] = { 14893, 14892 }, -- Inspiration
+	[14893] = { 14893 }, -- Inspiration
 	[1310909] = { 1310909, 1311593, 1311597 }, -- Light's Vigil
 };

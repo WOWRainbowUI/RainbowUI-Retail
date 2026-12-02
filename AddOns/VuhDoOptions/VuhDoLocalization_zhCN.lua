@@ -786,7 +786,7 @@ VUHDO_I18N_TT.K729 = "点击创建新的光环锚点。";
 VUHDO_I18N_TT.K730 = "点击复制选中的光环锚点。";
 VUHDO_I18N_TT.K731 = "点击删除选中的光环锚点。";
 VUHDO_I18N_TT.K732 = "点击打开并编辑此组合。";
-VUHDO_I18N_TT.K733 = "点击打开并编辑此光环组。";
+VUHDO_I18N_TT.K733 = "Click to open this aura group in the editor. Default groups must be copied before editing.";
 VUHDO_I18N_TT.K734 = "在团队框架的生命值条上显示私有光环图标。";
 VUHDO_I18N_TT.K735 = "配置团队框架上的私有光环显示方式。";
 VUHDO_I18N_TT.K736 = "每个单位最多显示的私有光环图标数量（1-6）。";
@@ -1314,7 +1314,7 @@ VUHDO_I18N_IGNORE_LIST_RESET = "光环忽略列表已恢复为默认设置。";
 VUHDO_I18N_RESET_DEFAULT_BOUQUETS = "这是重置全部 预设集结. 真的吗?";
 VUHDO_I18N_RESET_INDICATORS = "这是重置你自定 指示器的设定. 真的吗?";
 VUHDO_I18N_RESET_ALL = "!!!警告: 这是完全把整个插件 重置至预设!!! 真的吗?";
-VUHDO_I18N_RESET_LANGUAGE = "这是在客户端语言改变後, 重置全部的设定. 真的吗?";
+VUHDO_I18N_RESET_LANGUAGE = "Are you sure that you want to reset all settings that depend on the client language? Custom bouquets, aura groups, profiles and key layouts are kept.";
 VUHDO_I18N_RESET_PANEL_POSITIONS = "这是重置你 面板位置. 真的吗?";
 VUHDO_I18N_RESET_PER_PANEL_SETTINGS = "这是重置你 每面板设定. 真的吗?";
 -- 2.17
@@ -1887,3 +1887,6 @@ VUHDO_I18N_ADJUST = "Adjust";
 VUHDO_I18N_UNIT_POINTS = " Pt.";
 VUHDO_I18N_UNIT_MULTIPLIER = " x";
 VUHDO_I18N_DEBUFF_IGNORED_TAG = "[IGNORED]";
+
+VUHDO_I18N_EDIT_AURA_GROUP = "Edit";
+VUHDO_I18N_COPY_DEFAULT_AURA_GROUP_CONFIRM = "This is a default aura group and can't be edited.\nCreate an editable copy and assign it to this anchor?";

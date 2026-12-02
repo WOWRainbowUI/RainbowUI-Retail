@@ -25,6 +25,10 @@ VUHDO_BOUQUET_METRICS = {
 	["lastEvalTimes"] = { },
 	["lastEvalEventTypes"] = { },
 	["lastEvalCallers"] = { },
+	["colorResolutions"] = 0,
+	["healthColorCurveCalls"] = 0,
+	["powerColorCurveCalls"] = 0,
+	["classColorFallbacks"] = 0,
 	["startTime"] = 0,
 };
 local VUHDO_BOUQUET_METRICS = VUHDO_BOUQUET_METRICS;
@@ -167,6 +171,50 @@ do
 	function VUHDO_recordBouquetSecretSkipped()
 
 		sIsSecretSkipped = true;
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_recordBouquetColorResolution()
+
+		VUHDO_BOUQUET_METRICS["colorResolutions"] = VUHDO_BOUQUET_METRICS["colorResolutions"] + 1;
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_recordBouquetHealthColorCurveCall()
+
+		VUHDO_BOUQUET_METRICS["healthColorCurveCalls"] = VUHDO_BOUQUET_METRICS["healthColorCurveCalls"] + 1;
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_recordBouquetPowerColorCurveCall()
+
+		VUHDO_BOUQUET_METRICS["powerColorCurveCalls"] = VUHDO_BOUQUET_METRICS["powerColorCurveCalls"] + 1;
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_recordBouquetClassColorFallback()
+
+		VUHDO_BOUQUET_METRICS["classColorFallbacks"] = VUHDO_BOUQUET_METRICS["classColorFallbacks"] + 1;
 
 		return;
 
@@ -501,6 +549,10 @@ do
 		twipe(VUHDO_BOUQUET_METRICS["lastEvalEventTypes"]);
 		twipe(VUHDO_BOUQUET_METRICS["lastEvalCallers"]);
 		VUHDO_BOUQUET_METRICS["pendingEvals"] = nil;
+		VUHDO_BOUQUET_METRICS["colorResolutions"] = 0;
+		VUHDO_BOUQUET_METRICS["healthColorCurveCalls"] = 0;
+		VUHDO_BOUQUET_METRICS["powerColorCurveCalls"] = 0;
+		VUHDO_BOUQUET_METRICS["classColorFallbacks"] = 0;
 		VUHDO_BOUQUET_METRICS["startTime"] = VUHDO_BOUQUET_PROFILING_ENABLED and GetTime() or 0;
 
 		if VUHDO_BOUQUET_PROFILING_ENABLED then
@@ -929,6 +981,12 @@ do
 		VUHDO_printBouquetRows(tMetrics);
 		VUHDO_printPendingBouquetEvals(tMetrics);
 		VUHDO_printBouquetEventRows(tMetrics);
+
+		VUHDO_Msg(format("|cffFFA500** Curve colors:|r Resolutions=%d, HealthCurves=%d, PowerCurves=%d, ClassFallbacks=%d",
+			tMetrics["colorResolutions"],
+			tMetrics["healthColorCurveCalls"],
+			tMetrics["powerColorCurveCalls"],
+			tMetrics["classColorFallbacks"]));
 
 		VUHDO_Msg("|cffFFD100--- End of Metrics ---|r");
 

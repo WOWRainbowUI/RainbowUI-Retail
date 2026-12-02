@@ -486,6 +486,7 @@ end
 
 
 --
+local tSetFontSuccess;
 local tIsValid;
 function VUHDO_isValidFontPath(aFontPath)
 
@@ -503,7 +504,8 @@ function VUHDO_isValidFontPath(aFontPath)
 		sFontTestRegion = UIParent:CreateFontString(nil, "BACKGROUND");
 	end
 
-	tIsValid = sFontTestRegion:SetFont(aFontPath, 10, "");
+	tSetFontSuccess, tIsValid = pcall(sFontTestRegion.SetFont, sFontTestRegion, aFontPath, 10, "");
+	tIsValid = (tSetFontSuccess and tIsValid) and true or false;
 
 	sFontValidationCache[aFontPath] = tIsValid;
 
@@ -1589,42 +1591,77 @@ end
 
 
 
---
-local tSourceTexture;
-local tSourceFile;
-local tSourceAtlas;
-function VUHDO_copyStatusBarFillTexture(aDestTexture, aSourceBar)
+do
+	--
+	local tSourceTexture;
+	local tSourceFile;
+	local tSourceAtlas;
+	local function VUHDO_copyStatusBarTextureImage(aDestTexture, aSourceBar)
 
-	if "StatusBar" ~= aSourceBar:GetObjectType() then
-		return;
+		if "StatusBar" ~= aSourceBar:GetObjectType() then
+			return nil;
+		end
+
+		tSourceTexture = aSourceBar:GetStatusBarTexture();
+
+		if not tSourceTexture then
+			return nil;
+		end
+
+		tSourceAtlas = tSourceTexture:GetAtlas();
+
+		if tSourceAtlas then
+			aDestTexture:SetAtlas(tSourceAtlas);
+		else
+			tSourceFile = tSourceTexture:GetTexture();
+
+			if not tSourceFile then
+				return nil;
+			end
+
+			aDestTexture:SetTexture(tSourceFile, "CLAMP", "CLAMP", "NEAREST");
+		end
+
+		return tSourceTexture;
+
 	end
 
-	tSourceTexture = aSourceBar:GetStatusBarTexture();
 
-	if not tSourceTexture then
-		return;
-	end
 
-	tSourceAtlas = tSourceTexture:GetAtlas();
+	--
+	local tSourceFillTexture;
+	function VUHDO_copyStatusBarFillTexture(aDestTexture, aSourceBar)
 
-	if tSourceAtlas then
-		aDestTexture:SetAtlas(tSourceAtlas);
-	else
-		tSourceFile = tSourceTexture:GetTexture();
+		tSourceFillTexture = VUHDO_copyStatusBarTextureImage(aDestTexture, aSourceBar);
 
-		if not tSourceFile then
+		if not tSourceFillTexture then
 			return;
 		end
 
-		aDestTexture:SetTexture(tSourceFile, "CLAMP", "CLAMP", "NEAREST");
+		aDestTexture:SetTexCoord(tSourceFillTexture:GetTexCoord());
+
+		VUHDO_PixelUtil.ApplySettings(aDestTexture);
+
+		return true;
+
 	end
 
-	aDestTexture:SetTexCoord(tSourceTexture:GetTexCoord());
 
-	VUHDO_PixelUtil.ApplySettings(aDestTexture);
 
-	return true;
+	--
+	function VUHDO_copyStatusBarTextureUnclipped(aDestTexture, aSourceBar)
 
+		if not VUHDO_copyStatusBarTextureImage(aDestTexture, aSourceBar) then
+			return;
+		end
+
+		aDestTexture:SetTexCoord(0, 1, 0, 1);
+
+		VUHDO_PixelUtil.ApplySettings(aDestTexture);
+
+		return true;
+
+	end
 end
 
 
@@ -1843,6 +1880,54 @@ function VUHDO_copyColorTo(aSource, aDest)
 	aDest["useBackground"], aDest["useText"], aDest["useOpacity"] = aSource["useBackground"], aSource["useText"], aSource["useOpacity"];
 
 	return aDest;
+
+end
+
+
+
+do
+	--
+	local tR;
+	local tG;
+	local tB;
+	function VUHDO_copyColorMixinTo(aColorMixin, aTemplateColor, aDestColor)
+
+		tR, tG, tB, _ = aColorMixin:GetRGBA();
+
+		aDestColor["R"], aDestColor["G"], aDestColor["B"] = tR, tG, tB;
+		aDestColor["TR"], aDestColor["TG"], aDestColor["TB"] = tR, tG, tB;
+		aDestColor["O"], aDestColor["TO"] = aTemplateColor["O"], aTemplateColor["TO"];
+		aDestColor["useBackground"], aDestColor["useText"], aDestColor["useOpacity"]
+			= aTemplateColor["useBackground"], aTemplateColor["useText"], aTemplateColor["useOpacity"];
+
+		return aDestColor;
+
+	end
+end
+
+
+
+--
+function VUHDO_hasSecretColorValues(aColor)
+
+	return issecretvalue(aColor["R"]) or issecretvalue(aColor["TR"]);
+
+end
+
+
+
+--
+function VUHDO_multiplyColorBrightness(aColor, aFactor)
+
+	if aColor["useBackground"] and not issecretvalue(aColor["R"]) then
+		aColor["R"], aColor["G"], aColor["B"] = aColor["R"] * aFactor, aColor["G"] * aFactor, aColor["B"] * aFactor;
+	end
+
+	if aColor["useText"] and not issecretvalue(aColor["TR"]) then
+		aColor["TR"], aColor["TG"], aColor["TB"] = aColor["TR"] * aFactor, aColor["TG"] * aFactor, aColor["TB"] * aFactor;
+	end
+
+	return aColor;
 
 end
 

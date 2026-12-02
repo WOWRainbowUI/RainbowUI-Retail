@@ -999,7 +999,7 @@ local function VUHDO_lnfSkinStyleFontFace(aRegion)
 
 	tPath = VUHDO_lnfSkinGetActiveEntry()["font"];
 
-	if tPath then
+	if tPath and VUHDO_isValidFontPath(tPath) then
 		aRegion:SetFont(tPath, tEntry["fontSize"], tEntry["fontFlags"] or "");
 	else
 		aRegion:SetFont(tEntry["fontPath"], tEntry["fontSize"], tEntry["fontFlags"] or "");

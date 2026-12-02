@@ -792,7 +792,7 @@ VUHDO_I18N_TT.K729 = "Click to create a new aura anchor.";
 VUHDO_I18N_TT.K730 = "Click to duplicate the selected aura anchor.";
 VUHDO_I18N_TT.K731 = "Click to delete the selected aura anchor.";
 VUHDO_I18N_TT.K732 = "Click to open and edit this bouquet.";
-VUHDO_I18N_TT.K733 = "Click to open and edit this aura group.";
+VUHDO_I18N_TT.K733 = "Click to open this aura group in the editor. Default groups must be copied before editing.";
 VUHDO_I18N_TT.K734 = "Show private aura icons on raid frame health bars.";
 VUHDO_I18N_TT.K735 = "Configure private aura display on raid frames.";
 VUHDO_I18N_TT.K736 = "Maximum number of private aura icons to display per unit (1-6).";
@@ -1325,7 +1325,7 @@ VUHDO_I18N_IGNORE_LIST_RESET = "Aura ignore list reset to defaults.";
 VUHDO_I18N_RESET_DEFAULT_BOUQUETS = "Are you sure that you want to reset all default (not custom) bouquets?";
 VUHDO_I18N_RESET_INDICATORS = "Are you sure that you want to reset your custom indicator config?";
 VUHDO_I18N_RESET_ALL = "Are you sure that you want to reset the whole addon to factory defaults?";
-VUHDO_I18N_RESET_LANGUAGE = "Are you sure that you want to reset all settings after a client language change?";
+VUHDO_I18N_RESET_LANGUAGE = "Are you sure that you want to reset all settings that depend on the client language? Custom bouquets, aura groups, profiles and key layouts are kept.";
 VUHDO_I18N_RESET_PANEL_POSITIONS = "Are you sure that you want to reset your panel positions?";
 VUHDO_I18N_RESET_PER_PANEL_SETTINGS = "Are you sure that you want to reset your per-panel setup?";
 -- 2.17
@@ -1896,3 +1896,6 @@ VUHDO_I18N_ADJUST = "Adjust";
 VUHDO_I18N_UNIT_POINTS = " Pt.";
 VUHDO_I18N_UNIT_MULTIPLIER = " x";
 VUHDO_I18N_DEBUFF_IGNORED_TAG = "[IGNORED]";
+
+VUHDO_I18N_EDIT_AURA_GROUP = "Edit";
+VUHDO_I18N_COPY_DEFAULT_AURA_GROUP_CONFIRM = "This is a default aura group and can't be edited.\nCreate an editable copy and assign it to this anchor?";

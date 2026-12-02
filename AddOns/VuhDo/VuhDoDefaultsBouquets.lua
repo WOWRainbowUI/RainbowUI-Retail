@@ -1011,13 +1011,9 @@ local function _VUHDO_buildGenericHealthBarBouquet(aType, aName)
 		tBouquet[#tBouquet + 1] = tItem;
 	end
 
-	-- FIXME: operation modes other than neutral with 100% trigger are bugged
-	--if VUHDO_CONFIG["MODE"] == VUHDO_MODE_NEUTRAL then
-	if true then
+	if VUHDO_getEffectiveMode() == VUHDO_MODE_NEUTRAL then
 		-- Irrelevant
-		-- FIXME: operation modes other than neutral with 100% trigger are bugged
-		--if VUHDO_CONFIG["EMERGENCY_TRIGGER"] < 100 then
-		if false then
+		if VUHDO_CONFIG["EMERGENCY_TRIGGER"] < 100 then
 			tItem = VUHDO_createBouquetItem("HEALTH_ABOVE", VUHDO_PANEL_SETUP["BAR_COLORS"]["IRRELEVANT"]);
 			tItem["custom"][1] = VUHDO_CONFIG["EMERGENCY_TRIGGER"];
 			tBouquet[#tBouquet + 1] = tItem;
@@ -1081,9 +1077,7 @@ local function _VUHDO_buildGenericHealthBarBouquet(aType, aName)
 
 		-- Emergency
 		tItem = VUHDO_createBouquetItem("EMERGENCY_COLOR", VUHDO_PANEL_SETUP["BAR_COLORS"]["EMERGENCY"]);
-		-- FIXME: operation modes other than neutral with 100% trigger are bugged
-		--tItem["custom"][1] = VUHDO_CONFIG["EMERGENCY_TRIGGER"];
-		tItem["custom"][1] = 100;
+		tItem["custom"][1] = VUHDO_CONFIG["EMERGENCY_TRIGGER"];
 		tBouquet[#tBouquet + 1] = tItem;
 
 		-- No Emergency Bar
