@@ -273,7 +273,7 @@ if MODERN or CF_WRATH or CI_4E then -- equipmentset
 		end
 	end)
 end
-if MODERN then
+if MODERN or CI_4E then -- outfit
 	AB:AugmentCategory(L"Outfits", function(_, add)
 		add("outfit", 0)
 		for _, i in pairs(C_TransmogOutfitInfo.GetOutfitsInfo()) do

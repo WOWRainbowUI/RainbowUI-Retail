@@ -102,6 +102,7 @@ local mainAnchor, proxyAnchor = CreateFrame("Frame"), CreateFrame("Frame")
 		i:Hide()
 	end
 local proxyFrame = CreateFrame("Frame", "OPieVisualElementsProxy", UIParent)
+	api.VisualElementsProxy = proxyFrame
 local mainFrame = CreateFrame("Frame", nil, UIParent)
 	for i=1,2 do
 		local f = i == 1 and proxyFrame or mainFrame

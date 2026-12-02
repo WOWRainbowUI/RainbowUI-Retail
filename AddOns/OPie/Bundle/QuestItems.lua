@@ -179,9 +179,9 @@ if MODERN_QL or CF_WRATH then
 		[210231]=3, [210228]=3, [210234]=3,
 	}
 	setmetatable(exclude, {__index={
+		[8526]=1, -- violet tragan
 		[204561]=1,
 		[232466]=1, -- leave the storm, siren isle
-		[246808]=1, -- heroic tier instructions, legion remix
 	}})
 	local function canLearnBattlePet(id)
 		local num, max = C_PetJournal.GetNumCollectedInfo(id)
@@ -237,7 +237,7 @@ if MODERN_QL or CF_WRATH then
 else
 	local include = PC:RegisterPVar("AutoQuestWhitelist", {}) do
 		local hexclude = {}
-		for i in ("12460 12451 12450 12455 12457 12458 12459"):gmatch("%d+") do
+		for i in ("8526 12460 12451 12450 12455 12457 12458 12459"):gmatch("%d+") do
 			hexclude[i+0] = true
 		end
 		setmetatable(exclude, {__index=hexclude})
