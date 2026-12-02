@@ -3849,13 +3849,17 @@ function Database:GetAvailableMapItems(mapID, character)
                         if coords ~= nil then
                             local x, y = coords:GetXY()
                             if x >= 0 and x <= 1 and y >= 0 and y <= 1 then -- Within the map
-                                table.insert(result, {
-                                    chainID = chain:GetID(),
-                                    chainName = chain:GetName(),
-                                    itemName = item:GetName(character),
-                                    x = x,
-                                    y = y,
-                                })
+                                local level = item:GetLevel()
+                                if not C_Minimap.IsFilteredOut(Enum.MinimapTrackingFilter.TrivialQuests) or level + 5 >= character:GetLevel() then
+                                    table.insert(result, {
+                                        chainID = chain:GetID(),
+                                        chainName = chain:GetName(),
+                                        itemName = item:GetName(character),
+                                        itemLevel = level,
+                                        x = x,
+                                        y = y,
+                                    })
+                                end
                             end
                         end
                     end

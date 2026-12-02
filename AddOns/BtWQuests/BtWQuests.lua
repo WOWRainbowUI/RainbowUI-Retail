@@ -945,7 +945,7 @@ function BtWQuestsMixin:OnEvent(event, ...)
                 if expansion then
                     expansion:Load()
                 else
-                    print(format(L["BTWQUESTS_NO_EXPANSION_ERROR"], "BtWQuests: The War Within"))
+                    print(format(L["BTWQUESTS_NO_EXPANSION_ERROR"], "BtWQuests: Midnight"))
                 end
             end
 
@@ -969,8 +969,6 @@ function BtWQuestsMixin:OnEvent(event, ...)
                     onChange = function(_, id, value)
                         if value then
                             LoadAddOn("BtWQuestsEditor")
-                        elseif BtWQuestsEditor then
-                            ReloadUI() -- Gotta reload to disable an addon
                         end
                     end
                 }

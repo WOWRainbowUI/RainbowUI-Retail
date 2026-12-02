@@ -1,3 +1,12 @@
+# v2.71.0
+
+- Updated for 12.1.7
+
+# v2.70.0
+
+- Updated available quest map pins to follow Show Low-Level Quests setting
+- Updated available quest map pins to support the Show Quest Levels setting
+
 # v2.69.0
 
 - Fixed Open Quest Chain not going to the chain on first load
