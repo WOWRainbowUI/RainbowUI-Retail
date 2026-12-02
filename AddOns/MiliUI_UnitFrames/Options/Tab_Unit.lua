@@ -491,10 +491,18 @@ local function FrameSpecs(unitKey)
     tinsert(list, { type = "header", label = L["Backdrop"] })
     tinsert(list, { type = "toggle", root = "frame", key = "panel", label = L["Backdrop panel"] })
     tinsert(list, { type = "text", label = L["Fills the frame rectangle with translucent black and a 1px border in your class color."] })
+    -- 底板的樣式（Core/UnitFrame.lua 的 ns.ApplyPanel）：一般＝上面那句說的；像素＝缺角黑框＋深紫內填＋斜面（像素樣式）；
+    -- 霓虹＝兩個角切角的深色內填＋掃描線＋跟著血條色的外框與光暈（霓虹樣式；切角大小與方向由樣式給、不開放）
+    tinsert(list, { type = "dropdown", root = "frame", key = "panelStyle", label = L["Backdrop style"], items = {
+        { text = L["HUD"],   value = "hud" },
+        { text = L["Pixel"], value = "pixel" },
+        { text = L["Neon"],  value = "neon" },
+    } })
     tinsert(list, { type = "slider", root = "frame", key = "panelAlpha", label = L["Backdrop opacity"], min = 0, max = 1, step = 0.05 })
 
     -- 框後面的墨跡（Core/Ink.lua）。值就是水墨樣式的 id；四款水墨樣式會打開，其他樣式也能自己加。
-    -- 朱色只有朱墨用：表單的 requires 只支援勾選、只看真假，比不了「ink 是不是 zhu」⇒ 不閘，用一行灰字講
+    -- 水彩（水彩樣式）也是這一格：整張上血條的填充色、不用墨色。
+    -- 朱色給朱墨與印章頭像框（朱印樣式）用：表單的 requires 只支援勾選、只看真假，比不了「ink 是不是 zhu」⇒ 不閘，用一行灰字講
     tinsert(list, { type = "header", label = L["Ink"] })
     tinsert(list, { type = "dropdown", root = "frame", key = "ink", label = L["Ink"], items = {
         { text = L["None"],          value = "none" },
@@ -502,13 +510,14 @@ local function FrameSpecs(unitKey)
         { text = L["Ink wash"],      value = "wash" },
         { text = L["Vermilion ink"], value = "zhu" },
         { text = L["Single stroke"], value = "stroke" },
+        { text = L["Watercolor"],    value = "watercolor" },
     } })
     tinsert(list, { type = "text", label = L["Brush-stroke art behind the frame. The four ink styles turn it on; it can be added to any other style too."] })
     tinsert(list, { type = "slider", root = "frame", key = "inkAlpha", label = L["Ink opacity"], min = 0, max = 1, step = 0.05 })
     -- 透明度走上面的滑桿，色票不給 alpha（兩個地方調同一件事會互相打架）
     tinsert(list, { type = "color", root = "frame", key = "inkColor", label = L["Ink color"], hasAlpha = false })
     tinsert(list, { type = "color", root = "frame", key = "inkAccent", label = L["Accent color"], hasAlpha = false })
-    tinsert(list, { type = "text", label = L["Only Vermilion ink uses the accent color."] })
+    tinsert(list, { type = "text", label = L["The accent color is used by Vermilion ink and the Seal portrait frame. Watercolor follows the health bar color instead of the ink color."] })
 
     tinsert(list, { type = "header", label = L["Mouseover"] })
     tinsert(list, { type = "toggle", root = "frame", key = "highlight",
@@ -580,6 +589,19 @@ local function TextCountOf(unitKey, listName)
     return arr and #arr or 0
 end
 
+-- 文字底板的樣式（Elements/Texts.lua）：一般（半透明黑底＋1px 邊）／斜切（斜切樣式的名牌）／
+-- 粗框、粗框（深）（新粗獷的白底名牌與黑底數字牌：粗黑框＋硬陰影，字色與描邊照這條文字自己的設定）
+-- 緞帶（紋章的名字底板：燕尾兩端、深色的單位色、外框；外框色由樣式給、不開放）
+-- 宣紙（朱印的名條：撕邊的米色宣紙、保留紙色；字色照這條文字自己的設定。右側內距 boxPadR 由樣式給、不開放）
+local BOX_STYLE_ITEMS = {
+    { text = L["Plain"],       value = "plain" },
+    { text = L["Slanted"],     value = "slant" },
+    { text = L["Bold"],        value = "brutal" },
+    { text = L["Bold (dark)"], value = "brutalDark" },
+    { text = L["Ribbon"],      value = "ribbon" },
+    { text = L["Rice paper"],  value = "paper" },
+}
+
 local function TextListSpecs(list, unitKey, listName)
     local sub, sub2 = listName, nil
     if listName ~= "texts" then sub2 = "texts" end
@@ -597,6 +619,20 @@ local function TextListSpecs(list, unitKey, listName)
         tinsert(list, { type = "color", sub = sub, sub2 = sub2, index = i, key = "color", label = L["Color"] })
         tinsert(list, { type = "toggle", sub = sub, sub2 = sub2, index = i, key = "box", label = L["Backing box"] })
         tinsert(list, { type = "toggle", sub = sub, sub2 = sub2, index = i, key = "boxAccent", label = L["Class-colored box border"] })
+        -- 底板樣式（Elements/Texts.lua 的 boxStyle）：沒勾底板時沒有作用。表單的 requires 只支援勾選
+        -- （共用層 Libs/MiliUIWidgets/Controls.lua），下拉閘不了 ⇒ 緊接在底板兩個勾選後面，讀得出是它們的一部分。
+        -- 舊條目沒有這個鍵（nil ＝ 一般），下拉要顯示「一般」⇒ 自己帶 get／set
+        tinsert(list, { type = "dropdown", label = L["Box style"], items = BOX_STYLE_ITEMS,
+                        get = function()
+                            local arr = TextArray(unitKey, listName)
+                            local e = arr and arr[i]
+                            return (type(e) == "table" and e.boxStyle) or "plain"
+                        end,
+                        set = function(v)
+                            local arr = TextArray(unitKey, listName)
+                            local e = arr and arr[i]
+                            if type(e) == "table" then e.boxStyle = v end
+                        end })
         tinsert(list, { type = "button", label = "", text = L["Delete"], color = "red",
                         confirm = L["Delete text %d?"]:format(i),
                         onClick = function()
@@ -825,6 +861,24 @@ ns.RegisterCallback("SettingsApplied", "unitTabSwatches", function()
     end
 end)
 
+-- 條的形狀、陰影（Core/Shapes.lua）；頭像的陰影共用同一份
+local BAR_SHAPE_ITEMS = {
+    { text = L["Rectangle"], value = "rect" },
+    { text = L["Slanted"],   value = "slant" },
+    { text = L["Capsule"],   value = "pill" },
+    { text = L["Segmented"], value = "segments" },
+    -- 毛筆（朱印）：一筆毛筆的整張遮罩、沒有外框；起筆在哪一端跟著上面的填充方向（Core/Shapes.lua 的 BarFlip），不另外開放
+    { text = L["Brush stroke"], value = "brush" },
+    -- 斜格（鬥陣特攻）：10 格「/」平行四邊形的整張遮罩（Core/Shapes.lua 的 pips）。格數固定 10、畫在圖裡，
+    -- 下面的「格數」滑桿只對「分格」有作用（同其他形狀：表單的 requires 比不了下拉值，滑桿照舊留著）
+    { text = L["Slanted segments"], value = "pips" },
+}
+local SHADOW_ITEMS = {
+    { text = L["None"], value = "none" },
+    { text = L["Soft"], value = "soft" },
+    { text = L["Hard"], value = "hard" },
+}
+
 local function BarSpecs(name, isHP, unitKey)
     local list = {
         { type = "toggle", sub = name, key = "enabled", label = L["Show"] },
@@ -848,9 +902,27 @@ local function BarSpecs(name, isHP, unitKey)
         { type = "slider", sub = name, key = "level", label = L["Foreground layer"], min = 0, max = 15, step = 1 },
         { type = "slider", sub = name, key = "bgLevel", label = L["Background layer"], min = 0, max = 15, step = 1 },
         { type = "text", label = L["With the background below the portrait layer and the foreground above it, the 3D portrait sits inside the health bar and the model shows through the missing-health area."] },
+        -- 形狀與陰影（Core/Shapes.lua）：斜切／膠囊的條兩端掛端蓋、邊框改畫襯底；分格掛一張 REPEAT 遮罩（格數只對分格有作用：
+        -- 表單的 requires 只支援勾選、比不了下拉值，緊接在形狀下面讀得出是它的一部分）；陰影任何形狀都可以開。
+        -- 斜切的鏡像（shapeFlip，「\」）由樣式給、不開放：在這裡自己選斜切的是「/」
+        -- 外框粗細（outline）：0 ＝ 照舊的 1px 邊（下面「邊框」那一節）；> 0 改畫這個粗細的外框（矩形也是），取代 1px 邊
+        { type = "header", label = L["Style"] },
+        { type = "dropdown", sub = name, key = "shape", label = L["Shape"], items = BAR_SHAPE_ITEMS },
+        { type = "slider", sub = name, key = "segments", label = L["Segment count"], min = 2, max = 20, step = 1 },
+        { type = "dropdown", sub = name, key = "shadow", label = L["Shadow"], items = SHADOW_ITEMS },
+        { type = "slider", sub = name, key = "outline", label = L["Outline thickness"], min = 0, max = 4, step = 0.5 },
         { type = "header", label = L["Border"] },
         { type = "toggle", sub = name, key = "border", label = L["Show border"] },
     }
+    if isHP then
+        -- 尾端亮點（Elements/Health.lua 的 spark，霓虹樣式）：接在外框粗細後面、同一節「樣式」裡
+        for i, spec in ipairs(list) do
+            if spec.key == "outline" then
+                tinsert(list, i + 1, { type = "toggle", sub = name, key = "spark", label = L["Fill spark"] })
+                break
+            end
+        end
+    end
     if isHP then
         -- 說明緊接在填充方向下拉後面（PosSize 之後那一格，見上面的清單）
         for i, spec in ipairs(list) do
@@ -929,16 +1001,28 @@ local function PortraitSpecs()
         { type = "header", label = L["Position and size"] },
         PosSize("portrait"),
         { type = "header", label = L["Style"] },
-        -- 形狀與外框（Elements/Portrait.lua）：水墨樣式是圓形＋圓相。圓形一律畫 2D，所以放在「方式」前面
+        -- 形狀與外框（Elements/Portrait.lua）：水墨樣式是圓形＋圓相、紋章是盾形、鬥陣特攻（六角頭像）是六角形＋六角框。
+        -- 圓形／斜切／盾形一律畫 2D（六角形開了頭頂凸出才畫 3D），所以放在「方式」前面。
+        -- ⚠ 樣式會用到的形狀與外框都要列在這裡：不在清單裡的值選單顯示成第一項，玩家換掉之後就選不回來
         { type = "dropdown", sub = "portrait", key = "shape", label = L["Shape"],
-          items = { { text = L["Square"], value = "square" }, { text = L["Circle"], value = "circle" } } },
+          items = { { text = L["Square"], value = "square" }, { text = L["Circle"], value = "circle" },
+                    { text = L["Slanted"], value = "slant" }, { text = L["Shield"], value = "shield" },
+                    { text = L["Hexagon"], value = "hex" } } },
+        -- 白圈（膠囊樣式）只對圓形頭像有作用；像素框（像素樣式）給方形頭像，外擴的粗細照 ringWidth；
+        -- 印章（朱印樣式）給方形頭像，朱色照「墨跡」那一節的朱色
         { type = "dropdown", sub = "portrait", key = "ring", label = L["Ring"],
-          items = { { text = L["None"], value = "none" }, { text = L["Ensō ring"], value = "enso" } } },
+          items = { { text = L["None"], value = "none" }, { text = L["Ensō ring"], value = "enso" },
+                    { text = L["White ring"], value = "white" }, { text = L["Pixel frame"], value = "pixel" },
+                    { text = L["Seal"], value = "seal" }, { text = L["Hexagon"], value = "hex" } } },
+        { type = "dropdown", sub = "portrait", key = "shadow", label = L["Shadow"], items = SHADOW_ITEMS },
+        -- 粗外框與圖內縮（新粗獷）：外框 > 0 取代下面的 1px 邊框；內縮＝模型與 2D 圖往內縮、底色不縮（露出一圈底色）
+        { type = "slider", sub = "portrait", key = "outline", label = L["Outline thickness"], min = 0, max = 4, step = 0.5 },
+        { type = "slider", sub = "portrait", key = "inset", label = L["Image inset"], min = 0, max = 6, step = 0.5 },
         { type = "text", label = L["Circle portraits always use the 2D image: 3D models can't be clipped to a circle."] },
         { type = "dropdown", sub = "portrait", key = "mode", label = L["Mode"],
           items = { { text = L["3D model"], value = "3d" }, { text = L["2D image"], value = "2d" } } },
         { type = "toggle", sub = "portrait", key = "fallback2D", label = L["Fall back to 2D"] },
-        { type = "text", label = L["Enemies inside 12.1 instances have restricted identity and their 3D model can't be fetched (in practice it doesn't error, it just returns nothing). By default nothing is drawn in that case; turn this on to draw the 2D portrait instead. The client resolves 2D portraits itself, so even trash works. It's the same one Blizzard's own frames use."] },
+        { type = "text", label = L["Enemies inside 12.1 instances have restricted identity and their 3D model can't be fetched (in practice it doesn't error, it just returns nothing). When this is on (the default), the 2D portrait is drawn instead. The client resolves 2D portraits itself, so even trash works. It's the same one Blizzard's own frames use. Turn it off to leave the portrait empty."] },
         { type = "color", sub = "portrait", key = "bg", label = L["Backdrop color"] },
         { type = "text", label = L["Drop the background opacity to 0 for no backdrop, leaving the 3D model floating on screen. That's the boss frame default."] },
         -- 頭像自己的 1px 邊框（Elements/Portrait.lua，只有 true 才畫）：頭像卡樣式會打開它
@@ -952,6 +1036,10 @@ local function PortraitSpecs()
         { type = "slider", sub = "portrait", key = "modelOffsetX", label = L["Model horizontal"], min = -100, max = 100, step = 5, scale = 100 },
         { type = "slider", sub = "portrait", key = "modelOffsetY", label = L["Model vertical"], min = -100, max = 100, step = 5, scale = 100 },
         { type = "text", label = L["Rotated models often sit off to one side; use these two to push it back to the middle (positive = right / up)."] },
+        -- 種族鏡頭表（Options/RaceCam.lua，同 /muf cam）：頭像開了 raceCam（鬥陣特攻 2）時，上面三條會被逐種族的值蓋過
+        { type = "button", label = "", text = L["Race camera table"], width = 140,
+          onClick = function() if ns.RaceCamUI then ns.RaceCamUI.Open() end end },
+        { type = "text", label = L["Portraits with the race camera (the hexagon style) use a camera per race and body type that overrides the three values above. Tune it in the race camera table."] },
         { type = "slider", sub = "portrait", key = "level", label = L["Layer"], min = 0, max = 15, step = 1 },
         { type = "text", label = L["A layer above the health bar (4) makes the portrait float over it for a cut-out look."] },
     }
@@ -968,6 +1056,8 @@ local function ManaBarSpecs()
           items = { { text = L["Power bar"], value = "mpbar" }, { text = L["Health bar"], value = "hpbar" },
                     { text = L["Whole frame"], value = "frame" }, { text = L["Not aligned (my own numbers)"], value = "none" } } },
         { type = "text", label = L["The left edge and width come from the bar picked here, and Y is measured down from that bar's bottom edge, so this stays lined up when you change styles or bar sizes. The X and width below are only used when it is set to not aligned; Y is then measured from the bottom of the frame."] },
+        -- 對齊的那條有形狀／外框／陰影或很細時變成它的雙胞胎（Core/UnitFrame.lua 的 ns.ManaBarLayout）
+        { type = "text", label = L["It also matches that bar's look: if the bar has a shape, an outline or a shadow, or is thinner than 6, the mana bar copies its look, is never taller than it and sits below it with the same gap the style leaves between the health and power bars (the resource bars below move along). Thick plain bars keep the original strip that overlaps their bottom edge."] },
         PosSize("manabar"),
         { type = "dropdown", sub = "manabar", key = "fillDirection", label = L["Fill direction"], items = FILL_DIRECTION_ITEMS },
         { type = "text", label = L["Same coordinate meaning as the resource bars: Y starts at the bottom edge of the frame, negative goes down."] ..

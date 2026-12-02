@@ -303,23 +303,43 @@ local function SetTimeText(f, text)
     f.timeText:SetText(text)
 end
 
+-- 秘密模式的近似時間軸：castLocalStart＋castTotal 只供時間文字與 SecretTick 的保險收條用
+-- （條本身由 SetTimerDuration 交給引擎跑，不靠這兩個值）。
+--
+-- ⚠ 開唱**和**延遲／引導更新事件都要重對一次。被打會推遲施法（UNIT_SPELLCAST_DELAYED），
+-- 施法的起訖往後挪；只在開唱時記一次的話，保險收條會在「原本的結束時間＋0.3 秒」把條收掉，
+-- 人其實還在唱（2026-12-01 回報：被怪打兩三下條就不見，MCDM 的條還在、也沒被打斷）。
+-- 起點優先用 UnitCastingInfo／UnitChannelInfo 的 startTime（明文時），讀不到就留給呼叫端
+-- 的近似值；總長用驅動條的那顆 duration 物件，文字跟條才會對得上。
+local function SyncSecretClock(f, s4, dur)
+    if s4 ~= nil and not IsSecret(s4) then f.castLocalStart = s4 / 1000 end
+    if dur and dur.GetTotalDuration then
+        local total = dur:GetTotalDuration()
+        if total ~= nil and not IsSecret(total) then f.castTotal = total end
+    end
+end
+
+local function NotCasting(unit)
+    return UnitCastingInfo(unit) == nil and UnitChannelInfo(unit) == nil   -- nil 比較秘密安全
+end
+
 local function SecretTick(f)
     if not (f.active and f.castSecret) then
         if f.ticker then f.ticker:Cancel(); f.ticker = nil end
         return
     end
     local elapsed = GetTime() - f.castLocalStart
+    -- 保險：STOP 事件漏掉也會收條。⚠ 收之前一定要問「真的沒在唱了嗎」——
+    -- 時間軸只是近似（startTime 是秘密時延遲事件對不回來），拿它單獨判斷會把還在唱的條收掉
+    local cu = f.castUnit or f.unit
     if f.castTotal > 0 then
-        if elapsed > f.castTotal + 0.3 then   -- 保險：STOP 事件漏掉也會收條
+        if elapsed > f.castTotal + 0.3 and NotCasting(cu) then
             HideBar(f)
             return
         end
-    else
-        local cu = f.castUnit or f.unit
-        if UnitCastingInfo(cu) == nil and UnitChannelInfo(cu) == nil then
-            HideBar(f)
-            return
-        end
+    elseif NotCasting(cu) then
+        HideBar(f)
+        return
     end
     SetTimeText(f, FormatTime(f.timeFormat, elapsed, f.castTotal))
     ApplySecretColor(f)
@@ -452,12 +472,7 @@ local function StartDisplay(f)
         end
         if dur and f.bar.SetTimerDuration then
             f.castTotal = 0
-            if dur.GetTotalDuration then
-                local total = dur:GetTotalDuration()
-                if total ~= nil and not IsSecret(total) then
-                    f.castTotal = total
-                end
-            end
+            SyncSecretClock(f, s4, dur)      -- 明文 startTime 蓋掉上面的 GetTime() 近似
             f.bar:SetMinMaxValues(0, 1)
             f.bar:SetTimerDuration(dur, nil, TimerDir(isChannel, isEmpowered))
         else
@@ -495,14 +510,16 @@ local function ResyncTiming(f)
     if not f.active then return end
     local unit = f.castUnit or f.unit
     if f.castSecret then
-        local castName = UnitCastingInfo(unit)
-        local dur, isChannel, isEmpowered
+        local castName, _, _, cs4 = UnitCastingInfo(unit)
+        local dur, isChannel, isEmpowered, s4
         if castName ~= nil then
             isChannel, isEmpowered = false, false
+            s4 = cs4
             if UnitCastingDuration then dur = UnitCastingDuration(unit) end
         else
-            local c1, _, _, _, _, _, _, _, c9 = UnitChannelInfo(unit)
+            local c1, _, _, c4, _, _, _, _, c9 = UnitChannelInfo(unit)
             if c1 == nil then return end
+            s4 = c4
             isChannel = true
             isEmpowered = c9 and true or false
             if isEmpowered and UnitEmpoweredChannelDuration then
@@ -514,6 +531,7 @@ local function ResyncTiming(f)
         f.castEmpowered = isEmpowered
         if dur and f.bar.SetTimerDuration then
             f.bar:SetTimerDuration(dur, nil, TimerDir(isChannel, isEmpowered))
+            SyncSecretClock(f, s4, dur)      -- 推遲後時間文字與保險收條跟著挪（見 SyncSecretClock）
         end
     else
         -- 一次呼叫、多重回傳落地（原本這裡叫了三次 UnitCastingInfo，
@@ -848,9 +866,11 @@ local function Build(uf, edb)
     f.bar:SetFrameLevel(lvl + 1)
 
     -- 邊框畫在 f 自己身上（層級 L）；條體/背景要「內縮 borderSize」，
-    -- 否則 L+1 的填充會把邊框整個蓋掉、純黑背景又讓黑框隱形（同血條的 clip 教訓）
+    -- 否則 L+1 的填充會把邊框整個蓋掉、純黑背景又讓黑框隱形（同血條的 clip 教訓）。
+    -- 有形狀（edb.shape，膠囊／水彩樣式的 "pill"）或粗外框：不畫 backdrop 的邊、內容鋪滿，邊框改畫成同形狀的襯底（下面 ApplyBar）
+    local shaped = ns.Shapes.OwnsBorder(edb)
     local inset = 0
-    if edb.border then
+    if edb.border and not shaped then
         inset = Media.BorderInset()
         Media.ApplyBorder(f, edb.borderColor)
     elseif f.SetBackdrop then
@@ -863,22 +883,66 @@ local function Build(uf, edb)
     f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
     f.bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
 
+    -- 形狀（Core/Shapes.lua）：底色＋填充掛端蓋（膠囊＝兩端圓頭）；襯底與陰影畫在 f 自己的 BACKGROUND 底下
+    -- （baseLevel 0 ⇒ 襯底的宿主就是 f：施法條在覆蓋層，照 edb.level 另建子框會掉到覆蓋層底下）。
+    -- 火花不掛：它比條高（2.2 倍），端蓋只裁得到條高那一段，上下戳出去的部分會留著、看起來像被切壞。
+    -- 冪等：形狀是矩形、沒有粗外框與陰影時 ApplyBar 會把遮罩與襯底全部拿掉
+    local shapeTargets = { f.bgTex }
+    for _, r in ipairs(ns.Shapes.Regions(f.bar)) do
+        if r ~= f.spark then shapeTargets[#shapeTargets + 1] = r end
+    end
+    ns.Shapes.ApplyBar(f, edb, shapeTargets, f, nil, 0)
+
     local icon = edb.icon or {}
     f.iconFrame:SetSize(icon.w or 20, icon.h or 20)
     f.iconFrame:ClearAllPoints()
     f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", icon.x or 0, icon.y or 0)
     f.iconFrame:SetFrameLevel(lvl + 2)
-    -- 黑底＋1px 黑框（跟 FocuserCastBar 一樣，圖示有透明區也不會透出條的填充）
-    local ib = ns.P.Pixel(1)
-    f.iconFrame:SetBackdrop({ bgFile = Media.WHITE8X8, edgeFile = Media.WHITE8X8,
-                              edgeSize = ib })
-    Media.NoSnapBackdrop(f.iconFrame)
-    -- 圖示內縮＝ edgeSize，每次版面都跟著重下（建立時算一次的話，縮放變了就對不上）
-    f.icon:ClearAllPoints()
-    f.icon:SetPoint("TOPLEFT", f.iconFrame, "TOPLEFT", ib, -ib)
-    f.icon:SetPoint("BOTTOMRIGHT", f.iconFrame, "BOTTOMRIGHT", -ib, ib)
-    f.iconFrame:SetBackdropColor(0, 0, 0, 1)
-    f.iconFrame:SetBackdropBorderColor(0, 0, 0, 1)
+    if icon.shape == "circle" then
+        -- 圓形圖示（膠囊／水彩樣式：圖示就是頭像那一側的圓頭）：白圈 ＝ 一張白色純色貼圖套圓形遮罩、鋪滿 iconFrame，
+        -- 圖示內縮 ringWidth、套圓形遮罩疊在上面（同 Elements/Portrait.lua 的白圈）。不畫方形的黑底黑框
+        if f.iconFrame.SetBackdrop then f.iconFrame:SetBackdrop(nil) end
+        if not f.iconRing then
+            f.iconRing = Media.NoSnap(f.iconFrame:CreateTexture(nil, "BACKGROUND"))
+            f.iconRing:SetTexture(Media.WHITE8X8)
+            f.iconRing:SetAllPoints(f.iconFrame)
+            local rm = f.iconFrame:CreateMaskTexture()
+            rm:SetTexture(Media.CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            rm:SetAllPoints(f.iconRing)
+            f.iconRing:AddMaskTexture(rm)
+            f.iconMask = f.iconFrame:CreateMaskTexture()
+            f.iconMask:SetTexture(Media.CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            f.iconMask:SetAllPoints(f.icon)
+        end
+        local rw = ns.P.Scale(tonumber(icon.ringWidth) or 1)
+        f.icon:ClearAllPoints()
+        f.icon:SetPoint("TOPLEFT", f.iconFrame, "TOPLEFT", rw, -rw)
+        f.icon:SetPoint("BOTTOMRIGHT", f.iconFrame, "BOTTOMRIGHT", -rw, rw)
+        if not f.iconMaskOn then
+            f.icon:AddMaskTexture(f.iconMask)
+            f.iconMaskOn = true
+        end
+        local rc = icon.ringColor or { r = 1, g = 1, b = 1, a = 1 }
+        f.iconRing:SetVertexColor(rc.r or 1, rc.g or 1, rc.b or 1, rc.a or 1)
+        f.iconRing:Show()
+    else
+        if f.iconMaskOn then
+            f.icon:RemoveMaskTexture(f.iconMask)
+            f.iconMaskOn = false
+        end
+        if f.iconRing then f.iconRing:Hide() end
+        -- 黑底＋1px 黑框（跟 FocuserCastBar 一樣，圖示有透明區也不會透出條的填充）
+        local ib = ns.P.Pixel(1)
+        f.iconFrame:SetBackdrop({ bgFile = Media.WHITE8X8, edgeFile = Media.WHITE8X8,
+                                  edgeSize = ib })
+        Media.NoSnapBackdrop(f.iconFrame)
+        -- 圖示內縮＝ edgeSize，每次版面都跟著重下（建立時算一次的話，縮放變了就對不上）
+        f.icon:ClearAllPoints()
+        f.icon:SetPoint("TOPLEFT", f.iconFrame, "TOPLEFT", ib, -ib)
+        f.icon:SetPoint("BOTTOMRIGHT", f.iconFrame, "BOTTOMRIGHT", -ib, ib)
+        f.iconFrame:SetBackdropColor(0, 0, 0, 1)
+        f.iconFrame:SetBackdropBorderColor(0, 0, 0, 1)
+    end
 
     -- 盾牌：置中蓋在施法圖示上、比圖示大（預設 1.4 倍，盾牌貼圖四周有留白，這個倍率
     -- 剛好把圖示完全罩住），最上層

@@ -113,6 +113,15 @@ local function frameDef(o)
     -- 新鍵由 MergeDefaults 補、預設關，不必遷移
     if o.panel == nil then o.panel = false end
     if o.panelAlpha == nil then o.panelAlpha = 0.6 end
+    -- 底板的樣式（像素樣式，Core/Shapes.lua 的 PixelFrame）："hud"＝上面那種、"pixel"＝缺角黑框＋深紫內填＋斜面、
+    -- "neon"＝霓虹面板（兩個角切角的深色內填＋掃描線＋單位色外框＋框外光暈，Core/Shapes.lua 的 NeonPanel）；
+    -- panelPixel＝像素面板的粗細（版面單位）。新鍵由 MergeDefaults 補、預設 hud ＝ 跟加這兩個鍵以前一樣，不必遷移
+    if o.panelStyle == nil then o.panelStyle = "hud" end
+    if o.panelPixel == nil then o.panelPixel = 2 end
+    -- 霓虹面板（panelStyle "neon"，Core/Shapes.lua 的 NeonPanel）：panelChamfer＝兩個切角的邊長（版面單位）、
+    -- panelFlip＝切右上＋左下（頭像在右的框；false 切左上＋右下）。只有霓虹面板讀，新鍵由 MergeDefaults 補、不必遷移
+    if o.panelChamfer == nil then o.panelChamfer = 6 end
+    if o.panelFlip == nil then o.panelFlip = false end
     -- 框後面的墨跡（水墨四款樣式會打開，其他樣式也可以自己開，Core/Ink.lua 的 ns.ApplyInk）。
     -- 新鍵由 MergeDefaults 補、預設不畫，不必遷移
     if o.ink == nil then o.ink = "none" end
@@ -586,7 +595,7 @@ function DB.BuildDefaults()
                                  bg = { r = 0.165, g = 0.165, b = 0.165, a = 0 }, level = 3,
                                  modelAlpha = 1, zoom = 1, rotation = 0,       -- 正面朝鏡頭（度）
                                  modelOffsetX = 0, modelOffsetY = 0,      -- 設定面板顯示 ×100
-                                 fallback2D = false,
+                                 fallback2D = true,
                                  -- 形狀與外框（水墨樣式：圓形＋圓相，Elements/Portrait.lua）；新鍵由 MergeDefaults 補
                                  shape = "square", ring = "none" },
                     hpbar = { enabled = true, x = 0, y = 0, w = 200, h = 50, level = 4, bgLevel = 2, lossAlpha = 0.9,
@@ -716,7 +725,7 @@ function DB.BuildDefaults()
                                  bg = { r = 0.165, g = 0.165, b = 0.165, a = 0 }, level = 3,
                                  modelAlpha = 1, zoom = 1, rotation = 0,       -- 正面朝鏡頭（度）
                                  modelOffsetX = 0, modelOffsetY = 0,      -- 設定面板顯示 ×100
-                                 fallback2D = false,   -- 副本小怪 3D 取不到時是否退 2D
+                                 fallback2D = true,    -- 副本小怪 3D 取不到時退 2D（2026-12-02 使用者改成預設勾選：用到 3D 頭像的樣式都要）
                                  -- 形狀與外框（水墨樣式：圓形＋圓相，Elements/Portrait.lua）；新鍵由 MergeDefaults 補
                                  shape = "square", ring = "none" },
                     hpbar = { enabled = true, x = 0, y = 0, w = 200, h = 50, level = 4, bgLevel = 2, lossAlpha = 0.9,
@@ -1079,7 +1088,7 @@ function DB.BuildDefaults()
                                  bg = { r = 0.165, g = 0.165, b = 0.165, a = 0 }, level = 3,
                                  modelAlpha = 1, zoom = 1, rotation = 0,
                                  modelOffsetX = 0, modelOffsetY = 0,
-                                 fallback2D = false,
+                                 fallback2D = true,
                                  -- 形狀與外框（水墨樣式：圓形＋圓相，Elements/Portrait.lua）；新鍵由 MergeDefaults 補
                                  shape = "square", ring = "none" },
                     hpbar = { enabled = true, x = 0, y = 0, w = 119, h = 40, level = 4, bgLevel = 2, lossAlpha = 0.9,
@@ -1270,7 +1279,7 @@ function DB.BuildDefaults()
                                  bg = { r = 0.165, g = 0.165, b = 0.165, a = 0 }, level = 3,
                                  modelAlpha = 1, zoom = 1, rotation = 0,
                                  modelOffsetX = 0, modelOffsetY = 0,
-                                 fallback2D = false,
+                                 fallback2D = true,
                                  -- 形狀與外框（水墨樣式：圓形＋圓相，Elements/Portrait.lua）；新鍵由 MergeDefaults 補
                                  shape = "square", ring = "none" },
                     hpbar = { enabled = true, x = 0, y = 0, w = 168, h = 36, level = 4, bgLevel = 2, lossAlpha = 0.9,
@@ -1418,7 +1427,7 @@ function DB.BuildDefaults()
                 elements = {
                     portrait = { enabled = true, x = 37, y = 50, w = 66, h = 66, mode = "3d",
                                  bg = { r = 0, g = 0, b = 0, a = 0 },
-                                 modelAlpha = 1, zoom = 1, rotation = 0, level = 0, fallback2D = false,
+                                 modelAlpha = 1, zoom = 1, rotation = 0, level = 0, fallback2D = true,
                                  -- 形狀與外框（水墨樣式：圓形＋圓相，Elements/Portrait.lua）；新鍵由 MergeDefaults 補
                                  shape = "square", ring = "none" },
                     hpbar = { enabled = true, x = 36, y = 0, w = 184, h = 14, level = 4,
@@ -1634,6 +1643,38 @@ function DB.BuildDefaults()
                 if type(e) == "table" and e.fillDirection == nil then
                     e.fillDirection = "ltr"
                 end
+            end
+            -- 形狀樣式（斜切／膠囊，Core/Shapes.lua）的新鍵，同上一次補給每個單位。新鍵由 MergeDefaults 補、不遷移：
+            --   條  shape "rect"｜"slant"｜"pill"、shapeFlip（斜切鏡像成「\」）、shadow "none"｜"soft"
+            --   頭像 shapeFlip、shadow、ringWidth（白圈每邊比頭像大多少；shape 與 ring 本來就在字面表裡）
+            -- 預設值＝矩形、不鏡像、沒有陰影 ⇒ 跟加這幾個鍵以前一模一樣
+            -- 1b（像素、新粗獷）再加，一樣不遷移：
+            --   條  segments（shape "segments" 的格數，預設 10）、outline（粗外框，版面單位，0 ＝ 照舊 1px 邊）、
+            --       shadowOffset（shadow "hard" 往右下偏多少，預設 3）
+            --   頭像 outline、shadowOffset 同上；inset（模型與 2D 圖往內縮，0 ＝ 鋪滿）。ring 多一種 "pixel"（像素框，外擴 ringWidth）
+            -- 2（霓虹、紋章）再加，一樣不遷移：
+            --   血條 spark（填充遠端的亮點＋上緣亮線，Elements/Health.lua；預設關）
+            --   外框色 outlineColor（條、頭像、文字底板）不放預設值：nil ＝ 照舊 borderColor，樣式要的時候自己給
+            for _, name in ipairs({ "hpbar", "mpbar" }) do
+                local e = els[name]
+                if type(e) == "table" then
+                    if e.shape == nil then e.shape = "rect" end
+                    if e.shapeFlip == nil then e.shapeFlip = false end
+                    if e.shadow == nil then e.shadow = "none" end
+                    if e.segments == nil then e.segments = 10 end
+                    if e.outline == nil then e.outline = 0 end
+                    if e.shadowOffset == nil then e.shadowOffset = 3 end
+                    if name == "hpbar" and e.spark == nil then e.spark = false end
+                end
+            end
+            local p = els.portrait
+            if type(p) == "table" then
+                if p.shapeFlip == nil then p.shapeFlip = false end
+                if p.shadow == nil then p.shadow = "none" end
+                if p.ringWidth == nil then p.ringWidth = 2 end
+                if p.outline == nil then p.outline = 0 end
+                if p.shadowOffset == nil then p.shadowOffset = 3 end
+                if p.inset == nil then p.inset = 0 end
             end
         end
     end
@@ -2460,6 +2501,184 @@ local PROFILE_MIGRATIONS = {
                 Raise(udb.elements.texts, "[name]")
                 local hp = udb.elements.hpbar
                 if type(hp) == "table" then Raise(hp.texts, "[perchp]%") end
+            end
+        end
+    end,
+
+    -- v33（2026-12-01）：兩款剛發佈的形狀樣式改了版面，已套用的存檔補上（值閘：只動還是舊值的欄位）。
+    --   膠囊（pill）：血條不再伸進頭像底下（使用者回報：殘血看起來是空的、滑鼠框從頭像上劃過）。
+    --     左緣 28（大框）／20（窄框、隊伍）→ 50／36，寬照右緣不動扣回去（192 → 170、130 → 114、140 → 124）；
+    --     頭像在右的框血條本來就從 0 起，只改寬。目前血量（大框）的文字 x ±24 → ±8（讓開圓頭）。頭像層級 5 → 3。
+    --   像素（pixel）：頭像圖往內縮一格（inset ＝ 像素框粗細），斜面亮線才不會被頭像蓋掉。
+    [33] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        local PILL = { [220] = { old = 28, new = 50, w = 192 }, [150] = { old = 20, new = 36, w = 130 },
+                       [160] = { old = 20, new = 36, w = 140 } }
+        for _, udb in pairs(units) do
+            local els = type(udb) == "table" and udb.elements
+            if type(els) == "table" and udb.style == "pill" then
+                local W = type(udb.frame) == "table" and tonumber(udb.frame.w)
+                local rule = W and PILL[W]
+                local hp = els.hpbar
+                if rule and type(hp) == "table" and hp.w == rule.w and (hp.x == rule.old or hp.x == 0) then
+                    local d = rule.new - rule.old
+                    if hp.x == rule.old then hp.x = rule.new end
+                    hp.w = rule.w - d
+                    for _, t in ipairs(type(hp.texts) == "table" and hp.texts or {}) do
+                        if type(t) == "table" and t.pattern == "[curhp]" and (t.x == 24 or t.x == -24) then
+                            t.x = t.x > 0 and 8 or -8
+                        end
+                    end
+                end
+                local p = els.portrait
+                if type(p) == "table" and p.shape == "circle" and p.level == 5 then p.level = 3 end
+            elseif type(els) == "table" and udb.style == "pixel" then
+                local p = els.portrait
+                if type(p) == "table" and p.ring == "pixel" and (p.inset == nil or p.inset == 0) then
+                    p.inset = tonumber(p.ringWidth) or 2
+                end
+            end
+        end
+    end,
+
+    -- v34（2026-12-01）：膠囊、水彩的施法條改成兩端圓頭、浮在名字那一行上方（寵物、隊伍只蓋名字那一行），
+    -- 位置是使用者指定的，已套用這兩款的單位也要跟上（使用者要求遷移）。排法見 Core/Styles.lua 的 Styles.RoundCastbar。
+    -- 只動套用中的樣式是這兩款的單位（udb.style），新的值一律從 Styles.Build 拿（跟重新套用一模一樣）：
+    --   施法條：值閘＝矩形還是 v33 時樣式給的那個（下表 OLD）⇒ 位置、大小、形狀、填充透明度、火花、陰影、外框，
+    --     以及圖示／法術名／秒數／施法目標的位置、大小、對齊。開關、底色、上色（保留清單那幾個）與文字的顏色、字型旗標不碰。
+    --     首領的矩形沒變（施法條本來就在框下方），只補形狀、圓形圖示與秒數讓開圓頭。
+    --   減益列（玩家、目標）：還在預設的 (0, 4) ⇒ 讓到施法條之上（新版給的 x／y）。
+    --   團標（膠囊的玩家、目標）：x 還是 31／169 ⇒ 新版讓開施法條左緣的 28／172。
+    -- Styles 在 DB 之後載入；遷移跑在 DB.Init（ADDON_LOADED）與匯入時，那時已經載好了。拿不到就整步跳過。
+    [34] = function(profile)
+        local units = profile.units
+        local Styles = ns.Styles
+        if type(units) ~= "table" or not (Styles and Styles.Build) then return end
+        -- [樣式][單位] ＝ v33 時樣式給的施法條矩形 { x, y, w, h }（離線從舊版 Styles.Build 量的）
+        local OLD = {
+            pill = { player = { 50, -2, 170, 40 }, target = { 0, -2, 170, 40 }, focus = { 0, 16, 150, 14 },
+                     pet = { 36, 0, 114, 30 }, party = { 36, 0, 124, 30 }, boss = { 0, -48, 170, 14 } },
+            watercolor = { player = { 52, -3, 162, 37 }, target = { 6, -3, 162, 37 }, focus = { 0, 16, 150, 14 },
+                           pet = { 6, -1, 108, 28 }, party = { 36, -1, 118, 28 }, boss = { 6, -48, 162, 14 } },
+        }
+        local OLD_RAID_X = { player = 31, target = 169 }
+        local CB_KEYS = { "x", "y", "w", "h", "shape", "barAlpha", "showSpark", "shadow", "outline", "outlineColor" }
+        local PART_KEYS = { "x", "y", "w", "h", "size", "justifyH", "justifyV", "shape", "ringWidth" }
+        local function Copy(dst, src, keys)
+            for _, k in ipairs(keys) do
+                local v = src[k]
+                if type(v) == "table" then v = MiliUIDB.DeepCopy(v) end
+                dst[k] = v
+            end
+        end
+        for unitKey, udb in pairs(units) do
+            local els = type(udb) == "table" and udb.elements
+            local old = type(els) == "table" and OLD[udb.style] and OLD[udb.style][unitKey]
+            local new = old and Styles.Build(unitKey, udb.style, udb.styleOpts)
+            local nels = type(new) == "table" and new.elements
+            if type(nels) == "table" then
+                local cb, ncb = els.castbar, nels.castbar
+                if type(cb) == "table" and type(ncb) == "table"
+                        and cb.x == old[1] and cb.y == old[2] and cb.w == old[3] and cb.h == old[4] then
+                    Copy(cb, ncb, CB_KEYS)
+                    for _, part in ipairs({ "icon", "spell", "time", "castTarget" }) do
+                        if type(ncb[part]) == "table" then
+                            if type(cb[part]) ~= "table" then cb[part] = {} end
+                            Copy(cb[part], ncb[part], PART_KEYS)
+                        end
+                    end
+                end
+                if unitKey == "player" or unitKey == "target" then
+                    local d, nd = els.debuffs, nels.debuffs
+                    if type(d) == "table" and type(nd) == "table" and d.y == 4 and (d.x == nil or d.x == 0) then
+                        d.x, d.y = nd.x, nd.y
+                    end
+                    local rt = udb.style == "pill" and type(els.icons) == "table" and els.icons.raidtarget
+                    local nrt = type(nels.icons) == "table" and nels.icons.raidtarget
+                    if type(rt) == "table" and type(nrt) == "table" and rt.x == OLD_RAID_X[unitKey] then
+                        rt.x = nrt.x
+                    end
+                end
+            end
+        end
+    end,
+
+    -- v35（2026-12-02）：頭像「拿不到就退 2D」（portrait.fallback2D）預設改成開——12.1 副本小怪拿不到 3D 模型時改畫 2D，
+    -- 不再空著（使用者：「用到 3D 頭像的樣式都要勾選，全部統一勾選也不是不行」，並同意遷移）。
+    -- 已存的設定檔裡是 false 的一律改成 true：以前的預設就是 false，存檔分不出「沒動過」與「刻意關掉」，使用者選了全部打開。
+    -- nil 不用管（MergeDefaults 會補新的預設 true）。頭像是 2D 模式時這個開關本來就不作用，全開沒有副作用
+    [35] = function(profile)
+        local units = profile.units
+        if type(units) ~= "table" then return end
+        for _, udb in pairs(units) do
+            local els = type(udb) == "table" and udb.elements
+            local p = type(els) == "table" and els.portrait
+            if type(p) == "table" and p.fallback2D == false then p.fallback2D = true end
+        end
+    end,
+
+    -- v36（2026-12-02）：鬥陣特攻（六角頭像，ow2）的大框（玩家／目標／首領）加百分比
+    --（使用者要求，並指定要遷移：「ow 的都預設開啟」）。浮空款在數字那一行的右端（血條的文字）、底板款在名牌右端
+    --（框層文字兩條：數字＋「%」，名牌的右內距跟著讓開）。窄框與隊伍的百分比本來就在名牌上、矩形頭像那一款（ow）
+    -- 的大數字本來就是百分比，都不用動。
+    -- 只動套用中的樣式是 ow2 的單位（udb.style）；新條目從 Styles.Build 拿（跟重新套用一模一樣，浮空／底板照 styleOpts）、
+    -- 接在各自清單的最後面（不動既有條目的順序）。
+    -- 值閘：三個文字清單（框層／血條／能量條）裡已經有任何 [perchp] 就整個單位不動——玩家自己加過一條的照他的，不疊第二條。
+    --   名牌的右內距只在還是樣式給的舊值（比新值小）時才改。
+    -- 冪等：加完之後就有 [perchp] 了。Styles 在 DB 之後載入，拿不到就整步跳過（同 v34）。
+    [36] = function(profile)
+        local units = profile.units
+        local Styles = ns.Styles
+        if type(units) ~= "table" or not (Styles and Styles.Build) then return end
+        local function IsPct(t)
+            return type(t) == "table" and type(t.pattern) == "string" and t.pattern:find("[perchp]", 1, true) ~= nil
+        end
+        local function HasPct(list)
+            for _, t in ipairs(type(list) == "table" and list or {}) do
+                if IsPct(t) then return true end
+            end
+            return false
+        end
+        local function IsPlate(t)
+            return type(t) == "table" and t.box and t.boxStyle == "chip" and type(t.pattern) == "string"
+                and t.pattern:find("[name", 1, true) ~= nil
+        end
+        -- 新版清單裡的百分比條目（[perchp]，以及緊跟在它後面的那條「%」）接到存檔的清單後面；回傳有沒有加
+        local function Append(dst, src)
+            local added = false
+            for i, t in ipairs(type(src) == "table" and src or {}) do
+                local prev = src[i - 1]
+                if IsPct(t) or (type(t) == "table" and t.pattern == "%" and IsPct(prev)) then
+                    dst[#dst + 1] = MiliUIDB.DeepCopy(t)
+                    added = true
+                end
+            end
+            return added
+        end
+        for _, unitKey in ipairs({ "player", "target", "boss" }) do
+            local udb = units[unitKey]
+            local els = type(udb) == "table" and udb.style == "ow2" and udb.elements
+            local hp = type(els) == "table" and els.hpbar
+            if type(hp) == "table" and not (HasPct(els.texts) or HasPct(hp.texts)
+                    or HasPct(type(els.mpbar) == "table" and els.mpbar.texts)) then
+                local new = Styles.Build(unitKey, "ow2", udb.styleOpts)
+                local nels = type(new) == "table" and new.elements
+                if type(nels) == "table" then
+                    if type(hp.texts) ~= "table" then hp.texts = {} end
+                    if type(nels.hpbar) == "table" then Append(hp.texts, nels.hpbar.texts) end
+                    if type(els.texts) ~= "table" then els.texts = {} end
+                    if Append(els.texts, nels.texts) then
+                        -- 百分比放到名牌上了 ⇒ 名字讓開它
+                        local npad
+                        for _, t in ipairs(nels.texts) do
+                            if IsPlate(t) then npad = tonumber(t.boxPadR) end
+                        end
+                        for _, t in ipairs(els.texts) do
+                            if IsPlate(t) and npad and (tonumber(t.boxPadR) or 0) < npad then t.boxPadR = npad end
+                        end
+                    end
+                end
             end
         end
     end,

@@ -93,7 +93,10 @@ local GLOW_EDGES = {
 }
 
 -- host 外面一圈寬 w（版面單位）的光暈。回傳八張貼圖的陣列（給 PaintGlow 換色用）。
-function M.BuildOuterGlow(host, w, r, g, b, a)
+-- anchor（選填）：光暈貼著哪個矩形畫（預設 host 自己）。貼圖一樣建在 host 上，只是四個角改錨 anchor 的四個角
+-- （霓虹面板：光暈貼在外框的外緣，見 Core/Shapes.lua 的 NeonPanel）
+function M.BuildOuterGlow(host, w, r, g, b, a, anchor)
+    anchor = anchor or host
     local corner, list = {}, {}
     local function Piece(name)
         local t = host:CreateTexture(nil, "BACKGROUND")
@@ -107,7 +110,7 @@ function M.BuildOuterGlow(host, w, r, g, b, a)
     for _, c in ipairs(GLOW_CORNERS) do
         local t = Piece(c[1])
         t:SetSize(w, w)
-        t:SetPoint(c[2], host, c[3], 0, 0)
+        t:SetPoint(c[2], anchor, c[3], 0, 0)
         corner[c[1]] = t
     end
     for _, e in ipairs(GLOW_EDGES) do
@@ -154,6 +157,32 @@ M.INK = {
                hx = 0.0494, ex = 0.7146, my = 0.4453, aspect = 0.0742, k = 1.7 },
 }
 M.INK_ENSO = { file = MEDIA_PATH .. "ink-enso.png", inner = 0.7000, outer = 0.9701 }
+
+------------------------------------------------------------
+-- 朱印、水彩樣式的貼圖（Core/Styles.lua 的 Craft 那一節）
+--
+-- 貼圖與下面這一段由技能 miliui-uf-craft-textures 的腳本產生，不要手改。⚠ 不要併進上面的 M.INK 那段：
+-- 那段是 miliui-ink-textures 的 build.py「整段照貼」的，水彩這一筆寫在那裡會在下次重產時被洗掉。
+--   M.CRAFT_SEAL   印章頭像框（頭像的 ring = "seal"，Elements/Portrait.lua）。白色剪影、遊戲裡上朱色（frame.inkAccent）；
+--                  inner ＝ 印章開口寬 ÷ 整張寬（頭像要比開口大一點才不露縫，見 Core/Shapes.lua 的 SEAL_OVERLAP）
+--   M.CRAFT_PAPER  宣紙名條（文字底板 boxStyle = "paper"，Elements/Texts.lua）。**保留紙色**，不上色
+--   M.CRAFT_BRUSH  毛筆條的整張遮罩（條的 shape = "brush"，Core/Shapes.lua 的 WHOLE_FILE）：[鏡像] ＝ 檔，true 是預先翻好的
+--                  （MaskTexture 的 SetTexCoord 翻轉實機無效，.claude/notes/wow-masktexture-texcoord-flip.md）
+--   M.INK.watercolor  水彩暈染（frame.ink = "watercolor"，Core/Ink.lua）：欄位同上面的 M.INK，多三個——
+--                  color "unit" ＝ 整張上血條的填充色（單位色登記，顏色只傳不讀）；alphaScale ＝ 不透明度再乘這個；
+--                  small ＝ 沒有圓形頭像時（「某某的目標」）改用的小一號貼圖與它的錨點：bleed ＝ 貼圖左緣在條左緣往左多少
+--                  （沒給 ＝ 墨跡的 4）、flip ＝ 整張水平翻過來貼（錨點量的是翻過來之後的圖）。數字的理由在 build.py
+------------------------------------------------------------
+-- 由 .claude/skills/miliui-uf-craft-textures/scripts/build.py 產生；重產貼圖後整段照貼
+M.CRAFT_SEAL = { file = MEDIA_PATH .. "craft-seal.png", inner = 0.7574 }   -- inner：開口寬 ÷ 整張寬
+M.CRAFT_PAPER = { file = MEDIA_PATH .. "craft-paper.png", aspect = 0.1992 }
+-- 毛筆條的整張遮罩：[鏡像] ＝ 檔（true ＝ 預先翻好的那張）。濃墨主幹佔寬 88%
+M.CRAFT_BRUSH = { [false] = MEDIA_PATH .. "craft-brush.png", [true] = MEDIA_PATH .. "craft-brush-r.png" }
+-- 水彩暈染（frame.ink = "watercolor"）：color "unit" ＝ 跟著血條填充色；small ＝ 沒有圓形頭像時換用的小張
+M.INK.watercolor = { files = { MEDIA_PATH .. "craft-watercolor.png" }, color = "unit", alphaScale = 0.78,
+                    hx = 0.14, ex = 0.8, my = 0.5, aspect = 0.3477, k = 0.79,
+                    small = { file = MEDIA_PATH .. "craft-watercolor-small.png",
+                              hx = 0, ex = 0.8, my = 0.5, aspect = 0.2773, k = 1.3, bleed = 8, flip = true } }
 
 -- 圓形遮罩（圓形頭像、樣式庫示意圖的圓頭像）：暴雪原生頭像框用的那一張
 M.CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
