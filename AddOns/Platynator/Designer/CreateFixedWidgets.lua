@@ -74,7 +74,7 @@ function addonTable.Designer.CreateAuraContainers(preview, SetHover, NotifyMouse
         if addonTable.Utilities.IsChangesRestricted() then
           addonTable.Dialogs.ShowAcknowledge(addonTable.Locales.CANNOT_ALTER_AURAS_IN_COMBAT)
         else
-          ForceSelection(fociOnDown)
+          ForceSelection()
           StartMovingSelection()
         end
       end)
@@ -127,7 +127,7 @@ function addonTable.Designer.CreateRegions(preview, SetHover, NotifyMouseDown, F
       NotifyMouseDown()
     end)
     w:SetScript("OnDragStart", function()
-      ForceSelection(fociOnDown)
+      ForceSelection()
       w.details.autoSized = false
       StartMovingSelection()
     end)

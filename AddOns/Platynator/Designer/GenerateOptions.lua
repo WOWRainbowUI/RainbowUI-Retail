@@ -657,6 +657,7 @@ function addonTable.Designer.GenerateOptionsTree(container, previewInset, titleT
       if not currentTab.button:IsShown() then
         currentTab:Hide()
         PanelTemplates_DeselectTab(currentTab.button)
+        settingsContainer.tabIndex = tIndexOf(tabs, visibleTab)
         currentTab = visibleTab
       end
       PanelTemplates_SelectTab(currentTab.button)

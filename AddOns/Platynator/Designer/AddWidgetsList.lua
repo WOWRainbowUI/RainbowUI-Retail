@@ -850,6 +850,18 @@ addonTable.Designer.DesignWidgets = {
     },
   },
   {
+    name = addonTable.Locales.CLASS,
+    kind = "markers",
+    default = {
+      kind = "class",
+      scale = 1,
+      layer = 3,
+      asset = "MM: Cartoon",
+      color = GetColor("ffffff"),
+      anchor = {"TOPLEFT", -140, 50},
+    },
+  },
+  {
     name = addonTable.Locales.REGIONS,
     special = "header",
   },
