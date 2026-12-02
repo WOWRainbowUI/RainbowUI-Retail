@@ -2,472 +2,336 @@
 -- now is also an addon to change your UI default fonts.
 
 -- the most important parts of the code (and probably the well written ones :) is taken by "tekticles" http://www.wowinterface.com/downloads/info8786-tekticles.html
--- also the defaults fonts typo and size are taken by "tekticles"
--- by Tekkub: http://www.tekkub.net/addons
 
-
+-- gmFonts: change default UI fonts and/or add SharedMedia fonts
 local ADDON = ...
+local TITLE = "字體"
+local FONT_PATH = "Interface\\AddOns\\" .. ADDON .. "\\fonts\\"
+local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
 
-local size={}
-local prgname = "|cffffd200"..ADDON.."|r"
-local string_format = string.format
-
-local BUTTON_HEIGHT = 40
-local BUTTON_WIDTH = 150
-
-local lsmfontsmenu
-local gmfontsmenu
-
--- saved variables
+-- SavedVariables: { family = "Ubuntu", lsm = nil, delta = 0 }
 GMFONTS = GMFONTS or {}
 
--- setup shared media
-local LSM = LibStub and LibStub:GetLibrary("LibSharedMedia-3.0", true)
--- local fontpath = "Interface\\Addons\\"..ADDON.."\\fonts\\"
+local function RainbowDefaults()
+    local path = "Interface\\Addons\\SharedMedia_Rainbow\\fonts\\bHEI00M\\bHEI00M.ttf"
+    for _, key in ipairs({"N", "B", "BI", "I", "NR"}) do GMFONTS[key] = path end
+    GMFONTS.delta = 2
+    GMFONTS.rainbowInitialized = true
+end
+local function ClearLegacyPaths()
+    for _, key in ipairs({"N", "B", "BI", "I", "NR"}) do GMFONTS[key] = nil end
+    GMFONTS.rainbowInitialized = true
+end
 
--- function taken by PhanxFont, by Phanx
-local function SetFont(obj, font, size, style, r, g, b, sr, sg, sb, sox, soy)
-	
-	if not obj then return end -- TODO: prune things that don't exist anymore
-	
-	size = size + GMFONTS["delta"]
-	obj:SetFont(font, size, style)
-	
-	if sr and sg and sb then
-		obj:SetShadowColor(sr, sg, sb)
-	end
-	
-	if sox and soy then
-		obj:SetShadowOffset(sox, soy)
-	end
-	
-	if r and g and b then
-		obj:SetTextColor(r, g, b)
-	elseif r then
-		obj:SetAlpha(r)
+
+-- Built-in font families: N = normal, B = bold, BI = bold italic, I = italic
+local FAMILIES = {
+	["Ubuntu"]       = { N = "Ubuntu-R.ttf",            B = "Ubuntu-B.ttf",          BI = "Ubuntu-BI.ttf",             I = "Ubuntu-RI.ttf" },
+	["Ubuntu Mono"]  = { N = "UbuntuMono-R.ttf",        B = "UbuntuMono-B.ttf",      BI = "UbuntuMono-BI.ttf",         I = "UbuntuMono-RI.ttf" },
+	["Ubuntu Light"] = { N = "Ubuntu-L.ttf",            B = "Ubuntu-M.ttf",          BI = "Ubuntu-MI.ttf",             I = "Ubuntu-LI.ttf" },
+	["Carlito"]      = { N = "Carlito-Regular.ttf",     B = "Carlito-Bold.ttf",      BI = "Carlito-BoldItalic.ttf",    I = "Carlito-Italic.ttf" },
+	["PT Sans"]      = { N = "PT_Sans-Web-Regular.ttf", B = "PT_Sans-Web-Bold.ttf",  BI = "PT_Sans-Web-BoldItalic.ttf", I = "PT_Sans-Web-Italic.ttf" },
+	["ComicNeue"]    = { N = "ComicNeue-Regular.ttf",   B = "ComicNeue-Bold.ttf",    BI = "ComicNeue-Bold.ttf",        I = "ComicNeue-Regular.ttf" },
+	["Candara"]      = { N = "Candara.ttf",             B = "Candarab.ttf",          BI = "Candaraz.ttf",              I = "Candarai.ttf" },
+	["Verdana"]      = { N = "Verdana.TTF",             B = "Verdanab.TTF",          BI = "Verdanaz.TTF",              I = "Verdanai.TTF" },
+	["Laurel"]       = { N = "lauren-normal.ttf",       B = "lauren-bold.ttf",       BI = "lauren-bold-italic.ttf",    I = "lauren-italic.ttf" },
+	["Lato"]         = { N = "Lato-Regular.ttf",        B = "Lato-Bold.ttf",         BI = "Lato-BoldItalic.ttf",       I = "Lato-Italic.ttf" },
+	["Noto Serif"]   = { N = "NotoSerif-Regular.ttf",   B = "NotoSerif-Bold.ttf",    BI = "NotoSerif-BoldItalic.ttf",  I = "NotoSerif-Italic.ttf" },
+	["Noto Sans"]    = { N = "NotoSans-Regular.ttf",    B = "NotoSans-Bold.ttf",     BI = "NotoSans-BoldItalic.ttf",   I = "NotoSans-Italic.ttf" },
+	["Roboto"]       = { N = "Roboto-Regular.ttf",      B = "Roboto-Bold.ttf",       BI = "Roboto-BoldItalic.ttf",     I = "Roboto-Italic.ttf" },
+	["OpenDyslexic"] = { N = "OpenDyslexic-Regular.otf", B = "OpenDyslexic-Bold.otf", BI = "OpenDyslexic-Bold-Italic.otf", I = "OpenDyslexic-Italic.otf" },
+}
+
+-- Blizzard font objects to change, with their style key
+local FONT_OBJECTS = {
+	{"AchievementFont_Small","B"}, {"FriendsFont_Large","N"}, {"FriendsFont_Normal","N"},
+	{"FriendsFont_Small","N"}, {"FriendsFont_UserText","NR"}, {"GameTooltipHeader","B"},
+	{"GameFont_Gigantic","B"}, {"GameNormalNumberFont","B"}, {"InvoiceFont_Med","I"},
+	{"InvoiceFont_Small","I"}, {"MailFont_Large","I"}, {"NumberFont_OutlineThick_Mono_Small","NR"},
+	{"NumberFont_Outline_Huge","NR"}, {"NumberFont_Outline_Large","NR"}, {"NumberFont_Outline_Med","NR"},
+	{"NumberFont_Shadow_Med","N"}, {"NumberFont_Shadow_Small","N"}, {"QuestFont_Shadow_Small","N"},
+	{"QuestFont_Large","N"}, {"QuestFont_Shadow_Huge","B"}, {"QuestFont_Super_Huge","B"},
+	{"ReputationDetailFont","B"}, {"SpellFont_Small","B"}, {"SystemFont_InverseShadow_Small","B"},
+	{"SystemFont_Large","N"}, {"SystemFont_Med1","N"}, {"SystemFont_Med2","I"}, {"SystemFont_Med3","N"},
+	{"SystemFont_OutlineThick_Huge2","N"}, {"SystemFont_OutlineThick_Huge4","BI"},
+	{"SystemFont_OutlineThick_WTF","BI"}, {"SystemFont_Outline_Small","NR"},
+	{"SystemFont_Shadow_Huge1","B"}, {"SystemFont_Shadow_Huge3","B"}, {"SystemFont_Shadow_Large","N"},
+	{"SystemFont_Shadow_Med1","N"}, {"SystemFont_Shadow_Med2","N"}, {"SystemFont_Shadow_Med3","N"},
+	{"SystemFont_Shadow_Outline_Huge2","N"}, {"SystemFont_Shadow_Small","B"}, {"SystemFont_Small","N"},
+	{"SystemFont_Tiny","N"}, {"Tooltip_Med","N"}, {"Tooltip_Small","B"}, {"WhiteNormalNumberFont","B"},
+	{"BossEmoteNormalHuge","BI"}, {"CombatTextFont","N"}, {"ErrorFont","I"},
+	{"QuestFontNormalSmall","B"}, {"WorldMapTextFont","BI"}, {"ChatBubbleFont","N"},
+	{"CoreAbilityFont","B"}, {"DestinyFontHuge","B"}, {"DestinyFontLarge","B"},
+	{"Game18Font","N"}, {"Game24Font","N"}, {"Game27Font","N"}, {"Game30Font","N"}, {"Game32Font","N"},
+	{"NumberFont_GameNormal","N"}, {"NumberFont_Normal_Med","NR"}, {"QuestFont_Enormous","B"},
+	{"QuestFont_Huge","B"}, {"QuestFont_Super_Huge_Outline","B"}, {"SplashHeaderFont","B"},
+	{"SystemFont_Huge1","N"}, {"SystemFont_Huge1_Outline","N"}, {"SystemFont_Outline","NR"},
+	{"SystemFont_Shadow_Huge2","B"}, {"SystemFont_Shadow_Large2","N"},
+	{"SystemFont_Shadow_Large_Outline","N"}, {"SystemFont_Shadow_Med1_Outline","N"},
+	{"SystemFont_Shadow_Small2","N"}, {"SystemFont_Small2","N"},
+}
+
+-- Register SharedMedia fonts (add your own custom ones here with LSM:Register)
+local function RegisterSharedMedia()
+	if not LSM then return end
+	for name, f in pairs(FAMILIES) do
+		LSM:Register("font", name,                FONT_PATH .. f.N)
+		LSM:Register("font", name .. " Bold",     FONT_PATH .. f.B)
+		LSM:Register("font", name .. " Bold Italic", FONT_PATH .. f.BI)
+		LSM:Register("font", name .. " Italic",   FONT_PATH .. f.I)
 	end
 end
 
-local function UpdateFontFace(obj, font)
-	if not obj then return end
-	local function Apply(target)
-		local _, fontSize, flags = target:GetFont()
-		if fontSize then target:SetFont(font, fontSize, flags) end
-	end
-	if obj.GetFontObjectForAlphabet then
-		for _, alphabet in ipairs({"roman", "simplifiedchinese", "traditionalchinese"}) do
-			local member = obj:GetFontObjectForAlphabet(alphabet)
-			if member then Apply(member) end
+-- Original font values captured at load time (file, size, flags)
+local originals = {}
+local targets = {}   -- { object, styleKey }
+
+local function Snapshot(obj, key)
+    if obj and obj.GetFontObjectForAlphabet then
+        for _, alphabet in ipairs({"roman", "simplifiedchinese", "traditionalchinese"}) do
+            local member = obj:GetFontObjectForAlphabet(alphabet)
+            if member and member.GetFont and not originals[member] then
+                local file, size, flags = member:GetFont()
+                if file and size then originals[member] = {file, size, flags}; table.insert(targets, {member, key}) end
+            end
+        end
+        return
+    end
+	if obj and obj.GetFont and not originals[obj] then
+		local file, size, flags = obj:GetFont()
+		if file and size then
+			originals[obj] = { file, size, flags }
+			table.insert(targets, { obj, key })
 		end
+	end
+end
+
+local function CollectTargets()
+	for _, entry in ipairs(FONT_OBJECTS) do
+		Snapshot(_G[entry[1]], entry[2])
+	end
+	for i = 1, (NUM_CHAT_WINDOWS or 10) do
+		Snapshot(_G["ChatFrame" .. i], "N")
+	end
+end
+
+-- Returns the font file per style key, or nil if default fonts are in use
+local function GetPaths()
+	if GMFONTS.N then return {N=GMFONTS.N, B=GMFONTS.B or GMFONTS.N, BI=GMFONTS.BI or GMFONTS.N, I=GMFONTS.I or GMFONTS.N, NR=GMFONTS.NR or GMFONTS.N} end
+	if GMFONTS.lsm and LSM then
+		local p = LSM:Fetch("font", GMFONTS.lsm, true)
+		if p then return { N = p, B = p, BI = p, I = p, NR = p } end
+	end
+	local f = GMFONTS.family and FAMILIES[GMFONTS.family]
+	if f then
+		return {
+			N  = FONT_PATH .. f.N,  B  = FONT_PATH .. f.B,
+			BI = FONT_PATH .. f.BI, I  = FONT_PATH .. f.I,
+			NR = FONT_PATH .. f.N,
+		}
+	end
+	return nil
+end
+
+local function ApplyAll()
+	local paths = GetPaths()
+	local delta = GMFONTS.delta or 0
+	for _, t in ipairs(targets) do
+		local obj, key = t[1], t[2]
+		local o = originals[obj]
+		local file = (paths and paths[key]) or o[1]
+		obj:SetFont(file, o[2] + delta, o[3])
+	end
+	if paths then
+		UNIT_NAME_FONT     = paths.N
+		DAMAGE_TEXT_FONT   = paths.NR
+		STANDARD_TEXT_FONT = paths.N
+		NAMEPLATE_FONT     = paths.B
+	end
+end
+
+-- Options panel --------------------------------------------------------------
+
+local category, panel, famDD, lsmDD, slider, sliderValue, preview
+
+local function SortedKeys(t)
+	local list = {}
+	for k in pairs(t) do list[#list + 1] = k end
+	table.sort(list)
+	return list
+end
+
+local function RefreshPanel()
+	if not panel then return end
+	local paths = GetPaths()
+	UIDropDownMenu_SetText(famDD, GMFONTS.family or "遊戲預設值")
+	UIDropDownMenu_SetText(lsmDD, GMFONTS.lsm or "（無）")
+	slider:SetValue(GMFONTS.delta or 0)
+	sliderValue:SetText(GMFONTS.delta or 0)
+	if paths then
+		preview:SetFont(paths.N, 16, "")
 	else
-		Apply(obj)
+		preview:SetFontObject(GameFontHighlightLarge)
 	end
 end
 
-local function UpdateFonts()
+local function BuildOptions()
+	panel = CreateFrame("Frame", ADDON .. "OptionsPanel")
+	panel.name = TITLE
 
-	-- to be used in future
-	size = {sm = 9, me = 11, la = 15, hu = 17, gi = 25, zn = 100, zs = 20, zp = 30}
-	
-	UIDROPDOWNMENU_DEFAULT_TEXT_HEIGHT = 14
-	-- CHAT_FONT_HEIGHTS = {7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}
+	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetText(TITLE)
 
-	UNIT_NAME_FONT     = GMFONTS["N"]
-	-- DAMAGE_TEXT_FONT   = GMFONTS["NR"]
-	STANDARD_TEXT_FONT = GMFONTS["N"]
-	NAMEPLATE_FONT     = GMFONTS["B"]
+	-- Built-in font families
+	local famLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	famLabel:SetPoint("TOPLEFT", 16, -50)
+	famLabel:SetText("內建字體（整體介面文字）：")
 
-	-- Retail nameplates and the objective tracker use dedicated font objects.
-	-- Keep their native sizes and outlines when changing the font face.
-	for _, name in ipairs({
-		"SystemFont_NamePlate", "SystemFont_LargeNamePlate",
-		"SystemFont_NamePlate_Outlined",
-		"SystemFont_NamePlateFixed", "SystemFont_LargeNamePlateFixed",
-		"ObjectiveTrackerHeaderFont", "ObjectiveTrackerLineFont",
-	}) do
-		UpdateFontFace(_G[name], GMFONTS["N"])
-	end
-	-- Edit Mode replaces the tracker aliases with these size-specific fonts.
-	for fontSize = 12, 22 do
-		UpdateFontFace(_G["ObjectiveTrackerFont"..fontSize], GMFONTS["N"])
-	end
-
-	-- Base fonts
-	SetFont(_G.AchievementFont_Small,              	GMFONTS["B"], 13, "")
-	SetFont(_G.FriendsFont_Large,                  	GMFONTS["N"], 15, "", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.FriendsFont_Normal,                 	GMFONTS["N"], 13, "", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.FriendsFont_Small,                  	GMFONTS["N"], 13, "", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.FriendsFont_UserText,               	GMFONTS["NR"], 13, "", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.GameTooltipHeader,                  	GMFONTS["B"], 15, "")
-	SetFont(_G.GameFont_Gigantic,                  	GMFONTS["B"], 32, "", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.GameNormalNumberFont,               	GMFONTS["B"], 11, "")
-	SetFont(_G.InvoiceFont_Med,                    	GMFONTS["I"], 15, "", 0.15, 0.09, 0.04)
-	SetFont(_G.InvoiceFont_Small,                  	GMFONTS["I"], 13, "", 0.15, 0.09, 0.04)
-	SetFont(_G.MailFont_Large,                     	GMFONTS["I"], 16, "", 0.15, 0.09, 0.04, 0.54, 0.4, 0.1, 1, -1)
-	SetFont(_G.NumberFontNormal, 					GMFONTS["N"], 9, "THICKOUTLINE")
-	SetFont(_G.NumberFont_OutlineThick_Mono_Small, 	GMFONTS["NR"], 11, "THICKOUTLINE")
-	SetFont(_G.NumberFont_Outline_Huge,            	GMFONTS["NR"], 30, "THICKOUTLINE", 0.30)
-	SetFont(_G.NumberFont_Outline_Large,           	GMFONTS["NR"], 17, "OUTLINE")
-	SetFont(_G.NumberFont_Outline_Med,             	GMFONTS["NR"], 15, "OUTLINE")
-	SetFont(_G.NumberFont_Shadow_Med,              	GMFONTS["N"], 14, "")
-	SetFont(_G.NumberFont_Shadow_Small,            	GMFONTS["N"], 11, "")
-	SetFont(_G.QuestFont_Shadow_Small,             	GMFONTS["N"], 16, "")
-	SetFont(_G.QuestFont_Large,                    	GMFONTS["N"], 16, "")
-	SetFont(_G.QuestFont_Shadow_Huge,              	GMFONTS["B"], 19, "", nil, nil, nil, 0.54, 0.4, 0.1)
-	SetFont(_G.QuestFont_Super_Huge,               	GMFONTS["B"], 24, "")
-	SetFont(_G.ReputationDetailFont,               	GMFONTS["B"], 13, "", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.SpellFont_Small,                    	GMFONTS["B"], 13, "")
-	SetFont(_G.SystemFont_InverseShadow_Small,     	GMFONTS["B"], 13, "")
-	SetFont(_G.SystemFont_Large,                   	GMFONTS["N"], 17, "")
-	SetFont(_G.SystemFont_Med1,                    	GMFONTS["N"], 13, "")
-	SetFont(_G.SystemFont_Med2,                    	GMFONTS["I"], 14, "", 0.15, 0.09, 0.04)
-	SetFont(_G.SystemFont_Med3,                    	GMFONTS["N"], 15, "")
-	SetFont(_G.SystemFont_OutlineThick_Huge2,      	GMFONTS["N"], 22, "THICKOUTLINE")
-	SetFont(_G.SystemFont_OutlineThick_Huge4,      	GMFONTS["BI"], 27, "THICKOUTLINE")
-	SetFont(_G.SystemFont_OutlineThick_WTF,    	   	GMFONTS["BI"], 31, "THICKOUTLINE", nil, nil, nil, 0, 0, 0, 1, -1)
-	SetFont(_G.SystemFont_Outline_Small,           	GMFONTS["NR"], 13, "OUTLINE")
-	SetFont(_G.SystemFont_Shadow_Huge1,            	GMFONTS["B"], 20, "")
-	SetFont(_G.SystemFont_Shadow_Huge3,            	GMFONTS["B"], 25, "")
-	SetFont(_G.SystemFont_Shadow_Large,            	GMFONTS["N"], 17, "")
-	SetFont(_G.SystemFont_Shadow_Med1,             	GMFONTS["N"], 13, "")
-	SetFont(_G.SystemFont_Shadow_Med2,             	GMFONTS["N"], 14, "")
-	SetFont(_G.SystemFont_Shadow_Med3,             	GMFONTS["N"], 15, "")
-	SetFont(_G.SystemFont_Shadow_Outline_Huge2,    	GMFONTS["N"], 22, "OUTLINE")
-	SetFont(_G.SystemFont_Shadow_Small,            	GMFONTS["B"], 13, "")
-	SetFont(_G.SystemFont_Small,                   	GMFONTS["N"], 13, "")
-	SetFont(_G.SystemFont_Tiny,                    	GMFONTS["N"], 13, "")
-	SetFont(_G.Tooltip_Med,                        	GMFONTS["N"], 13, "")
-	SetFont(_G.Tooltip_Small,                      	GMFONTS["B"], 13, "")
-	SetFont(_G.WhiteNormalNumberFont,              	GMFONTS["B"], 13, "")
-
-	-- Derived fonts
-	SetFont(_G.BossEmoteNormalHuge,     			GMFONTS["BI"], 27, "THICKOUTLINE")
-	-- SetFont(_G.CombatTextFont,          			GMFONTS["N"], 26, "")
-	SetFont(_G.ErrorFont,               			GMFONTS["I"], 16, "", 0.6)
-	SetFont(_G.QuestFontNormalSmall,    			GMFONTS["B"], 13, "", nil, nil, nil, 0.54, 0.4, 0.1)
-	SetFont(_G.WorldMapTextFont,        			GMFONTS["BI"], 31, "THICKOUTLINE",  0.4, nil, nil, 0, 0, 0, 1, -1)
-	
-	-- Other fonts definition taken from Phanx	
-	SetFont(_G.ChatBubbleFont,                     GMFONTS["N"], 13, "")
-	SetFont(_G.CoreAbilityFont,					   GMFONTS["B"], 32, "")
-	SetFont(_G.DestinyFontHuge,                    GMFONTS["B"], 32, "")
-	SetFont(_G.DestinyFontLarge,                   GMFONTS["B"], 18, "")
-	SetFont(_G.Game18Font,                         GMFONTS["N"], 18, "")
-	SetFont(_G.Game24Font,                         GMFONTS["N"], 24, "") -- there are two of these, good job Blizzard
-	SetFont(_G.Game27Font,                         GMFONTS["N"], 27, "")
-	SetFont(_G.Game30Font,                         GMFONTS["N"], 30, "")
-	SetFont(_G.Game32Font,                         GMFONTS["N"], 32, "")
-	SetFont(_G.NumberFont_GameNormal,              GMFONTS["N"], 10, "")
-	SetFont(_G.NumberFont_Normal_Med,              GMFONTS["NR"], 14, "")
-	
-	SetFont(_G.NumberFont_GameNormal,              GMFONTS["N"], 11, "") -- orig 10 -- inherited by WhiteNormalNumberFont, tekticles = 11
-	SetFont(_G.QuestFont_Enormous,                 GMFONTS["B"], 30, "")
-	SetFont(_G.QuestFont_Huge,                     GMFONTS["B"], 19, "")
-
-	SetFont(_G.QuestFont_Super_Huge_Outline,       GMFONTS["B"], 24, "OUTLINE")
-	SetFont(_G.SplashHeaderFont,                   GMFONTS["B"], 24, "")
-	
-	SetFont(_G.SystemFont_Huge1,                   GMFONTS["N"], 20, "")
-	SetFont(_G.SystemFont_Huge1_Outline,           GMFONTS["N"], 20, "OUTLINE")
-	
-	SetFont(_G.SystemFont_Outline,                 GMFONTS["NR"], 13, "OUTLINE")
-	SetFont(_G.SystemFont_Shadow_Huge2,       		GMFONTS["B"], 24, "") -- SharedFonts.xml
-
-	SetFont(_G.SystemFont_Shadow_Large2,           GMFONTS["N"], 19, "") -- SharedFonts.xml
-	SetFont(_G.SystemFont_Shadow_Large_Outline,    GMFONTS["N"], 17, "OUTLINE") -- SharedFonts.xml
-	
-	SetFont(_G.SystemFont_Shadow_Med1_Outline,     GMFONTS["N"], 13, "OUTLINE") -- SharedFonts.xml
-	SetFont(_G.SystemFont_Shadow_Small2,           GMFONTS["N"], 13, "") -- SharedFonts.xml
-	SetFont(_G.SystemFont_Small2,                  GMFONTS["N"], 13, "") -- SharedFonts.xml
-	
-	
-	for i=1,NUM_CHAT_WINDOWS do
-		local f = _G["ChatFrame"..i]
-		if f then
-			local font, size, flags = f:GetFont()
-			f:SetFont([[Interface\Addons\SharedMedia_BNS\font\vivoSansTC+昭源黑體.ttf]], size, flags)
+	famDD = CreateFrame("Frame", ADDON .. "FamilyDropDown", panel, "UIDropDownMenuTemplate")
+	famDD:SetPoint("TOPLEFT", 0, -68)
+	UIDropDownMenu_SetWidth(famDD, 180)
+	UIDropDownMenu_Initialize(famDD, function(self, level)
+		local info = UIDropDownMenu_CreateInfo()
+		info.text = "遊戲預設值"
+		info.checked = GMFONTS.family == nil and GMFONTS.lsm == nil
+		info.func = function()
+			ClearLegacyPaths()
+			GMFONTS.family, GMFONTS.lsm = nil, nil
+			ApplyAll(); RefreshPanel()
 		end
+		UIDropDownMenu_AddButton(info, level)
+		for _, name in ipairs(SortedKeys(FAMILIES)) do
+			info = UIDropDownMenu_CreateInfo()
+			info.text = name
+			info.checked = GMFONTS.family == name and GMFONTS.lsm == nil
+			info.func = function()
+				ClearLegacyPaths()
+				GMFONTS.family, GMFONTS.lsm = name, nil
+				ApplyAll(); RefreshPanel()
+			end
+			UIDropDownMenu_AddButton(info, level)
+		end
+	end)
+
+	-- SharedMedia font (overrides the family above)
+	if LSM then
+		local lsmLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+		lsmLabel:SetPoint("TOPLEFT", 260, -50)
+		lsmLabel:SetText("共享媒體庫字體（優先於內建字體）：")
+
+		lsmDD = CreateFrame("Frame", ADDON .. "LSMDropDown", panel, "UIDropDownMenuTemplate")
+		lsmDD:SetPoint("TOPLEFT", 244, -68)
+		UIDropDownMenu_SetWidth(lsmDD, 180)
+		UIDropDownMenu_Initialize(lsmDD, function(self, level)
+			local info = UIDropDownMenu_CreateInfo()
+			info.text = "（無）"
+			info.checked = GMFONTS.lsm == nil
+			info.func = function()
+				ClearLegacyPaths()
+				GMFONTS.lsm = nil
+				ApplyAll(); RefreshPanel()
+			end
+			UIDropDownMenu_AddButton(info, level)
+			for _, name in ipairs(LSM:List("font")) do
+				info = UIDropDownMenu_CreateInfo()
+				info.text = name
+				info.checked = GMFONTS.lsm == name
+				info.func = function()
+					ClearLegacyPaths()
+					GMFONTS.lsm = name
+					ApplyAll(); RefreshPanel()
+				end
+				UIDropDownMenu_AddButton(info, level)
+			end
+		end)
 	end
 
-	-- for _,butt in pairs(PaperDollTitlesPane.buttons) do butt.text:SetFontObject(GameFontHighlightSmallLeft) end
+	-- Size delta slider
+	local sliderName = ADDON .. "DeltaSlider"
+	local sliderLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	sliderLabel:SetPoint("TOPLEFT", 16, -150)
+	sliderLabel:SetText("文字大小調整（加到原本字級）：")
 
-end
+	slider = CreateFrame("Slider", sliderName, panel, "OptionsSliderTemplate")
+	slider:SetPoint("TOPLEFT", 16, -175)
+	slider:SetWidth(250)
+	slider:SetMinMaxValues(-4, 4)
+	slider:SetValueStep(1)
+	slider:SetObeyStepOnDrag(true)
+	_G[sliderName .. "Low"]:SetText(-4)
+	_G[sliderName .. "High"]:SetText(4)
+	_G[sliderName .. "Text"]:SetText("")
 
---- End tekkub code :-)
---[[
-if LSM then	
-	LSM:Register("font", "My custom font", fontpath .. "myfont.ttf")
-	LSM:Register("font", "Ace Futurism", fontpath .. "Ace_Futurism.ttf")
-	LSM:Register("font", "ExpressWay", fontpath .. "expressway.ttf")
-	LSM:Register("font", "PT Sans", fontpath .. "PT_Sans-Web-Regular.ttf")
-	LSM:Register("font", "PT Sans Bold", fontpath .. "PT_Sans-Web-Bold.ttf")
-	LSM:Register("font", "PT Sans Bold Italic", fontpath .. "PT_Sans-Web-BoldItalic.ttf")
-	LSM:Register("font", "PT Sans Italic", fontpath .. "PT_Sans-Web-Italic.ttf")
-	LSM:Register("font", "Carlito", fontpath .. "Carlito-Regular.ttf")
-	LSM:Register("font", "Carlito Bold", fontpath .. "Carlito-Bold.ttf")
-	LSM:Register("font", "Carlito Italic", fontpath .. "Carlito-Italic.ttf")
-	LSM:Register("font", "Carlito Bold Italic", fontpath .. "Carlito-BoldItalic.ttf")
-	LSM:Register("font", "Ubuntu", fontpath .. "Ubuntu-R.ttf")
-	LSM:Register("font", "Ubuntu Italic", fontpath .. "Ubuntu-RI.ttf")
-	LSM:Register("font", "Ubuntu Condensed", fontpath .. "Ubuntu-C.ttf")
-	LSM:Register("font", "Ubuntu Bold", fontpath .. "Ubuntu-B.ttf")
-	LSM:Register("font", "Ubuntu Bold Italic", fontpath .. "Ubuntu-BI.ttf")
-	LSM:Register("font", "Ubuntu Light", fontpath .. "Ubuntu-L.ttf")	
-	LSM:Register("font", "Ubuntu Light Italic", fontpath .. "Ubuntu-LI.ttf")
-	LSM:Register("font", "Ubuntu Medium", fontpath .. "Ubuntu-M.ttf")	
-	LSM:Register("font", "Ubuntu Medium Italic", fontpath .. "Ubuntu-MI.ttf")
-	LSM:Register("font", "Ubuntu Mono", fontpath .. "UbuntuMono-R.ttf")
-	LSM:Register("font", "Ubuntu Mono Italic", fontpath .. "UbuntuMono-RI.ttf")
-	LSM:Register("font", "Ubuntu Mono Bold", fontpath .. "UbuntuMono-B.ttf")
-	LSM:Register("font", "Ubuntu Mono Bold Italic", fontpath .. "UbuntuMono-BI.ttf")
-	LSM:Register("font", "ComicNeue", fontpath .. "ComicNeue-Regular.ttf")	
-	LSM:Register("font", "ComicNeue Light", fontpath .. "ComicNeue-Light.ttf")	
-	LSM:Register("font", "ComicNeue Bold", fontpath .. "ComicNeue-Bold.ttf")	
-	LSM:Register("font", "Candara", fontpath .. "Candara.ttf")
-	LSM:Register("font", "Candara Bold", fontpath .. "Candarab.ttf")
-	LSM:Register("font", "Candara Italic", fontpath .. "Candarai.ttf")
-	LSM:Register("font", "Candara Bold Italic", fontpath .. "Candaraz.ttf")
-	LSM:Register("font", "Verdana", fontpath .. "Verdana.TTF")
-	LSM:Register("font", "Verdana Bold", fontpath .. "Verdanab.TTF")
-	LSM:Register("font", "Verdana Italic", fontpath .. "Verdanai.TTF")
-	LSM:Register("font", "Verdana Bold Italic", fontpath .. "Verdanaz.TTF")
-	LSM:Register("font", "Lauren", fontpath .. "lauren-normal.ttf")
-	LSM:Register("font", "Lauren Bold", fontpath .. "lauren-bold.ttf")
-	LSM:Register("font", "Lauren Italic", fontpath .. "lauren-italic.ttf")
-	LSM:Register("font", "Lauren Bold Italic", fontpath .. "lauren-bold-italic.ttf")
-	LSM:Register("font", "Lato", fontpath .. "Lato-Regular.ttf")
-	LSM:Register("font", "Lato Bold", fontpath .. "Lato-Bold.ttf")
-	LSM:Register("font", "Lato Italic", fontpath .. "Lato-Italic.ttf")
-	LSM:Register("font", "Lato Bold Italic", fontpath .. "Lato-BoldItalic.ttf")
-	LSM:Register("font", "Lato Thin", fontpath .. "Lato-Thin.ttf") 
-	LSM:Register("font", "Happy Giraffe", fontpath .. "The Happy Giraffe Demo.ttf")
-	LSM:Register("font", "Lady Bug", fontpath .. "Ladybug Love Demo.ttf")
-	LSM:Register("font", "Droid Sans Mono", fontpath .. "DroidSansMono.ttf")
-	LSM:Register("font", "Droid Sans", fontpath .. "DroidSans-Regular.ttf")
-	LSM:Register("font", "Droid Sans Bold", fontpath .. "DroidSans-Bold.ttf")	
-	LSM:Register("font", "AD Mono", fontpath .. "a_d_mono.ttf")
-	LSM:Register("font", "Terminus", fontpath .. "Terminus.ttf")
-	LSM:Register("font", "Terminus Bold", fontpath .. "TerminusBold.ttf")
-	LSM:Register("font", "Ropa Sans", fontpath .. "RopaSans-Regular.ttf")
-	LSM:Register("font", "Dosis", fontpath .. "Dosis-Regular.ttf")
-	LSM:Register("font", "Dosis SemiBold", fontpath .. "Dosis-SemiBold.ttf")
-	LSM:Register("font", "Dosis Bold", fontpath .. "Dosis-Bold.ttf")
-	LSM:Register("font", "Dosis Medium", fontpath .. "Dosis-Medium.ttf")
-	LSM:Register("font", "Noto Sans", fontpath .. "NotoSans-Regular.ttf")
-	LSM:Register("font", "Noto Sans Bold", fontpath .. "NotoSans-Bold.ttf")
-	LSM:Register("font", "Noto Sans Italic", fontpath .. "NotoSans-Italic.ttf")
-	LSM:Register("font", "Noto Sans Bold Italic", fontpath .. "NotoSans-BoldItalic.ttf")
-	LSM:Register("font", "Noto", fontpath .. "NotoSerif-Regular.ttf")
-	LSM:Register("font", "Noto Bold", fontpath .. "NotoSerif-Bold.ttf")
-	LSM:Register("font", "Noto Italic", fontpath .. "NotoSerif-Italic.ttf")
-	LSM:Register("font", "Noto Bold Italic", fontpath .. "NotoSerif-BoldItalic.ttf")
-	LSM:Register("font", "Noto Mono", fontpath .. "NotoMono-Regular.ttf")
-	LSM:Register("font", "Roboto", fontpath .. "Roboto-Regular.ttf")
-	LSM:Register("font", "Roboto Bold", fontpath .. "Roboto-Bold.ttf")
-	LSM:Register("font", "Roboto Italic", fontpath .. "Roboto-Italic.ttf")
-	LSM:Register("font", "Roboto Bold Italic", fontpath .. "Roboto-BoldItalic.ttf")
-	LSM:Register("font", "OpenDyslexic", fontpath .. "OpenDyslexic-Regular.otf")
-	LSM:Register("font", "OpenDyslexic Bold", fontpath .. "OpenDyslexic-Bold.otf")
-	LSM:Register("font", "OpenDyslexic Italic", fontpath .. "OpenDyslexic-Italic.otf")
-	LSM:Register("font", "OpenDyslexic Bold Italic", fontpath .. "OpenDyslexic-Bold-Italic.otf")
-end
---]]
--- Configuration Panel -------------------------------------------------------------------------------------
+	sliderValue = slider:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	sliderValue:SetPoint("TOP", slider, "BOTTOM", 0, -2)
 
-local options = CreateFrame("Frame", ADDON.."Options", InterfaceOptionsFramePanelContainer)
+	slider:SetScript("OnValueChanged", function(self, value)
+		local v = math.floor(value + 0.5)
+		sliderValue:SetText(v)
+		if v ~= (GMFONTS.delta or 0) then
+			GMFONTS.delta = v
+			ApplyAll()
+		end
+	end)
 
-UIParent:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+	-- Preview
+	preview = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
+	preview:SetPoint("TOPLEFT", 16, -225)
+	preview:SetText("彩虹介面字體預覽 ABC abc 0123456789")
 
-options.name = "字體" -- GetAddOnMetadata(ADDON, "Title") or ADDON
--- InterfaceOptions_AddCategory(options)
-local category = Settings.RegisterCanvasLayoutCategory(options, options.name)
-category.ID = 862032892
-Settings.RegisterAddOnCategory(category)
+	-- Buttons
+	local resetBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+	resetBtn:SetSize(150, 32)
+	resetBtn:SetPoint("TOPLEFT", 16, -270)
+	resetBtn:SetText("彩虹預設值")
+	resetBtn:SetScript("OnClick", function()
+		for k in pairs(GMFONTS) do GMFONTS[k] = nil end
+		RainbowDefaults()
+		ApplyAll(); RefreshPanel()
+	end)
 
-local title = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormalLarge")
-title:SetPoint("TOPLEFT", 16, -16)
-title:SetText("遊戲介面字體")
-options.title = title
+	local reloadBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+	reloadBtn:SetSize(150, 32)
+	reloadBtn:SetPoint("TOPLEFT", 180, -270)
+	reloadBtn:SetText("重新載入介面")
+	reloadBtn:SetScript("OnClick", ReloadUI)
 
-local textmenu = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textmenu:SetPoint("TOPLEFT", 16, -48)
-textmenu:SetText("只影響整體介面文字的預設字體和大小，每個插件仍可分別設定。")
-options.textmenu = textmenu
+	local hint = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	hint:SetPoint("TOPLEFT", 16, -315)
+	hint:SetText("變更會立即套用；部分視窗尚未更新時，請重新載入介面。")
 
-local textlsmfonts = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textlsmfonts:SetPoint("TOPLEFT", 16, -80)
-textlsmfonts:SetText("選擇共享媒體庫的字體:")
-options.textlsmfonts = textlsmfonts
+	local credits = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	credits:SetPoint("BOTTOMRIGHT", -16, 16)
+	credits:SetText("字體引擎：gmFonts | 下拉選單：UIDropDownMenu")
 
-local lsmfonts = {} 
-local lsmfonts = LSM:List("font")
+	panel:SetScript("OnShow", RefreshPanel)
 
-local dropdown = CreateFrame("DropdownButton", nil, options, "WowStyle1DropdownTemplate")
-dropdown:SetPoint("TOPLEFT", 16, -105)
-dropdown:SetWidth(240)
-dropdown:SetDefaultText("選擇字體")
-dropdown.tooltipText = "請注意：英文字體無法顯示中文，請選擇中文字體。"
-function dropdown:OnValueChanged(value)
+	category = Settings.RegisterCanvasLayoutCategory(panel, TITLE)
+	category.ID = 862032892
+	Settings.RegisterAddOnCategory(category)
 
-	local LSM_DEFAULT_FONT = LSM:Fetch("font", value, true)
-	if not LSM_DEFAULT_FONT then return end
-     
-	GMFONTS["N"] 	= LSM_DEFAULT_FONT
-	GMFONTS["B"] 	= LSM_DEFAULT_FONT
-	GMFONTS["BI"] 	= LSM_DEFAULT_FONT
-	GMFONTS["I"] 	= LSM_DEFAULT_FONT
-	GMFONTS["NR"] 	= LSM_DEFAULT_FONT
-   
-	UpdateFonts()
-	options.refresh()
-
-end
-dropdown:SetupMenu(function(self, rootDescription)
-	rootDescription:SetScrollMode(300)
-	for _, fontName in ipairs(LSM:List("font")) do
-		rootDescription:CreateRadio(fontName, function(value)
-			return LSM:Fetch("font", value, true) == GMFONTS["N"]
-		end, function(value)
-			self:OnValueChanged(value)
-		end, fontName)
+	SLASH_GMFONTS1 = "/gmfonts"
+	SlashCmdList["GMFONTS"] = function()
+		Settings.OpenToCategory(category:GetID())
 	end
-end)
-
--- print the default values
-local textdefaultn = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textdefaultn:SetPoint("TOPLEFT", 16, -160)
-options.textdefaultn = textdefaultn
-
-local textdefaultb = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textdefaultb:SetPoint("TOPLEFT", 16, -180)
-options.textdefaultb = textdefaultb
-
-local textdefaultbi = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textdefaultbi:SetPoint("TOPLEFT", 16, -200)
-options.textdefaultbi = textdefaultbi
-
-local textdefaulti = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textdefaulti:SetPoint("TOPLEFT", 16, -220)
-options.textdefaulti = textdefaulti
-
-local textdefaultnr = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textdefaultnr:SetPoint("TOPLEFT", 16, -240)
-options.textdefaultnr = textdefaultnr
-
-local slidertxt = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-slidertxt:SetPoint("TOPLEFT", 16, -300)
-slidertxt:SetText(string_format("|cffffffff%s|r : %s","文字大小比例","調整文字大小的縮放比例"))
-options.slidertxt = slidertxt
-
-local slider = CreateFrame("Slider","slider_name",options,"OptionsSliderTemplate") --frameType, frameName, frameParent, frameTemplate   
-slider:SetPoint("TOPLEFT", 16, -330)
-slider.textLow = _G["slider_name".."Low"]
-slider.textHigh = _G["slider_name".."High"]
-slider.text = _G["slider_name".."Text"]
-slider:SetMinMaxValues(-4, 4)
-slider.minValue, slider.maxValue = slider:GetMinMaxValues() 
-slider.textLow:SetText(slider.minValue)
-slider.textHigh:SetText(slider.maxValue)
-slider.text:SetText("")
-slider:SetValue(2)
-slider:SetValueStep(1)
-slider.value = slider:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-slider.value:SetPoint("TOP", slider, "BOTTOM", 0, 0)
-slider.value:SetText(GMFONTS["delta"])
-slider:SetScript("OnValueChanged", function(self, value)
-	GMFONTS["delta"] = floor(value + 0.5)
-	self:SetValue(GMFONTS["delta"])
-	self.value:SetText(GMFONTS["delta"])
-end)
-
-
-local textadvice = options:CreateFontString("$parentTitle", "ARTWORK", "GameFontNormal")
-textadvice:SetPoint("TOPLEFT", 16, -400)
-textadvice:SetText(string_format("|cffffffff%s|r : %s","提示","更改字體後需要重新載入介面..."))
-options.textadvice = textadvice
-
--- WoW Default Fonts Button
-local gmfonts_def_button = CreateFrame("button", gmfonts_def_button, options, "UIPanelButtonTemplate")
-gmfonts_def_button:SetHeight(BUTTON_HEIGHT)
-gmfonts_def_button:SetWidth(BUTTON_WIDTH)
-gmfonts_def_button:SetPoint("TOPLEFT", 16, -430)
-gmfonts_def_button:SetText("彩虹預設值")
-gmfonts_def_button.tooltipText = "請注意：按下後會立刻將字體初始化為預設值並且重新載入介面。"
-gmfonts_def_button:SetScript("OnClick",  
-	function()
-		GMFONTS = {}
-		ReloadUI()
-	end)  
-
--- WoW Default Fonts Button
-local gmfonts_rld_button = CreateFrame("button", gmfonts_rld_button, options, "UIPanelButtonTemplate")
-gmfonts_rld_button:SetHeight(BUTTON_HEIGHT)
-gmfonts_rld_button:SetWidth(BUTTON_WIDTH)
-gmfonts_rld_button:SetPoint("TOPLEFT", 180, -430)
-gmfonts_rld_button:SetText(RELOADUI)
-gmfonts_rld_button.tooltipText = "重新載入介面"
-gmfonts_rld_button:SetScript("OnClick",  
-	function()
-		ReloadUI()
-	end)  
-
---- credits 
-local credits = options:CreateFontString("$parentTitle", "ARTWORK", "SystemFont_Small")
-credits:SetPoint("BOTTOMRIGHT", -16, 16)
-credits:SetText("Font engine: |cffffd200tekticles|r by tekkub")
-options.credits = credits	
-	
-function options.refresh()
-	slider:SetValue(GMFONTS["delta"])
-	textdefaultn:SetText(string_format("|cffffffff%s|r : %s","一般",GMFONTS["N"] ))
-	textdefaultb:SetText(string_format("|cffffffff%s|r : %s","粗體",GMFONTS["B"] ))
-	textdefaultbi:SetText(string_format("|cffffffff%s|r : %s","粗斜體",GMFONTS["BI"] ))
-	textdefaulti:SetText(string_format("|cffffffff%s|r : %s","斜體",GMFONTS["I"] ))
-	textdefaultnr:SetText(string_format("|cffffffff%s|r : %s","數字",GMFONTS["NR"] ))
 end
 
--- Configuration Panel End ---------------------------------------------------------------------------------
+-- Events ---------------------------------------------------------------------
 
-if LibStub and LibStub("LibAboutPanel", true) then
-	options.about = LibStub("LibAboutPanel").new(options.name, ADDON)
-end
-
-local f = CreateFrame("Frame")
-f:RegisterEvent("ADDON_LOADED")
-f:SetScript("OnEvent", function()
-
-	local GMFONTS_DEFAULTS = { 
-		["N"]="Interface\\Addons\\SharedMedia_Rainbow\\fonts\\bHEI00M\\bHEI00M.ttf", 
-		["B"]="Interface\\Addons\\SharedMedia_Rainbow\\fonts\\bHEI00M\\bHEI00M.ttf",
-		["BI"]="Interface\\Addons\\SharedMedia_Rainbow\\fonts\\bHEI00M\\bHEI00M.ttf",
-		["I"]="Interface\\Addons\\SharedMedia_Rainbow\\fonts\\bHEI00M\\bHEI00M.ttf",
-		["NR"]="Interface\\Addons\\SharedMedia_Rainbow\\fonts\\bHEI00M\\bHEI00M.ttf",
-		["delta"]="2",
-	}
-
-	for k in pairs(GMFONTS_DEFAULTS) do
-		if GMFONTS[k] == nil then GMFONTS[k] = GMFONTS_DEFAULTS[k] end
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:RegisterEvent("PLAYER_LOGIN")
+loader:SetScript("OnEvent", function(self, event, arg1)
+	if event == "ADDON_LOADED" and arg1 == ADDON then
+		if not GMFONTS.rainbowInitialized and not GMFONTS.N and not GMFONTS.family and not GMFONTS.lsm then RainbowDefaults() end
+		GMFONTS.rainbowInitialized = true
+		GMFONTS.delta = tonumber(GMFONTS.delta) or 2
+		RegisterSharedMedia()
+		CollectTargets()
+		BuildOptions()
+		self:UnregisterEvent("ADDON_LOADED")
+	elseif event == "PLAYER_LOGIN" then
+		ApplyAll()
 	end
-
-	-- some check to prevent to call UpdateFonts() without a defined font.
-	local k,v
-	local checkfont = 0
-
-	for k,v in pairs(GMFONTS) do	   
-	   checkfont=1	   
-	   if v == "遊戲預設值" then 
-		  checkfont = 0
-	   end
-	end
-
-	textdefaultn:SetText(string_format("|cffffffff%s|r : %s","一般",GMFONTS["N"] or "Default"))
-	textdefaultb:SetText(string_format("|cffffffff%s|r : %s","粗體",GMFONTS["B"] ))
-	textdefaultbi:SetText(string_format("|cffffffff%s|r : %s","粗斜體",GMFONTS["BI"] ))
-	textdefaulti:SetText(string_format("|cffffffff%s|r : %s","斜體",GMFONTS["I"] ))
-	textdefaultnr:SetText(string_format("|cffffffff%s|r : %s","數字",GMFONTS["NR"] ))	
-	slider:SetValue(GMFONTS["delta"])
-	slider.value:SetText(GMFONTS["delta"])
-
-	if checkfont == 1 then UpdateFonts() end
-
 end)

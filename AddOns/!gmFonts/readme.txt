@@ -1,3 +1,6 @@
+2026112601
+- fixed to work in WoW forever and hopefully in retail
+
 1010-2023050901
 - added ## IconTexture: Interface\AddOns\*\icon.tga
 - bump TOC
