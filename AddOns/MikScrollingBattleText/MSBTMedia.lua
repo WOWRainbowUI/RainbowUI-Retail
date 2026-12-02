@@ -6,12 +6,24 @@ local DEFAULT_SOUND_FILES = {
 	["MSBT Cooldown"] = "Interface\\Addons\\MikScrollingBattleText\\Sounds\\Cooldown.ogg",
 }
 
+local client = MikSBT.Compatibility and MikSBT.Compatibility.Client
+local optionalFontPath
+if client and client.isForever then
+	optionalFontPath = "Interface\\AddOns\\MikScrollingBattleText\\Fonts\\pepsi.otf"
+end
+
 local registry = MikSBT.Configuration.MediaRegistry:New({
 	sharedMedia = LibStub("LibSharedMedia-3.0"),
 	defaultFonts = MikSBT.translations.FONT_FILES,
 	defaultSounds = DEFAULT_SOUND_FILES,
+	optionalFontPath = optionalFontPath,
 })
 registry:Initialize()
+
+if optionalFontPath then
+	-- Players can supply this optional font in the addon's Fonts folder.
+	registry:RegisterFont("MSBT Pepsi", optionalFontPath)
+end
 
 local function OnVariablesInitialized()
 	registry:LoadSavedMedia(MikSBT.Profiles.savedMedia)

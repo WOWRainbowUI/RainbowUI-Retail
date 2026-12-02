@@ -206,7 +206,8 @@ function OutgoingBatcher:Queue(
 	isRestricted,
 	school,
 	candidateSpell,
-	inferenceGroup
+	inferenceGroup,
+	inferredProcIcon
 )
 	if not isRestricted and (not amount or amount <= 0) then
 		return
@@ -232,6 +233,7 @@ function OutgoingBatcher:Queue(
 		batchKey = batchKey .. ":candidate:" .. candidateSpell
 	end
 	if inferenceGroup then batchKey = batchKey .. ":inference:" .. inferenceGroup end
+	if inferredProcIcon then batchKey = batchKey .. ":icon:" .. inferredProcIcon end
 	if eventKey then batchKey = eventKey .. ":" .. batchKey end
 	if school then batchKey = batchKey .. ":school:" .. school end
 	local batch = self.batches[batchKey]

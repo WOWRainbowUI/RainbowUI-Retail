@@ -9,6 +9,8 @@ function MediaRegistry:New(options)
 	registry.sharedMedia = options.sharedMedia
 	registry.defaultFonts = options.defaultFonts or {}
 	registry.defaultSounds = options.defaultSounds or {}
+	registry.optionalFontPath = options.optionalFontPath
+		and options.optionalFontPath:lower()
 	registry.fonts = {}
 	registry.sounds = {}
 
@@ -24,6 +26,13 @@ function MediaRegistry:RegisterFont(name, path)
 	end
 
 	self.fonts[name] = path
+	if self.optionalFontPath
+		and path:lower():gsub("/", "\\") == self.optionalFontPath then
+		-- LibSharedMedia reports an error for paths the client does not know.
+		-- Keep the optional entry in MSBT until the file becomes available.
+		local isKnownFile = C_UIFileAsset and C_UIFileAsset.IsKnownFile
+		if not isKnownFile or not isKnownFile(path) then return true end
+	end
 	self.sharedMedia:Register("font", name, path, ALL_LANGUAGES)
 
 	return true

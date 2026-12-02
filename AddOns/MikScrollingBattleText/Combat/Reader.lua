@@ -153,6 +153,7 @@ local function LineRestrict(line)
     return info and info.restrict
 end
 local EARLY_LINE, LATE_LINE = 0.35, 0.12
+local SWING_FRAME = 0.001 -- one frame: its events share one GetTime
 
 local function FindLocalHealLine(at)
     local best, distance
@@ -218,6 +219,7 @@ end
 -- yours came with it.
 local LinesRunning, DecideGroup
 local WeaponProcTrigger
+local ConfirmedSummonProcIcon
 local SettleSharedName
 local function TagProcCandidate(result, at, school, key)
     if result.ambiguous or not result.proc or result.spell
@@ -545,7 +547,7 @@ local function ProcCandidate(at, school, key)
     end
     local best
     for kind, source in pairs(reader.procSources) do
-        local fresh = at - source.at <= (PROC_KEEP[kind] or 0)
+        local fresh = at - source.at <= (source.duration or PROC_KEEP[kind] or 0)
         local fits = school == nil or source.school == nil or source.school == school
         if fresh and fits and (not best or source.at > best.at) then best = source end
     end
@@ -585,6 +587,44 @@ local function ConfirmingEvidence(hit, evidence, shared)
         if line.kind ~= info.kind then info.kind = nil end
     end
     hit.accountingEvidence = info
+end
+
+local function IsolatedOwnDirectLine(hit)
+    local line = hit.confirmation
+    if not line then return nil end
+    if hit.sharedConfirmation then
+        line = #line == 1 and line[1] or nil
+    end
+    if not line or line.source ~= "mine" or LineClass(line) ~= "damage"
+        or LineRestrict(line) ~= "direct" then return nil end
+    -- Typed lines establish ownership but give no spell ID. Competing direct
+    -- lines in the same frame make even the icon ambiguous.
+    for _, other in ipairs(reader.logLines) do
+        if other ~= line and other.source == "mine" and LineClass(other) == "damage"
+            and LineRestrict(other) == "direct"
+            and math.abs(other.at - line.at) <= SWING_FRAME then return nil end
+    end
+    return line
+end
+
+local function ConfirmedSwingProcIcon(hit)
+    if not reader.swingProcSource or not hit.key or not hit.record.school then
+        return nil
+    end
+    local line = IsolatedOwnDirectLine(hit)
+    if not line then return nil end
+
+    local matched
+    for _, swing in ipairs(reader.swingTimes) do
+        if not swing.ranged and swing.key == hit.key
+            and math.abs(swing.at - line.at) <= SWING_FRAME then
+            if matched then return nil end
+            matched = swing
+        end
+    end
+    local source = matched and matched.procIcon
+    if not source or source.school ~= hit.record.school then return nil end
+    return ns.SpellIcon(source.spell)
 end
 
 -- Whether nobody else is seen to strike this unit: you are in no party or
@@ -640,6 +680,13 @@ function ns.DecideHit(hit, line, restrict)
     -- only a shield's damage is named after its school's shield.
     if result.shield and record.event == "damage" then
         result.procSpell = ShieldSpell(hit.at, record.school)
+    end
+    if line == true and restrict == "direct" and kind == "damage"
+        and result.who == "you" and not result.spell and not result.procSpell
+        and not result.ambiguous and not result.melee and not result.tick
+        and not result.drain and not result.shield then
+        record.inferredProcIcon = ConfirmedSwingProcIcon(hit)
+            or ConfirmedSummonProcIcon(hit)
     end
     TagProcCandidate(result, hit.at, record.school, hit.key)
     record.result = result
@@ -721,7 +768,6 @@ local MISS_SETTLE = 0.03 -- a miss with its line waits this for its cast (Decide
 --            (SwingLine);
 --   "orphan" neither: your pet's swing or an extra attack of yours, which
 --            send no PLAYER_SWING (OrphanSwingLine).
-local SWING_FRAME = 0.001 -- one frame: its events share one GetTime
 local function MeleeLine(line)
     return line.kind ~= nil and LineRestrict(line) == "swing"
 end
@@ -968,6 +1014,22 @@ WeaponProcTrigger = function(at, key)
         end
     end
     return false
+end
+
+ConfirmedSummonProcIcon = function(hit)
+    local client = MikSBT.Compatibility and MikSBT.Compatibility.Client
+    if not client or not client.isForever or not hit.key
+        or not hit.record.school or ns.mine.petOut then return nil end
+    local rules = ns.PlayerClassRules()
+    local summon = rules and rules.summonDamageIcon
+    if not summon or summon.school ~= hit.record.school then return nil end
+
+    local line = IsolatedOwnDirectLine(hit)
+    if not line or line.at ~= hit.at or line.targetContext ~= hit.key
+        or SwingFrame(line.at, PROC_FLIGHT) or WeaponProcTrigger(line.at, hit.key)
+        or ns.mine:InFlight(hit.key, summon.school, hit.at) then return nil end
+    local spell = summon.activeSpell()
+    if spell then return ns.SpellIcon(spell) end
 end
 
 local function WeaponProcLine(hit)
@@ -1855,9 +1917,10 @@ local function OnCast(unit, spell, guid)
     if not ns.Number(spell, 1) then return end
     local now = Now()
     local client = MikSBT.Compatibility and MikSBT.Compatibility.Client
+    local rules
     if unit == "player" and client and client.isForever then
         local gear = GearProcs and GearProcs.bySpell[spell]
-        local rules = ns.PlayerClassRules()
+        rules = ns.PlayerClassRules()
         if gear or (rules and rules.extraAttackSpells and rules.extraAttackSpells[spell]) then
             if not gear or GearProcs.IsEquipped(gear) then
                 RememberExtraAttackCast(spell, guid, now, gear)
@@ -1915,7 +1978,21 @@ local function OnCast(unit, spell, guid)
     -- same frame must not hide that the next main-hand swing is the strike's.
     if unit == "player" and queuedStrikes[spell] then queuedStrike = { at = now, spell = spell } end
     if unit == "player" and facts and facts.weaponProc then
-        reader.procSources[facts.weaponProc] = { spell = spell, at = now, kind = facts.weaponProc, school = facts.procSchool }
+        local kind = facts.weaponProc
+        local source = { spell = spell, at = now, school = facts.procSchool }
+        local rule = rules and rules.swingProcIcon
+        local known = rules and rules.spellFacts and rules.spellFacts[spell]
+        if rule and known and known.weaponProc == rule.kind then
+            source.duration = rule.duration
+            source.iconRule = rule
+            local previous = reader.swingProcSource
+            source.ambiguous = rule.ambiguousAfterSwap and previous
+                and now - previous.at < rule.duration
+                and (previous.ambiguous or (previous.spell ~= spell
+                    and rule.spells[previous.spell]))
+            reader.swingProcSource = source
+        end
+        reader.procSources[kind] = source
     end
     -- A health cost the game reports nowhere (Life Tap), from the spell's
     -- own description (0.3.19).
@@ -1954,8 +2031,19 @@ local function OnSwing(swingType, swingDuration)
     if hand == "main" and queuedStrike and math.abs(queuedStrike.at - Now()) <= SWING_FRAME then
         strike, queuedStrike = true, nil
     end
-    times[#times + 1] = { at = Now(), hand = hand, ranged = hand == "ranged",
+    local now = Now()
+    local swing = { at = now, hand = hand, ranged = hand == "ranged",
         strike = strike, key = key, victim = CaptureVictim("target", key) }
+    local source = reader.swingProcSource
+    local rule = source and source.iconRule
+    if rule and hand == rule.hand then
+        if not source.ambiguous and now - source.at < rule.duration
+            and rule.spells[source.spell] then
+            swing.procIcon = source
+        end
+        source.ambiguous = nil
+    end
+    times[#times + 1] = swing
     while times[1] and (Now() - times[1].at > 3 or #times > 16) do table.remove(times, 1) end
     if strike then return end
     local claimed = ns.mine:Swing(hand, key, Now(), ns.Number(swingDuration) and swingDuration or nil)
@@ -2983,6 +3071,7 @@ local function OnEvent(_, event, ...)
         RebuildAuras()
         reader.windfuryCooldownFrames, reader.windfuryNoticeAt = {}, nil
         reader.windfuryCasts = {}
+        reader.swingProcSource = nil
         reader.extraAttackCasts, reader.extraAttackGUIDs = {}, {}
         reader.plates, reader.targetPlate, reader.held = {}, nil, {}
         reader.castTargets, reader.lastCastTarget = {}, nil
