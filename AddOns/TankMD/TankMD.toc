@@ -1,4 +1,3 @@
-## Dependencies: Ace3
 ## Interface: 120107
 ## Title: TankMD
 ## Notes: One button to always misdirect to the tank. Also supports Tricks for rogues, Blistering Scales for evokers and Innervate for druids (targets healers).
