@@ -10,7 +10,6 @@
 ## X-Development: True
 ## OptionalDeps: WoWUnit
 ## SavedVariablesPerCharacter: PetTracker_State
-## Dependencies: Ace3
 ## SavedVariables: PetTracker_Sets
 ## Interface: 120107, 50504
 ## Version: 12.1.10
