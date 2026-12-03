@@ -29,10 +29,10 @@ GTFO = {
 		IgnoreTimeAmount = .2;
 		AFKAlertMode = nil;
 	};
-	Version = "6.12.4"; -- Version number (text format)
+	Version = "6.12.5"; -- Version number (text format)
 	VersionNumber = 0; -- Numeric version number for checking out-of-date clients (placeholder until client is detected)
-	RetailVersionNumber = 61203; -- Numeric version number for checking out-of-date clients (retail)
-	ForeverVersionNumber = 61204; -- Numeric version number for checking out-of-date clients (WoW: Forever)
+	RetailVersionNumber = 61205; -- Numeric version number for checking out-of-date clients (retail)
+	ForeverVersionNumber = 61205; -- Numeric version number for checking out-of-date clients (WoW: Forever)
 	ClassicVersionNumber = 60602; -- Numeric version number for checking out-of-date clients (Vanilla classic)
 	BurningCrusadeVersionNumber = 60602; -- Numeric version number for checking out-of-date clients (TBC classic)
 	WrathVersionNumber = 60602; -- Numeric version number for checking out-of-date clients (Wrath classic)

@@ -2531,3 +2531,7 @@ Change Log:
 * Added Forever alerts for Sunken Temple
 * Added Forever alerts for Ruins of Lordaeron
 * Added Forever alerts for The Hall of Thanes
+
+6.12.5
+* Updated for patch 12.1.7
+* Added Forever alerts for Shadowfang Keep
