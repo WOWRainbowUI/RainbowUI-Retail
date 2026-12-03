@@ -4,7 +4,6 @@
 ## Category: Mini
 ## Author: Verz
 ## Version: 5.46.2
-## Dependencies: Ace3
 ## SavedVariables: MiniAurasDB
 ## OptionalDeps: ElvUI, Grid2, DandersFrames, FrameSort, Masque, TPerl, TidyPlates_ThreatPlates, VuhDo, BuzzardFrames, NDui, EllesmereUIUnitFrames, FlareUI
 ## IconTexture: Interface\AddOns\MiniAuras\Icon.blp
