@@ -235,5 +235,9 @@ baseLocale["Works like an action bar key. The mouse can be anywhere, and the spe
 
 baseLocale["Fix an issue with missing font glyphs"] = "修正部分字体缺字的问题"
 
+baseLocale["Experimental - Use mouseover unit"] = "实验功能：使用鼠标指向单位"
+baseLocale["Experimental, for testing only. Key-based bindings on unit frames target the mouseover unit: they cast on the unit under the mouse, instead of the unit of the frame the binding was set up on."] = "实验功能，仅供测试。单位框体上的键盘绑定会对鼠标指向的单位施放，而非原先设置绑定的框体所属单位。"
+baseLocale["Update TOC for Retail 12.1.7."] = "更新正式服 12.1.7 的 TOC 信息。"
+baseLocale["Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target"] = "新增实验性的“使用鼠标指向单位”选项，用于测试能否解决键盘绑定施放到错误目标的问题。"
 addon:RegisterLocale('zhCN', baseLocale)
 

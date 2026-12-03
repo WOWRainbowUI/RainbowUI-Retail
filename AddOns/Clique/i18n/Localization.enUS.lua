@@ -231,4 +231,8 @@ local baseLocale = {
 
 baseLocale["Fix an issue with missing font glyphs"] = "Fix an issue with missing font glyphs"
 
+baseLocale["Experimental - Use mouseover unit"] = "Experimental - Use mouseover unit"
+baseLocale["Experimental, for testing only. Key-based bindings on unit frames target the mouseover unit: they cast on the unit under the mouse, instead of the unit of the frame the binding was set up on."] = "Experimental, for testing only. Key-based bindings on unit frames target the mouseover unit: they cast on the unit under the mouse, instead of the unit of the frame the binding was set up on."
+baseLocale["Update TOC for Retail 12.1.7."] = "Update TOC for Retail 12.1.7."
+baseLocale["Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target"] = "Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target"
 addon:RegisterLocale('enUS', baseLocale)

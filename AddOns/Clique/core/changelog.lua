@@ -27,8 +27,8 @@ addon.changelog = {
         date     = "2026-12-02",
         autoShow = false,
         items = {
-            "Update TOC for Retail 12.1.7.",
-            "Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target",
+            L["Update TOC for Retail 12.1.7."],
+            L["Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target"],
         },
     },
     {
