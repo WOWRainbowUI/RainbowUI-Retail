@@ -1,7 +1,7 @@
 ## Dependencies: Ace3
 ## Interface: 120105
 ## Title: CalReminder
-## Version: 1.4.14
+## Version: 1.4.15
 ## Notes: This file exists only to support packaging systems.
 ## LoadOnDemand: 1
 ## IconTexture: Interface\Icons\inv_misc_pocketwatch_01.blp
