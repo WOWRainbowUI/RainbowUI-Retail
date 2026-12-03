@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "EZBlizzardUiPopups-2.0", 5
+local MAJOR, MINOR = "EZBlizzardUiPopups-2.0", 6
 local EZBUP = LibStub:NewLibrary(MAJOR, MINOR)
 if not EZBUP then
     -- A newer version is already loaded
@@ -8,14 +8,10 @@ end
 local XITK = LibStub("XamInsightToolKit-2.0")
 local EZBUP_DATA = LibStub("EZBlizzardUiPopups_Data")
 
-local _, _, _, tocversion = GetBuildInfo()
-
 local DEFAULT_CAMERAID = 82
 local DEFAULT_ANIMKIT = 0
 local DEFAULT_ANIMATION = 60
 local MIN_SPEACH_DURATION = 3
-
-local EZBlizzUiPop_WoWRetail = tocversion >= 110000
 
 function EZBUP:PlayNPCRandomSound(creatureID, channel, playSound)
 	if playSound then
@@ -63,7 +59,7 @@ local function EZBlizzUiPop_AlertFrame_SetUp(frame, AchievementInfo)
 		frame:SetHeight(104);
 		local background = frame.Background;
 		local iconBorder = frame.Icon.Overlay;
-		if EZBlizzUiPop_WoWRetail then
+		if XITK.isRetail or XITK.isClassicForever then
 			background:SetAtlas("ui-achievement-guild-background", TextureKitConstants.UseAtlasSize);
 			iconBorder:SetAtlas("ui-achievement-guild-iconframe", TextureKitConstants.UseAtlasSize);
 			iconBorder:SetPoint("CENTER", 0, 0);
@@ -108,7 +104,7 @@ local function EZBlizzUiPop_AlertFrame_SetUp(frame, AchievementInfo)
 		shieldIcon:Show();
 		local background = frame.Background;
 		local iconBorder = frame.Icon.Overlay;
-		if EZBlizzUiPop_WoWRetail then
+		if XITK.isRetail or XITK.isClassicForever then
 			frame:SetHeight(101);
 			background:SetAtlas("ui-achievement-alert-background", TextureKitConstants.UseAtlasSize);
 			iconBorder:SetAtlas("ui-achievement-iconframe", TextureKitConstants.UseAtlasSize);
@@ -149,7 +145,7 @@ local function EZBlizzUiPop_AlertFrame_SetUp(frame, AchievementInfo)
 
 		-- Center all text horizontally if the achievement has been earned and there's no points display
 		if (AchievementInfo.alreadyEarned or AchievementInfo.points == 0) then
-			if EZBlizzUiPop_WoWRetail then
+			if XITK.isRetail or XITK.isClassicForever then
 				unlocked:SetPoint("TOP", 27, -23);
 			else -- not Retail
 				unlocked:SetPoint("TOP", 15, -23);
@@ -162,7 +158,7 @@ local function EZBlizzUiPop_AlertFrame_SetUp(frame, AchievementInfo)
 	shieldIcon:SetShown(not AchievementInfo.alreadyEarned);
 
 	if ( AchievementInfo.points == 0 ) then
-		if EZBlizzUiPop_WoWRetail then
+		if XITK.isRetail or XITK.isClassicForever then
 			--shieldIcon:SetAtlas("UI-Achievement-Shield-NoPoints", TextureKitConstants.UseAtlasSize);
 			shieldPoints:Hide()
 			shieldIcon:Hide()
@@ -170,7 +166,7 @@ local function EZBlizzUiPop_AlertFrame_SetUp(frame, AchievementInfo)
 			shieldIcon:SetTexture([[Interface\AchievementFrame\UI-Achievement-Shields-NoPoints]]);
 		end
 	else
-		if EZBlizzUiPop_WoWRetail then
+		if XITK.isRetail or XITK.isClassicForever then
 			--shieldIcon:SetAtlas("ui-achievement-shield-2", TextureKitConstants.UseAtlasSize);
 			if AchievementInfo.isGuildAch then
 				shieldIcon:SetAtlas("ui-achievement-shield-2", TextureKitConstants.UseAtlasSize)
@@ -321,7 +317,7 @@ local function EZBlizzUiPop_TalkingHeadFrame_Play(creatureID, name, text, animat
 	lastPlannedTHFadeOut = nowTime
 	C_Timer.After(math.max(textSpeechDuration, MIN_SPEACH_DURATION), function()
 		if lastPlannedTHFadeOut == nowTime then
-			TalkingHeadFrame:Close()
+		TalkingHeadFrame:Close()
 		end
 	end)
 end
@@ -369,15 +365,15 @@ end
 function EZBUP:npcDialog(creatureID, text, overlayFrameTemplate)
 	local frame
 	if not issecretvalue or not issecretvalue(creatureID) then
-		local npcName = XITK:GetNameFromNpcID(creatureID)
+	local npcName = XITK:GetNameFromNpcID(creatureID)
 		
 		if not issecretvalue or not issecretvalue(npcName) then
-			if npcName and npcName ~= "" then
-				frame = EZBlizzUiPop_npcDialogShow(creatureID, text, overlayFrameTemplate)
-			else
-				C_Timer.After(1, function()
-					frame = EZBlizzUiPop_npcDialogShow(creatureID, text, overlayFrameTemplate)
-				end)
+	if npcName and npcName ~= "" then
+		frame = EZBlizzUiPop_npcDialogShow(creatureID, text, overlayFrameTemplate)
+	else
+		C_Timer.After(1, function()
+			frame = EZBlizzUiPop_npcDialogShow(creatureID, text, overlayFrameTemplate)
+		end)
 			end
 		end
 	end
@@ -390,7 +386,7 @@ local frameSaveTalkingHeadInfo = CreateFrame("Frame")
 frameSaveTalkingHeadInfo:RegisterEvent("TALKINGHEAD_REQUESTED")
 
 frameSaveTalkingHeadInfo:SetScript("OnEvent", function(self, event)
-    if event == "TALKINGHEAD_REQUESTED" then
+    if CalReminderOptionsData and event == "TALKINGHEAD_REQUESTED" then
         -- Get all values returned by Blizzard's API
 		
         local displayInfo, cameraID, _, _, _, _, name = C_TalkingHead.GetCurrentLineInfo()
@@ -398,7 +394,7 @@ frameSaveTalkingHeadInfo:SetScript("OnEvent", function(self, event)
         if not displayInfo or not name then return end  -- safeguard
 
         -- Initialize storage table
-        if not SaveTalkingHeadInfo then SaveTalkingHeadInfo = {} end
+        if not CalReminderOptionsData.SaveTalkingHeadInfo then CalReminderOptionsData.SaveTalkingHeadInfo = {} end
 
         -- Get the current zone
         local zone = GetZoneText() or "Unknown"

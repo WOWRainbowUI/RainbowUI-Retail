@@ -1,6 +1,6 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: CalReminder
-## Version: 1.4.14
+## Version: 1.4.15
 ## Notes: This file exists only to support packaging systems.
 ## LoadOnDemand: 1
 
