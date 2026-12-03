@@ -13,7 +13,6 @@
 ## Category-ptBR: Combate
 ## Category-ruRU: Бой
 ## Category-zhCN: 战斗
-## Category-zhTW: 戰鬥
 
 ## Version: 3.1.7
 
@@ -35,7 +34,7 @@
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r 美化戰鬥文字
 ## Notes-zhTW: NiceDamage (Reloaded) |n|n輕量化的魔獸世界戰鬥文字字型插件，主要功能是美化並自訂暴雪原生的傷害與治療數字顯示。它不會影響遊戲效能，適合希望提升戰鬥文字美觀度的玩家。|n|n|cffffd200使用方法: |r從Esc>選項>插件>戰鬥-文字，進行設定。
-## X-Category-zhTW: 戰鬥
+## Category-zhTW: 戰鬥
 
 NiceDamage.lua 
 Config.lua
