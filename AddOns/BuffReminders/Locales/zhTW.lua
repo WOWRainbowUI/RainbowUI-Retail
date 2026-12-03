@@ -1504,3 +1504,15 @@ L["BuffPanel.BattleShoutWithoutRage.Show"] = "顯示"
 L["BuffPanel.BattleShoutSeconds"] = "剩餘秒數提醒門檻"
 
 L["BuffPanel.BattleShoutSeconds.Desc"] = "戰鬥怒吼剩餘這些秒數時顯示提醒。"
+
+-- Rainbow UI: upstream 7.2.0 terms.
+L["Display.LoginSmartMode"] = "智慧追蹤已成為預設模式，會顯示你能對範圍內盟友施放的增益。若要變更，請開啟 |cFFFFD100/br|r > 顯示條件 > 追蹤。"
+L["Options.CountdownStyle"] = "最後一分鐘"
+L["Options.CountdownStyle.Desc"] = "增益即將結束時，最後一分鐘的顯示方式。\n\n顯示 <1m：結束前都顯示 <1m。\n秒數倒數：顯示 59s、58s，依此類推。"
+L["Options.CountdownStyle.Minutes"] = "顯示 <1m"
+L["Options.CountdownStyle.Seconds"] = "秒數倒數"
+L["Options.RoundMinutesUp"] = "分鐘數無條件進位"
+L["Options.RoundMinutesUp.Desc"] = "開啟：剩餘 4:30 時顯示 5m，與暴雪增益框架相同。關閉：顯示完整剩餘分鐘數 4m。"
+L["BuffPanel.BattleShoutSeconds.Desc"] = "戰鬥怒吼剩餘此秒數時顯示提醒。即使開啟「戰鬥中隱藏即將結束的增益」，戰鬥中仍會提醒。"
+L["Options.HideWhen.Expiring.Desc.Forever"] = "戰鬥中隱藏即將結束的增益，只顯示完全缺少的增益。\n\n戰鬥怒吼仍會在結束前提醒，時間從你施放時開始計算。"
+L["Options.BuffTracking.Smart.Desc.Forever"] = "你的職業能提供的增益會追蹤範圍內盟友；其他職業的增益只檢查你自己。"
