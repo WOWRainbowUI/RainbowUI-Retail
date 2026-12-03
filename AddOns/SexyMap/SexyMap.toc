@@ -13,7 +13,6 @@
 ## X-WoWI-ID: 21538
 ## X-Wago-ID: e56no0K9
 
-## Dependencies: Ace3
 ## OptionalDeps: Ace3, AceGUI-3.0-SharedMediaWidgets, LibSharedMedia-3.0, Blizzard_TimeManager
 ## X-Embeds: Ace3, AceGUI-3.0-SharedMediaWidgets, LibSharedMedia-3.0, CallbackHandler-1.0, LibStub
 
