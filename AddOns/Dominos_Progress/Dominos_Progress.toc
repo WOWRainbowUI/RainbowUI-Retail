@@ -1,14 +1,16 @@
-## Dependencies: Dominos
-## Category-zhTW: 快捷列
-## Title-zhTW: |cff00CCFF[快捷列]|r 達美樂-經驗條
 ## Interface: 120107, 50504, 38002, 20506, 16001, 11509
 ## Title: Dominos Progress
 ## Title-zhCN: Dominos 进度条模块
 ## Notes: Progress bars of all sorts
 ## Notes-zhCN: 各种进度条
 ## Author: Tuller
+## Dependencies: Dominos
 ## IconTexture: Interface/AddOns/Dominos/Dominos
+
+## Title-zhTW: |cff00CCFF[快捷列]|r 達美樂-經驗條
 ## Notes-zhTW: Dominos Progress |n|n經驗、聲望、神器、榮譽等各種經驗值的進度條。
+## Category-zhTW: 快捷列
+
 localization\default.lua
 localization\zhCN.lua
 localization\zhTW.lua
