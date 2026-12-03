@@ -17,7 +17,7 @@
 ## Category-zhTW: 任務
 
 ## SavedVariables: KalielsTrackerDB, KalielsTrackerCache
-## Dependencies: Blizzard_MawBuffs, Blizzard_TieredEntranceTraits, Blizzard_TransmogShared, Ace3
+## Dependencies: Blizzard_MawBuffs, Blizzard_TieredEntranceTraits, Blizzard_TransmogShared
 ## OptionalDeps: Blizzard_UIWidgets, Ace3, LibSharedMedia-3.0, AceGUI-3.0-SharedMediaWidgets, LibSink-2.0, MSA-DropDownMenu-1.0
 ## OptionalDeps: BattlePetCompletionist, Masque, PetTracker, RareScanner, TomTom
 
