@@ -1,4 +1,3 @@
-## Dependencies: Ace3
 ## Interface: 120107, 16001
 ## Title: MiliUI Unit Frames
 ## Title-zhTW: |cff4DD2FF[頭像]|r 米利的單位框架
