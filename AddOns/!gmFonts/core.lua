@@ -175,9 +175,7 @@ local function RefreshPanel()
             end
         end
     end
-    if lsmDD then
-        UIDropDownMenu_SetText(lsmDD, GMFONTS.lsm or (retainedFont and ("原有字體：" .. retainedFont)) or "（無）")
-    end
+    UIDropDownMenu_SetText(lsmDD, GMFONTS.lsm or (retainedFont and ("原有字體：" .. retainedFont)) or "（無）")
 	slider:SetValue(GMFONTS.delta or 0)
 	sliderValue:SetText(GMFONTS.delta or 0)
 	if paths then
@@ -339,13 +337,11 @@ loader:SetScript("OnEvent", function(self, event, arg1)
 		if not GMFONTS.rainbowInitialized and not GMFONTS.N and not GMFONTS.family and not GMFONTS.lsm then RainbowDefaults() end
 		GMFONTS.rainbowInitialized = true
 		GMFONTS.delta = tonumber(GMFONTS.delta) or 2
+		RegisterSharedMedia()
 		CollectTargets()
+		BuildOptions()
 		self:UnregisterEvent("ADDON_LOADED")
 	elseif event == "PLAYER_LOGIN" then
-		-- Shared libraries may load after !gmFonts; resolve them before building options.
-		LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
-		RegisterSharedMedia()
-		BuildOptions()
 		ApplyAll()
 	end
 end)
