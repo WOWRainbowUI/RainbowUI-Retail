@@ -13,7 +13,7 @@
 
 ## Title-zhTW: |cff4DD2FF[頭像]|r內建頭像增強
 ## Notes-zhTW: Better|cff00c0ffBlizz|rFrames |n|n改良並強化暴雪原生的單位框架。它的特色在於保留原始框架的風格，同時加入更多功能與設定選項，讓玩家能更靈活地調整介面。|n|n|cffffd200使用方法: |r輸入 /bbf ，或從 Esc>選項>插件>頭像增強，開啟設定。|n|n|cffFF2D2D特別注意: |r請勿和其他頭像插件同時載入使用。
-## Category-zhTW: 介面
+## Category-zhTW: 單位框架
 
 init.lua
 locales\locales.xml
