@@ -8,7 +8,6 @@
 ## Category: Action Bars
 ## X-Curse-Project-ID: 1443896
 ## SavedVariables: MinimalistCooldownEdgeDB_v2
-## Dependencies: Ace3
 ## OptionalDeps: LibSharedMedia-3.0, Bartender4, Dominos, Dominos_Cast, Dominos_Config, ElvUI, HealerCC, MiniAuras, sArena_Reloaded, TellMeWhen, ForeverAuras, ShinyAuras, MyDRs, CooldownManagerCentered, mUI, BetterBlizzFrames, BetterBlizzPlates, Shackled
 
 ## Title-zhTW: |cff00CCFF[快捷列]|r 極簡冷卻時間
