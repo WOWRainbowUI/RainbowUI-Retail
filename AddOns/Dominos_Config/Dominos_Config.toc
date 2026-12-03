@@ -1,6 +1,5 @@
 ## Dependencies: Dominos
 ## Category-zhTW: 快捷列
-## Notes-zhTW: Dominos Config |n|n提供快捷列圖形介面的設定選項功能。|n|n|cffffd200使用方法: |r點小地圖按鈕進行設定。
 ## Title-zhTW: |cff00CCFF[快捷列]|r 達美樂-設定選項
 ## Interface: 120107, 50504, 38002, 20506, 16001, 11509
 ## Title: Dominos Config
@@ -10,6 +9,7 @@
 ## Author: Tuller
 ## LoadOnDemand: 1
 ## IconTexture: Interface/AddOns/Dominos/Dominos
+## Notes-zhTW: Dominos Config |n|n提供快捷列圖形介面的設定選項功能。|n|n|cffffd200使用方法: |r點小地圖按鈕進行設定。
 localization\default.lua
 localization\zhCN.lua
 localization\zhTW.lua

@@ -1,7 +1,6 @@
 ## Dependencies: Dominos
 ## DefaultState: disabled
 ## Category-zhTW: 快捷列
-## Notes-zhTW:  Dominos Roll |n|n讓在隊伍中擲骰子和通知面板可以移動。
 ## Title-zhTW: |cff00CCFF[快捷列]|r 達美樂-骰子面板
 ## Interface: 120107, 50504, 38002, 20506, 16001, 11509
 ## Title: Dominos Roll
@@ -9,5 +8,6 @@
 ## Notes: Makes the set of frames for rolling on items when in a group movable
 ## Author: Tuller
 ## IconTexture: Interface/AddOns/Dominos/Dominos
+## Notes-zhTW:  Dominos Roll |n|n讓在隊伍中擲骰子和通知面板可以移動。
 alertsBar.lua
 rollBar.lua
