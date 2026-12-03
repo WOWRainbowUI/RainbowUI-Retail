@@ -1,8 +1,8 @@
-## Interface: 120105, 120100
+## Interface: 120107, 120105
 ## Title: Better|cff00c0ffBlizz|rFrames
 ## Notes: More options for Blizzard frames. Aura filtering, Party castbars, Combat indicator, Dark Mode etc.
 ## Author: Bodify
-## Version: v2.2.4b
+## Version: v2.2.4c
 ## SavedVariables: BetterBlizzFramesDB
 ## OptionalDeps: ClassicFrames, ClassicUIForever, EasyFrames
 ## IconAtlas: gmchat-icon-blizz
@@ -13,6 +13,7 @@ init.lua
 locales\locales.xml
 embeds.xml
 
+shared\bbgPopup.lua
 shared\functions.lua
 shared\fontFallback.lua
 shared\tradeskillCasts.lua
