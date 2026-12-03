@@ -321,15 +321,16 @@ function addon:BuildClickPlan(global, bindings)
         return false
     end
 
-    -- On the global button, bindings in different slots can need the same 'unit'
-    -- attribute in different phases. One owner-less record per attribute, in every
-    -- phase any binding needs it, so a phase change can't clear it from under another.
-    local unitPhases, unitOrder = {}, {}
-    local function needUnit(attr, slotPhase)
+    -- Bindings in different slots can need the same unit attribute in different
+    -- phases. One owner-less record per attribute, in every phase any binding needs
+    -- it, so a phase change can't clear it from under another.
+    local unitPhases, unitValues, unitOrder = {}, {}, {}
+    local function needUnit(attr, slotPhase, value)
         local current = unitPhases[attr]
         if current == nil then
             unitOrder[#unitOrder + 1] = attr
             unitPhases[attr] = slotPhase
+            unitValues[attr] = value or "mouseover"
         elseif current ~= slotPhase then
             unitPhases[attr] = "stable"
         end
@@ -338,6 +339,8 @@ function addon:BuildClickPlan(global, bindings)
     for _, item in ipairs(applicable) do
         local entry, prefix, suffix = item.entry, item.prefix, item.suffix
         owner = entry
+        local isKeyBinding = not self:GetMouseButtonNumber(entry)
+        local keyUsesMouseover = not global and isKeyBinding and self.settings.keyBindingMouseover
 
         for _, slot in ipairs(item.slots) do
             slot.phase = phaseFor(entry, slot.typeAttr)
@@ -356,6 +359,13 @@ function addon:BuildClickPlan(global, bindings)
                     if entry.sets.hovercast then
                         needUnit(addon:AttributeName(prefix, "unit", slot.actionSuffix), phase)
                     end
+                elseif keyUsesMouseover then
+                    -- Experimental mode; see docs/bindings.md. "" is ATTRIBUTE_NOOP: it
+                    -- stops the useparent-unitsuffix lookup, so pets don't get "mouseoverpet".
+                    for _, unitSuffix in ipairs({ suffix, slot.actionSuffix }) do
+                        needUnit(addon:AttributeName(prefix, "unit", unitSuffix), phase, "mouseover")
+                        needUnit(addon:AttributeName(prefix, "unitsuffix", unitSuffix), phase, "")
+                    end
                 end
                 if slot.remap then
                     emitSet(BindingAttr.Set(addon:AttributeName(prefix, slot.remap, suffix), slot.actionSuffix))
@@ -369,7 +379,7 @@ function addon:BuildClickPlan(global, bindings)
     owner = nil
     for _, attr in ipairs(unitOrder) do
         phase = unitPhases[attr]
-        emitSet(BindingAttr.Set(attr, "mouseover"))
+        emitSet(BindingAttr.Set(attr, unitValues[attr]))
         emitRem(BindingAttr.Clear(attr))
     end
 

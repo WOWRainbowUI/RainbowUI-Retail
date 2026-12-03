@@ -196,7 +196,16 @@ end
 -- on the frame.
 function addon:UpdateRegisteredClicks(button)
     if InCombatLockdown() then
-        table.insert(self.regclickqueue, button)
+        -- A full refresh has no frame to queue, so defer the whole call, once.
+        if button then
+            table.insert(self.regclickqueue, button)
+        elseif not self.fullClickRefreshPending then
+            self.fullClickRefreshPending = true
+            self:Defer(function()
+                self.fullClickRefreshPending = nil
+                self:UpdateRegisteredClicks()
+            end)
+        end
         return
     end
 
