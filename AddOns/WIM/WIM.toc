@@ -25,7 +25,6 @@
 ## Category-ruRU: Чат
 ## Category-zhCN: 聊天
 ## DefaultState: Enabled
-## Dependencies: Ace3
 ## IconTexture: Interface\AddOns\WIM\Skins\Default\minimap
 ## OptionalDeps: LibStub, CallbackHandler-1.0, LibSharedMedia-3.0, LibChatAnims
 ## X-Embeds: LibStub, CallbackHandler-1.0, LibSharedMedia-3.0, LibChatAnims
