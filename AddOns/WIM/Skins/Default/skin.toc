@@ -1,6 +1,7 @@
 ## Interface: 50400
 ## Title: WIM Classic Skin
 ## Notes: WIM Skin
+## Notes-zhTW: 魔獸世界即時通的經典外觀。
 ## Author: Pazza (Bronzebeard)
 ## eMail: johnlangone@gmail.com
 ## X-Email: johnlangone@gmail.com

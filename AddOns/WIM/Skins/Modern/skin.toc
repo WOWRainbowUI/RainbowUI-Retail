@@ -1,6 +1,7 @@
 ## Interface: 120100
 ## Title: WIM Modern Skin
 ## Notes: WIM Skin
+## Notes-zhTW: 魔獸世界即時通的現代外觀。
 ## Author: Avraelore (Moon Guard)
 ## X-Category: MYADDONS_CATEGORY_CHAT
 ## Dependencies: WIM
