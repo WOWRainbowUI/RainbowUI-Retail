@@ -1,4 +1,3 @@
-## Dependencies: Ace3
 ## Interface: 120107
 # WOW_INTERFACE_TARGETS: standard-test, standard
 ## Title: Mythic Dungeon Tools (MDT)
