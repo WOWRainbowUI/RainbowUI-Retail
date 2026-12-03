@@ -27,12 +27,11 @@
 ## Category-ptBR: Interface do usuário
 ## Category-ruRU: Интерфейс пользователя
 ## Category-zhCN: 用户界面
-## Category-zhTW: 使用者介面
 
 ## Title-zhTW: |cffFF9900[進階]|r 帳號共用介面設定
 ## Notes-zhTW: Account Wide Interface Settings |n|n讓角色專用的介面設定可以在整個帳號中同步，避免每次創建新角色或切換角色時都要重新調整設定。它會自動將你常用的介面選項套用到所有角色。|n|n|cffffd200使用方法: |r從Esc>選項>插件>帳號共用設定，進行設定。
 ## DefaultState: disabled
-## X-Category-zhTW: 進階
+## Category-zhTW: 進階
 
 
 # Localisation
