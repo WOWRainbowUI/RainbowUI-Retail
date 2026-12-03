@@ -987,6 +987,7 @@ PH.InspectViewerNoExRTAddon = "Player has no MRT"
 L.InspectViewerRefreshAll = "Refresh all"
 L.InspectViewerCheap = "Cheap"
 PH.InspectViewerColorizeLowIlvlCustom = "Mark out low ilvl items (custom)"
+L.InspectViewerOptionDisabled = "Option disabled"
 
 L.CoinsSpoilsOfPandariaWinTrigger = "System resetting. Don't turn the power off, or the whole thing will probably explode."
 PH.CoinsEmpty = "Empty yet"

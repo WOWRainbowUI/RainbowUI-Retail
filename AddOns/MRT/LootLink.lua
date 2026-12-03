@@ -1,6 +1,8 @@
 local GlobalAddonName, ExRT = ...
 
-local module = ExRT:New("LootLink",ExRT.L.LootLink,not ExRT.isClassic)
+local toLoadOptions = ExRT.isClassic or ExRT.isFE
+
+local module = ExRT:New("LootLink",ExRT.L.LootLink,not toLoadOptions)
 local ELib,L = ExRT.lib,ExRT.L
 
 local VMRT = nil
@@ -25,7 +27,7 @@ local bannedItems = {
 	["124442"] = true,	--Chaos Crystal
 }
 
-if ExRT.isClassic then
+if toLoadOptions then
 	function module.options:Load()
 		self:CreateTilte()
 	
@@ -52,7 +54,7 @@ if ExRT.isClassic then
 end
 
 function module:Enable()
-	if ExRT.isClassic then
+	if toLoadOptions then
 		module:RegisterEvents('LOOT_OPENED')
 	end
 end
@@ -67,7 +69,7 @@ local function LootLink(linkAnyway)
 		return
 	end
 	local isFutureRaid = zoneType == 'raid' and (mapID or 0) > 1450
-	if ExRT.isClassic and zoneType == "raid" then
+	if (ExRT.isClassic or ExRT.isFE) and zoneType == "raid" then
 		isFutureRaid = true
 	end
 	if linkAnyway then

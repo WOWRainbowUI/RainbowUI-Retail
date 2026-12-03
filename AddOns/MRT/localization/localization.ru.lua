@@ -992,6 +992,7 @@ L.InspectViewerNoExRTAddon = "У игрока не установлен MRT"
 L.InspectViewerRefreshAll = "Обновить всех"
 L.InspectViewerCheap = "Дешевый"
 L.InspectViewerColorizeLowIlvlCustom = "Выделять предметы ниже заданного уровня"
+L.InspectViewerOptionDisabled = "Настройка выключена"
 
 L.CoinsSpoilsOfPandariaWinTrigger = "Система перезагружается. Не выключать питание, иначе возможен взрыв."
 L.CoinsEmpty = "Здесь пока пусто"

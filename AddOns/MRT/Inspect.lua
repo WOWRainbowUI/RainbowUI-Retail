@@ -910,7 +910,7 @@ do
 		end
 		lastInspectTime[arg] = currTime
 		if name then
-			if realm and realm ~= "" then name = name.."-"..realm end
+			if realm and realm ~= "" then name = name..(ExRT.isFE and " " or "-")..realm end
 			local inspectedName = name
 			if UnitName("target") == DelUnitNameServer(name) then 
 				inspectedName = "target"

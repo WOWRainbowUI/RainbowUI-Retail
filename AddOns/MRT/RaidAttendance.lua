@@ -239,16 +239,17 @@ function module.options:Load()
 		end
 		text = text:gsub("\t$","\n")
 		for i=1,#data do
-			text = text ..data[i][1].."\t"
+			local text2 = data[i][1].."\t"
 			for j=1,#dates do
 				if data[i][2][ dates[j][2] ] then
-					text = text.."x"
+					text2 = text2.."x"
 				end
-				text = text.."\t"
+				text2 = text2.."\t"
 			end
-			text = text:gsub("\t$","\n")
+			text2 = text2:gsub("\t$","\n")
+			text = text .. text2
 		end
-		ExRT.F:Export(text)
+		ExRT.F:Export2(text)
 	end)	
 
 	self.clearButton = ELib:Button(self,L.MarksClear):Size(100,20):Point("LEFT",self.buttonExport,0,0):Point("TOP",self,0,-30):Tooltip(L.CoinsClear):OnClick(function() 

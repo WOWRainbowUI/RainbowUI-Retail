@@ -20,6 +20,8 @@ module.db.allowedDiff = {
 
 local VMRT = nil
 
+local WoW_FE_Cleanup = nil
+
 function module.main:ADDON_LOADED()
 	VMRT = _G.VMRT
 	VMRT.LootHistory = VMRT.LootHistory or {}
@@ -29,6 +31,11 @@ function module.main:ADDON_LOADED()
 	
 	if not VMRT.LootHistory.disable then
 		module:Enable()
+	end
+
+	if ExRT.isFE and not VMRT.LootHistory.upd5340 then
+		WoW_FE_Cleanup()
+		VMRT.LootHistory.upd5340 = true
 	end
 end
 
@@ -79,63 +86,6 @@ function module.main:ENCOUNTER_LOOT_RECEIVED(encounterID, itemID, itemLink, quan
 end
 
 local rollIDtoRecord = {}
-function module.main:LOOT_HISTORY_FULL_UPDATE()
-	local instanceName,instance_type,difficulty,_,_,_,_,instanceID = GetInstanceInfo()
-
-	if not difficulty or not module.db.allowedDiff[difficulty] then
-		--return
-	end
-	if instance_type ~= "raid" then
-		return
-	end
-
-	local numItems = C_LootHistory.GetNumItems()
-	for i=1, numItems do
-		local rollID, itemLink, numPlayers, isDone, winnerIdx, isMasterLoot = C_LootHistory.GetItem(i)
-		if rollID and itemLink then
-			local currTime, encounterID, playerName, classID, quantity, itemLinkShort, rollType, _
-			local recordID
-			if rollIDtoRecord[rollID] then
-				recordID = rollIDtoRecord[rollID]
-				currTime, encounterID, _, _, playerName, classID, quantity, itemLinkShort = strsplit("#",VMRT.LootHistory.list[recordID])
-				if itemLinkShort ~= itemLink:match("(item:.-)|h") then
-					currTime, encounterID, playerName, classID, quantity, itemLinkShort = nil
-					recordID = nil
-				end
-			end
-			if isDone and winnerIdx then
-				local name, class, ProllType, roll, isWinner = C_LootHistory.GetPlayerInfo(i, winnerIdx)
-				if name then
-					playerName = name
-					classID = ExRT.GDB.ClassID[class or ""] or 0
-					rollType = ProllType
-				end
-			end
-			if not currTime then
-				currTime = time()
-			
-				itemLinkShort = itemLink:match("(item:.-)|h")
-			
-				local _, _, itemRarity = GetItemInfo(itemLink)
-				if itemRarity and itemRarity < (ExRT.isFE and 3 or 4) then
-					currTime = nil
-				end
-				encounterID = module.db.prevEncounterID
-			end
-			if currTime then
-				local record = currTime.."#"..(encounterID or 0).."#"..(instanceID or 0).."#"..(difficulty or 0).."#"..(playerName or "").."#"..(classID or "0").."#"..(quantity or "1").."#"..itemLinkShort..(rollType and "#"..rollType or "")
-
-				VMRT.LootHistory.instanceNames[instanceID or 0] = instanceName
-
-				recordID = recordID or #VMRT.LootHistory.list+1
-				VMRT.LootHistory.list[recordID] = record
-				rollIDtoRecord[rollID] = recordID
-			end
-		end
-	end
-end
-module.main.LOOT_HISTORY_AUTO_SHOW = module.main.LOOT_HISTORY_FULL_UPDATE
-module.main.LOOT_HISTORY_ROLL_COMPLETE = module.main.LOOT_HISTORY_FULL_UPDATE
 
 local rollStateToRollType = {
 	[0]=1,--NeedMainSpec	
@@ -159,7 +109,10 @@ function module.main:LOOT_HISTORY_UPDATE_ENCOUNTER(encounterID)
 	local drops = C_LootHistory.GetSortedDropsForEncounter(encounterID)
 	if not drops then return end
 	for _, dropInfo in ipairs(drops) do
-		local lootListID = dropInfo.lootListID
+		local lootListID = dropInfo.lootListID or dropInfo.lootListKey
+		if ExRT.isFE then
+			lootListID = dropInfo.lootListKey or lootListID
+		end
 
 		--local dropInfo = C_LootHistory.GetSortedInfoForDrop(encounterID, lootListID)
 
@@ -169,7 +122,7 @@ function module.main:LOOT_HISTORY_UPDATE_ENCOUNTER(encounterID)
 
 			local currTime, playerName, classID, quantity, itemLinkShort, rollType, _
 			local recordID
-			if not rollIDtoRecord[rollID] then
+			if not rollIDtoRecord[rollID] or not lootListID then
 				for i=#VMRT.LootHistory.list,1,-1 do
 					local t, eID, iID, dID, _, _, _, il = strsplit("#",VMRT.LootHistory.list[i])
 					if eID and iID and dID and tostring(instanceID) == iID and encounterID and tostring(encounterID) == eID and dID == tostring(difficulty or "") and t and tonumber(t) and time()-tonumber(t) <= 420 then
@@ -193,8 +146,13 @@ function module.main:LOOT_HISTORY_UPDATE_ENCOUNTER(encounterID)
 			if dropInfo.winner then
 				playerName = dropInfo.winner.playerName
 				classID = ExRT.GDB.ClassID[dropInfo.winner.playerClass or ""] or 0
-				if dropInfo.playerRollState then
-					rollType = rollStateToRollType[ dropInfo.playerRollState ]
+				if dropInfo.rollInfos then
+					for _, rollInfo in pairs(dropInfo.rollInfos) do
+						if rollInfo.isWinner then
+							rollType = rollStateToRollType[ rollInfo.state ]
+							break
+						end
+					end
 				end
 			end
 			if not currTime then
@@ -487,5 +445,33 @@ function module.options:Load()
 	self.isWide = 900
 	function self:OnShow()
 		self:UpdatePage()	  
+	end
+end
+
+
+function WoW_FE_Cleanup()
+	local saved = {}
+	local saved_pos = 1
+	for i=#VMRT.LootHistory.list,1,-1 do
+		local _, _, _, _, _, _, _, itemLinkShort = strsplit("#",VMRT.LootHistory.list[i])
+
+		local toRemove = false
+
+		for j=1,#saved do
+			if saved[j] == itemLinkShort then
+				toRemove = true
+				break
+			end
+		end
+
+		if not toRemove then
+			saved[saved_pos] = itemLinkShort
+			saved_pos = saved_pos + 1
+			if saved_pos > 6 then
+				saved_pos = 1
+			end
+		else
+			tremove(VMRT.LootHistory.list, i)
+		end
 	end
 end

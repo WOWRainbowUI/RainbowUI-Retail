@@ -296,6 +296,12 @@ function ExRT.F.delUnitNameServer(unitName)
 	unitName = strsplit("-",unitName)
 	return unitName
 end
+if ExRT.isFE then
+	function ExRT.F.delUnitNameServer(unitName)
+		unitName = strsplit(" ",unitName)
+		return unitName
+	end
+end
 
 function ExRT.F.UnitCombatlogname(unit)
 	local name,server = UnitName(unit or "?")

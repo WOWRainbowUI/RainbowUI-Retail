@@ -2630,6 +2630,7 @@ function module.frame:UpdateRoster()
 	local result = {}
 	for i=1,(self.isTest and ((ExRT.isClassic or ExRT.isFE) and 40 or math.random(0,1)*10+20) or 40) do
 		local name,subgroup,_,class,unit
+		local nameFE
 		if self.isTest then
 			--name = format("%s %d","raid",i)
 			name = testRandomNames[i]
@@ -2645,15 +2646,25 @@ function module.frame:UpdateRoster()
 			name = UnitName(unit)
 			subgroup = 1
 			class = select(2,UnitClass(unit))
+			if ExRT.isFE and name then
+				local fn,sn = UnitName(unit)
+				if sn then
+					nameFE = fn .. sn
+				end
+			end
 		else
 			name,_,subgroup,_,_,class = GetRaidRosterInfo(i)
 			unit = "raid"..i
+			if ExRT.isFE and name then
+				nameFE = strsplit(" ",name)
+			end
 		end
 		if name and subgroup <= gMax then 
 			result[#result+1] = {
 				name = ExRT.F.delUnitNameServer(name),
 				unit = unit,
 				class = class or "",
+				nameFE = nameFE,
 			}
 		end
 	end
@@ -2699,6 +2710,9 @@ function module.frame:UpdateRoster()
 
 			RCW_UnitToLine[data.name] = line
 			RCW_UnitToLine[line.unit] = line
+			if data.nameFE then
+				RCW_UnitToLine[data.nameFE] = line
+			end
 		end
 	end
 	for i=count+1,#self.lines do 
@@ -3480,7 +3494,12 @@ end
 function module.main:READY_CHECK_CONFIRM(unit,response,isTest)
 	if issecretvalue and issecretvalue(unit) then return end
 	if not (isTest == "TEST") then 
-		unit = UnitName(unit) 
+		if ExRT.isFE then
+			local fn,sn = UnitName(unit)
+			unit = (fn or unit) .. (sn and " "..sn or "")
+		else
+			unit = UnitName(unit) 
+		end
 		isTest = nil 
 	end
 	if unit and RCW_UnitToLine[unit] then
