@@ -21,7 +21,7 @@ function AccWideUIAceAddon:LoadUISettings(doNotLoadChatOrBagSettings, doNotLoadS
 			end, 6.5)
 			
 		
-			if (self.db.global.printWhenLastSaved == true) then
+			if (self.db.global.printWhenLastSaved == true and not self.TempData.HasPartiallyLoaded) then
 				self:Printf(L["ACCWUI_LOAD_LASTUPDATED"], LIGHTBLUE_FONT_COLOR:WrapTextInColorCode(self.db.profile.lastSaved.character), LIGHTBLUE_FONT_COLOR:WrapTextInColorCode(date("%Y-%m-%d %H:%M", self.db.profile.lastSaved.unixTime)), self.db:GetCurrentProfile())
 			end
 
@@ -34,7 +34,7 @@ function AccWideUIAceAddon:LoadUISettings(doNotLoadChatOrBagSettings, doNotLoadS
 			end
 			
 			
-			if (self:SupportsGameFunction("editModeLayout")  and not self.TempData.HasPartiallyLoaded) then
+			if (self:SupportsGameFunction("editModeLayout") and not self.TempData.HasPartiallyLoaded) then
 				self:LoadEditModeSettings()
 			end
 			
@@ -313,6 +313,8 @@ function AccWideUIAceAddon:LoadUISettings(doNotLoadChatOrBagSettings, doNotLoadS
 			
 			-- Auto Loot Variables
 			if (self:SupportsGameFunction("autoLoot") and self.db.profile.syncToggles.autoLoot == true and not self.TempData.HasPartiallyLoaded) then
+				
+				-- C_AutoLoot.SetUseAutoLootToggle
 			
 				if (self.db.global.printDebugTextToChat == true) then
 					self:Print("[Auto Loot] Loading Settings.")
@@ -541,6 +543,14 @@ function AccWideUIAceAddon:LoadUISettings(doNotLoadChatOrBagSettings, doNotLoadS
 						Minimap:SetZoom(GetCVar("minimapZoom") or GetCVarDefault("minimapZoom"))
 					end
 				end
+			
+			end 
+			
+			
+			-- Minimap Tracking Variables
+			if (self:SupportsGameFunction("minimapTracking") and self.db.profile.syncToggles.minimapTracking == true and not self.TempData.HasPartiallyLoaded) then
+			
+				self:LoadMinimapTrackingSettings()
 			
 			end 
 			
@@ -1723,6 +1733,37 @@ function AccWideUIAceAddon:ForceLoadSettings()
 		self:Print(L["ACCWUI_WAIT_TILL_COMBAT"])
 		self.TempData.LoadSettingsAfterCombat = true
 	end
+end
+
+
+function AccWideUIAceAddon:LoadMinimapTrackingSettings()
+
+	if (self:SupportsGameFunction("minimapTracking") and self.db.profile.syncToggles.minimapTracking == true) then
+			
+		if (self.db.global.printDebugTextToChat == true) then
+			self:Print("[Minimap Tracking] Loading Settings.")
+		end
+	
+		for k, v in pairs(self.CVars.MinimapTracking) do
+			if (self.db.profile.syncData.minimapTracking.cvars[v] ~= nil) then
+				self:SetCVarIfChanged(v, self.db.profile.syncData.minimapTracking.cvars[v])
+			end
+		end
+		
+		for i = 1, C_Minimap.GetNumTrackingTypes() do
+		
+			local thisTrackingType = C_Minimap.GetTrackingInfo(i)
+			
+			if (self.db.profile.syncData.minimapTracking.special[tostring(thisTrackingType.name)]) then
+									
+				MinimapUtil.SetTrackingFilterByFilterIndex(i, self.db.profile.syncData.minimapTracking.special[thisTrackingType.name] == "true" and true or false);
+			
+			end
+		
+		end
+	
+	end 
+
 end
 
 

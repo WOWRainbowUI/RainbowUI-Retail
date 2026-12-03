@@ -1,14 +1,14 @@
 ## Dependencies: Ace3
 ## Interface: 120105, 50504, 38002, 20506, 16001, 11509
 ## Title: Account Wide Interface Settings
-## Version: v2.5.2
+## Version: v2.5.3
 ## Notes: Synchronises various Character-Specific Interface Settings Account Wide. /awi
 ## Notes-frFR: Synchronise divers paramètres d'interface spécifiques aux personnages pour l'ensemble du compte. /awi
 ## Notes-zhCN: 将角色专属界面设置同步至账号内其他角色。命令 /awi
 ## Author: ConineSpiritwolf
 ## SavedVariables: AccWideUIAceDB
 ## DefaultState: enabled
-## OptionalDeps: Ace3, MoveAny, EditModeExpanded, ZygorGuidesViewer, Prat-3.0, RaiderIO, EllesmereUI, EUIStandaloneChat, Plumber, EnhanceQoL, Plater, Platynator, Chattynator, Titan, RareScanner, Details, IceHUD, TomTom
+## OptionalDeps: Ace3, CallbackHandler-1.0, LibDBIcon-1.0, LibDataBroker-1.1, MoveAny, EditModeExpanded, ZygorGuidesViewer, Prat-3.0, RaiderIO, EllesmereUI, EUIStandaloneChat, Plumber, EnhanceQoL, Plater, Platynator, Chattynator, Titan, RareScanner, Details, IceHUD, TomTom
 # Note - Just want to make sure other addons have chance to load and make changes etc before this addon does.
 
 ## IconTexture: interface\icons\inv_misc_punchcards_yellow.blp
@@ -35,12 +35,13 @@
 ## DefaultState: disabled
 ## X-Category-zhTW: 進階
 
-Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 
+# Localisation
 locale/locale.enUS.lua
 locale/locale.zhCN.lua
 locale/locale.zhTW.lua
 
+# Main Files
 Core.lua
 HelperFunctions.lua
 CVarLists.lua
