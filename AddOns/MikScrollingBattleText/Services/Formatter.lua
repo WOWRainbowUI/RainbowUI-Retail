@@ -50,9 +50,10 @@ end
 
 Formatter.restrictedAmountToken = "\001"
 
-function Formatter:ColorDamageAmount(amount, damageType)
+function Formatter:ColorDamageAmount(amount, damageType, amountColor)
 	local profile = self:GetProfile()
 	if profile.damageSchoolColorsDisabled == true then return amount end
+	if amountColor then return ColorText(amountColor, amount) end
 
 	local entries = self.config.damageColorEntries
 	local entry = damageType and entries and entries[damageType]
@@ -68,13 +69,14 @@ function Formatter:MarkRestrictedAmount(message)
 	return (string.gsub(message, "%%a", ""))
 end
 
-function Formatter:BuildRestrictedTemplate(message, suffix, damageType, amountMarked)
+function Formatter:BuildRestrictedTemplate(message, suffix, damageType, amountMarked,
+	amountColor)
 	if not amountMarked then message = self:MarkRestrictedAmount(message) end
 	if suffix then
 		message = message .. suffix
 	end
 	message = string.gsub(message, "%%", "%%%%")
-	local placeholder = self:ColorDamageAmount("%s", damageType)
+	local placeholder = self:ColorDamageAmount("%s", damageType, amountColor)
 	return (string.gsub(message, self.restrictedAmountToken, function()
 		return placeholder
 	end))
@@ -210,7 +212,7 @@ function Formatter:FormatEvent(event)
 		local formattedAmount = self:FormatDisplayAmount(amount, profile)
 		if not event.ignoreDamageColoring and not event.forceEventColoring then
 			formattedAmount = self:ColorDamageAmount(
-				formattedAmount, event.damageType
+				formattedAmount, event.damageType, event.amountColor
 			)
 		end
 		message = string.gsub(message, "%%a", formattedAmount .. partialAmount)

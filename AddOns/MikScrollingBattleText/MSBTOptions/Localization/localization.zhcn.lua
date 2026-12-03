@@ -659,3 +659,5 @@ L.CHECKBOXES.mergePetScrollArea = { label="合并至 %s", shortLabel="合并", t
 L.BUTTONS.reloadDesign = { label="重载", tooltip="重载界面后，游戏设置窗口才会显示所选设计。" }
 
 L.CHECKBOXES.disableDamageSchoolColors = { label="禁用所有法术系别颜色", tooltip="伤害数字使用各事件所设置的颜色。" }
+
+L.DAMAGE_COLOR_BLEED = "流血"

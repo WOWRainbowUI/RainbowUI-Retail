@@ -600,7 +600,9 @@ local function DisplayRestrictedAmount(
 			end
 		end
 	end
-	local template = Formatter:BuildRestrictedTemplate(message, suffix, school, true)
+	local template = Formatter:BuildRestrictedTemplate(
+		message, suffix, school, true, eventSettings.damageAmountColor
+	)
 	DisplayEvent(eventSettings, template, texturePath, nil, formatted)
 end
 
@@ -613,7 +615,9 @@ local function DisplayRestrictedGroup(
 		formattedAmounts[index] = Formatter:FormatRestrictedAmount(
 			amounts[index], MSBTProfiles.currentProfile
 		)
-		placeholders[index] = Formatter:ColorDamageAmount("%s", school)
+		placeholders[index] = Formatter:ColorDamageAmount(
+			"%s", school, eventSettings.damageAmountColor
+		)
 	end
 	local message = RestrictedActionMessage(eventSettings, nil, school, spellID)
 	message = message:gsub("%%", "%%%%"):gsub(Formatter.restrictedAmountToken, function()
@@ -657,19 +661,22 @@ local outgoingBatcher = OutgoingBatcher:New({
 	getProfile = function()
 		return MSBTProfiles.currentProfile
 	end,
-	formatAmount = function(amount, profile, school)
+	formatAmount = function(amount, profile, school, amountColor)
 		return Formatter:ColorDamageAmount(
-			Formatter:FormatDisplayAmount(amount, profile), school
+			Formatter:FormatDisplayAmount(amount, profile), school, amountColor
 		)
 	end,
 	formatEventMessage = function(eventSettings, amount, spellID, school)
 		local spellName = spellID and not IsAutoAttackSpellID(spellID)
 			and GetSpellInfo(spellID) or nil
-		return CleanupActionMessage(Formatter:FormatLegacyEvent(
-			eventSettings.message, amount, school, nil, nil, nil,
-			nil, nil, spellName, nil, nil, nil,
-			MSBTProfiles.currentProfile.hideSkills
-		), not not spellName)
+		return CleanupActionMessage(Formatter:FormatEvent({
+			message = eventSettings.message,
+			amount = amount,
+			damageType = school,
+			amountColor = eventSettings.damageAmountColor,
+			effectName = spellName,
+			hideSkills = MSBTProfiles.currentProfile.hideSkills,
+		}), not not spellName)
 	end,
 	display = DisplayEvent,
 	displayRestricted = DisplayRestrictedAmount,
