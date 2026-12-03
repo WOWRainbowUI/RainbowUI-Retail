@@ -1,6 +1,16 @@
 local GlobalAddonName, ExRT = ...
 
 ExRT.Options.Changelog = [=[
+v.5340
+* toc update
+* Fixes
+
+v.5340-Forever
+* Raid Inspect: added achievements
+* Loot History: fixed multiply wrong records
+* Loot Link: module readded
+* Fixes
+
 v.5330
 * Data updates
 * Fixes

@@ -1,4 +1,4 @@
-﻿local GlobalAddonName, ExRT = ...
+local GlobalAddonName, ExRT = ...
 
 if ExRT.locale ~= "zhTW" then
 	return
@@ -1797,3 +1797,4 @@ L.creatureNames = {	--> Used LibBabble-CreatureType and WowHead
 }
 
 L.TranslateBy = "三皈依-暗影之月@TW"
+L.InspectViewerOptionDisabled = "選項已停用"

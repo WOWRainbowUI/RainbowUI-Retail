@@ -133,6 +133,9 @@ function module.options:Load()
 		self.raidNormal:Hide()
 		self.raidLFR:Hide()
 		self.torghast:Hide()
+		if not ExRT.isBC then
+			self.arena:Hide()
+		end
 	end
 end
 

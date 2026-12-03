@@ -574,8 +574,17 @@ module.db.achievementsList_statistic = {
 }
 
 if ExRT.isFE then
-	module.db.achievementsList = {{}}
-	module.db.achievementsList_statistic = {{}}
+	module.db.achievementsList = {{
+		CLASS or "Class",
+		62007,62008,61503,61504,61992,61993,61995,61996,61998,61999,62001,62002,62004,62005,62010,62011,61500,61501,
+	},{
+		(type(DUNGEONS) == "string" and DUNGEONS or "Dungeons").." "..(type(RAIDS) == "string" and RAIDS or "Raids"),
+		62031,62032,62033,684,62035,62034,
+	}}
+	module.db.achievementsList_statistic = {
+		{},
+		{{15027,63571,15028,63570,1092},{63572,6137,6140,1093,6786,6139},{6141,6142,1094,6143,63575,6144,1095,1096,6145,15030,1097,15031,6146,63593},{1098},{63581},{63580}}
+	}
 end
 if (ExRT.isClassic and ExRT.isMoP) then
 	local c = 0
@@ -767,7 +776,7 @@ function module.options:Load()
 
 		local extra_list = {}
 		local contentID
-		if ExRT.isClassic or (UnitLevel'player' < 40) then
+		if ExRT.isClassic or (UnitLevel'player' < 40) or ExRT.isFE then
 			contentID = 0
 		elseif UnitLevel'player' < 50 then
 			contentID = 1
@@ -1659,6 +1668,9 @@ function module.options:Load()
 									icon:Show()
 								end
 							end
+						elseif not VMRT.InspectViewer.EnableA4ivs then
+							line.otherInfo:SetText(L.InspectViewerOptionDisabled)
+							line.otherInfo:Show()		
 						else
 							line.otherInfo:SetText(L.BossWatcherDamageSwitchTabInfoNoInfo)
 							line.otherInfo:Show()
