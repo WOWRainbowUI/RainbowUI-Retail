@@ -1,3 +1,7 @@
+## 4.7.6 - WoW 12.1.7 Compatibility
+
+- Updated compatibility for WoW 12.1.7.
+
 ## 4.7.5 - Timer Text Fitting Error Fix
 
 - Fixed a Lua error from timer text fitting on icons with protected size values.
