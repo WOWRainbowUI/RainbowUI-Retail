@@ -10,7 +10,7 @@ end
 -- cast, kept per character, else the first known spell of BR.TRACKING_SPELLS.
 -- Only the spells that defaults.trackingSpells allows count.
 
-local IsPlayerSpellCached = BR.StateHelpers.IsPlayerSpellCached
+local IsPlayerSpellCached = BR.GameContext.Spells.IsKnown
 local IsContentChoiceAllowed = BR.Visibility.IsContentChoiceAllowed
 local Plain = BR.Secret.Plain
 
@@ -43,7 +43,7 @@ local function Castable(spell)
     if not IsPlayerSpellCached(spell.spellID) then
         return false
     end
-    return not spell.form or BR.BuffState.GetActiveStance() == spell.form
+    return not spell.form or BR.GameContext.Stances.GetActiveStance() == spell.form
 end
 
 ---The spell that the reminder shows and the click casts. nil when the player knows none.

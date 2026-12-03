@@ -10,7 +10,6 @@ local L = BR.L
 
 local floor = math.floor
 local max = math.max
-local AuraByIndex = BR.Secret.AuraByIndex
 local AuraField = BR.Secret.AuraField
 local Plain = BR.Secret.Plain
 local CooldownsRestricted = BR.Restrictions.CooldownsRestricted
@@ -26,8 +25,6 @@ local AMMO_LABEL = L["Overlay.AmmoLabel"]
 local REAGENTS_TEXT = L["Overlay.Reagents"]
 local AMMO_TEXT = L["Overlay.Ammo"]
 local AMMO_EQUIP_TEXT = L["Overlay.EquipAmmo"]
-
-local _, playerClass = UnitClass("player")
 
 -- Forever has no housing, scenarios or arenas, and all its dungeons have one difficulty.
 -- The raid map holds the raid difficultyIDs that Forever raids use.
@@ -239,7 +236,7 @@ local PET_HAPPINESS = {
     requiresSpellID = FEED_PET,
     castSpellID = FEED_PET,
     customCheck = function()
-        local happiness = BR.BuffState.GetPetHappiness()
+        local happiness = BR.GameContext.Pets.GetPetHappiness()
         return happiness ~= nil and happiness < 3 and not UnitIsDead("pet") or nil
     end,
     clickMacro = FeedPetMacro,
@@ -247,8 +244,7 @@ local PET_HAPPINESS = {
 
 -- Demonic Sacrifice and its buffs: Burning Shadow, Fel Stamina, Touch of Fire, Fel Energy.
 ---@type PetSacrifice
-local DEMONIC_SACRIFICE =
-    { spellID = 18788, auraIDs = { 18789, 18790, 18791, 18792 }, reminderKey = "demonicSacrifice" }
+local DEMONIC_SACRIFICE = { spellID = 18788, auraIDs = { 18789, 18790, 18791, 18792 } }
 -- Sacrifice buff -> summon spell of the sacrificed demon.
 local SACRIFICED_DEMON = { [18789] = 688, [18790] = 691, [18791] = 712, [18792] = 697 }
 -- Soul Link needs a live demon, so without Demonic Pact it excludes the sacrifice.
@@ -275,7 +271,7 @@ end
 ---@return number?
 local function SacrificedDemon()
     for auraID, summonID in pairs(SACRIFICED_DEMON) do
-        if C_UnitAuras.GetPlayerAuraBySpellID(auraID) then
+        if BR.Auras.FindPlayer(auraID) then
             return summonID
         end
     end
@@ -284,7 +280,7 @@ end
 
 ---@return boolean
 local function KnowsDemonicPact()
-    local IsKnown = BR.StateHelpers.IsPlayerSpellCached
+    local IsKnown = BR.GameContext.Spells.IsKnown
     return IsKnown(SOUL_LINK) and IsKnown(DEMONIC_PACT)
 end
 
@@ -293,7 +289,7 @@ end
 ---Next step of the sacrifice and Soul Link setup, nil when the setup is complete or does not apply.
 ---@return DemonSetupStep?
 local function DemonSetupStep()
-    local link = BR.StateHelpers.IsPlayerSpellCached(SOUL_LINK)
+    local link = BR.GameContext.Spells.IsKnown(SOUL_LINK)
     local pact = link and KnowsDemonicPact()
     local sacrificed = SacrificedDemon()
     if not sacrificed and (pact or not link) then
@@ -302,7 +298,7 @@ local function DemonSetupStep()
     if not link then
         return nil
     end
-    local familyID = BR.BuffState.GetPetFamily()
+    local familyID = BR.GameContext.Pets.GetPetFamily()
     if familyID == nil then
         return nil
     end
@@ -310,7 +306,7 @@ local function DemonSetupStep()
         -- Without Demonic Pact, the missing-demon reminder covers this state.
         return pact and "summon" or nil
     end
-    if IsSoulLinkFamily(familyID) and not C_UnitAuras.GetPlayerAuraBySpellID(SOUL_LINK_AURA) then
+    if IsSoulLinkFamily(familyID) and not BR.Auras.FindPlayer(SOUL_LINK_AURA) then
         return "link"
     end
     return nil
@@ -461,7 +457,7 @@ end
 ---@return number?
 local function HighestKnownSpell(spellIDs)
     for _, id in ipairs(spellIDs) do
-        if BR.StateHelpers.IsPlayerSpellCached(id) then
+        if BR.GameContext.Spells.IsKnown(id) then
             return id
         end
     end
@@ -476,7 +472,7 @@ local SKYBORNE_AURAS = { 1259691, 1270893 } -- Attuned, Charged
 ---@return number? duration
 local function SkyborneAuraExpiration()
     for _, id in ipairs(SKYBORNE_AURAS) do
-        local aura = C_UnitAuras.GetUnitAuraBySpellID("player", id)
+        local aura = BR.Auras.Find("player", id)
         if aura then
             local exp = AuraField(aura, "expirationTime")
             if not exp or exp <= 0 then
@@ -499,7 +495,7 @@ end
 ---@return number? itemID
 local function SoulstoneInBags()
     for _, id in ipairs(SOULSTONE_ITEMS) do
-        if BR.StateHelpers.GetItemCountCached(id) > 0 then
+        if BR.GameContext.Items.Count(id) > 0 then
             return id
         end
     end
@@ -552,7 +548,7 @@ local function DemonicSacrificeMacro(spellID)
     local sacrifice = BR.GetSpellName(spellID or DEMONIC_SACRIFICE.spellID) or ""
     local picked = GridDemonAction("warlockSacrificeDemons", TalentGroupRow())
     if picked then
-        local familyID = BR.BuffState.GetPetFamily()
+        local familyID = BR.GameContext.Pets.GetPetFamily()
         if familyID == nil then
             return "/cast [nopet] " .. picked.spellName .. "; " .. sacrifice
         end
@@ -622,9 +618,9 @@ local POISON_HANDS =
 ---@return boolean
 local function HandHoldsWeapon(slot)
     if slot == INVSLOT_OFFHAND then
-        return BR.BuffState.HasOffHandWeapon()
+        return BR.GameContext.Equipment.HasOffHandWeapon()
     end
-    local subclass = BR.BuffState.GetWeaponSubclass(INVSLOT_MAINHAND)
+    local subclass = BR.GameContext.Equipment.GetWeaponSubclass(INVSLOT_MAINHAND)
     return subclass ~= nil and subclass ~= FISHING_POLE
 end
 
@@ -644,7 +640,7 @@ end
 ---@return number? itemID
 ---@return number? spellID rank 1 spell of the poison type
 local function PickPoison(column)
-    local GetItemCountCached = BR.StateHelpers.GetItemCountCached
+    local GetItemCountCached = BR.GameContext.Items.Count
     for _, entry in ipairs(PoisonList(column)) do
         local items = entry.enabled and POISON_ITEMS[entry.spellID]
         if items then
@@ -675,7 +671,7 @@ local function HandMissingPoison()
     for _, hand in ipairs(POISON_HANDS) do
         if
             HandHoldsWeapon(hand.slot)
-            and not BR.BuffState.GetWeaponImbue(hand.slot)
+            and not BR.GameContext.Weapons.GetImbue(hand.slot)
             and HasEnabledPoison(hand.column)
         then
             return hand
@@ -689,7 +685,7 @@ local function PoisonRemaining()
     local soonest
     for _, hand in ipairs(POISON_HANDS) do
         if HandHoldsWeapon(hand.slot) then
-            local id, remaining = BR.BuffState.GetWeaponImbue(hand.slot)
+            local id, remaining = BR.GameContext.Weapons.GetImbue(hand.slot)
             if id and remaining and (not soonest or remaining < soonest) then
                 soonest = remaining
             end
@@ -707,7 +703,7 @@ local function PoisonTargetHand()
     end
     local soonest
     for _, h in ipairs(POISON_HANDS) do
-        local id, remaining = BR.BuffState.GetWeaponImbue(h.slot)
+        local id, remaining = BR.GameContext.Weapons.GetImbue(h.slot)
         if HandHoldsWeapon(h.slot) and id and remaining and (not soonest or remaining < soonest) then
             hand, soonest = h, remaining
         end
@@ -740,7 +736,7 @@ end
 ---@param stone WarlockStone
 ---@return number? itemID
 local function StoneInBags(stone)
-    local GetItemCountCached = BR.StateHelpers.GetItemCountCached
+    local GetItemCountCached = BR.GameContext.Items.Count
     for _, itemID in ipairs(stone.items) do
         if GetItemCountCached(itemID) > 0 then
             return itemID
@@ -871,7 +867,7 @@ end
 ---@return boolean
 local function RighteousFuryWanted()
     local defaults = BR.profile.defaults
-    return (defaults ~= nil and defaults.righteousFuryShow == "always") or BR.StateHelpers.IsPlayerTank()
+    return (defaults ~= nil and defaults.righteousFuryShow == "always") or BR.GameContext.Roster.IsPlayerTank()
 end
 
 -- Ice Armor is the higher rank line of Frost Armor, so both are one choice. Highest rank first.
@@ -910,6 +906,7 @@ local SYMBOL_OF_KINGS = 21177
 ---@class RankedBuff : StanceChoice, RankSpec
 ---@field blockers number[][] The auras exclude each other, so the first one found decides
 ---@field renewBlocked fun(unit: string): boolean
+---@field blockerAuras fun(add: SpellSink)
 
 -- A rank lands only on a target whose level is at least the rank level minus this span.
 local RANK_LEVEL_SPAN = 10
@@ -939,14 +936,14 @@ local function RankBlockers(buff)
     end
     return function(unit)
         for _, blocker in ipairs(buff.blockers) do
-            if C_UnitAuras.GetUnitAuraBySpellID(unit, blocker[1]) then
+            if BR.Auras.Has(unit, blocker[1]) then
                 return blocker[2] >= CastPoints(unit)
             end
         end
         return false
     end, function(unit)
         for _, id in ipairs(buff.auraIDs) do
-            if C_UnitAuras.GetUnitAuraBySpellID(unit, id) then
+            if BR.Auras.Has(unit, id) then
                 return (RANK_POINTS[id] or 0) > CastPoints(unit)
             end
         end
@@ -976,6 +973,15 @@ local function Ranked(spec)
     spec.auraIDs = auraIDs
     spec.blockers = spec.blockers or {}
     spec.castBlocked, spec.renewBlocked = RankBlockers(spec)
+    -- Reads the blockers at call time, because a camp feature can add one after this call.
+    spec.blockerAuras = function(add)
+        for _, blocker in ipairs(spec.blockers) do
+            add(blocker[1])
+        end
+        for _, id in ipairs(spec.auraIDs) do
+            add(id)
+        end
+    end
     return spec
 end
 
@@ -1168,9 +1174,10 @@ end
 local function RequestedBlessing()
     local defaults = BR.profile.defaults
     local byClass = defaults and defaults.paladinBlessingsByClass
-    local order = type(byClass) == "table" and byClass[playerClass]
+    local class = BR.GameContext.PLAYER_CLASS
+    local order = type(byClass) == "table" and byClass[class]
     if order == nil or order == false then
-        order = BR.defaults.defaults.paladinBlessingsByClass[playerClass]
+        order = BR.defaults.defaults.paladinBlessingsByClass[class]
     end
     local choice = FirstBlessing(order)
     return choice and choice.spellIDs[1]
@@ -1282,9 +1289,7 @@ local foreignAuraTypes = {}
 local function ScanPlayerAuraTypes()
     wipe(ownAuraTypes)
     wipe(foreignAuraTypes)
-    local i = 1
-    local aura = AuraByIndex("player", i, "HELPFUL")
-    while aura do
+    for _, aura in BR.Auras.Each("player", "HELPFUL") do
         local auraType = PALADIN_AURA_TYPE[AuraField(aura, "spellId")]
         if auraType then
             local source = AuraField(aura, "sourceUnit")
@@ -1298,8 +1303,6 @@ local function ScanPlayerAuraTypes()
                 end
             end
         end
-        i = i + 1
-        aura = AuraByIndex("player", i, "HELPFUL")
     end
     PruneOtherPaladinAuras()
 end
@@ -1307,7 +1310,7 @@ end
 ---@return boolean anyKnown The player knows an aura
 ---@return boolean allOnBar Each known aura type has a slot on the stance bar
 local function KnownAurasOnStanceBar()
-    local bar = BR.BuffState.GetStanceBarSpells()
+    local bar = BR.GameContext.Stances.GetStanceBarSpells()
     local anyKnown, allOnBar = false, true
     for _, choice in ipairs(PALADIN_AURA_CHOICES) do
         if HighestKnownSpell(choice.spellIDs) then
@@ -1330,7 +1333,7 @@ end
 ---@return string?
 ---@return boolean? noClick
 local function CheckOwnPaladinAura(isAuraRestricted)
-    local stanceID, unstanced = BR.BuffState.GetActiveStance()
+    local stanceID, unstanced = BR.GameContext.Stances.GetActiveStance()
     if not stanceID and not unstanced then
         return nil
     end
@@ -1493,6 +1496,8 @@ local REAGENTS = {
 ---The icon of the first reagent of the class, else Arcane Powder.
 ---@return number
 local function DefaultReagentIcon()
+    -- Runs at file load, before GameContext.
+    local _, playerClass = UnitClass("player")
     for _, reagent in ipairs(REAGENTS) do
         for _, class in ipairs(reagent.classes) do
             if class == playerClass then
@@ -1545,9 +1550,9 @@ end
 -- The client can lack the ranged slot, so the main hand is the fallback.
 ---@return number? subclassID A ranged weapon that fires ammo
 local function AmmoWeaponSubclass()
-    local subclass = INVSLOT_RANGED and BR.BuffState.GetWeaponSubclass(INVSLOT_RANGED)
+    local subclass = INVSLOT_RANGED and BR.GameContext.Equipment.GetWeaponSubclass(INVSLOT_RANGED)
     if not (subclass and AMMO_BY_WEAPON[subclass]) then
-        subclass = BR.BuffState.GetWeaponSubclass(INVSLOT_MAINHAND)
+        subclass = BR.GameContext.Equipment.GetWeaponSubclass(INVSLOT_MAINHAND)
     end
     return subclass and AMMO_BY_WEAPON[subclass] and subclass or nil
 end
@@ -1556,7 +1561,7 @@ end
 ---@param subclass number
 ---@return number
 local function AmmoCount(subclass)
-    local getCount = BR.StateHelpers.GetItemCountCached
+    local getCount = BR.GameContext.Items.Count
     local total = 0
     for _, itemID in ipairs(AMMO_BY_WEAPON[subclass]) do
         total = total + getCount(itemID)
@@ -1574,7 +1579,7 @@ local function AmmoShots(subclass)
     if not INVSLOT_AMMO then
         return total, total
     end
-    local itemID, count = BR.BuffState.GetEquippedAmmo()
+    local itemID, count = BR.GameContext.Equipment.GetEquippedAmmo()
     if itemID then
         for _, id in ipairs(AMMO_BY_WEAPON[subclass]) do
             if id == itemID then
@@ -1589,7 +1594,7 @@ end
 ---@return number threshold In ammo, not stacks
 local function AmmoThreshold()
     local defaults = BR.profile.defaults
-    if playerClass == "HUNTER" then
+    if BR.GameContext.PLAYER_CLASS == "HUNTER" then
         return (defaults and defaults.ammoThresholdStacks or 1) * AMMO_STACK_SIZE
     end
     return defaults and defaults.ammoThresholdShots or 20
@@ -1607,19 +1612,26 @@ local shoutExpiresAt
 -- A talent lengthens the shout, so the last plain read sets the duration.
 local shoutDuration = 120
 
----@return number expiresAt 0 when the shout is absent
-local function ReadShoutExpiry()
+---The shout expiry, read live while auras are readable. Restricted, the last plain value.
+---@param isAuraRestricted boolean
+---@return number? expiresAt 0 when the shout is absent. nil: unknown
+local function ShoutExpiresAt(isAuraRestricted)
+    if isAuraRestricted then
+        return shoutExpiresAt
+    end
+    shoutExpiresAt = 0
     for _, id in ipairs(BATTLE_SHOUT) do
-        local aura = C_UnitAuras.GetPlayerAuraBySpellID(id)
+        local aura = BR.Auras.FindPlayer(id)
         if aura then
             local duration = Plain(aura.duration)
             if duration and duration > 0 then
                 shoutDuration = duration
             end
-            return Plain(aura.expirationTime) or 0
+            shoutExpiresAt = Plain(aura.expirationTime) or 0
+            break
         end
     end
-    return 0
+    return shoutExpiresAt
 end
 
 -- The cast event carries a plain spell ID in combat, for the player only.
@@ -1632,48 +1644,42 @@ shoutCastFrame:SetScript("OnEvent", function(_, _, _, _, spellID)
     end
 end)
 
--- The shout of another warrior refreshes the copy of the player unseen.
----@param isAuraRestricted boolean
 ---@return number?
----@return number lead
-local function PredictShoutRemaining(isAuraRestricted)
-    local defaults = BR.profile.defaults
-    local lead = defaults and defaults.battleShoutSeconds or 15
-    if not isAuraRestricted then
-        shoutExpiresAt = ReadShoutExpiry()
-        if shoutExpiresAt == 0 then
-            return nil, lead
-        end
-        return max(shoutExpiresAt - GetTime(), 0), lead
-    end
-    if not shoutExpiresAt then
-        return nil, lead
+local function PredictShoutRemaining()
+    local expiresAt = ShoutExpiresAt(true)
+    if not expiresAt then
+        return nil
     end
     local warriors = 0
-    for _, data in ipairs(BR.StateHelpers.GetValidUnits()) do
+    for _, data in ipairs(BR.GameContext.Roster.GetValidUnits()) do
         if data.class == "WARRIOR" then
             warriors = warriors + 1
         end
     end
+    -- The shout of another warrior refreshes the copy of the player unseen.
     if warriors > 1 then
-        return nil, lead
+        return nil
     end
-    return max(shoutExpiresAt - GetTime(), 0), lead
+    return max(expiresAt - GetTime(), 0)
 end
 
 -- The usable check includes talents that change the rage cost.
+---@param isAuraRestricted boolean
 ---@return boolean
-local function BattleShoutReady()
+local function BattleShoutReady(isAuraRestricted)
+    -- A false return skips the prediction, so the read that seeds it happens first.
+    if not isAuraRestricted then
+        ShoutExpiresAt(false)
+    end
     local castID = HighestKnownSpell(BATTLE_SHOUT)
     if castID == nil then
         return false
     end
-    local defaults = BR.profile.defaults
-    local withoutRage = defaults and defaults.battleShoutWithoutRage or "combat"
+    local withoutRage = BR.profile.defaults.battleShoutWithoutRage
     if withoutRage == "show" or (withoutRage == "combat" and BR.GameContext.IsInCombat()) then
         return true
     end
-    return BR.BuffState.IsSpellUsable(castID)
+    return BR.GameContext.Spells.IsUsable(castID)
 end
 
 ---A single-target blessing rank that the level of the unit accepts.
@@ -1692,11 +1698,11 @@ end
 ---@return number? spellID
 ---@return string? unit
 local function BlessingPick(def)
-    local spellID, unit = BR.BuffState.GetGroupCastSpellID(def)
+    local spellID, unit = BR.ClickActions.GetGroupCast(def)
     if spellID then
         return spellID, unit or "player"
     end
-    spellID, unit = BR.BuffState.GetChoiceCast(def)
+    spellID, unit = BR.ClickActions.GetChoiceCast(def)
     if not spellID then
         return nil
     end
@@ -1710,12 +1716,7 @@ local otherBlessings = {}
 ---@param auraIDs number[]
 ---@return boolean
 local function UnitHasAnyAura(unit, auraIDs)
-    for _, id in ipairs(auraIDs) do
-        if C_UnitAuras.GetUnitAuraBySpellID(unit, id) then
-            return true
-        end
-    end
-    return false
+    return (BR.Auras.Has(unit, auraIDs))
 end
 
 ---@class ScrollStat
@@ -1767,10 +1768,10 @@ do
     ---The highest usable scroll of the first stat that the player lacks and benefits from.
     ---@return number? itemID
     function PickScroll()
-        local getCount = BR.StateHelpers.GetItemCountCached
+        local getCount = BR.GameContext.Items.Count
         for _, stat in ipairs(SCROLLS) do
             local classes = stat.beneficiaries and BR.BuffBeneficiaries[stat.beneficiaries]
-            if not classes or classes[playerClass] then
+            if not classes or classes[BR.GameContext.PLAYER_CLASS] then
                 for _, itemID in ipairs(stat.items) do
                     if getCount(itemID) > 0 and C_Item.IsUsableItem(itemID) then
                         if
@@ -1845,7 +1846,7 @@ local SLEEPING_BAG = {
 
 ---@return boolean
 local function IsRestingInBag()
-    return C_UnitAuras.GetUnitAuraBySpellID("player", SLEEPING_BAG.restingID) ~= nil
+    return BR.Auras.Find("player", SLEEPING_BAG.restingID) ~= nil
 end
 
 -- The Resting aura has no duration, so the rest starts when the addon first sees it.
@@ -1861,8 +1862,8 @@ local function SleepingBagRestEnd()
     if GameContext.GetPlayerLevel() >= GameContext.GetMaxExpansionLevel() then
         return nil
     end
-    local GetPlayerAura = C_UnitAuras.GetUnitAuraBySpellID
-    local resting = GetPlayerAura("player", SLEEPING_BAG.restingID)
+    local FindAura = BR.Auras.Find
+    local resting = FindAura("player", SLEEPING_BAG.restingID)
     if not resting then
         restInstanceID = nil
         return nil
@@ -1873,7 +1874,7 @@ local function SleepingBagRestEnd()
     end
     local lastStackAt = restStartedAt
     local stacks = 0
-    local rested = GetPlayerAura("player", SLEEPING_BAG.auraID)
+    local rested = FindAura("player", SLEEPING_BAG.auraID)
     if rested then
         stacks = max(rested.applications or 0, 1)
         -- Each stack refreshes the duration, so the aura start is the time of the last stack.
@@ -1901,8 +1902,8 @@ local function CanPlaceSleepingBag(isAuraRestricted)
     if GameContext.GetPlayerLevel() >= GameContext.GetMaxExpansionLevel() then
         return false
     end
-    return BR.StateHelpers.GetItemCountCached(SLEEPING_BAG.itemID) > 0
-        and BR.BuffState.IsItemOffCooldown(SLEEPING_BAG.itemID)
+    return BR.GameContext.Items.Count(SLEEPING_BAG.itemID) > 0
+        and BR.GameContext.Items.IsOffCooldown(SLEEPING_BAG.itemID)
 end
 
 local CAMP = {
@@ -1973,10 +1974,10 @@ end
 ---@return CampStage? stage
 ---@return number? kitID The kit that the click uses at the camp stage
 local function ComputeCampStage()
-    local GetPlayerAura = C_UnitAuras.GetUnitAuraBySpellID
-    if GetPlayerAura("player", CAMP.nearbyID) then
+    local FindAura = BR.Auras.Find
+    if FindAura("player", CAMP.nearbyID) then
         for _, spellID in ipairs(CAMP.countdownIDs) do
-            if GetPlayerAura("player", spellID) then
+            if FindAura("player", spellID) then
                 return nil
             end
         end
@@ -1989,17 +1990,17 @@ local function ComputeCampStage()
     -- IsUsableItem also answers false indoors, so a cached answer goes stale on the way out.
     local kitID
     for _, itemID in ipairs(CAMP.kits) do
-        if BR.StateHelpers.GetItemCountCached(itemID) > 0 and C_Item.IsUsableItem(itemID) then
+        if BR.GameContext.Items.Count(itemID) > 0 and C_Item.IsUsableItem(itemID) then
             kitID = itemID
             break
         end
     end
-    if not kitID or not BR.BuffState.IsItemOffCooldown(kitID) then
+    if not kitID or not BR.GameContext.Items.IsOffCooldown(kitID) then
         return nil
     end
     -- A campfire alone gives no benefit: the benefits come from the features placed near it.
     for itemID in pairs(CAMP_FEATURE_CHOICES) do
-        if BR.StateHelpers.GetItemCountCached(itemID) > 0 then
+        if BR.GameContext.Items.Count(itemID) > 0 then
             return "camp", kitID
         end
     end
@@ -2011,7 +2012,7 @@ end
 ---@return number? duration
 local function CampCountdownEnd()
     for _, spellID in ipairs(CAMP.countdownIDs) do
-        local aura = C_UnitAuras.GetUnitAuraBySpellID("player", spellID)
+        local aura = BR.Auras.Find("player", spellID)
         if aura and aura.duration and aura.duration > 0 then
             return aura.expirationTime, aura.duration
         end
@@ -2053,7 +2054,7 @@ local function CampFeatureChoices()
     if CampStage() ~= "sit" then
         return campChoices
     end
-    local GetItemCount = BR.StateHelpers.GetItemCountCached
+    local GetItemCount = BR.GameContext.Items.Count
     local covered = 0
     for _, feature in ipairs(CAMP_FEATURES) do
         local conflictIDs = feature.conflict and feature.conflict.auraIDs or feature.conflictAuras
@@ -2070,7 +2071,7 @@ local function CampFeatureChoices()
             end
         end
     end
-    if campChoices[1] and not BR.BuffState.IsItemOffCooldown(campChoices[1].itemID) then
+    if campChoices[1] and not BR.GameContext.Items.IsOffCooldown(campChoices[1].itemID) then
         wipe(campChoices)
     end
     return campChoices
@@ -2147,12 +2148,14 @@ local BUFF_TABLES = {
             spellID = ARCANE_INTELLECT.auraIDs,
             castBlocked = ARCANE_INTELLECT.castBlocked,
             renewBlocked = ARCANE_INTELLECT.renewBlocked,
+            blockerAuras = ARCANE_INTELLECT.blockerAuras,
             key = "intellect",
             name = L["Buff.ArcaneIntellect"],
             class = "MAGE",
             reach = "raid",
             icons = { spells = { 10157 } },
             castOnMissing = true,
+            rangeCheck = "spell",
             groupCast = ARCANE_INTELLECT.groupCast,
             chatRequestable = true,
         },
@@ -2165,17 +2168,21 @@ local BUFF_TABLES = {
             requiresKnownSpell = true,
             visibilityCondition = BattleShoutReady,
             predictedRemaining = PredictShoutRemaining,
+            expiryWarning = "inCombat",
+            expiryLead = "battleShoutSeconds",
         },
         {
             spellID = DIVINE_SPIRIT.auraIDs,
             castBlocked = DIVINE_SPIRIT.castBlocked,
             renewBlocked = DIVINE_SPIRIT.renewBlocked,
+            blockerAuras = DIVINE_SPIRIT.blockerAuras,
             key = "spirit",
             name = L["Buff.DivineSpirit"],
             class = "PRIEST",
             reach = "raid",
             icons = { spells = { 27841 } },
             castOnMissing = true,
+            rangeCheck = "spell",
             groupCast = DIVINE_SPIRIT.groupCast,
             -- A talent: only a priest who knows it sees the reminder.
             requiresKnownSpell = true,
@@ -2184,12 +2191,14 @@ local BUFF_TABLES = {
             spellID = MARK_OF_THE_WILD.auraIDs,
             castBlocked = MARK_OF_THE_WILD.castBlocked,
             renewBlocked = MARK_OF_THE_WILD.renewBlocked,
+            blockerAuras = MARK_OF_THE_WILD.blockerAuras,
             key = "versatility",
             name = L["Buff.MarkOfTheWild"],
             class = "DRUID",
             reach = "raid",
             icons = { spells = { 9885 } },
             castOnMissing = true,
+            rangeCheck = "spell",
             groupCast = MARK_OF_THE_WILD.groupCast,
             chatRequestable = true,
         },
@@ -2217,12 +2226,14 @@ local BUFF_TABLES = {
             spellID = POWER_WORD_FORTITUDE.auraIDs,
             castBlocked = POWER_WORD_FORTITUDE.castBlocked,
             renewBlocked = POWER_WORD_FORTITUDE.renewBlocked,
+            blockerAuras = POWER_WORD_FORTITUDE.blockerAuras,
             key = "stamina",
             name = L["Buff.PowerWordFortitude"],
             class = "PRIEST",
             reach = "raid",
             icons = { spells = { 10938 } },
             castOnMissing = true,
+            rangeCheck = "spell",
             groupCast = POWER_WORD_FORTITUDE.groupCast,
             chatRequestable = true,
         },
@@ -2234,6 +2245,7 @@ local BUFF_TABLES = {
             reach = "raid",
             icons = { spells = { 10958 } },
             castOnMissing = true,
+            rangeCheck = "spell",
             groupCast = { { spellID = 27683, reagent = 17029 } },
             defaultEnabled = false, -- Only fights with shadow damage need it.
             chatRequestable = true,
@@ -2274,12 +2286,12 @@ local BUFF_TABLES = {
             levelRequired = 18, -- Create Soulstone (Minor)
             overlayText = L["Overlay.NoSoulstone"],
             chatRequestable = true,
-            readyCheckOnly = true,
+            readyCheckMode = BR.BuffGateSettings.SoulstoneReadyCheck,
             target = "allyOrSelf", -- solo, a warlock stones itself
             copies = "own",
             castSpellID = CREATE_SOULSTONE,
             castReady = function()
-                if playerClass ~= "WARLOCK" then
+                if BR.GameContext.PLAYER_CLASS ~= "WARLOCK" then
                     return nil
                 end
                 local defaults = BR.profile.defaults
@@ -2309,6 +2321,7 @@ local BUFF_TABLES = {
             class = "PRIEST",
             overlayText = L["Overlay.NoFearWard"],
             target = "allyOrSelf",
+            rangeCheck = "spell",
             defaultEnabled = false,
             castReady = FearWardReady,
         },
@@ -2316,6 +2329,7 @@ local BUFF_TABLES = {
             spellID = 1328548,
             key = "oathOfLight",
             target = "allyOrSelf",
+            rangeCheck = "spell",
             name = L["Buff.OathOfLight"],
             class = "PALADIN",
             overlayText = L["Overlay.NoOath"],
@@ -2329,12 +2343,13 @@ local BUFF_TABLES = {
             levelRequired = 6, -- Thorns rank 1
             target = "tankOrSelf",
             copies = "any",
+            rangeCheck = "spell",
             targetHint = L["Tooltip.TankHint"],
             chatRequestable = true,
             -- A tank of another class sees the request only when the user turns it on.
             visibilityCondition = function()
                 local defaults = BR.profile.defaults
-                return playerClass == "DRUID" or (defaults ~= nil and defaults.thornsRequest == true)
+                return BR.GameContext.PLAYER_CLASS == "DRUID" or (defaults ~= nil and defaults.thornsRequest == true)
             end,
             infoTooltip = { title = L["Tooltip.TankTarget"], desc = L["Tooltip.ThornsTank.Desc"] },
         },
@@ -2415,20 +2430,20 @@ local BUFF_TABLES = {
             icons = {
                 spells = { 5487, 768, 24858 }, -- Bear, Cat, Moonkin
                 dynamic = function()
-                    local expected = BR.BuffState.GetExpectedDruidFormID()
+                    local expected = BR.StanceRules.GetExpectedDruidFormID()
                     if expected and expected ~= NO_STANCE then
                         return BR.Icons.GetBuffTexture(expected)
                     end
-                    return BR.BuffState.GetCurrentStanceIcon()
+                    return BR.GameContext.Stances.GetCurrentStanceIcon()
                 end,
             },
             -- Any known form enables the click. The caster choice cancels a form.
             castSpellID = { 9634, 5487, 768, 24858 },
             customCheck = function()
-                return BR.BuffState.IsWrongDruidForm()
+                return BR.StanceRules.IsWrongDruidForm()
             end,
             clickMacro = function()
-                return StanceMacro(BR.BuffState.GetExpectedDruidFormID())
+                return StanceMacro(BR.StanceRules.GetExpectedDruidFormID())
             end,
         },
         {
@@ -2530,9 +2545,9 @@ local BUFF_TABLES = {
             icons = { textures = { 136200 } }, -- spell_shadow_shadowform
             requiresSpellID = BR.SHADOWFORM_SPELL_ID,
             castSpellID = BR.SHADOWFORM_SPELL_ID,
-            noExpirationGlow = true,
+            expiryWarning = "never",
             customCheck = function()
-                return not BR.BuffState.IsShadowFormActive()
+                return not BR.GameContext.Stances.IsShadowFormActive()
             end,
         },
         -- Vanilla shamans do not dual-wield, so any imbue on the weapon counts.
@@ -2546,7 +2561,7 @@ local BUFF_TABLES = {
             enchantDuration = 3600, -- seconds
             -- An unarmed hand or a fishing pole takes no imbue.
             visibilityCondition = function()
-                local subclass = BR.BuffState.GetWeaponSubclass(INVSLOT_MAINHAND)
+                local subclass = BR.GameContext.Equipment.GetWeaponSubclass(INVSLOT_MAINHAND)
                 return subclass ~= nil and subclass ~= FISHING_POLE
             end,
             icons = {
@@ -2577,7 +2592,7 @@ local BUFF_TABLES = {
                 if not HighestKnownSpell(WARLOCK_STONE_CREATE) then
                     return nil
                 end
-                local id = BR.BuffState.GetWeaponImbue(INVSLOT_MAINHAND)
+                local id = BR.GameContext.Weapons.GetImbue(INVSLOT_MAINHAND)
                 local picked = PickedStone()
                 return not (id and (picked and picked.enchants or WARLOCK_STONE_ENCHANTS)[id])
             end,
@@ -2606,20 +2621,20 @@ local BUFF_TABLES = {
             icons = {
                 spells = { 2457, 71, 2458 }, -- Battle, Defensive, Berserker
                 dynamic = function()
-                    local current = BR.BuffState.GetCurrentStanceIcon()
+                    local current = BR.GameContext.Stances.GetCurrentStanceIcon()
                     if current then
                         return current
                     end
-                    local expected = BR.BuffState.GetExpectedWarriorStanceID()
+                    local expected = BR.StanceRules.GetExpectedWarriorStanceID()
                     return expected and BR.Icons.GetBuffTexture(expected)
                 end,
             },
             castSpellID = 2457, -- Battle Stance: known from level 1
             customCheck = function()
-                return BR.BuffState.IsWrongWarriorStance()
+                return BR.StanceRules.IsWrongWarriorStance()
             end,
             clickMacro = function()
-                return StanceMacro(BR.BuffState.GetExpectedWarriorStanceID())
+                return StanceMacro(BR.StanceRules.GetExpectedWarriorStanceID())
             end,
         },
     },
@@ -2633,6 +2648,7 @@ local BUFF_TABLES = {
             customCheck = function()
                 return BR.PetHelpers.IsPetOnPassive()
             end,
+            combatVisibility = BR.BuffGateSettings.PetPassiveCombat,
         },
         -- A hunter tames the first pet at level 10, where Call Pet is learned.
         {
@@ -2655,6 +2671,7 @@ local BUFF_TABLES = {
             icons = { textures = { 136218 } }, -- Summon Imp
             requiresSpellID = 688, -- Summon Imp
             petSacrifice = DEMONIC_SACRIFICE,
+            suppressedByEntry = "demonicSacrifice",
             groupId = "pets",
             customCheck = function()
                 return not UnitExists("pet")
@@ -2669,12 +2686,13 @@ local BUFF_TABLES = {
             groupId = "pets",
             -- The setup reminder picks the demons, and a summon can cancel the sacrifice.
             petSacrifice = DEMONIC_SACRIFICE,
+            suppressedByEntry = "demonicSacrifice",
             customCheck = function()
                 local defaults = BR.profile.defaults
                 if defaults and defaults.warlockWrongDemon == false then
                     return false
                 end
-                return BR.BuffState.IsWrongDemonPet()
+                return BR.PetHelpers.IsWrongDemonPet()
             end,
             getPetActions = function()
                 return BR.PetHelpers.GetDesiredWarlockDemonList()
@@ -2740,10 +2758,6 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFood"],
             groupId = "food",
             consumableCategory = "food",
-            -- State.lua loads after this file.
-            countdown = function()
-                return BR.StateHelpers.EatingCountdown()
-            end,
             disabledInCompetitivePvP = true,
         },
         -- A healthstone is unique and has one use. No Soulwell exists.
@@ -2772,6 +2786,7 @@ local BUFF_TABLES = {
             groupId = "healthstone",
             icons = { textures = { 135230 } },
             freeConsumable = true,
+            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
             chatRequestable = true,
             clickMacro = function()
                 return CastHighestKnownMacro(CREATE_HEALTHSTONE)
@@ -2790,8 +2805,9 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoGem"],
             icons = { textures = { 134128 } },
             freeConsumable = true,
+            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
             visibilityCondition = function()
-                return playerClass == "MAGE" and HighestKnownSpell(CONJURE_MANA_GEM) ~= nil
+                return BR.GameContext.PLAYER_CLASS == "MAGE" and HighestKnownSpell(CONJURE_MANA_GEM) ~= nil
             end,
             clickMacro = function()
                 return CastHighestKnownMacro(CONJURE_MANA_GEM)
@@ -2808,7 +2824,7 @@ local BUFF_TABLES = {
             defaultEnabled = false,
             suppressedByEntry = "soulstone", -- the Soulstone click creates a stone too
             visibilityCondition = function()
-                return playerClass == "WARLOCK" and HighestKnownSpell(CREATE_SOULSTONE) ~= nil
+                return BR.GameContext.PLAYER_CLASS == "WARLOCK" and HighestKnownSpell(CREATE_SOULSTONE) ~= nil
             end,
             clickMacro = function()
                 return CastHighestKnownMacro(CREATE_SOULSTONE)
@@ -2863,7 +2879,7 @@ local BUFF_TABLES = {
             icons = { textures = { 134727, 135252 } }, -- Brilliant Wizard Oil, Dense Sharpening Stone
             consumableCategory = "weapon",
             visibilityCondition = function(isAuraRestricted)
-                return not isAuraRestricted and BR.BuffState.HasOffHandWeapon()
+                return not isAuraRestricted and BR.GameContext.Equipment.HasOffHandWeapon()
             end,
             disabledInCompetitivePvP = true,
         },
@@ -2900,8 +2916,7 @@ local BUFF_TABLES = {
             end,
             countdown = CampCountdownEnd,
             customCheck = function(isAuraRestricted)
-                return CanRenewCamp(isAuraRestricted)
-                    and not C_UnitAuras.GetUnitAuraBySpellID("player", CAMP.benefitsID)
+                return CanRenewCamp(isAuraRestricted) and not BR.Auras.Find("player", CAMP.benefitsID)
             end,
             renewAuraID = CAMP.benefitsID,
             canRenew = CanRenewCamp,
@@ -2915,8 +2930,7 @@ local BUFF_TABLES = {
             clickItem = SLEEPING_BAG.itemID,
             countdown = SleepingBagRestEnd,
             customCheck = function(isAuraRestricted)
-                return CanPlaceSleepingBag(isAuraRestricted)
-                    and not C_UnitAuras.GetUnitAuraBySpellID("player", SLEEPING_BAG.auraID)
+                return CanPlaceSleepingBag(isAuraRestricted) and not BR.Auras.Find("player", SLEEPING_BAG.auraID)
             end,
             renewAuraID = SLEEPING_BAG.auraID,
             canRenew = CanPlaceSleepingBag,
@@ -2968,15 +2982,13 @@ local BUFF_TABLES = {
                 return AMMO_LABEL .. "\n" .. shots
             end,
             customCheck = function()
-                if BR.GameContext.IsInCombat() then
-                    return false
-                end
                 local subclass = AmmoWeaponSubclass()
                 if not subclass then
                     return false
                 end
                 return AmmoShots(subclass) < AmmoThreshold()
             end,
+            combatVisibility = "hideInCombat",
         },
         {
             key = "lowReagents",
@@ -3001,9 +3013,6 @@ local BUFF_TABLES = {
                 BR.Reagents.AddTooltipLines(tooltip)
             end,
             customCheck = function()
-                if BR.GameContext.IsInCombat() then
-                    return false
-                end
                 local defaults = BR.profile.defaults
                 local restedOnly = not defaults or defaults.reagentRestedOnly ~= false
                 local dropWarning = not defaults or defaults.reagentDropWarning ~= false
@@ -3016,6 +3025,7 @@ local BUFF_TABLES = {
                 end
                 return BR.Reagents.Low() ~= nil
             end,
+            combatVisibility = "hideInCombat",
         },
         {
             key = "repairGear",
@@ -3025,11 +3035,13 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.Repair"],
             -- floor, not round: 84.9% must never read as the 85% threshold it crossed.
             overlayTextFn = function()
-                return REPAIR_LABEL .. "\n" .. floor(BR.BuffState.GetLowestDurability() * 100) .. "%"
+                return REPAIR_LABEL .. "\n" .. floor(BR.GameContext.Equipment.GetLowestDurability() * 100) .. "%"
             end,
             customCheck = function()
-                return BR.BuffState.GetLowestDurability() < (BR.Config.Get("defaults.repairThreshold", 20) / 100)
+                return BR.GameContext.Equipment.GetLowestDurability()
+                    < (BR.Config.Get("defaults.repairThreshold", 20) / 100)
             end,
+            combatVisibility = BR.BuffGateSettings.RepairCombat,
         },
         {
             key = "tracking",
@@ -3048,11 +3060,9 @@ local BUFF_TABLES = {
                 return BR.Tracking.Pick()
             end,
             customCheck = function()
-                if BR.GameContext.IsInCombat() then
-                    return false
-                end
-                return BR.Tracking.Pick() ~= nil and not BR.BuffState.IsTrackingActive()
+                return BR.Tracking.Pick() ~= nil and not BR.GameContext.Spells.IsTrackingActive()
             end,
+            combatVisibility = "hideInCombat",
         },
     },
 }

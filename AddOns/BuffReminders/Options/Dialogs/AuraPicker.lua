@@ -54,7 +54,8 @@ local function FormatRemaining(aura)
     if not aura.expirationTime or aura.expirationTime <= 0 then
         return ""
     end
-    return BR.StateHelpers.FormatRemainingTime(aura.expirationTime - GetTime())
+    local mins = math.ceil((aura.expirationTime - GetTime()) / 60)
+    return mins > 1 and L["Overlay.MinutesFormat"]:format(mins) or L["Overlay.LessThanOneMinute"]
 end
 
 ---@param copied? boolean
@@ -390,7 +391,7 @@ local function Populate()
     end
     scrollFrame:SetVerticalScroll(0)
 
-    if BR.BuffState.IsRestricted() then
+    if BR.Reminders.IsRestricted() then
         ShowEmpty(L["AuraPicker.Restricted"])
         return
     end

@@ -1160,6 +1160,9 @@ end
 -- DIMENSION LINK (chain toggle between Width/Height sliders)
 -- ============================================================================
 
+local LINK_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\link.tga"
+local UNLINK_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\unlink.tga"
+
 ---@class DimensionLinkConfig
 ---@field isLinked fun(): boolean
 ---@field onLink fun()
@@ -1172,57 +1175,24 @@ end
 function Components.DimensionLink(parent, config)
     local colors = Theme.link
     local ICON_SIZE = 16
-    local BAR_W = 2
-    local BAR_H = 10
-    local BRIDGE_W = 6
-    local BRIDGE_H = 2
-    local BREAK_OFFSET = 3 -- Vertical shift of the bars while unlinked.
 
     local holder = CreateFrame("Button", nil, parent)
     holder:SetSize(ICON_SIZE, 20)
 
-    local leftBar = holder:CreateTexture(nil, "ARTWORK")
-    leftBar:SetSize(BAR_W, BAR_H)
+    local glyph = holder:CreateTexture(nil, "ARTWORK")
+    glyph:SetSize(ICON_SIZE, ICON_SIZE)
+    glyph:SetPoint("CENTER")
 
-    local rightBar = holder:CreateTexture(nil, "ARTWORK")
-    rightBar:SetSize(BAR_W, BAR_H)
-
-    local topBridge = holder:CreateTexture(nil, "ARTWORK")
-    topBridge:SetSize(BRIDGE_W, BRIDGE_H)
-
-    local bottomBridge = holder:CreateTexture(nil, "ARTWORK")
-    bottomBridge:SetSize(BRIDGE_W, BRIDGE_H)
-
-    local allParts = { leftBar, rightBar, topBridge, bottomBridge }
     local isEnabled = true
 
-    local function PositionParts(linked)
-        leftBar:ClearAllPoints()
-        rightBar:ClearAllPoints()
-        topBridge:ClearAllPoints()
-        bottomBridge:ClearAllPoints()
-        if linked then
-            leftBar:SetPoint("LEFT", holder, "CENTER", -BRIDGE_W / 2, 0)
-            rightBar:SetPoint("RIGHT", holder, "CENTER", BRIDGE_W / 2, 0)
-            topBridge:SetPoint("TOP", holder, "CENTER", 0, BAR_H / 2 - 1)
-            bottomBridge:SetPoint("BOTTOM", holder, "CENTER", 0, -(BAR_H / 2 - 1))
-        else
-            leftBar:SetPoint("LEFT", holder, "CENTER", -BRIDGE_W / 2, BREAK_OFFSET)
-            rightBar:SetPoint("RIGHT", holder, "CENTER", BRIDGE_W / 2, -BREAK_OFFSET)
-            topBridge:SetPoint("TOP", holder, "CENTER", 0, BAR_H / 2 - 1)
-            bottomBridge:SetPoint("BOTTOM", holder, "CENTER", 0, -(BAR_H / 2 - 1))
-        end
+    local function PaintGlyph(color)
+        glyph:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
     end
 
     local function UpdateVisual()
         local linked = config.isLinked()
-        local color = isEnabled and (linked and colors.linked or colors.unlinked) or colors.disabled
-        for _, part in ipairs(allParts) do
-            part:SetColorTexture(unpack(color))
-        end
-        topBridge:SetShown(linked)
-        bottomBridge:SetShown(linked)
-        PositionParts(linked)
+        glyph:SetTexture(linked and LINK_TEXTURE or UNLINK_TEXTURE)
+        PaintGlyph(isEnabled and (linked and colors.linked or colors.unlinked) or colors.disabled)
     end
 
     holder:SetScript("OnClick", function()
@@ -1239,10 +1209,7 @@ function Components.DimensionLink(parent, config)
 
     holder:SetScript("OnEnter", function()
         if isEnabled then
-            local color = colors.hover
-            for _, part in ipairs(allParts) do
-                part:SetColorTexture(unpack(color))
-            end
+            PaintGlyph(colors.hover)
             local tipText = config.isLinked() and L["DimensionLink.Unlink"] or L["DimensionLink.Link"]
             ShowTooltip(holder, tipText, L["DimensionLink.Desc"], "ANCHOR_TOP")
         end
@@ -1862,17 +1829,16 @@ end
 -- ============================================================================
 -- ZONE PICKER (vertical + alignment dropdowns)
 -- ============================================================================
--- BR.TextPositions.ToVA and FromVA convert between the two dropdown axes and a zone string.
 
 ---@class ZonePickerConfig
 ---@field label string
 ---@field labelWidth? number
 ---@field verticalWidth? number
 ---@field alignWidth? number
----@field get fun(): string Zone name
+---@field get fun(): TextZone
 ---@field enabled? fun(): boolean
 ---@field disabledReason? string|fun(): string Hover text while `enabled` returns false
----@field onChange fun(zone: string)
+---@field onChange fun(zone: TextZone)
 ---@field off? TextOffToggle Adds "Off" as the first position
 
 ---@class TextOffToggle
@@ -1884,14 +1850,14 @@ end
 local ZONE_PICKER_DD_PADDING = 10
 
 local ZONE_PICKER_VERTICAL_OPTIONS = {}
-for _, opt in ipairs(BR.TextPositions.VERTICAL_OPTIONS) do
+for _, opt in ipairs(BR.ZoneAxes.VERTICAL_OPTIONS) do
     ZONE_PICKER_VERTICAL_OPTIONS[#ZONE_PICKER_VERTICAL_OPTIONS + 1] = {
         value = opt.value,
         label = BR.L[opt.labelKey],
     }
 end
 local ZONE_PICKER_ALIGN_OPTIONS = {}
-for _, opt in ipairs(BR.TextPositions.ALIGN_OPTIONS) do
+for _, opt in ipairs(BR.ZoneAxes.ALIGN_OPTIONS) do
     ZONE_PICKER_ALIGN_OPTIONS[#ZONE_PICKER_ALIGN_OPTIONS + 1] = {
         value = opt.value,
         label = BR.L[opt.labelKey],
@@ -1946,7 +1912,7 @@ function Components.ZonePicker(parent, config)
             if isOff() then
                 return "OFF"
             end
-            local v = BR.TextPositions.ToVA(currentZone())
+            local v = BR.ZoneAxes.ToVA(currentZone())
             return v
         end,
         enabled = config.enabled,
@@ -1960,9 +1926,9 @@ function Components.ZonePicker(parent, config)
             if off and wasOff then
                 off.set(false)
             end
-            local _, a = BR.TextPositions.ToVA(currentZone())
+            local _, a = BR.ZoneAxes.ToVA(currentZone())
             if config.onChange then
-                config.onChange(BR.TextPositions.FromVA(v, a))
+                config.onChange(BR.ZoneAxes.FromVA(v, a))
             end
             if wasOff then
                 Components.RefreshAll()
@@ -1977,14 +1943,14 @@ function Components.ZonePicker(parent, config)
         width = A_W,
         options = ZONE_PICKER_ALIGN_OPTIONS,
         get = function()
-            local _, a = BR.TextPositions.ToVA(currentZone())
+            local _, a = BR.ZoneAxes.ToVA(currentZone())
             return a
         end,
         enabled = config.enabled,
         onChange = function(a)
-            local v = BR.TextPositions.ToVA(currentZone())
+            local v = BR.ZoneAxes.ToVA(currentZone())
             if config.onChange then
-                config.onChange(BR.TextPositions.FromVA(v, a))
+                config.onChange(BR.ZoneAxes.FromVA(v, a))
             end
         end,
     })

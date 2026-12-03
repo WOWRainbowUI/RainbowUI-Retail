@@ -2,14 +2,13 @@ local _, ns = ...
 ---@class BR
 local BR = ns
 
--- Equipment state: the off-hand type, weapon subclasses, durability, repair sources and ammo.
-
----@class BuffState
-local BuffState = BR.BuffState
+-- Cached equipment facts of the player.
 
 local Plain = BR.Secret.Plain
-local HasItemInBags = BR.StateHelpers.HasItemInBags
+local HasInBags = BR.GameContext.Items.HasInBags
 local REPAIR_SOURCES = BR.BuffData.repairSources
+
+local Equipment = {}
 
 local cachedOffHandType = nil -- nil = unresolved, "weapon" | "shield" | "none"
 
@@ -54,14 +53,14 @@ end
 
 ---Check if off-hand slot has a weapon (cached)
 ---@return boolean
-function BuffState.HasOffHandWeapon()
+function Equipment.HasOffHandWeapon()
     ResolveOffHandType()
     return cachedOffHandType == "weapon"
 end
 
 ---Check if off-hand slot has a shield (cached)
 ---@return boolean
-function BuffState.HasShield()
+function Equipment.HasShield()
     ResolveOffHandType()
     return cachedOffHandType == "shield"
 end
@@ -69,7 +68,7 @@ end
 ---Weapon subclass (Enum.ItemWeaponSubclass) of the item in a weapon slot (cached).
 ---@param slot number INVSLOT_MAINHAND, INVSLOT_OFFHAND or INVSLOT_RANGED
 ---@return number? subclassID nil when the slot holds no weapon or the item data is not loaded
-function BuffState.GetWeaponSubclass(slot)
+function Equipment.GetWeaponSubclass(slot)
     local cached = cachedWeaponSubclass[slot]
     if cached ~= nil then
         return cached or nil
@@ -86,14 +85,14 @@ function BuffState.GetWeaponSubclass(slot)
     return cachedWeaponSubclass[slot] or nil
 end
 
-function BuffState.InvalidateOffHandCache()
+local function InvalidateOffHandCache()
     cachedOffHandType = nil
     wipe(cachedWeaponSubclass)
 end
 
 ---Lowest durability ratio of the equipped items, from 0 to 1. 1 when nothing is damaged.
 ---@return number
-function BuffState.GetLowestDurability()
+function Equipment.GetLowestDurability()
     if cachedLowestDurability ~= nil then
         return cachedLowestDurability
     end
@@ -118,14 +117,14 @@ function BuffState.GetLowestDurability()
     return lowest
 end
 
-function BuffState.InvalidateDurabilityCache()
+local function InvalidateDurabilityCache()
     cachedLowestDurability = nil
 end
 
 ---Repair sources for the click of the repair reminder: a collected repair mount, a
 ---usable repair item, or both.
 ---@return { mountSpellID: number?, mountID: number?, itemID: number? }
-function BuffState.GetRepairSources()
+function Equipment.GetRepairSources()
     if cachedRepairSources then
         return cachedRepairSources
     end
@@ -142,7 +141,7 @@ function BuffState.GetRepairSources()
         end
     end
     for _, itemID in ipairs(REPAIR_SOURCES.items) do
-        if HasItemInBags(itemID) then
+        if HasInBags(itemID) then
             -- A retired use effect must not arm a dead click. If the item info is not
             -- cached yet, ownership decides.
             local ok, usable = pcall(C_Item.IsUsableItem, itemID)
@@ -165,25 +164,26 @@ end
 ---The `[outdoors]` macro conditional also matches an outdoor area that blocks mounts.
 ---The answer follows the subzone, so it is not cached.
 ---@return boolean
-function BuffState.IsRepairMountUsable()
-    local mountID = BuffState.GetRepairSources().mountID
+function Equipment.IsRepairMountUsable()
+    local mountID = Equipment.GetRepairSources().mountID
     if not mountID then
         return false
     end
     return C_MountJournal.GetMountUsabilityByID(mountID, IsIndoors()) == true
 end
 
-function BuffState.InvalidateRepairSourceCache()
+local function InvalidateRepairSourceCache()
     cachedRepairSources = nil
 end
 
+local InvalidateAmmoCache
 do
     local ammoID, ammoCount -- false = read and empty, nil = not read
 
     ---Equipped ammo item and its count (cached). nil when the client has no ammo slot or it is empty.
     ---@return number? itemID
     ---@return number count
-    function BuffState.GetEquippedAmmo()
+    function Equipment.GetEquippedAmmo()
         if not INVSLOT_AMMO then
             return nil, 0
         end
@@ -194,12 +194,14 @@ do
         return ammoID or nil, ammoCount or 0
     end
 
-    function BuffState.InvalidateAmmoCache()
+    function InvalidateAmmoCache()
         ammoID, ammoCount = nil, nil
     end
 end
 
-BR.GameContext.RegisterCache("offHand", BuffState.InvalidateOffHandCache)
-BR.GameContext.RegisterCache("durability", BuffState.InvalidateDurabilityCache)
-BR.GameContext.RegisterCache("repairSource", BuffState.InvalidateRepairSourceCache)
-BR.GameContext.RegisterCache("ammo", BuffState.InvalidateAmmoCache)
+BR.GameContext.Equipment = Equipment
+
+BR.GameContext.RegisterCache("offHand", InvalidateOffHandCache)
+BR.GameContext.RegisterCache("durability", InvalidateDurabilityCache)
+BR.GameContext.RegisterCache("repairSource", InvalidateRepairSourceCache)
+BR.GameContext.RegisterCache("ammo", InvalidateAmmoCache)

@@ -15,7 +15,7 @@ local function PrintRuneDebug()
         print(PREFIX .. table.concat({ ... }, " "))
     end
 
-    local _, class = UnitClass("player")
+    local class = BR.GameContext.PLAYER_CLASS
     line("class =", tostring(class))
 
     local specId = BR.GameContext.GetPlayerSpecId()
@@ -25,12 +25,13 @@ local function PrintRuneDebug()
     end
     line("specId =", tostring(specId), "(" .. tostring(specName) .. ")")
 
-    local hasOH = BR.BuffState.HasOffHandWeapon()
-    line("HasOffHandWeapon =", tostring(hasOH), "| HasShield =", tostring(BR.BuffState.HasShield()))
-    line("IsRestricted =", tostring(BR.BuffState.IsRestricted()), "(checks are suppressed when true)")
+    local hasOH = BR.GameContext.Equipment.HasOffHandWeapon()
+    line("HasOffHandWeapon =", tostring(hasOH), "| HasShield =", tostring(BR.GameContext.Equipment.HasShield()))
+    line("IsRestricted =", tostring(BR.Reminders.IsRestricted()), "(checks are suppressed when true)")
 
-    -- The visibility lines below read the entries of a fresh refresh.
-    BR.BuffState.Refresh("full")
+    -- The visibility lines below read the entries of a fresh compute.
+    BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
+    line("hideReason =", tostring(BR.Reminders.hideReason), "(the entries stay stale while it is set)")
 
     local runeByEnchant = {}
     for _, rune in ipairs(BR.BuffData.dkRuneforges) do
@@ -52,8 +53,8 @@ local function PrintRuneDebug()
     end
     line("MH link =", escapeLink(GetInventoryItemLink("player", INVSLOT_MAINHAND)))
     line("OH link =", escapeLink(GetInventoryItemLink("player", INVSLOT_OFFHAND)))
-    line("MH permanent enchant =", enchantLabel(BR.BuffState.GetPermanentWeaponEnchantID(INVSLOT_MAINHAND)))
-    line("OH permanent enchant =", enchantLabel(BR.BuffState.GetPermanentWeaponEnchantID(INVSLOT_OFFHAND)))
+    line("MH permanent enchant =", enchantLabel(BR.GameContext.Weapons.GetPermanentEnchantID(INVSLOT_MAINHAND)))
+    line("OH permanent enchant =", enchantLabel(BR.GameContext.Weapons.GetPermanentEnchantID(INVSLOT_OFFHAND)))
 
     -- The rune checks ignore temporary enchants. The line is context only.
     local hasMain, _, _, mainID, hasOff, _, _, offID = GetWeaponEnchantInfo()
@@ -81,8 +82,8 @@ local function PrintRuneDebug()
     end
 
     line("MH check uses bucket:", hasOH and "dw_mainhand" or "mainhand (2H)")
-    local mhEntry = BR.BuffState.entries and BR.BuffState.entries.dkRuneMH
-    local ohEntry = BR.BuffState.entries and BR.BuffState.entries.dkRuneOH
+    local mhEntry = BR.Reminders.entries and BR.Reminders.entries.dkRuneMH
+    local ohEntry = BR.Reminders.entries and BR.Reminders.entries.dkRuneOH
     line("dkRuneMH visible =", tostring(mhEntry and mhEntry.visible))
     line("dkRuneOH visible =", tostring(ohEntry and ohEntry.visible))
 end
@@ -132,15 +133,15 @@ local function PrintSecretDebug(arg)
         "| InCombatLockdown =",
         tostring(InCombatLockdown())
     )
-    line("IsRestricted() =", tostring(BR.BuffState.IsRestricted()))
+    line("IsRestricted() =", tostring(BR.Reminders.IsRestricted()))
 
     line("HasSecretRestrictions =", ask(S.HasSecretRestrictions))
     line("ShouldAurasBeSecret =", ask(S.ShouldAurasBeSecret))
     line("ShouldCooldownsBeSecret =", ask(S.ShouldCooldownsBeSecret))
     line("ShouldUnitIdentityBeSecret(player) =", ask(S.ShouldUnitIdentityBeSecret, "player"))
 
-    -- Group-unit identity sample: the ally class/role caches in State.lua exist
-    -- because these reads can degrade to secrets.
+    -- Group-unit identity sample: the ally class and role caches of GameContext.Roster
+    -- exist because these reads can degrade to secrets.
     if IsInGroup() then
         local unit = UnitExists("party1") and "party1" or "raid1"
         line(
@@ -212,11 +213,11 @@ local SPELL_DEBUG_CATEGORIES = { "raid", "presence", "targeted", "self", "pet", 
 ---@return SpellDebugRow[]
 local function BuffSpellRows(buff)
     local rows = {}
-    local ids = BR.StateHelpers.AuraQueryIDs(buff)
+    local ids = BR.Auras.QueryIDs(buff)
     if ids == false then
         rows[1] = { role = "icon scan" }
     elseif ids then
-        for _, id in ipairs(BR.StateHelpers.AsSpellList(ids)) do
+        for _, id in ipairs(BR.GameContext.Spells.AsList(ids)) do
             rows[#rows + 1] = { id = id, role = id == buff.npcSpellID and "npc" or "aura" }
         end
     end
@@ -287,7 +288,7 @@ end
 -- of the active client.
 local function ShowSpellDebug()
     local S = C_Secrets
-    local _, class = UnitClass("player")
+    local class = BR.GameContext.PLAYER_CLASS
     local version, build = GetBuildInfo()
     local lines = {
         string.format(
@@ -303,7 +304,7 @@ local function ShowSpellDebug()
     }
     for _, category in ipairs(SPELL_DEBUG_CATEGORIES) do
         for _, buff in ipairs(BR.BuffData.buffTables[category] or {}) do
-            local trackable = tostring(BR.StateHelpers.IsAuraTrackable(buff))
+            local trackable = tostring(BR.Auras.IsTrackable(buff))
             for _, row in ipairs(BuffSpellRows(buff)) do
                 local id = row.id
                 local name, rank, known, levelName, onPlayer = "-", "-", "-", "-", "-"

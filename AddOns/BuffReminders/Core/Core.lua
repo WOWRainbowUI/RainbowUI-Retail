@@ -107,8 +107,35 @@ BR.SHADOWFORM_SPELL_ID = BR.ByClient({ retail = 232698, forever = 15473 })
 -- Icon of the eating channel aura, the same for all food types.
 BR.EATING_AURA_ICON = BR.ByClient({ retail = 133950, forever = 134062 })
 
----@type SoulstoneVisibility
+---@type ReadyCheckMode
 BR.SOULSTONE_DEFAULT_VISIBILITY = BR.ByClient({ retail = "readyCheck", forever = "readyCheckSolo" })
+
+-- Each function reads a user setting into the value of a gate field of a buff definition.
+BR.BuffGateSettings = {}
+
+---@return ReadyCheckMode
+function BR.BuffGateSettings.SoulstoneReadyCheck()
+    local defaults = BR.profile.defaults
+    return defaults and defaults.soulstoneVisibility or BR.SOULSTONE_DEFAULT_VISIBILITY
+end
+
+---@return ReadyCheckMode
+function BR.BuffGateSettings.HealthstoneReadyCheck()
+    local defaults = BR.profile.defaults
+    local mode = defaults and defaults.healthstoneVisibility or "readyCheck"
+    return (mode == "readyCheck" or mode == "casterOnly") and mode or "always"
+end
+
+---@return CombatVisibility?
+function BR.BuffGateSettings.RepairCombat()
+    local defaults = BR.profile.defaults
+    return defaults and defaults.repairHideInCombat ~= false and "hideInCombat" or nil
+end
+
+---@return CombatVisibility?
+function BR.BuffGateSettings.PetPassiveCombat()
+    return BR.profile.petPassiveOnlyInCombat and "onlyInCombat" or nil
+end
 
 BR.Client = {}
 
@@ -309,17 +336,20 @@ CallbackRegistry:GenerateCallbackEvents({
     "ProfileChanged", -- The profile data was switched, copied, reset or imported
     "CustomBuffsChanged", -- A custom buff entry was added, edited or deleted: (path)
     "LoadoutRulesChanged", -- A loadout rule entry was added, edited or deleted: (path)
-    "DisplayRefresh", -- The display needs a full refresh
-    "VisualsRefresh", -- Size, zoom or border changed
-    "LayoutRefresh", -- Spacing or direction changed
+    "BuffListsChanged", -- A user buff list was rebuilt: (list, key?)
+    "DisplayRefresh", -- A setting that the compute reads changed: compute, then render
+    "VisualsRefresh", -- A style setting changed: render the published state again, with no compute
+    "LayoutRefresh", -- A layout setting changed: render the published state again, with no compute
     "FramesReparent", -- A split category changed
     "VisibilityRefresh", -- A visibility toggle changed
     "ExternalsRefresh", -- The externals display needs a new setup
     "CustomAnchorsChanged", -- The anchor-target list of the user gained or lost a name
     "ActiveConsumableChanged", -- The running consumable aura changed: (category, spellID)
-    "RenderRequested", -- A change needs a render: (urgent, reason?)
+    "RenderRequested", -- A change needs a compute, then a render: (urgent, reason?)
+    "StateChanged", -- The reminder state or the hide reason was recomputed: (refreshMode)
     "TestModeChanged", -- Test mode turned on or off: (enabled)
     "FrameLockChanged", -- The global frame lock changed: (locked)
+    "ClickPickChanged", -- The click pick of a hovered buff changed: (key)
 })
 BR.CallbackRegistry = CallbackRegistry
 
@@ -378,7 +408,7 @@ local CategorySettingKeys = {
     iconAlpha = "VisualsRefresh",
     textAlpha = "VisualsRefresh",
     textColor = "VisualsRefresh",
-    showExpirationGlow = "DisplayRefresh",
+    showExpirationGlow = "VisualsRefresh",
     expirationThreshold = "DisplayRefresh",
     spacing = "LayoutRefresh",
     layoutDirection = "LayoutRefresh",
@@ -411,7 +441,7 @@ local CategorySettingKeys = {
     glowXOffset = "VisualsRefresh",
     glowYOffset = "VisualsRefresh",
     -- Per-category missing glow
-    showMissingGlow = "DisplayRefresh",
+    showMissingGlow = "VisualsRefresh",
     missingGlowType = "VisualsRefresh",
     missingGlowColor = "VisualsRefresh",
     missingGlowSize = "VisualsRefresh",
@@ -452,9 +482,11 @@ local DefaultSettingKeys = {
     spacing = "LayoutRefresh",
     growDirection = "LayoutRefresh",
     -- Behavior
-    showExpirationGlow = "DisplayRefresh",
+    showExpirationGlow = "VisualsRefresh",
     expirationThreshold = "DisplayRefresh",
     expirationShare = "DisplayRefresh",
+    countdownStyle = "VisualsRefresh",
+    roundMinutesUp = "VisualsRefresh",
     showDescriptionTooltips = "VisualsRefresh", -- Toggles hover capture vs click-through
     clickable = false, -- The options call UpdateActionButtons for the click overlays
     clickableHighlight = false, -- The options call UpdateActionButtons for the click overlays
@@ -476,7 +508,7 @@ local DefaultSettingKeys = {
     glowXOffset = "VisualsRefresh",
     glowYOffset = "VisualsRefresh",
     -- Missing glow
-    showMissingGlow = "DisplayRefresh",
+    showMissingGlow = "VisualsRefresh",
     missingGlowType = "VisualsRefresh",
     missingGlowColor = "VisualsRefresh",
     missingGlowSize = "VisualsRefresh",
@@ -582,7 +614,7 @@ for _, cat in ipairs(BR.CATEGORY_ORDER) do
 end
 
 ---A category with nothing to show on this client stays out of the options UI and the movers.
----Loadout reads as unavailable until Core/Loadouts.lua loads.
+---Loadout reads as unavailable until the loadout module loads.
 ---@param category string
 ---@return boolean
 function BR.IsCategoryAvailable(category)
@@ -836,6 +868,42 @@ function BR.Config.SetMulti(changes)
     for refreshType in pairs(refreshTypes) do
         CallbackRegistry:TriggerEvent(refreshType)
     end
+end
+
+---@param buff BuffDef
+---@return string
+function BR.Config.GetBuffSettingKey(buff)
+    return buff.groupId or buff.key
+end
+
+-- Opt-in buffs by setting key. Built on first read, because Core loads before the buff data.
+---@type table<string, boolean>|nil
+local defaultEnabledByKey = nil
+local function GetDefaultEnabledLookup()
+    local lookup = defaultEnabledByKey
+    if not lookup then
+        lookup = {}
+        for _, category in pairs(BR.BuffData.buffTables) do
+            for _, buff in ipairs(category) do
+                if buff.defaultEnabled == false then
+                    lookup[buff.groupId or buff.key] = false
+                end
+            end
+        end
+        defaultEnabledByKey = lookup
+    end
+    return lookup
+end
+
+---Whether a buff is enabled.
+---@param key string setting key (groupId or individual key)
+---@return boolean
+function BR.Config.IsBuffEnabled(key)
+    local stored = BR.profile.enabledBuffs[key]
+    if stored ~= nil then
+        return stored
+    end
+    return GetDefaultEnabledLookup()[key] ~= false
 end
 
 -- ============================================================================
@@ -1169,34 +1237,6 @@ for token, classID in pairs(CLASS_IDS) do
         table.insert(opts, spec)
     end
     BR.CLASS_SPEC_OPTIONS[token] = opts
-end
-
--- ============================================================================
--- SPELL NAME CACHE
--- ============================================================================
--- A spell name is immutable for a given spellID within a session. A miss stays
--- cached until a spell data event clears the misses.
-
-local spellNameCache = {}
-
----@param spellID number
----@return string?
-function BR.GetSpellName(spellID)
-    local name = spellNameCache[spellID]
-    if name == nil then
-        name = C_Spell.GetSpellName(spellID) or false
-        spellNameCache[spellID] = name
-    end
-    return name or nil
-end
-
----Drop the cached misses, so the next BR.GetSpellName reads the API again.
-function BR.ClearSpellNameMisses()
-    for spellID, name in pairs(spellNameCache) do
-        if name == false then
-            spellNameCache[spellID] = nil
-        end
-    end
 end
 
 ---A square icon texture with the TEXCOORD_INSET crop.

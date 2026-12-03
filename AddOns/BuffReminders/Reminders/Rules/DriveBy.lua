@@ -12,25 +12,25 @@ end
 
 local L = BR.L
 local GameContext = BR.GameContext
-local StateHelpers = BR.StateHelpers
-local IsBuffEnabled = StateHelpers.IsBuffEnabled
+local IsBuffEnabled = BR.Config.IsBuffEnabled
+local AsSpellList = GameContext.Spells.AsList
 local Plain = BR.Secret.Plain
 local AuraField = BR.Secret.AuraField
 local BuffBeneficiaries = BR.BuffBeneficiaries
 local ClassChoices = BR.ClassChoices
 local ChoiceCopy = ClassChoices.Copy
-local GetUnitAuraBySpellID = C_UnitAuras.GetUnitAuraBySpellID
+local FindAura = BR.Auras.Find
 
 local RANK_LEVELS = BR.SPELL_RANKS.levels
 local FitRank = BR.Ranks.Fit
 local FEATURE_KEY = "driveByBuffs"
 
-local _, playerClass = UnitClass("player")
+local playerClass = GameContext.PLAYER_CLASS
 
 ---@param spellIDs SpellID?
 ---@return boolean
 local function HasRankLevels(spellIDs)
-    for _, id in ipairs(StateHelpers.AsSpellList(spellIDs)) do
+    for _, id in ipairs(AsSpellList(spellIDs)) do
         if RANK_LEVELS[id] then
             return true
         end
@@ -120,7 +120,7 @@ local function TargetHasAura(auraIDs)
     if state == nil then
         state = NO_AURA
         for _, id in ipairs(auraIDs) do
-            local aura = GetUnitAuraBySpellID("target", id)
+            local aura = FindAura("target", id)
             if aura then
                 local source = AuraField(aura, "sourceUnit")
                 state = (source and Plain(UnitIsUnit(source, "player")) == true) and OWN_AURA or OTHER_AURA
@@ -150,7 +150,7 @@ end
 ---@param buff RaidBuff
 ---@return boolean
 local function TargetCanTake(buff)
-    return not TargetHasAura(StateHelpers.AsSpellList(buff.spellID)) and not TargetBlocked(buff.castBlocked)
+    return not TargetHasAura(AsSpellList(buff.spellID)) and not TargetBlocked(buff.castBlocked)
 end
 
 ---A ChoiceRead of the target. A choice with no rank for the target level reads as blocked.
@@ -178,7 +178,7 @@ end
 ---The rank to cast on the target, or nil when no reminder shows. Safe to call every render.
 ---@return number? spellID
 local function Pick()
-    if not IsBuffEnabled(FEATURE_KEY) or GameContext.IsInCombat() or BR.BuffState.IsRestricted() then
+    if not IsBuffEnabled(FEATURE_KEY) or GameContext.IsInCombat() or BR.Reminders.IsRestricted() then
         return nil
     end
     local current = GetTarget()
@@ -199,7 +199,7 @@ local function Pick()
                 spellID = FitRank(choice.spellIDs, current.level)
             end
         elseif TargetBenefits(buff.key, current.class) and TargetCanTake(buff) then
-            spellID = FitRank(StateHelpers.AsSpellList(buff.spellID), current.level)
+            spellID = FitRank(AsSpellList(buff.spellID), current.level)
         end
         if spellID then
             return spellID
@@ -213,7 +213,7 @@ end
 local rankLists = {}
 for _, buff in ipairs(candidates) do
     local ranks = {}
-    for _, id in ipairs(StateHelpers.AsSpellList(buff.spellID)) do
+    for _, id in ipairs(AsSpellList(buff.spellID)) do
         if RANK_LEVELS[id] then
             ranks[#ranks + 1] = id
         end
@@ -354,8 +354,7 @@ BR.Client.RegisterEvent(eventFrame, "SPELLS_CHANGED")
 BR.Client.RegisterEvent(eventFrame, "UNIT_SPELLCAST_SENT", "player")
 BR.Client.RegisterEvent(eventFrame, "UNIT_SPELLCAST_SUCCEEDED", "player")
 
--- The reminder hides in combat, so a combat event only clears the cache.
--- PLAYER_REGEN_ENABLED renders through the display handler.
+-- The reminder hides in combat, so a combat event only clears the cache, and combat end refreshes.
 eventFrame:SetScript("OnEvent", function(_, event, _, arg2, arg3, arg4)
     if event == "UNIT_SPELLCAST_SENT" then
         OnSpellcastSent(arg2, arg3, arg4)

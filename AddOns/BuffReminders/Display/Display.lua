@@ -28,6 +28,8 @@ local BR = ns
 ---@field expirationThreshold number
 ---@field expirationShare? number Percent of a buff duration
 ---@field preKeyThreshold number
+---@field countdownStyle CountdownStyle Global only
+---@field roundMinutesUp boolean Global only. false rounds the minutes of a countdown down
 ---@field glowType number
 ---@field glowColor? number[]
 ---@field glowSize number
@@ -70,7 +72,7 @@ local BR = ns
 ---@field healthstoneVisibility? "readyCheck"|"always"|"casterOnly"
 ---@field healthstoneThreshold? number
 ---@field healthstoneLowStock? boolean
----@field soulstoneVisibility? SoulstoneVisibility
+---@field soulstoneVisibility? ReadyCheckMode
 ---@field soulstoneHideCooldown? boolean
 ---@field soulstonePinnedTarget? string
 ---@field repairThreshold? number Durability percent
@@ -126,11 +128,11 @@ local BR = ns
 ---@field thornsRequest? boolean A tank of another class sees a Thorns request reminder
 ---@field righteousFuryShow? "tank"|"always"
 ---@field battleShoutWithoutRage? BattleShoutWithoutRage
----@field battleShoutSeconds? number Seconds before the end of Battle Shout when its reminder warns
+---@field battleShoutSeconds number Seconds before the end of Battle Shout when its reminder warns
 ---@field mageArmors? table<string, table<string, boolean>> Content row -> the armor that the icon shows and the click
 ---casts, at most one (WoW Forever)
----@field textPositions? table<string, {zone: string, offsetX: number, offsetY: number}>
----@field textSizes? table<string, number> Screen pixels
+---@field textPositions? table<TextItem, {zone: TextZone?, offsetX: number?, offsetY: number?}>
+---@field textSizes? table<TextItem, number> Screen pixels
 
 ---@class CategorySetting
 ---@field position CategoryPosition
@@ -251,15 +253,12 @@ local BR = ns
 ---@field _br_pet_extra_text? FontString   -- Spirit Beast label below spec
 ---@field _cachedItems? table|false
 ---@field _sameStatItems? table
----@field countdownSweep? Cooldown
----@field countdownTextHost? Frame Keeps the texts above countdownSweep
+---@field countdown? Cooldown
+---@field countdownTextHost? Frame Keeps the texts above countdown
 ---@field iconFrameArt? Texture
 ---@field iconMask? MaskTexture
 ---@field subLabel? FontString
 ---@field itemCooldown? Cooldown
----@field _br_pickUnit? string
----@field _br_pickGUID? string
----@field _br_pickSpell? number
 ---@field _br_rowItems? table[]
 ---@field _br_rowStart? number
 ---@field _br_rowDirty? boolean
@@ -268,14 +267,12 @@ local BR = ns
 ---@field _br_hoverCatcher? Frame
 ---@field _br_resolvedCountdown? boolean
 ---@field _br_masked? boolean
----@field _br_countdown_exp? number
----@field _br_countdown_onupdate? boolean
 ---@field loadoutHighlight? Texture
 
 local floor, max, min = math.floor, math.max, math.min
 local format = string.format
 local random = math.random
-local tinsert, tremove, tsort, tconcat = table.insert, table.remove, table.sort, table.concat
+local tinsert, tsort, tconcat = table.insert, table.sort, table.concat
 
 local L = BR.L
 local GameContext = BR.GameContext
@@ -303,8 +300,6 @@ local BUFF_TABLES = BR.BuffData.buffTables
 
 local RaidBuffs = BUFF_TABLES.raid
 local SelfBuffs = BUFF_TABLES.self
-local CustomBuffs = BUFF_TABLES.custom
-local LoadoutRules = BUFF_TABLES.loadout
 
 -- A grouped buff stores its settings under its groupId.
 local buffKeyToSettingKey = {}
@@ -365,51 +360,7 @@ local function ValidateItemID(itemID)
     return name ~= nil, name, iconID
 end
 
----Rebuild BUFF_TABLES.custom from db.customBuffs. The table keeps its identity.
-local function BuildCustomBuffArray()
-    local db = BR.profile
-    wipe(CustomBuffs)
-    if not db or not db.customBuffs then
-        return
-    end
-    local sortedKeys = {}
-    for k in pairs(db.customBuffs) do
-        sortedKeys[#sortedKeys + 1] = k
-    end
-    tsort(sortedKeys)
-    for _, k in ipairs(sortedKeys) do
-        CustomBuffs[#CustomBuffs + 1] = db.customBuffs[k]
-    end
-end
-
----Rebuild BUFF_TABLES.loadout from db.loadoutReminders. The table keeps its identity.
----Icons resolve at render time and never go onto a rule, so no derived value lands in SavedVariables.
-local function BuildLoadoutRulesArray()
-    local db = BR.profile
-    -- The cached per-rule verdicts can belong to the definitions of the previous rule set.
-    BR.BuffState.InvalidateLoadoutCache()
-    wipe(LoadoutRules)
-    if not db or not db.loadoutReminders or not BR.IsCategoryAvailable("loadout") then
-        return
-    end
-    local sortedKeys = {}
-    for k in pairs(db.loadoutReminders) do
-        sortedKeys[#sortedKeys + 1] = k
-    end
-    tsort(sortedKeys)
-    for _, k in ipairs(sortedKeys) do
-        LoadoutRules[#LoadoutRules + 1] = db.loadoutReminders[k]
-    end
-end
-
-BR.CallbackRegistry:RegisterCallback("ProfileChanged", function()
-    BuildCustomBuffArray()
-    BuildLoadoutRulesArray()
-end)
-
-local IsBuffEnabled = function(key)
-    return BR.StateHelpers.IsBuffEnabled(key)
-end
+local IsBuffEnabled = BR.Config.IsBuffEnabled
 
 local defaults = BR.defaults
 
@@ -423,9 +374,7 @@ local buffFrames = {}
 -- Per-category index over buffFrames (category -> key -> frame). Per-category
 -- consumers run on every display cycle and must not rescan the full frame table.
 local buffFramesByCategory = {}
-local updateTicker
 local testMode = false
-local eventFrame
 
 ---@class TestModeData
 ---@field fakeTotal number Total group size for fake counts
@@ -434,14 +383,11 @@ local eventFrame
 
 ---@type TestModeData?
 local testModeData = nil
----@type ClassName?
-local playerClass = nil -- Set once at init
-
--- Events set the dirty flag, and a throttled OnUpdate renders it.
-local dirty = false
-local dirtyMode = "full"
-local lastUpdateTime = 0
-local MIN_UPDATE_INTERVAL = 0.5 -- Seconds
+---@type table<string, ReminderEntry>
+local testEntries = {}
+---@type table<CategoryName, VisibleEntryList>
+local testVisibleByCategory = {}
+local playerClass = GameContext.PLAYER_CLASS
 
 ---Track a buff frame in both the flat table and the per-category index
 ---@param key string
@@ -465,43 +411,6 @@ local function UnregisterBuffFrame(key)
         buffFramesByCategory[frame.buffCategory][key] = nil
     end
     buffFrames[key] = nil
-end
-
----@param mode? RefreshMode
-local function SetDirty(mode)
-    dirty = true
-    if mode == "full" or dirtyMode ~= "full" then
-        dirtyMode = mode or "full"
-    end
-end
-
--- Buff state depends only on the player, the pet, and group-member units. Pet-heavy
--- specs cause much raidpet, partypet and nameplate aura traffic.
----@param unit string?
----@return boolean
-local function IsTrackedDisplayUnit(unit)
-    if not unit then
-        return false
-    end
-    return unit == "player" or unit == "pet" or unit:match("^party%d+$") ~= nil or unit:match("^raid%d+$") ~= nil
-end
-
--- Narrow UNIT_AURA to the player and pet when group payloads cannot matter: in combat they
--- read secret and the ticker owns group refresh, and alone there are no group units.
--- The game filters a narrow registration, so group and nameplate aura churn never reaches Lua.
-local auraEventsNarrow -- nil forces the first call to register
-local function UpdateAuraEventRegistration()
-    local narrow = GameContext.IsInCombat() or GameContext.IsAlone()
-    if narrow == auraEventsNarrow then
-        return
-    end
-    auraEventsNarrow = narrow
-    if narrow then
-        BR.Client.RegisterEvent(eventFrame, "UNIT_AURA", "player", "pet")
-    else
-        BR.Client.RegisterEvent(eventFrame, "UNIT_AURA")
-        SetDirty("group") -- catch group changes missed while narrowed
-    end
 end
 
 ---@type table<CategoryName, CategoryFrame>
@@ -583,6 +492,18 @@ local function GetDetachedPosition(key)
     return DETACHED_DEFAULT_POS
 end
 
+---Under custom glow, a toggle that the category never saved reads nil.
+---@param category string
+---@param key "showExpirationGlow"|"showMissingGlow"
+---@return boolean
+local function ReadGlowToggle(category, key)
+    local value = BR.Config.GetCategorySetting(category, key)
+    if value == nil then
+        return defaults.defaults[key]
+    end
+    return value
+end
+
 ---Build the effective settings table for a category with inheritance from defaults
 ---@param category string
 ---@return table A table with all effective settings for this category
@@ -655,6 +576,9 @@ local function BuildCategorySettings(category)
         result.showBuffReminder = false
     end
 
+    result.expiringGlowOn = ReadGlowToggle(category, "showExpirationGlow")
+    result.missingGlowOn = ReadGlowToggle(category, "showMissingGlow")
+
     return result
 end
 
@@ -705,7 +629,7 @@ end
 ---The count fontstring multiplexes three kinds of text: missing-buff labels ("NO X"),
 ---group counts ("17/20"), and live countdowns. Countdowns always render. The per-category
 ---showText toggle governs only labels and counts.
----@param entry BuffStateEntry
+---@param entry ReminderEntry
 ---@return boolean
 local function IsCountdownText(entry)
     return entry.countdownExpirationTime ~= nil or entry.displayType == "expiring"
@@ -739,12 +663,37 @@ local function SetCountText(frame, text, key)
     frame.count:SetText(text)
 end
 
-local FormatRemainingTime = BR.StateHelpers.FormatRemainingTime
-local FormatCountdownTime = BR.StateHelpers.FormatCountdownTime
-local IsCountdownEntry = BR.StateHelpers.IsCountdownEntry
+local IsCountdownEntry = BR.Reminders.IsCountdownEntry
 
 local GetBuffIcons = BR.Icons.GetBuffIcons
-local ResolveFrameTexture = BR.Icons.ResolveFrameTexture
+local GetBuffTexture = BR.Icons.GetBuffTexture
+local GetPlayerRole = GameContext.GetPlayerRole
+
+---Resolve the role-dependent texture for a buff at render time. The caller must make
+---sure that `def.icons.byRole` is present.
+---@param def BuffDef
+---@return number? textureID
+local function ResolveRoleTexture(def)
+    local role = GetPlayerRole()
+    local id = role and def.icons.byRole[role]
+    if id then
+        return GetBuffTexture(id)
+    end
+    return GetBuffIcons(def)[1]
+end
+
+---@param frame BuffFrame
+---@return number? textureID
+local function ResolveFrameTexture(frame)
+    local def = frame.buffDef
+    if not def then
+        return nil
+    end
+    if def.icons and def.icons.byRole then
+        return ResolveRoleTexture(def)
+    end
+    return GetBuffIcons(def)[1]
+end
 
 ---A cosmetic override, for example warlock green fire on Burning Rush, is missing from the
 ---spell texture read at login, so the cached texture must be read again.
@@ -769,13 +718,13 @@ local function InvalidateBuffIconBySpellID(spellID)
             end
         end
     end
-    SetDirty()
+    BR.CallbackRegistry:TriggerEvent("RenderRequested", false)
 end
 
-local UpdateDisplay, ToggleTestMode
+local UpdateDisplay, RenderPublished, ToggleTestMode
 local ResetLayoutSignatures
 
--- UpdateDisplay wipes and reuses these tables on each cycle.
+-- Render wipes and reuses these tables on each cycle.
 local reusableVisibleKeys = {} ---@type table<string, boolean>
 local reusableMainBuffs = {}
 local reusableDetachedSink = {} -- Throw-away target for detached consumable post-processing
@@ -860,6 +809,23 @@ local function GetCachedGlowSettings(category, kind)
     }
     cache[category] = cached
     return cached
+end
+
+---@param entry ReminderEntry
+---@return GlowKind
+local function GlowKindOf(entry)
+    return entry.glowKindOverride or (entry.displayType == "expiring" and "expiring" or "missing")
+end
+
+---Whether the glow of a shown entry is on.
+---@param entry ReminderEntry
+---@return boolean
+local function IsGlowOn(entry)
+    local settings = GetCategorySettings(entry.category)
+    if GlowKindOf(entry) == "expiring" then
+        return settings.expiringGlowOn
+    end
+    return settings.missingGlowOn
 end
 
 ---Show a frame with overlay text styling
@@ -1319,7 +1285,7 @@ local function CreateBuffFrame(buff, category)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
     do
         local cz, cx, cy = BR.TextPositions.Get("count")
-        BR.TextPositions.Apply(frame.count, frame, cz, cx, cy)
+        BR.TextAnchors.Apply(frame.count, frame, cz, cx, cy)
     end
     frame.count:SetTextColor(textColor[1], textColor[2], textColor[3], textAlpha)
     ApplyFont(frame.count, catSettings.countTextSize)
@@ -1327,7 +1293,7 @@ local function CreateBuffFrame(buff, category)
     frame.stackCount = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     do
         local sz, sx, sy = BR.TextPositions.Get("stackCount")
-        BR.TextPositions.Apply(frame.stackCount, frame, sz, sx, sy)
+        BR.TextAnchors.Apply(frame.stackCount, frame, sz, sx, sy)
     end
     frame.stackCount:Hide()
 
@@ -1339,7 +1305,7 @@ local function CreateBuffFrame(buff, category)
         frame.buffText = frame:CreateFontString(nil, "OVERLAY")
         local raidCs = db.categorySettings and db.categorySettings.raid
         local bz, bx, by = BR.TextPositions.Get("buffReminder")
-        BR.TextPositions.Apply(frame.buffText, frame, bz, bx, by)
+        BR.TextAnchors.Apply(frame.buffText, frame, bz, bx, by)
         ApplyFont(frame.buffText, (db.defaults and db.defaults.captionTextSize) or CODE_DEFAULTS.captionTextSize)
         frame.buffText:SetTextColor(textColor[1], textColor[2], textColor[3], textAlpha)
         frame.buffText:SetText(L["Overlay.Buff"])
@@ -1356,7 +1322,7 @@ local function CreateBuffFrame(buff, category)
         frame.subLabel:SetJustifyH("CENTER")
         frame.subLabel:SetWidth(iconWidth * SUBLABEL_WIDTH_FACTOR)
         local lz, lx, ly = BR.TextPositions.Get("buffReminder")
-        BR.TextPositions.Apply(frame.subLabel, frame, lz, lx, ly)
+        BR.TextAnchors.Apply(frame.subLabel, frame, lz, lx, ly)
         ApplyFont(frame.subLabel, (db.defaults and db.defaults.captionTextSize) or CODE_DEFAULTS.captionTextSize)
         frame.subLabel:SetTextColor(textColor[1], textColor[2], textColor[3], textAlpha)
         frame.subLabel:Hide()
@@ -1408,7 +1374,7 @@ local function GetOrCreateExtraFrame(frame, index)
     extra.stackCount = extra:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     do
         local sz, sx, sy = BR.TextPositions.Get("stackCount")
-        BR.TextPositions.Apply(extra.stackCount, extra, sz, sx, sy)
+        BR.TextAnchors.Apply(extra.stackCount, extra, sz, sx, sy)
     end
     extra.stackCount:Hide()
 
@@ -1418,7 +1384,7 @@ local function GetOrCreateExtraFrame(frame, index)
     extra.count = extra:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
     do
         local cz, cx, cy = BR.TextPositions.Get("count")
-        BR.TextPositions.Apply(extra.count, extra, cz, cx, cy)
+        BR.TextAnchors.Apply(extra.count, extra, cz, cx, cy)
     end
     extra.count:SetTextColor(textColor[1], textColor[2], textColor[3], textAlpha)
     ApplyFont(extra.count, catSettings.countTextSize)
@@ -1735,19 +1701,19 @@ local function PositionDetachedIcon(key, frame)
     container:Show()
 end
 
----Generate fake state entries for test mode, so that UpdateDisplay renders them through
----the normal pipeline.
+---Build the fake entries of test mode in Display tables, so that the engine state stays real.
+---@return table<CategoryName, VisibleEntryList>
 local function GenerateTestEntries()
     assert(testModeData, "GenerateTestEntries called with nil testModeData")
 
-    for _, entry in pairs(BR.BuffState.entries) do
+    for _, entry in pairs(testEntries) do
         entry.visible = false
-        entry.shouldGlow = false
         entry.countText = nil
         entry.overlayText = nil
         entry.countdownIcon = nil
         entry.countdownExpirationTime = nil
         entry.countdownDuration = nil
+        entry.expiresAt = nil
         entry.progressText = nil
         entry.petActions = nil
         entry.dynamicIcon = nil
@@ -1755,20 +1721,20 @@ local function GenerateTestEntries()
     end
 
     local raidIndex = 1
+    local defs = BR.profile and BR.profile.defaults
+    local share = (defs and defs.expirationShare or 25) / 100
 
     for _, category in ipairs(CATEGORIES) do
-        local exGlowEnabled = BR.Config.GetCategorySetting(category, "showExpirationGlow") ~= false
-        local missGlowEnabled = BR.Config.GetCategorySetting(category, "showMissingGlow") ~= false
         local threshold = BR.Config.GetCategorySetting(category, "expirationThreshold") or 15
         -- The sample buff lasts 60 min.
-        local testLead = BR.StateHelpers.AuraLead(3600, threshold * 60) or 0
+        local testLead = BR.Auras.Lead.Of(3600, threshold * 60, nil, share) or 0
         local testRemaining = min(testModeData.fakeRemaining, testLead)
         local expiringShown = false
 
         for i, buff in ipairs(BUFF_TABLES[category]) do
             local settingKey = buff.groupId or buff.key
             if IsBuffEnabled(settingKey) then
-                local entry = BR.BuffState.entries[buff.key]
+                local entry = testEntries[buff.key]
                 if not entry then
                     entry = {
                         key = buff.key,
@@ -1776,9 +1742,8 @@ local function GenerateTestEntries()
                         sortOrder = i,
                         visible = false,
                         displayType = "text",
-                        shouldGlow = false,
                     }
-                    BR.BuffState.entries[buff.key] = entry
+                    testEntries[buff.key] = entry
                 end
                 entry.category = category
                 entry.sortOrder = i
@@ -1787,20 +1752,17 @@ local function GenerateTestEntries()
                 if category == "raid" then
                     if threshold > 0 and not expiringShown then
                         entry.displayType = "expiring"
-                        entry.countText = FormatRemainingTime(testRemaining)
-                        entry.shouldGlow = exGlowEnabled
+                        entry.expiresAt = GetTime() + testRemaining
                         expiringShown = true
                     else
                         entry.displayType = "count"
                         local fakeBuffed = testModeData.fakeTotal - testModeData.fakeMissing[raidIndex]
                         entry.countText = fakeBuffed .. "/" .. testModeData.fakeTotal
-                        entry.shouldGlow = missGlowEnabled
                     end
                     raidIndex = raidIndex + 1
                 elseif category == "pet" then
                     entry.displayType = "text"
                     entry.overlayText = buff.overlayText
-                    entry.shouldGlow = missGlowEnabled
                     if buff.groupId == "pets" and BR.PetHelpers then
                         local actions = BR.PetHelpers.GetPetActions(playerClass)
                         if actions and #actions > 0 then
@@ -1810,20 +1772,17 @@ local function GenerateTestEntries()
                 else
                     entry.displayType = "text"
                     entry.overlayText = buff.overlayTextFn and buff.overlayTextFn() or buff.overlayText
-                    entry.shouldGlow = missGlowEnabled
 
-                    -- A loadout rule has no saved icon. The real evaluation sets dynamicIcon
-                    -- and subLabel, so the preview must set them too.
+                    -- A loadout rule has no saved icon, so the preview sets the icon and the label.
                     if category == "loadout" then
                         entry.dynamicIcon = BR.Loadouts.GetRuleIcon(buff)
                         entry.subLabel = buff.name
                     end
 
                     -- The first buff previews the expiration countdown.
-                    if threshold > 0 and not buff.noExpirationGlow and not expiringShown then
+                    if threshold > 0 and buff.expiryWarning ~= "never" and not expiringShown then
                         entry.displayType = "expiring"
-                        entry.countText = FormatRemainingTime(testRemaining)
-                        entry.shouldGlow = exGlowEnabled
+                        entry.expiresAt = GetTime() + testRemaining
                         expiringShown = true
                     end
                 end
@@ -1831,20 +1790,20 @@ local function GenerateTestEntries()
         end
     end
 
-    for _, list in pairs(BR.BuffState.visibleByCategory) do
+    for _, list in pairs(testVisibleByCategory) do
         wipe(list)
     end
-    for _, entry in pairs(BR.BuffState.entries) do
+    for _, entry in pairs(testEntries) do
         if entry.visible then
             local cat = entry.category
-            if not BR.BuffState.visibleByCategory[cat] then
-                BR.BuffState.visibleByCategory[cat] = {}
+            if not testVisibleByCategory[cat] then
+                testVisibleByCategory[cat] = {}
             end
-            tinsert(BR.BuffState.visibleByCategory[cat], entry)
+            tinsert(testVisibleByCategory[cat], entry)
         end
     end
 
-    for _, list in pairs(BR.BuffState.visibleByCategory) do
+    for _, list in pairs(testVisibleByCategory) do
         local sorted = true
         for j = 2, #list do
             if list[j].sortOrder < list[j - 1].sortOrder then
@@ -1854,6 +1813,7 @@ local function GenerateTestEntries()
         end
         list._sorted = sorted
     end
+    return testVisibleByCategory
 end
 
 -- Returns true when test mode is on after the toggle.
@@ -1861,8 +1821,9 @@ ToggleTestMode = function()
     if testMode then
         testMode = false
         testModeData = nil
-        -- previouslyVisibleKeys lacks the frames that test mode showed, so UpdateDisplay
-        -- would leave them visible.
+        wipe(testEntries)
+        wipe(testVisibleByCategory)
+        -- The wipe of previouslyVisibleKeys below stops the real render from hiding the test frames.
         for _, frame in pairs(buffFrames) do
             SetExpirationGlow(frame, false)
             frame:Hide()
@@ -1877,11 +1838,10 @@ ToggleTestMode = function()
         lastMainSignature = ""
         wipe(lastSplitSignatures)
         BR.CallbackRegistry:TriggerEvent("TestModeChanged", false)
-        UpdateDisplay()
         return false
     else
         -- Seed the fake values before testMode turns true. If the seed throws, testMode stays
-        -- false, and OnUpdate never calls GenerateTestEntries with nil testModeData.
+        -- false, and no render calls GenerateTestEntries with nil testModeData.
         local db = BR.profile
         local threshold = max(1, (db.defaults and db.defaults.expirationThreshold) or 15)
         local data = {
@@ -1944,7 +1904,7 @@ local function ApplyConsumableOverlays(frame, item, iconSize)
         end
         do
             local sz, sx, sy = BR.TextPositions.Get("statLabel")
-            BR.TextPositions.Apply(frame.statLabel, frame, sz, sx, sy)
+            BR.TextAnchors.Apply(frame.statLabel, frame, sz, sx, sy)
         end
         ApplyFont(frame.statLabel, BR.SecureButtons.ComputeConsumableFontSize("statLabel"))
         frame.statLabel:SetTextColor(1, 1, 1, 1)
@@ -1980,7 +1940,7 @@ local function ApplyConsumableOverlays(frame, item, iconSize)
             end
             do
                 local bz, bx, by = BR.TextPositions.Get("badge")
-                BR.TextPositions.Apply(frame.badgeLabel, frame, bz, bx, by)
+                BR.TextAnchors.Apply(frame.badgeLabel, frame, bz, bx, by)
             end
             ApplyFont(frame.badgeLabel, BR.SecureButtons.ComputeConsumableFontSize("badge"))
             frame.badgeLabel:SetTextColor(bc.r, bc.g, bc.b, 1)
@@ -2018,24 +1978,41 @@ local function ApplyItemCooldown(frame, item)
     frame.itemCooldown:SetCooldown(start, duration)
 end
 
----Sweep that fills toward the end of a countdown. A nil duration clears it.
 ---@param frame BuffFrame
----@param expTime? number
+local function StyleCountdownText(frame)
+    if not frame.countdown then
+        return
+    end
+    local catSettings = GetCategorySettings(GetEffectiveCategory(frame))
+    BR.CountdownText.Style(
+        frame.countdown,
+        frame,
+        catSettings[COUNT_TEXT_KEY],
+        catSettings.textColor or { 1, 1, 1 },
+        catSettings.textAlpha or 1
+    )
+end
+
+---Countdown toward endTime. The engine draws the number, and a duration adds a sweep that
+---fills toward the end. A nil endTime clears it.
+---@param frame BuffFrame
+---@param endTime? number
 ---@param duration? number
-local function ApplyCountdownSweep(frame, expTime, duration)
-    local sweep = frame.countdownSweep
-    if not (expTime and duration) then
-        if sweep then
-            sweep:Clear()
+local function ApplyCountdown(frame, endTime, duration)
+    local widget = frame.countdown
+    if not endTime then
+        if widget then
+            widget:Clear()
         end
         return
     end
-    if not sweep then
-        sweep = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate") --[[@as Cooldown]]
-        sweep:SetDrawBling(false)
-        sweep:SetHideCountdownNumbers(true)
-        sweep.noCooldownCount = true
-        sweep:EnableMouse(false)
+    if not widget then
+        widget = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate") --[[@as Cooldown]]
+        widget:SetDrawBling(false)
+        -- Shows the number whatever the cooldown-number setting of the client says.
+        widget:SetHideCountdownNumbers(false)
+        widget.noCooldownCount = true
+        widget:EnableMouse(false)
         -- The sweep is a child frame, so it draws over every region of the icon.
         -- The texts go on a carrier above it.
         local textHost = CreateFrame("Frame", nil, frame)
@@ -2045,12 +2022,17 @@ local function ApplyCountdownSweep(frame, expTime, duration)
         frame.count:SetParent(textHost)
         ---@diagnostic disable-next-line: undefined-field
         frame.stackCount:SetParent(textHost)
-        frame.countdownSweep = sweep
+        frame.countdown = widget
         frame.countdownTextHost = textHost
+        StyleCountdownText(frame)
     end
-    frame.countdownTextHost:SetFrameLevel(sweep:GetFrameLevel() + 2)
-    BLIZZARD_ICON_ART.AnchorCooldown(sweep, frame.icon, frame)
-    sweep:SetCooldown(expTime - duration, duration)
+    frame.countdownTextHost:SetFrameLevel(widget:GetFrameLevel() + 2)
+    BLIZZARD_ICON_ART.AnchorCooldown(widget, frame.icon, frame)
+    -- The edge draws even without the swipe.
+    widget:SetDrawSwipe(duration ~= nil)
+    widget:SetDrawEdge(duration ~= nil)
+    duration = duration or max(endTime - GetTime(), 0)
+    widget:SetCooldown(endTime - duration, duration)
 end
 
 ---Clear consumable overlays from a frame.
@@ -2092,14 +2074,13 @@ local function RestoreFallbackIcon(frame)
     end
 end
 
--- Bag items for a consumable frame, memoized for the render cycle. `false` records a
--- scan that found nothing, so an empty bag never repeats it.
+-- Bag items for a consumable frame, memoized for the render cycle. false records an empty result.
 ---@param frame BuffFrame
 ---@return table[]|false items
 local function GetCachedItems(frame)
     local items = frame._cachedItems
     if items == nil then
-        items = BR.SecureButtons.GetConsumableActionItems(frame.buffDef) or false
+        items = BR.ClickActions.GetConsumableItems(frame.buffDef) or false
         frame._cachedItems = items
     end
     return items
@@ -2130,7 +2111,7 @@ local function GetSameStatItems(frame, items)
     return list
 end
 
--- Drop the memo so the next read rescans the bags.
+-- Drop the memo so the next read asks for the current click order.
 ---@param frame BuffFrame
 local function InvalidateCachedItems(frame)
     frame._cachedItems = nil
@@ -2186,7 +2167,7 @@ local function RenderVisibleEntry(frame, entry)
 
     frame.stackCount:Hide()
 
-    -- These fields are a State snapshot, so no flag can change in the middle of a cycle.
+    -- These fields are a Reminders snapshot, so no flag can change in the middle of a cycle.
     local expTime = entry.countdownExpirationTime
     if expTime then
         SetIconDesaturated(frame.icon, false)
@@ -2194,47 +2175,21 @@ local function RenderVisibleEntry(frame, entry)
         if icon then
             frame.icon:SetTexture(icon)
         end
-        frame._br_countdown_exp = expTime
-        local remaining = expTime - GetTime()
-        if remaining > 0 then
-            SetCountText(frame, FormatCountdownTime(remaining), COUNT_TEXT_KEY)
-            frame.count:Show()
-            -- The handler reads the end from the frame, so a later render can move it.
-            if not frame._br_countdown_onupdate then
-                frame:SetScript("OnUpdate", function()
-                    local rem = (frame._br_countdown_exp or 0) - GetTime()
-                    if rem > 0 then
-                        frame.count:SetText(FormatCountdownTime(rem))
-                    else
-                        frame.count:Hide()
-                        frame:SetScript("OnUpdate", nil)
-                        frame._br_countdown_onupdate = nil
-                    end
-                end)
-                frame._br_countdown_onupdate = true
-            end
-        else
-            frame.count:Hide()
-        end
+        frame.count:Hide()
         if entry.progressText then
             ApplyFont(frame.stackCount, BR.SecureButtons.ComputeConsumableFontSize("stackCount"))
             frame.stackCount:SetText(entry.progressText)
             frame.stackCount:Show()
         end
-        ApplyCountdownSweep(frame, expTime, entry.countdownDuration)
+        ApplyCountdown(frame, expTime, entry.countdownDuration)
         frame:Show()
         SetExpirationGlow(frame, false)
         return true
     end
-    ApplyCountdownSweep(frame, nil)
-    if frame._br_countdown_onupdate then
-        frame:SetScript("OnUpdate", nil)
-        frame._br_countdown_onupdate = nil
-    end
-    frame._br_countdown_exp = nil
+    ApplyCountdown(frame, entry.expiresAt)
 
-    local glowKind = entry.glowKindOverride or (entry.displayType == "expiring" and "expiring" or "missing")
-    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, glowKind) or nil
+    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, GlowKindOf(entry)) or nil
+    local shouldGlow = IsGlowOn(entry)
 
     -- The render owns the icon. The consumable and pet paths below paint over it.
     local texture = entry.dynamicIcon or ResolveFrameTexture(frame)
@@ -2246,15 +2201,19 @@ local function RenderVisibleEntry(frame, entry)
         if frame.buffCategory == "consumable" then
             SetIconDesaturated(frame.icon, false)
         end
-        SetCountText(frame, entry.countText or "", COUNT_TEXT_KEY)
-        frame.count:Show()
+        if entry.expiresAt then
+            frame.count:Hide()
+        else
+            SetCountText(frame, entry.countText or "", COUNT_TEXT_KEY)
+            frame.count:Show()
+        end
         frame:Show()
-        SetExpirationGlow(frame, entry.shouldGlow, cachedGlow)
+        SetExpirationGlow(frame, shouldGlow, cachedGlow)
         if entry.displayType == "expiring" and BUFF_KEY_TO_CATEGORY[frame.key] then
             local items = GetCachedItems(frame)
             -- The icon must show the item the click uses. The bag sort puts the item
             -- behind the running aura first, so the icon and the aura agree when the
-            -- player carries it. With no bag item, entry.dynamicIcon shows the aura.
+            -- player carries it. With no bag item, entry.dynamicIcon shows the running consumable.
             local item = items and items[1] or nil
             ApplyItemCooldown(frame, item)
             if item then
@@ -2271,18 +2230,18 @@ local function RenderVisibleEntry(frame, entry)
             local result = ResolveConsumableFrame(frame)
             if result == "items" then
                 frame:Show()
-                SetExpirationGlow(frame, entry.shouldGlow, cachedGlow)
+                SetExpirationGlow(frame, shouldGlow, cachedGlow)
             elseif result == "missing" then
-                ShowTextFrame(frame, entry.overlayText, entry.shouldGlow, cachedGlow)
+                ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
             else
                 if testMode then
-                    ShowTextFrame(frame, entry.overlayText, entry.shouldGlow, cachedGlow)
+                    ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
                 else
                     return false
                 end
             end
         else
-            ShowTextFrame(frame, entry.overlayText, entry.shouldGlow, cachedGlow)
+            ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
         end
     end
 
@@ -2314,7 +2273,7 @@ end
 
 ---Apply consumable display mode (sub-icons or expanded extra frames) to a consumable frame.
 ---@param frame BuffFrame
----@param entry BuffStateEntry
+---@param entry ReminderEntry
 ---@param frameList table[] List to append extra frames to (for positioning)
 ---@param parentFrame Frame? Parent for extra frames
 local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
@@ -2388,13 +2347,9 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
     else
         BR.SecureButtons.SetItemRow(frame, nil)
         if displayMode == "expanded" and items and #items > 1 then
-            local cachedGlow = entry.category
-                    and GetCachedGlowSettings(
-                        entry.category,
-                        entry.glowKindOverride or (expiring and "expiring" or "missing")
-                    )
-                or nil
+            local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, GlowKindOf(entry)) or nil
             local expandedSize = ArtSize(frame)
+            local shouldGlow = IsGlowOn(entry)
             local stackFontSize = BR.SecureButtons.ComputeConsumableFontSize("stackCount")
             for i = 2, #items do
                 local extra = GetOrCreateExtraFrame(frame, i - 1)
@@ -2414,7 +2369,7 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
                     extra.stackCount:Hide()
                 end
                 extra:Show()
-                SetExpirationGlow(extra, entry.shouldGlow, cachedGlow)
+                SetExpirationGlow(extra, shouldGlow, cachedGlow)
                 -- Clear first, so that the overlays go away when the text toggle turns off.
                 ClearConsumableOverlays(extra)
                 if showText then
@@ -2483,7 +2438,7 @@ local function UpdatePetLabels(frame, petAction)
     local nameSize = size
     local familySize = size * 0.85
     ApplyFont(frame._br_pet_name_text, nameSize)
-    BR.TextPositions.Apply(frame._br_pet_name_text, frame, zone, offX, offY)
+    BR.TextAnchors.Apply(frame._br_pet_name_text, frame, zone, offX, offY)
     frame._br_pet_name_text:SetText(petAction.label or "")
     frame._br_pet_name_text:SetTextColor(1, 1, 1)
     frame._br_pet_name_text:Show()
@@ -2524,7 +2479,7 @@ local function SetupPetExtraFrame(frame, index, action, entry, cachedGlow, frame
     UpdatePetLabels(extra, action)
     BR.SecureButtons.ReapplyPetSpecIconIfHovered(extra)
     extra:Show()
-    SetExpirationGlow(extra, entry.shouldGlow, cachedGlow)
+    SetExpirationGlow(extra, IsGlowOn(entry), cachedGlow)
     if frameList then
         frameList[#frameList + 1] = extra
     end
@@ -2532,7 +2487,7 @@ end
 
 ---Apply pet display mode to a frame: expand into extra frames or restore generic icon.
 ---@param frame BuffFrame
----@param entry BuffStateEntry
+---@param entry ReminderEntry
 ---@param frameList? table[] List to append extra frames to (for positioning)
 local function ApplyPetDisplayMode(frame, entry, frameList)
     if not entry.petActions or #entry.petActions == 0 or not frame:IsShown() then
@@ -2571,7 +2526,7 @@ local function ApplyPetDisplayMode(frame, entry, frameList)
     end
     BR.SecureButtons.ReapplyPetSpecIconIfHovered(frame)
 
-    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, "missing") or nil
+    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, GlowKindOf(entry)) or nil
     local extraIndex = 0
     for i, action in ipairs(entry.petActions) do
         local showAsExtra = (petMode == "expanded" and i >= 2)
@@ -2592,18 +2547,18 @@ end
 ---@param id? string The reminder key or the category. Ignored for "all"
 ---@param label string The name of what the snooze hides
 function BR.Snooze(scope, id, label)
-    local record = BR.BuffState.Snooze(scope, id)
+    local record = BR.Reminders.Snooze(scope, id)
     if not record then
         return
     end
-    UpdateDisplay()
+    BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
     local message = record.rest and L["Display.SnoozeChat.Rest"] or L["Display.SnoozeChat.Loading"]
     print("|cff00ccffBuffReminders:|r " .. format(message, label))
 end
 
 local function ClearSnoozes()
-    BR.BuffState.EndSnoozes("all")
-    UpdateDisplay()
+    BR.Reminders.EndSnoozes("all")
+    BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
     print("|cff00ccffBuffReminders:|r " .. L["Display.UnsnoozeChat"])
 end
 
@@ -2619,14 +2574,6 @@ local SNOOZE_CATEGORY_LABELS = {
     custom = L["Category.CustomBuffs"],
     loadout = L["Category.LoadoutReminders"],
 }
-
-local function SnoozeCommand()
-    if BR.BuffState.CountSnoozes() > 0 then
-        ClearSnoozes()
-    else
-        BR.Snooze("all", nil, L["Menu.AllReminders"])
-    end
-end
 
 ---Open the right-click menu of a reminder. Out of combat only.
 ---@param owner table The frame that the menu opens at
@@ -2654,7 +2601,7 @@ function BR.Display.OpenReminderMenu(owner, frame)
         end)
         root:CreateDivider()
         local unsnooze = root:CreateButton(L["Menu.UnsnoozeAll"], ClearSnoozes)
-        unsnooze:SetEnabled(BR.BuffState.CountSnoozes() > 0)
+        unsnooze:SetEnabled(BR.Reminders.CountSnoozes() > 0)
         root:CreateDivider()
         root:CreateButton(L["Menu.Settings"], function()
             BR.Options.OpenReminderSettings(host.buffDef, category)
@@ -2679,96 +2626,55 @@ local function TryPlayBuffSound(key, buffSounds)
     end
 end
 
--- One armed timer for the next time-driven display change that State.Refresh computes,
--- for example a minute tick of a text, a threshold crossing, or a weapon enchant expiry.
--- Out of restricted contexts, it replaces fast polling. The slow safety tick in
--- StartUpdates bounds any change that the refresh missed.
-local nextChangeTimer, nextChangeAt
-local function ArmNextChangeTimer(refreshMode)
-    local delay = BR.BuffState.GetNextTimedChange()
-    local now = GetTime()
-    -- A group refresh recomputes only the group categories, so its candidate set is
-    -- incomplete. It keeps an earlier alarm of the last full refresh and only tightens it.
-    -- An early alarm costs one extra refresh. A late alarm leaves stale text.
-    if refreshMode == "group" and nextChangeAt and (not delay or now + delay >= nextChangeAt) then
-        return
-    end
-    if nextChangeTimer then
-        nextChangeTimer:Cancel()
-        nextChangeTimer = nil
-        nextChangeAt = nil
-    end
-    if not delay then
-        return
-    end
-    if delay < 0.5 then
-        delay = 0.5
-    end
-    nextChangeAt = now + delay
-    nextChangeTimer = C_Timer.NewTimer(delay, function()
-        nextChangeTimer = nil
-        nextChangeAt = nil
-        SetDirty("full")
-    end)
-end
+do
+    ---@param visibleByCategory table<CategoryName, VisibleEntryList>
+    ---@param refreshMode RefreshMode
+    ---@param hideReason HideAllReason?
+    local function Render(visibleByCategory, refreshMode, hideReason)
+        local groupOnly = refreshMode == "group"
 
----@param refreshMode? RefreshMode
-UpdateDisplay = function(refreshMode)
-    if not mainFrame then
-        return
-    end
-    refreshMode = refreshMode or "full"
-    local groupOnly = refreshMode == "group"
-
-    -- Clear the per-cycle caches before any early return.
-    wipe(categorySettingsCache)
-    if not groupOnly then
-        wipe(expiringGlowCache)
-        wipe(missingGlowCache)
-        for key in pairs(BUFF_KEY_TO_CATEGORY) do
-            local frame = buffFrames[key]
-            if frame then
-                InvalidateCachedItems(frame)
+        -- Clear the per-cycle caches before any early return.
+        wipe(categorySettingsCache)
+        if not groupOnly then
+            wipe(expiringGlowCache)
+            wipe(missingGlowCache)
+            for key in pairs(BUFF_KEY_TO_CATEGORY) do
+                local frame = buffFrames[key]
+                if frame then
+                    InvalidateCachedItems(frame)
+                end
             end
         end
-    end
 
-    if testMode then
-        GenerateTestEntries()
-    else
-        if BR.BuffState.GetHideAllReason(BR.profile) then
+        if hideReason then
             HideAllDisplayFrames()
             return
         end
 
-        BR.BuffState.Refresh(refreshMode)
-    end
+        local anyVisible = false
 
-    local visibleByCategory = BR.BuffState.visibleByCategory
-    local anyVisible = false
+        -- nil skips every sound check of the cycle.
+        local buffSounds = (not testMode and not suppressSound) and BR.profile.buffSounds or nil
+        if buffSounds and not next(buffSounds) then
+            buffSounds = nil
+        end
+        wipe(soundPlayedThisCycle)
 
-    -- nil skips every sound check of the cycle.
-    local buffSounds = (not testMode and not suppressSound) and BR.profile.buffSounds or nil
-    if buffSounds and not next(buffSounds) then
-        buffSounds = nil
-    end
-    wipe(soundPlayedThisCycle)
+        wipe(reusableVisibleKeys)
+        wipe(reusableMainBuffs)
 
-    wipe(reusableVisibleKeys)
-    wipe(reusableMainBuffs)
+        for _, catEntry in ipairs(GetSortedCategories()) do
+            local category = catEntry.name
+            local entries = visibleByCategory[category]
 
-    for _, catEntry in ipairs(GetSortedCategories()) do
-        local category = catEntry.name
-        local entries = visibleByCategory[category]
+            if entries and #entries > 0 then
+                if not entries._sorted then
+                    tsort(entries, sortComparator)
+                end
+                anyVisible = true
 
-        if entries and #entries > 0 then
-            if not entries._sorted then
-                tsort(entries, sortComparator)
-            end
-            anyVisible = true
-
-            if IsCategorySplit(category) then
-                local frames = {}
+                local split = IsCategorySplit(category)
+                local sink = split and {} or reusableMainBuffs
                 for _, entry in ipairs(entries) do
                     local frame = buffFrames[entry.key]
                     if frame then
@@ -2780,7 +2686,7 @@ UpdateDisplay = function(refreshMode)
                             if IsIconDetached(entry.key) then
                                 PositionDetachedIcon(entry.key, frame)
                             else
-                                frames[#frames + 1] = frame
+                                sink[#sink + 1] = frame
                             end
                             reusableVisibleKeys[entry.key] = true
                         end
@@ -2792,7 +2698,7 @@ UpdateDisplay = function(refreshMode)
                                     PositionDetachedIcon(entry.key, frame)
                                 end
                             else
-                                ApplyConsumableDisplayMode(frame, entry, frames, frame:GetParent())
+                                ApplyConsumableDisplayMode(frame, entry, sink, frame:GetParent())
                             end
                         elseif category == "pet" then
                             if IsIconDetached(entry.key) then
@@ -2803,172 +2709,129 @@ UpdateDisplay = function(refreshMode)
                                     PositionDetachedIcon(entry.key, frame)
                                 end
                             else
-                                ApplyPetDisplayMode(frame, entry, frames)
+                                ApplyPetDisplayMode(frame, entry, sink)
                             end
                         end
                     end
                 end
-                PositionSplitCategory(category, frames)
-            else
-                for _, entry in ipairs(entries) do
-                    local frame = buffFrames[entry.key]
-                    if frame then
-                        local shown = RenderVisibleEntry(frame, entry)
-                        if shown then
-                            if buffSounds and not previouslyVisibleKeys[entry.key] then
-                                TryPlayBuffSound(entry.key, buffSounds)
-                            end
-                            if IsIconDetached(entry.key) then
-                                PositionDetachedIcon(entry.key, frame)
-                            else
-                                reusableMainBuffs[#reusableMainBuffs + 1] = frame
-                            end
-                            reusableVisibleKeys[entry.key] = true
+                if split then
+                    PositionSplitCategory(category, sink)
+                end
+            end
+        end
+
+        for key in pairs(previouslyVisibleKeys) do
+            if not reusableVisibleKeys[key] then
+                local frame = buffFrames[key]
+                if frame then
+                    -- The glow overlay is a child of the frame, so Hide() pauses its OnUpdate.
+                    -- On re-show the glow continues, and SetExpirationGlow clears it if not needed.
+                    frame:Hide()
+                    InvalidateCachedItems(frame)
+                    UpdatePetLabels(frame, nil)
+                    if frame.extraFrames then
+                        for _, extra in ipairs(frame.extraFrames) do
+                            extra:Hide()
+                            UpdatePetLabels(extra, nil)
                         end
-                        if category == "consumable" then
-                            if IsIconDetached(entry.key) then
-                                wipe(reusableDetachedSink)
-                                ApplyConsumableDisplayMode(frame, entry, reusableDetachedSink, frame:GetParent())
-                                if shown then
-                                    PositionDetachedIcon(entry.key, frame)
-                                end
-                            else
-                                ApplyConsumableDisplayMode(frame, entry, reusableMainBuffs, frame:GetParent())
+                    end
+                    local detachKey = GetDetachKey(key)
+                    if detachedFrames[detachKey] then
+                        -- Grouped buffs share one container. It stays while another member is visible.
+                        local containerInUse = false
+                        for visibleKey in pairs(reusableVisibleKeys) do
+                            if GetDetachKey(visibleKey) == detachKey then
+                                containerInUse = true
+                                break
                             end
-                        elseif category == "pet" then
-                            if IsIconDetached(entry.key) then
-                                ApplyPetDisplayMode(frame, entry, nil)
-                                if shown then
-                                    PositionDetachedIcon(entry.key, frame)
-                                end
-                            else
-                                ApplyPetDisplayMode(frame, entry, reusableMainBuffs)
-                            end
+                        end
+                        if not containerInUse then
+                            detachedFrames[detachKey]:Hide()
                         end
                     end
                 end
             end
         end
-    end
+        wipe(previouslyVisibleKeys)
+        for key in pairs(reusableVisibleKeys) do
+            previouslyVisibleKeys[key] = true
+        end
+        suppressSound = false
 
-    for key in pairs(previouslyVisibleKeys) do
-        if not reusableVisibleKeys[key] then
-            local frame = buffFrames[key]
-            if frame then
-                -- The glow overlay is a child of the frame, so Hide() pauses its OnUpdate.
-                -- On re-show the glow continues, and SetExpirationGlow clears it if not needed.
-                frame:Hide()
-                InvalidateCachedItems(frame)
-                UpdatePetLabels(frame, nil)
-                if frame.extraFrames then
-                    for _, extra in ipairs(frame.extraFrames) do
-                        extra:Hide()
-                        UpdatePetLabels(extra, nil)
-                    end
-                end
-                local detachKey = GetDetachKey(key)
-                if detachedFrames[detachKey] then
-                    -- Grouped buffs share one container. It stays while another member is visible.
-                    local containerInUse = false
-                    for visibleKey in pairs(reusableVisibleKeys) do
-                        if GetDetachKey(visibleKey) == detachKey then
-                            containerInUse = true
+        PositionMainContainer(reusableMainBuffs)
+
+        PositionSplitCategories(visibleByCategory)
+
+        if not anyVisible then
+            HideAllDisplayFrames()
+        end
+        BR.Movers.UpdateAnchor()
+
+        -- Test mode hides the secure frames.
+        if not testMode then
+            BR.SecureButtons.ScheduleSecureSync()
+
+            -- Only UpdateActionButtons wires the click overlays of the expanded extra frames.
+            if not groupOnly and not InCombatLockdown() then
+                local displayMode = BR.profile.defaults.consumableDisplayMode
+                local resolveConsumables = displayMode == "expanded"
+                -- The bag event that starts a meal resolves before the refresh, and the end of a meal fires none.
+                local consumables = visibleByCategory.consumable
+                if not resolveConsumables and consumables then
+                    for _, entry in ipairs(consumables) do
+                        local frame = buffFrames[entry.key]
+                        if frame and frame._br_resolvedCountdown ~= IsCountdownEntry(entry) then
+                            resolveConsumables = true
                             break
                         end
                     end
-                    if not containerInUse then
-                        detachedFrames[detachKey]:Hide()
-                    end
                 end
-            end
-        end
-    end
-    wipe(previouslyVisibleKeys)
-    for key in pairs(reusableVisibleKeys) do
-        previouslyVisibleKeys[key] = true
-    end
-    suppressSound = false
-
-    PositionMainContainer(reusableMainBuffs)
-
-    PositionSplitCategories(visibleByCategory)
-
-    if not anyVisible then
-        HideAllDisplayFrames()
-    end
-    BR.Movers.UpdateAnchor()
-
-    -- Test mode hides the secure frames.
-    if not testMode then
-        ArmNextChangeTimer(refreshMode)
-        BR.SecureButtons.ScheduleSecureSync()
-
-        -- Only UpdateActionButtons wires the click overlays of the expanded extra frames.
-        if not groupOnly and not InCombatLockdown() then
-            local displayMode = (BR.profile.defaults or {}).consumableDisplayMode
-            local resolveConsumables = displayMode == "expanded"
-            -- The bag event that starts a meal resolves before the refresh, and the end of a meal fires none.
-            local consumables = visibleByCategory.consumable
-            if not resolveConsumables and consumables then
-                for _, entry in ipairs(consumables) do
-                    local frame = buffFrames[entry.key]
-                    if frame and frame._br_resolvedCountdown ~= IsCountdownEntry(entry) then
-                        resolveConsumables = true
-                        break
-                    end
+                if resolveConsumables then
+                    BR.SecureButtons.UpdateActionButtons("consumable")
                 end
+                BR.SecureButtons.UpdateActionButtons("pet")
+                BR.SecureButtons.UpdateActionButtons("custom")
+                -- An aura can change the action of a utility reminder (the camp stage).
+                BR.SecureButtons.UpdateActionButtons("utility")
             end
-            if resolveConsumables then
-                BR.SecureButtons.UpdateActionButtons("consumable")
+            -- The cast unit follows the roster, the auras, the remembered target and the bags.
+            if not InCombatLockdown() then
+                BR.SecureButtons.UpdateActionButtons("raid")
+                BR.SecureButtons.UpdateActionButtons("presence")
+                BR.SecureButtons.UpdateActionButtons("targeted")
+                BR.SecureButtons.RefreshHoverTip()
             end
-            BR.SecureButtons.UpdateActionButtons("pet")
-            BR.SecureButtons.UpdateActionButtons("custom")
-            -- An aura can change the action of a utility reminder (the camp stage).
-            BR.SecureButtons.UpdateActionButtons("utility")
-        end
-        -- The cast unit follows the roster, the auras, the remembered target and the bags.
-        if not InCombatLockdown() then
-            BR.SecureButtons.UpdateActionButtons("raid")
-            BR.SecureButtons.UpdateActionButtons("presence")
-            BR.SecureButtons.UpdateActionButtons("targeted")
         end
     end
-end
 
-local function StartUpdates()
-    if updateTicker then
-        updateTicker:Cancel()
-    end
-    -- In restricted contexts, secret group payloads make the aura events unreadable, so
-    -- the ticker refreshes on every tick. Elsewhere, the armed next-change timer owns the
-    -- time-driven updates, and the ticker fires only a slow safety refresh.
-    -- NewTicker passes the ticker to its callback, and a table argument corrupts dirtyMode.
-    local safetyTicks = 0
-    updateTicker = C_Timer.NewTicker(3, function()
-        safetyTicks = safetyTicks + 1
-        if safetyTicks >= 10 or BR.BuffState.IsRestricted() then
-            safetyTicks = 0
-            SetDirty("full")
-        end
-    end)
-    eventFrame:SetScript("OnUpdate", function()
-        if not dirty then
+    ---Render the published state, without a compute. Safe only after a change that the compute does not read.
+    ---@param refreshMode? RefreshMode
+    RenderPublished = function(refreshMode)
+        if not mainFrame then
             return
         end
-        local now = GetTime()
-        if now - lastUpdateTime < MIN_UPDATE_INTERVAL then
+        if testMode then
+            Render(GenerateTestEntries(), "full", nil)
             return
         end
-        local refreshMode = dirtyMode
-        dirty = false
-        dirtyMode = "full"
-        lastUpdateTime = now
-        UpdateDisplay(refreshMode)
+        Render(BR.Reminders.visibleByCategory, refreshMode or "full", BR.Reminders.hideReason)
+    end
+
+    UpdateDisplay = function()
+        if testMode then
+            RenderPublished()
+            return
+        end
+        if mainFrame then
+            BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
+        end
+    end
+
+    BR.CallbackRegistry:RegisterCallback("StateChanged", function(_, refreshMode)
+        if not testMode then
+            RenderPublished(refreshMode)
+        end
     end)
-    dirty = false
-    dirtyMode = "full"
-    lastUpdateTime = GetTime()
-    UpdateDisplay("full")
 end
 
 local ReparentBuffFrames
@@ -3063,12 +2926,10 @@ local function CreateCustomBuffFrameRuntime(customBuff)
     end
     local frame = CreateBuffFrame(customBuff, "custom")
     RegisterBuffFrame(customBuff.key, frame, "custom")
-    tinsert(CustomBuffs, customBuff)
-    GameContext.RebuildGlowRegistry()
     if BR.SecureButtons then
         BR.SecureButtons.UpdateActionButtons("custom")
     end
-    -- The next UpdateDisplay of the caller then repositions every frame.
+    -- The next render then repositions every frame.
     ResetLayoutSignatures()
 end
 
@@ -3182,11 +3043,28 @@ local function GetBuffDisplayName(key)
     return key
 end
 
+---Masque and the glow pool hold a frame and its extras until this call.
+---@param frame BuffFrame
+local function ReleaseBuffFrame(frame)
+    ApplyCountdown(frame, nil)
+    SetExpirationGlow(frame, false)
+    if masqueGroup then
+        masqueGroup:RemoveButton(frame)
+    end
+    for _, extra in ipairs(frame.extraFrames or {}) do
+        SetExpirationGlow(extra, false)
+        if masqueGroup then
+            masqueGroup:RemoveButton(extra)
+        end
+    end
+end
+
 ---Remove the frame of a custom buff that the user deletes at runtime.
 ---@param key string
 local function RemoveCustomBuffFrame(key)
     local frame = buffFrames[key]
     if frame then
+        ReleaseBuffFrame(frame)
         -- Unregister the state driver before the hide.
         if frame.clickOverlay and not InCombatLockdown() then
             UnregisterStateDriver(frame.clickOverlay, "visibility")
@@ -3223,21 +3101,10 @@ local function RemoveCustomBuffFrame(key)
             BR.SecureButtons.UnregisterSecureHost(frame)
         end
     end
-    local db = BR.profile
-    if db.detachedIcons then
-        db.detachedIcons[key] = nil
-    end
     if detachedFrames[key] then
         detachedFrames[key]:Hide()
     end
-    for i = #CustomBuffs, 1, -1 do
-        if CustomBuffs[i].key == key then
-            tremove(CustomBuffs, i)
-            break
-        end
-    end
-    GameContext.RebuildGlowRegistry()
-    -- The next UpdateDisplay of the caller then reclaims the slot.
+    -- The next render then reclaims the slot.
     ResetLayoutSignatures()
 end
 
@@ -3247,9 +3114,6 @@ end
 local function UpdateCustomBuffFrame(frame, customBuff)
     frame.displayName = customBuff.name
     frame.spellIDs = customBuff.spellID
-    -- An edit writes a new table to db.customBuffs[key], so the array holds a stale one.
-    BuildCustomBuffArray()
-    GameContext.RebuildGlowRegistry()
     -- The click actions read the new fields through buffDef.
     frame.buffDef = customBuff
     if BR.SecureButtons then
@@ -3271,49 +3135,29 @@ local function SyncCustomBuff(key)
     end
 end
 
----Create a frame for a newly added loadout rule (runtime add from the dialog).
+---Create the frame of a loadout rule at runtime.
 ---@param rule LoadoutRule
 local function CreateLoadoutRuleFrameRuntime(rule)
-    -- An edited rule keeps its key but can require another set, talent or loadout. The
-    -- invalidation must run before the mainFrame guard.
-    BR.BuffState.InvalidateLoadoutCache()
     if not mainFrame then
         return
     end
     local frame = CreateBuffFrame(rule, "loadout")
     RegisterBuffFrame(rule.key, frame, "loadout")
     WireLoadoutFrameClick(frame)
-    tinsert(LoadoutRules, rule)
-    -- State derives sortOrder from the array index, so the array keeps the key order of
-    -- BuildLoadoutRulesArray. The display order then matches the order after a reload.
-    tsort(LoadoutRules, function(a, b)
-        return a.key < b.key
-    end)
     ResetLayoutSignatures()
 end
 
----Tear down a loadout rule's frame and drop it from the runtime array.
 ---@param key string
 local function RemoveLoadoutRuleFrame(key)
-    BR.BuffState.InvalidateLoadoutCache()
     local frame = buffFrames[key]
     if frame then
+        ReleaseBuffFrame(frame)
         frame:Hide()
         frame:SetParent(nil)
         UnregisterBuffFrame(key)
     end
-    local db = BR.profile
-    if db.detachedIcons then
-        db.detachedIcons[key] = nil
-    end
     if detachedFrames[key] then
         detachedFrames[key]:Hide()
-    end
-    for i = #LoadoutRules, 1, -1 do
-        if LoadoutRules[i].key == key then
-            tremove(LoadoutRules, i)
-            break
-        end
     end
     ResetLayoutSignatures()
 end
@@ -3345,16 +3189,17 @@ local function UpdateVisuals()
 
         do
             local cz, cx, cy = BR.TextPositions.Get("count")
-            BR.TextPositions.Apply(frame.count, frame, cz, cx, cy)
+            BR.TextAnchors.Apply(frame.count, frame, cz, cx, cy)
         end
         if frame.stackCount then
             local sz, sx, sy = BR.TextPositions.Get("stackCount")
-            BR.TextPositions.Apply(frame.stackCount, frame, sz, sx, sy)
+            BR.TextAnchors.Apply(frame.stackCount, frame, sz, sx, sy)
         end
 
         local tc = catSettings.textColor or { 1, 1, 1 }
         local ta = catSettings.textAlpha or 1
         frame.count:SetTextColor(tc[1], tc[2], tc[3], ta)
+        StyleCountdownText(frame)
 
         frame:SetAlpha(catSettings.iconAlpha or 1)
 
@@ -3363,12 +3208,12 @@ local function UpdateVisuals()
             if frame.statLabel then
                 ApplyFont(frame.statLabel, BR.SecureButtons.ComputeConsumableFontSize("statLabel"))
                 local sz, sx, sy = BR.TextPositions.Get("statLabel")
-                BR.TextPositions.Apply(frame.statLabel, frame, sz, sx, sy)
+                BR.TextAnchors.Apply(frame.statLabel, frame, sz, sx, sy)
             end
             if frame.badgeLabel then
                 ApplyFont(frame.badgeLabel, BR.SecureButtons.ComputeConsumableFontSize("badge"))
                 local bz, bx, by = BR.TextPositions.Get("badge")
-                BR.TextPositions.Apply(frame.badgeLabel, frame, bz, bx, by)
+                BR.TextAnchors.Apply(frame.badgeLabel, frame, bz, bx, by)
             end
             if frame.qualityIcon then
                 local qOffset = (frame._br_borderInset or 0) - floor(artSize * 0.125)
@@ -3385,7 +3230,7 @@ local function UpdateVisuals()
             )
             frame.buffText:SetTextColor(tc[1], tc[2], tc[3], ta)
             local bz, bx, by = BR.TextPositions.Get("buffReminder")
-            BR.TextPositions.Apply(frame.buffText, frame, bz, bx, by)
+            BR.TextAnchors.Apply(frame.buffText, frame, bz, bx, by)
             frame.buffText:SetShown(frame.buffCategory == "raid" and ShouldShowBuffText())
         end
         if frame.subLabel then
@@ -3396,7 +3241,7 @@ local function UpdateVisuals()
             frame.subLabel:SetTextColor(tc[1], tc[2], tc[3], ta)
             frame.subLabel:SetWidth(width * SUBLABEL_WIDTH_FACTOR)
             local lz, lx, ly = BR.TextPositions.Get("buffReminder")
-            BR.TextPositions.Apply(frame.subLabel, frame, lz, lx, ly)
+            BR.TextAnchors.Apply(frame.subLabel, frame, lz, lx, ly)
         end
 
         ApplyBuffFrameMouse(frame, frame.buffCategory)
@@ -3412,9 +3257,9 @@ local function UpdateVisuals()
                 UpdateIconStyling(extra, catSettings)
                 do
                     local sz, sx, sy = BR.TextPositions.Get("stackCount")
-                    BR.TextPositions.Apply(extra.stackCount, extra, sz, sx, sy)
+                    BR.TextAnchors.Apply(extra.stackCount, extra, sz, sx, sy)
                     local cz, cx, cy = BR.TextPositions.Get("count")
-                    BR.TextPositions.Apply(extra.count, extra, cz, cx, cy)
+                    BR.TextAnchors.Apply(extra.count, extra, cz, cx, cy)
                 end
                 extra:SetAlpha(catSettings.iconAlpha or 1)
             end
@@ -3423,7 +3268,7 @@ local function UpdateVisuals()
     if BR.Masque.IsActive() then
         masqueGroup:ReSkin()
     end
-    UpdateDisplay()
+    RenderPublished()
 end
 
 -- ============================================================================
@@ -3432,7 +3277,7 @@ end
 
 local CallbackRegistry = BR.CallbackRegistry
 
----Reset the layout signatures, so that the next UpdateDisplay repositions every frame.
+---Reset the layout signatures, so that the next render repositions every frame.
 ResetLayoutSignatures = function()
     lastMainSignature = ""
     wipe(lastSplitSignatures)
@@ -3458,7 +3303,7 @@ CallbackRegistry:RegisterCallback("LayoutRefresh", function()
     ResetLayoutSignatures()
     InvalidateSortedCategories()
 
-    UpdateDisplay()
+    RenderPublished()
 end)
 
 local function RefreshDisplay()
@@ -3474,33 +3319,36 @@ local function RefreshDisplay()
 end
 CallbackRegistry:RegisterCallback("DisplayRefresh", RefreshDisplay)
 
--- The path names one entry, so only that frame changes.
-CallbackRegistry:RegisterCallback("CustomBuffsChanged", function(_, path)
-    local key = path and path:match("^customBuffs%.([^.]+)")
-    if key then
-        SyncCustomBuff(key)
+---The keys of the existing frames join the list keys, so a removed entry loses its frame.
+---@param list UserBuffList
+local function SyncUserBuffList(list)
+    local sync = list == "custom" and SyncCustomBuff or SyncLoadoutRule
+    local keys = {}
+    for key in pairs(buffFramesByCategory[list] or {}) do
+        keys[key] = true
     end
-    RefreshDisplay()
-end)
+    for _, buff in ipairs(BUFF_TABLES[list]) do
+        keys[buff.key] = true
+    end
+    for key in pairs(keys) do
+        sync(key)
+    end
+end
 
-CallbackRegistry:RegisterCallback("LoadoutRulesChanged", function(_, path)
-    local key = path and path:match("^loadoutReminders%.([^.]+)")
-    if key then
+---@param list UserBuffList
+---@param key? string The entry that changed. Without it, the whole list changed.
+CallbackRegistry:RegisterCallback("BuffListsChanged", function(_, list, key)
+    if key and list == "custom" then
+        SyncCustomBuff(key)
+    elseif key then
         SyncLoadoutRule(key)
+    else
+        SyncUserBuffList(list)
     end
-    RefreshDisplay()
 end)
 
 CallbackRegistry:RegisterCallback("VisibilityRefresh", function()
     UpdateDisplay()
-end)
-
-CallbackRegistry:RegisterCallback("RenderRequested", function(_, urgent)
-    if urgent then
-        UpdateDisplay()
-    else
-        SetDirty()
-    end
 end)
 
 CallbackRegistry:RegisterCallback("FramesReparent", function()
@@ -3568,17 +3416,11 @@ local function ToggleLock()
     return frameLocked
 end
 
-BR.Display.Update = UpdateDisplay
 BR.Display.ToggleTestMode = ToggleTestMode
-BR.Display.BuildCustomBuffArray = BuildCustomBuffArray
-BR.Display.BuildLoadoutRulesArray = BuildLoadoutRulesArray
-BR.Display.SetPlayerClass = function(class)
-    playerClass = class
-end
+BR.Display.ClearSnoozes = ClearSnoozes
 BR.Display.ToggleLock = ToggleLock
 BR.Display.IsFrameLocked = IsFrameLocked
 BR.Display.SetFrameLocked = SetFrameLocked
-BR.Display.UpdateVisuals = UpdateVisuals
 BR.Display.IsTestMode = function()
     return testMode
 end
@@ -3610,111 +3452,13 @@ BR.Masque = {
     end,
 }
 
----The first argument after the command word, or nil.
----@param msg string
----@return string?
-local function SlashArg(msg)
-    return msg:match("^%S+%s+(%S+)")
-end
-
----@type table<string, fun(msg: string)>
-local SLASH_COMMANDS = {
-    test = function()
-        ToggleTestMode()
-        BR.Components.RefreshAll()
-    end,
-    snooze = SnoozeCommand,
-    lock = function()
-        SetFrameLocked(true)
-        BR.Components.RefreshAll()
-        print("|cff00ccffBuffReminders:|r " .. L["Display.FramesLocked"])
-    end,
-    unlock = function()
-        SetFrameLocked(false)
-        BR.Components.RefreshAll()
-        print("|cff00ccffBuffReminders:|r " .. L["Display.FramesUnlocked"])
-    end,
-    minimap = function()
-        BR.aceDB.global.minimap.hide = not BR.aceDB.global.minimap.hide
-        if BR.MinimapButton then
-            if BR.aceDB.global.minimap.hide then
-                BR.MinimapButton.Icon:Hide("BuffReminders")
-                print("|cff00ccffBuffReminders:|r " .. L["Display.MinimapHidden"])
-            else
-                BR.MinimapButton.Icon:Show("BuffReminders")
-                print("|cff00ccffBuffReminders:|r " .. L["Display.MinimapShown"])
-            end
-        end
-        BR.Components.RefreshAll()
-    end,
-    runedebug = function()
-        BR.Display.PrintRuneDebug()
-    end,
-    secretdebug = function(msg)
-        BR.Display.PrintSecretDebug(SlashArg(msg))
-    end,
-    spelldebug = function()
-        BR.Display.ShowSpellDebug()
-    end,
-    auras = function(msg)
-        BR.Options.Dialogs.AuraPicker.Show(SlashArg(msg))
-    end,
-    shownew = function(msg)
-        local WhatsNew = BR.Options.WhatsNew
-        local arg = SlashArg(msg)
-        local counts = WhatsNew.GetCohorts()
-        local seen = BR.aceDB.global.seenVersions or {}
-        local PREFIX = "|cff00ccffBuffReminders what's-new:|r "
-        if arg == "all" then
-            BR.aceDB.global.seenVersions = {}
-            WhatsNew.Refresh()
-            print(PREFIX .. "cleared every cohort - all tagged features will show as new (open options).")
-        elseif arg then
-            if counts[arg] then
-                WhatsNew.Unsee(arg)
-                print(PREFIX .. "un-acknowledged " .. arg .. " (" .. counts[arg] .. " item(s)) - open options to view.")
-            else
-                local known = {}
-                for cohort in pairs(counts) do
-                    known[#known + 1] = cohort
-                end
-                print(PREFIX .. "unknown cohort '" .. arg .. "'. Known: " .. table.concat(known, ", "))
-            end
-        else
-            local any = false
-            for cohort, n in pairs(counts) do
-                any = true
-                print(PREFIX .. cohort .. " - " .. n .. " item(s) - " .. (seen[cohort] and "seen" or "UNSEEN"))
-            end
-            print(PREFIX .. (any and "usage: /br shownew <cohort>|all" or "no cohorts registered."))
-        end
-    end,
-}
-
----@param msg string
-local function SlashHandler(msg)
-    local command = SLASH_COMMANDS[(msg:match("^(%S*)") or ""):lower()]
-    if command then
-        command(msg)
-    else
-        BR.Options.Toggle()
-    end
-end
-
-SLASH_BUFFREMINDERS1 = "/br"
-SLASH_BUFFREMINDERS2 = "/buffreminders"
-SlashCmdList["BUFFREMINDERS"] = SlashHandler
-
-eventFrame = CreateFrame("Frame")
-UpdateAuraEventRegistration()
-
 -- The repair macro branches on whether the repair mount can be summoned here, and
 -- that answer follows the subzone. Subzone crossings are frequent, so the secure
 -- rebuild waits for a changed verdict. A verdict that changes in combat still
 -- lands: PLAYER_REGEN_ENABLED rebuilds every action button.
 local lastRepairMountUsable
 local function RefreshRepairAction()
-    local usable = BR.BuffState.IsRepairMountUsable()
+    local usable = GameContext.Equipment.IsRepairMountUsable()
     if usable == lastRepairMountUsable then
         return
     end
@@ -3725,23 +3469,10 @@ end
 local eventHandlers = {}
 
 eventHandlers.PLAYER_ENTERING_WORLD = function()
-    UpdateAuraEventRegistration()
-    BR.StateHelpers.ScanEatingState()
     DisplayFonts.Resolve()
     if not mainFrame then
         InitializeFrames()
-        -- Wire the categories that can resolve a click action: click-to-cast on,
-        -- custom buffs with their own action, or a category that hosts a chat
-        -- request, which answers the Chat Requests toggle instead.
-        for _, cat in ipairs(CATEGORIES) do
-            if
-                BR.Config.GetCategorySetting(cat, "clickable") == true
-                or cat == "custom"
-                or BR.ChatRequest.WantsCategory(cat)
-            then
-                BR.SecureButtons.UpdateActionButtons(cat)
-            end
-        end
+        BR.SecureButtons.RefreshOverlaySpells()
         -- The client applies some cosmetic overrides after login, for example warlock green
         -- fire on Burning Rush. The resolve also covers a custom buff with the same spell ID.
         C_Timer.After(2, function()
@@ -3761,19 +3492,25 @@ eventHandlers.PLAYER_ENTERING_WORLD = function()
     -- the repair macro waits for the zone to settle.
     lastRepairMountUsable = nil
     C_Timer.After(1, RefreshRepairAction)
-    if not GameContext.IsInCombat() then
-        StartUpdates()
-    end
-    -- Glow events can fire after a reload.
-    C_Timer.After(0.5, SetDirty)
     C_Timer.After(1.5, BR.Icons.PreFillIconCaches)
 end
 
--- Instance-group state can flip on a zone change without GROUP_ROSTER_UPDATE
--- (delves and follower dungeons have no loading screen).
+-- In test mode, the Scheduler computes nothing, so a request re-renders the preview. The render
+-- waits one frame, so that a handler of the same event that hides the frames runs first.
+local testRenderPending = false
+local function RenderTestPreview()
+    testRenderPending = false
+    if testMode then
+        RenderPublished()
+    end
+end
+
 CallbackRegistry:RegisterCallback("RenderRequested", function(_, _, reason)
+    if testMode and not testRenderPending then
+        testRenderPending = true
+        C_Timer.After(0, RenderTestPreview)
+    end
     if reason == "zoneSettled" then
-        UpdateAuraEventRegistration()
         RefreshRepairAction()
     end
 end)
@@ -3782,153 +3519,38 @@ end)
 eventHandlers.ZONE_CHANGED = RefreshRepairAction
 eventHandlers.ZONE_CHANGED_INDOORS = RefreshRepairAction
 
+-- The chat-request prefix follows the party, raid and instance transitions. A rebuild in
+-- PreClick comes too late: the secure dispatcher can read the old macrotext and send to
+-- the wrong channel.
 eventHandlers.GROUP_ROSTER_UPDATE = function()
-    UpdateAuraEventRegistration()
-    SetDirty("group")
-    -- The chat-request prefix follows the party, raid and instance transitions. A rebuild in
-    -- PreClick comes too late: the secure dispatcher can read the old macrotext and send to
-    -- the wrong channel.
     BR.SecureButtons.RefreshChatRequestMacros()
 end
 eventHandlers.GROUP_FORMED = eventHandlers.GROUP_ROSTER_UPDATE
 
--- A role can change without a roster change, and the roles decide whether the
--- refreshment-table reminder shows.
-eventHandlers.PLAYER_ROLES_ASSIGNED = function()
-    SetDirty("group")
-end
-
 eventHandlers.PLAYER_REGEN_ENABLED = function()
-    UpdateAuraEventRegistration()
-    BR.StateHelpers.ScanEatingState()
     BR.SecureButtons.RefreshOverlaySpells()
-    StartUpdates()
 end
 
-eventHandlers.PLAYER_REGEN_DISABLED = function()
-    UpdateAuraEventRegistration()
-    SetDirty()
-end
-eventHandlers.ENCOUNTER_START = eventHandlers.PLAYER_REGEN_DISABLED
-
-eventHandlers.ENCOUNTER_END = function()
-    UpdateAuraEventRegistration()
-    SetDirty()
-end
-
-eventHandlers.PLAYER_DEAD = function()
-    HideAllDisplayFrames()
-end
-
+-- A ghost cannot mount, so a corpse run resolves the repair macro to the item.
 eventHandlers.PLAYER_UNGHOST = function()
-    SetDirty("full")
-    -- A ghost cannot mount, so a corpse run resolves the repair macro to the item.
     RefreshRepairAction()
 end
-
-eventHandlers.UNIT_AURA = function(arg1, arg2)
-    if not IsTrackedDisplayUnit(arg1) then
-        return
-    end
-    if arg1 == "player" then
-        BR.StateHelpers.UpdateEatingState(arg2)
-        SetDirty("full")
-    elseif arg1 == "pet" then
-        SetDirty("full")
-    elseif BR.BuffState.GroupAuraUpdateMatters(arg1, arg2) then
-        -- Most group payloads, for example HoTs, procs and debuffs, cannot affect the display
-        -- and skip the rescan. The 3-second fallback ticker bounds what the filter cannot
-        -- see: secret values and unrecordable instance IDs.
-        SetDirty("group")
-    end
-end
-
-eventHandlers.UNIT_FLAGS = function(arg1)
-    if IsTrackedDisplayUnit(arg1) then
-        if arg1 == "player" or arg1 == "pet" then
-            SetDirty("full")
-        else
-            SetDirty("group")
-        end
-    end
-end
-eventHandlers.UNIT_CONNECTION = eventHandlers.UNIT_FLAGS
-eventHandlers.UNIT_PHASE = eventHandlers.UNIT_FLAGS
-
-eventHandlers.UNIT_PET = function(arg1)
-    if arg1 == "player" then
-        SetDirty("full")
-    end
-end
-
-eventHandlers.PET_BAR_UPDATE = function()
-    SetDirty()
-end
-
-eventHandlers.UPDATE_SHAPESHIFT_FORM = function()
-    SetDirty()
-end
-eventHandlers.UPDATE_SHAPESHIFT_FORMS = eventHandlers.UPDATE_SHAPESHIFT_FORM
-
-eventHandlers.PET_STABLE_UPDATE = function()
-    SetDirty()
-end
-
-eventHandlers.PLAYER_DIFFICULTY_CHANGED = function()
-    SetDirty()
-end
-
--- A keystone changes the challenge map ID and the difficulty without a loading screen,
--- so the cached instance context must refill. PLAYER_DIFFICULTY_CHANGED does not fire
--- for every member.
-eventHandlers.CHALLENGE_MODE_START = function()
-    SetDirty()
-end
-eventHandlers.CHALLENGE_MODE_COMPLETED = eventHandlers.CHALLENGE_MODE_START
-eventHandlers.CHALLENGE_MODE_RESET = eventHandlers.CHALLENGE_MODE_START
-
-eventHandlers.PVP_MATCH_STATE_CHANGED = function()
-    SetDirty()
-end
-
--- GameContext updates the state for these events. Display only requests the render.
--- SetDirty cannot be the handler: it takes the first event argument as its mode.
-eventHandlers.PLAYER_UPDATE_RESTING = function()
-    SetDirty()
-end
-eventHandlers.PLAYER_LEVEL_UP = eventHandlers.PLAYER_UPDATE_RESTING
-eventHandlers.UPDATE_EXPANSION_LEVEL = eventHandlers.PLAYER_UPDATE_RESTING
-eventHandlers.PLAYER_MOUNT_DISPLAY_CHANGED = eventHandlers.PLAYER_UPDATE_RESTING
-eventHandlers.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = eventHandlers.PLAYER_UPDATE_RESTING
-eventHandlers.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = eventHandlers.PLAYER_UPDATE_RESTING
-eventHandlers.ACTIVE_TALENT_GROUP_CHANGED = eventHandlers.PLAYER_UPDATE_RESTING
 
 eventHandlers.PLAYER_SPECIALIZATION_CHANGED = function(arg1)
     if arg1 ~= "player" then
         return
     end
     BR.SecureButtons.RefreshOverlaySpells()
-    UpdateDisplay()
-    -- Spells can become available shortly after a spec swap. An external loadout addon
-    -- rebuilds its list after a short delay, so the loadout verdicts clear again too.
+    -- Spells can become available shortly after a spec swap.
     C_Timer.After(0.5, function()
         if not InCombatLockdown() then
             BR.SecureButtons.RefreshOverlaySpells()
         end
-        GameContext.Invalidate("loadout")
-        SetDirty()
     end)
 end
 
 eventHandlers.TRAIT_CONFIG_UPDATED = function()
     BR.SecureButtons.RefreshOverlaySpells()
-    SetDirty()
-    -- An external loadout addon rebuilds its list after a short delay, so the loadout
-    -- verdicts clear again.
-    C_Timer.After(0.5, function()
-        GameContext.Invalidate("loadout")
-        SetDirty()
-    end)
 end
 
 do
@@ -3939,10 +3561,9 @@ do
         BR.SecureButtons.RefreshOverlaySpells()
     end
 
+    -- A stored click action keeps its spell ID, so a newly learned rank needs a resolve.
+    -- The event comes in bursts, so one resolve covers the burst.
     eventHandlers.SPELLS_CHANGED = function()
-        SetDirty()
-        -- A stored click action keeps its spell ID, so a newly learned rank needs a resolve.
-        -- The event comes in bursts, so one resolve covers the burst.
         if not overlayRefreshPending then
             overlayRefreshPending = true
             C_Timer.After(0.2, RefreshOverlaySpellsSoon)
@@ -3950,22 +3571,7 @@ do
     end
 end
 
-eventHandlers.PLAYER_EQUIPMENT_CHANGED = function()
-    SetDirty()
-end
-
-eventHandlers.UPDATE_INVENTORY_DURABILITY = function()
-    SetDirty()
-end
-
-eventHandlers.EQUIPMENT_SETS_CHANGED = function()
-    -- A set icon can change too, so the rule array rebuilds. The rebuild clears the loadout cache.
-    BuildLoadoutRulesArray()
-    SetDirty()
-end
-
 eventHandlers.BAG_UPDATE_DELAYED = function()
-    SetDirty()
     BR.SecureButtons.UpdateActionButtons("consumable")
     BR.SecureButtons.UpdateActionButtons("utility")
 end
@@ -3975,28 +3581,22 @@ eventHandlers.NEW_MOUNT_ADDED = function()
     BR.SecureButtons.UpdateActionButtons("utility")
 end
 
-eventHandlers.UNIT_ENTERED_VEHICLE = function(arg1)
-    if arg1 == "player" then
-        UpdateDisplay()
-    end
-end
-eventHandlers.UNIT_EXITED_VEHICLE = eventHandlers.UNIT_ENTERED_VEHICLE
-
 -- Icon sizes, borders and gaps snap to the screen pixel grid, which moves with the scale and
 -- the resolution. UIParent:SetScale() from another addon fires no event, and a scale slider
 -- calls it every frame, so one refresh covers the calls of a short window.
+local pixelGridPending = false
 local function OnPixelGridChanged()
     if not mainFrame then
         -- No layout yet, but the externals can hold pixel-sized fonts already.
         DisplayFonts.Resolve()
         return
     end
-    if eventFrame._br_pixelGridPending then
+    if pixelGridPending then
         return
     end
-    eventFrame._br_pixelGridPending = true
+    pixelGridPending = true
     C_Timer.After(0.2, function()
-        eventFrame._br_pixelGridPending = nil
+        pixelGridPending = false
         CallbackRegistry:TriggerEvent("VisualsRefresh")
     end)
 end
@@ -4009,23 +3609,4 @@ eventHandlers.EDIT_MODE_LAYOUTS_UPDATED = function()
     BR.SecureButtons.ScheduleSecureSync()
 end
 
-eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
-    GameContext.HandleEvent(event, arg1, arg2, arg3)
-    local handler = eventHandlers[event]
-    if handler then
-        handler(arg1, arg2, arg3)
-    end
-end)
-
-local SELF_REGISTERED_EVENTS = { UNIT_AURA = true }
-local function RegisterIfValid(event)
-    if not SELF_REGISTERED_EVENTS[event] then
-        BR.Client.RegisterEvent(eventFrame, event)
-    end
-end
-for event in pairs(eventHandlers) do
-    RegisterIfValid(event)
-end
-for event in GameContext.EachEvent() do
-    RegisterIfValid(event)
-end
+BR.Scheduler.SetEventListener(eventHandlers)

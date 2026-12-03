@@ -7,7 +7,7 @@ local BR = ns
 -- ============================================================================
 -- Dots for the features of a release that the user did not acknowledge yet. A cohort is
 -- an opaque label, new while `BR.aceDB.global.seenVersions` does not hold it. No code
--- compares versions, so the v7.1.6 token and prerelease suffixes stay safe.
+-- compares versions, so the v7.2.0 token and prerelease suffixes stay safe.
 -- The module owns state and lifecycle only. Each dot is drawn where its UI lives.
 
 BR.Options.WhatsNew = {}

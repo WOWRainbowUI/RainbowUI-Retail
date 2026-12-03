@@ -2,12 +2,11 @@ local _, ns = ...
 ---@class BR
 local BR = ns
 
--- Pet state: the creature family of the current pet and its happiness.
-
----@class BuffState
-local BuffState = BR.BuffState
+-- Cached facts of the current pet.
 
 local Plain = BR.Secret.Plain
+
+local Pets = {}
 
 -- Creature family of the current pet (false = no pet, nil = unresolved).
 ---@type number|false|nil
@@ -21,7 +20,7 @@ local GetPetHappiness = C_PetInfo and C_PetInfo.GetPetHappiness
 
 ---Creature family of the current pet (cached).
 ---@return number|false|nil familyID false = no pet, nil = unresolved or secret, not cached so later refreshes retry
-function BuffState.GetPetFamily()
+function Pets.GetPetFamily()
     if cachedPetFamily == nil then
         if not UnitExists("pet") then
             cachedPetFamily = false
@@ -37,24 +36,13 @@ function BuffState.GetPetFamily()
     return cachedPetFamily
 end
 
----Check whether the player's current pet is not an allowed demon. Returns false
----when there is no pet, no desired demon, or an unresolved family.
----@return boolean
-function BuffState.IsWrongDemonPet()
-    if not BR.PetHelpers.GetDesiredWarlockDemon() then
-        return false
-    end
-    local familyID = BuffState.GetPetFamily()
-    return familyID ~= nil and familyID ~= false and not BR.PetHelpers.IsAllowedWarlockFamily(familyID)
-end
-
-function BuffState.InvalidatePetCache()
+local function InvalidatePetCache()
     cachedPetFamily = nil
 end
 
 ---Happiness of the current pet (cached): 1 unhappy, 2 content, 3 happy.
 ---@return number? happiness nil without a pet or on a client without pet happiness
-function BuffState.GetPetHappiness()
+function Pets.GetPetHappiness()
     if not GetPetHappiness then
         return nil
     end
@@ -73,9 +61,11 @@ function BuffState.GetPetHappiness()
     return cachedPetHappiness or nil
 end
 
-function BuffState.InvalidatePetHappinessCache()
+local function InvalidatePetHappinessCache()
     cachedPetHappiness = nil
 end
 
-BR.GameContext.RegisterCache("pet", BuffState.InvalidatePetCache)
-BR.GameContext.RegisterCache("petHappiness", BuffState.InvalidatePetHappinessCache)
+BR.GameContext.Pets = Pets
+
+BR.GameContext.RegisterCache("pet", InvalidatePetCache)
+BR.GameContext.RegisterCache("petHappiness", InvalidatePetHappinessCache)
