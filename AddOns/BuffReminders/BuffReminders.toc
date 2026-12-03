@@ -7,7 +7,6 @@
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
 ## X-Wago-ID: qGYZZjNg
-## Dependencies: Ace3
 ## OptionalDeps: Masque, LibCustomGlow-1.0
 ## IconTexture: Interface\AddOns\BuffReminders\icon.tga
 ## Category: Buffs & Debuffs
