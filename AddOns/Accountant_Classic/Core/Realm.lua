@@ -484,6 +484,8 @@ local function moveCharacter(ctx, from, name, target)
 			ctx.roll(target, name, dst)
 			local zone = Realm.MergeCharacterData(src, dst, zsrc, zdst, ctx.periods)
 			if zoneDB then zoneDB[target][name] = zone end
+			-- Fields outside the classic record (e.g. CurrencyTracker's currencyData).
+			if ctx.mergeExtra then ctx.mergeExtra(src, dst) end
 			merged = true
 		else
 			saveData[target][name] = src

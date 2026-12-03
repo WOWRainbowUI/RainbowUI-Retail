@@ -1907,6 +1907,11 @@ function lib:ToggleDropDownMenu(level, value, dropDownFrame, anchorName, xOffset
 				listFrame.isCounting = 1;
 			end
 		end
+
+		if (L_USE_MAINLINE_API and SmartNavigation) then
+			SmartNavigation:OnDropDownShown(listFrame);
+		end
+
 		return true;
 	end
 end

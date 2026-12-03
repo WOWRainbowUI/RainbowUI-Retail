@@ -8,6 +8,8 @@ L["(%d+) Gold"] = "(%d+) oro"
 L["(%d+) Silver"] = "(%d+) argento"
 L["(%d+) Copper"] = "(%d+) rame"
 
+L["Gold"] = "Oro"
+L["Summary"] = "Riepilogo"
 -- History ledger
 L["Remove, keep history"] = "Rimuovi e conserva la cronologia"
 L["Remove with history"] = "Rimuovi insieme alla cronologia"

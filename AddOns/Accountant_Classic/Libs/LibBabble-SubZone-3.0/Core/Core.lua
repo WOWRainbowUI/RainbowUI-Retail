@@ -12,7 +12,9 @@ local MAJOR_VERSION = "LibBabble-SubZone-3.0"
 -- MINOR_VERSION must increase with every release. It used to be derived from the SVN
 -- Rev keyword (last SVN revision: 268, i.e. 100268); it is now set manually so that
 -- Git and SVN builds share the same value.
-local MINOR_VERSION = 100301
+-- For now the naming convention rule is based on our release name, for example, 12.1-release5 would correspond to 120105.
+-- Do not confused with WoW's release number like 12.1.5 --> 120105; this is purely for the library's versioning.
+local MINOR_VERSION = 120105
 
 local _G = getfenv(0)
 
