@@ -1,4 +1,3 @@
-## Dependencies: Ace3
 ## Interface: 120107, 110207, 16001
 ## X-Curse-Project-ID: 48863
 ## X-Wago-ID: BKpq0BGE
@@ -13,19 +12,17 @@
 ## Notes-ptBR: Myslot é para transferir configurações entre contas. Feedback: farmer1992@gmail.com
 ## Notes-ruRU: Myslot предназначен для передачи настроек между учетными записями. Обратная связь: farmer1992@gmail.com
 ## Notes-zhCN: Myslot 用于在账户之间传输设置。反馈: farmer1992@gmail.com
-## Notes-zhTW: Myslot 用於在帳號之間傳輸設定。反饋: farmer1992@gmail.com
 ## Author: Boshi Lian(farmer1992@gmail.com)
 ## Version: v6.3.2
 ## SavedVariables: MyslotExports
 ## SavedVariablesPerCharacter: MyslotSettings
 ## IconTexture: Interface\AddOns\Myslot\Myslot.blp
 
-## Title-zhTW: |cff00CCFF[快捷列]|r 匯出/匯入
-## Notes-zhTW: Myslot |n|n用來備份、複製與搬移快捷列配置、巨集及按鍵綁定。特別適合在不同角色、帳號、伺服器或電腦之間快速重建操作配置時使用。|n|n|cffffd200使用方法: |r點小地圖按鈕進行設定。
-## X-Category-zhTW: 介面
 ## DefaultState: disabled
 
-
+## Title-zhTW: |cff00CCFF[快捷列]|r 匯出/匯入
+## Notes-zhTW: Myslot |n|n用來備份、複製與搬移快捷列配置、巨集及按鍵綁定。特別適合在不同角色、帳號、伺服器或電腦之間快速重建操作配置時使用。|n|n|cffffd200使用方法: |r點小地圖按鈕進行設定。
+## Category-zhTW: 介面
 
 libs\base64.lua
 libs\crc32.lua
@@ -40,4 +37,3 @@ Myslot.lua
 gui.lua
 share.lua
 options.lua
-
