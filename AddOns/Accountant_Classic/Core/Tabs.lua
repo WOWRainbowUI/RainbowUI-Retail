@@ -4,6 +4,7 @@
 -----------------------------------------------------------------------------------------------------
 
 local _G = getfenv(0)
+local LibStub = _G.LibStub
 ---@class ACNamespace
 local private = select(2, ...)
 
@@ -51,26 +52,40 @@ local function createRetailTabTextures(tab)
 	tab.Text = text
 end
 
----@param parent ACMainFrame
----@param index integer
----@param text string
+---Creates a bottom tab button styled for the running client: CharacterFrameTabButtonTemplate
+---on Classic clients, the uiframe-tab atlases on Retail. Used by the main window and the
+---currency window.
+---@param parent Frame
+---@param name string Global name
+---@param id integer
+---@param text string?
 ---@return ACTab
-local function createTab(parent, index, text)
+function AccountantClassic_CreateTabButton(parent, name, id, text)
 	local template
 	if Client.isAnyClassic then
 		template = "CharacterFrameTabButtonTemplate"
 	end
 
-	local tab = CreateFrame("Button", parent:GetName().."Tab"..index, parent, template) --[[@as ACTab]]
-	tab:SetID(index)
+	local tab = CreateFrame("Button", name, parent, template) --[[@as ACTab]]
+	tab:SetID(id)
 	tab:SetSize(10, 32)
 	if not template then
 		createRetailTabTextures(tab)
 	else
-		tab.Text = tab.Text or _G[tab:GetName().."Text"]
+		tab.Text = tab.Text or _G[name.."Text"]
 	end
+	if text then
+		tab.Text:SetText(text)
+	end
+	return tab
+end
 
-	tab.Text:SetText(text)
+---@param parent ACMainFrame
+---@param index integer
+---@param text string
+---@return ACTab
+local function createTab(parent, index, text)
+	local tab = AccountantClassic_CreateTabButton(parent, parent:GetName().."Tab"..index, index, text)
 	tab:SetScript("OnEnter", AccountantClassicTabButtonMixin.OnEnter)
 	tab:SetScript("OnLeave", AccountantClassicTabButtonMixin.OnLeave)
 	tab:SetScript("OnClick", AccountantClassicTabButtonMixin.OnClick)
@@ -101,4 +116,53 @@ function AccountantClassic_CreateTabs(parent)
 	end
 	tabs[11]:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", Client.isAnyClassic and 0 or -5, -20)
 	return tabs
+end
+
+AccountantClassicTabButtonMixin = {};
+
+function AccountantClassicTabButtonMixin:OnLoad()
+	local TabText = private.constants.tabText
+	local i = self:GetID()
+	
+	self:SetFrameLevel(self:GetFrameLevel() + 4);
+	self:RegisterEvent("DISPLAY_SIZE_CHANGED");
+	self.Text:SetText(TabText[i]);
+end
+
+---@param self ACTab
+local function updateTabResize(self)
+	if (Client.isAnyClassic) then
+		PanelTemplates_TabResize(self, 0, nil, 36, 88);
+	else
+		local parent = self:GetParent() --[[@as ACMainFrame]]
+		PanelTemplates_TabResize(self, parent.tabPadding, nil, parent.minTabWidth, parent.maxTabWidth);
+	end
+end
+
+---@param event string
+---@param ... any
+function AccountantClassicTabButtonMixin:OnEvent(event, ...)
+	if self:IsVisible() then
+		updateTabResize(self)
+	end
+end
+
+function AccountantClassicTabButtonMixin:OnShow()
+	updateTabResize(self)
+end
+
+function AccountantClassicTabButtonMixin:OnEnter()
+	local TabTooltipText = private.constants.tabTooltipText
+	local i = self:GetID()
+	
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+	GameTooltip:SetText(TabTooltipText[i], 1.0, 0.82, 0);
+end
+
+function AccountantClassicTabButtonMixin:OnLeave()
+	GameTooltip_Hide();
+end
+
+function AccountantClassicTabButtonMixin:OnClick()
+	private.SelectTab(self:GetID())
 end

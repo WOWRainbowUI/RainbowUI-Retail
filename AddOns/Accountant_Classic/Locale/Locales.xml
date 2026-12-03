@@ -1,7 +1,6 @@
-<!-- Accountant Classic localization files -->
-<Ui xmlns="http://www.blizzard.com/wow/ui/"   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"   xsi:schemaLocation="http://www.blizzard.com/wow/ui/">
-	<Script file="localization.en.lua"/>
-	<Script file="localization.cn.lua"/>
-	<Script file="localization.tw.lua"/>
-	<Script file="globalstrings.lua"/>
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+<Script file="localization.enUS.lua"/>
+<Script file="localization.zhCN.lua"/>
+<Script file="localization.zhTW.lua"/>
+<Script file="globalstrings.lua"/>
 </Ui>

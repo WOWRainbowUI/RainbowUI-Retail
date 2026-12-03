@@ -6,6 +6,12 @@ Release names follow `<WoW version>-release<N>`. Each release is a Git tag and a
 
 `MINOR_VERSION` is the LibStub version in `Core/Core.lua`. When several addons embed the library, the copy with the highest `MINOR_VERSION` is used.
 
+## [12.1-release5] - 2026-11-30
+
+### Changed
+
+- ToC update to support WoW 12.1.7
+
 ## [12.1-release4] - 2026-11-09
 
 ### Data

@@ -1,4 +1,4 @@
-## Interface: 11509, 16001, 20506, 50504, 120105
+## Interface: 11509, 16001, 20506, 50504, 120105, 120107
 ## Title: Accountant Classic
 ## Notes: Tracks gold earned and spent across your characters
 ## Title-deDE: Accountant Classic
@@ -18,7 +18,7 @@
 ## Title-ruRU: Accountant Classic
 ## Notes-ruRU: Отслеживает заработанное и потраченное золото ваших персонажей
 ## Author: arith, kamusis
-## Version: v2.30.08
+## Version: v2.31.01
 ## Dependencies: Ace3
 ## AddonCompartmentFunc: AccountantClassic_ButtonOnClick
 ## IconTexture: Interface\AddOns\Accountant_Classic\Images\AccountantClassicButton-Up
@@ -33,12 +33,14 @@
 ## Category-ruRU: Другое
 ## OptionalDeps: LibStub, CallbackHandler-1.0, Ace3, LibDBIcon-1.0, !LibUIDropDownMenu, LibBabble-SubZone-3.0
 ## SavedVariables: Accountant_ClassicSaveData, Accountant_ClassicDB, Accountant_Classic_NewDB, Accountant_ClassicZoneDB, Accountant_ClassicHistory
+## Category-zhCN: 其它
+## Category-zhTW: 其他
 ## X-Credits: Sabaki, Shadow, Rophy
-## X-Date: 2026-11-30T06:22:25Z
+## X-Date: 2026-12-02T10:47:10Z
 ## X-Website: https://www.curseforge.com/wow/addons/accountant-classic
 ## X-License: GPLv2
 ## X-Category: Information
-## X-Localizations: enUS, frFR, deDE, zhCN, zhTW, koKR, esES, ptBR, ruRU
+## X-Localizations: enUS, frFR, deDE, zhCN, zhTW, koKR, esES, esMX, ptBR, ruRU
 ## X-Curse-Project-ID: 4344
 ## X-WoWI-ID: 17044
 
@@ -69,3 +71,4 @@ Core\ZoneBreakdown.lua
 ## Notes-zhTW: Accountant Classic |n|n追蹤每個角色的所有收入與支出狀況，並可顯示當日小計、當週小計、以及自有記錄起的總計。並可顯示所有角色的總金額。|n|n|cffffd200使用方法: |r點小地圖按鈕。
 ## Category-zhTW: 交易
 
+CurrencyTracker\CurrencyTracker.xml

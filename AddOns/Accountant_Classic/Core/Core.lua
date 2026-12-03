@@ -135,6 +135,34 @@ local function getPlayerStorageKey()
 
     return storageKey
 end
+private.GetPlayerStorageKey = getPlayerStorageKey
+
+---Returns the storage key for the current character.
+---@return string
+function addon:GetPlayerStorageKey()
+	return getPlayerStorageKey()
+end
+
+---Returns the active player key.
+---@return string
+function addon:GetCurrentPlayer()
+	return AC_PLAYER or getPlayerStorageKey()
+end
+
+---Returns the active server key.
+---@return string
+function addon:GetCurrentServer()
+	-- Before OnEnable AC_SERVER is not set yet; resolve it the same way (on Forever the
+	-- client realm is "", which would create records under the hidden realm key).
+	return AC_SERVER or Realm.Resolve(getPlayerStorageKey(), Client.isForever)
+end
+
+---Returns the user-facing realm label for a stored realm key.
+---@param serverkey string
+---@return string
+function addon:GetRealmDisplayName(serverkey)
+	return Realm.DisplayName(serverkey, L["Unknown Realm"])
+end
 
 local AC_FACTION = UnitFactionGroup("player")
 local _, AC_CLASS = UnitClass("player")
@@ -203,7 +231,6 @@ local AC_FIRSTLOADED = false
 -- (PLAYER_MONEY or CHAT_MSG_MONEY) will initialize it. After priming, logging runs
 -- normally. We will also clear AC_FIRSTLOADED at that time to preserve intent.
 local AC_LOG_PRIMED = false
-local printMessage
 
 --
 -- One-time UI alert for baseline priming
@@ -220,7 +247,7 @@ local function showPrimingAlert()
 	-- Rationale: keep it visible yet unobtrusive, and consistent across UIs where
 	-- UIErrorsFrame may be hidden or styled away by other addons.
 	local msg = format("|cffffd200[%s]: %s|r", L["Accountant Classic"], L["Initial balance captured. Tracking for subsequent money changes has started."])
-	printMessage(msg)
+	addon:PrintMessage(msg)
 end
 
 ---Takes the current balance as the baseline without logging it (first login of a character).
@@ -395,6 +422,46 @@ local function arrangeAccountantClassicFrame()
 	f:ClearAllPoints()
 	f:SetParent(UIParent)
 	f:SetPoint(point or "TOPLEFT", nil, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
+end
+
+---The main window and the currency window share one position: profile.AcFramePoint.
+---Moving either window updates it, and both windows are shown there.
+
+---Applies the shared scale, alpha and saved position to frame.
+---@param frame Frame
+function addon:ApplyWindowPosition(frame)
+	if not (frame and profile) then return end
+	frame:SetScale(profile.scale)
+	frame:SetAlpha(profile.alpha)
+	local point, _, relativePoint, ofsx, ofsy = unpack(profile.AcFramePoint)
+	frame:ClearAllPoints()
+	frame:SetPoint(point or "TOPLEFT", UIParent, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
+end
+
+---Saves the position of frame (after dragging) as the shared window position.
+---@param frame Frame
+function addon:SaveWindowPosition(frame)
+	if not profile then return end
+	local a, _, c, d, e = frame:GetPoint()
+	if not a then return end
+	profile.AcFramePoint = { a, "UIParent", c, d, e }
+end
+
+---Switches from the main window to the currency window.
+function addon:ShowCurrencyWindow()
+	if not (CurrencyTracker and CurrencyTracker.OpenUI) then return end
+	local main = _G["AccountantClassicFrame"]
+	if main then main:Hide() end
+	CurrencyTracker:OpenUI(true) -- the currency window applies the shared position on show
+end
+
+---Switches back to the main window, shown at the shared position. Uses Show(), not
+---ShowUIPanel(), which would move it to the UI panel area.
+---@param from Frame? The window to close, e.g. the currency window
+function addon:ShowMainWindow(from)
+	if from then from:Hide() end
+	arrangeAccountantClassicFrame()
+	_G["AccountantClassicFrame"]:Show()
 end
 
 local setupServerDropDown, setupFactionDropDown, setupCharacterDropDown
@@ -1158,12 +1225,18 @@ local function migrateRealmKeys()
 		server = AC_SERVER,
 		periods = AC_PERIODS,
 		roll = rollToCurrent,
+		mergeExtra = function(src, dst)
+			local storage = CurrencyTracker and CurrencyTracker.Storage
+			if storage and storage.MergeCharacterData then
+				storage:MergeCharacterData(src, dst)
+			end
+		end,
 	}
 	if not Realm.NeedsMigration(ctx) then return end
 
 	local ok, result = pcall(Realm.MigrateToRuleset, ctx)
 	if not ok then
-		printMessage("|cffff2020"..L["Accountant Classic"]..": "..format(L["Realm migration failed: %s"], tostring(result)).."|r")
+		addon:PrintMessage("|cffff2020"..L["Accountant Classic"]..": "..format(L["Realm migration failed: %s"], tostring(result)).."|r")
 		return
 	end
 
@@ -1178,10 +1251,10 @@ local function migrateRealmKeys()
 
 	local fixed = result.merged + result.moved
 	if fixed > 0 then
-		printMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
+		addon:PrintMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
 			format(L["Moved %d WoW Forever character record(s) to their ruleset (PvE, PvP, RP, ...)."], fixed)))
 		if #result.pending > 0 then
-			printMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
+			addon:PrintMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
 				format(L["%d character(s) will be moved to their ruleset when they log in."], #result.pending)))
 		end
 	end
@@ -1314,11 +1387,11 @@ local function updateLog()
 	-- An error in the history ledger must never break the classic logging above.
 	local ok, err = pcall(History.Record, History, AC_SERVER, AC_PLAYER, historyType, diff, AC_CURRMONEY, untracked)
 	if not ok and AccountantClassic_Verbose then
-		printMessage("History error: "..tostring(err))
+		addon:PrintMessage("History error: "..tostring(err))
 	end
 
 	if AccountantClassic_Verbose then
-		printMessage(((diff > 0) and "Gained " or "Lost ")..niceCash(amount).." from "..logtype
+		addon:PrintMessage(((diff > 0) and "Gained " or "Lost ")..niceCash(amount).." from "..logtype
 			..((historyType ~= logtype) and (" (history: "..historyType..")") or ""))
 	end
 
@@ -1349,7 +1422,7 @@ StaticPopupDialogs["ACCOUNTANT_CLASSIC_HISTORY_WIPE"] = {
 	OnAccept = function()
 		History:Wipe()
 		History:Reattach(AC_SERVER, AC_PLAYER, historyLoginInfo())
-		printMessage(L["The history ledger has been deleted."])
+		addon:PrintMessage(L["The history ledger has been deleted."])
 	end,
 	timeout = 0,
 	whileDead = true,
@@ -1361,41 +1434,41 @@ StaticPopupDialogs["ACCOUNTANT_CLASSIC_HISTORY_WIPE"] = {
 historySlash = function(sub)
 	local fmtc = History.FormatCopper
 	if History:IsReadOnly() then
-		printMessage(L["The history ledger was saved by a newer version of Accountant Classic and is read-only."])
+		addon:PrintMessage(L["The history ledger was saved by a newer version of Accountant Classic and is read-only."])
 		return
 	end
 	if sub == "today" then
 		local today = History.DayKey()
 		local totals, summary = History:GetTotals({ char = History.CharKey(AC_SERVER, AC_PLAYER) }, today, today)
-		printMessage(format("History %d - %s", today, AC_PLAYER))
+		addon:PrintMessage(format("History %d - %s", today, AC_PLAYER))
 		local categories = {}
 		for category in pairs(totals) do categories[#categories + 1] = category end
 		tsort(categories)
 		for _, category in ipairs(categories) do
 			local b = totals[category]
 			local kind = History.TRANSFER_CATEGORIES[category] and " (transfer)" or ""
-			printMessage(format("  %s%s: in %s (%d), out %s (%d)", category, kind, fmtc(b.i), b.ni, fmtc(b.o), b.no))
+			addon:PrintMessage(format("  %s%s: in %s (%d), out %s (%d)", category, kind, fmtc(b.i), b.ni, fmtc(b.o), b.no))
 		end
 		local series = History:GetDailySeries({ char = History.CharKey(AC_SERVER, AC_PLAYER) }, today, today)
 		local p = series[1]
-		printMessage(format("  income %s, expense %s, net %s; online %d min (AFK %d)",
+		addon:PrintMessage(format("  income %s, expense %s, net %s; online %d min (AFK %d)",
 			fmtc(summary.income), fmtc(summary.expense), fmtc(summary.net), p.minutes, p.afk))
 	elseif sub == "verify" then
 		local rows, startedToday = History:Verify(AccountantClassic_Profile["data"])
 		local bad = 0
 		for _, r in ipairs(rows) do
 			if not r.ok then bad = bad + 1 end
-			printMessage(format("  %s %s: classic %s / %s, history %s / %s", r.ok and "|cff00ff00OK|r" or "|cffff0000DIFF|r",
+			addon:PrintMessage(format("  %s %s: classic %s / %s, history %s / %s", r.ok and "|cff00ff00OK|r" or "|cffff0000DIFF|r",
 				r.category, fmtc(r.classicIn), fmtc(r.classicOut), fmtc(r.historyIn), fmtc(r.historyOut)))
 		end
 		if bad == 0 then
-			printMessage(format(L["History matches today's classic data (%d categories)."], #rows))
+			addon:PrintMessage(format(L["History matches today's classic data (%d categories)."], #rows))
 		else
-			printMessage(format(L["%d categories differ from today's classic data."], bad))
+			addon:PrintMessage(format(L["%d categories differ from today's classic data."], bad))
 			if startedToday then
-				printMessage(L["History tracking started today, so money logged earlier today exists only in the classic data."])
+				addon:PrintMessage(L["History tracking started today, so money logged earlier today exists only in the classic data."])
 			end
-			printMessage(L["Resetting the Day tab also causes differences; the history ledger is never reset with it."])
+			addon:PrintMessage(L["Resetting the Day tab also causes differences; the history ledger is never reset with it."])
 		end
 	elseif sub == "zones" then
 		local today = History.DayKey()
@@ -1403,25 +1476,25 @@ historySlash = function(sub)
 		local list = {}
 		for mapID, zt in pairs(zones) do list[#list + 1] = { mapID = mapID, t = zt } end
 		tsort(list, function(a, b) return (a.t.i + a.t.o) > (b.t.i + b.t.o) end)
-		printMessage(format("History zones %d - %s", today, AC_PLAYER))
+		addon:PrintMessage(format("History zones %d - %s", today, AC_PLAYER))
 		for _, entry in ipairs(list) do
 			local zt = entry.t
-			printMessage(format("  %s (%d): in %s, out %s", History:GetLocationKeyName(entry.mapID), entry.mapID, fmtc(zt.i), fmtc(zt.o)))
+			addon:PrintMessage(format("  %s (%d): in %s, out %s", History:GetLocationKeyName(entry.mapID), entry.mapID, fmtc(zt.i), fmtc(zt.o)))
 			for subKey, st in pairs(zt.subZones) do
 				local _, subName = History:GetLocationKeyName(entry.mapID, subKey)
-				printMessage(format("    - %s: in %s, out %s", subName or subKey, fmtc(st.i), fmtc(st.o)))
+				addon:PrintMessage(format("    - %s: in %s, out %s", subName or subKey, fmtc(st.i), fmtc(st.o)))
 			end
 		end
 	elseif sub == "stats" then
 		local st = History:GetStats()
 		local total, _, warband = History:GetNetWorth()
-		printMessage(format("History: %d characters (%d deleted), %d days, %d category buckets, %d hours, %d location buckets, %d recent records, ~%.1f KB",
+		addon:PrintMessage(format("History: %d characters (%d deleted), %d days, %d category buckets, %d hours, %d location buckets, %d recent records, ~%.1f KB",
 			st.chars, st.deleted, st.days, st.buckets, st.hours, st.locations, st.recent, st.bytes / 1024))
-		printMessage(format("Net worth: %s%s", fmtc(total), warband and (" (Warband "..fmtc(warband.money)..")") or ""))
+		addon:PrintMessage(format("Net worth: %s%s", fmtc(total), warband and (" (Warband "..fmtc(warband.money)..")") or ""))
 	elseif sub == "wipe" then
 		StaticPopup_Show("ACCOUNTANT_CLASSIC_HISTORY_WIPE")
 	else
-		printMessage("/accountant history today | zones | verify | stats | wipe")
+		addon:PrintMessage("/accountant history today | zones | verify | stats | wipe")
 	end
 end
 
@@ -1437,22 +1510,26 @@ local function accountantSlash(msg)
 	-- Silence linter about discarding return values; we only need the callback side-effect.
 	local _ = gsub(msg, "[_%w]+", helper)
 	if args[1] == 'log'  then
-		ShowUIPanel(AccountantClassicFrame)
+		addon:ShowMainWindow()
+	elseif args[1] == 'currency' or args[1] == 'ct' then
+		if CurrencyTracker and CurrencyTracker.OpenUI then
+			CurrencyTracker:OpenUI()
+		end
 	elseif args[1] == 'verbose' then
 		if AccountantClassic_Verbose == nil then
 			AccountantClassic_Verbose = 1
-			printMessage("Verbose Mode On")
+			addon:PrintMessage("Verbose Mode On")
 		else
 			AccountantClassic_Verbose = nil;
-			printMessage("Verbose Mode Off")
+			addon:PrintMessage("Verbose Mode Off")
 		end
 	elseif args[1] == 'week' then
-		printMessage(addon:WeekStart())
+		addon:PrintMessage(addon:WeekStart())
 	elseif args[1] == 'history' then
 		historySlash(args[2])
 	else
-		printMessage("/accountant log\n")
-		printMessage("/accountant history [today | zones | verify | stats | wipe]")
+		addon:PrintMessage("/accountant log\n")
+		addon:PrintMessage("/accountant history [today | zones | verify | stats | wipe]")
 	end
 end
 
@@ -1807,7 +1884,7 @@ function AccountantClassic_OnEvent(self, event, ...)
 			primeBaseline()
 		else
 			if AccountantClassic_Verbose then
-				printMessage("Player money changed, starting to update money log ...")
+				addon:PrintMessage("Player money changed, starting to update money log ...")
 			end
 			local pendingLoot = AC_PENDING_LOOT
 			AC_PENDING_LOOT = nil
@@ -1821,7 +1898,7 @@ function AccountantClassic_OnEvent(self, event, ...)
 		end
 	end
 
-	if AccountantClassic_Verbose and AC_LOGTYPE ~= oldType then printMessage("Accountant mode changed to '"..AC_LOGTYPE.."'"); end
+	if AccountantClassic_Verbose and AC_LOGTYPE ~= oldType then addon:PrintMessage("Accountant mode changed to '"..AC_LOGTYPE.."'"); end
 end
 
 ---@param server string
@@ -2065,15 +2142,14 @@ end
 ---@param button string
 function AccountantClassic_OnMouseUp(self, button)
 	self:StopMovingOrSizing();
-	local a, b, c, d, e = self:GetPoint()
-	profile.AcFramePoint = { a, b, c, d, e }
+	addon:SaveWindowPosition(self)
 	if private.ZoneBreakdown and private.ZoneBreakdown.UpdatePosition then
 		private.ZoneBreakdown:UpdatePosition()
 	end
 end
 
 ---@param msg string
-printMessage = function(msg)
+function addon:PrintMessage(msg)
 	DEFAULT_CHAT_FRAME:AddMessage(msg);
 end
 
@@ -2159,7 +2235,7 @@ function addon:CharacterRemovalProceed(server, character, removeHistory)
 
 	History:OnCharacterRemoved(server, character, removeHistory and true or false)
 
-	printMessage(format(L["|cffffffff\"%s - %s|cffffffff\" character's Accountant Classic data has been removed."], faction_icon..class_color..server, character))
+	addon:PrintMessage(format(L["|cffffffff\"%s - %s|cffffffff\" character's Accountant Classic data has been removed."], faction_icon..class_color..server, character))
 	addon:PopulateCharacterList()
 	if AccountantClassicFrame:IsVisible() then
 		AccountantClassic_OnShow()
@@ -2265,8 +2341,8 @@ function addon:ShowNetMoney(logmode)
 		for key in pairs(AC_DATA) do
 			local modeData = AC_DATA[key] and AC_DATA[key][logmode]
 			if modeData then
-				TotalIn = TotalIn + modeData.In or 0;
-				TotalOut = TotalOut + modeData.Out or 0;
+				TotalIn = (TotalIn + modeData.In) or 0;
+				TotalOut = (TotalOut + modeData.Out) or 0;
 			end
 		end
 		if (TotalOut > TotalIn) then
@@ -2518,6 +2594,12 @@ function addon:OnEnable()
 	addon:PopulateCharacterList()
 	
 	self:Refresh()
+	if CurrencyTracker and CurrencyTracker.Initialize then
+		CurrencyTracker:Initialize()
+		if CurrencyTracker.Enable then
+			CurrencyTracker:Enable()
+		end
+	end
 end
 
 ---Shows or hides the main window.
@@ -2549,6 +2631,17 @@ function addon:Refresh()
 end
 
 ---Minimap / LDB button click: toggles the main window.
+---Selects a tab of the main window and refreshes it. Called by the tab buttons
+---(Core/Tabs.lua); AC_CURRTAB is local to this file, so the tabs cannot set it directly.
+---@param id integer
+function private.SelectTab(id)
+	LibDD:CloseDropDownMenus()
+	PanelTemplates_SetTab(AccountantClassicFrame, id)
+	AC_CURRTAB = id
+	PlaySound(841)
+	AccountantClassic_OnShow()
+end
+
 function AccountantClassic_ButtonOnClick()
 	if AccountantClassicFrame:IsVisible() then
 		AccountantClassicFrame:Hide();
@@ -2557,56 +2650,3 @@ function AccountantClassic_ButtonOnClick()
 	end
 end
 
-AccountantClassicTabButtonMixin = {};
-
-function AccountantClassicTabButtonMixin:OnLoad()
-	local TabText = private.constants.tabText
-	local i = self:GetID()
-	
-	self:SetFrameLevel(self:GetFrameLevel() + 4);
-	self:RegisterEvent("DISPLAY_SIZE_CHANGED");
-	self.Text:SetText(TabText[i]);
-end
-
----@param self ACTab
-local function updateTabResize(self)
-	if (Client.isAnyClassic) then
-		PanelTemplates_TabResize(self, 0, nil, 36, 88);
-	else
-		local parent = self:GetParent() --[[@as ACMainFrame]]
-		PanelTemplates_TabResize(self, parent.tabPadding, nil, parent.minTabWidth, parent.maxTabWidth);
-	end
-end
-
----@param event string
----@param ... any
-function AccountantClassicTabButtonMixin:OnEvent(event, ...)
-	if self:IsVisible() then
-		updateTabResize(self)
-	end
-end
-
-function AccountantClassicTabButtonMixin:OnShow()
-	updateTabResize(self)
-end
-
-function AccountantClassicTabButtonMixin:OnEnter()
-	local TabTooltipText = private.constants.tabTooltipText
-	local i = self:GetID()
-	
-	GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
-	GameTooltip:SetText(TabTooltipText[i], 1.0, 0.82, 0);
-end
-
-function AccountantClassicTabButtonMixin:OnLeave()
-	GameTooltip_Hide();
-end
-
-function AccountantClassicTabButtonMixin:OnClick()
-	local id = self:GetID()
-	LibDD:CloseDropDownMenus()
-	PanelTemplates_SetTab(AccountantClassicFrame, id)
-	AC_CURRTAB = id
-	PlaySound(841)
-	AccountantClassic_OnShow()
-end

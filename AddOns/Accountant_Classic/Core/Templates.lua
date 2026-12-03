@@ -85,9 +85,9 @@ end
 function AccountantClassic_InitializeRow(row)
 	---@cast row ACRow
 	row:SetSize(600, 19)
-	row.Title = createRowColumn(row, "Title", 280, 3, "GameFontNormal", "LEFT")
-	row.In = createRowColumn(row, "In", 160, 273, "NumberFontNormal", "RIGHT")
-	row.Out = createRowColumn(row, "Out", 160, 434, "NumberFontNormal", "RIGHT")
+	row.Title 	= createRowColumn(row, "Title", 280, 3, "GameFontNormal", "LEFT")
+	row.In 		= createRowColumn(row, "In", 160, 273, "NumberFontNormal", "RIGHT")
+	row.Out 	= createRowColumn(row, "Out", 160, 434, "NumberFontNormal", "RIGHT")
 	return row
 end
 
@@ -96,4 +96,30 @@ end
 ---@return ACRow
 function AccountantClassic_CreateRow(parent, name)
 	return AccountantClassic_InitializeRow(CreateFrame("Frame", name, parent))
+end
+
+-- Column dividers: the left line of Blizzard's UIFrameMetalVertical texture, drawn over the
+-- window background so that each window can use its own column layout.
+local DIVIDER_TEXTURE = "Interface\\AddOns\\Accountant_Classic\\Images\\uiframemetalvertical"
+local DIVIDER_LEFT, DIVIDER_RIGHT = 10 / 512, 19 / 512 -- 9 px: the line and its shadow
+local DIVIDER_WIDTH = 9
+
+---Draws vertical column dividers on parent.
+---@param parent Frame
+---@param xs number[] Centers of the lines, offset from the left edge of parent
+---@param top number Top end of the lines, offset down from the top edge of parent
+---@param bottom number Bottom end of the lines, offset down from the top edge of parent
+---@return Texture[]
+function AccountantClassic_CreateColumnDividers(parent, xs, top, bottom)
+	local dividers = {}
+	for i, x in ipairs(xs) do
+		local line = parent:CreateTexture(nil, "ARTWORK", nil, 1)
+		line:SetTexture(DIVIDER_TEXTURE)
+		line:SetTexCoord(DIVIDER_LEFT, DIVIDER_RIGHT, 0, 1)
+		line:SetWidth(DIVIDER_WIDTH)
+		line:SetPoint("TOP", parent, "TOPLEFT", x, -top)
+		line:SetPoint("BOTTOM", parent, "TOPLEFT", x, -bottom)
+		dividers[i] = line
+	end
+	return dividers
 end
