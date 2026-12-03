@@ -1,4 +1,4 @@
-## Interface: 50504, 120105, 120107
+## Interface: 120107, 50504
 ## AllowLoadGameType: mists, standard
 ## Version: r273
 ## Category: DBM

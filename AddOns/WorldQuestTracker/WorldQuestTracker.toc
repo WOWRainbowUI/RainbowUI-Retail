@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120107
 
 ## Title: World Quest Tracker
 ## Notes: An addon by Terciob. Make more easy to see world quests

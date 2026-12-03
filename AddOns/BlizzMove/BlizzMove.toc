@@ -1,5 +1,5 @@
 ## Dependencies: Ace3
-## Interface: 120105,120107, 120105,120107, 16001, 50504, 40402, 30403, 20506, 11509
+## Interface: 120107, 16001, 50504, 40402, 30403, 20506, 11509
 ## Title: BlizzMove
 ## Notes: Makes blizzard frames movable
 ## Author: Kiatra, zaCade, Numy - github.com/Kiatra/BlizzMove/

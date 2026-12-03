@@ -1,4 +1,4 @@
-## Interface: 120107, 120105, 16001, 50504, 38000, 20506, 11508, 11509
+## Interface: 120107, 16001, 50504, 38000, 20506, 11508, 11509
 ## Title: Auctionator
 ## Version: 358
 ## Author: plusmouse, Borjamacare

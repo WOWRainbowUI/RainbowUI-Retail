@@ -1,6 +1,6 @@
 ## Dependencies: Ace3
 ## DefaultState: disabled
-## Interface: 120007, 120100, 120105, 120107, 16001
+## Interface: 120107, 120007, 16001
 ## Title: Cell
 ## Version: r321_MiliUI
 ## Author: enderneko

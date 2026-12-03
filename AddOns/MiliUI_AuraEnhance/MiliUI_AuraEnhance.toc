@@ -1,5 +1,5 @@
 ## Dependencies: Ace3
-## Interface: 120007, 120100, 120105, 120107, 16001
+## Interface: 120107, 120007, 16001
 ## Title: MiliUI Aura Enhance
 ## Title-zhTW: |cff33A3FF[光環]|r 光環時間美化
 ## Title-zhCN: |cff4488FF[MiliUI]|r 米利的光环美化

@@ -1,4 +1,4 @@
-## Interface: 120000, 120001, 120009, 120100, 120105, 16001
+## Interface: 120107, 120000, 120001, 120009, 16001
 ## Version: 2.1.6
 ## Title: MailLogger
 ## Author: Aoikaze

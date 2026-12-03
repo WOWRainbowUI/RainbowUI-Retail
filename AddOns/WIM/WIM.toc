@@ -4,7 +4,7 @@
 ## Notes-zhTW: WIM |n|n密語會彈出小視窗，就像使用即時通訊軟體般的方便。|n|n|cffffd200使用方法: |r滑鼠左鍵點小地圖按鈕選擇密語對象，右鍵點小地圖按鈕開啟設定。
 ## Category-zhTW: 聊天
 ## IconTexture: Interface\Icons\ui_chat
-## Interface: 11509, 16001, 20506, 38002, 50504, 120007, 120105
+## Interface: 120107, 11509, 16001, 20506, 38002, 50504, 120007
 ## X-Curse-Project-ID: 7474
 ## X-WoWI-ID: 5342
 ## X-Wago-ID: aNDmqo6o

@@ -1,4 +1,4 @@
-## Interface: 11509
+## Interface: 120107, 11509
 ## AllowLoadGameType: vanilla
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Tests|r|cffffe00a>|r |cff69ccf0Tests for Dungeon mods|r

@@ -1,5 +1,5 @@
 ## Dependencies: Ace3
-## Interface: 120000, 120001, 120005, 120007, 120100, 120105, 120107, 16001
+## Interface: 120107, 120000, 120001, 120005, 120007, 16001
 ## Version: 4.7.1
 ## Title: RaidFrameSettings
 ## Author: Slothpala

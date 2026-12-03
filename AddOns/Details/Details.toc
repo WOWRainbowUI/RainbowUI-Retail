@@ -1,5 +1,5 @@
 ## Dependencies: Ace3
-## Interface: 120105
+## Interface: 120107
 ## Title: Details! Damage Meter
 ## Notes: Essential tool to impress that chick in your raid.
 ## Notes-ruRU: Анализирует сражение в реальном времени, предоставляя игрокам чистые визуальные данные

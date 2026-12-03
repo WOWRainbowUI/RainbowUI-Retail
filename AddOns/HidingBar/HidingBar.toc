@@ -1,5 +1,5 @@
 ## Dependencies: Ace3
-## Interface: 11509, 16001, 20506, 50504, 120105, 120107
+## Interface: 120107, 11509, 16001, 20506, 50504
 ## Title: HidingBar
 ## Author: sfmict
 ## Version: v12.1.10

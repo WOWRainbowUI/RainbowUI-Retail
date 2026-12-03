@@ -12,7 +12,7 @@
 ## SavedVariablesPerCharacter: PetTracker_State
 ## Dependencies: Ace3
 ## SavedVariables: PetTracker_Sets
-## Interface: 120105, 50504
+## Interface: 120107, 50504
 ## Version: 12.1.10
 
 ## Title-zhTW: |cff96FF73[戰寵]|r 助手

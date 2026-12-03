@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: Kaliel's Tracker
 ## Notes: |nWoW Retail Objective Tracker|n|cff999999by Kaliel (Marouan Sabbagh)|n|n
 ## Version: 8.12.0

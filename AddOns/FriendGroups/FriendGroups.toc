@@ -1,4 +1,4 @@
-## Interface: 120100, 120105, 120107
+## Interface: 120107
 ## X-TestedPatch: 12.1.5
 ## Version: 13.1.5
 ## Dependencies: Ace3

@@ -1,4 +1,4 @@
-## Interface: 120105, 120107, 16001, 50504, 38002, 20506, 11509
+## Interface: 120107, 16001, 50504, 38002, 20506, 11509
 ## Author: p3lim
 ## Version: 120100.152-Release
 ## Title: Molinari

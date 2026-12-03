@@ -1,5 +1,5 @@
 ## Dependencies: Ace3
-## Interface: 11509, 40402, 120107, 120105, 50504, 20506, 38002, 16001
+## Interface: 120107, 11509, 40402, 50504, 20506, 38002, 16001
 ## Title: Method Raid Tools
 ## Author: ykiigor
 ## Notes: Method Raid Tools

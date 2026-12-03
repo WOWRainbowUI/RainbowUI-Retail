@@ -1,4 +1,4 @@
-## Interface: 11509, 16001, 20506, 30404, 38002, 40404, 50504, 120105
+## Interface: 120107, 11509, 16001, 20506, 30404, 38002, 40404, 50504
 ## Title: HideActionbarAnimations
 ## Notes: Hides the Actionbar Animations added in 10.1.5 and restores Classic Spell Activation Alerts
 ## IconTexture: Interface\Addons\HideActionbarAnimations\Media\HideActionbarAnimationsIcon.png

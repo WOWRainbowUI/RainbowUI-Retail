@@ -1,4 +1,4 @@
-## Interface: 120105, 16001
+## Interface: 120107, 16001
 ## Title: Pawn
 ## Version: 2.14.11
 ## Notes: Pawn helps you compare items and find upgrades.

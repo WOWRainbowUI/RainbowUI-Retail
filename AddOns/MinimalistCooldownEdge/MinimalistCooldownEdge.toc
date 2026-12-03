@@ -1,4 +1,4 @@
-## Interface: 120100, 16001, 120105, 120107
+## Interface: 120107, 16001
 ## AllowLoadGameType: mainline
 ## Title: |cff00ccffMiniCE|r (Minimalist Cooldown Edge)
 ## Notes: Clean cooldowns with category-specific styles.

@@ -1,4 +1,4 @@
-## Interface: 120007, 120100, 120105, 120107
+## Interface: 120107, 120007
 ## Title: BtWQuests: Midnight
 ## Version: 3.2
 ## Notes: Midnight quest data for BtWQuests

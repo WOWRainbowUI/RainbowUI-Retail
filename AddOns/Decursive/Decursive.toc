@@ -1,4 +1,4 @@
-## Interface: 120105, 120107
+## Interface: 120107
 ## X-Max-Interface: 120105
 ## X-Min-Interface: 11509
 ## X-Mid-Interface: 50504
