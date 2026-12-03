@@ -17,7 +17,6 @@
 ## Group: GatherMate2
 ## Version: 1.52.7
 ## X-License: ARR
-## Dependencies: Ace3
 ## OptionalDeps: LibDataBroker-1.1, HereBeDragons
 ## X-Curse-Project-ID: 26120
 ## X-WoWI-ID: 21293
