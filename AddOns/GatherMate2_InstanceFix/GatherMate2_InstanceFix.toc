@@ -8,6 +8,6 @@
 
 ## Title-zhTW: |cffFFFF99[專業]|r 採集助手-副本修正
 ## Notes-zhTW: GatherMate2_InstanceFix |n|n修正在探究、副本內採集時發生的錯誤。
-## X-Category-zhTW: 交易
+## Category-zhTW: 交易
 ## DefaultState: disabled
 core.lua
