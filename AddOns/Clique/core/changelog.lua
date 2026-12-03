@@ -22,6 +22,15 @@ addon.changelogPinned = nil
 -- hasn't seen yet (see ShouldAutoShowChangelog).
 addon.changelog = {
     {
+        version  = "5.1.8",
+        date     = "2026-12-02",
+        autoShow = false,
+        items = {
+            "Update TOC for Retail 12.1.7.",
+            "Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target",
+        },
+    },
+    {
         version  = "5.1.6",
         date     = "2026-11-27",
         autoShow = false,

@@ -33,6 +33,8 @@ addon.databaseDefaults = {
             boss = true,
         },
         stopcastingfix = false,
+        -- Experimental, off by default; see docs/bindings.md.
+        keyBindingMouseover = false,
         -- Fires bindings on the "down", "up", or "both" edge of a click/keypress.
         clickDirection = "down",
         -- Frame->proxy transport: "click" or "macrotext". See docs/attributes.md.

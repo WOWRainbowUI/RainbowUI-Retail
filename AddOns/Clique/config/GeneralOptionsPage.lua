@@ -192,6 +192,15 @@ function page:Refresh()
     })
 
     dataProvider:Insert({
+        label    = L["Experimental - Use mouseover unit"],
+        tooltip  = L["Experimental, for testing only. Key-based bindings on unit frames target the mouseover unit: they cast on the unit under the mouse, instead of the unit of the frame the binding was set up on."],
+        checked  = settings.keyBindingMouseover,
+        onToggle = makeSettingToggle("keyBindingMouseover", function()
+            addon:FireMessage("BINDINGS_CHANGED")
+        end),
+    })
+
+    dataProvider:Insert({
         label    = L["Don't show warnings for missing target/menu actions"],
         tooltip  = L["This option permanently dismisses the warning on the Clique config page that shows when the menu and target actions haven't been bound, but has no action other than hiding that message"],
         checked  = settings.dismissTargetMenuWarning,

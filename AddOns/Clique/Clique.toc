@@ -1,8 +1,8 @@
-## Interface: 120105, 11509, 16001, 20506, 38002, 40402, 50504
+## Interface: 120107, 11509, 16001, 20506, 38002, 40402, 50504
 
 ## Title: Clique
 ## Author: Cladhaire
-## Version: v5.1.6-release
+## Version: v5.1.8-release
 ## Notes: Simply powerful click-casting interface
 ## Notes-ruRU: Простой и мощный интерфейс для привязки заклинаний к щелчку мыши.
 ## IconTexture: Interface\AddOns\Clique\images\icon_square_64.tga

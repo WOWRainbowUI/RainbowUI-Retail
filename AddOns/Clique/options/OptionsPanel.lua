@@ -208,6 +208,17 @@ function panel:CreateOptions()
     self.stopcastingfix = make_checkbox("CliqueOptionsStopCastingFix", self)
     self.stopcastingfix.text:SetText(L["Attempt to fix the issue introduced in 4.3 with casting on dead targets"])
 
+    self.keyBindingMouseover = make_checkbox("CliqueOptionsKeyBindingMouseover", self)
+    self.keyBindingMouseover.text:SetText(L["Experimental - Use mouseover unit"])
+    self.keyBindingMouseover:SetScript("OnEnter", function(frame)
+        GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Experimental, for testing only. Key-based bindings on unit frames target the mouseover unit: they cast on the unit under the mouse, instead of the unit of the frame the binding was set up on."], nil, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    self.keyBindingMouseover:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     self.dismissTargetMenuWarning = make_checkbox("CliqueOptionsDismissTargetMenuWarning", self)
     self.dismissTargetMenuWarning.text:SetText(L["Don't show warnings for missing target/menu actions"])
     self.dismissTargetMenuWarning:SetScript("OnEnter", function(frame)
@@ -226,6 +237,7 @@ function panel:CreateOptions()
     table.insert(bits, self.showBindingTooltip)
     table.insert(bits, self.tooltipAnchorDD)
     table.insert(bits, self.stopcastingfix)
+    table.insert(bits, self.keyBindingMouseover)
     table.insert(bits, self.dismissTargetMenuWarning)
 
     bits[1]:SetPoint("TOPLEFT", 5, -5)
@@ -262,6 +274,7 @@ function panel.refresh()
         panel.tooltipAnchorDD:Disable()
     end
     panel.stopcastingfix:SetChecked(settings.stopcastingfix)
+    panel.keyBindingMouseover:SetChecked(settings.keyBindingMouseover)
     panel.dismissTargetMenuWarning:SetChecked(settings.dismissTargetMenuWarning)
 
     end, geterrorhandler())
@@ -279,16 +292,19 @@ function panel.okay()
     local newEnableGamePad = not not panel.enableGamePad:GetChecked()
     local newShowBindingTooltip = not not panel.showBindingTooltip:GetChecked()
     local newStopCasting = not not panel.stopcastingfix:GetChecked()
+    local newKeyBindingMouseover = not not panel.keyBindingMouseover:GetChecked()
     local newDismissWarning = not not panel.dismissTargetMenuWarning:GetChecked()
 
     local gamePadChanged = newEnableGamePad ~= settings.enableGamePad
     local stopCastingChanged = newStopCasting ~= settings.stopcastingfix
+    local keyBindingMouseoverChanged = newKeyBindingMouseover ~= settings.keyBindingMouseover
     local dismissWarningChanged = newDismissWarning ~= settings.dismissTargetMenuWarning
 
     settings.disableInHousing = newDisableInHousing
     settings.enableGamePad = newEnableGamePad
     settings.showBindingTooltip = newShowBindingTooltip
     settings.stopcastingfix = newStopCasting
+    settings.keyBindingMouseover = newKeyBindingMouseover
     settings.dismissTargetMenuWarning = newDismissWarning
 
     addon:HouseEditorModeChanged()
@@ -297,7 +313,7 @@ function panel.okay()
         addon:UpdateRegisteredClicks()
     end
 
-    if stopCastingChanged or gamePadChanged or dismissWarningChanged then
+    if stopCastingChanged or gamePadChanged or dismissWarningChanged or keyBindingMouseoverChanged then
         addon:FireMessage("BINDINGS_CHANGED")
     end
 
