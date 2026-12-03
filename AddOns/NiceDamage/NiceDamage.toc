@@ -29,7 +29,6 @@
 ## X-Wago-ID: jK8gXX6y
 ## X-WoWI-ID: 27010
 
-## Dependencies: Ace3
 ## OptionalDeps: SharedMedia_Rainbow
 ## SavedVariables: NiceDamageDBv1
 
