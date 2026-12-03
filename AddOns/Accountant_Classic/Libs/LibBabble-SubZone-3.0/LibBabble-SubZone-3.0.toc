@@ -1,6 +1,5 @@
 ## Interface: 11509, 16001, 20506, 50504, 120105, 120107
 ## LoadOnDemand: 1
-## Dependencies: Ace3
 ## Title: Lib: Babble-SubZone-3.0
 ## Notes: A library for localized in-game subzone names.
 ## Title-deDE: Lib: Babble-SubZone-3.0
