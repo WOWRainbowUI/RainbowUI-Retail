@@ -1,8 +1,8 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: GTFO
 ## Notes: GTFO, you're dying!
 ## Author: Zensunim of Dragonblight
-## Version: 6.12.3
+## Version: 6.12.5
 ## DefaultState: Enabled
 ## SavedVariables: GTFOData
 ## Category: Combat
