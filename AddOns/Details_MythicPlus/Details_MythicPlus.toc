@@ -13,7 +13,7 @@
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r Details! 戰鬥統計-M+計分板
 ## Notes-zhTW: Details!: Mythic Plus Extension |n|nM+ 打完時顯示各種統計資料的面板。
-## X-Category-zhTW: 戰鬥
+## Category-zhTW: 戰鬥
 ## DefaultState: disabled
 ## RequiredDeps: Details
 
