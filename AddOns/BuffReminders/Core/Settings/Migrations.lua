@@ -15,7 +15,7 @@ local BR = ns
 
 BR.Migrations = {}
 
-BR.Migrations.DB_VERSION = 77
+BR.Migrations.DB_VERSION = 79
 BR.Migrations.MIN_DB_VERSION = 48
 
 ---Move a category's growth direction from growDirection, read only under the
@@ -964,6 +964,24 @@ function BR.Migrations.RunProfile(profile, isImport)
                 profileDefaults.battleShoutWithoutRage = "show"
             elseif type(profileDefaults.battleShoutWithoutRage) ~= "string" then
                 profileDefaults.battleShoutWithoutRage = nil
+            end
+        end,
+        -- [78] A custom buff stores no glow mode for "disabled".
+        [78] = function()
+            local customBuffs = profile.customBuffs
+            if type(customBuffs) == "table" then
+                for _, buff in pairs(customBuffs) do
+                    if type(buff) == "table" and buff.glowMode == "disabled" then
+                        buff.glowMode = nil
+                    end
+                end
+            end
+        end,
+        -- [79] On WoW Forever, reset the base tracking mode and the outside-instances override to their defaults.
+        [79] = function()
+            if BR.CLIENT == BR.ClientType.Forever then
+                profile.buffTrackingMode = nil
+                profile.outsideInstancesMode = nil
             end
         end,
     }

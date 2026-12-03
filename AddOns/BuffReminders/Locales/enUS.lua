@@ -419,6 +419,8 @@ english["Display.LoginSnooze"] =
     "Right-click a reminder icon to snooze it or to open its settings. Type |cFFFFD100/br snooze|r to snooze all reminders, or to end all snoozes."
 english["Display.LoginCasterName"] =
     "External Buffs can now show who cast each buff. Turn it on in |cFFFFD100/br|r > Categories > External Buffs."
+english["Display.LoginSmartMode"] =
+    "Smart tracking is now the default. It shows the buffs you can cast on allies in range. To change it, open |cFFFFD100/br|r > Visibility > Tracking."
 
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
@@ -576,6 +578,14 @@ english["Options.ExpirationPreview.Line"] = "%s: %s"
 english["Options.ExpirationPreview.OrMore"] = "%s or more"
 english["Options.Override.Expiration.Desc"] =
     "Set a warning time for this category. While off, the time from the Defaults page applies."
+english["Options.CountdownStyle"] = "Last Minute"
+english["Options.CountdownStyle.Desc"] =
+    "What an expiring buff shows in its last minute.\n\nShow <1m: <1m until the buff ends.\nCount seconds: 59s, 58s, and so on."
+english["Options.CountdownStyle.Minutes"] = "Show <1m"
+english["Options.CountdownStyle.Seconds"] = "Count seconds"
+english["Options.RoundMinutesUp"] = "Round minutes up"
+english["Options.RoundMinutesUp.Desc"] =
+    "On: 4:30 left shows 5m, like the Blizzard buff frame. Off: it shows 4m, the full minutes left."
 english["Options.PreKeyThreshold"] = "Pre-Key Threshold"
 english["Options.PreKeyThreshold.Desc"] =
     "Use a longer expiration threshold when inside a Mythic dungeon (M0) before a keystone is inserted.\nHelps ensure your buffs are fresh before the key goes in."
@@ -1030,7 +1040,8 @@ english["BuffPanel.BattleShoutWithoutRage.Show"] = "Show"
 english["BuffPanel.BattleShoutWithoutRage.Desc"] =
     "What the reminder does while you lack the rage to cast Battle Shout. In combat, a missing shout is worth the warning, and the icon does not flash as your rage changes."
 english["BuffPanel.BattleShoutSeconds"] = "Warn at seconds left"
-english["BuffPanel.BattleShoutSeconds.Desc"] = "The reminder shows when your Battle Shout has this many seconds left."
+english["BuffPanel.BattleShoutSeconds.Desc"] =
+    "The reminder shows when your Battle Shout has this many seconds left. It also shows in combat, even with \"Hide expiring buffs in combat\" on."
 english["BuffPanel.RighteousFuryShow"] = "Show"
 english["BuffPanel.RighteousFuryShow.Tank"] = "When tanking"
 english["BuffPanel.RighteousFuryShow.Always"] = "Always"
@@ -1108,6 +1119,8 @@ english["Options.HideWhen.Expiring"] = "Expiring in combat"
 english["Options.HideWhen.Expiring.Title"] = "Hide expiring buffs in combat"
 english["Options.HideWhen.Expiring.Desc"] =
     "During combat, hide buffs that are expiring soon and only show completely missing ones"
+english["Options.HideWhen.Expiring.Desc.Forever"] =
+    "During combat, hide buffs that are expiring soon and only show completely missing ones.\n\nBattle Shout still warns before it ends, timed from your own cast."
 english["Options.HideWhen.Vehicle"] = "In vehicle"
 english["Options.HideWhen.Vehicle.Title"] = "Hide in vehicle"
 english["Options.HideWhen.Vehicle.Desc"] =
@@ -1143,6 +1156,8 @@ english["Options.BuffTracking.SelfOnly.Desc"] =
 english["Options.BuffTracking.Smart"] = "Smart"
 english["Options.BuffTracking.Smart.Desc"] =
     "Buffs your class provides track full group coverage. Other class buffs only check you personally."
+english["Options.BuffTracking.Smart.Desc.Forever"] =
+    "Buffs your class provides track allies in range. Other class buffs only check you personally."
 english["Options.BuffTracking.Mode"] = "Buff tracking mode"
 english["Options.BuffTracking.Mode.Desc"] =
     "Controls which raid and presence buffs are shown, and whether they track the full group or only you."

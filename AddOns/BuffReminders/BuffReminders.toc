@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.1.6
+## Version: v7.2.0
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -35,47 +35,72 @@ Locales\zhTW.lua
 
 Core\Core.lua
 Core\GameIds.lua
-Core\Theme.lua
-Core\Restrictions.lua
+UI\Theme.lua
+Context\Restrictions.lua
 Core\TextPositions.lua
-Core\Profiles.lua
-Core\Migrations.lua
+Core\Settings\Profiles.lua
+Core\Settings\Migrations.lua
 Data\Retail\Consumables.lua
 Data\Retail\Buffs.lua
 Data\Forever\Consumables.lua
 Data\Forever\Buffs.lua
-Core\GameContext.lua
+Context\GameContext.lua
+Context\Icons.lua
 Data\BuffIndex.lua
 Data\Defaults.lua
 Data\Beneficiaries.lua
-Data\Pets.lua
 Data\Externals.lua
 Data\AlertSounds.lua
-Core\Sounds.lua
-Core\ChatRequest.lua
-Core\ConsumableMemory.lua
-Core\TargetMemory.lua
-Core\TalentLoadoutEx.lua
-Core\Loadouts.lua
-Core\LoadoutActions.lua
-Core\Visibility.lua
-Core\ClassChoices.lua
-Core\State.lua
-Core\State\Stances.lua
-Core\State\Pets.lua
-Core\State\Equipment.lua
-Core\State\CastTarget.lua
-Core\Ranks.lua
-Core\DriveBy.lua
-Core\Tracking.lua
-Core\Reagents.lua
+Core\Settings\Sounds.lua
+Core\Settings\UserBuffs.lua
+Reminders\ChatRequest.lua
+Context\ConsumableMemory.lua
+Reminders\TargetMemory.lua
+Reminders\Loadouts\TalentLoadoutEx.lua
+Reminders\Loadouts\Loadouts.lua
+Reminders\Loadouts\LoadoutActions.lua
+Reminders\Visibility.lua
+Reminders\ClassChoices.lua
+Context\GameContext\Spells.lua
+Context\GameContext\Items.lua
+Context\GameContext\Stances.lua
+Context\GameContext\Pets.lua
+Context\GameContext\Equipment.lua
+Context\GameContext\Weapons.lua
+Context\GameContext\Roster.lua
+Context\GameContext\Eating.lua
+Context\Ranks.lua
+Reminders\Rules\StanceRules.lua
+Reminders\Rules\PetHelpers.lua
+Context\Auras.lua
+Reminders\BuffTargets.lua
+Reminders\TrackingMode.lua
+Reminders\Reminders.lua
+Reminders\Reach.lua
+Reminders\Categories\_Shared.lua
+Reminders\Categories\Raid.lua
+Reminders\Categories\Self.lua
+Reminders\Categories\Utility.lua
+Reminders\Categories\Presence.lua
+Reminders\Categories\Targeted.lua
+Reminders\Categories\Pet.lua
+Reminders\Categories\Consumable.lua
+Reminders\Categories\Custom.lua
+Reminders\Categories\Loadout.lua
+Reminders\ClickActions.lua
+Reminders\Rules\DriveBy.lua
+Reminders\Rules\Tracking.lua
+Reminders\Rules\Reagents.lua
+Reminders\Scheduler.lua
+UI\ZoneAxes.lua
 UI\Components.lua
 UI\Glow.lua
-Display\Icons.lua
 Display\Fonts.lua
 Display\Pixels.lua
+Display\TextAnchors.lua
+Display\CountdownText.lua
 Display\Display.lua
-Core\ImportExport.lua
+Core\Settings\ImportExport.lua
 Display\Movers.lua
 Display\SubIcons.lua
 Display\SecureButtons.lua
@@ -83,6 +108,7 @@ Display\AuraTracker.lua
 Display\AuraSounds.lua
 Display\Debug.lua
 Core\Bootstrap.lua
+Core\Commands.lua
 Options\Context.lua
 Options\WhatsNew.lua
 Options\Dialogs\Glow.lua

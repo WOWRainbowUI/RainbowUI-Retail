@@ -7,7 +7,7 @@ local Spec = BR.Spec
 -- The default profile of the addon, exported as BR.defaults. Read it directly, not
 -- through a module alias.
 -- enabledBuffs holds only explicit user choices and ships empty. A buff declares its
--- default on its definition (`defaultEnabled = false`), and StateHelpers.IsBuffEnabled
+-- default on its definition (`defaultEnabled = false`), and `BR.Config.IsBuffEnabled`
 -- resolves it at read time, so a new off-by-default buff needs no migration.
 
 ---@alias BuffTrackingMode "all"|"my_buffs"|"personal"|"self_only"|"smart"
@@ -33,7 +33,7 @@ local Spec = BR.Spec
 ---@field casterNameOffsetX number
 ---@field casterNameOffsetY number
 ---@field entries table<string, true> Tracked keys. Empty = the display is off
----@field sound? string nil = no sound. Core/Sounds.lua owns the value format
+---@field sound? string nil = no sound. BR.Sounds owns the value format
 ---@field sounds table<string, string> Per-entry override: nil inherits `sound`
 ---@field custom table<string, ExternalCustomEntry> The player's own entries, keyed like the curated ones
 
@@ -87,11 +87,10 @@ BR.defaults = {
     hideWhileResting = false,
     hideInCombat = false,
     hideExpiringInCombat = true,
-    buffTrackingMode = "all",
+    buffTrackingMode = BR.ByClient({ retail = "all", forever = "smart" }),
     -- Per-context tracking overrides: each is a tracking mode, or "default" for
     -- no override. When several apply at once, the most restrictive mode wins.
-    -- Forever players level in open-world groups, so buffs on group mates matter there.
-    outsideInstancesMode = BR.ByClient({ retail = "self_only", forever = "my_buffs" }),
+    outsideInstancesMode = BR.ByClient({ retail = "self_only", forever = "default" }),
     combatMode = "default",
     levelingMode = BR.ByClient({ retail = "my_buffs", forever = "default" }),
     hideAllInVehicle = false,
@@ -183,6 +182,8 @@ BR.defaults = {
         expirationThreshold = BR.ByClient({ retail = 15, forever = 5 }), -- minutes
         expirationShare = 25, -- percent of a buff duration, capped by expirationThreshold
         preKeyThreshold = 0, -- minutes (0 = off), in a Mythic 0 dungeon before a keystone starts
+        countdownStyle = "seconds",
+        roundMinutesUp = true,
         glowType = 2, -- BR.Glow.Type: Pixel=1, AutoCast=2, Border=3, Proc=4 (expiring default)
         glowSize = 2,
         showConsumablesWithoutItems = true,

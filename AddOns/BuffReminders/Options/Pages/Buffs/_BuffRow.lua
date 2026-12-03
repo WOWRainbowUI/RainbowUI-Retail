@@ -112,7 +112,7 @@ local function CreateBuffRow(
         -- The full column width right-aligns the trailing link and glyphs at the column edge.
         holderWidth = rowWidth,
         get = function()
-            return BR.StateHelpers.IsBuffEnabled(key)
+            return BR.Config.IsBuffEnabled(key)
         end,
         onChange = function(checked)
             BR.Config.Set("enabledBuffs." .. key, checked)
@@ -321,7 +321,7 @@ local function RenderBuffArray(parent, x, y, buffArray, rowWidth, rows)
                 local terms, seen = {}, {}
                 AddSearchTerm(terms, seen, displayName)
                 for _, m in ipairs(members) do
-                    if m.readyCheckOnly then
+                    if m.readyCheckMode then
                         readyCheckOnly = true
                     end
                     if m.freeConsumable then
@@ -356,7 +356,7 @@ local function RenderBuffArray(parent, x, y, buffArray, rowWidth, rows)
                 buff.key,
                 buff.name,
                 buff.infoTooltip,
-                buff.readyCheckOnly,
+                buff.readyCheckMode ~= nil,
                 buff.freeConsumable,
                 rowWidth
             )

@@ -16,15 +16,12 @@ local floor = math.floor
 -- cannot break the icon text with a bad format specifier.
 local REPAIR_LABEL = L["Overlay.RepairLabel"]
 
-local _, playerClass = UnitClass("player")
-
--- State and Icons load after this file, so these helpers resolve their target at call time.
 local function GetSpellTextureCached(spellID)
     return BR.Icons.GetBuffTexture(spellID)
 end
 
 local function IsPlayerSpellCached(spellID)
-    return BR.StateHelpers.IsPlayerSpellCached(spellID)
+    return BR.GameContext.Spells.IsKnown(spellID)
 end
 
 local AuraField = BR.Secret.AuraField
@@ -225,7 +222,7 @@ local function ScanPoisonCategory(poisons, now)
         if isKnown then
             known = known + 1
         end
-        local auraData = C_UnitAuras.GetUnitAuraBySpellID("player", id)
+        local auraData = BR.Auras.Find("player", id)
         if auraData then
             -- A secret struct still means that the poison is applied. AuraField gives
             -- the timer only when the struct and its field are plain.
@@ -380,6 +377,9 @@ local BUFF_TABLES = {
             levelRequired = 30,
             playersOnly = true, -- NPCs have their own bronze variant, for example 432658
             chatRequestable = true,
+            combatVisibility = function()
+                return BR.profile.bronzeHideInCombat and "hideInCombat" or nil
+            end,
         },
         {
             spellID = { 1126, 432661 },
@@ -444,12 +444,12 @@ local BUFF_TABLES = {
             levelRequired = 13,
             overlayText = L["Overlay.NoSoulstone"],
             chatRequestable = true,
-            readyCheckOnly = true,
+            readyCheckMode = BR.BuffGateSettings.SoulstoneReadyCheck,
             target = "ally",
             copies = "own",
-            noExpirationGlow = true,
+            expiryWarning = "never",
             castReady = function()
-                if playerClass ~= "WARLOCK" then
+                if BR.GameContext.PLAYER_CLASS ~= "WARLOCK" then
                     return nil
                 end
                 local db = BR.profile
@@ -496,8 +496,8 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoLight"],
             groupId = "beacons",
             requireSpecId = Spec.PaladinHoly,
-            glowDetectable = true,
-            excludeSpellID = 200025, -- Hide when Beacon of Virtue is known
+            glowMode = "whenGlowing",
+            excludeSpellIDs = 200025, -- Hide when Beacon of Virtue is known
             icons = { textures = { 236247 } }, -- Talents replace the spell texture.
         },
         {
@@ -508,8 +508,8 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFaith"],
             groupId = "beacons",
             requireSpecId = Spec.PaladinHoly,
-            glowDetectable = true,
-            excludeSpellID = 200025, -- Hide when Beacon of Virtue is known
+            glowMode = "whenGlowing",
+            excludeSpellIDs = 200025, -- Hide when Beacon of Virtue is known
         },
         {
             spellID = 360827,
@@ -597,7 +597,7 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.BurningRush"],
             showWhenPresent = true,
             noClickToCast = true,
-            glowDetectable = true,
+            glowMode = "whenGlowing",
         },
         -- The stance bar stays readable where aura reads are restricted.
         {
@@ -610,16 +610,16 @@ local BUFF_TABLES = {
             icons = {
                 spells = { 768, 5487, 24858 }, -- Cat, Bear, Moonkin
                 dynamic = function()
-                    local expected = BR.BuffState.GetExpectedDruidFormID()
+                    local expected = BR.StanceRules.GetExpectedDruidFormID()
                     return expected and GetSpellTextureCached(expected)
                 end,
             },
             castSpellID = 768, -- Cat Form, known by every druid. clickMacro casts the right form.
             customCheck = function()
-                return BR.BuffState.IsWrongDruidForm()
+                return BR.StanceRules.IsWrongDruidForm()
             end,
             clickMacro = function()
-                local expected = BR.BuffState.GetExpectedDruidFormID()
+                local expected = BR.StanceRules.GetExpectedDruidFormID()
                 local name = expected and BR.GetSpellName(expected) or ""
                 return "/cast " .. name
             end,
@@ -709,7 +709,7 @@ local BUFF_TABLES = {
                     if not specPrefs then
                         return nil
                     end
-                    local isDW = BR.BuffState.HasOffHandWeapon()
+                    local isDW = BR.GameContext.Equipment.HasOffHandWeapon()
                     local accepted = specPrefs[isDW and "dw_mainhand" or "mainhand"]
                     if accepted then
                         for _, rune in ipairs(DK_RUNEFORGES) do
@@ -724,7 +724,7 @@ local BUFF_TABLES = {
             name = L["Buff.RuneforgeMH"],
             class = "DEATHKNIGHT",
             overlayText = L["Overlay.DKWrongRune"],
-            noExpirationGlow = true,
+            expiryWarning = "never",
             groupId = "dkRunes",
             customCheck = function(isAuraRestricted)
                 if isAuraRestricted then
@@ -736,12 +736,12 @@ local BUFF_TABLES = {
                 if not specPrefs then
                     return nil
                 end
-                local isDW = BR.BuffState.HasOffHandWeapon()
+                local isDW = BR.GameContext.Equipment.HasOffHandWeapon()
                 local accepted = specPrefs[isDW and "dw_mainhand" or "mainhand"]
                 if not accepted or not next(accepted) then
                     return nil
                 end
-                local current = BR.BuffState.GetPermanentWeaponEnchantID(INVSLOT_MAINHAND)
+                local current = BR.GameContext.Weapons.GetPermanentEnchantID(INVSLOT_MAINHAND)
                 return not accepted[current]
             end,
         },
@@ -767,10 +767,10 @@ local BUFF_TABLES = {
             name = L["Buff.RuneforgeOH"],
             class = "DEATHKNIGHT",
             overlayText = L["Overlay.DKWrongRuneOH"],
-            noExpirationGlow = true,
+            expiryWarning = "never",
             groupId = "dkRunes",
             customCheck = function(isAuraRestricted)
-                if isAuraRestricted or not BR.BuffState.HasOffHandWeapon() then
+                if isAuraRestricted or not BR.GameContext.Equipment.HasOffHandWeapon() then
                     return nil
                 end
                 local specId = BR.GameContext.GetPlayerSpecId()
@@ -783,7 +783,7 @@ local BUFF_TABLES = {
                 if not accepted or not next(accepted) then
                     return nil
                 end
-                local current = BR.BuffState.GetPermanentWeaponEnchantID(INVSLOT_OFFHAND)
+                local current = BR.GameContext.Weapons.GetPermanentEnchantID(INVSLOT_OFFHAND)
                 return not accepted[current]
             end,
         },
@@ -797,9 +797,9 @@ local BUFF_TABLES = {
             icons = { textures = { 136200 } }, -- spell_shadow_shadowform
             requiresSpellID = BR.SHADOWFORM_SPELL_ID,
             castSpellID = BR.SHADOWFORM_SPELL_ID,
-            noExpirationGlow = true, -- The short Voidform replaces Shadowform.
+            expiryWarning = "never", -- The short Voidform replaces Shadowform.
             customCheck = function()
-                return not BR.BuffState.IsShadowFormActive()
+                return not BR.GameContext.Stances.IsShadowFormActive()
             end,
         },
         -- Shaman weapon imbues, in alphabetical order.
@@ -834,10 +834,10 @@ local BUFF_TABLES = {
                 if not IsPlayerSpellCached(457481) then
                     return nil
                 end
-                if not BR.BuffState.HasShield() then
+                if not BR.GameContext.Equipment.HasShield() then
                     return nil
                 end
-                return BR.BuffState.GetOffHandEnchantID() ~= 7528
+                return BR.GameContext.Weapons.GetOffHandEnchantID() ~= 7528
             end,
         },
         {
@@ -882,7 +882,7 @@ local BUFF_TABLES = {
             name = L["Buff.ShieldNoTalent"],
             class = "SHAMAN",
             overlayText = L["Overlay.NoShield"],
-            excludeSpellID = 383010,
+            excludeSpellIDs = 383010,
             groupId = "shamanShields",
             icons = {
                 spells = { 52127 }, -- Water Shield (menu fallback)
@@ -900,20 +900,20 @@ local BUFF_TABLES = {
                 spells = { 386164, 386208, 386196 }, -- Battle, Defensive, Berserker
                 dynamic = function()
                     -- The current wrong stance. Without a stance, the expected stance is the hint.
-                    local current = BR.BuffState.GetCurrentStanceIcon()
+                    local current = BR.GameContext.Stances.GetCurrentStanceIcon()
                     if current then
                         return current
                     end
-                    local expected = BR.BuffState.GetExpectedWarriorStanceID()
+                    local expected = BR.StanceRules.GetExpectedWarriorStanceID()
                     return expected and GetSpellTextureCached(expected)
                 end,
             },
             castSpellID = 386208, -- Defensive Stance, known by every warrior. clickMacro casts the right stance.
             customCheck = function()
-                return BR.BuffState.IsWrongWarriorStance()
+                return BR.StanceRules.IsWrongWarriorStance()
             end,
             clickMacro = function()
-                local expected = BR.BuffState.GetExpectedWarriorStanceID()
+                local expected = BR.StanceRules.GetExpectedWarriorStanceID()
                 local name = expected and BR.GetSpellName(expected) or ""
                 return "/cast " .. name
             end,
@@ -930,6 +930,7 @@ local BUFF_TABLES = {
             customCheck = function()
                 return BR.PetHelpers.IsPetOnPassive()
             end,
+            combatVisibility = BR.BuffGateSettings.PetPassiveCombat,
         },
         -- Pet reminders, in alphabetical order.
         {
@@ -968,7 +969,7 @@ local BUFF_TABLES = {
             class = "WARLOCK",
             overlayText = L["Overlay.NoPet"],
             icons = { textures = { 136082 } }, -- Summon Demon flyout icon
-            excludeSpellID = 108503, -- Grimoire of Sacrifice consumes the pet
+            excludeSpellIDs = 108503, -- Grimoire of Sacrifice consumes the pet
             groupId = "pets",
             customCheck = function()
                 return not UnitExists("pet")
@@ -993,14 +994,14 @@ local BUFF_TABLES = {
             class = "WARLOCK",
             overlayText = L["Overlay.WrongPet"],
             icons = { textures = { 136216 } }, -- Felguard icon
-            excludeSpellID = 108503, -- Grimoire of Sacrifice consumes the pet
+            excludeSpellIDs = 108503, -- Grimoire of Sacrifice consumes the pet
             groupId = "pets",
             customCheck = function()
                 local defaults = BR.profile.defaults
                 if defaults and defaults.warlockWrongDemon == false then
                     return false
                 end
-                return BR.BuffState.IsWrongDemonPet()
+                return BR.PetHelpers.IsWrongDemonPet()
             end,
             getPetActions = function()
                 return BR.PetHelpers.GetDesiredWarlockDemonList()
@@ -1071,8 +1072,12 @@ local BUFF_TABLES = {
             name = L["Buff.DelveFood"],
             overlayText = L["Overlay.NoFood"],
             groupId = "delveFood",
-            showOnInstanceEntry = true,
-            noExpirationGlow = true, -- The 10-minute buff is too short for the expiration thresholds.
+            entryMode = function()
+                local defaults = BR.profile.defaults
+                return defaults and defaults.delveFoodTimer and "only" or nil
+            end,
+            entryWindow = "delve",
+            expiryWarning = "never", -- The 10-minute buff is too short for the expiration thresholds.
             visibilityCondition = function()
                 return BR.GameContext.IsInDelve()
             end,
@@ -1088,10 +1093,6 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFood"],
             groupId = "food",
             consumableCategory = "food",
-            -- State.lua loads after this file.
-            countdown = function()
-                return BR.StateHelpers.EatingCountdown()
-            end,
             visibilityCondition = IsNotEarthen,
             disabledInCompetitivePvP = true,
         },
@@ -1110,6 +1111,7 @@ local BUFF_TABLES = {
             groupId = "healthstone",
             icons = { textures = { 538745 } }, -- Healthstone icon
             freeConsumable = true,
+            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
             chatRequestable = true,
             clickMacro = function()
                 local spellID = (GetNumGroupMembers() > 0 and IsInInstance()) and 29893 or 6201
@@ -1118,7 +1120,7 @@ local BUFF_TABLES = {
             end,
         },
         -- Mage food for healers: a mage can conjure it, a healer cannot. The click asks the mage in chat.
-        -- The Show toggle of the drawer controls readyCheckOnly, so the entry ignores the shared
+        -- The Show toggle of the drawer controls the ready-check gate, so the entry ignores the shared
         -- ready-check filter of the consumables.
         {
             itemID = { 113509 }, -- Conjured Mana Bun
@@ -1134,7 +1136,7 @@ local BUFF_TABLES = {
                 desc = L["Tooltip.MageFood.Desc"],
             },
             chatRequestable = true,
-            readyCheckOnly = true,
+            readyCheckMode = "readyCheck",
             ignoresReadyCheckFilter = true,
             visibilityCondition = function()
                 local ct = BR.GameContext.GetContentType()
@@ -1159,7 +1161,7 @@ local BUFF_TABLES = {
             groupId = "weaponBuff",
             icons = { textures = { 7548987, 7548941, 7548938 } }, -- Thalassian Phoenix Oil, Refulgent Whetstone, Refulgent Weightstone
             consumableCategory = "weapon",
-            excludeIfSpellKnown = {
+            excludeSpellIDs = {
                 -- Shaman imbues
                 382021, -- Earthliving Weapon
                 318038, -- Flametongue Weapon
@@ -1182,7 +1184,7 @@ local BUFF_TABLES = {
             groupId = "weaponBuff",
             icons = { textures = { 7548987, 7548941, 7548938 } }, -- Thalassian Phoenix Oil, Refulgent Whetstone, Refulgent Weightstone
             consumableCategory = "weapon",
-            excludeIfSpellKnown = {
+            excludeSpellIDs = {
                 -- Shaman imbues
                 382021, -- Earthliving Weapon
                 318038, -- Flametongue Weapon
@@ -1192,7 +1194,7 @@ local BUFF_TABLES = {
                 433568, -- Rite of Sanctification
             },
             visibilityCondition = function(isAuraRestricted)
-                return not isAuraRestricted and BR.BuffState.HasOffHandWeapon()
+                return not isAuraRestricted and BR.GameContext.Equipment.HasOffHandWeapon()
             end,
             disabledInCompetitivePvP = true,
         },
@@ -1206,7 +1208,8 @@ local BUFF_TABLES = {
             name = L["Buff.CreateSoulwell"],
             class = "WARLOCK",
             overlayText = L["Overlay.DropWell"],
-            showOnInstanceEntry = true,
+            entryMode = "only",
+            entryWindow = "dungeon",
             infoTooltip = {
                 title = L["Tooltip.InstanceEntryReminder"],
                 desc = L["Tooltip.InstanceEntryReminder.Desc"],
@@ -1234,7 +1237,8 @@ local BUFF_TABLES = {
             name = L["Buff.RefreshmentTable"],
             class = "MAGE",
             overlayText = L["Overlay.DropTable"],
-            showOnInstanceEntry = true,
+            entryMode = "only",
+            entryWindow = "dungeon",
             infoTooltip = {
                 title = L["Tooltip.InstanceEntryReminder"],
                 desc = L["Tooltip.InstanceEntryReminder.Desc"],
@@ -1273,11 +1277,13 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.Repair"],
             -- floor, not round: 84.9% must never read as the 85% threshold that it crossed.
             overlayTextFn = function()
-                return REPAIR_LABEL .. "\n" .. floor(BR.BuffState.GetLowestDurability() * 100) .. "%"
+                return REPAIR_LABEL .. "\n" .. floor(BR.GameContext.Equipment.GetLowestDurability() * 100) .. "%"
             end,
             customCheck = function()
-                return BR.BuffState.GetLowestDurability() < (BR.Config.Get("defaults.repairThreshold", 20) / 100)
+                return BR.GameContext.Equipment.GetLowestDurability()
+                    < (BR.Config.Get("defaults.repairThreshold", 20) / 100)
             end,
+            combatVisibility = BR.BuffGateSettings.RepairCombat,
         },
     },
 }

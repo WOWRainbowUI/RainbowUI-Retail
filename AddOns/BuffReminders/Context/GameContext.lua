@@ -2,11 +2,7 @@ local _, ns = ...
 ---@class BR
 local BR = ns
 
--- Maps game events to the caches that each event makes stale, and owns the game facts that
--- State and Display read: player flags, group, instance context, context windows and glow state.
--- The Display event dispatcher calls HandleEvent before the Display handler runs, so each
--- handler reads fresh values.
--- RenderRequested asks for the render that a change needs. urgent = true asks for it now.
+-- Maps game events to the caches that each event makes stale, and owns the cached game facts.
 
 -- The combat flag tracks events, because InCombatLockdown() can lag behind PLAYER_REGEN_DISABLED
 -- and ENCOUNTER_START. It gates fighting-dependent behavior, not restriction detection.
@@ -39,18 +35,17 @@ local _, playerClass = UnitClass("player")
 local IsSpellOverlayed = C_SpellActivationOverlay and C_SpellActivationOverlay.IsSpellOverlayed
 local Plain = BR.Secret.Plain
 
----@class GlowRegistryEntry
----@field buff table
----@field category CategoryName
-
 -- Spell IDs whose action-bar overlay glow is up. The overlay events set any spell ID,
 -- so this set does not depend on the registry.
 ---@type table<number, true>
 local glowingSpells = {}
----@type table<number, GlowRegistryEntry>
+---@type table<number, BuffDef>
 local glowSpellToBuff = {}
 
 local GameContext = {}
+
+---The class file name of the player. Constant for the session.
+GameContext.PLAYER_CLASS = playerClass
 
 -- ============================================================================
 -- GROUP
@@ -452,8 +447,8 @@ local function SeedGlowingSpells()
     if not IsSpellOverlayed then
         return
     end
-    for spellID, entry in pairs(glowSpellToBuff) do
-        if (not entry.buff.class or entry.buff.class == playerClass) and IsSpellOverlayed(spellID) then
+    for spellID, buff in pairs(glowSpellToBuff) do
+        if (not buff.class or buff.class == playerClass) and IsSpellOverlayed(spellID) then
             glowingSpells[spellID] = true
         end
     end
@@ -504,9 +499,11 @@ local CACHE_EVENTS = {
         "TRAIT_CONFIG_UPDATED",
         "SPELLS_CHANGED",
         "PLAYER_EQUIPMENT_CHANGED",
+        "EQUIPMENT_SETS_CHANGED",
     },
     offHand = { "PLAYER_ENTERING_WORLD", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_EQUIPMENT_CHANGED" },
     permanentEnchant = { "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED" },
+    weaponEnchant = { "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED" },
     pet = {
         "PLAYER_ENTERING_WORLD",
         "UNIT_PET",
@@ -564,10 +561,23 @@ local PLAYER_UNIT_EVENTS = {
     UNIT_ENTERED_VEHICLE = true,
     UNIT_EXITED_VEHICLE = true,
     PLAYER_SPECIALIZATION_CHANGED = true,
+    UNIT_AURA = true,
 }
 
 local function RequestRender()
     NotifyChanged(false)
+end
+
+local function InvalidateLoadout()
+    GameContext.Invalidate("loadout")
+    NotifyChanged(false)
+end
+
+-- An external loadout addon rebuilds its list after a short delay, so the loadout verdicts
+-- clear again.
+local function OnTalentsChanged()
+    PruneGlowingSpells()
+    C_Timer.After(0.5, InvalidateLoadout)
 end
 
 -- Each handler runs after the caches of its event clear, with the event payload.
@@ -583,7 +593,7 @@ local EVENT_HANDLERS = {
         ComputePvPPrep()
         C_Timer.After(1, OnEnteredWorldSettled)
         SeedGlowingSpells()
-        BR.BuffState.EndSnoozes("all")
+        GameContext.Eating.Scan()
     end,
     ZONE_CHANGED_NEW_AREA = function()
         C_Timer.After(0.5, OnZoneSettled)
@@ -599,6 +609,7 @@ local EVENT_HANDLERS = {
     PLAYER_REGEN_DISABLED = OnCombatStart,
     PLAYER_REGEN_ENABLED = function()
         inCombat = inEncounter
+        GameContext.Eating.Scan()
     end,
     ENCOUNTER_START = function()
         inEncounter = true
@@ -625,16 +636,22 @@ local EVENT_HANDLERS = {
     end,
     UNIT_HAPPINESS = RequestRender,
     MINIMAP_UPDATE_TRACKING = RequestRender,
-    PLAYER_DEAD = RequestRender,
+    -- Urgent, so that the display hides at death and not at the next throttled pass.
+    PLAYER_DEAD = function()
+        NotifyChanged(true)
+    end,
     PLAYER_ALIVE = RequestRender,
     PLAYER_UNGHOST = RequestRender,
-    PLAYER_SPECIALIZATION_CHANGED = PruneGlowingSpells,
-    TRAIT_CONFIG_UPDATED = PruneGlowingSpells,
+    PLAYER_SPECIALIZATION_CHANGED = OnTalentsChanged,
+    TRAIT_CONFIG_UPDATED = OnTalentsChanged,
     SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = function(spellID)
         glowingSpells[spellID] = true
     end,
     SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = function(spellID)
         glowingSpells[spellID] = nil
+    end,
+    UNIT_AURA = function(_, updateInfo)
+        GameContext.Eating.Update(updateInfo)
     end,
     -- A temporary weapon enchant starts and ends with no aura event.
     UNIT_INVENTORY_CHANGED = RequestRender,
@@ -691,8 +708,6 @@ function GameContext.RegisterCache(id, fn)
     invalidators[id] = fn
 end
 
--- Core.lua loads before this file, so its spell name cache registers here.
-GameContext.RegisterCache("spellNameMisses", BR.ClearSpellNameMisses)
 GameContext.RegisterCache("contentType", InvalidateInstanceCache)
 GameContext.RegisterCache("alone", InvalidateAloneCache)
 GameContext.RegisterCache("healer", InvalidateHealerCache)
@@ -700,7 +715,7 @@ GameContext.RegisterCache("spec", InvalidateSpecCache)
 
 ---Clear one cache. An unknown id is a programming error.
 ---@param id CacheId
----@return boolean? changed The return of the clear function
+---@return boolean? changed true: a reminder can change, so the caller requests a render
 function GameContext.Invalidate(id)
     local fn = invalidators[id]
     if not fn then
@@ -721,6 +736,7 @@ end
 
 ---Clear the caches of the event, run its handler, then request a render if a clear asks for one.
 ---Safe to call for every event.
+---Call it before any other handler of the event, so that each handler reads fresh values.
 ---@param event string
 ---@param ... any The event payload
 function GameContext.HandleEvent(event, ...)
@@ -803,6 +819,21 @@ function GameContext.IsInDelveEntry()
     return delveEntryTimer ~= nil
 end
 
+---@type table<EntryWindow, fun(): boolean>
+local ENTRY_WINDOW_CHECKS = {
+    dungeon = GameContext.IsInDungeonEntry,
+    delve = GameContext.IsInDelveEntry,
+}
+
+---@param window EntryWindow?
+---@return boolean
+function GameContext.IsInEntryWindow(window)
+    if not window then
+        return false
+    end
+    return ENTRY_WINDOW_CHECKS[window]()
+end
+
 ---@return boolean inPvPPrepPhase True in a battleground or arena before the match starts
 function GameContext.IsPvPPrepPhase()
     return inPvPPrepPhase
@@ -823,27 +854,18 @@ end
 ---@param buff BuffDef
 ---@return boolean
 local function IsGlowTracked(buff)
-    if buff.enchantID or buff.customCheck or buff.glowMode == "disabled" then
-        return false
-    end
-    if buff.readyCheckOnly then
-        local db = BR.profile
-        local overrides = db and db.readyCheckOnlyOverrides
-        return overrides ~= nil and overrides[buff.groupId or buff.key] == false
-    end
-    return true
+    return not (buff.enchantID or buff.customCheck or not buff.glowMode)
 end
 
 ---Add the spell IDs of the buff to the glow registry, if the buff qualifies.
 ---@param buff BuffDef
----@param category string
-local function RegisterGlowBuff(buff, category)
+local function RegisterGlowBuff(buff)
     if not IsGlowTracked(buff) then
         return
     end
-    for _, id in ipairs(BR.StateHelpers.AsSpellList(buff.spellID)) do
+    for _, id in ipairs(GameContext.Spells.AsList(buff.spellID)) do
         if id and id ~= 0 then
-            glowSpellToBuff[id] = { buff = buff, category = category }
+            glowSpellToBuff[id] = buff
         end
     end
 end
@@ -853,23 +875,15 @@ function GameContext.RebuildGlowRegistry()
     wipe(glowSpellToBuff)
     local buffTables = BR.BuffData.buffTables
     -- A loadout rule checks a talent, not an aura, so it never joins.
-    for category, buffs in pairs(buffTables) do
-        if category ~= "custom" and category ~= "loadout" then
-            for _, buff in ipairs(buffs) do
-                RegisterGlowBuff(buff, category)
-            end
+    for _, category in ipairs(BR.STATIC_CATEGORIES) do
+        for _, buff in ipairs(buffTables[category]) do
+            RegisterGlowBuff(buff)
         end
     end
     -- Custom buffs register last, so a custom buff keeps a spell ID that a built-in buff also uses.
     for _, buff in ipairs(buffTables.custom) do
-        RegisterGlowBuff(buff, "custom")
+        RegisterGlowBuff(buff)
     end
 end
-
-BR.CallbackRegistry:RegisterCallback("SettingChanged", function(_, path)
-    if path == "readyCheckOnlyOverrides" or path:find("^readyCheckOnlyOverrides%.") then
-        GameContext.RebuildGlowRegistry()
-    end
-end)
 
 BR.GameContext = GameContext

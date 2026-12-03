@@ -7,7 +7,6 @@ local L = BR.L
 -- ============================================================================
 -- ADDON BOOTSTRAP
 -- ============================================================================
--- Must load after Display.lua, because ADDON_LOADED calls the BR.Display.* builders.
 
 local defaults = BR.defaults
 local CATEGORIES = BR.CATEGORY_ORDER
@@ -20,7 +19,6 @@ bootstrapFrame:SetScript("OnEvent", function(_, event, arg1)
     end
     bootstrapFrame:UnregisterEvent("ADDON_LOADED")
 
-    BR.Display.SetPlayerClass((select(2, UnitClass("player"))))
     -- A database without profiles and global predates AceDB and starts fresh.
     local isFirstInstall = not BuffRemindersDB or (not BuffRemindersDB.profiles and not BuffRemindersDB.global)
     if not BuffRemindersDB then
@@ -49,12 +47,12 @@ bootstrapFrame:SetScript("OnEvent", function(_, event, arg1)
     if not db.customBuffs then
         db.customBuffs = {}
     end
-    BR.Display.BuildCustomBuffArray()
+    BR.UserBuffs.RebuildCustom()
 
     if not db.loadoutReminders then
         db.loadoutReminders = {}
     end
-    BR.Display.BuildLoadoutRulesArray()
+    BR.UserBuffs.RebuildLoadout()
 
     -- A fresh install acknowledges every current what's-new cohort, because
     -- nothing is new to a new user. An upgrade starts with an empty set, so the
@@ -153,22 +151,34 @@ bootstrapFrame:SetScript("OnEvent", function(_, event, arg1)
         end
         -- Dead key: no notice reads it.
         glob.snoozeNoticeShown = nil
+        -- A change notice shows once per account. A nil text skips it on this client.
+        local notices = {
+            { flag = "casterNameNoticeShown", text = L["Display.LoginCasterName"] },
+            { flag = "reminderMenuNoticeShown", text = L["Display.LoginSnooze"] },
+            {
+                flag = "smartModeNoticeShown",
+                text = BR.ByClient({ retail = BR.NONE, forever = L["Display.LoginSmartMode"] }),
+            },
+        }
         if isFirstInstall then
             -- A fresh install has no earlier behavior to explain. Skip the change notices.
-            glob.reminderMenuNoticeShown = true
-            glob.casterNameNoticeShown = true
+            for _, notice in ipairs(notices) do
+                glob[notice.flag] = true
+            end
             return
         end
-        if BR.profile.showLoginMessages ~= false and not glob.casterNameNoticeShown then
-            glob.casterNameNoticeShown = true
-            print("|cff00ccffBuffReminders:|r " .. L["Display.LoginCasterName"])
+        if not BR.profile.showLoginMessages then
+            return
         end
-        if BR.profile.showLoginMessages ~= false and not glob.reminderMenuNoticeShown then
-            glob.reminderMenuNoticeShown = true
-            print("|cff00ccffBuffReminders:|r " .. L["Display.LoginSnooze"])
+        for _, notice in ipairs(notices) do
+            if notice.text and not glob[notice.flag] then
+                glob[notice.flag] = true
+                print("|cff00ccffBuffReminders:|r " .. notice.text)
+            end
         end
     end)
 
-    -- Last, so that a missing cache registration cannot stop the setup above.
+    -- Last, so that a missing registration cannot stop the setup above.
     BR.GameContext.AssertCachesRegistered()
+    BR.Reminders.AssertCategoriesRegistered()
 end)

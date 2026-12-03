@@ -2,18 +2,11 @@ local _, ns = ...
 ---@class BR
 local BR = ns
 
--- Stance and shapeshift state: the active stance, the stance bar, and the wrong-stance and
--- wrong-form checks.
+-- Cached stance and shapeshift facts of the player.
 
----@class BuffState
-local BuffState = BR.BuffState
+local playerClass = BR.GameContext.PLAYER_CLASS
 
-local _, playerClass = UnitClass("player")
-
--- Warrior stance and druid form rules of the client: the allowed stances and the
--- stance that the click casts.
-local STANCE_RULES = BR.BuffData.stanceRules
-local NO_STANCE = BR.NO_STANCE
+local Stances = {}
 
 -- Voidform is a temporary form that takes the stance bar slot of Shadowform.
 local SHADOWFORM = BR.SHADOWFORM_SPELL_ID
@@ -33,6 +26,7 @@ local DRUID_TRAVEL_FORM_IDS = {
 ---@field shadowFormActive boolean|nil
 ---@field activeSpellID number|false|nil        -- false = unstanced, nil = not computed or transient
 ---@field barSpells table<number, true>|nil      -- spell IDs of the stance bar slots
+---@field formID number|false|nil              -- GetShapeshiftFormID, false = no form
 ---@type StanceCache
 local stanceCache = {}
 
@@ -60,7 +54,7 @@ end
 ---form. Both values are nil while the spell data of an active form is unresolved.
 ---@return number? spellID
 ---@return boolean? unstanced
-function BuffState.GetActiveStance()
+function Stances.GetActiveStance()
     local spellID = GetActiveStanceSpellID()
     return spellID, stanceCache.activeSpellID == false or nil
 end
@@ -68,7 +62,7 @@ end
 ---Set of the spell IDs on the stance bar. Cached. A slot with unresolved spell data is
 ---a transient load state, so that set stays uncached to retry.
 ---@return table<number, true>
-function BuffState.GetStanceBarSpells()
+function Stances.GetStanceBarSpells()
     local spells = stanceCache.barSpells
     if spells then
         return spells
@@ -89,44 +83,9 @@ function BuffState.GetStanceBarSpells()
     return spells
 end
 
----Whether the active stance is outside the allowed stances of the rule. A form
----set with unresolved spell data is a transient load state and reads as allowed.
----The verdict reads live, because the allowed set can follow the content type.
----@param rule StanceRule
----@return boolean
-local function IsOutsideAllowedStances(rule)
-    local allowed = rule.allowed()
-    if not allowed then
-        return false
-    end
-    local activeSpellID = GetActiveStanceSpellID()
-    if activeSpellID then
-        return not allowed[activeSpellID]
-    end
-    if stanceCache.activeSpellID == false then
-        return not allowed[NO_STANCE]
-    end
-    return false
-end
-
----Whether a warrior is unstanced or in a stance that the rule does not allow.
----@return boolean
-function BuffState.IsWrongWarriorStance()
-    return playerClass == "WARRIOR" and IsOutsideAllowedStances(STANCE_RULES.WARRIOR)
-end
-
----Stance spell ID that the warrior click casts, or nil for non-warriors.
----@return number?
-function BuffState.GetExpectedWarriorStanceID()
-    if playerClass ~= "WARRIOR" then
-        return nil
-    end
-    return STANCE_RULES.WARRIOR.castID()
-end
-
 ---Texture of the active stance or form, or nil if unstanced. Cached.
 ---@return number?
-function BuffState.GetCurrentStanceIcon()
+function Stances.GetCurrentStanceIcon()
     if stanceCache.currentStanceIcon ~= nil then
         return stanceCache.currentStanceIcon or nil
     end
@@ -142,7 +101,7 @@ end
 ---Whether the priest is in Shadowform or Voidform. Safe to call in restricted
 ---contexts, because the aura restrictions do not apply to the stance API.
 ---@return boolean
-function BuffState.IsShadowFormActive()
+function Stances.IsShadowFormActive()
     if stanceCache.shadowFormActive ~= nil then
         return stanceCache.shadowFormActive
     end
@@ -163,33 +122,21 @@ function BuffState.IsShadowFormActive()
     return stanceCache.shadowFormActive
 end
 
----Whether a druid is in a form that the rule does not allow. With
----druidIgnoreTravelForm, any travel-family form or a mount reads as allowed.
+---Whether the active form is in the druid travel family. Cached.
 ---@return boolean
-function BuffState.IsWrongDruidForm()
-    if playerClass ~= "DRUID" then
-        return false
+function Stances.IsTravelFamilyForm()
+    local formID = stanceCache.formID
+    if formID == nil then
+        formID = GetShapeshiftFormID() or false
+        stanceCache.formID = formID
     end
-    if
-        BR.profile.druidIgnoreTravelForm ~= false
-        and (DRUID_TRAVEL_FORM_IDS[GetShapeshiftFormID()] or BR.GameContext.IsMounted())
-    then
-        return false
-    end
-    return IsOutsideAllowedStances(STANCE_RULES.DRUID)
+    return DRUID_TRAVEL_FORM_IDS[formID] == true
 end
 
----Form spell ID that the druid click casts (0 = cancel the form), or nil.
----@return number?
-function BuffState.GetExpectedDruidFormID()
-    if playerClass ~= "DRUID" then
-        return nil
-    end
-    return STANCE_RULES.DRUID.castID()
-end
-
-function BuffState.InvalidateStanceCache()
+local function InvalidateStanceCache()
     wipe(stanceCache)
 end
 
-BR.GameContext.RegisterCache("stance", BuffState.InvalidateStanceCache)
+BR.GameContext.Stances = Stances
+
+BR.GameContext.RegisterCache("stance", InvalidateStanceCache)
