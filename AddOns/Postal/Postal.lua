@@ -107,6 +107,14 @@ local function subjectHoverOut(self)
 	GameTooltip:Hide()
 end
 
+-- Retail uses InboxFrame:Update(); older clients expose a global function.
+function Postal:GetInboxUpdateTarget()
+	if type(_G.InboxFrame_Update) == "function" then
+		return _G, "InboxFrame_Update"
+	end
+	return InboxFrame, "Update"
+end
+
 function Postal:PLAYER_INTERACTION_MANAGER_FRAME_HIDE(eventName, ...)
 	local paneType = ...
 	if paneType ==  Enum.PlayerInteractionType.MailInfo then Postal:MAIL_CLOSED() end

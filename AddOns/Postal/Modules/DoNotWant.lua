@@ -1,6 +1,7 @@
 local Postal = LibStub("AceAddon-3.0"):GetAddon("Postal")
 local Postal_DoNotWant = Postal:NewModule("DoNotWant", "AceHook-3.0")
 local L = LibStub("AceLocale-3.0"):GetLocale("Postal")
+local inboxUpdateTarget, inboxUpdateMethod = Postal:GetInboxUpdateTarget()
 Postal_DoNotWant.description = L["Shows a clickable visual icon as to whether a mail will be returned or deleted on expiry."]
 
 -- luacheck: globals InboxFrame
@@ -89,12 +90,12 @@ function Postal_DoNotWant:OnEnable()
 		b.returnicon:Show()
 	end
 
-	self:RawHook("InboxFrame_Update", true)
+	self:RawHook(inboxUpdateTarget, inboxUpdateMethod, "InboxFrame_Update", true)
 end
 
 function Postal_DoNotWant:OnDisable()
-	if self:IsHooked("InboxFrame_Update") then
-		self:Unhook("InboxFrame_Update")
+	if self:IsHooked(inboxUpdateTarget, inboxUpdateMethod) then
+		self:Unhook(inboxUpdateTarget, inboxUpdateMethod)
 	end
 	for i = 1, 7 do
 		_G["MailItem"..i.."ExpireTime"].returnicon:Hide()
@@ -102,7 +103,8 @@ function Postal_DoNotWant:OnDisable()
 end
 
 function Postal_DoNotWant:InboxFrame_Update()
-	self.hooks["InboxFrame_Update"]()
+	local update = self.hooks[inboxUpdateTarget][inboxUpdateMethod]
+	if inboxUpdateTarget == _G then update() else update(inboxUpdateTarget) end
 	for i = 1, 7 do
 		local index = i + (InboxFrame.pageNum-1)*7
 		local b = _G["MailItem"..i.."ExpireTime"].returnicon

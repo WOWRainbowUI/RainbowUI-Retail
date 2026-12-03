@@ -1,6 +1,7 @@
 local Postal = LibStub("AceAddon-3.0"):GetAddon("Postal")
 local Postal_Select = Postal:NewModule("Select", "AceEvent-3.0", "AceHook-3.0")
 local L = LibStub("AceLocale-3.0"):GetLocale("Postal")
+local inboxUpdateTarget, inboxUpdateMethod = Postal:GetInboxUpdateTarget()
 Postal_Select.description = L["Add check boxes to the inbox for multiple mail operations."]
 Postal_Select.description2 = L[ [[|cFFFFCC00*|r Selected mail will be batch opened or returned to sender by clicking Open or Return.
 |cFFFFCC00*|r You can Shift-Click 2 checkboxes to mass select every mail between the 2 checkboxes.
@@ -130,7 +131,7 @@ function Postal_Select:OnEnable()
 		end
 	end
 
-	self:RawHook("InboxFrame_Update", true)
+	self:RawHook(inboxUpdateTarget, inboxUpdateMethod, "InboxFrame_Update", true)
 	if Postal.WOWBCClassic then
 		self:RegisterEvent("MAIL_SHOW")
 	else
@@ -152,8 +153,8 @@ end
 
 function Postal_Select:OnDisable()
 	self:Reset()
-	if self:IsHooked("InboxFrame_Update") then
-		self:Unhook("InboxFrame_Update")
+	if self:IsHooked(inboxUpdateTarget, inboxUpdateMethod) then
+		self:Unhook(inboxUpdateTarget, inboxUpdateMethod)
 	end
 	openButton:Hide()
 	returnButton:Hide()
@@ -261,8 +262,8 @@ function Postal_Select:HandleSelect(mode)
 
 	--protect the user from changing anything while were in process
 	Postal:DisableInbox(1)
-	if self:IsHooked("InboxFrame_Update") then
-		self:Unhook("InboxFrame_Update")
+	if self:IsHooked(inboxUpdateTarget, inboxUpdateMethod) then
+		self:Unhook(inboxUpdateTarget, inboxUpdateMethod)
 	end
 
 	for i = 1, 7 do
@@ -471,7 +472,8 @@ function Postal_Select:ProcessNext()
 end
 
 function Postal_Select:InboxFrame_Update()
-	self.hooks["InboxFrame_Update"]()
+	local update = self.hooks[inboxUpdateTarget][inboxUpdateMethod]
+	if inboxUpdateTarget == _G then update() else update(inboxUpdateTarget) end
 	for i = 1, 7 do
 		local index = i + (InboxFrame.pageNum-1)*7
 		local CB = _G["PostalInboxCB"..i]
@@ -539,7 +541,7 @@ function Postal_Select:MAIL_INBOX_UPDATE()
 end
 
 function Postal_Select:Reset(event, ...)
-	if not self:IsHooked("InboxFrame_Update") then self:RawHook("InboxFrame_Update", true) end
+	if not self:IsHooked(inboxUpdateTarget, inboxUpdateMethod) then self:RawHook(inboxUpdateTarget, inboxUpdateMethod, "InboxFrame_Update", true) end
 
 	updateFrame:Hide()
 	self:UnregisterEvent("UI_ERROR_MESSAGE")
