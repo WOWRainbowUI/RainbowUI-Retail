@@ -215,3 +215,5 @@ L["Create a separate AutoManaGem macro for your best mana gem and keep AutoManaP
 L["Your best conjured mana gem."] = "你持有的最佳召唤法力宝石。"
 L["Eats the best food and drinks the best drink with one press, with settings of its own."] = "按一下便会食用最佳食物并饮用最佳饮料，使用独立设置。"
 L["Create an AutoFoodDrink macro that eats your best food and drinks your best drink with one press. It takes one of your general macro slots; untick it to delete the macro."] = "创建按一下便会食用最佳食物并饮用最佳饮料的 AutoFoodDrink 宏。会占用一个通用宏栏位；取消勾选即可删除。"
+
+L["Discolored Potions"] = "变色药水"
