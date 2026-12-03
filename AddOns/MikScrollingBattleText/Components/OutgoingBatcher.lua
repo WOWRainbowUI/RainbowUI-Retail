@@ -44,7 +44,7 @@ function OutgoingBatcher:BuildMessage(amount, hitCount, batch, settings)
 		)
 	else
 		formattedAmount = self.config.formatAmount(
-			amount, profile, school
+			amount, profile, school, settings.damageAmountColor
 		)
 	end
 	if not profile.stackSimilarHits then
@@ -60,8 +60,13 @@ function OutgoingBatcher:BuildMessage(amount, hitCount, batch, settings)
 end
 
 function OutgoingBatcher:DamageSettings(settings, isSpell, isDot, school)
-	if isDot or (isSpell and school ~= 1) then return settings end
-	if self.config.getProfile().damageSchoolColorsDisabled == true then return settings end
+	if (isDot or isSpell) and school ~= 1 then return settings end
+	local profile = self.config.getProfile()
+	if profile.damageSchoolColorsDisabled == true then return settings end
+	if isDot then
+		return setmetatable({ damageAmountColor = profile.bleed },
+			{ __index = settings })
+	end
 	-- Use attack colors without changing the user's saved event settings.
 	return setmetatable({
 		colorR = 1, colorG = 1, colorB = isSpell and 0 or 1,

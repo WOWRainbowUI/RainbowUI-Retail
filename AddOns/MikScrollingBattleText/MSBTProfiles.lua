@@ -1057,6 +1057,7 @@ if IsClassic then
 		overkill		= { disabled = true, colorR = 0.83, colorG = 0, colorB = 0.13, trailer = " <%a>" },
 
 		physical		= { colorR = 1, colorG = 1, colorB = 1 },
+		bleed			= { colorR = 1, colorG = 0, colorB = 0 },
 		arcane			= { colorR = 0.956, colorG = 0.658, colorB = 0.894 },
 		fire			= { colorR = 0.933, colorG = 0.490, colorB = 0.501 },
 		frost			= { colorR = 0.462, colorG = 0.792, colorB = 0.929 },
@@ -2212,6 +2213,7 @@ else
 		overkill		= { disabled = true, colorR = 0.83, colorG = 0, colorB = 0.13, trailer = " <%a>" },
 
 		physical		= { colorR = 1, colorG = 1, colorB = 1 },
+		bleed			= { colorR = 1, colorG = 0, colorB = 0 },
 		arcane			= { colorR = 0.956, colorG = 0.658, colorB = 0.894 },
 		fire			= { colorR = 0.933, colorG = 0.490, colorB = 0.501 },
 		frost			= { colorR = 0.462, colorG = 0.792, colorB = 0.929 },

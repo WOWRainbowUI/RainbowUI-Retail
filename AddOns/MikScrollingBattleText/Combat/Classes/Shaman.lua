@@ -8,9 +8,11 @@ local windfuryWeapon = {
 }
 
 local chainLightning = { maxDirectTargets = 3 }
+local searingTotemFirstRank = 3599
+local fireTotemSlot = 1
 local searingTotem = {
-    [3599] = true, [6363] = true, [6364] = true,
-    [6365] = true, [10437] = true, [10438] = true,
+    [searingTotemFirstRank] = 30, [6363] = 35, [6364] = 40,
+    [6365] = 45, [10437] = 50, [10438] = 55,
 }
 local spellFacts = {
     [421] = chainLightning, [930] = chainLightning,
@@ -25,18 +27,36 @@ local function ActiveSearingTotem()
     if not GetNumTotemSlots or not GetTotemInfo then return nil end
     local slots = GetNumTotemSlots()
     if not engine.Number(slots, 1) then return nil end
+    local fireSlotRestricted
     for slot = 1, slots do
-        local active, _, _, _, _, _, spell = GetTotemInfo(slot)
-        if engine.Bool(active) and active and engine.Number(spell, 1)
-            and searingTotem[spell] then
-            return spell
+        local active, name, _, _, icon, _, spell = GetTotemInfo(slot)
+        if slot == fireTotemSlot then
+            fireSlotRestricted = not engine.Public(active)
+                or (engine.Bool(active) and active and not engine.Public(spell))
+        end
+        if engine.Bool(active) and active and engine.Public(spell) then
+            if engine.Number(spell, 1) and searingTotem[spell] then return spell end
+            if spell == nil or spell == 0 then
+                if engine.Text(name) and name == engine.SpellName(searingTotemFirstRank) then
+                    return searingTotemFirstRank
+                end
+                -- A ranked summon can report a different name from its cast.
+                if (engine.Number(icon, 1) or engine.Text(icon))
+                    and icon == engine.SpellIcon(searingTotemFirstRank) then
+                    return searingTotemFirstRank
+                end
+            end
         end
     end
+    return nil, fireSlotRestricted
 end
 
 engine.classRules.SHAMAN = {
     spellFacts = spellFacts,
-    summonDamageIcon = { school = 4, activeSpell = ActiveSearingTotem }, -- Fire
+    summonDamageIcon = {
+        school = 4, slot = fireTotemSlot,
+        activeSpell = ActiveSearingTotem, castDurations = searingTotem,
+    },
     windfuryWeapon = windfuryWeapon,
     spellReach = {
         [windfuryWeapon.triggerSpell] = "melee",

@@ -33,6 +33,7 @@ L.MSG_SCROLL_AREA_ALREADY_EXISTS	= "Scroll area name already exists."
 L.MSG_INVALID_SCROLL_AREA_NAME		= "Invalid scroll area name."
 L.MSG_ACKNOWLEDGE_TEXT				= "Are you sure you wish to perform this action?"
 L.POPUP_CONFIRM_TITLE = "Confirm Action"
+L.DAMAGE_COLOR_BLEED = "Bleed"
 L.LANGUAGE_CURRENT = "Current game locale: %s (%s)"
 L.LANGUAGE_INFO = "MSBT uses your game language. To use another language, " ..
 	"change the game language in the Battle.net app, then restart WoW."
@@ -255,7 +256,7 @@ obj["resetBlizzardSCT"]		= { label="Reset Blizzard SCT", tooltip="Restore Blizza
 obj["reloadDesign"]		= { label="Reload", tooltip="The game's settings window shows the chosen design after the interface is reloaded."}
 obj["masterFont"]				= { label="Master Fonts", tooltip="Allows you to setup the master font settings which will be inherited by all scroll areas and events within them, unless overridden."}
 obj["partialEffects"]			= { label="Partial Effects", tooltip="Allows you to setup which partial effects will be shown, if they are color coded, and in what color."}
-obj["damageColors"]				= { label="Damage Colors", tooltip="Choose the colors used for each damage school."}
+obj["damageColors"]				= { label="Damage Colors", tooltip="Choose colors for damage schools and bleed ticks."}
 obj["classColors"]				= { label="Class Colors", tooltip="Allows you to setup whether or not unit names are color coded by their class and what colors to use for each class." }
 obj["inputOkay"]				= { label=OKAY, tooltip="Accepts the input."}
 obj["inputCancel"]				= { label=CANCEL, tooltip="Cancels the input."}

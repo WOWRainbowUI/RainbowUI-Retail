@@ -950,10 +950,9 @@ local function CreateDamageColors()
 	scrollFrame:SetScrollChild(content)
 
 	local anchor = content
-	local globalStringSchoolIndex = 0
-	local colorswatch, fontString
-	for damageType, profileKey in pairs(MSBTMain.damageColorProfileEntries) do
-		colorswatch = MSBTControls.CreateColorswatch(content)
+	local swatchCount = 0
+	local function AddColor(profileKey, label)
+		local colorswatch = MSBTControls.CreateColorswatch(content)
 		if anchor == content then
 			colorswatch:SetPoint("TOPLEFT", content, "TOPLEFT", 20, -10)
 		else
@@ -964,15 +963,20 @@ local function CreateDamageColors()
 			MSBTProfiles.SetOption(profileKey, "colorG", this.g)
 			MSBTProfiles.SetOption(profileKey, "colorB", this.b)
 		end)
-		fontString = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-		fontString:SetText(MSBTMain.damageTypeMap[damageType])
+		local fontString = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		fontString:SetText(label)
 		fontString:SetPoint("LEFT", colorswatch, "RIGHT", 10, 0)
 		frame[profileKey .. "Colorswatch"] = colorswatch
 
 		anchor = colorswatch
-		globalStringSchoolIndex = globalStringSchoolIndex + 1
+		swatchCount = swatchCount + 1
 	end
-	content:SetHeight(15 + globalStringSchoolIndex * 21)
+
+	AddColor("bleed", L.DAMAGE_COLOR_BLEED)
+	for damageType, profileKey in pairs(MSBTMain.damageColorProfileEntries) do
+		AddColor(profileKey, MSBTMain.damageTypeMap[damageType])
+	end
+	content:SetHeight(15 + swatchCount * 21)
 
 	return frame
 end
@@ -987,10 +991,13 @@ local function ShowDamageColors(configTable)
 	ChangePopupParent(frame, configTable.parentFrame)
 	frame.colorCheckbox:SetChecked(MSBTProfiles.currentProfile.damageSchoolColorsDisabled == true)
 
-	local profileEntry
-	for damageType, profileKey in pairs(MSBTMain.damageColorProfileEntries) do
-		profileEntry = MSBTProfiles.currentProfile[profileKey]
-		frame[profileKey .. "Colorswatch"]:SetColor(profileEntry.colorR, profileEntry.colorG, profileEntry.colorB)
+	local function RefreshColor(profileKey)
+		local color = MSBTProfiles.currentProfile[profileKey]
+		frame[profileKey .. "Colorswatch"]:SetColor(color.colorR, color.colorG, color.colorB)
+	end
+	RefreshColor("bleed")
+	for _, profileKey in pairs(MSBTMain.damageColorProfileEntries) do
+		RefreshColor(profileKey)
 	end
 
 	frame.hideHandler = configTable.hideHandler
