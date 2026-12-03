@@ -5,7 +5,6 @@
 ## Notes: Scrolls battle information around the character model.
 ## SavedVariables: MSBTProfiles_SavedVars, MSBT_SavedMedia, MSBTCombatEngine_SavedVars
 ## SavedVariablesPerCharacter: MSBTProfiles_SavedVarsPerChar
-## Dependencies: Ace3
 ## OptionalDeps: LibSharedMedia-3.0
 
 Libs\LibDeflate.lua
