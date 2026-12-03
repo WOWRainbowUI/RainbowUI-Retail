@@ -179,3 +179,5 @@ L["Create the AutoFoodDrink macro"] = "建立 AutoFoodDrink 巨集"
 L["Create an AutoFoodDrink macro that eats your best food and drinks your best drink with one press. It takes one of your general macro slots; untick it to delete the macro."] = "建立按一下便會食用最佳食物並飲用最佳飲料的 AutoFoodDrink 巨集。會佔用一個共用巨集欄位；取消勾選即可刪除。"
 L["AutoFoodDrink Settings"] = "食物與飲料"
 L["AutoFoodDrink"] = "AutoFoodDrink"
+
+L["Discolored Potions"] = "變色藥水"
