@@ -13,6 +13,5 @@
 ## Category-zhTW: 系統
 
 
-## Dependencies: Ace3
 
 core.lua
