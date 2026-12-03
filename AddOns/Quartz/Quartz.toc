@@ -14,7 +14,6 @@
 ## Notes-zhTW: 模組化施法條。
 
 ## SavedVariables: Quartz3DB
-## Dependencies: Ace3
 ## OptionalDeps: Ace3, LibDualSpec-1.0, LibWindow-1.1, LibSharedMedia-3.0, AceGUI-3.0-SharedMediaWidgets, SharedMedia
 
 ## Title-zhTW: |cff0099FF[介面]|r 施法條增強
