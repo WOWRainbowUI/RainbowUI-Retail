@@ -1,7 +1,7 @@
 # NoAutoClose
 
-## [v1.3.47](https://github.com/NumyAddon/NoAutoClose/tree/v1.3.47) (2026-10-14)
-[Full Changelog](https://github.com/NumyAddon/NoAutoClose/compare/v1.3.46...v1.3.47) [Previous Releases](https://github.com/NumyAddon/NoAutoClose/releases)
+## [v1.3.48](https://github.com/NumyAddon/NoAutoClose/tree/v1.3.48) (2026-12-02)
+[Full Changelog](https://github.com/NumyAddon/NoAutoClose/compare/v1.3.47...v1.3.48) [Previous Releases](https://github.com/NumyAddon/NoAutoClose/releases)
 
 - TOC Bump  
-- Toc update  
+- Minor code cleanup  
