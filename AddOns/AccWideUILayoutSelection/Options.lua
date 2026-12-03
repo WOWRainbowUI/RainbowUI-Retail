@@ -53,6 +53,7 @@ function AccWideUIAceAddon:GenerateDefaultDB()
 				externalDefensives = true,
 				worldMap = true,
 				minimap = true,
+				minimapTracking = true,
 				calendarFilters = true,
 				camera = true,
 				gamepad = true,
@@ -158,6 +159,10 @@ function AccWideUIAceAddon:GenerateDefaultDB()
 				},
 				minimap = {
 					cvars = {}
+				},
+				minimapTracking = {
+					cvars = {},
+					special = {}
 				},
 				calendarFilters = {
 					cvars = {}
@@ -567,6 +572,14 @@ function AccWideUIAceAddon:GenerateOptions()
 										desc = L["ACCWUI_OPT_MODULES_CHK_MINIMAP_DESC"],
 										hidden = (not self:SupportsGameFunction("minimap"))
 									},
+									minimapTracking = {
+										type = "toggle",
+										name = L["ACCWUI_OPT_MODULES_CHK_MINIMAPTRACKING"],
+										order = 160,
+										width = thisCheckboxWidth,
+										desc = L["ACCWUI_OPT_MODULES_CHK_MINIMAPTRACKING_DESC"],
+										hidden = (not self:SupportsGameFunction("minimapTracking"))
+									},
 									spellOverlay = {
 										type = "toggle",
 										name = L["ACCWUI_OPT_MODULES_CHK_SPELLOVERLAY"],
@@ -920,6 +933,21 @@ function AccWideUIAceAddon:GenerateOptions()
 						},
 						sorting = {"join", "block", "default"},
 						hidden = (not self.chatChannelNames.hardcoreDeaths)
+					},
+					ooc = {
+						type = "select",
+						name = string.format(L["ACCWUI_BLOCKBLIZZ_CHANNEL"], self.chatChannelNames.ooc or "OOC"),
+						width = 1,
+						order = 100,
+						desc = string.format(L["ACCWUI_BLOCKBLIZZ_CHECKBOX_DESC"], self.chatChannelNames.ooc or "OOC"),
+						style = "radio",
+						values = {
+							join = L["ACCWUI_BLOCKBLIZZ_CHECKBOX_ALLOW"],
+							block = L["ACCWUI_BLOCKBLIZZ_CHECKBOX_BLOCK"],
+							default = L["ACCWUI_BLOCKBLIZZ_CHECKBOX_DEFAULT"]
+						},
+						sorting = {"join", "block", "default"},
+						hidden = (not self.chatChannelNames.ooc)
 					},
 				}
 			},

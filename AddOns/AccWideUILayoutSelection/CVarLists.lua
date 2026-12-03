@@ -260,7 +260,10 @@ AccWideUIAceAddon.CVars = {
 		"minimapInsideZoom",
 		"minimapShowArchBlobs",
 		"minimapShowQuestBlobs",
-		"minimapZoom",
+		"minimapZoom"
+	},
+	
+	MinimapTracking = {
 		"minimapTrackingShowAll"
 	},
 	
@@ -350,7 +353,9 @@ AccWideUIAceAddon.CVars = {
 		"displayFreeBagSlots",
 		"showOutfitDetails",
 		"showQuestDifficultyColor",
-		"showQuestLevel"
+		"showQuestLevel",
+		"wardrobeShowAllFactions",
+		"wardrobeShowAllRaces"
 	},
 	
 	System_Graphics = {
