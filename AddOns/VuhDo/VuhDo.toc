@@ -1,7 +1,3 @@
-## Dependencies: Ace3
-## DefaultState: disabled
-## Notes-zhTW: VuhDo ['vu:du:] |n用來取代隊伍/團隊框架，滑鼠點一下就能快速施放法術/補血，是補師的好朋友!|n 可以自訂框架的外觀，提供治療、驅散、施放增益效果、使用飾品、距離檢查和仇恨提示的功能。|n|cffffd200使用方法：|r點小地圖按鈕開啟設定。
-## Title-zhTW: |cffFF7F00[團隊]|r 框架 (巫毒)
 ## Interface: 120107
 ## AllowLoadGameType: standard
 
@@ -21,7 +17,6 @@
 ## Category-ptBR: Quadros de unidade
 ## Category-ruRU: Рамки портретов
 ## Category-zhCN: 单位框体
-## Category-zhTW: 單位框架
 
 ## X-Curse-Project-ID: 7950
 ## X-WoWI-ID: 14239
@@ -31,6 +26,11 @@
 ## SavedVariables: VUHDO_DEFAULT_LAYOUT, VUHDO_DEFAULT_PROFILE, VUHDO_PROFILES, VUHDO_MANUAL_ROLES, VUHDO_SPELL_LAYOUTS, VUHDO_USER_CLASS_COLORS, VUHDO_USER_CLASS_GRADIENT_COLORS, VUHDO_DEBUFF_BLACKLIST, VUHDO_AURA_IGNORE_LIST, VUHDO_BOUQUETS, VUHDO_COMBAT_LOG_TRACE, VUHDO_GLOBAL_CONFIG, VUHDO_DEBUG, VUHDO_FORCE_AURA_MODE
 
 ## LoadOnDemand: 0
+
+## Title-zhTW: |cffFF7F00[團隊]|r 框架 (巫毒)
+## Notes-zhTW: VuhDo ['vu:du:] |n用來取代隊伍/團隊框架，滑鼠點一下就能快速施放法術/補血，是補師的好朋友!|n 可以自訂框架的外觀，提供治療、驅散、施放增益效果、使用飾品、距離檢查和仇恨提示的功能。|n|cffffd200使用方法：|r點小地圖按鈕開啟設定。
+## Category-zhTW: 單位框架
+## DefaultState: disabled
 
 Libs\Libs.xml
 
