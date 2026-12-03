@@ -1,4 +1,3 @@
-## Dependencies: Ace3
 ## DefaultState: disabled
 ## Interface: 120107, 120007, 16001
 ## Title: Cell
