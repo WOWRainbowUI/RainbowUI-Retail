@@ -89,7 +89,7 @@ function CurrencyTracker:Initialize()
 
     if success then
         isInitialized = true
-        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module initialized successfully"])
+        -- addon:PrintMessage(L["[AC CT] CurrencyTracker: Module initialized successfully"])
         -- Diagnostics (debug only)
         if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
             addon:PrintMessage(string.format(L["[AC CT] Core.Init: EventHandler=%s Init=%s Enable=%s"],
@@ -355,7 +355,7 @@ function CurrencyTracker:Enable()
     
     if success then
         isEnabled = true
-        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module enabled"])
+        -- addon:PrintMessage(L["[AC CT] CurrencyTracker: Module enabled"])
     else
         addon:PrintMessage(L["[AC CT] CurrencyTracker: Module enable failed"])
     end

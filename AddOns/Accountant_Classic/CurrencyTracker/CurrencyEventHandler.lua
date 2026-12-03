@@ -370,7 +370,7 @@ function EventHandler:PrimeDiscoveredCurrenciesOnLogin()
     if not (CurrencyTracker and CurrencyTracker.Storage and CurrencyTracker.Storage.GetDiscoveredCurrencies) then
         -- Always print a summary even if nothing ran
         local msg = CT_Message("[AC CT] Login prime summary: checked=%d, primed=%d (>0 live), ensured=%d (0 live)", 0, 0, 0)
-        addon:PrintMessage(msg)
+        -- addon:PrintMessage(msg)
         return
     end
     local discovered = CurrencyTracker.Storage:GetDiscoveredCurrencies() or {}
@@ -421,7 +421,7 @@ function EventHandler:PrimeDiscoveredCurrenciesOnLogin()
     end
     -- Always print a concise summary
     local msg = CT_Message("[AC CT] Login prime summary: checked=%d, repaired=%d (delta != 0), ensured=%d (delta == 0)", checked, repaired, ensured)
-    addon:PrintMessage(msg)
+    -- addon:PrintMessage(msg)
 end
 
 -- Actively scan player currencies held in inventory/currency tab on login.
