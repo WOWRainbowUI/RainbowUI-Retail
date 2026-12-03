@@ -8,6 +8,30 @@ setfenv(1, _G.CursorTrail)  -- Everything after this uses our namespace rather t
 kChangelogText =
 [[
 =======================================
+RELEASE 12.1.7.1
+Released 2026-12-01
+
+- - - - - - - - - - - - - - - - - - - - - - - - - -
+Version 12.1.7.1 for Retail WoW
+Version 5.5.4.8 for Classic Mists of Pandaria
+Version 2.5.6.7 for Classic Burning Crusade
+Version 1.60.1.2 for WoW Forever
+Version 1.15.9.7 for Classic WoW
+- - - - - - - - - - - - - - - - - - - - - - - - - -
+- Added a safety check to suppress the following error if CursorTrail fails to load correctly.  (Will help identify the actual error.)
+            Error: "CursorTrail/CursorTrail.lua:942: attempt to index global 'OptionsFrame' (a nil value)"
+
+- - - - - - - - - - - - - - - - - - - - - - - - - -
+Version 12.1.7.1 for Retail WoW
+- - - - - - - - - - - - - - - - - - - - - - - - - -
+- Updated for Retail WoW 12.1.7.
+
+- - - - - - - - - - - - - - - - - - - - - - - - - -
+Version 1.60.1.2 for WoW Forever
+- - - - - - - - - - - - - - - - - - - - - - - - - -
+- Renamed the model "Spots - Pulsing, Holy" to "Trail - Pulsing, Holy".  (Blizzard added a massive trail to that model in WoW Forever.)
+
+=======================================
 RELEASE 12.1.5.2
 Released 2026-11-05
 

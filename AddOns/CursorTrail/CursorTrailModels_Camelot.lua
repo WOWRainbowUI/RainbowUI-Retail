@@ -312,13 +312,6 @@ kModelConstants =
         BaseStepX = 3533, BaseStepY = 3363,
         IsSkewed = true, HorizontalSlope = 0,
     },
-    [166339] = {  -- "spells/holy_precast_uber_hand.m2"
-        Name = kCategory.Spots .. "Pulsing, Holy",
-        BaseScale = 0.09, BaseFacing = 0,
-        BaseOfsX = 0.036, BaseOfsY = -0.01,
-        BaseStepX = 3430, BaseStepY = 3155,
-        IsSkewed = true, HorizontalSlope = 0,
-    },
     [165956] = {  -- "spells/dispel_low_recursive.m2"
         Name = kCategory.Spots .. "Sparkle, Yellow",
         BaseScale = 0.6, BaseFacing = 0,
@@ -402,6 +395,13 @@ kModelConstants =
         BaseStepX = 3380, BaseStepY = 3060,
         IsSkewed = true, HorizontalSlope = 0,
         SkewTopMult = 0.98, SkewBottomMult = 1.115,  -- Has different side skewing.
+    },
+    [166339] = {  -- "spells/holy_precast_uber_hand.m2"
+        Name = kCategory.Trail .. "Pulsing, Holy",
+        BaseScale = 0.09, BaseFacing = 0,
+        BaseOfsX = 0.036, BaseOfsY = -0.01,
+        BaseStepX = 3430, BaseStepY = 3155,
+        IsSkewed = true, HorizontalSlope = 0,
     },
     [165653] = {  -- "spells/banish_chest_yellow.m2"
         Name = kCategory.Trail .. "Pulsing, Yellow",

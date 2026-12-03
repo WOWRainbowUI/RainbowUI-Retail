@@ -939,7 +939,7 @@ end
 EventFrame:RegisterEvent("PLAYER_LOGOUT")
 function       EventFrame:PLAYER_LOGOUT()
     gbLoggingOut = true
-    if OptionsFrame:IsVisible() then  -- Reloading while UI is still open?
+    if OptionsFrame and OptionsFrame:IsVisible() then  -- Reloading while UI is still open?
         OptionsFrame_OnCancel()  -- (Fix for BUG_20240925.1)
     end
     if gbUpdateChangelogVersionSeenOnExit then
