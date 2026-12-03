@@ -1,5 +1,5 @@
-## Interface: 120000, 120001, 120005, 120007, 120100, 16001
-## Version: 4.7.0
+## Interface: 120000, 120001, 120005, 120007, 120100, 120105, 120107, 16001
+## Version: 4.7.1
 ## Title: RaidFrameSettings
 ## Author: Slothpala
 ## AddonCompartmentFunc: RaidFrameSettings_OpenSettings
