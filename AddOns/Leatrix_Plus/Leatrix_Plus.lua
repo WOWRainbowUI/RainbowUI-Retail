@@ -1,5 +1,5 @@
 ﻿----------------------------------------------------------------------
--- 	Leatrix Plus 12.1.21 (1st December 2026)
+-- 	Leatrix Plus 12.1.22 (2nd December 2026)
 ----------------------------------------------------------------------
 
 --	01:Functions 02:Locks,  03:Restart 40:Player
@@ -18,7 +18,7 @@
 	local void
 
 	-- Version
-	LeaPlusLC["AddonVer"] = "12.1.21"
+	LeaPlusLC["AddonVer"] = "12.1.22"
 
 	-- Get locale table
 	local void, Leatrix_Plus = ...
@@ -698,6 +698,7 @@
 		LeaPlusLC:LockOption("NoTransforms", "NoTransformsBtn", false)				-- Remove transforms
 		LeaPlusLC:LockOption("SetEditModeLayout", "SetEditModeLayoutBtn", false)	-- Set edit mode layout
 		LeaPlusLC:LockOption("SetKeybindings", "SetKeybindingsBtn", false)			-- Set keybindings
+		LeaPlusLC:LockOption("EasyItemDestroy", "EasyItemDestroyBtn", true)			-- Easy item destroy
 	end
 
 ----------------------------------------------------------------------
@@ -10869,11 +10870,13 @@
 			-- The game's destroy window is not changed in any way: it stays underneath, yes destroys the item on the cursor just
 			-- like the game's own button (so the game's window closes itself as the cursor is now empty) and no puts the item
 			-- back. Pressing escape closes the game's window as normal (and this window with it).
+			-- The yes button can be locked for a moment when the window opens, counting down the seconds left on it, for the
+			-- delay and item quality set in the configuration panel (no delay by default).
 			-- The look, sizes and spacing are taken from the game's own dialog windows.
 			-- The window is only made when it's first needed, and it only listens for events while it's showing.
 
 			local destroyFrame -- The window (made when first needed)
-			local destroyToken = 0 -- Changes every time the window is shown, so a delayed enable never applies to a newer item
+			local destroyQualities = {0, 2, 3, 4} -- Lowest item quality for each delay setting (all, uncommon, rare, epic)
 			local hookedDialogs = setmetatable({}, {__mode = "k"}) -- The game's destroy windows and delete boxes already hooked
 			local deleteDialogs = {DELETE_ITEM = true, DELETE_GOOD_ITEM = true, DELETE_QUEST_ITEM = true, DELETE_GOOD_QUEST_ITEM = true}
 			local questDialogs = {DELETE_QUEST_ITEM = true, DELETE_GOOD_QUEST_ITEM = true} -- The game only uses these for quest items
@@ -10894,6 +10897,7 @@
 				local f = CreateFrame("Frame", nil, UIParent)
 				f:SetSize(420, 160)
 				f:SetFrameStrata("FULLSCREEN_DIALOG") -- Above the game's destroy window (which is in the dialog strata)
+				f:SetFrameLevel(5000) -- (above the Leatrix Plus options panel and its configuration panels, which share the strata)
 				f:SetClampedToScreen(true)
 				f:EnableMouse(true) -- The game's window underneath can't be clicked while this one is showing
 				f:Hide()
@@ -11040,6 +11044,44 @@
 				return f
 			end
 
+			-- Function to lock a Yes button for a delay (it shows the whole seconds left, then Yes when it can be clicked, the
+			-- same as the game's own windows with a delayed button, such as buying some items or leaving a battleground)
+			local function StartCountdown(button, delay)
+				local left, shown = delay, math.ceil(delay)
+				button:Disable()
+				button:SetText(shown)
+				button:SetScript("OnUpdate", function(self, elapsed)
+					left = left - elapsed
+					if left <= 0 then
+						self:SetScript("OnUpdate", nil)
+						self:SetText(YES)
+						self:Enable()
+					elseif math.ceil(left) ~= shown then
+						shown = math.ceil(left)
+						self:SetText(shown)
+					end
+				end)
+			end
+
+			-- Function to stop a countdown and make a Yes button clickable
+			local function StopCountdown(button)
+				button:SetScript("OnUpdate", nil)
+				button:SetText(YES)
+				button:Enable()
+			end
+
+			-- Function to get the question for an item name (the game's own text with the item name on its own line)
+			local function DestroyQuestion(coloredName)
+				local question = DELETE_ITEM or "%s"
+				local before, after = strmatch(question, "^(.-)%s*%%s(.-)$")
+				if before and before ~= "" then
+					question = before .. "|n%s" .. after -- (the name starts a new line, keeping the question mark after it)
+				elseif after and after ~= "" then
+					question = "%s|n" .. strtrim(after) -- (languages that put the name first have the rest on the next line)
+				end
+				return string.format(question, coloredName)
+			end
+
 			-- Function to show the window for the item on the cursor
 			local function ShowDestroyFrame()
 
@@ -11055,8 +11097,6 @@
 
 				destroyFrame = destroyFrame or MakeDestroyFrame()
 				local f = destroyFrame
-				destroyToken = destroyToken + 1
-				local token = destroyToken
 
 				-- The game's destroy window closes this one too (such as when another window replaces it)
 				if not hookedDialogs[dialog] then
@@ -11105,14 +11145,7 @@
 					coloredName = (string.gsub(link, "|h%[(.-)%]|h", "|h%1|h", 1))
 				end
 				if count and count > 1 then coloredName = count .. " x " .. coloredName end
-				local question = DELETE_ITEM or "%s"
-				local before, after = strmatch(question, "^(.-)%s*%%s(.-)$")
-				if before and before ~= "" then
-					question = before .. "|n%s" .. after -- (the name starts a new line, keeping the question mark after it)
-				elseif after and after ~= "" then
-					question = "%s|n" .. strtrim(after) -- (languages that put the name first have the rest on the next line)
-				end
-				f.text:SetText(string.format(question, coloredName))
+				f.text:SetText(DestroyQuestion(coloredName))
 
 				-- Warnings (quest items say in red that destroying them abandons related quests, only for the game's quest item
 				-- destroy windows, the same as the game)
@@ -11143,11 +11176,15 @@
 				-- Remember the item for its tooltip, and which game window this one covers
 				f.link, f.linkType, f.location, f.dialog = link, linkType, location, dialog
 
-				-- The yes button can't be clicked for a moment (so a double-click that opened this can't destroy the item)
-				f.yes:Disable()
-				C_Timer.After(0.5, function()
-					if destroyToken == token and f:IsShown() then f.yes:Enable() end
-				end)
+				-- Lock the Yes button for a moment if a delay is set for items of this quality, counting down on the button (so a
+				-- click meant for something else can't destroy the item; an item without a known quality is only locked when the
+				-- delay is for all items; the countdown only runs while the window is showing and starts again for each item)
+				local delay = LeaPlusLC["EasyItemDestroyDelay"]
+				if delay > 0 and (quality or 0) >= (destroyQualities[LeaPlusLC["EasyItemDestroyQuality"]] or 3) then
+					StartCountdown(f.yes, delay)
+				else
+					StopCountdown(f.yes)
+				end
 
 				f:Show()
 
@@ -11170,12 +11207,305 @@
 
 			end
 
+			-- The delay can be 0 to 3 seconds in steps of 0.5 and the items setting is 1 to 4 (a saved value that isn't one of
+			-- these is rounded to the nearest one)
+			LeaPlusLC["EasyItemDestroyDelay"] = math.floor(LeaPlusLC["EasyItemDestroyDelay"] * 2 + 0.5) / 2
+			LeaPlusLC["EasyItemDestroyQuality"] = math.floor(LeaPlusLC["EasyItemDestroyQuality"] + 0.5)
+
+			-- Create configuration panel (the settings are one sentence with the two choices in it)
+			local DestroyPanel = LeaPlusLC:CreatePanel("Easy item destroy", "DestroyPanel")
+			LeaPlusLC:MakeTx(DestroyPanel, "Settings", 16, -72)
+
+			-- The list of choices (shared by both choices, closed when the panel is hidden)
+			local destroyPopup = LeaPlusLC:CreatePopupList(DestroyPanel)
+			DestroyPanel:HookScript("OnHide", function() destroyPopup:Close() end)
+
+			-- Function to create a choice (it looks like part of the sentence but is in gold or its quality color, underlined and
+			-- has a dropdown arrow, and clicking it opens the list of choices)
+			local function MakeChoice(field, items, tiptitle, tiptext)
+				local btn = CreateFrame("Button", nil, DestroyPanel)
+				btn:SetHeight(20)
+				btn:SetMotionScriptsWhileDisabled(true)
+				btn.Text = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+				btn.Text:SetPoint("LEFT")
+				btn.Arrow = btn:CreateTexture(nil, "ARTWORK")
+				btn.Arrow:SetAtlas("common-dropdown-c-button-hover-arrow", true)
+				btn.Arrow:SetPoint("LEFT", btn.Text, "RIGHT", 4, -1)
+				btn.Line = btn:CreateTexture(nil, "ARTWORK")
+				btn.Line:SetHeight(1)
+				btn.Line:SetPoint("TOPLEFT", btn.Text, "BOTTOMLEFT", 0, -2)
+				btn.Line:SetPoint("TOPRIGHT", btn.Text, "BOTTOMRIGHT", 0, -2)
+				btn.field, btn.tiptitle, btn.tiptext = field, L[tiptitle], L[tiptext]
+				btn.entries = {}
+				for i = 1, #items do
+					-- (a choice for an item quality is shown in that quality's color, on the button and in the list)
+					local name, quality = L[items[i][1]], items[i][3]
+					local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+					if color and color.hex then name = color.hex .. name .. "|r" end
+					btn.entries[i] = {name = name, value = items[i][2], color = color}
+				end
+				-- Function to show the underline (in the choice's quality color if it has one, otherwise gold, and brighter when
+				-- pointed at)
+				function btn:ShowLine(bright)
+					local c = self.lineColor
+					if c then
+						self.Line:SetColorTexture(c.r, c.g, c.b, bright and 0.9 or 0.4)
+					elseif bright then
+						self.Line:SetColorTexture(1, 1, 1, 0.8)
+					else
+						self.Line:SetColorTexture(1, 0.82, 0, 0.4)
+					end
+				end
+				-- Show the current choice (the button is sized to fit it, so it fits any translation)
+				function btn:Refresh()
+					for i = 1, #self.entries do
+						if self.entries[i].value == LeaPlusLC[self.field] then
+							self.Text:SetText(self.entries[i].name)
+							self.lineColor = self.entries[i].color
+						end
+					end
+					self:SetWidth(self.Text:GetStringWidth() + 4 + self.Arrow:GetWidth())
+					self:ShowLine(self:IsEnabled() and self:IsMouseOver())
+				end
+				-- Pointing at a choice brightens it and shows its tooltip
+				btn:SetScript("OnEnter", function(self)
+					if self:IsEnabled() then self.Text:SetTextColor(HIGHLIGHT_FONT_COLOR:GetRGB()); self:ShowLine(true) end
+					LeaPlusLC.TipSee(self)
+				end)
+				btn:SetScript("OnLeave", function(self)
+					self.Text:SetTextColor(NORMAL_FONT_COLOR:GetRGB()); self:ShowLine(false)
+					LeaPlusLC.HideTip()
+				end)
+				return btn
+			end
+
+			local choices = {
+				MakeChoice("EasyItemDestroyDelay", {{"0 seconds (off)", 0}, {"0.5 seconds", 0.5}, {"1 second", 1}, {"1.5 seconds", 1.5}, {"2 seconds", 2}, {"2.5 seconds", 2.5}, {"3 seconds", 3}}, "Yes button delay", "Click to choose how long the Yes button is locked for when you destroy an item."),
+				MakeChoice("EasyItemDestroyQuality", {{"all items", 1, 1}, {"uncommon items or better", 2, 2}, {"rare items or better", 3, 3}, {"epic items or better", 4, 4}}, "Items", "Click to choose which items the Yes button is locked for."),
+			}
+
+			-- Split the sentence into its text and choices (%1 and %2 mark where the choices go, so a translation can put them in
+			-- any order)
+			local pieces = {}
+			do
+				local function AddText(text)
+					text = strtrim(text)
+					if text ~= "" then tinsert(pieces, text) end
+				end
+				local sentence, pos = L["Lock the Yes button for %1 when you destroy %2"], 1
+				while true do
+					local first, last, num = strfind(sentence, "%%(%d)", pos)
+					if not first then break end
+					AddText(strsub(sentence, pos, first - 1))
+					tinsert(pieces, choices[tonumber(num)])
+					pos = last + 1
+				end
+				AddText(strsub(sentence, pos))
+				-- A choice missing from the sentence (such as in a translation) is added to the end so it can still be changed
+				for i = 1, #choices do
+					if not tContains(pieces, choices[i]) then tinsert(pieces, choices[i]) end
+				end
+			end
+			local segments = {} -- The text of the sentence, one piece for each part of a line (made when needed and reused)
+			local measure = DestroyPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight") -- Used to measure text
+			measure:Hide()
+
+			-- Function to check if text starts with punctuation
+			local function StartsWithPunctuation(text)
+				local start = strsub(text, 1, 3)
+				return strfind(text, "^[%.,;:!%?]") or start == "。" or start == "、" or start == "！" or start == "？"
+			end
+
+			-- Preview of the destroy window in the right column (the same window, narrower and smaller to fit, with an example item
+			-- of the lowest quality the setting covers; it shows the Yes button being locked for the delay over and over
+			-- while the panel is showing, and its buttons can't be clicked)
+			local previewTitle = LeaPlusLC:MakeTx(DestroyPanel, "Preview", 356, -72)
+			local preview = MakeDestroyFrame()
+			preview:SetParent(DestroyPanel)
+			preview:SetFrameStrata(DestroyPanel:GetFrameStrata())
+			preview:SetFrameLevel(DestroyPanel:GetFrameLevel() + 5)
+			-- (the window is made above the options panel, so its buttons and border are moved down with it)
+			for void, child in ipairs({preview:GetChildren()}) do
+				child:SetFrameLevel(preview:GetFrameLevel() + ((child == preview.yes or child == preview.no) and 1 or 0))
+			end
+			preview:SetScale(0.8)
+			preview:SetPoint("TOPLEFT", previewTitle, "BOTTOMLEFT", -7, -6) -- (its border is lined up with the left edge of the heading)
+			preview.alert:SetSize(28, 28) -- (a smaller alert icon and buttons so the narrower window has room for the text)
+			preview.alert:SetPoint("LEFT", 16, 0)
+			preview.yes:SetWidth(100)
+			preview.no:SetWidth(100)
+			preview:SetClampedToScreen(false)
+			preview:EnableMouse(false)
+			preview:SetHyperlinksEnabled(false)
+			for void, script in ipairs({"OnEvent", "OnShow", "OnHide", "OnHyperlinkEnter", "OnHyperlinkLeave"}) do preview:SetScript(script, nil) end
+			for void, b in ipairs({preview.yes, preview.no}) do b:SetScript("OnClick", nil); b:EnableMouse(false) end
+			preview.warning:Hide()
+			preview:Show()
+
+			local previewTicker -- Locks the Yes button again and again while the panel is showing
+
+			-- Function to show the preview for the current settings
+			local function UpdatePreview()
+				-- Example item (heading and colored name the same as the destroy window, which has the heading for rare items and better;
+				-- the items setting is the quality of the example item, 1 to 4 for common, uncommon, rare and epic)
+				local quality = LeaPlusLC["EasyItemDestroyQuality"]
+				local color = (ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]) or HIGHLIGHT_FONT_COLOR
+				preview:SetWidth(250)
+				preview.text:SetWidth(176) -- (room for the question on one line, with the item name on the next)
+				local header = quality >= 3 and _G["ITEM_QUALITY" .. quality .. "_DESC"]
+				if header and header ~= "" then
+					header = string.format(L["%s Item"], header)
+					preview.header:SetText(color.hex and (color.hex .. header .. "|r") or header)
+					preview.header:Show()
+				else
+					preview.header:Hide()
+				end
+				local textTop = 16 + (preview.header:IsShown() and (preview.header:GetStringHeight() + 6) or 0)
+				preview.text:SetPoint("TOP", 0, -textTop)
+				local name = L["Example item"]
+				preview.text:SetText(DestroyQuestion(color.hex and (color.hex .. name .. "|r") or name))
+				preview:SetHeight(textTop + preview.text:GetStringHeight() + 9 + 14 + 21 + 16)
+				-- Count down on the Yes button for the delay, then show Yes, again and again (it's never locked with no delay)
+				if previewTicker then previewTicker:Cancel(); previewTicker = nil end
+				local delay = LeaPlusLC["EasyItemDestroyDelay"]
+				if delay > 0 and DestroyPanel:IsShown() then
+					StartCountdown(preview.yes, delay)
+					previewTicker = C_Timer.NewTicker(delay + 1.5, function() StartCountdown(preview.yes, delay) end)
+				else
+					StopCountdown(preview.yes)
+				end
+			end
+
+			-- Stop the preview when the panel is hidden
+			DestroyPanel:HookScript("OnHide", function()
+				if previewTicker then previewTicker:Cancel(); previewTicker = nil end
+			end)
+
+			-- Function to lay out the sentence in the left column of the panel (text is shown as normal text with normal spaces,
+			-- and it carries on to the next line between words when it doesn't fit, such as with a long translation; a choice
+			-- that doesn't fit moves to the next line and punctuation stays on the line it follows)
+			local function ArrangeSentence()
+				local left, maxX = 16, 336 -- (the left column of the panel, like other panels with controls on the right)
+				local x, y, used, gap = left, -104, 0, 5 -- (gap is the space either side of a choice)
+				local function NewLine() x, y = left, y - 24 end
+				for i = 1, #pieces do
+					local piece = pieces[i]
+					if type(piece) == "string" then
+						-- Text fills the rest of the line, then the next lines, as many words at a time as fit
+						local words = {}
+						for word in string.gmatch(piece, "%S+") do tinsert(words, word) end
+						local attach = x > left and StartsWithPunctuation(piece)
+						if x > left then x = x + (attach and 1 or gap) end
+						-- (text that doesn't fit on the rest of the line but fits on a line of its own starts a new line, so it stays
+						-- together, and only text too long for a line of its own is split between lines)
+						measure:SetText(piece)
+						local fullWidth = measure:GetStringWidth()
+						if not attach and x > left and x + fullWidth > maxX and fullWidth <= maxX - left then NewLine() end
+						local w = 1
+						while w <= #words do
+							local text, count = nil, 0
+							for j = w, #words do
+								local try = text and (text .. " " .. words[j]) or words[j]
+								measure:SetText(try)
+								-- (the first word always goes at the start of a line, or after a choice when it's punctuation)
+								if x + measure:GetStringWidth() > maxX and not (j == w and (x == left or attach)) then break end
+								text, count = try, j - w + 1
+							end
+							if count == 0 then
+								NewLine()
+							else
+								used = used + 1
+								local fs = segments[used]
+								if not fs then
+									fs = DestroyPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+									segments[used] = fs
+								end
+								fs:SetText(text)
+								x = math.floor(x + 0.5) -- (whole pixels, so the text is sharp)
+								fs:ClearAllPoints()
+								fs:SetPoint("LEFT", DestroyPanel, "TOPLEFT", x, y)
+								fs:Show()
+								x = x + fs:GetStringWidth()
+								w, attach = w + count, false
+								if w <= #words then NewLine() end
+							end
+						end
+					else
+						-- A choice goes after the text with a little space, or on the next line if it doesn't fit
+						if x > left then
+							if x + gap + piece:GetWidth() > maxX then NewLine() else x = x + gap end
+						end
+						x = math.floor(x + 0.5) -- (whole pixels, so the list that opens from it has all of its 1 pixel border)
+						piece:ClearAllPoints()
+						piece:SetPoint("LEFT", DestroyPanel, "TOPLEFT", x, y)
+						x = x + piece:GetWidth()
+					end
+				end
+				for i = used + 1, #segments do segments[i]:Hide() end
+			end
+
+			-- Function to show the choices and the preview (the items choice is dimmed while there's no delay)
+			local function UpdateChoices()
+				local off = LeaPlusLC["EasyItemDestroyDelay"] == 0
+				LeaPlusLC:LockItem(choices[2], off, L["Choose a delay first to choose which items the Yes button is locked for."])
+				for i = 1, #choices do choices[i]:Refresh() end
+				ArrangeSentence()
+				UpdatePreview()
+			end
+			DestroyPanel:HookScript("OnShow", UpdateChoices)
+
+			-- Clicking a choice opens or closes its list (choosing one closes the list)
+			for i = 1, #choices do
+				choices[i]:SetScript("OnClick", function(self)
+					destroyPopup:Toggle(self, self.entries, function(entry)
+						return entry.value == LeaPlusLC[self.field]
+					end, function(entry)
+						LeaPlusLC[self.field] = entry.value
+						UpdateChoices()
+					end, "TOPLEFT", "BOTTOMLEFT", 0, -4)
+				end)
+			end
+
+			-- Help button hidden
+			DestroyPanel.h:Hide()
+
+			-- Back button handler
+			DestroyPanel.b:SetScript("OnClick", function()
+				DestroyPanel:Hide(); LeaPlusLC["PageF"]:Show(); LeaPlusLC["Page7"]:Show()
+				return
+			end)
+
+			-- Reset button handler
+			DestroyPanel.r:SetScript("OnClick", function()
+				LeaPlusLC["EasyItemDestroyDelay"] = 0
+				LeaPlusLC["EasyItemDestroyQuality"] = 3
+				DestroyPanel:Hide(); DestroyPanel:Show()
+			end)
+
+			-- Show configuration panel when options panel button is clicked
+			LeaPlusCB["EasyItemDestroyBtn"]:SetScript("OnClick", function()
+				if IsShiftKeyDown() and IsControlKeyDown() then
+					-- Preset profile
+					LeaPlusLC["EasyItemDestroyDelay"] = 0
+					LeaPlusLC["EasyItemDestroyQuality"] = 3
+					if DestroyPanel:IsShown() then DestroyPanel:Hide(); DestroyPanel:Show() end
+				else
+					DestroyPanel:Show()
+					LeaPlusLC:HideFrames()
+				end
+			end)
+
 			-- Show the window when an item is about to be destroyed (the game's window is shown by the same event, so the window
-			-- is shown on the next frame once the game's window is there)
+			-- is shown straight away if the game's window is already there, so its delete box is never seen, otherwise on the
+			-- next frame once it's there)
 			local easyDelFrame = CreateFrame("FRAME")
 			easyDelFrame:RegisterEvent("DELETE_ITEM_CONFIRM")
 			easyDelFrame:SetScript("OnEvent", function()
-				RunNextFrame(ShowDestroyFrame)
+				if FindDeleteDialog() then
+					ShowDestroyFrame()
+				else
+					RunNextFrame(ShowDestroyFrame)
+				end
 			end)
 
 		end
@@ -21579,6 +21909,8 @@
 				LeaPlusLC:LoadVarChk("FasterMovieSkip", "Off")				-- Faster movie skip
 				LeaPlusLC:LoadVarChk("CombatPlates", "Off")					-- Combat plates
 				LeaPlusLC:LoadVarChk("EasyItemDestroy", "Off")				-- Easy item destroy
+				LeaPlusLC:LoadVarNum("EasyItemDestroyDelay", 0, 0, 3)		-- Easy item destroy yes button delay
+				LeaPlusLC:LoadVarNum("EasyItemDestroyQuality", 3, 1, 4)	-- Easy item destroy delay quality
 				LeaPlusLC:LoadVarChk("NoTransforms", "Off")					-- Remove transforms
 
 				-- Settings
@@ -21982,6 +22314,8 @@
 			LeaPlusDB["FasterMovieSkip"] 		= LeaPlusLC["FasterMovieSkip"]
 			LeaPlusDB["CombatPlates"]			= LeaPlusLC["CombatPlates"]
 			LeaPlusDB["EasyItemDestroy"]		= LeaPlusLC["EasyItemDestroy"]
+			LeaPlusDB["EasyItemDestroyDelay"]	= LeaPlusLC["EasyItemDestroyDelay"]
+			LeaPlusDB["EasyItemDestroyQuality"]	= LeaPlusLC["EasyItemDestroyQuality"]
 			LeaPlusDB["NoTransforms"] 			= LeaPlusLC["NoTransforms"]
 
 			-- Settings
@@ -22854,10 +23188,27 @@
 		list:SetClampedToScreen(true)
 		list:EnableMouse(true)
 		list:EnableMouseWheel(true)
-		list:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+		list:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
 		list:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
-		list:SetBackdropBorderColor(1, 0.82, 0, 0.5) -- Same gold as the outline of a focused box
 		list:Hide()
+
+		-- Border (four lines, each made exactly one screen pixel thick when the list opens, so every edge is always drawn
+		-- whatever the interface scale and wherever the list opens; a border one unit thick can be thinner than a pixel and
+		-- an edge like that isn't always drawn)
+		list.edges = {}
+		for void, side in ipairs({"TOP", "BOTTOM", "LEFT", "RIGHT"}) do
+			local line = list:CreateTexture(nil, "BORDER")
+			line:SetColorTexture(1, 0.82, 0, 0.5) -- Same gold as the outline of a focused box
+			if side == "TOP" or side == "BOTTOM" then
+				line:SetPoint(side .. "LEFT")
+				line:SetPoint(side .. "RIGHT")
+			else
+				line:SetPoint("TOP" .. side)
+				line:SetPoint("BOTTOM" .. side)
+			end
+			line.side = side
+			list.edges[#list.edges + 1] = line
+		end
 
 		-- Brief animation when the list opens (fades in)
 		-- (it doesn't grow as the 1 pixel border isn't drawn while the list is smaller than its full size)
@@ -22985,6 +23336,15 @@
 			list:ClearAllPoints()
 			list:SetPoint(point, button, relativePoint, x, y)
 			list:SetFrameLevel(button:GetFrameLevel() + 20)
+			-- Make each border line exactly one screen pixel thick (the interface is 768 units tall at a scale of 1, so one
+			-- pixel is 768 divided by the screen height in pixels, divided by the list's scale; done each time the list opens
+			-- in case the screen size or interface scale has changed)
+			local void, screenHeight = GetPhysicalScreenSize()
+			local scale = list:GetEffectiveScale()
+			local onePixel = (screenHeight and screenHeight > 0 and scale > 0) and (768 / screenHeight / scale) or 1
+			for void, line in ipairs(list.edges) do
+				if line.side == "TOP" or line.side == "BOTTOM" then line:SetHeight(onePixel) else line:SetWidth(onePixel) end
+			end
 			-- Show the list and play the open animation (not when the list is already open, such as right-clicking again)
 			local wasShown = list:IsShown()
 			list:Show()
@@ -25581,6 +25941,8 @@
 				LeaPlusDB["FasterMovieSkip"] = "On"				-- Faster movie skip
 				LeaPlusDB["CombatPlates"] = "On"				-- Combat plates
 				LeaPlusDB["EasyItemDestroy"] = "On"				-- Easy item destroy
+				LeaPlusDB["EasyItemDestroyDelay"] = 0			-- Easy item destroy yes button delay
+				LeaPlusDB["EasyItemDestroyQuality"] = 3		-- Easy item destroy delay quality
 				LeaPlusDB["NoTransforms"] = "On"				-- Remove transforms
 
 				LeaPlusDB["SetEditModeLayout"] = "On"			-- Set edit mode layout
@@ -26059,6 +26421,8 @@
 				LeaPlusLC.HideTip()
 			end)
 			row:SetScript("OnClick", function(self)
+				-- Ignore clicks with shift or control held (a setting is opened with its cogwheel, which would use the preset profile)
+				if IsShiftKeyDown() or IsControlKeyDown() then return end
 				if self.kind == "option" then
 					ShowOption(self.data)
 				elseif self.kind == "sub" then
@@ -26191,7 +26555,7 @@
 			end
 			for i = #items + 1, #rows do
 				rows[i]:Hide()
-				rows[i].kind, rows[i].data, rows[i].page = nil, nil, nil
+				rows[i].kind, rows[i].data, rows[i].page, rows[i].tipsource = nil, nil, nil, nil
 			end
 
 			-- Size the list and scroll to the top
@@ -26295,11 +26659,24 @@
 		eb:HookScript("OnEnter", function(self) LeaPlusLC.TipSee(self, LeaPlusLC["PageF"]) end)
 		eb:HookScript("OnLeave", LeaPlusLC.HideTip)
 
+		-- Remember where the results were scrolled to when they're hidden (pressing enter shows them there again)
+		local savedScroll = 0
+		results:HookScript("OnHide", function() savedScroll = scrollFrame:GetVerticalScroll() end)
+
 		-- Return to the last options page
 		local function ShowLastPage()
 			results:Hide()
 			local page = LeaPlusLC["Page" .. (LeaPlusLC["LeaStartPage"] or 0)]
 			if page then page:Show() end
+		end
+
+		-- Show the results page for a search
+		local function OpenResults(query)
+			for i = 0, numPages do
+				if LeaPlusLC["Page" .. i] then LeaPlusLC["Page" .. i]:Hide() end
+			end
+			results:Show()
+			ShowResults(query)
 		end
 
 		-- Clear the search and return to the last page
@@ -26319,22 +26696,36 @@
 			if query == "" then
 				ShowLastPage()
 			else
-				for i = 0, numPages do
-					if LeaPlusLC["Page" .. i] then LeaPlusLC["Page" .. i]:Hide() end
-				end
-				results:Show()
-				ShowResults(query)
+				OpenResults(query)
 			end
 		end)
 
-		-- Escape clears the search, enter takes focus off the editbox
-		eb:SetScript("OnEscapePressed", ClearSearch)
-		eb:SetScript("OnEnterPressed", eb.ClearFocus)
+		-- Show the results for the search text again, scrolled to where they were (used when enter is pressed)
+		local function ShowResultsAgain()
+			local query = strtrim(eb:GetText())
+			if query == "" or results:IsShown() then return end
+			local scroll = savedScroll
+			OpenResults(query)
+			-- Keep the position inside the list (it can be shorter if settings have changed) and set it again on the next
+			-- frame in case the scroll range hasn't updated yet
+			scroll = math.min(scroll, math.max(scrollChild:GetHeight() - scrollFrame:GetHeight(), 0))
+			scrollFrame:SetVerticalScroll(scroll)
+			C_Timer.After(0, function()
+				if results:IsShown() then scrollFrame:SetVerticalScroll(scroll) end
+			end)
+		end
 
-		-- Clear the search when the panel is closed or another page is chosen (index is rebuilt next time)
+		-- Escape clears the search, enter takes focus off the editbox and shows the results again if they're hidden
+		eb:SetScript("OnEscapePressed", ClearSearch)
+		eb:SetScript("OnEnterPressed", function(self)
+			self:ClearFocus()
+			ShowResultsAgain()
+		end)
+
+		-- Hide the results when the panel is hidden (the search text is kept until it's cleared, and the index is built
+		-- again next time, it uses the panels that exist then)
 		PageF:HookScript("OnHide", function()
 			results:Hide()
-			eb:SetText("")
 			eb:ClearFocus()
 			UpdateBox()
 			index = nil
@@ -26553,6 +26944,7 @@
 	LeaPlusLC:CfgBtn("MuteGameSoundsBtn", LeaPlusCB["MuteGameSounds"])
 	LeaPlusLC:CfgBtn("FasterLootingBtn", LeaPlusCB["FasterLooting"])
 	LeaPlusLC:CfgBtn("NoTransformsBtn", LeaPlusCB["NoTransforms"])
+	LeaPlusLC:CfgBtn("EasyItemDestroyBtn", LeaPlusCB["EasyItemDestroy"])
 
 ----------------------------------------------------------------------
 -- 	LC8: Settings
