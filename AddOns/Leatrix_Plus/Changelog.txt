@@ -1,4 +1,8 @@
-﻿12.1.21 - 1st December 2026
+﻿12.1.22 - 2nd December 2026
+- For 'Easy item destroy' ('System'), you can now set the yes button delay and the rarity that the delay is for (from no delay to 3 seconds).  The default is to have no delay.  That minor glitch showing a flicker of the insertion point is fixed.  Thank you for the feedback.
+- Minor fixes to the search options feature.
+
+12.1.21 - 1st December 2026
 - The 'Accept summon' option ('Automation') has been redesigned.  There is a new summon request window (with a test button in the configuration panel so you can familiarise yourself with it) showing who is summoning you and where they are.  There is a countdown for automatically accepting the summon (you can change this if you want) and you can pause the countdown (providing the total time does not exceed two minutes) or decline the summon.  You can choose who to automatically accept summons from.
 - For 'Easy item destroy' ('System'), the delete item window now uses a custom window instead of the Blizzard one.
 - For 'Enhance minimap' ('Interface'), fixed an issue which caused the minimap button bag to be shown behind some of the action bars.
