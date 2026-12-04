@@ -36,6 +36,7 @@ local SECTION_KEYS = {
 	auraTracking = "SpamControl",
 	auraSettings = "SpamControl",
 	resourceExclusions = "SpamControl",
+	resourceSounds = "SpamControl",
 	qualityExclusions = "LootAlerts", alwaysShowQuestItems = "LootAlerts",
 	itemsAllowed = "LootAlerts", itemExclusions = "LootAlerts",
 	cooldownExclusions = "Cooldowns", ignoreCooldownThreshold = "Cooldowns",
@@ -193,6 +194,25 @@ local function IsAuraKey(key)
 end
 
 local function IsSetting(key, value, defaults)
+	if key == "resourceSounds" then
+		if type(value) ~= "table" then return false end
+		for token, rule in pairs(value) do
+			if type(token) ~= "string" or not token:match("^[A-Z][A-Z0-9_]*$")
+				or type(rule) ~= "table" then return false end
+			for field, setting in pairs(rule) do
+				if field == "soundFile" then
+					if type(setting) ~= "string" and (type(setting) ~= "number"
+						or not IsValidNumber(field, setting)) then return false end
+				elseif field == "minimum" and token == "COMBO_POINTS" then
+					if type(setting) ~= "number" or setting < 1 or setting > 99
+						or setting % 1 ~= 0 then return false end
+				else
+					return false
+				end
+			end
+		end
+		return true
+	end
 	if key == "auraSettings" then
 		if type(value) ~= "table" then return false end
 		for id, settings in pairs(value) do

@@ -1,5 +1,5 @@
 -- Each Mutilate rank strikes with both weapons.
-local mutilate = { directHits = 2 }
+local mutilate = { directHits = 2, untargetedMultiHitWindow = 0.2 }
 
 MikSBT.CombatEngine.classRules.ROGUE = {
     extraAttackSpells = {
@@ -8,6 +8,9 @@ MikSBT.CombatEngine.classRules.ROGUE = {
     spellFacts = {
         [1310707] = mutilate, [399956] = mutilate,
         [1241582] = mutilate, [1241584] = mutilate,
+        -- Both Shank ranks have the same localized spell name.
+        [1329283] = { spellNameFallback = 1329549 },
+        [1329549] = { spellNameFallback = 1329283 },
     },
     windfuryTotemTriggers = {
         -- Backstab

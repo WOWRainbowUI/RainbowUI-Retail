@@ -59,7 +59,7 @@ function OutgoingBatcher:BuildMessage(amount, hitCount, batch, settings)
 		translations and translations.MSG_HITS or "Hits")
 end
 
-function OutgoingBatcher:DamageSettings(settings, isSpell, isDot, school)
+function OutgoingBatcher:DamageSettings(settings, isSpell, isDot, school, eventKey)
 	if (isDot or isSpell) and school ~= 1 then return settings end
 	local profile = self.config.getProfile()
 	if profile.damageSchoolColorsDisabled == true then return settings end
@@ -67,9 +67,13 @@ function OutgoingBatcher:DamageSettings(settings, isSpell, isDot, school)
 		return setmetatable({ damageAmountColor = profile.bleed },
 			{ __index = settings })
 	end
-	-- Use attack colors without changing the user's saved event settings.
+	local meleeCrit = not isSpell and (eventKey == "OUTGOING_DAMAGE_CRIT"
+		or eventKey == "PET_OUTGOING_DAMAGE_CRIT")
+	-- Keep physical-school markup from taking precedence over the attack color.
 	return setmetatable({
-		colorR = 1, colorG = 1, colorB = isSpell and 0 or 1,
+		colorR = meleeCrit and settings.colorR or 1,
+		colorG = meleeCrit and settings.colorG or 1,
+		colorB = meleeCrit and settings.colorB or (isSpell and 0 or 1),
 		attackColorOverride = true,
 	}, { __index = settings })
 end
@@ -133,14 +137,14 @@ function OutgoingBatcher:Flush(batchKey)
 	end
 	self.batches[batchKey] = nil
 
-	local _, displaySettings = self:ResolveSettings(
+	local eventKey, displaySettings = self:ResolveSettings(
 		batch.isSpell, batch.isPet, batch.isDot, batch.eventKey, batch.isCrit
 	)
 	if not displaySettings then
 		return
 	end
 	displaySettings = self:DamageSettings(displaySettings,
-		batch.isSpell, batch.isDot, batch.school)
+		batch.isSpell, batch.isDot, batch.school, eventKey)
 	local school = batch.school
 	if displaySettings.attackColorOverride then school = nil end
 	if batch.hasRestricted then
@@ -188,11 +192,12 @@ function OutgoingBatcher:DisplayRestricted(
 		isSpell = not self.config.isAutoAttack(spellID)
 	end
 	isSpell = isDot or isSpell
-	local _, settings = self:ResolveSettings(isSpell, isPet, isDot, eventKey, isCrit)
+	local resolvedKey, settings = self:ResolveSettings(
+		isSpell, isPet, isDot, eventKey, isCrit)
 	if not settings then
 		return
 	end
-	settings = self:DamageSettings(settings, isSpell, isDot, school)
+	settings = self:DamageSettings(settings, isSpell, isDot, school, resolvedKey)
 	if settings.attackColorOverride then school = nil end
 	local message = not eventKey and not isPet and not isSpell and "%a" or nil
 	self.config.displayRestricted(settings, amount, effectTexture,

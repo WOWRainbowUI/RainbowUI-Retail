@@ -552,13 +552,27 @@ local function CleanupActionMessage(message, skillFormatted)
 	return message
 end
 
+local function OutgoingSpellName(spellID)
+	local id = RestrictedValue:Number(spellID)
+	local identifier = id or RestrictedValue:String(spellID)
+	if not identifier or IsAutoAttackSpellID(identifier) then return end
+	local name = RestrictedValue:String(GetSpellInfo(identifier))
+	if name or not id or not Client.isForever then return name end
+	local engine = MikSBT.CombatEngine
+	local facts = engine and engine.CatalogSpellFacts and engine.CatalogSpellFacts(id)
+	local fallback = facts and facts.spellNameFallback
+	if fallback then
+		return engine.SpellName(id) or RestrictedValue:String(GetSpellInfo(fallback))
+			or engine.SpellName(fallback)
+	end
+end
+
 local function RestrictedActionMessage(eventSettings, message, school, spellID)
 	message = Formatter:MarkRestrictedAmount(message or eventSettings.message or "%a")
 	local publicSpellID = RestrictedValue:Number(spellID)
 	local spellName
 	if publicSpellID then
-		spellName = not IsAutoAttackSpellID(publicSpellID)
-			and RestrictedValue:String(GetSpellInfo(publicSpellID)) or nil
+		spellName = OutgoingSpellName(publicSpellID)
 		-- Format readable metadata without sending the hidden amount into Lua.
 		message = Formatter:FormatLegacyEvent(
 			message, nil, school, nil, nil, nil, nil, nil, spellName,
@@ -667,8 +681,7 @@ local outgoingBatcher = OutgoingBatcher:New({
 		)
 	end,
 	formatEventMessage = function(eventSettings, amount, spellID, school)
-		local spellName = spellID and not IsAutoAttackSpellID(spellID)
-			and GetSpellInfo(spellID) or nil
+		local spellName = OutgoingSpellName(spellID)
 		return CleanupActionMessage(Formatter:FormatEvent({
 			message = eventSettings.message,
 			amount = amount,

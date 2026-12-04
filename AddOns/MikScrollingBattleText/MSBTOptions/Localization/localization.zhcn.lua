@@ -387,7 +387,7 @@ L.BUTTONS["addCustomSound"]			= { label="添加声音", tooltip="想声音列表
 L.BUTTONS["customSound"]				= { tooltip="点击选择自定义声音文件" }
 L.BUTTONS["playSound"]				= { label="播放", tooltip="播放选定的声音."}
 L.EDITBOXES["customSoundName"]	= { label="音效名:", tooltip="用来确定音效的名字.\n\nExample: 我的音效"}
-L.EDITBOXES["customSoundPath"]	= { label="音效路径:", tooltip="音效文件的路径.\n\n注意: 如果文件在 MikScrollingBattleText\\Sounds 中的话, 只需要输入文件名就可以.\n\n例如: mySound.ogg "}
+L.EDITBOXES["customSoundPath"]	= { label="音效路径:", tooltip="请将自定义音效放在 MikScrollingBattleText 之外的单独文件夹中，避免插件更新时丢失。请输入相对于 WoW 文件夹的路径，例如 Interface\\AddOns\\MySounds\\bell.ogg。"}
 L.EDITBOXES["soundFile"]		= { label="声音文件：", tooltip="事件发生时播放的声音"}
 
 L.POPUP_CONFIRM_TITLE = "确认操作"
@@ -661,3 +661,9 @@ L.BUTTONS.reloadDesign = { label="重载", tooltip="重载界面后，游戏设�
 L.CHECKBOXES.disableDamageSchoolColors = { label="禁用所有法术系别颜色", tooltip="伤害数字使用各事件所设置的颜色。" }
 
 L.DAMAGE_COLOR_BLEED = "流血"
+
+L.RESOURCE_SOUND_DEFAULT = "使用默认音效"
+L.RESOURCE_SOUND_EDIT_DEFAULT = "默认音效"
+L.RESOURCE_SOUND_EDIT_HELP = "编辑此资源的音效。"
+L.RESOURCE_SOUND_MINIMUM = "最低连击点数"
+L.RESOURCE_SOUND_MINIMUM_HELP = "达到此总点数时播放一次音效。请输入 1 到 99；已选择音效但此栏留空时，默认为 5。"

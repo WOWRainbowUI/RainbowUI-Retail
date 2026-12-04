@@ -1,11 +1,17 @@
 ## Interface: 120107, 11504, 40400, 110002
-## Version: 12.063
+## Version: 12.064
 ## Title: Mik's Scrolling Battle Text
 ## Author: Mikord
 ## Notes: Scrolls battle information around the character model.
 ## SavedVariables: MSBTProfiles_SavedVars, MSBT_SavedMedia, MSBTCombatEngine_SavedVars
 ## SavedVariablesPerCharacter: MSBTProfiles_SavedVarsPerChar
 ## OptionalDeps: LibSharedMedia-3.0
+
+## Title-zhTW: |cffFF2D2D[戰鬥]|r MSBT捲動戰鬥文字
+## Notes-zhTW: Mik's Scrolling Battle Text |n|n讓打怪的傷害數字和系統訊息，整齊的在角色周圍捲動。可以自訂顯示的位置、大小和要顯示哪些戰鬥文字。|n|n|cffffd200使用方法: |r從Esc>選項>插件>戰鬥-捲動文字，或輸入 /msbt 進行設定。
+## Category-zhTW: 戰鬥
+## IconTexture: Interface\Icons\ability_warrior_challange
+## DefaultState: disabled
 
 Libs\LibDeflate.lua
 
@@ -45,6 +51,7 @@ Combat\HealSpells.lua
 Combat\Mine.lua
 Combat\Spells.lua
 Combat\Healing.lua
+Combat\Classes\PaladinHealing.lua
 Combat\WindfuryInference.lua
 Combat\DamageShields.lua
 Combat\Reader.lua

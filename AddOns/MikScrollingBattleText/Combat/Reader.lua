@@ -323,22 +323,9 @@ local function Beat(kind, school, now)
     return tick
 end
 
-local function OnUnitCombat(unit, event, flag, amount, school)
-    if not ns.Text(unit) then return end
-    local record = Describe(event, flag, amount, school)
-    if not record then return end
-    local router = Router()
-    if not router then return end
-    local now = Now()
+local function PresentUnitCombat(router, unit, record, flag, now, snapshot)
     if unit == "player" or unit == "pet" then
         if unit == "pet" then record.pet = true end
-        -- 0.3.49: heals on you, so a hit that gave you its amount in the
-        -- same moment reads as a drain (ns.DecideHit).
-        if unit == "player" and record.event == "heal" and ns.Number(amount, 1) then
-            local heals = reader.playerHeals
-            while heals[1] and (now - heals[1].at > 1 or #heals > 16) do table.remove(heals, 1) end
-            heals[#heals + 1] = { at = now, amount = amount }
-        end
         if record.event == "damage" or record.event == "heal" then
             record.tick = Beat((unit == "pet" and "pet" or "") .. record.event, record.school, now)
         end
@@ -353,9 +340,13 @@ local function OnUnitCombat(unit, event, flag, amount, school)
                 and ns.EventAvailable("COMBAT_LOG_MESSAGE") then
                 -- The first tick has no cadence yet. Wait for a log line
                 -- so both displays can use its classification and spell.
-                ns.Timer.After(LATE_LINE, function()
+                if snapshot and snapshot.waited then
                     PresentForeverLocalHeal(router, record, unit, now)
-                end)
+                else
+                    C_Timer.After(LATE_LINE, function()
+                        PresentForeverLocalHeal(router, record, unit, now)
+                    end)
+                end
                 return
             end
             -- A heal can arrive before its cast succeeds in the same frame.
@@ -377,11 +368,12 @@ local function OnUnitCombat(unit, event, flag, amount, school)
     end
     local key, token
     if unit == "target" then
-        if record.event == "heal" then
+        if not snapshot and record.event == "heal" then
             local pet = UnitIsUnit("target", "pet")
             if ns.Bool(pet) and pet then return end
         end
-        key, token = ns.TargetKey(), "target"
+        if snapshot then key = snapshot.key else key = ns.TargetKey() end
+        token = "target"
         -- Death can remove the target before its final damage report.
         -- Keep this fallback out of TargetKey so new casts cannot use it.
         if not key and record.event == "damage" then
@@ -389,12 +381,18 @@ local function OnUnitCombat(unit, event, flag, amount, school)
         end
         if not key then return end
     elseif unit:match("^nameplate%d+$") then
-        if not reader.plates[unit] or unit == reader.targetPlate then return end
+        if snapshot then
+            if not snapshot.key then return end
+        elseif not reader.plates[unit] or unit == reader.targetPlate then
+            return
+        end
         -- 0.6.3: your pet's own plate (a Succubus's): its hits come as
         -- "pet" too, and a miss on it had taken your swing's line.
-        local pet = UnitIsUnit(unit, "pet")
-        if ns.Bool(pet) and pet then return end
-        key, token = PlateKey(unit), unit
+        if not snapshot then
+            local pet = UnitIsUnit(unit, "pet")
+            if ns.Bool(pet) and pet then return end
+        end
+        key, token = snapshot and snapshot.key or PlateKey(unit), unit
         record.plate = unit
     else
         return
@@ -420,6 +418,34 @@ local function OnUnitCombat(unit, event, flag, amount, school)
         return
     end
     ns.DecideHit(hit, nil)
+end
+
+local function PresentUnmatchedPaladinHeal(router, heal, now)
+    PresentUnitCombat(router, heal.unit, heal.record, nil, now, heal)
+end
+
+local function OnUnitCombat(unit, event, flag, amount, school)
+    if not ns.Text(unit) then return end
+    local record = Describe(event, flag, amount, school)
+    local router = Router()
+    if not record or not router then return end
+    local now = Now()
+    -- Keep drain evidence synchronous even while the heal waits for its cast.
+    if unit == "player" and record.event == "heal" and ns.Number(amount, 1) then
+        local heals = reader.playerHeals
+        while heals[1] and (now - heals[1].at > 1 or #heals > 16) do table.remove(heals, 1) end
+        heals[#heals + 1] = { at = now, amount = amount }
+    end
+    if record.event == "heal" and ns.QueuePaladinHeal and ns.CanTrackPaladinHeals() then
+        local key, priority
+        if unit == "target" then
+            key = ns.TargetKey()
+        elseif unit ~= reader.targetPlate and reader.plates[unit] then
+            key, priority = PlateKey(unit), 1
+        end
+        if ns.QueuePaladinHeal(unit, record, now, PresentUnmatchedPaladinHeal, key, priority) then return end
+    end
+    PresentUnitCombat(router, unit, record, flag, now)
 end
 
 -- line: true when a line of yours came in the hit's frame, false when none
@@ -1301,13 +1327,13 @@ local function UntargetedDirectInstance(hit)
     if ns.Text(instance) then return instance end
 end
 
-local function UntargetedDirectLine(hit, line)
-    return line.kind == "spell" and line.source == "mine" and not line.hit
+local function SelectedTargetLine(hit, line, kind)
+    return line.kind == kind and line.source == "mine" and not line.hit
         and line.targetContext == hit.key
 end
 
 local function IsolatedDirectInstance(hit, line)
-    if not UntargetedDirectLine(hit, line) or line.at ~= hit.at then return false end
+    if not SelectedTargetLine(hit, line, "spell") or line.at ~= hit.at then return false end
     local instance = UntargetedDirectInstance(hit)
     if instance ~= "pvp" and instance ~= "party" then return end
     if hit.record.school ~= ns.SCHOOL_PHYSICAL
@@ -1317,46 +1343,82 @@ local function IsolatedDirectInstance(hit, line)
     end
 end
 
-local function DecideDungeonDirect(hit)
+local function MarkIsolatedDirectGroup(group, frameLines)
+    if #group ~= #frameLines then return end
+    local first = group[1]
+    local instance = IsolatedDirectInstance(first, frameLines[1])
+    if not instance then return end
+    if #group > 1 then
+        local school = first.record.school
+        local candidate, _, multiHit = ns.mine:UntargetedDirectCandidate(
+            first.key, school, first.at, Leech(first), false)
+        if not multiHit or ns.mine.facts(candidate.spell).directHits ~= #group then return end
+        for index = 2, #group do
+            local hit = group[index]
+            if hit.key ~= first.key or hit.record.school ~= school
+                or IsolatedDirectInstance(hit, frameLines[index]) ~= instance then return end
+        end
+    end
+    for _, hit in ipairs(group) do hit.isolatedDirectSpell = instance end
+end
+
+local function CanMatchDelayedShield(hit)
+    local client = MikSBT.Compatibility and MikSBT.Compatibility.Client
+    return client and client.isForever and hit.unit == "target"
+        and hit.record.event == "damage" and ShieldSpell(hit.at, hit.record.school)
+end
+
+local function DecideIsolatedDamage(hit, restrict)
     if not reader.pendingHits[hit] then return end
+    local shield = restrict == "shield"
+    local kind = shield and "shield" or "spell"
     local best
     for _, line in ipairs(reader.logLines) do
-        if not line.claimed and UntargetedDirectLine(hit, line)
+        if not line.claimed and SelectedTargetLine(hit, line, kind)
             and math.abs(line.at - hit.at) <= LATE_LINE then
             for other in pairs(reader.pendingHits) do
                 if other ~= hit and other.record.event == "damage"
                     and math.abs(line.at - other.at) <= LATE_LINE then
-                    line.dungeonContested = true
+                    line.isolatedContested = true
                     break
                 end
             end
             for at in pairs(reader.unmatchedDamage) do
                 if math.abs(line.at - at) <= LATE_LINE then
-                    line.dungeonContested = true
+                    line.isolatedContested = true
                     break
                 end
             end
-            if best or line.dungeonContested then
+            if best or line.isolatedContested then
                 best = nil
                 break
             end
             best = line
         end
     end
-    if best then
-        -- A line after the hit can still match reports after the hit's timer.
-        local remaining = best.at + LATE_LINE - Now()
-        if remaining >= 0 then
-            C_Timer.After(remaining + 0.001, function() DecideDungeonDirect(hit) end)
-            return
-        end
+    if not best then
+        ns.DecideHit(hit, false)
+        return
     end
-    if best and ns.mine:UntargetedDirectCandidate(
-        hit.key, hit.record.school, hit.at, Leech(hit), true) then
+
+    -- A line after the hit can still match reports after the hit's timer.
+    local remaining = best.at + LATE_LINE - Now()
+    if remaining >= 0 then
+        C_Timer.After(remaining + 0.001, function() DecideIsolatedDamage(hit, restrict) end)
+        return
+    end
+    local eligible
+    if shield then
+        eligible = ShieldSpell(hit.at, hit.record.school)
+    else
+        eligible = ns.mine:UntargetedDirectCandidate(
+            hit.key, hit.record.school, hit.at, Leech(hit), true)
+    end
+    if eligible then
         best.claimed = true
-        hit.isolatedDirectSpell = "party"
+        if not shield then hit.isolatedDirectSpell = "party" end
         ConfirmingEvidence(hit, best)
-        ns.DecideHit(hit, true, "direct")
+        ns.DecideHit(hit, true, restrict)
     else
         ns.DecideHit(hit, false)
     end
@@ -1367,9 +1429,7 @@ end
 -- on an enemy without a plate also sends one) and every hit is yours; none
 -- and none is; fewer, and the engine decides as it would without lines.
 function DecideGroup(group, frameLines, decided, settled)
-    if #group == 1 and #frameLines == 1 then
-        group[1].isolatedDirectSpell = IsolatedDirectInstance(group[1], frameLines[1])
-    end
+    MarkIsolatedDirectGroup(group, frameLines)
     local reportsBySchool, periodicConfirmations = {}, 0
     for _, line in ipairs(frameLines) do
         if PeriodicLine(line) then periodicConfirmations = periodicConfirmations + 1 end
@@ -1554,11 +1614,12 @@ function DecideGroup(group, frameLines, decided, settled)
 
                 ns.mine.procSwing = true
                 Decide(hit, true, LineRestrict(flight), flight)
-            elseif #group == 1 and dungeonCandidate then
+            elseif #group == 1 and (dungeonCandidate or CanMatchDelayedShield(hit)) then
+                local restrict = dungeonCandidate and "direct" or "shield"
                 if settled then
-                    DecideDungeonDirect(hit)
+                    DecideIsolatedDamage(hit, restrict)
                 else
-                    C_Timer.After(LATE_LINE, function() DecideDungeonDirect(hit) end)
+                    C_Timer.After(LATE_LINE, function() DecideIsolatedDamage(hit, restrict) end)
                 end
             elseif record.event == "miss" and ns.LineKindsActive and ns.LineKindsActive() then
                 -- 0.3.49: a miss's report can come a frame after its line
@@ -2950,6 +3011,11 @@ local function OnLogMessage(text, r, g, b, order)
     if ns.Public(text) and text == nil then return end
     local now = Now()
     local source, kind = LineSource(r, g, b)
+    if ns.paladinHealDebug and ns.PaladinHealPending and (ns.PaladinHealPending(now) or kind == "heal" or kind == "hot") then
+        local shape = not ns.Text(text) and "restricted"
+            or (text:find("|K", 1, true) and "wrapped" or "public")
+        ns.PaladinHealTrace("log", nil, ("%s %s %s"):format(source, kind or "untyped", shape))
+    end
     local line = { at = now, source = source, kind = kind,
         targetContext = ns.TargetKey() }
     if line.source == "mine" then reader.sawGrey = true end

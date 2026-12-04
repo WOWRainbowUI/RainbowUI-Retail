@@ -48,6 +48,7 @@ local SCROLL_AREA_RANGES = {
 	scrollHeight = { 50, 600, 5 }, scrollWidth = { 10, 800, 10 }, animationSpeed = { 20, 250, 10 },
 }
 local PREVIEW_ICON_PATH = "Interface\\Icons\\INV_Misc_AhnQirajTrinket_03"
+local EVENT_EDITOR_TOP_OFFSET = -85
 local RESOURCE_TOKENS = {
 	"MANA", "RAGE", "FOCUS", "ENERGY", "COMBO_POINTS", "RUNES",
 	"RUNIC_POWER", "SOUL_SHARDS", "LUNAR_POWER", "HOLY_POWER",
@@ -1685,34 +1686,193 @@ local function EnableEventControls()
 end
 
 
--- One checkbox per resource token stacked in parent, keyed by token; the handler reads checkbox.token.
-local function CreateResourceList(parent, clickHandler)
+local function UpdateResourceSound(rules, token, soundFile, minimum)
+	local updated = {}
+	for key, rule in pairs(type(rules) == "table" and rules or updated) do
+		updated[key] = rule
+	end
+	updated[token] = (soundFile ~= nil or minimum ~= nil)
+		and { soundFile = soundFile, minimum = minimum } or nil
+	return next(updated) and updated or nil
+end
+
+
+local function ReadSoundMinimum(minimum)
+	if not minimum:IsShown() then return true end
+	local text = minimum:GetText()
+	if text == "" then return true end
+	local value = tonumber(text)
+	return value and value >= 1 and value <= 99 and value % 1 == 0, value
+end
+
+
+local function RefreshResourceSoundSave(frame)
+	if ReadSoundMinimum(frame.minimum) then
+		frame.controls.saveButton:Enable()
+	else
+		frame.controls.saveButton:Disable()
+	end
+end
+
+
+local function CreateResourceSoundPopup()
+	local frame = CreatePopup()
+	frame.controls = {}
+	local controls = frame.controls
+	MSBTOptions.Sounds.CreateEventControls(frame, function()
+		for _, control in pairs(controls) do control:Enable() end
+		RefreshResourceSoundSave(frame)
+	end)
+	controls.soundDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 44, -80)
+
+	local minimum = MSBTControls.CreateEditbox(frame)
+	minimum:Configure(160, L.RESOURCE_SOUND_MINIMUM, L.RESOURCE_SOUND_MINIMUM_HELP)
+	minimum:SetPoint("TOPLEFT", controls.soundDropdown, "BOTTOMLEFT", 0, -10)
+	minimum.editboxFrame:SetNumeric(true)
+	minimum.editboxFrame:SetMaxLetters(2)
+	controls.minimum = minimum
+	frame.minimum = minimum
+
+	local save = MSBTControls.CreateOptionButton(frame)
+	local locale = L.BUTTONS.genericSave
+	save:Configure(24, locale.label, locale.tooltip)
+	save:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -10, 22)
+	save:SetClickHandler(function()
+		local valid, value = ReadSoundMinimum(minimum)
+		if not valid then return end
+		local soundFile = controls.soundDropdown:GetSelectedID() or nil
+		local saveHandler = frame.saveHandler
+		frame:Hide()
+		saveHandler(soundFile, value)
+	end)
+	controls.saveButton = save
+	minimum:SetTextChangedHandler(function() RefreshResourceSoundSave(frame) end)
+
+	local cancel = MSBTControls.CreateOptionButton(frame)
+	locale = L.BUTTONS.genericCancel
+	cancel:Configure(24, locale.label, locale.tooltip)
+	cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 10, 22)
+	cancel:SetClickHandler(function() frame:Hide() end)
+	controls.cancelButton = cancel
+	return frame
+end
+
+
+local function ShowResourceSound(config)
+	if not popupFrames.resourceSoundFrame then
+		popupFrames.resourceSoundFrame = CreateResourceSoundPopup()
+	end
+	local frame = popupFrames.resourceSoundFrame
+	ChangePopupParent(frame, config.parentFrame)
+	frame.titleFontString:SetText(config.title)
+	frame.saveHandler, frame.hideHandler = config.saveHandler, config.hideHandler
+
+	local rule = type(config.rule) == "table" and config.rule or {}
+	if config.token then
+		MSBTOptions.Sounds.PopulateResourceSound(
+			frame.controls.soundDropdown, rule.soundFile, config.defaultSound)
+	else
+		MSBTOptions.Sounds.PopulateEventSound(frame, config.defaultSound)
+	end
+	local isComboPoints = config.token == "COMBO_POINTS"
+	if isComboPoints then
+		frame.minimum:Show()
+		frame.minimum:SetText(rule.minimum and tostring(rule.minimum) or "")
+	else
+		frame.minimum:Hide()
+	end
+	RefreshResourceSoundSave(frame)
+	frame:SetSize(356, isComboPoints and 256 or 212)
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", config.parentFrame, "CENTER")
+	frame:Show()
+	frame:Raise()
+end
+
+
+-- Reuse the rows when the set of available resources changes.
+local function CreateResourceList(parent, clickHandler, editHandler)
 	local checkboxes = {}
-	parent:SetHeight(#RESOURCE_TOKENS * 26 + 10)
-	for index, token in ipairs(RESOURCE_TOKENS) do
+	for _, token in ipairs(RESOURCE_TOKENS) do
 		local label = (L.RESOURCE_NAMES and L.RESOURCE_NAMES[token])
 			or _G[token] or token:lower():gsub("_", " ")
 		if token == "COMBO_POINTS" then label = L.RESOURCE_COMBO_POINT end
 		local checkbox = MSBTControls.CreateCheckbox(parent)
 		checkbox:Configure(24, label, L.RESOURCE_CHECKBOX_HELP)
-		checkbox:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * 26)
 		checkbox:SetClickHandler(clickHandler)
 		checkbox.token = token
 		checkboxes[token] = checkbox
+
+		local edit = MSBTControls.CreateOptionButton(parent)
+		edit:Configure(22, L.WINDOW.edit, L.RESOURCE_SOUND_EDIT_HELP)
+		edit:SetClickHandler(function()
+			editHandler(token, label)
+		end)
+		checkbox.editSoundButton = edit
 	end
 	return checkboxes
 end
 
 
+local function RefreshResourceList(parent, checkboxes, exclusions)
+	local configuration = MikSBT.Configuration
+	local policy = configuration and configuration.ResourcePolicy
+	local resources = policy and policy:Configurable()
+	local height = 0
+	for _, token in ipairs(RESOURCE_TOKENS) do
+		local checkbox = checkboxes[token]
+		local edit = checkbox.editSoundButton
+		if not resources or resources[token] then
+			checkbox:ClearAllPoints()
+			checkbox:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -height)
+			checkbox:SetWidth(parent:GetWidth() - edit:GetWidth() - 12)
+			checkbox:SetChecked(not exclusions or exclusions[token] ~= true)
+			checkbox:Show()
+			edit:ClearAllPoints()
+			edit:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -height)
+			edit:Show()
+			height = height + 26
+		else
+			checkbox:Hide()
+			edit:Hide()
+		end
+	end
+	parent:SetHeight(height + 10)
+end
+
+
 local function CreateResourceCheckboxes(frame)
 	local panel = CreateFrame("Frame", nil, frame)
-	panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 380, -65)
+	panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 380, EVENT_EDITOR_TOP_OFFSET)
 	panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -44, 78)
 	frame.resourcePanel = panel
 
 	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 	title:SetText(L.RESOURCE_CHECKBOX_TITLE)
+
+	local function EditSound(token, label)
+		DisableControls(frame.controls)
+		ShowResourceSound({
+			parentFrame = frame, token = token, title = label,
+			rule = token and frame.resourceSounds and frame.resourceSounds[token],
+			defaultSound = frame.resourceDefaultSound,
+			hideHandler = EnableEventControls,
+			saveHandler = function(soundFile, minimum)
+				if token then
+					frame.resourceSounds = UpdateResourceSound(
+						frame.resourceSounds, token, soundFile, minimum)
+				else
+					frame.resourceDefaultSound = soundFile
+				end
+			end,
+		})
+	end
+	local default = MSBTControls.CreateOptionButton(panel)
+	default:Configure(22, L.RESOURCE_SOUND_EDIT_DEFAULT)
+	default:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -24, 0)
+	default:SetClickHandler(function() EditSound(nil, L.RESOURCE_SOUND_EDIT_DEFAULT) end)
+	frame.controls[#frame.controls + 1] = default
 
 	local scroll = CreateFrame("ScrollFrame", nil, panel,
 		"UIPanelScrollFrameTemplate")
@@ -1725,16 +1885,11 @@ local function CreateResourceCheckboxes(frame)
 
 	frame.resourceCheckboxes = CreateResourceList(content, function(this, checked)
 		frame.resourceExclusions[this.token] = not checked or nil
-	end)
+	end, EditSound)
 	for _, checkbox in pairs(frame.resourceCheckboxes) do
 		frame.controls[#frame.controls + 1] = checkbox
+		frame.controls[#frame.controls + 1] = checkbox.editSoundButton
 	end
-
-	local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	hint:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -10)
-	hint:SetWidth(280)
-	hint:SetJustifyH("LEFT")
-	hint:SetText(L.RESOURCE_CHECKBOX_SOUND)
 end
 
 local function CreateEvent()
@@ -1747,7 +1902,7 @@ local function CreateEvent()
 	local dropdown = MSBTControls.CreateDropdown(frame)
 	local objLocale = L.DROPDOWNS["outputScrollArea"]
 	dropdown:Configure(150, objLocale.label, objLocale.tooltip)
-	dropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 44, -85)
+	dropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 44, EVENT_EDITOR_TOP_OFFSET)
 	controls.scrollAreaDropdown = dropdown
 
 	local editbox = MSBTControls.CreateEditbox(frame)
@@ -1786,6 +1941,8 @@ local function CreateEvent()
 		returnSettings.iconSkill = controls.iconSkillEditbox:GetText()
 		if frame.showResources then
 			returnSettings.resourceExclusions = frame.resourceExclusions
+			returnSettings.resourceSounds = frame.resourceSounds
+			returnSettings.soundFile = frame.resourceDefaultSound
 		end
 		frame:Hide()
 		if frame.saveHandler then
@@ -1830,6 +1987,11 @@ local function ShowEvent(configTable)
 	controls.messageEditbox:SetText(configTable.message)
 	controls.messageEditbox:SetTooltip(objLocale.tooltip .. "\n\n" .. (configTable.codes or ""))
 	MSBTOptions.Sounds.PopulateEventSound(frame, configTable.soundFile)
+	MSBTOptions.Sounds.SetEventSoundShown(frame, not frame.showResources)
+	controls.stickyCheckbox:ClearAllPoints()
+	controls.stickyCheckbox:SetPoint("TOPLEFT",
+		frame.showResources and controls.messageEditbox or controls.soundDropdown,
+		"BOTTOMLEFT", 0, -20)
 	controls.stickyCheckbox:SetChecked(configTable.alwaysSticky)
 	controls.iconSkillEditbox:SetText(configTable.iconSkill)
 
@@ -1851,9 +2013,10 @@ local function ShowEvent(configTable)
 		for token, excluded in pairs(configTable.resourceExclusions or {}) do
 			frame.resourceExclusions[token] = excluded
 		end
-		for token, checkbox in pairs(frame.resourceCheckboxes) do
-			checkbox:SetChecked(frame.resourceExclusions[token] ~= true)
-		end
+		frame.resourceSounds = configTable.resourceSounds
+		frame.resourceDefaultSound = configTable.soundFile
+		RefreshResourceList(frame.resourceContent, frame.resourceCheckboxes,
+			frame.resourceExclusions)
 		frame:SetSize(730, 430)
 		frame.resourcePanel:Show()
 	elseif frame.resourcePanel then
@@ -2076,6 +2239,9 @@ module.DisableControls				= DisableControls
 module.ToggleDropdownInheritState	= ToggleDropdownInheritState
 module.ToggleSliderInheritState		= ToggleSliderInheritState
 module.CreateResourceList			= CreateResourceList
+module.RefreshResourceList			= RefreshResourceList
+module.UpdateResourceSound			= UpdateResourceSound
+module.ShowResourceSound			= ShowResourceSound
 module.CreateMenuArtwork			= CreateMenuArtwork
 module.ShowInput					= ShowInput
 module.ShowAcknowledge				= ShowAcknowledge

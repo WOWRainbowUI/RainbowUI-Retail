@@ -152,8 +152,7 @@ function module.RemoveSound(name)
 	sounds[name] = nil
 end
 
-function module.PopulateEventSound(frame, selected)
-	local dropdown = frame.controls.soundDropdown
+local function PopulateSounds(dropdown, selected)
 	dropdown:Clear()
 	for name in Media.IterateSounds() do dropdown:AddItem(name, name) end
 	dropdown:Sort()
@@ -164,13 +163,37 @@ function module.PopulateEventSound(frame, selected)
 	dropdown:SetSelectedID(selected or "")
 end
 
+function module.PopulateEventSound(frame, selected)
+	local dropdown = frame.controls.soundDropdown
+	dropdown.useEventSound, dropdown.inheritedSound = nil, nil
+	PopulateSounds(dropdown, selected)
+end
+
+function module.PopulateResourceSound(dropdown, selected, inheritedSound)
+	dropdown.useEventSound, dropdown.inheritedSound = true, inheritedSound
+	PopulateSounds(dropdown, selected)
+	dropdown:AddItem(L.RESOURCE_SOUND_DEFAULT, false)
+	if selected == nil then dropdown:SetSelectedID(false) end
+end
+
+function module.SetEventSoundShown(frame, shown)
+	local controls = frame.controls
+	for _, control in ipairs({
+		controls.soundDropdown, controls.customSoundButton, controls.playSoundButton,
+	}) do
+		if shown then control:Show() else control:Hide() end
+	end
+end
+
 -- changeHandler, when given, also hears a custom sound file chosen through the input popup.
 function module.CreateEventControls(frame, enableControls, changeHandler)
 	local controls = frame.controls
 	local locale = L.DROPDOWNS.sound
 	local dropdown = Controls.CreateDropdown(frame)
 	dropdown:Configure(150, locale.label, locale.tooltip)
-	dropdown:SetPoint("TOPLEFT", controls.messageEditbox, "BOTTOMLEFT", 0, -20)
+	if controls.messageEditbox then
+		dropdown:SetPoint("TOPLEFT", controls.messageEditbox, "BOTTOMLEFT", 0, -20)
+	end
 	dropdown:SetChangeHandler(changeHandler)
 	controls.soundDropdown = dropdown
 
@@ -192,7 +215,11 @@ function module.CreateEventControls(frame, enableControls, changeHandler)
 			saveHandler = function(settings)
 				local file = SoundAPI:NormalizeFile(settings.inputText)
 				if file then
-					module.PopulateEventSound(frame, file)
+					if dropdown.useEventSound then
+						module.PopulateResourceSound(dropdown, file, dropdown.inheritedSound)
+					else
+						module.PopulateEventSound(frame, file)
+					end
 					if changeHandler then changeHandler(dropdown, file) end
 				end
 			end,
@@ -207,6 +234,7 @@ function module.CreateEventControls(frame, enableControls, changeHandler)
 	play:SetPoint("LEFT", custom, "RIGHT", 10, 0)
 	play:SetClickHandler(function()
 		local selected = dropdown:GetSelectedID()
+		if selected == false then selected = dropdown.inheritedSound end
 		if not selected or selected == "" then return end
 		module.PlaySound(selected)
 	end)
