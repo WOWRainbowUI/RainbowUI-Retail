@@ -1,10 +1,9 @@
-## Interface: 120107, 50504
-## Version: 1.7.2
+﻿## Interface: 120107, 50504
+## Version: 1.7.3
 ## Title: Achievements Back Button
 ## IconAtlas: questlog-questtypeicon-story [AllowLoadGameType mainline]
 ## IconAtlas: StoryHeader-CheevoIcon [AllowLoadGameType mists]
 ## Author: LudiusMaximus
-
 ## Notes: Adds a back button to the achievements frame that works like a browser history.
 ## Notes-deDE: Fügt dem Erfolgsfenster eine Zurück-Schaltfläche hinzu, die wie ein Browserverlauf funktioniert.
 ## Notes-esES: Añade un botón de retroceso a la ventana de logros que funciona como el historial de un navegador.
@@ -15,8 +14,6 @@
 ## Notes-ptBR: Adiciona um botão de voltar à janela de conquistas que funciona como o histórico de um navegador.
 ## Notes-ruRU: Добавляет в окно достижений кнопку «Назад», которая работает как история браузера.
 ## Notes-zhCN: 为成就面板添加一个返回按钮，其功能类似于浏览器历史记录。
-## Notes-zhTW: 為成就介面添加一個返回按鈕，其功能類似於瀏覽器歷史紀錄。
-
 ## Category: Collections
 ## Category-deDE: Kriegsmeutesammlungen
 ## Category-esES: Colecciones de banda guerrera
@@ -27,23 +24,18 @@
 ## Category-ptBR: Coleções do Bando de Guerra
 ## Category-ruRU: Коллекции отряда
 ## Category-zhCN: 战团藏品
-## Category-zhTW: 戰隊收藏
-
 ## OptionalDeps: ElvUI, Krowi_AchievementFilter
 ## SavedVariables: ABB_config
-
 ## X-Curse-Project-ID: 1007342
 ## X-WoWI-ID: 26723
 ## X-Wago-ID: ZKxq4yGk
-
 ## X-Donate: PayPal:ludiusmaximus@gmail.com
 ## X-License: The MIT License (MIT)
 
-
 ## Title-zhTW: |cffFFCC99[成就]|r 回上一頁
 ## Notes-zhTW: Achievements Back Button |n在成就視窗上方、成就點數右側新增返回上一頁的按鈕，方便瀏覽。
-## IconTexture: interface\icons\misc_arrowleft
 ## Category-zhTW: 收藏
+## IconTexture: interface\icons\misc_arrowleft
 
 options.lua
 main.lua
