@@ -9,8 +9,8 @@ local _, KT = ...
 
 ---@class AddonBtWQuests
 local M = KT:NewModule("AddonBtWQuests")
-M.COMPATIBLE_VERSION = "v2.69.0"
-M.MIN_COMPATIBLE_VERSION = "v2.68.0"
+M.COMPATIBLE_VERSION = "v2.71.0"
+M.MIN_COMPATIBLE_VERSION = "v2.69.0"
 KT.AddonBtWQuests = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
@@ -32,13 +32,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("BtWQuests")
             end,
-            order = 3.1,
+            order = 30.1,
         },
         addonBtWQuestsDesc = {
             name = "Enables an \"Open Quest Chain\" option in the Quest context menu.",
             type = "description",
             width = "double",
-            order = 3.2,
+            order = 30.2,
         }
     })
 end
@@ -53,14 +53,13 @@ local function ContextMenu_Extend(_, info, type, questID)
             info.KTmenuExtended = true
         end
 
-        KT.Menu_AddButton("|cff33ff99BtWQ|r - "..BtWQuests.L["BTWQUESTS_OPEN_QUEST_CHAIN"], function()
+        KT.Menu_AddButton("|TInterface\\QuestFrame\\UI-QuestLog-BookIcon:16:16|t "..BtWQuests.L["BTWQUESTS_OPEN_QUEST_CHAIN"], function()
             local name, surname = UnitName("player")
             if KT.IS_WOW_FOREVER then
                 name = name.." "..surname
             end
+            BtWQuestsFrame:Show()
             BtWQuestsFrame:SelectCharacter(name, GetRealmName())
-
-            BtWQuestsFrame:SelectItem(item.item)
             BtWQuestsFrame:SelectItem(item.item)
         end)
     end

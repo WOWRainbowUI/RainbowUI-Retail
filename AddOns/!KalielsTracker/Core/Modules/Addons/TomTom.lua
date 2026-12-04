@@ -9,8 +9,8 @@ local addonName, KT = ...
 
 ---@class AddonTomTom
 local M = KT:NewModule("AddonTomTom")
-M.COMPATIBLE_VERSION = "v4.4.1-release"
-M.MIN_COMPATIBLE_VERSION = "v4.4.0-release"
+M.COMPATIBLE_VERSION = "v4.5.0-release"
+M.MIN_COMPATIBLE_VERSION = "v4.5.0-release"
 KT.AddonTomTom = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
@@ -33,10 +33,7 @@ local ticker = {}
 local stopUpdate = false
 local stopCleanup = false
 
-local cTitle = "|cffffd200"
 local cBold = "|cff00ffe3"
-
-local OTF = KT_ObjectiveTrackerFrame
 
 -- Internal ------------------------------------------------------------------------------------------------------------
 
@@ -70,13 +67,13 @@ local function SetupOptions(versionText)
 					SetCharWaypointData()
 				end
 			end,
-			order = 8.1,
+			order = 80.1,
 		},
 		addonTomTomDesc = {
 			name = "Enables integration of Blizzard's POI with TomTom's Arrow for better navigation.",
 			type = "description",
 			width = "double",
-			order = 8.2,
+			order = 80.2,
 		}
 	})
 end
@@ -569,7 +566,7 @@ local function SetSuperTrackedWaypoint(id, pinType, force)
 	end
 
 	local isEmpty = (id == nil or id == 0 or id == "")
-	if not isEmpty then
+	if not isEmpty and not M.SkipWaypoint() then
 		added = AddWaypoint(id, pinType, force)
 		RefreshWaypointTags()
 	end
@@ -585,6 +582,9 @@ end
 local function TomTomArrow_SetShown(show)
 	if tomtomArrow.KTarrow then
 		tomtomArrow.KTarrow:SetShown(show)
+		if TomTom.profile.arrow.theme == "modern-purple" then
+			TomTomCrazyArrowModernPurpleFill:SetShown(show)
+		end
 		tomtomArrow.KTtravel:SetShown(not show)
 		tomtomArrow.status:SetShown(show and TomTom.profile.arrow.showdistance)
 		C_Timer.After(0, function()
@@ -915,6 +915,14 @@ local function SetEvents()
 end
 
 -- External ------------------------------------------------------------------------------------------------------------
+
+function M.IsLoaded()
+	return C_AddOns.IsAddOnLoaded("TomTom") and db.addonTomTom
+end
+
+function M.SkipWaypoint()
+	return false
+end
 
 function M:OnInitialize()
 	_DBG("|cffffff00Init|r - "..self:GetName(), true)

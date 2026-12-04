@@ -9,6 +9,8 @@ function KT_ObjectiveTrackerFrameMixin:OnLoad()
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA");
 	self:RegisterEvent("ZONE_CHANGED");
 	self:RegisterEvent("QUEST_ACCEPTED");
+
+	--self:RegisterForTransitions();  -- MSA - gamepad
 end
 
 function KT_ObjectiveTrackerFrameMixin:OnEvent(event, ...)
@@ -42,6 +44,14 @@ function KT_ObjectiveTrackerFrameMixin:ShouldShowHeader()
 	return true;
 end
 
+function KT_ObjectiveTrackerFrameMixin:UpdateHeaderPosition()
+	local y = 0;
+	for topPaddingProvider in pairs(self.topPaddingProviders) do
+		y = y - topPaddingProvider:GetTopPadding();
+	end
+	self.Header:SetPoint("TOPLEFT", self.Header:GetParent(), "TOPLEFT", 0, y);
+end
+
 function KT_ObjectiveTrackerFrameMixin:Update(dirtyUpdate)
 	if not self:ShouldShowHeader() then
 		self.Header:Hide();
@@ -50,5 +60,24 @@ function KT_ObjectiveTrackerFrameMixin:Update(dirtyUpdate)
 
 	self.Header:Show();
 
-	return KT_ObjectiveTrackerContainerMixin.Update(self, dirtyUpdate);
+	local retValue = KT_ObjectiveTrackerContainerMixin.Update(self, dirtyUpdate);
+
+	-- MSA - gamepad
+	--[[if InputUtil.IsGamepadUIEnabled() then
+		self:UpdateSmartNavigationOverrides();
+
+		if KT_QuestObjectiveTracker:HasContents() then
+			local currentButton = SmartNavigation:GetCurrentButton();
+			if currentButton and not currentButton:IsShown() then
+				self:SetTrackerTargetButton();
+			end
+		else
+			self:SmartNavigationCloseHandler();
+		end
+	end]]
+	self:UpdateHeaderPosition();
+
+	return retValue;
 end
+
+-- MSA - gamepad integration is omitted

@@ -106,6 +106,6 @@ function KT_MonthlyActivitiesObjectiveTrackerMixin:AddActivity(activityInfo)
 			block:AddObjective(index, criteriaString, nil, nil, KT_OBJECTIVE_DASH_STYLE_HIDE_AND_COLLAPSE, KT_OBJECTIVE_TRACKER_COLOR["Normal"]);
 		end
 	end
-	
+
 	return self:LayoutBlock(block);
 end

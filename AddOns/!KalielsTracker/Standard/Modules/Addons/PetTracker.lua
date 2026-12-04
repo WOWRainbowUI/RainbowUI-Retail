@@ -67,13 +67,13 @@ local function SetupOptions(versionText)
 					PetTracker.sets.zoneTracker = value
 				end
 			end,
-			order = 6.1,
+			order = 60.1,
 		},
 		addonPetTrackerDesc = {
 			name = "Enables display of zone pet tracking inside the tracker with a custom layout and improved visual presentation.",
 			type = "description",
 			width = "double",
-			order = 6.2,
+			order = 60.2,
 		}
 	})
 end

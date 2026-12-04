@@ -113,6 +113,24 @@ local function GetTaskTimeLeftData(questID)
     return timeString, timeColor
 end
 
+local function NotifyQuestState(questID, title, state)
+    if KT.QuestsCache_GetProperty(questID, "state") == state then return end
+
+    if state == "complete" then
+        if db.messageQuest and title then
+            KT.SetMessage(title, 0, 1, 0, ERR_QUEST_COMPLETE_S, "Interface\\GossipFrame\\ActiveQuestIcon", -2, 0)
+        end
+        if db.soundQuest then
+            KT.PlaySound(db.soundQuestComplete)
+        end
+    elseif state == "failed" then
+        if db.messageQuest and title then
+            KT.SetMessage(title, 1, 0, 0, ERR_QUEST_FAILED_S, "Interface\\GossipFrame\\AvailableQuestIcon", -2, 0)
+        end
+    end
+
+    KT.QuestsCache_UpdateProperty(questID, "state", state)
+end
 
 function KT.Hooks_ObjectiveTrackerManager()
     function KT.ObjectiveTrackerManager:OnPlayerEnteringWorld(isInitialLogin, isReloadingUI)
@@ -287,24 +305,11 @@ function KT.Hooks_ObjectiveTrackerBlock()
 
         -- completion state
         if KT.inWorld and type(objectiveKey) == "string" then
-            local state = KT.QuestsCache_GetProperty(self.id, "state")
+            local title = self.title or self.taskName
             if strfind(objectiveKey, "Complete") then
-                if not state or state ~= "complete" then
-                    if db.messageQuest then
-                        KT:SetMessage(self.title, 0, 1, 0, ERR_QUEST_COMPLETE_S, "Interface\\GossipFrame\\ActiveQuestIcon", -2, 0)
-                    end
-                    if db.soundQuest then
-                        KT:PlaySound(db.soundQuestComplete)
-                    end
-                    KT.QuestsCache_UpdateProperty(self.id, "state", "complete")
-                end
+                NotifyQuestState(self.id, title, "complete")
             elseif strfind(objectiveKey, "Failed") then
-                if not state or state ~= "failed" then
-                    if db.messageQuest then
-                        KT:SetMessage(self.title, 1, 0, 0, ERR_QUEST_FAILED_S, "Interface\\GossipFrame\\AvailableQuestIcon", -2, 0)
-                    end
-                    KT.QuestsCache_UpdateProperty(self.id, "state", "failed")
-                end
+                NotifyQuestState(self.id, title, "failed")
             end
         end
 
@@ -345,39 +350,44 @@ function KT.Hooks_ObjectiveTrackerBlock()
     end
 
     function KT_ObjectiveTrackerBlockMixin:UpdateHighlight()
-        KT.KT_ObjectiveTrackerBlockMixin.UpdateHighlight(self)
+        local headerColor = KT_OBJECTIVE_TRACKER_COLOR["Header"]
+        local dashColor = KT_OBJECTIVE_TRACKER_COLOR["Normal"]
 
-        local colorStyle, colorStyleTag, _
-        if self.parentModule == KT_QuestObjectiveTracker or self.parentModule == KT_CampaignQuestObjectiveTracker then
-            if self.isHighlighted then
-                if self.questCompleted then
-                    colorStyle = KT_OBJECTIVE_TRACKER_COLOR["CompleteHighlight"]
-                elseif db.questsColorByDifficulty then
-                    _, colorStyle = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(self.id))
-                end
-                colorStyleTag = KT_OBJECTIVE_TRACKER_COLOR["NormalHighlight"]
-            else
-                if self.questCompleted then
-                    colorStyle = KT_OBJECTIVE_TRACKER_COLOR["Complete"]
-                elseif db.questsColorByDifficulty then
-                    colorStyle = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(self.id))
-                end
-                colorStyleTag = KT_OBJECTIVE_TRACKER_COLOR["Normal"]
+        if self.isHighlighted then
+            headerColor = KT_OBJECTIVE_TRACKER_COLOR["HeaderHighlight"]
+            dashColor = KT_OBJECTIVE_TRACKER_COLOR["NormalHighlight"]
+        end
+
+        local module = self.parentModule
+        if module == KT_QuestObjectiveTracker or module == KT_CampaignQuestObjectiveTracker then
+            if self.questCompleted then
+                headerColor = self.isHighlighted and KT_OBJECTIVE_TRACKER_COLOR["CompleteHighlight"] or KT_OBJECTIVE_TRACKER_COLOR["Complete"]
+            elseif db.questsColorByDifficulty then
+                local questColor, questColorHighlight = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(self.id))
+                headerColor = self.isHighlighted and questColorHighlight or questColor
             end
         end
-        if colorStyle then
-            self.HeaderText:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b)
-            self.HeaderText.colorStyle = colorStyle
+
+        if self.HeaderText then
+            self.HeaderText:SetTextColor(headerColor.r, headerColor.g, headerColor.b);
+            self.HeaderText.colorStyle = headerColor;
         end
 
         if self.fixedTag then
-            if self.isHighlighted then
-                colorStyleTag = KT_OBJECTIVE_TRACKER_COLOR["NormalHighlight"]
-            else
-                colorStyleTag = KT_OBJECTIVE_TRACKER_COLOR["Normal"]
+            local tagColor = dashColor
+            self.fixedTag:SetBackdropColor(tagColor.r, tagColor.g, tagColor.b)
+            self.fixedTag.text:SetTextColor(tagColor.r, tagColor.g, tagColor.b)
+        end
+
+        for _, line in pairs(self.usedLines) do
+            local colorStyle = line.Text.colorStyle.reverse;
+            if colorStyle then
+                line.Text:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b);
+                line.Text.colorStyle = colorStyle;
+                if line.Dash then
+                    line.Dash:SetTextColor(dashColor.r, dashColor.g, dashColor.b);
+                end
             end
-            self.fixedTag:SetBackdropColor(colorStyleTag.r, colorStyleTag.g, colorStyleTag.b)
-            self.fixedTag.text:SetTextColor(colorStyleTag.r, colorStyleTag.g, colorStyleTag.b)
         end
     end
 
@@ -618,7 +628,7 @@ function KT.Hooks_UIErrorsFrame()
             local _, message = ...
             for _, patt in ipairs(KT.msgPatterns) do
                 if strfind(message, patt) then
-                    KT:SetMessage(message, 1, 1, 0, nil, "Interface\\GossipFrame\\AvailableQuestIcon", -2, 0)
+                    KT.SetMessage(message, 1, 1, 0, nil, "Interface\\GossipFrame\\AvailableQuestIcon", -2, 0)
                     return
                 end
             end

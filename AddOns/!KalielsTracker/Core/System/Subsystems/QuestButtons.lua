@@ -46,7 +46,7 @@ local function AddFixedTag(block, tag)
     if block.rightEdgeFrame then
         tag:SetPoint("RIGHT", block.rightEdgeFrame, "LEFT", -spacing, 0)
     else
-        tag:SetPoint("TOPRIGHT", block, settings.offsetX + 6, settings.offsetY + 3)
+        tag:SetPoint("TOPRIGHT", block, settings.offsetX + 6, settings.offsetY + 5)
         block:AdjustRightEdgeOffset(settings.offsetX)
     end
 
@@ -86,6 +86,11 @@ local function CreateFixedTag(block, x, y, anchor)
             tag.text:SetPoint("CENTER", -0.5, 1)
         end
         block.fixedTag = tag
+
+        local button = fixedButtons[block.id]
+        if button and button.num then
+            tag.text:SetText(button.num)
+        end
     end
 
     if not anchor then
@@ -420,6 +425,7 @@ function KT.QuestButtons_Remove(block)
                 _DBG(" - REMOVE button "..questID)
                 tinsert(freeButtons, button)
                 fixedButtons[questID] = nil
+                button.num = nil
                 button:Hide()
                 needReanchor = true
             end
@@ -434,6 +440,7 @@ function KT.QuestButtons_Remove(block)
             _DBG(" - REMOVE button "..questID)
             tinsert(freeButtons, button)
             fixedButtons[questID] = nil
+            button.num = nil
             button:Hide()
         end
         needReanchor = true

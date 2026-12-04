@@ -39,7 +39,7 @@ local KTSetShown, KTSetWidth, KTSetHeight, KTSetPoint, KTClearAllPoints, KTSetSc
 
 -- Prototype -----------------------------------------------------------------------------------------------------------
 
----@type KT|Options|Hacks|Filters|Events|QuestLog|ActiveButton|AddonPetTracker|AddonBattlePetCompletionist|AddonTomTom|AddonRareScanner|Help
+---@type KT|ActiveButton|Filters|Hacks|Help|Options|QuestLog|Events|AddonBattlePetCompletionist|AddonPetTracker|AddonRareScanner|AddonShortestPathForever|AddonTomTom
 local prototype = {}
 
 ---SetForced (prototype)
@@ -205,10 +205,8 @@ local function SetFrames()
 	KTF:SetFrameLevel(KTF:GetFrameLevel() + 25)
 	KTF:SetClampedToScreen(true)
 	KTF.height = 0
-	KTF.paddingTop = OTF.topModulePadding
-	KTF.paddingBottom = OTF.bottomModulePadding
-	KTF.borderSpace = 4
 	KTF.headerHeight = 31
+	KTF.borderSpace = 4
 
 	KTF:SetScript("OnEvent", function(self, event, ...)
 		_DBG("Event - "..event)
@@ -543,12 +541,9 @@ function KT:MinimizeButton_OnClick()
 end
 
 function KT:Tracker_SetSize(forced)
-	local height = KTF.headerHeight + (2 * KTF.borderSpace)
-	local mod = 0
+	if not OTF.contentsHeight then return end
 
-	if not OTF.contentsHeight then
-		return
-	end
+	local borderSpace = 2 * KTF.borderSpace
 
 	_DBG(" - height = "..OTF.contentsHeight)
 	if not self:Tracker_IsCollapsed() and Tracker_HasContents() then
@@ -556,9 +551,9 @@ function KT:Tracker_SetSize(forced)
 		KTSetWidth(KTF, db.width)
 
 		-- height
-		height = KTF.paddingTop + OTF.contentsHeight + mod + 10 + KTF.paddingBottom
-		_DBG(" - "..KTF.paddingTop.." + "..OTF.contentsHeight.." + "..mod.." + 10 + "..KTF.paddingBottom.." = "..height, true)
-		OTF.height = height
+		OTF.height = OTF.topModulePadding + OTF.contentsHeight + OTF.bottomModulePadding
+		_DBG(" - "..OTF.topModulePadding.." + "..OTF.contentsHeight.." + "..OTF.bottomModulePadding.." = "..OTF.height, true)
+		local height = OTF.height + borderSpace
 
 		if floor(height) > db.maxHeight then
 			_DBG("MOVE ... "..KTF.Scroll.value.." > "..OTF.height.." - "..db.maxHeight)
@@ -574,19 +569,21 @@ function KT:Tracker_SetSize(forced)
 
 			KTF.Scroll:SetVerticalScroll(KTF.Scroll.value)
 		end
-		KTF.Child:SetHeight(OTF.height - 8)
+		KTF.Child:SetHeight(OTF.height)
 
 		self.QuestButtons_Move()
 	else
 		-- width
 		if db.hdrCollapsedTxt == 1 then
-			KTSetWidth(KTF, KTF.HeaderButtons:GetWidth() + 8)
+			KTSetWidth(KTF, KTF.HeaderButtons:GetWidth() + borderSpace)
 		else
 			KTSetWidth(KTF, db.width)
 		end
 
 		-- height
-		OTF.height = height - 8
+		OTF.height = KTF.headerHeight
+		local height = OTF.height + borderSpace
+
 		if height ~= KTF.height or forced then
 			KTF.Scroll.value = KTF.Scroll:GetVerticalScroll()
 			KTF.Scroll:SetVerticalScroll(0)
@@ -805,7 +802,7 @@ function KT.GameTooltip_SetPosition(frame, xOffsetLeft, yOffsetLeft, xOffsetRigh
 	end
 end
 
-function KT:SetMessage(text, r, g, b, pattern, icon, x, y)
+function KT.SetMessage(text, r, g, b, pattern, icon, x, y)
 	if pattern then
 		text = format(pattern, text.." ...")
 	end
@@ -818,12 +815,12 @@ function KT:SetMessage(text, r, g, b, pattern, icon, x, y)
 		end
 		text = format("|T%s:0:0:%d:%d|t%s", icon, x, y, text)
 	end
-	self:Pour(text, r, g, b)
+	KT:Pour(text, r, g, b)
 end
 
 local SOUND_COOLDOWN = 1
 local soundLocked = false
-function KT:PlaySound(key, forceChannel)
+function KT.PlaySound(key, forceChannel)
 	if soundLocked then return end
 
 	local sound = LSM:Fetch("sound", key)

@@ -18,7 +18,7 @@ local tconcat = table.concat
 local tostring = tostring
 local type = type
 
-local TITLE_SLUG = gsub(KT.TITLE, "'", "")
+local TITLE_SLUG = gsub(KT.TITLE, "'", "\'")
 local LINE_PATTERN = "\n|cff8888ff%s|r |cff808080...|r |cffffffff%s|r"
 
 local data = {}
@@ -65,7 +65,7 @@ end
 local function BuildTelemetry()
     local mapID = KT.GetCurrentMapAreaID()
 
-    local telemetry = "\n|cff808080"..TITLE_SLUG.." Telemetry:|r"..
+    local telemetry = "\n"..TITLE_SLUG.." Telemetry:"..
             FormatText("version", KT.VERSION)..
             FormatText("gameVersion", KT.FLAVOR.version.."."..KT.FLAVOR.build)..
             FormatText("gameLocale", KT.LOCALE)..

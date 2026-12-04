@@ -9,7 +9,7 @@ local _, KT = ...
 
 ---@class AddonNarcissus
 local M = KT:NewModule("AddonNarcissus")
-M.COMPATIBLE_VERSION = "1.8.7 c"
+M.COMPATIBLE_VERSION = "1.8.7 d"
 KT.AddonNarcissus = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
@@ -31,13 +31,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Narcissus")
             end,
-            order = 5.1,
+            order = 50.1,
         },
         addonNarcissusDesc = {
             name = "Opens achievements from the tracker in the Narcissus window.",
             type = "description",
             width = "double",
-            order = 5.2,
+            order = 50.2,
         }
     })
 end

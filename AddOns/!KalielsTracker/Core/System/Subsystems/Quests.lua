@@ -11,11 +11,27 @@ local SS = KT:NewSubsystem("Quests")
 
 local CACHE_SCHEMA = 1
 local questsCache = {}
+local questsReadyCalls = 0
 
-local function Quests_Ready(eventID)
-    KT.QuestsCache_Update(true)
+local function Quests_Ready(ticker)
+    questsReadyCalls = questsReadyCalls + 1
+    local numEntries, numQuests = C_QuestLog.GetNumQuestLogEntries()
+    KT.T_Set("questsReadyCalls", questsReadyCalls.." ("..numEntries..", "..numQuests..")")
+
+    if numQuests == 0 then
+        return false
+    end
+
+    if not KT.QuestsCache_Update(true) then
+        return false
+    end
+
+    if ticker then
+        ticker:Cancel()
+    end
+
     KT:SendSignal("QUESTS_READY")
-    KT:UnregEvent(eventID)
+    return true
 end
 
 function KT.QuestsCache_Update(force)
@@ -31,22 +47,25 @@ function KT.QuestsCache_Update(force)
             if questInfo.isHeader then
                 headerTitle = questInfo.title
             else
-                if not questInfo.isTask and (not questInfo.isBounty or C_QuestLog.IsComplete(questInfo.questID)) then
-                    local quest = data[questInfo.questID]
+                local questID = questInfo.questID
+                if not questInfo.isTask and (not questInfo.isBounty or C_QuestLog.IsComplete(questID)) then
+                    if force and not C_QuestLog.GetLogIndexForQuestID(questID) then return end
+
+                    local quest = data[questID]
                     if not quest or force then
                         quest = {
                             title = questInfo.title,
                             level = questInfo.level,
                             zone = headerTitle,
-                            isAccount = C_QuestLog.IsAccountQuest(questInfo.questID),
-                            isCalling = C_QuestLog.IsQuestCalling(questInfo.questID),
+                            isAccount = C_QuestLog.IsAccountQuest(questID),
+                            isCalling = C_QuestLog.IsQuestCalling(questID),
                             startMapID = quest and quest.startMapID,
                             state = quest and quest.state or "",
                             updateTime = quest and quest.updateTime or 0
                         }
-                        data[questInfo.questID] = quest
+                        data[questID] = quest
                     end
-                    validIDs[questInfo.questID] = true
+                    validIDs[questID] = true
 
                     if not quest.isAccount and not quest.isCalling then
                         numQuests = numQuests + 1
@@ -119,11 +138,9 @@ function SS:Init(storage)
         questsCache.schema = 1
     end
 
-    KT:RegEvent("PLAYER_ENTERING_WORLD", function(eventID, isInitialLogin, isReloadingUI)
-        if isInitialLogin then
-            KT:RegEvent("QUEST_POI_UPDATE", Quests_Ready, self)
-        elseif isReloadingUI then
-            KT:RegEvent("QUEST_LOG_UPDATE", Quests_Ready, self)
+    KT:RegEvent("QUEST_LOG_UPDATE", function(eventID)
+        if not Quests_Ready() then
+            C_Timer.NewTicker(0.1, Quests_Ready, 60)
         end
         KT:UnregEvent(eventID)
     end, self)

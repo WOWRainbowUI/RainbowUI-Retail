@@ -68,10 +68,12 @@ end
 
 -- External ------------------------------------------------------------------------------------------------------------
 
-function M.AddonInfo(name, title)
+function M.AddonInfo(name, title, skipDetection)
 	title = title or name
 	local info = "\nAddon "..title
-	if C_AddOns.IsAddOnLoaded(name) then
+	if skipDetection then
+		info = "\nSupport you can enable/disable in Options.\n"..ebSpace
+	elseif C_AddOns.IsAddOnLoaded(name) then
 		info = info.." |cff00ff00is installed|r. Support you can enable/disable in Options.\n"..ebSpace
 	else
 		info = info.." |cffff0000is not installed|r.\n"..ebSpace
@@ -128,7 +130,7 @@ M.pages = {
 				"    "..cBold..MAX_QUESTS.."|r "..cDots.."...|r Maximum number of quests in Quest Log\n"..
 				"    "..cBold.."+3|r "..cDots.."...|r Account/Calling quests (not counted toward the limit)\n\n"..
 				cTitle.."Title tags|r\n\n"..
-				"At the start of quest titles you see tags like this |cffff8000[90|r|cff00b3ff•!!|r|cffff8000]|r.\n\n"..
+				"At the start of quest titles you see tags like this |cffff8000[90|cff00b3ff•!!|r]|r.\n\n"..
 				"    |cff00b3ff•|r "..cDots..".......|r Account/Warband quest\n"..
 				"    |cff00b3ff!|r|T:14:3|t "..cDots..".......|r Daily quest\n"..
 				"    |cff00b3ff!!|r "..cDots.."......|r Weekly quest\n"..
@@ -193,8 +195,7 @@ M.pages = {
 				offs.."button on the Map or in the Tracker.\n"..
 				"- You can set "..cBold.."[key bind]|r to use quest item. Key set up in "..KT.TITLE..
 				offs.."Options. Active Button uses the same key bind as the Extra Action Button.\n"..
-				"- Button is movable using own mover. See Options > section \"Quest item"..
-				offs.."buttons\" > button \"Unlock\".\n\n"..
+				"- Button is movable using own mover. See Options > button \"Edit Mode\".\n\n"..
 				cWarning.."Warning:|r\n"..
 				"- Active Button works only for tracked quests.\n"..
 				"- When tracker is collapsed, Active Button feature is paused.",
@@ -207,7 +208,7 @@ M.pages = {
 		image = HELP_PATH.."help_tracker-modules",
 		heading = "Modules",
 		text = cTitle.."Order of Modules|r\n\n"..
-				"Allows to change the order of modules inside the tracker. Supports all modules including external (e.g. PetTracker).\n\n\n"..
+				"Allows to change the order of modules inside the tracker. Supports all modules, including integrated ones (e.g. RareScanner).\n\n\n"..
 				cTitle.."Collapsible Modules|r\n\n"..
 				"All modules, including external ones, can be collapsed by clicking on the module header.",
 		shine = "Background",
@@ -371,13 +372,21 @@ M.pages = {
 		headingSize = 26,
 		text = "|cff66ff66"..KT.TITLE.." is developed and maintained by one person.|r\n"..ebSpace.."\n"..
 
-				(cTitle.."Version 8.12.0|r\n"..
-				"- CHANGED - addon support - Battle Pet Completionist 12.1.5-20261112-1\n"..
-				"- CHANGED - addon support - RareScanner 12.1.5.7\n"..
-				"- CHANGED - addon support - Auctionator 349\n"..
-				"- CHANGED - RareScanner - Left Click now targets the NPC (out of combat)\n"..
-				"- CHANGED - trigger tracker clicks on mouse down (module header, tracker"..offs.."hide)\n"..
-				"- FIXED - TomTom - sometimes waypoint missing for newly accepted quest\n"..
+				(cTitle.."Version 8.13.0|r\n"..
+				"- ADDED - support for WoW 12.1.7.71263\n"..
+				"- CHANGED - API - visibility functions\n"..
+				offs2..cNote.."- KalielsTracker.ToggleShown()|r\n"..
+				offs2..cNote.."- KalielsTracker.SetShown(show)|r\n"..
+				"- CHANGED - Active Patrons\n"..
+				"- CHANGED - addon support - Battle Pet Completionist 12.1.7-20261202-1\n"..
+				"- CHANGED - addon support - TomTom 4.5.0\n"..
+				"- CHANGED - addon support - RareScanner 12.1.7.1\n"..
+				"- CHANGED - addon support - Narcissus 1.8.7 d\n"..
+				"- CHANGED - addon support - BtWQuests 2.71.0\n"..
+				"- CHANGED - addon support - Auctionator 358\n"..
+				"- FIXED - quests sometimes not ready after login (untested)\n"..
+				"- FIXED - error after completing a threat quest\n"..
+				"- FIXED - quest item button number missing when a module re-expands in"..offs.."combat\n"..
 				"\n")..
 
 				cTitle.."Issue reporting|r\n"..
@@ -412,15 +421,14 @@ M.pages = {
 				"Many thanks to all supporters who help keep the project alive "..ICON_HEART.."\n\n\n"..
 				cTitle.."Active Patrons|r\n"..
 				SetFormatedPatronName("Legendary", "Liothen", "Emerald Dream")..
+				SetFormatedPatronName("Epic", "Ian F")..
 				SetFormatedPatronName("Rare", "David Blanchard")..
-				SetFormatedPatronName("Rare", "Ian F")..
 				SetFormatedPatronName("Rare", "Sal")..
 				SetFormatedPatronName("Rare", "Spence")..
 				SetFormatedPatronName("Uncommon", "Anaara", "Auchindoun")..
 				SetFormatedPatronName("Uncommon", "Camalus")..
 				SetFormatedPatronName("Uncommon", "Charles Howarth")..
 				SetFormatedPatronName("Uncommon", "Cool Blue")..
-				SetFormatedPatronName("Uncommon", "Durona")..
 				SetFormatedPatronName("Uncommon", "Gene M Linkoski")..
 				SetFormatedPatronName("Uncommon", "Harry J Hightower")..
 				SetFormatedPatronName("Uncommon", "Illidanclone", "Kazzak")..

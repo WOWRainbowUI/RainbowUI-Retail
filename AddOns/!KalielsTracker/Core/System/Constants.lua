@@ -259,6 +259,7 @@ KT.TEXT = {
     TRACKER_ACHIEVEMENTS = ACHIEVEMENT_BUTTON,
     ADDON_IS_ACTIVE = "|cff00ffffAddon "..KT.TITLE.." is active.|r",
     ADDON_IS_ACTIVE_DISABLED = "|cff00ffffAddon "..KT.TITLE.." is active. Some options are disabled.|r",
+    ADDON_IS_ACTIVE_INTEGRATION = "|cff00ffffAddon "..KT.TITLE.." is active, and %s integration is enabled.|r",
     ADDON_IS_CONTROLLED = "|cff00ffffControlled by addon "..KT.TITLE..".|r",
     OPTION_NEW = "|cffff7fff[New]|r",
     OPTION_BETA = "|cffff7fff[Beta]|r",

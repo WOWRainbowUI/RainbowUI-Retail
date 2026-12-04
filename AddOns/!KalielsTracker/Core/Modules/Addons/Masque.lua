@@ -34,13 +34,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Masque")
             end,
-            order = 4.1,
+            order = 40.1,
         },
         addonMasqueDesc = {
             name = "Enables skinning of Quest Item buttons and the Active Button.",
             type = "description",
             width = "double",
-            order = 4.2,
+            order = 40.2,
         }
     })
 end
