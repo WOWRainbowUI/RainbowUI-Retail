@@ -1,16 +1,14 @@
 ## Interface: 120107, 50504, 40402, 20506, 16001, 11509
-## Version: 12.1.7.0
+## Version: 12.1.7.1
 ## Title: Masque Blizzard Bars
 ## Notes: Enables Masque to skin the built-in action bars
 ## Notes-koKR: 기본 액션 바에 Masque로 스킨을 입힙니다
 ## Notes-ruRU: Позволяет Masque изменять внешний вид встроенных панелей действий.
 ## Notes-zhCN: 请启用 Masque 插件来更改遊戏內置动作条的按钮外观
-## Notes-zhTW: 請啟用 Masque 插件來更改遊戲內鍵快捷列的按鈕外觀。
 ## Author: SimGuy
 ## RequiredDeps: Masque
 ## SavedVariables: MasqueBlizzBars
 ## IconTexture: Interface\Addons\MasqueBlizzBars\Textures\Icon.tga
-
 ## X-Curse-Project-ID: 694481
 ## X-WoWI-ID: 26502
 ## X-Wago-ID: e56nWDK9

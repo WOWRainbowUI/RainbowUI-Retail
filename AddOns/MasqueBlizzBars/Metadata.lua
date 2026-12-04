@@ -111,9 +111,9 @@ Metadata.Groups = {
 	SpellFlyout = {
 		Title = "Spell Flyouts",
 		Notes = L["NOTES_SPELL_FLYOUTS"],
-		Versions = { 70003, nil, 16001, 20000 },
+		Versions = { 120107, nil, 16001, 20000 },
 		Buttons = {
-			SpellFlyoutPopupButton = 0
+			SpellFlyout = "buttons"
 		}
 	},
 	OverrideActionBar = {
