@@ -3975,7 +3975,7 @@ end
 --   名牌：白底「/」斜牌（boxStyle "chip"）、深色字、只放名字（目標側 [name][classification]，不用難度色：白底上看不見）；
 --     窄框／隊伍的名牌右端放深色的百分比（大號數字＋小號「%」）；隊伍的職責圖示在名牌最前面
 --   數字（只有大框）：大號 [curhp] ＋ 小號「 / [maxhp]」，兩個字串、接縫固定（大字靠右對齊到接縫、小字從接縫往右），基線對齊
---     百分比（2026-12-02）：浮空款在同一行的右端一條 [perchp]%（11 號、右緣 ＝ 內容右界 R(基線)，OwHex.BigPct）；
+--     百分比（2026-12-02）：浮空款在同一行的右端一條 [perchp]%（10 號、右緣 ＝ 內容右界 R(基線)，OwHex.BigPct）；
 --     底板款那一行放不下 ⇒ 在名牌右端（同窄框，OwHex.PlatePct）
 --   血條：10 格斜格（shape "pips"，Core/Shapes.lua）、斜的前緣（edgeCut，Elements/Health.lua）、空格上緣白線（pipRim）、
 --     格子底下硬陰影往右下 1、alpha 0.45；不畫 1px 邊（border ＝ false）
@@ -4040,9 +4040,16 @@ local OwHex = {
     LINE = 1.35,                                                -- 文字框高 ＝ 字級 × 1.35
     CAP = 0.73,                                                 -- 阿拉伯數字的字高 ÷ 字級（名牌上的百分比照這個置中）
     -- 大框的「目前 / 最大」：[curhp] 18 號白字、「 / [maxhp]」10 號；接縫 ＝ L(基線) ＋ 62（「1240萬」18 號約 58 寬）
-    CUR = 18, MAX = 10, JOIN = 62,
+    -- 2026-12-04：「 / [maxhp]」10 ⇒ 9 號、右端的百分比 11 ⇒ 10 號（BIGPCT）。實機（思源黑體）「 / 100萬」10 號 43 寬、「100%」11 號 30.4 寬
+    --   ⇒ 62.5 ＋ 43 ＋ 30.4 ＝ 135.9，內容那一行 136.4：兩條剛好相碰（使用者截圖「/ 100萬100%」）。改完 62.5 ＋ 38.7 ＋ 27.6 ＝ 128.8 ⇒ 隔 7.6；
+    --   最大血量四位數（「 / 1240萬」9 號 ≈ 43.9）還隔 2.4。離線出圖的字型比較窄，這個碰撞圖上看不到——寬度照實機量的算
+    CUR = 18, MAX = 9, JOIN = 62,
     -- 大框數字那一行右端的百分比（2026-12-02 使用者要的，玩家／目標／首領）：[perchp]% 一個字串、11 號白字照預設描邊
-    BIGPCT = 11,
+    -- 2026-12-04 改 10 號（跟「 / 最大」隔開，算式見上面 MAX）
+    -- 同日再往右挪 2（BIGPCT_OUT，使用者指定）：右緣 ＝ R(基線) ＋ 2 ⇒ 平常隔 9.6、最大血量千萬級（四位數＋萬）隔 4.4。
+    --   斜線「/」往上是往右走的，字身那幾列的 R 本來就比基線那一列靠右（字中線約 ＋1.6）⇒ 視覺上還貼著斜邊；
+    --   目標側右緣 144.87，橘條在基線下面（列 ht 起）、六角 161.11 起，碰不到
+    BIGPCT = 10, BIGPCT_OUT = 2,
     -- 窄框／隊伍名牌右端的百分比：[perchp] 11 號＋「%」7.7 號；N100 ＝「100」的字寬 ÷ 字級（1.74）、PCTW ＝「%」÷ 字級（0.95）
     PCT = 11, PCTS = 7.7, N100 = 1.74, PCTW = 0.95,
     -- 參數（y 往下為正；W ＝ 框寬、H ＝ 浮空框高、Ho ＝ 六角外框高（寬 ＝ Ho × cos30°）、hy ＝ 六角外框頂；
@@ -4242,7 +4249,8 @@ end
 function OwHex.BigPct(g, hx)
     local top, h = OwHex.Row(g.base, OwHex.BIGPCT)
     local w = 2 * (OwHex.N100 + OwHex.PCTW) * OwHex.BIGPCT
-    return TextDef{ pattern = "[perchp]%", x = g.R(g.base) - w - hx, y = g.ht - top, w = w, h = h, size = OwHex.BIGPCT,
+    return TextDef{ pattern = "[perchp]%", x = g.R(g.base) + OwHex.BIGPCT_OUT - w - hx, y = g.ht - top, w = w, h = h,
+                    size = OwHex.BIGPCT,
                     justifyH = "RIGHT", justifyV = "BOTTOM" }
 end
 
@@ -4273,7 +4281,7 @@ function OwHex.Big(u, unitKey, panel)
         texts[#texts + 1] = OwHex.Plate(name, p, s.name, K * p.h, platePct and (used + 3) or K * p.h)
         for _, t in ipairs(platePct or {}) do texts[#texts + 1] = t end
         -- 目前 / 最大：接縫 J ＝ L(基線) ＋ 62；[curhp] 18 號白字（照預設描邊）文字框靠右、右緣 ＝ J；
-        -- 「 / [maxhp]」10 號淡灰、文字框左緣 ＝ J ＋ 0.5、靠左、寬到 R(基線)；兩條 justifyV BOTTOM、基線對齊（OwHex.Row）。
+        -- 「 / [maxhp]」9 號淡灰、文字框左緣 ＝ J ＋ 0.5、靠左、寬到 R(基線)；兩條 justifyV BOTTOM、基線對齊（OwHex.Row）。
         -- 掛在血條的文字上（座標相對血條 TOPLEFT：x ＝ 框 x − 血條 x、y ＝ 血條頂列 − 文字框頂列）
         --   例（第四版）：浮空玩家 J ＝ L(41.5) ＋ 62 ＝ 71.37 ＋ 62 ＝ 133.37、目標 6.48 ＋ 62 ＝ 68.48
         local J = g.L(g.base) + OwHex.JOIN
@@ -4286,9 +4294,9 @@ function OwHex.Big(u, unitKey, panel)
             TextDef{ pattern = " / [maxhp]", x = J + 0.5 - c.hx, y = g.ht - mTop, w = g.R(g.base) - J - 0.5, h = mH,
                      size = OwHex.MAX, justifyH = "LEFT", justifyV = "BOTTOM", color = Col(OwHex.MAXHP) },
             -- 百分比（2026-12-02，使用者自己加了一條、指定位置：數字那一行的右端）：跟「目前 / 最大」同一條基線，
-            -- 右緣 ＝ R(基線)（內容右界那條斜線，名牌與斜格的右斜端都在這條線上）、靠右對齊；文字框往左放寬（位置不變）。
+            -- 右緣 ＝ R(基線) ＋ 2（內容右界那條斜線再往右 BIGPCT_OUT，名牌與斜格的右斜端都在這條線上）、靠右對齊；文字框往左放寬（位置不變）。
             --   例：浮空玩家 R(41.5) ＝ 220 − K·34 ＝ 207.76、目標 155.11 − K·34 ＝ 142.87；內容那一行寬 136.4，
-            --   「 / 1240萬」右緣 ≈ L ＋ 62 ＋ 45 ＝ L ＋ 107、「100%」11 號 ≈ 29.6 寬 ⇒ 左緣 L ＋ 106.8，最長的數字剛好碰到、平常隔得開
+            --   字寬與間距的算式見 OwHex.MAX（2026-12-04 兩條各縮 1 號：平常隔 7.6、最大血量四位數隔 2.4）
             -- 底板款放不下，百分比在名牌上（見上面）
             (not panel) and OwHex.BigPct(g, c.hx) or nil,
         }
@@ -4383,7 +4391,7 @@ end
 --   底板：底板 decor (0, 0, W, H)「/」＋ 上緣白線；L(y) ＝ K(H − y) ＋ 5、R(y) ＝ W − K·y − 5（底板兩邊往內 5）
 --   條：x ＝ L(條底)、w ＝ R(條頂) − L(條底)；名牌 x ＝ L(nb)、右緣到百分比左邊（浮空 W − 1、底板 R(nb) 再讓 pctW），
 --   沒有百分比就到 R(nt)（不超過框右緣）
---   百分比照 MiniBuild 放在名牌外面右邊（白字描邊）；主框的 [perchp] 是 11 號（不到 15）⇒ MiniBuild 的百分比字級是 10
+--   百分比照 MiniBuild 放在名牌外面右邊（白字描邊）；主框的 [perchp] 是 10 號（不到 15）⇒ MiniBuild 的百分比字級是 10
 --   驗算：目標的目標（120 寬、主框浮空大框）斜格 x ＝ L(48) ＝ K·5 ＝ 1.8、w ＝ R(37) − 1.8 ＝ 118.2；能量條 x 0、w ＝ R(50) ＝ 120 − K·13 ＝ 115.32
 function OwHex.MiniFix(u, host)
     local K = ns.Shapes.SLANT_K
