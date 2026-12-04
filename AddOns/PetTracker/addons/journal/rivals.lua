@@ -139,9 +139,9 @@ end
 --[[ Actions ]]--
 
 function Journal:SetRival(rival)
+	self:Open()
 	self.List.selected = rival
 	self:Refresh()
-	self:Open()
 end
 
 function Journal:Search(text)
