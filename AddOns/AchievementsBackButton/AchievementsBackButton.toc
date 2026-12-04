@@ -1,5 +1,5 @@
-﻿## Interface: 120105, 50504
-## Version: 1.7.2
+﻿## Interface: 120107, 50504
+## Version: 1.7.3
 ## Title: Achievements Back Button
 ## IconAtlas: questlog-questtypeicon-story [AllowLoadGameType mainline]
 ## IconAtlas: StoryHeader-CheevoIcon [AllowLoadGameType mists]
