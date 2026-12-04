@@ -2,6 +2,10 @@
 ..\..\..\..\..\WoW\Data\Interface\AddOns\Blizzard_SharedXML\UI.xsd">
 
 	<Button name="KT_ObjectiveTrackerModuleMinimizeButtonTemplate" virtual="true">
+		<!-- MSA - gamepad -->
+		<!--<KeyValues>
+			<KeyValue key="smartNavigationIgnored" value="true" type="boolean"/>
+		</KeyValues>-->
 		<Size x="16" y="16"/>
 		<NormalTexture atlas="ui-questtrackerbutton-secondary-collapse" useAtlasSize="true"/>
 		<PushedTexture atlas="ui-questtrackerbutton-secondary-collapse-pressed" useAtlasSize="true"/>
@@ -9,6 +13,11 @@
 	</Button>
 
 	<Frame name="KT_ObjectiveTrackerModuleHeaderTemplate" mixin="KT_ObjectiveTrackerModuleHeaderMixin" virtual="true">
+		<!-- MSA - gamepad -->
+		<!--<KeyValues>
+			<KeyValue key="smartNavigationCanFocus" value="true" type="boolean"/>
+			<KeyValue key="buttonContext" value="ButtonContext_ModuleHeaderButton" type="string"/>
+		</KeyValues>-->
 		<Size x="260" y="26"/>
 		<Layers>
 			<Layer level="BACKGROUND">

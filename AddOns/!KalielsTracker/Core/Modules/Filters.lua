@@ -300,9 +300,15 @@ local function SetHooks()
 			local isQuestDisabled = C_QuestLog.IsQuestDisabledForSession(questID)
 			if isQuestDisabled then return end
 
-			local enabled = dbChar.filterAuto[1] == nil
-			QuestMapFrame.DetailsFrame.TrackButton:SetEnabled(enabled)
-			QuestLogPopupDetailFrame.TrackButton:SetEnabled(enabled)
+			local manualTrackingAllowed = dbChar.filterAuto[1] == nil
+
+			local trackButton = QuestMapFrame.DetailsFrame.TrackButton
+			local enabled = trackButton:IsEnabled() and manualTrackingAllowed
+			trackButton:SetEnabled(enabled)
+
+			trackButton = QuestLogPopupDetailFrame.TrackButton
+			enabled = trackButton:IsEnabled() and manualTrackingAllowed
+			trackButton:SetEnabled(enabled)
 		end)
 
 		if KT_QuestMapFrame_UpdateQuestDetailsButtons then
@@ -311,8 +317,11 @@ local function SetHooks()
 				local isQuestDisabled = C_QuestLog.IsQuestDisabledForSession(questID)
 				if isQuestDisabled then return end
 
-				local enabled = dbChar.filterAuto[1] == nil
-				KT_QuestMapFrame.DetailsFrame.TrackButton:SetEnabled(enabled)
+				local manualTrackingAllowed = dbChar.filterAuto[1] == nil
+
+				local trackButton = KT_QuestMapFrame.DetailsFrame.TrackButton
+				local enabled = trackButton:IsEnabled() and manualTrackingAllowed
+				trackButton:SetEnabled(enabled)
 			end)
 		end
 	end
@@ -328,7 +337,7 @@ local function SetHooks()
 	end
 end
 
--- Blizzard_AchievementUI
+-- Blizzard_AchievementUI.lua
 local function SetHooks_AchievementUI()
 	if not achievementsEnabled then return end
 
@@ -901,9 +910,9 @@ local function Filter_Achievements(spec)
 		if db.messageAchievement then
 			local numTracked = KT.GetNumTrackedAchievements()
 			if numTracked == 0 then
-				KT:SetMessage("目前沒有世界事件。", 1, 1, 0)
+				KT.SetMessage("目前沒有世界事件。", 1, 1, 0)
 			elseif numTracked > 0 then
-				KT:SetMessage("世界事件 - "..eventName, 1, 1, 0)
+				KT.SetMessage("世界事件 - "..eventName, 1, 1, 0)
 			end
 		end
 	end

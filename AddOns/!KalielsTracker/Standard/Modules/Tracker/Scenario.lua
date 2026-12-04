@@ -89,9 +89,10 @@ local function SetHooks()
     KT_ScenarioObjectiveTracker:RegisterEvent("PLAYER_ENTERING_WORLD")
 
     -- WidgetSetID:
-    -- 461 ... Ember Court
-    -- 291 ... Torghast (3302, 11)
-    -- 842 ... Delves (6183, 29)
+    -- 459 .... Ember Court
+    -- 291 .... Torghast (3302, 11)
+    -- 842 .... Delves (6183, 29)
+    -- 2102 ... Ritual Site (8050, 11)
     hooksecurefunc(KT_ScenarioObjectiveTracker.StageBlock, "UpdateStageBlock", function(self, scenarioID, widgetSetID, textureKit, flags, currentStage, stageName, numStages)
         if widgetSetID == 291 then
             self.offsetX = 27
@@ -102,8 +103,8 @@ local function SetHooks()
             self.KTtooltipOffsetXmod = -5
             self.KTtooltipOffsetYmod = 2
         else
-            self.offsetX = 27
-            self.KTtooltipOffsetXmod = 5
+            self.offsetX = 22
+            self.KTtooltipOffsetXmod = 0
             self.KTtooltipOffsetYmod = 0
         end
     end)
@@ -222,19 +223,21 @@ local function SetHooks()
         self.List:ClearAllPoints()
         self.Arrow:ClearAllPoints()
 
+        local textureKit = self.textureKit or "themed-scenario"
         if KTF.anchorLeft then
-            self.List:SetPoint("TOPLEFT", self, "TOPRIGHT", 17, 1)
-            self.Arrow:SetAtlas("themed-scenario-challenge-flyout-forwardarrow", TextureKitConstants.UseAtlasSize)
+            self.List:SetPoint("TOPLEFT", self, "TOPRIGHT", 11, 1)
+            self.Arrow:SetAtlas(string.format("%s-challenge-flyout-forwardarrow", textureKit), TextureKitConstants.UseAtlasSize)
             self.Arrow:SetPoint("LEFT", self, "RIGHT", -5, 0)
         else
             self.List:SetPoint("TOPRIGHT", self, "TOPLEFT", -17, 1)
-            self.Arrow:SetAtlas("themed-scenario-challenge-flyout-backarrow", TextureKitConstants.UseAtlasSize)
+            self.Arrow:SetAtlas(string.format("%s-challenge-flyout-backarrow", textureKit), TextureKitConstants.UseAtlasSize)
             self.Arrow:SetPoint("RIGHT", self, "LEFT", 5, 0)
         end
     end)
 end
 
 local function SetFrames()
+    KT_ScenarioObjectiveTracker.fromHeaderOffsetY = -2
     KT_ScenarioObjectiveTracker.fromBlockOffsetY = 0
     KT_ScenarioObjectiveTracker.lineSpacing = 4
     KT_ScenarioObjectiveTracker.ObjectivesBlock.offsetX = 40
@@ -277,7 +280,7 @@ end
 function M:ExternalFrames_Hide()
     if KT.inScenario then
         MawBuffs.List:Hide()
-        TieredEntranceTraits.List:Hide()
+        TieredEntranceTraits:OnHide()
     end
 end
 
@@ -295,4 +298,6 @@ function M:OnEnable()
     SetupOptions()
     SetFrames()
     SetHooks()
+
+    KT:RegSignal("EDIT_MODE_OPENED", "ExternalFrames_Hide", self)
 end

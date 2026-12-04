@@ -937,13 +937,13 @@ end
 
 -- Debug
 function KT.Assert(value, funcName, varName, expType, condition)
-    if (condition ~= nil and not condition) or type(value) ~= expType then
+    if (condition == nil and type(value) ~= expType) or (condition ~= nil and not condition) then
         if expType == "nil" then
-            local message = "[KT] %s '%s' already exists"
-            error(message:format(funcName, varName), 3)
+            local message = "|cffffea00[KT]|r %s '%s' already exists"
+            error(format(message, funcName, varName), 3)
         else
-            local message = "[KT] %s '%s' must be a %s ('%s')"
-            error(message:format(funcName, varName, expType, tostring(value)), 3)
+            local message = "|cffffea00[KT]|r %s '%s' must be a %s (%s)"
+            error(format(message, funcName, varName, expType, tostring(value)), 3)
         end
     end
 end

@@ -147,6 +147,14 @@ function KT_QuestObjectiveItemButtonMixin:UpdateInsideBlob(questID, inside)
 	end
 end
 
+function KT_QuestObjectiveItemButtonMixin:GetItemID()
+	local questLogIndex = self:GetAttribute("questLogIndex");
+	local link = GetQuestLogSpecialItemInfo(questLogIndex);
+	local item = Item:CreateFromItemLink(link);
+	local itemID = item:GetItemID();
+	return itemID;
+end
+
 KT_QuestObjectiveItemGlowAnimMixin = {}
 
 function KT_QuestObjectiveItemGlowAnimMixin:OnLoop()
@@ -223,16 +231,16 @@ end
 		font,							-- font for the reward name
 		label,							-- item name of the reward
 		texture,						-- item icon
-		overlay							-- overlay icon (can be nil) 
+		overlay							-- overlay icon (can be nil)
 	}
 ]]--
 
 function KT_ObjectiveTrackerRewardsToastMixin:ShowRewards(rewards, module, block, headerText, callback)
 	self.Header:SetText(headerText or REWARDS);
 	self.callback = callback;
-	
+
 	self.framePool:ReleaseAll();
-	
+
 	local lastFrame;
 	for i, rewardData in ipairs(rewards) do
 		local frame = self.framePool:Acquire();
@@ -241,7 +249,7 @@ function KT_ObjectiveTrackerRewardsToastMixin:ShowRewards(rewards, module, block
 		else
 			frame:SetPoint("TOPLEFT", self.RewardsTop, "BOTTOMLEFT", 25, 0);
 		end
-		
+
 		if rewardData.count > 1 then
 			frame.Count:Show();
 			frame.Count:SetText(rewardData.count);
@@ -259,7 +267,7 @@ function KT_ObjectiveTrackerRewardsToastMixin:ShowRewards(rewards, module, block
 		end
 		frame:Show();
 		frame.Anim:Restart();
-			
+
 		lastFrame = frame;
 	end
 
@@ -278,14 +286,14 @@ function KT_ObjectiveTrackerRewardsToastMixin:ShowRewards(rewards, module, block
 	else
 		self:SetPoint("TOPRIGHT", container, "BOTTOMLEFT", 20, 16);
 	end
-	
+
 	self:Show();
 	local contentsHeight = 12 + #rewards * 36;
 	self.Anim.RewardsBottomAnim:SetOffset(0, -contentsHeight);
 	self.Anim.RewardsShadowAnim:SetScaleTo(0.8, contentsHeight / 16);
 	self.Anim:Play();
 	PlaySound(SOUNDKIT.UI_BONUS_EVENT_SYSTEM_VIGNETTES);
-end	
+end
 
 function KT_ObjectiveTrackerRewardsToastMixin:OnAnimateRewardsDone()
 	if self.callback then

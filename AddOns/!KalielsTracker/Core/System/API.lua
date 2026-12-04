@@ -7,12 +7,27 @@
 ---@type KT
 local _, KT = ...
 
----@type KalielsTracker
-local api = {}
+---@class KalielsTracker
+local api = {
+    API_VERSION = 1
+}
 
----Toggle tracker visibility (public API).
+local function WarnDeprecated(functionName)
+    local addon = debugstack(3, 1, 0):match("Interface[/\\]AddOns[/\\]([^/\\]+)[/\\]")
+    print("|cff00ffff"..(addon or "未知插件").."|r|cffff3232 使用了已棄用的函式 "..functionName.."。請更新為新的 API。|r")
+end
+
+-- APIv1
+
+---Toggle tracker visibility (public APIv1).
+---@deprecated Will be removed in APIv2
 ---@param show boolean|nil Tracker visibility (true = show, false = hide, nil = toggle)
 function api:Toggle(show)
+    WarnDeprecated("KalielsTracker:Toggle(show)")
+
+    if not KT.initialized then return end
+    KT.Assert(show, "KalielsTracker:Toggle", "show", "boolean or nil", show == nil or type(show) == "boolean")
+
     if show == nil then
         KT:Tracker_SetHidden()
     else
@@ -20,6 +35,21 @@ function api:Toggle(show)
     end
 end
 
----@public
----@class KalielsTracker
+---Toggle tracker visibility (public APIv1).
+function api.ToggleShown()
+    if not KT.initialized then return end
+
+    KT:Tracker_SetHidden()
+end
+
+---Set tracker visibility (public APIv1).
+---@param show boolean Visibility state (true = show, false = hide)
+function api.SetShown(show)
+    if not KT.initialized then return end
+    KT.Assert(show, "KalielsTracker.SetShown", "show", "boolean")
+
+    KT:Tracker_SetHidden(not show)
+end
+
+---@type KalielsTracker
 KalielsTracker = setmetatable({}, { __index = api, __newindex = function() end, __metatable = false })

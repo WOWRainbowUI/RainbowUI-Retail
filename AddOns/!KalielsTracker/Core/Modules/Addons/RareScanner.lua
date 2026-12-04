@@ -9,7 +9,7 @@ local addonName, KT = ...
 
 ---@class AddonRareScanner
 local M = KT:NewModule("AddonRareScanner")
-M.COMPATIBLE_VERSION = "12.1.5.7"
+M.COMPATIBLE_VERSION = "12.1.7.1"
 M.MIN_COMPATIBLE_VERSION = "11.2.0.11"
 KT.AddonRareScanner = M
 
@@ -45,13 +45,13 @@ local function SetupOptions(versionText)
 			disabled = function()
 				return not C_AddOns.IsAddOnLoaded("RareScanner")
 			end,
-			order = 7.1,
+			order = 70.1,
 		},
 		addonRareScannerDesc = {
 			name = "在追蹤器中顯示偵測到的稀有 NPC。",
 			type = "description",
 			width = "double",
-			order = 7.2,
+			order = 70.2,
 		}
 	})
 end

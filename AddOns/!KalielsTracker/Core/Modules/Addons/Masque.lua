@@ -34,13 +34,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Masque")
             end,
-            order = 4.1,
+            order = 40.1,
         },
         addonMasqueDesc = {
             name = "啟用任務物品按鈕與啟用按鈕的外觀美化功能。",
             type = "description",
             width = "double",
-            order = 4.2,
+            order = 40.2,
         }
     })
 end

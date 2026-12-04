@@ -200,7 +200,7 @@ local function QuestDetails_OnOpenDropDown(self)
 end
 
 local function SetHooks()
-    -- WorldMapFrame.lua
+    -- Blizzard_WorldMap.lua
     WorldMapFrame:HookScript("OnHide", function()
         KT_QuestMapFrame_CloseQuestDetails()
     end)

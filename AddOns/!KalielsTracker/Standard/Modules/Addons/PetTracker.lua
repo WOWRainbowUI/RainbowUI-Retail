@@ -67,13 +67,13 @@ local function SetupOptions(versionText)
 					PetTracker.sets.zoneTracker = value
 				end
 			end,
-			order = 6.1,
+			order = 60.1,
 		},
 		addonPetTrackerDesc = {
 			name = "在追蹤器中啟用區域寵物追蹤，並提供自訂版面與更佳的視覺呈現。",
 			type = "description",
 			width = "double",
-			order = 6.2,
+			order = 60.2,
 		}
 	})
 end

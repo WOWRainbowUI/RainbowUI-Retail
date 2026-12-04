@@ -60,7 +60,7 @@ local Module_Move, SetSharedColor  -- functions
 -- Edit Mode
 local function EditMode_Setup()
 	local editmodeOptions = {
-		name = "|T"..KT.MEDIA_PATH.."KT_logo:22:22:0:0|t"..KT.TITLE.."|cffffffff - 編輯模式",
+		name = "|T"..KT.MEDIA_PATH.."KT_logo:22:22:0:0|t"..KT.TITLE.."|cffffffff - "..HUD_EDIT_MODE_MENU,
 		type = "group",
 		get = function(info) return db[info[#info]] end,
 		args = {
@@ -83,6 +83,7 @@ local function EditMode_Setup()
 	KT.EditMode = KT:EditMode_Create(addonName, editmodeOptions, "editMode", 465, 465)
 	KT.EditMode.OnOpen = function()
 		KT:Tracker_SetHidden(false)
+		KT:SendSignal("EDIT_MODE_OPENED")
 	end
 end
 
@@ -1873,6 +1874,7 @@ local function Setup()
 end
 
 local function SetHooks()
+	-- Blizzard_SettingsPanel.lua
 	SettingsPanel:HookScript("OnShow", function()
 		KT:RegSignal("VISIBILITY_CONTEXT", Visibility_ShowActiveContext, M)
 		KT:SendSignal("OPTIONS_OPENED")

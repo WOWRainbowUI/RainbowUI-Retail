@@ -68,11 +68,13 @@ end
 
 -- External ------------------------------------------------------------------------------------------------------------
 
-function M.AddonInfo(name, title)
+function M.AddonInfo(name, title, skipDetection)
 	title = title or name
 	local info = "\n插件 "..title
-	if C_AddOns.IsAddOnLoaded(name) then
-		info = info.." |cff00ff00已安裝|r。支援性可以在設定選項中啟用/停用。\n"..ebSpace
+	if skipDetection then
+		info = "\n可在設定選項中啟用/停用支援功能。\n"..ebSpace
+	elseif C_AddOns.IsAddOnLoaded(name) then
+		info = info.." |cff00ff00已安裝|r。可在設定選項中啟用/停用支援功能。\n"..ebSpace
 	else
 		info = info.." |cffff0000未安裝|r。\n"..ebSpace
 	end
@@ -128,7 +130,7 @@ M.pages = {
 				"    "..cBold..MAX_QUESTS.."|r "..cDots.."...|r 任務日誌的最大任務數量\n"..
 				"    "..cBold.."+3|r "..cDots.."...|r 帳號/召喚任務（不計入上限）\n\n"..
 				cTitle.."標題標籤|r\n\n"..
-				"在任務標題開頭，你會看到像這樣的標籤 |cffff8000[90|r|cff00b3ff*!!|r|cffff8000]|r。\n\n"..
+				"在任務標題開頭，你會看到像這樣的標籤 |cffff8000[90|cff00b3ff•!!|r]|r。\n\n"..
 				"    |cff00b3ff•|r "..cDots..".......|r 帳號/戰團任務\n"..
 				"    |cff00b3ff!|r|T:14:3|t "..cDots..".......|r 每日任務\n"..
 				"    |cff00b3ff!!|r "..cDots.."......|r 每週任務\n"..
@@ -193,8 +195,7 @@ M.pages = {
 				offs.."手動顯示|r當前任務物品按鈕。\n"..
 				"- 可以設定"..cBold.." [快速鍵]|r 來使用任務物品，請在設定選項中指定要綁定的按鍵。"..KT.TITLE..
 				offs.."當前任務物品按鈕使用和額外快捷鍵相同的按鍵綁定。\n"..
-				"- 要移動按鈕請到設定選項 > \"任務物品"..
-				offs.."按鈕\" > 按下 \"解鎖\" 後便可移動。\n\n"..
+				"- 要移動按鈕，請使用專用移動框架。請見設定選項 > \"編輯模式\"。\n\n"..
 				cWarning.."特別注意:|r\n"..
 				"- 只有已經追蹤的任務才能使用當前任務物品按鈕。\n"..
 				"- 追蹤清單收合起來的時候，會一併暫停當前任務物品按鈕的功能。",
@@ -207,7 +208,7 @@ M.pages = {
 		image = HELP_PATH.."help_tracker-modules",
 		heading = "模組",
 		text = cTitle.."模組順序|r\n\n"..
-				"允許更改模組在追蹤清單中的順序。支援所有模組，也包含外部插件 (例如：戰寵助手)。\n\n\n"..
+				"允許更改模組在追蹤清單中的順序。支援所有模組，也包含整合模組 (例如：稀有怪掃描)。\n\n\n"..
 				cTitle.."可收合的模組|r\n\n"..
 				"所有模組，包含外部插件的，都可以點一下模組標題收合起來。",
 		shine = "Background",
@@ -371,13 +372,21 @@ M.pages = {
 		headingSize = 26,
 		text = "|cff66ff66"..KT.TITLE.." 是由一人獨自開發與維護的。|r\n"..ebSpace.."\n"..
 
-				(cTitle.."版本 8.12.0|r\n"..
-				"- 變更 - 插件支援：Battle Pet Completionist 12.1.5-20261112-1\n"..
-				"- 變更 - 插件支援：RareScanner 12.1.5.7\n"..
-				"- 變更 - 插件支援：Auctionator 349\n"..
-				"- 變更 - RareScanner - 左鍵點擊現在可在非戰鬥時鎖定 NPC\n"..
-				"- 變更 - 按下滑鼠時觸發追蹤器點擊（模組標題、追蹤器"..offs.."隱藏）\n"..
-				"- 修正 - TomTom - 新接任務有時缺少路徑點\n"..
+				(cTitle.."版本 8.13.0|r\n"..
+				"- 新增 - 支援 WoW 12.1.7.71263\n"..
+				"- 變更 - API - 顯示控制函式\n"..
+				offs2..cNote.."- KalielsTracker.ToggleShown()|r\n"..
+				offs2..cNote.."- KalielsTracker.SetShown(show)|r\n"..
+				"- 變更 - 目前贊助者\n"..
+				"- 變更 - 插件支援： Battle Pet Completionist 12.1.7-20261202-1\n"..
+				"- 變更 - 插件支援： TomTom 4.5.0\n"..
+				"- 變更 - 插件支援： RareScanner 12.1.7.1\n"..
+				"- 變更 - 插件支援： Narcissus 1.8.7 d\n"..
+				"- 變更 - 插件支援： BtWQuests 2.71.0\n"..
+				"- 變更 - 插件支援： Auctionator 358\n"..
+				"- 修正 - 登入後任務有時尚未就緒（未測試）\n"..
+				"- 修正 - 完成威脅任務後發生錯誤\n"..
+				"- 修正 - 模組在戰鬥中重新展開時，任務物品按鈕數字消失"..offs.."\n"..
 				"\n")..
 
 				cTitle.."回報問題|r\n"..
@@ -412,15 +421,14 @@ M.pages = {
 				"非常感謝所有協助維持本專案運作的支持者們 "..ICON_HEART.."\n\n\n"..
 				cTitle.."目前的贊助者|r\n"..
 				SetFormatedPatronName("Legendary", "Liothen", "Emerald Dream")..
+				SetFormatedPatronName("Epic", "Ian F")..
 				SetFormatedPatronName("Rare", "David Blanchard")..
-				SetFormatedPatronName("Rare", "Ian F")..
 				SetFormatedPatronName("Rare", "Sal")..
 				SetFormatedPatronName("Rare", "Spence")..
 				SetFormatedPatronName("Uncommon", "Anaara", "Auchindoun")..
 				SetFormatedPatronName("Uncommon", "Camalus")..
 				SetFormatedPatronName("Uncommon", "Charles Howarth")..
 				SetFormatedPatronName("Uncommon", "Cool Blue")..
-				SetFormatedPatronName("Uncommon", "Durona")..
 				SetFormatedPatronName("Uncommon", "Gene M Linkoski")..
 				SetFormatedPatronName("Uncommon", "Harry J Hightower")..
 				SetFormatedPatronName("Uncommon", "Illidanclone", "Kazzak")..

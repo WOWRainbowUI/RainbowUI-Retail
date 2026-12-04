@@ -9,7 +9,7 @@ local _, KT = ...
 
 ---@class AddonBattlePetCompletionist
 local M = KT:NewModule("AddonBattlePetCompletionist")
-M.COMPATIBLE_VERSION = "12.1.5-20261112-1"
+M.COMPATIBLE_VERSION = "12.1.7-20261202-1"
 KT.AddonBattlePetCompletionist = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
@@ -67,13 +67,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("BattlePetCompletionist")
             end,
-            order = 2.1,
+            order = 20.1,
         },
         addonBattlePetCompletionistDesc = {
             name = "在追蹤器中啟用區域寵物追蹤，並提供自訂版面與更佳的視覺呈現。",
             type = "description",
             width = "double",
-            order = 2.2,
+            order = 20.2,
         }
     })
 end

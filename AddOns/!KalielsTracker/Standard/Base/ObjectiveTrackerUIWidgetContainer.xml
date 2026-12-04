@@ -10,6 +10,6 @@
 			</Frame>	
 		</Frames>
 	</Frame>
-	
+
 	<Frame name="KT_ObjectiveTrackerUIWidgetContainer" parent="UIParent" inherits="UIWidgetContainerTemplate" mixin="KT_ObjectiveTrackerUIWidgetContainerMixin" alpha="0" />
 </Ui>

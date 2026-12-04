@@ -1,3 +1,6 @@
+---@type KT
+local _, KT = ...
+
 local ignoreWaypointsByQuestID = { };
 
 function KT_QuestMapFrame_ToggleShowDestination()
@@ -17,8 +20,8 @@ end
 KT_QuestLogQuestDetailsMixin = { };
 
 function KT_QuestLogQuestDetailsMixin:OnLoad()
-    KT_QuestMapDetailsScrollFrame:RegisterCallback("OnVerticalScroll", GenerateClosure(self.AdjustRewardsFrameContainer, self));
-    KT_QuestMapDetailsScrollFrame:RegisterCallback("OnScrollRangeChanged", GenerateClosure(self.AdjustRewardsFrameContainer, self));
+	self.ScrollFrame:RegisterCallback("OnVerticalScroll", GenerateClosure(self.AdjustRewardsFrameContainer, self));
+	self.ScrollFrame:RegisterCallback("OnScrollRangeChanged", GenerateClosure(self.AdjustRewardsFrameContainer, self));
 end
 
 function KT_QuestLogQuestDetailsMixin:OnShow()
@@ -134,8 +137,14 @@ function KT_QuestMapFrame_ShowQuestDetails(questID)
     KT_QuestMapFrame:Show()  -- MSA
     detailsFrame:Show();
 
-    -- save current view
+	-- save current view; SetMapID below re-enters this function, so keep the first value
     detailsFrame.returnMapID = C_Map.GetBestMapForUnit("player")  -- MSA
+	-- MSA
+	--[[local originalFunctionEntry = false;
+	if detailsFrame.returnMapID == nil then
+		detailsFrame.returnMapID = QuestMapFrame:GetParent():GetMapID();
+		originalFunctionEntry = true;
+	end]]
 
     -- destination/waypoint
     local ignoreWaypoints = true  -- MSA
@@ -161,6 +170,11 @@ function KT_QuestMapFrame_ShowQuestDetails(questID)
 
     StaticPopup_Hide("ABANDON_QUEST");
     StaticPopup_Hide("ABANDON_QUEST_WITH_ITEMS");
+
+    -- MSA - gamepad
+    --[[if InputUtil.IsGamepadUIEnabled() and originalFunctionEntry then
+        WorldMapFrame:OnOpenQuestDetails();
+    end]]
 end
 
 function KT_QuestMapFrame_CloseQuestDetails(optPortraitOwnerCheckFrame)
@@ -176,11 +190,16 @@ function KT_QuestMapFrame_CloseQuestDetails(optPortraitOwnerCheckFrame)
 
     StaticPopup_Hide("ABANDON_QUEST");
     StaticPopup_Hide("ABANDON_QUEST_WITH_ITEMS");
+
+    -- MSA - gamepad
+    --[[if InputUtil.IsGamepadUIEnabled() then
+        WorldMapFrame:OnCloseQuestDetails();
+    end]]
 end
 
 function KT_QuestMapFrame_UpdateSuperTrackedQuest(self)
-    local questID = C_SuperTrack.GetSuperTrackedQuestID();
-	if ( questID ~= KT_QuestMapFrame.DetailsFrame.questID ) then
+	local questID = C_SuperTrack.GetSuperTrackedQuestID();
+	if ( KT_QuestMapFrame.DetailsFrame:IsShown() and questID ~= KT_QuestMapFrame.DetailsFrame.questID ) then  -- MSA - gamepad
 		KT_QuestMapFrame_CloseQuestDetails();  -- MSA
 	end
 end
@@ -189,8 +208,9 @@ function KT_QuestMapFrame_UpdateQuestDetailsButtons()
 	local questID = C_QuestLog.GetSelectedQuest();
 
 	local isQuestDisabled = C_QuestLog.IsQuestDisabledForSession(questID);
+	local securedQuests = KT.IsSecuredQuests()  -- MSA
 
-	local canAbandon = not isQuestDisabled and C_QuestLog.CanAbandonQuest(questID);
+	local canAbandon = not isQuestDisabled and C_QuestLog.CanAbandonQuest(questID) and not securedQuests;
 	KT_QuestMapFrame.DetailsFrame.AbandonButton:SetEnabled(canAbandon);
 	--QuestLogPopupDetailFrame.AbandonButton:SetEnabled(canAbandon);  -- MSA
 
@@ -205,13 +225,18 @@ function KT_QuestMapFrame_UpdateQuestDetailsButtons()
 
 	-- Need to be able to remove watch if the quest got disabled
 	local canRemoveQuestWatch = QuestUtil.CanRemoveQuestWatch();
-	local enableTrackButton = (isWatched and canRemoveQuestWatch) or (not isWatched and not isQuestDisabled);
+	local enableTrackButton = ((isWatched and canRemoveQuestWatch) or (not isWatched and not isQuestDisabled)) and not securedQuests;
 	KT_QuestMapFrame.DetailsFrame.TrackButton:SetEnabled(enableTrackButton);
 	--QuestLogPopupDetailFrame.TrackButton:SetEnabled(enableTrackButton);  -- MSA
 
 	local enableShare = not isQuestDisabled and C_QuestLog.IsPushableQuest(questID) and IsInGroup();
 	KT_QuestMapFrame.DetailsFrame.ShareButton:SetEnabled(enableShare);
 	--QuestLogPopupDetailFrame.ShareButton:SetEnabled(enableShare);  -- MSA
+
+	-- MSA
+	--[[if C_GameRules.IsGameRuleActive(Enum.GameRule.WorldMapDisabled) then
+		QuestLogPopupDetailFrame.ShowMapButton:Hide();
+	end]]
 end
 
 function KT_QuestMapFrame_ReturnFromQuestDetails()

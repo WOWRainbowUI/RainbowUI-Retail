@@ -5,7 +5,8 @@ local questItems = { };
 
 KT_AutoQuestPopupTrackerMixin = { };
 
-function KT_AutoQuestPopupTrackerMixin:ShouldDisplayAutoQuest(questID)
+-- _popUpType is unused here but is included to match changes made in the WoWHack override.
+function KT_AutoQuestPopupTrackerMixin:ShouldDisplayAutoQuest(questID, _popUpType)
 	return not C_QuestLog.IsQuestBounty(questID) and self:ShouldDisplayQuest(KT_QuestCache:Get(questID));
 end
 
@@ -19,13 +20,13 @@ function KT_AutoQuestPopupTrackerMixin:AddAutoQuestObjectives()
 		KT.hiddenQuestPopUps = SplashFrame:IsShown()
 		if KT.hiddenQuestPopUps then return end
 	end
-	--[[if SplashFrame:IsShown() then
+	--[[if SplashFrame and SplashFrame:IsShown() then
 		return;
 	end]]
 
 	for i = 1, GetNumAutoQuestPopUps() do
 		local questID, popUpType = GetAutoQuestPopUp(i);
-		if self:ShouldDisplayAutoQuest(questID) then
+		if self:ShouldDisplayAutoQuest(questID, popUpType) then
 			local questTitle = C_QuestLog.GetTitleForQuestID(questID);
 			if questTitle and questTitle ~= "" then
 				local block = self:GetBlock(MakeBlockKey(questID, popUpType), "KT_AutoQuestPopUpBlockTemplate");
@@ -68,7 +69,7 @@ function KT_AutoQuestPopupBlockMixin:Init()
 	self.fixedWidth = true;
 	self.fixedHeight = true;
 	self.height = 68;
-	self.offsetX = -4;
+	self.offsetX = -4;  -- MSA
 
 	self.Contents.IconShine.Flash:SetScript("OnFinished", GenerateClosure(self.OnAnimFinished, self));
 end

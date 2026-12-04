@@ -18,11 +18,19 @@ local settings = {
 	contentsHeight = 0,		-- MSA
 };
 
+local BASE_TOP_PADDING = 38;
+
 KT_ObjectiveTrackerContainerMixin = CreateFromMixins(DirtiableMixin, settings);
 
 function KT_ObjectiveTrackerContainerMixin:OnLoad()
 	local dirtyUpdate = true;
+	self.topPaddingProviders = {};
+	EventRegistry:RegisterCallback("ObjectiveTrackerContainerMixin.AddTopPaddingProvider", self.AddTopPaddingProvider, self);
 	self:SetDirtyMethod(GenerateClosure(self.Update, self, dirtyUpdate));
+end
+
+function KT_ObjectiveTrackerContainerMixin:AddTopPaddingProvider(topPaddingProvider)
+	self.topPaddingProviders[topPaddingProvider] = true;
 end
 
 function KT_ObjectiveTrackerContainerMixin:OnSizeChanged()
@@ -52,6 +60,14 @@ function KT_ObjectiveTrackerContainerMixin:GetAvailableHeight()
 	return 8000  -- MSA
 end
 
+function KT_ObjectiveTrackerContainerMixin:UpdateTopPadding()
+	local y = BASE_TOP_PADDING;
+	for topPaddingProvider in pairs(self.topPaddingProviders) do
+		y = y + topPaddingProvider:GetTopPadding();
+	end
+	self.topModulePadding = y;
+end
+
 function KT_ObjectiveTrackerContainerMixin:Update(dirtyUpdate)
 	_DBG("|cffffff00Update ...", true)
 
@@ -65,7 +81,9 @@ function KT_ObjectiveTrackerContainerMixin:Update(dirtyUpdate)
 	local prevModule = nil;
 	local availableHeight = self:GetAvailableHeight();
 	local contentsHeight = 0;
-	
+
+	self:UpdateTopPadding();
+
 	-- first update the modules with priority
 	for i, module in ipairs(self.modules) do
 		if module.hasDisplayPriority then
@@ -175,7 +193,7 @@ function KT_ObjectiveTrackerContainerMixin:GetHeightToModule(targetModule)
 end
 
 function KT_ObjectiveTrackerContainerMixin:SetBackgroundAlpha(alpha)
-	--self.NineSlice:SetAlpha(alpha);
+	--self.NineSlice:SetAlpha(alpha);  -- MSA
 end
 
 function KT_ObjectiveTrackerContainerMixin:ToggleCollapsed()
@@ -195,6 +213,7 @@ function KT_ObjectiveTrackerContainerMixin:IsCollapsed()
 end
 
 function KT_ObjectiveTrackerContainerMixin:UpdateHeight()
+	-- MSA
 	--[[if not self:IsInDefaultPosition() then
 		local height = 0;
 		for i, module in ipairs(self.modules) do

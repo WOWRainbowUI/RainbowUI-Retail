@@ -9,7 +9,7 @@ local _, KT = ...
 
 ---@class AddonAuctionator
 local M = KT:NewModule("AddonAuctionator")
-M.COMPATIBLE_VERSION = "349"
+M.COMPATIBLE_VERSION = "358"
 KT.AddonAuctionator = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
@@ -31,13 +31,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Auctionator")
             end,
-            order = 1.1,
+            order = 10.1,
         },
         addonAuctionatorDesc = {
             name = "在專業技能模組標題列中啟用 Auctionator 搜尋按鈕。",
             type = "description",
             width = "double",
-            order = 1.2,
+            order = 10.2,
         }
     })
 end

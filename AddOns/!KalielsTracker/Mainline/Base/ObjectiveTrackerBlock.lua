@@ -306,13 +306,19 @@ function KT_ObjectiveTrackerBlockMixin:OnHeaderLeave()
 end
 
 function KT_ObjectiveTrackerBlockMixin:UpdateHighlight()
-	local headerColor, dashColor;
+	-- It's possible for a KT_ObjectiveTrackerBlock to not have a quest ID if its being removed from the pool
+	if not self.poiQuestID then
+		return;
+	end
+
+	local showDifficultyColor = CVarCallbackRegistry:GetCVarValueBool("showQuestDifficultyColor");
+	local dashColor = KT_OBJECTIVE_TRACKER_COLOR["Normal"];
+	local questColor, questColorHighlight = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(self.poiQuestID));
+	local headerColor = (showDifficultyColor and questColor) or KT_OBJECTIVE_TRACKER_COLOR["Header"];
+
 	if self.isHighlighted then
-		headerColor = KT_OBJECTIVE_TRACKER_COLOR["HeaderHighlight"];
+		headerColor = (showDifficultyColor and questColorHighlight) or KT_OBJECTIVE_TRACKER_COLOR["HeaderHighlight"];
 		dashColor = KT_OBJECTIVE_TRACKER_COLOR["NormalHighlight"];
-	else
-		headerColor = KT_OBJECTIVE_TRACKER_COLOR["Header"];
-		dashColor = KT_OBJECTIVE_TRACKER_COLOR["Normal"];
 	end
 
 	if self.HeaderText then

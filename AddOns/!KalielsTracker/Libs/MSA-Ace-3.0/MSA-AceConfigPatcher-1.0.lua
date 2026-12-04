@@ -2,7 +2,7 @@
 --- Copyright (c) 2025-2026, Marouan Sabbagh <mar.sabbagh@gmail.com>
 --- All Rights Reserved.
 
-local name, version = "MSA-AceConfigPatcher-1.0", 3
+local name, version = "MSA-AceConfigPatcher-1.0", 4
 
 local lib = LibStub:NewLibrary(name, version)
 if not lib then return end
@@ -114,7 +114,7 @@ function lib:Bliz_AddOptionsText(category, parentInitializer, options)
     local rows = layout:GetInitializers()
     for i, row in ipairs(rows) do
         if row == parentInitializer then
-            table.insert(rows, i + 1, initializer)
+            table.insert(rows, options.before and i or i + 1, initializer)
             break
         end
     end
