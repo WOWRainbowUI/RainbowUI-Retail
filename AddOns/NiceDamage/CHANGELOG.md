@@ -1,3 +1,6 @@
+3.2.0
+- Add new font file
+
 3.1.7
 - Update WoW interface versions
 
