@@ -532,6 +532,11 @@ obj["NOTIFICATION_RESOURCE_GAIN"] = {
 	tooltip = "Show resource gains reported by abilities and effects.",
 }
 L.RESOURCE_CHECKBOX_TITLE = "Resources"
+L.RESOURCE_SOUND_DEFAULT = "Use default sound"
+L.RESOURCE_SOUND_EDIT_DEFAULT = "Default Sound"
+L.RESOURCE_SOUND_EDIT_HELP = "Edit the sound for this resource."
+L.RESOURCE_SOUND_MINIMUM = "Minimum combo points"
+L.RESOURCE_SOUND_MINIMUM_HELP = "Play the sound once when you reach this total. Enter 1 to 99. A selected sound defaults to 5 when this field is blank."
 L.RESOURCE_CHECKBOX_HELP = "Show gains for this resource when used by your class, specialization, or form."
 L.RESOURCE_CHECKBOX_SOUND = "Resource sounds are muted when a hidden resource type needs filtering."
 L.RESOURCE_COMBO_POINT = "Combo Point"
@@ -611,5 +616,5 @@ L.BUTTONS["addCustomSound"]			= { label="Add Sound", tooltip="Adds a custom soun
 L.BUTTONS["customSound"]				= { tooltip="Click to enter a custom sound file." }
 L.BUTTONS["playSound"]				= { label="Play", tooltip="Click to play the selected sound."}
 L.EDITBOXES["customSoundName"]	= { label="Sound name:", tooltip="The name used to identify the sound.\n\nExample: My Sound"}
-L.EDITBOXES["customSoundPath"]	= { label="Sound path:", tooltip="The path to the sounds's file.\n\nNOTE: If the file is located in the recommended MikScrollingBattleText\\Sounds directory, only the filename needs to be entered here instead of th full path.\n\nExample: mySound.ogg "}
+L.EDITBOXES["customSoundPath"]	= { label="Sound path:", tooltip="Keep custom sounds in a personal folder outside MikScrollingBattleText to protect them from MSBT updates.\n\nEnter a path relative to your WoW folder, such as Interface\\AddOns\\MySounds\\bell.ogg"}
 L.EDITBOXES["soundFile"]		= { label="Sound filename:", tooltip="The name of the sound file to play when the event occurs."}

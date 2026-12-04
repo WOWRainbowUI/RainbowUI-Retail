@@ -385,7 +385,7 @@ L.BUTTONS["addCustomSound"]			= { label="소리 추가", tooltip="사용할 수 
 L.BUTTONS["customSound"]				= { tooltip="사용자 지정 효과음 파일을 입력하려면 클릭하세요." }
 L.BUTTONS["playSound"]				= { label="재생", tooltip="선택된 효과음을 재생하려면 클릭하세요."}
 L.EDITBOXES["customSoundName"]	= { label="소리 이름:", tooltip="이름은 소리를 식별하는데 사용합니다.\n\n사용예: 나의 소리"}
-L.EDITBOXES["customSoundPath"]	= { label="소리 경로:", tooltip="소리 파일이 있는 경로.\n\n노트: 만약 파일이 권장하는 MikScrollingBattleText\\Sounds 폴더 위치에 있으면, 여기엔 오로지 전체 경로 대신 파일 이름을 입력해야 됩니다.\n\n사용예: mySound.ogg "}
+L.EDITBOXES["customSoundPath"]	= { label="소리 경로:", tooltip="애드온을 업데이트해도 사용자 지정 소리가 유지되도록 MikScrollingBattleText 외부의 별도 폴더에 저장하세요. WoW 폴더를 기준으로 경로를 입력하세요. 예: Interface\\AddOns\\MySounds\\bell.ogg"}
 L.EDITBOXES["soundFile"]		= { label="효과음 파일명:", tooltip="이벤트 발생시 재생할 효과음 파일."}
 
 -- Recent feature translations (2026-11-13).

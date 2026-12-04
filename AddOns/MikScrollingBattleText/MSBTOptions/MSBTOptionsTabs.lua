@@ -1387,6 +1387,9 @@ end
 local function EventsTab_SaveEventSettings(settings, eventType)
 	if eventType == "NOTIFICATION_RESOURCE_GAIN" then
 		MSBTProfiles.SetOption(nil, "resourceExclusions", settings.resourceExclusions)
+		if settings.resourceSounds ~= MSBTProfiles.currentProfile.resourceSounds then
+			MSBTProfiles.SetOption(nil, "resourceSounds", settings.resourceSounds)
+		end
 	end
 	EventsTab_SaveOption(eventType, "soundFile", settings.soundFile)
 	EventsTab_SaveOption(eventType, "scrollArea", settings.scrollArea, DEFAULT_SCROLL_AREA)
@@ -1418,6 +1421,7 @@ local function EventsTab_SettingsButtonOnClick(this)
 	configTable.isCrit = eventSettings.isCrit
 	configTable.showResources = eventType == "NOTIFICATION_RESOURCE_GAIN"
 	configTable.resourceExclusions = MSBTProfiles.currentProfile.resourceExclusions
+	configTable.resourceSounds = MSBTProfiles.currentProfile.resourceSounds
 	configTable.parentFrame = tabFrames.events
 	configTable.anchorFrame = tabFrames.events
 	configTable.anchorPoint = "TOPRIGHT"

@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Version: 12.063
+## Version: 12.064
 ## Title: Mik's Scrolling Battle Text
 ## Author: Mikord
 ## Notes: Scrolls battle information around the character model.
@@ -49,6 +49,7 @@ Combat\HealSpells.lua
 Combat\Mine.lua
 Combat\Spells.lua
 Combat\Healing.lua
+Combat\Classes\PaladinHealing.lua
 Combat\WindfuryInference.lua
 Combat\DamageShields.lua
 Combat\Reader.lua

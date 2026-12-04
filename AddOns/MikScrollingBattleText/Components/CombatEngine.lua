@@ -75,7 +75,8 @@ function Engine:CreateRouter()
 		end
 	end
 	router.Out = function(_, record)
-		if ns.EventAvailable("COMBAT_LOG_MESSAGE")
+		local observedTargetHeal = record.event == "heal" and record.paladinHealFallback
+		if not observedTargetHeal and ns.EventAvailable("COMBAT_LOG_MESSAGE")
 			and not self.config.log:IsReady() then return end
 		if self.inference then
 			return self.inference:Out(record, record.accounting)

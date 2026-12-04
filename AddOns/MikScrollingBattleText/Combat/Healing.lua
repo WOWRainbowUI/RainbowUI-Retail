@@ -13,7 +13,10 @@ end
 -- How far a tick can lie from where its HoT's period puts one.
 local TICK_SLACK = 0.3
 
-function ns.ResetHealing() casts, targets = {}, {} end
+function ns.ResetHealing()
+	casts, targets = {}, {}
+	if ns.ResetPaladinHealing then ns.ResetPaladinHealing() end
+end
 
 local function TargetlessHealRecipient(unit, spell)
 	if unit ~= "player" then return end
@@ -182,7 +185,8 @@ end
 -- second name apart: its realm, which the sent name carries after "-", or,
 -- where units have surnames (Forever), its surname after the client's own
 -- separator.
-local function IsNamed(target, token)
+function ns.IsHealCastRecipient(target, token)
+	if type(UnitName) ~= "function" then return false end
 	local ok, name, second = pcall(UnitName, token)
 	if not ok or not ns.Text(name) then return false end
 	if target == name then return true end
@@ -194,6 +198,9 @@ local function IsNamed(target, token)
 end
 
 function ns.NoteHealTarget(unit, target, guid, spell, now)
+	if not ns.Text(unit) then return end
+	if ns.NotePaladinHealSent and unit == "player" and ns.Number(spell, 1)
+		and ns.NotePaladinHealSent(target, guid, spell, now) then return end
 	if (unit ~= "player" and unit ~= "pet")
 		or not ns.Text(guid) or not ns.Number(spell, 1) then return end
 	local recipient
@@ -205,7 +212,7 @@ function ns.NoteHealTarget(unit, target, guid, spell, now)
 	else
 		if not ns.Text(target) or type(UnitName) ~= "function" then return end
 		for _, token in ipairs({ "player", "pet" }) do
-			if IsNamed(target, token) then
+			if ns.IsHealCastRecipient(target, token) then
 				if recipient then return end
 				recipient = token
 			end
@@ -213,7 +220,7 @@ function ns.NoteHealTarget(unit, target, guid, spell, now)
 		if not recipient then
 			-- A name that is not yours, your pet's or your target's is a
 			-- friend the cast went to, so it does not land on you.
-			if IsNamed(target, "target") then return end
+			if ns.IsHealCastRecipient(target, "target") then return end
 			recipient = false
 		end
 	end
@@ -228,6 +235,7 @@ function ns.NoteHealTarget(unit, target, guid, spell, now)
 end
 
 function ns.NoteHealCast(unit, spell, key, now, guid)
+	if ns.NotePaladinHealCast and unit == "player" and ns.NotePaladinHealCast(spell, guid, now) then return end
 	local helpful = C_Spell and C_Spell.IsSpellHelpful
 		and C_Spell.IsSpellHelpful(spell)
 	if not ns.Bool(helpful) or not helpful then return end
@@ -367,12 +375,14 @@ function ns.TagIncomingHeal(record, unit, now, confirmed)
 end
 
 function ns.RekeyHealing(old, new)
+	if ns.RekeyPaladinHealing then ns.RekeyPaladinHealing(old, new) end
 	for _, cast in ipairs(casts) do
 		if cast.key == old then cast.key = new end
 	end
 end
 
 function ns.ForgetHealing(key)
+	if ns.ForgetPaladinHealing then ns.ForgetPaladinHealing(key) end
 	for i = #casts, 1, -1 do
 		if casts[i].key == key then table.remove(casts, i) end
 	end

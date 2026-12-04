@@ -45,6 +45,18 @@ local CLASS_RESOURCES = {
 		RAGE = true, LUNAR_POWER = true,
 	},
 }
+local DRUID_FORM_SPELL_RESOURCES = {
+	[768] = RESOURCES.CAT,
+	[5487] = RESOURCES.RAGE,
+	[9634] = RESOURCES.RAGE,
+	[24858] = RESOURCES.LUNAR_POWER,
+}
+
+local function PlayerClass()
+	if type(UnitClass) ~= "function" then return end
+	local ok, _, class = pcall(UnitClass, "player")
+	if ok then return RestrictedValue:String(class) end
+end
 
 local function PrimaryPower()
 	if type(UnitPowerType) ~= "function" then return end
@@ -88,10 +100,7 @@ local function DruidResources(primary)
 	return CLASS_RESOURCES.DRUID
 end
 
-function ResourcePolicy:Allowed()
-	if type(UnitClass) ~= "function" then return end
-	local ok, _, class = pcall(UnitClass, "player")
-	class = ok and RestrictedValue:String(class)
+local function AllowedForClass(class)
 	local fallback = class and CLASS_RESOURCES[class]
 	if not fallback then return end
 	local primary = PrimaryPower()
@@ -122,6 +131,39 @@ function ResourcePolicy:Allowed()
 		if primary and fallback[primary] then return RESOURCES[primary] end
 	end
 	return fallback
+end
+
+function ResourcePolicy:Allowed()
+	return AllowedForClass(PlayerClass())
+end
+
+function ResourcePolicy:Configurable()
+	local class = PlayerClass()
+	if class ~= "DRUID" then return AllowedForClass(class) end
+
+	local resources = { MANA = true }
+	local active = DruidResources(PrimaryPower())
+	if active ~= CLASS_RESOURCES.DRUID then
+		for token in pairs(active) do resources[token] = true end
+	end
+
+	if type(GetNumShapeshiftForms) ~= "function"
+		or type(GetShapeshiftFormInfo) ~= "function" then
+		return resources
+	end
+	local ok, count = pcall(GetNumShapeshiftForms)
+	count = ok and RestrictedValue:Number(count)
+	if not count then return resources end
+
+	for index = 1, count do
+		local formOK, _, _, _, spell = pcall(GetShapeshiftFormInfo, index)
+		local spellID = formOK and RestrictedValue:Number(spell)
+		local formResources = DRUID_FORM_SPELL_RESOURCES[spellID]
+		if formResources then
+			for token in pairs(formResources) do resources[token] = true end
+		end
+	end
+	return resources
 end
 
 MikSBT.Configuration.ResourcePolicy = ResourcePolicy

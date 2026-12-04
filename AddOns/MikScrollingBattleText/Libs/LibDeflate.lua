@@ -75,9 +75,9 @@ Their original licenses shall be comply when used.
 ]] --[[
 	Curseforge auto-packaging replacements:
 
-	Project Date: 2026-12-02T12:10:14Z
-	Project Hash: 7a49b04c16b8bf2e8c925acf96a3a8821e8157de
-	Project Version: v12.063
+	Project Date: 2026-12-03T16:22:43Z
+	Project Hash: 3ed001630a03e1c80dfcd1bf8dfb804a0b526a6e
+	Project Version: v12.064
 --]] local LibDeflate
 
 -- MSBT adaptation: private registration and bounded zlib decompression.

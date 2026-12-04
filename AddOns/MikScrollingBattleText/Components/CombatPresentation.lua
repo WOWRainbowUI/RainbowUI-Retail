@@ -72,6 +72,8 @@ function Presentation:Reset()
 	self.batches = {}
 	self.lastIncomingHeal = nil
 	self.waitingHealer = nil
+	self.comboSoundRule = nil
+	self.comboSoundReached = nil
 end
 
 function Presentation:Settings(key, crit)
@@ -210,6 +212,16 @@ local function AllowedResources()
 	return policy and policy:Allowed()
 end
 
+local function ResourceSoundRule(rules, token)
+	local rule = type(rules) == "table" and rules[token]
+	if type(rule) == "table" then return rule end
+end
+
+local function WithSound(settings, soundFile)
+	if soundFile == nil then return settings end
+	return setmetatable({ soundFile = soundFile }, { __index = settings })
+end
+
 local function ResourceVisibility(rules, token, allowlist)
 	local visibility = MikSBT.Configuration.AuraTracking:SecretVisibility(rules, token)
 	if not visibility or not allowlist then return visibility end
@@ -234,12 +246,20 @@ function Presentation:Resource(amount, powerToken, ignoreComboPoints)
 		local readableAmount = RestrictedValue:Number(amount) or tonumber(amountText)
 		if not readableAmount or readableAmount <= 0 then return end
 	end
-	local exclusions = self.config.getProfile().resourceExclusions or {}
+	local profile = self.config.getProfile()
+	local exclusions = profile.resourceExclusions or {}
 	local allowed = AllowedResources()
 	if not RestrictedValue:IsRestricted(powerToken) then
 		if allowed and not allowed[powerToken] then return end
 		if ignoreComboPoints and powerToken == "COMBO_POINTS" then return end
 		if exclusions[powerToken] == true then return end
+		local rule = ResourceSoundRule(profile.resourceSounds, powerToken)
+		if rule then
+			-- A gain amount cannot determine an absolute combo-point threshold.
+			local sound = rule.soundFile
+			if powerToken == "COMBO_POINTS" then sound = "" end
+			settings = WithSound(settings, sound)
+		end
 	else
 		local rules = {}
 		if allowed then
@@ -265,6 +285,9 @@ function Presentation:Resource(amount, powerToken, ignoreComboPoints)
 			settings = setmetatable({
 				auraVisibility = visibility, soundFile = "",
 			}, { __index = settings })
+		elseif type(profile.resourceSounds) == "table"
+			and next(profile.resourceSounds) then
+			settings = WithSound(settings, "")
 		end
 	end
 	self.config.displayResource(settings, amount, ResourceLabel(powerToken))
@@ -319,18 +342,44 @@ local function FinishSettings(settings, visibility)
 	return setmetatable(alert, { __index = settings })
 end
 
+local function ComboPointSound(self, rule, count, fallback)
+	if rule ~= self.comboSoundRule then
+		self.comboSoundRule = rule
+		self.comboSoundReached = nil
+	end
+	if not rule then return nil end
+	local minimum = rule.minimum
+	if type(minimum) ~= "number" or minimum < 1 or minimum > 99
+		or minimum % 1 ~= 0 then minimum = 5 end
+	if count == nil then return "" end
+	local reached = count >= minimum
+	local play = reached and not self.comboSoundReached
+	self.comboSoundReached = reached
+	if play then return rule.soundFile or fallback or "" end
+	return ""
+end
+
 function Presentation:ComboPoints(count, maximum)
 	local settings = self:Settings("NOTIFICATION_RESOURCE_GAIN")
-	local exclusions = self.config.getProfile().resourceExclusions
+	local profile = self.config.getProfile()
+	local exclusions = profile.resourceExclusions
 	local allowed = AllowedResources()
-	if allowed and not allowed.COMBO_POINTS then return end
-	if not settings or (exclusions and exclusions.COMBO_POINTS == true) then return end
+	if not settings or (exclusions and exclusions.COMBO_POINTS == true)
+		or (allowed and not allowed.COMBO_POINTS) then
+		ComboPointSound(self)
+		return
+	end
+	local readableCount = RestrictedValue:Number(count)
 	local publicCount = not RestrictedValue:IsRestricted(count)
 	local publicMaximum = not RestrictedValue:IsRestricted(maximum)
-	if publicCount and (type(count) ~= "number" or count <= 0) then return end
+	if publicCount and (not readableCount or readableCount < 0) then return end
 	if publicMaximum and (type(maximum) ~= "number" or maximum <= 0) then return end
+	local rule = ResourceSoundRule(profile.resourceSounds, "COMBO_POINTS")
+	local soundFile = ComboPointSound(self, rule, readableCount, settings.soundFile)
+	if readableCount == 0 then return end
 	local finish = (MikSBT.translations or {}).CP_FULL or "Finish Him!"
 	if publicCount and publicMaximum then
+		settings = WithSound(settings, soundFile)
 		if count == maximum then
 			self.config.display(FinishSettings(settings), finish)
 		else
@@ -343,7 +392,7 @@ function Presentation:ComboPoints(count, maximum)
 	-- Without a native decision, do not risk showing zero or a false maximum.
 	if not ok then return end
 	local normal = setmetatable({
-		auraVisibility = selected.normal, soundFile = "",
+		auraVisibility = selected.normal, soundFile = soundFile or "",
 	}, { __index = settings })
 	local sticky = FinishSettings(settings, selected.full)
 	self.config.displayResource(normal, count, selected.label)

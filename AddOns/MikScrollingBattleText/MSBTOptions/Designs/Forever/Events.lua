@@ -67,7 +67,9 @@ local colorswatch
 local stickyCheckbox
 local fontSection
 local resourceScroll
+local resourceContent
 local resourceButton
+local resourceDefaultSoundButton
 local resourceCheckboxes
 local auraPanel
 local lootPanel
@@ -365,11 +367,12 @@ end
 local function ShowResources(isShown)
 	fontSection:SetShown(not isShown)
 	resourceScroll:SetShown(isShown)
+	resourceDefaultSoundButton:SetShown(isShown)
 	resourceButton:SetLabel(isShown and L.WINDOW.font or L.WINDOW.resources)
 	resourceButton:SetTooltip(isShown and L.WINDOW.fontTooltip or L.WINDOW.resourcesTooltip)
-	local exclusions = MSBTProfiles.currentProfile.resourceExclusions
-	for token, checkbox in pairs(resourceCheckboxes) do
-		checkbox:SetChecked(not exclusions or exclusions[token] ~= true)
+	if isShown then
+		MSBTPopups.RefreshResourceList(resourceContent, resourceCheckboxes,
+			MSBTProfiles.currentProfile.resourceExclusions)
 	end
 end
 
@@ -394,7 +397,12 @@ local function Select(item)
 	selected = item
 	panel.eventType = item.eventType
 	titleFontString:SetText(item.label)
-	resourceButton:SetShown(item.eventType == "NOTIFICATION_RESOURCE_GAIN")
+	local isResourceEvent = item.eventType == "NOTIFICATION_RESOURCE_GAIN"
+	resourceButton:SetShown(isResourceEvent)
+	MSBTOptions.Sounds.SetEventSoundShown(panel, not isResourceEvent)
+	fontControls[1]:ClearAllPoints()
+	fontControls[1]:SetPoint("TOPLEFT",
+		isResourceEvent and stickyCheckbox or controls.soundDropdown, "BOTTOMLEFT", 0, -6)
 	ShowResources(false)
 
 	local count = 0
@@ -510,6 +518,7 @@ end
 
 
 local function OnClickResources()
+	CloseEditors()
 	ShowResources(not resourceScroll:IsShown())
 end
 
@@ -748,17 +757,41 @@ end
 
 local function CreateResourceList()
 	resourceButton = CreateButton(panel, L.WINDOW.resources, L.WINDOW.resourcesTooltip, OnClickResources)
-	resourceButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -10)
+	resourceButton:SetPoint("TOPRIGHT", titleFontString, "TOPRIGHT", 0, -2)
+
+	local function EditSound(token, label)
+		local rules = MSBTProfiles.currentProfile.resourceSounds
+		MSBTPopups.ShowResourceSound({
+			parentFrame = panel, token = token, title = label,
+			rule = token and rules and rules[token],
+			defaultSound = Events.GetSettings("NOTIFICATION_RESOURCE_GAIN").soundFile,
+			saveHandler = function(soundFile, minimum)
+				if token then
+					local updated = MSBTPopups.UpdateResourceSound(
+						MSBTProfiles.currentProfile.resourceSounds, token, soundFile, minimum)
+					MSBTProfiles.SetOption(nil, "resourceSounds", updated)
+				else
+					Save("soundFile", soundFile)
+				end
+			end,
+		})
+	end
+	resourceDefaultSoundButton = CreateButton(panel, L.RESOURCE_SOUND_EDIT_DEFAULT, nil,
+		function() EditSound(nil, L.RESOURCE_SOUND_EDIT_DEFAULT) end)
+	resourceDefaultSoundButton:SetPoint("TOPLEFT", stickyCheckbox, "BOTTOMLEFT", 0, -8)
 
 	resourceScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-	resourceScroll:SetPoint("TOPLEFT", controls.soundDropdown, "BOTTOMLEFT", 0, -8)
+	resourceScroll:SetPoint("TOPLEFT", resourceDefaultSoundButton, "BOTTOMLEFT", 0, -8)
 	resourceScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 10)
-	local list = CreateFrame("Frame", nil, resourceScroll)
-	list:SetWidth(PANEL_WIDTH - 60)
-	resourceScroll:SetScrollChild(list)
+	resourceContent = CreateFrame("Frame", nil, resourceScroll)
+	resourceContent:SetWidth(PANEL_WIDTH - 60)
+	resourceScroll:SetScrollChild(resourceContent)
 	MSBTWindow.SkinScrollFrame(resourceScroll)
-	resourceCheckboxes = MSBTPopups.CreateResourceList(list, OnResourceClicked)
-	for _, checkbox in pairs(resourceCheckboxes) do MSBTWindow.SkinCheckbox(checkbox) end
+	resourceCheckboxes = MSBTPopups.CreateResourceList(resourceContent, OnResourceClicked, EditSound)
+	for _, checkbox in pairs(resourceCheckboxes) do
+		MSBTWindow.SkinCheckbox(checkbox)
+		MSBTWindow.SkinButton(checkbox.editSoundButton)
+	end
 end
 
 

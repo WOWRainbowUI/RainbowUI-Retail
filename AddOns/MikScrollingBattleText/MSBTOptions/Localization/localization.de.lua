@@ -485,7 +485,7 @@ L.BUTTONS["customSound"]				= { tooltip="Klicken, um eine benutzerdefinierte Sou
 L.BUTTONS["playSound"]				= { label="Abspielen", tooltip="Klicken, um den ausgewählten Sound abzuspielen."}
 L.BUTTONS["reloadDesign"]			= { label="Neu laden", tooltip="Das Optionsfenster des Spiels zeigt das gewählte Design erst nach dem Neuladen der Oberfläche."}
 L.EDITBOXES["customSoundName"]	= { label="Sound Name:", tooltip="Der Name wird benutzt um den Sound zu identifizieren.\n\nBeispiel: Mein Sound"}
-L.EDITBOXES["customSoundPath"]	= { label="Sound Pfad:", tooltip="Der Pfad zu der Sound Datei.\n\nNOTIZ: Wenn die Datei in dem empfohlenen MikScrollingBattleText\\Sounds Ordner ist, muss nur der Dateiname hier eingegeben werden anstatt der ganze Pfad.\n\nBeispiel: mySound.ogg "}
+L.EDITBOXES["customSoundPath"]	= { label="Sound Pfad:", tooltip="Lege eigene Sounds in einem separaten Ordner außerhalb von MikScrollingBattleText ab. So bleiben sie bei Addon-Updates erhalten. Gib den Pfad relativ zum WoW-Ordner ein, zum Beispiel Interface\\AddOns\\MySounds\\bell.ogg."}
 L.EDITBOXES["soundFile"]		= { label="Sound-Dateiname:", tooltip="Der Name der Sound Datei zum Abspielen wenn das Ereignis erscheint."}
 
 -- Recent feature translations (2026-11-13).

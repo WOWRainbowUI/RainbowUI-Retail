@@ -387,7 +387,7 @@ L.BUTTONS["addCustomSound"]			= { label="添加声音", tooltip="想声音列表
 L.BUTTONS["customSound"]				= { tooltip="点击选择自定义声音文件" }
 L.BUTTONS["playSound"]				= { label="播放", tooltip="播放选定的声音."}
 L.EDITBOXES["customSoundName"]	= { label="音效名:", tooltip="用来确定音效的名字.\n\nExample: 我的音效"}
-L.EDITBOXES["customSoundPath"]	= { label="音效路径:", tooltip="音效文件的路径.\n\n注意: 如果文件在 MikScrollingBattleText\\Sounds 中的话, 只需要输入文件名就可以.\n\n例如: mySound.ogg "}
+L.EDITBOXES["customSoundPath"]	= { label="音效路径:", tooltip="请将自定义音效放在 MikScrollingBattleText 之外的单独文件夹中，避免插件更新时丢失。请输入相对于 WoW 文件夹的路径，例如 Interface\\AddOns\\MySounds\\bell.ogg。"}
 L.EDITBOXES["soundFile"]		= { label="声音文件：", tooltip="事件发生时播放的声音"}
 
 -- Recent feature translations (2026-11-13).

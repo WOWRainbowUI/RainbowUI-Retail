@@ -345,6 +345,8 @@ local function DirectAvailable(self, spell, cast, key, now, area)
     end
     if cast.key ~= key and not cast.targetUncertain
         and not (area and age <= areaWindow) then return false end
+    if key and cast.untargetedMultiHitKey
+        and cast.untargetedMultiHitKey ~= key then return false end
 
     local outcomes = cast.outcomes
     if not outcomes then return true end
@@ -741,6 +743,7 @@ local function RekeyCast(cast, old, new, seen)
     if not cast or seen[cast] then return end
     seen[cast] = true
     if cast.key == old then cast.key = new end
+    if cast.untargetedMultiHitKey == old then cast.untargetedMultiHitKey = new end
     if cast.outcomes and cast.outcomes[old] then
         cast.outcomes[new] = math.max(cast.outcomes[new] or 0,
             cast.outcomes[old])
@@ -1824,8 +1827,10 @@ function Mine:UntargetedDirectCandidate(key, school, now, leech, allowChannel)
         or (isChannel and facts.allowUntargetedChannel ~= true)
         or facts.school ~= school or facts.area or facts.nextSwing or facts.shot
         or (facts.maxDirectTargets or 1) > 1
-        or (facts.directHits or 1) ~= 1
         or (leech == true and not facts.leech) then return nil end
+    local multiHit = (facts.directHits or 1) > 1
+    if multiHit and (not key or not facts.untargetedMultiHitWindow
+        or now - candidate.at > facts.untargetedMultiHitWindow) then return nil end
 
     for spell, casts in pairs(self.casts) do
         for _, cast in ipairs(casts) do
@@ -1837,7 +1842,7 @@ function Mine:UntargetedDirectCandidate(key, school, now, leech, allowChannel)
         end
     end
 
-    return candidate, isChannel
+    return candidate, isChannel, multiHit
 end
 
 function Mine:Likeliest(school, now, restrict, key)
@@ -2019,10 +2024,11 @@ function Mine:Hit(key, kind, school, now, petAttacking, line, amount, crit,
     self.leechNow = kind == "damage" and leech or nil
     local allowed = Allowed(self.restrictNow)
     if isolatedDirectSpell and self.restrictNow == "direct" then
-        local candidate, isChannel = self:UntargetedDirectCandidate(
+        local candidate, isChannel, multiHit = self:UntargetedDirectCandidate(
             key, school, now, leech, isolatedDirectSpell == "party")
         if candidate then
             if not isChannel then
+                if multiHit then candidate.cast.untargetedMultiHitKey = key end
                 SpendDirect(self, candidate.spell, candidate.cast, nil, false)
             end
             return Result("you", candidate.spell, false)

@@ -384,7 +384,7 @@ L.BUTTONS["addCustomSound"]			= { label="Добавить звук", tooltip="Д
 L.BUTTONS["customSound"]				= { tooltip="Кликните для вставки пользовательского звукового файла." }
 L.BUTTONS["playSound"]				= { label="Воспр.", tooltip="Нажмите для воспроизведения выбранного звука."}
 L.EDITBOXES["customSoundName"]	= { label="Звук:", tooltip="Название, используемое для определения звука.\n\nПример: Мой Звук"}
-L.EDITBOXES["customSoundPath"]	= { label="Путь к звуку:", tooltip="Путь к файлу звука.\n\nNOTE: Если файл находится в рекомендованном директории звуков\\MikScrollingBattleText, тогда впишите только названия файла, вместо полного пути.\n\nExample: мойЗвук.ogg "}
+L.EDITBOXES["customSoundPath"]	= { label="Путь к звуку:", tooltip="Чтобы звуки сохранялись после обновлений, храните их в отдельной папке вне MikScrollingBattleText. Укажите путь относительно папки WoW, например Interface\\AddOns\\MySounds\\bell.ogg."}
 L.EDITBOXES["soundFile"]		= { label="Звуковой файл:", tooltip="Название звукового файла который будет проигрываться при свершении события."}
 
 -- Recent feature translations (2026-11-13).

@@ -155,9 +155,7 @@ do
 	hits(PHYSICAL, { 14278 }) -- Ghostly Strike
 	hits(PHYSICAL, { 16511 }) -- Hemorrhage
 	hits(PHYSICAL, { 1329283, 1329549 }) -- Shank, Forever only
-	-- The casts. Each one makes two Hits, a main-hand and an off-hand strike
-	-- (untested), and a cast gives its spell to one Hit, so only the first
-	-- gets the icon.
+	-- Mutilate cast IDs. The Rogue rule describes its two weapon hits.
 	hits(PHYSICAL, { 1310707, 399956, 1241582, 1241584 }) -- Mutilate, Forever only
 
 	-- Shaman
