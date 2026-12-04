@@ -11,6 +11,7 @@ local Tip = Addon.Base:NewClass('MultiTip', 'GameTooltip', 'GameTooltipTemplate'
 
 function Tip:Construct()
 	local f = self:Super(Tip):Construct()
+	f:SetScript('OnEvent', nil)
 	f.Strokes = f.Strokes or {}
 	return f
 end
@@ -52,6 +53,7 @@ end
 
 function Tip:Show()
 	self:SetShown(self:NumLines() > 0)
+
 	if self:IsShown() then
 		self:SetHeight(self:GetHeight() + self.NumStrokes * 8)
 		self:SetFrameStrata('FULLSCREEN_DIALOG')

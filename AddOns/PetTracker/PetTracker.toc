@@ -11,7 +11,7 @@
 ## OptionalDeps: WoWUnit
 ## SavedVariablesPerCharacter: PetTracker_State
 ## SavedVariables: PetTracker_Sets
-## Interface: 120105, 50504
-## Version: 12.1.10
+## Interface: 120107, 50504
+## Version: 12.1.11
 
 addons\main\main.xml
