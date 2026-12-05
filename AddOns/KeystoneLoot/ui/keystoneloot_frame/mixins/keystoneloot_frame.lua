@@ -12,6 +12,10 @@ local L = KeystoneLoot.L;
 
 local WEBSITE_URL = "keystoneloot.io";
 
+local MIN_WIDTH = 500;
+local MAX_WIDTH = 880;
+local SLOT_STEP = 38;
+
 local isResponsePaused = false;
 
 KeystoneLootFrameMixin = {};
@@ -36,6 +40,13 @@ function KeystoneLootFrameMixin:OnLoad()
         CopyPopup:Show("https://" .. WEBSITE_URL);
     end);
 
+    self.ResizeButton:SetScript("OnMouseDown", function()
+        self:StartWidthResize();
+    end);
+    self.ResizeButton:SetScript("OnMouseUp", function()
+        self:SetScript("OnUpdate", nil);
+    end);
+
     table.insert(UISpecialFrames, self:GetName());
 end
 
@@ -57,8 +68,14 @@ function KeystoneLootFrameMixin:OnEvent(event, ...)
     if (event == "ACTIVE_TALENT_GROUP_CHANGED") then
         self:SyncSpecFilter();
         return;
-    elseif (event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" or event == "ITEM_DATA_LOAD_RESULT") then
+    elseif (event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED") then
         self:RefreshOwnedIcons();
+        return;
+    elseif (event == "ITEM_DATA_LOAD_RESULT") then
+        local itemId, success = ...;
+        if (Owned:OnItemDataLoaded(itemId, success)) then
+            self:RefreshOwnedIcons();
+        end
         return;
     elseif (event == "BONUS_ROLL_RESULT") then
         local rewardType, rewardLink = ...;
@@ -214,6 +231,29 @@ end
 
 function KeystoneLootFrameMixin:OnDragStop()
     self:StopMovingOrSizing();
+end
+
+function KeystoneLootFrameMixin:StartWidthResize()
+    local left, top = self:GetLeft(), self:GetTop();
+    self:ClearAllPoints();
+    self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
+    self:SetUserPlaced(true);
+
+    local startCursorX = GetCursorPosition() / self:GetEffectiveScale();
+    local startWidth = DB:Get("settings.windowWidth");
+    local currentWidth = startWidth;
+
+    self:SetScript("OnUpdate", function()
+        local cursorX = GetCursorPosition() / self:GetEffectiveScale();
+        local width = startWidth + cursorX - startCursorX;
+        local snappedWidth = MIN_WIDTH + math.floor((width - MIN_WIDTH) / SLOT_STEP + 0.5) * SLOT_STEP;
+        snappedWidth = Clamp(snappedWidth, MIN_WIDTH, MAX_WIDTH);
+
+        if (snappedWidth ~= currentWidth) then
+            currentWidth = snappedWidth;
+            DB:Set("settings.windowWidth", snappedWidth);
+        end
+    end);
 end
 
 function KeystoneLootFrameMixin:RefreshSize(tabId)

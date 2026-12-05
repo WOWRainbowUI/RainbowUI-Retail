@@ -4,7 +4,7 @@
 ## Notes-ruRU: Отображает уровни предметов из подземелий М+
 ## Author: Selina Ruesch
 ## X-Email: selina.ruesch@gmail.com
-## Version: 2.19.2
+## Version: 2.19.3
 ## IconTexture: Interface\Icons\INV_Relics_Hourglass_02
 ## Category-enUS: Dungeons & Raids
 ## Category-deDE: Dungeons & Schlachtzüge
@@ -16,17 +16,16 @@
 ## Category-ptBR: Masmorras e Raides
 ## Category-ruRU: Подземелья и рейды
 ## Category-zhCN: 地下城和团队副本
-## Category-zhTW: 地城與團隊
 ## OptionalDeps: LibStub, EllesmereUI
 ## SavedVariables: KeystoneLootDB
 ## SavedVariablesPerCharacter: KeystoneLootCharDB
+# Libs
 
 ## Title-zhTW: |cffB973CC[物品]|r 職業適合裝備查詢
 ## Notes-zhTW: |cff9d5db8Keystone Loot|r |n|n方便尋找在 M+ 地城、團隊和寶庫可取得的裝備，可以依照職業、專精、部位和物品等級來找裝備。|n|n|cffffd200使用方法: |r點小地圖按鈕。
 ## Category-zhTW: 物品
 ## DefaultState: disabled
 
-# Libs
 libs/menu/MenuConstants.lua
 libs/menu/Mainline/MenuConstants.lua
 libs/menu/MenuVariants.lua
