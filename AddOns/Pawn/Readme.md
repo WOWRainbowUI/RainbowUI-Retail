@@ -72,11 +72,20 @@ If you copy and paste that for me, I can see the same item on my computer, and t
 
 ## Updates
 
+### Version 2.14.12
+
+* Forever, Classic Era, and Burning Crusade Classic: The "Rogue: Off Hand" scale is no longer shown by default for rogues.
+	* You can still get it back by shift-clicking it in the list, or by choosing it and checking "Show this scale in tooltips" on the Scales tab. You can also still use it with Pawn's Compare tab without showing it on tooltips.
+	* It's hidden by default because this scale contains a special set of stat weights meant for advanced players only when evaluating weapons for the off-hand slot, a common technique for top rogue players in the Classic era. It uses Pawn features strangely, and is frankly pretty clunky and confusing.
+* Pawn no longer shares any code with Hear Kitty and Gyro, and a few bits of code that were only used by those other addons were removed. ("VgerCore" is removed.)
+* Pawn will now attempt to set its default keybindings later in the login process, to hopefully make it work more reliably.
+* Fixed a problem where a warning about incompatibility with SpellPowerCoefficients was still appearing even though Pawn is now compatible with SpellPowerCoefficients.
+
 ### Version 2.14.11
 
 * Removed the compatibility warning about DaylightUI Tooltips by Daylight. The two addons can now coexist without changing any options as of Pawn 2.14.11 and DaylightUI 2.5.4. (Thanks DaylightUI devs! DaylightUI is super cool; go check it out.)
 * When you have an item equipped that has a value of 0 for a visible scale, Pawn will no longer show every other item that can fit in that slot as an upgrade.
-	* The most common reason this might happen is the special "Rogue: Off Hand" scale that is visible by default for rogues in Classic and Forever: it's only intended to be used when evaluating off-hand weapons, so weapons that can only be held in the main hand have a value of 0 for that scale. Then, a worthless weapon like Skinning Knife appears as an upgrade because while it sucks, it's still an infinitely better off-hand weapon than a weapon that can't even be held in the off hand. So starting in this version, Pawn will instead skip over the main slot and only items that are better than your current off-hand item will appear as upgrades.
+	* The most common reason this might happen is the special "Rogue: Off Hand" scale that is visible by default for rogues in Classic and Forever: it's only intended to be used when evaluating off-hand weapons, so weapons that can only be held in the main hand have a value of 0 for that scale. Then, a worthless weapon like Skinning Knife appears as an upgrade because while it sucks, it's still an infinitely better off-hand weapon than a weapon that can't even be held in the off hand. So starting in this version, Pawn will instead skip over a main hand-only weapon, and only items that are better than your current off-hand item will appear as upgrades.
 
 ### Version 2.14.10
 
