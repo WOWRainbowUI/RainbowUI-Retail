@@ -92,7 +92,9 @@ function addonTable.SlashCmd.RegenerateLayout()
   local designs = addonTable.Config.Get(addonTable.Config.Options.DESIGNS)[addonTable.Utilities.GetSpecID()]
   addonTable.Config.Get(addonTable.Config.Options.DESIGNS)[addonTable.Utilities.GetSpecID()] = { DEFAULT = designs.DEFAULT }
   addonTable.Config.Get(addonTable.Config.Options.DESIGN_ASSIGNMENTS)[addonTable.Utilities.GetSpecID()] = addonTable.Constants.DefaultName
-  addonTable.Designer.GenerateEditable()
+  addonTable.Designer.GenerateEditable(function()
+    addonTable.CallbackRegistry:TriggerEvent("Designer.Open")
+  end)
 end
 
 local COMMANDS = {

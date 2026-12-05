@@ -162,7 +162,11 @@ end
 
 function addonTable.Core.GetPresetsGrouped(presets)
   local group = CopyTable(addonTable.Designer.Defaults.Group)
-  group.version = presets.version or 13
+  if presets.version == -1 then
+    group.version = addonTable.Constants.CurrentLayoutVersion
+  else
+    group.version = presets.version or 13
+  end
   group.layout = "standalone"
 
   for _, details in pairs(presets["group"] or {}) do

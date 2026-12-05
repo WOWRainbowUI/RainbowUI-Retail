@@ -1,6 +1,6 @@
 ## Interface: 120107, 120105, 16001
 ## Title: Coolinator
-## Version: 179
+## Version: 182
 ## Author: plusmouse
 ## OptionalDeps: Masque
 ## SavedVariables: COOLINATOR_CONFIG
@@ -87,6 +87,8 @@ Display/BaseLayout.lua
 Display/LayoutShared.lua
 Display/LayoutNext.lua
 
+Display/ActionBars.lua
+
 Assets.lua
 
 CustomiseDialog/Components.lua
@@ -99,6 +101,7 @@ Designer/Components.lua
 Designer/Defaults.lua
 Designer/AddDialogs.lua
 Designer/Layout.lua
+Designer/ActionBars.lua
 Designer/WidgetConfiguration.lua
 
 Designer/Options/Utilities.lua

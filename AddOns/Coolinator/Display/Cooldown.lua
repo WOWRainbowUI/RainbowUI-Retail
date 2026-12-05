@@ -33,7 +33,7 @@ function addonTable.Display.CooldownMixin:OnLoad()
   self.TextsContainer.keybinding = self.TextsContainer:CreateFontString(nil, nil, "NumberFontNormal")
   self.TextsContainer.keybinding:SetWordWrap(false)
 
-	self.SpellActivationAlert = CreateFrame("Frame", nil, self, "ActionButtonSpellAlertTemplate")
+	self.SpellActivationAlert = CreateFrame("Frame", nil, self, "CoolinatorActionButtonSpellAlertTemplate")
 	self.SpellActivationAlert:SetPoint("CENTER")
 	self.SpellActivationAlert:SetFrameStrata("MEDIUM")
 
@@ -84,7 +84,12 @@ function addonTable.Display.CooldownMixin:OnEnter()
   if self.spellID then
     GameTooltip:SetSpellByID(self.spellID)
   elseif self.itemID then
-    GameTooltip:SetSpellByID(select(2, C_Item.GetItemSpell(self.itemID)))
+    local _, spellID = C_Item.GetItemSpell(self.itemID)
+    if spellID then
+      GameTooltip:SetSpellByID(spellID)
+    else
+      GameTooltip:SetItemByID(self.itemID)
+    end
   elseif self.equipmentSlot then
     GameTooltip:SetInventoryItem("player", self.equipmentSlot)
   end

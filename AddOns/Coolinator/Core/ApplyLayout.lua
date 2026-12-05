@@ -223,6 +223,7 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
     alpha = 1,
     scale = 1,
     alignment = "CENTER",
+    visibility = {},
     entries = {
       {
         kind = "group",
@@ -234,6 +235,7 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
         preset = "UTILITY",
         alignment = "CENTER",
         entries = {},
+        visibility = {},
       },
       {
         kind = "group",
@@ -245,6 +247,7 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
         preset = "ESSENTIAL",
         alignment = "CENTER",
         entries = {},
+        visibility = {},
       },
       {
         kind = "group",
@@ -256,6 +259,7 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
         preset = "AURAS",
         alignment = "CENTER",
         entries = {},
+        visibility = {},
       },
     }
   }
@@ -280,9 +284,14 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
       local spellID = addonTable.Core.GetSpellFromCDMInfo(info)
       spellID = spellID and C_Spell.GetBaseSpell(spellID)
       if spellID and not seen[spellID] then
+        local auras = addonTable.Core.GenerateStackOfAurasFromCDMInfo(info)
         local entry = CopyTable(addonTable.Designer.Defaults.AbilityIcon)
         entry.preset = "UTILITY"
         entry.resource.spellID = spellID
+        if auras then
+          table.insert(auras.entries, 1, entry)
+          entry = auras
+        end
         table.insert(result.entries[1].entries, entry)
         seen[spellID] = true
       end
@@ -296,8 +305,13 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
       spellID = spellID and C_Spell.GetBaseSpell(spellID)
       if spellID and not seen[spellID] then
         local entry = CopyTable(addonTable.Designer.Defaults.AbilityIcon)
+        local auras = addonTable.Core.GenerateStackOfAurasFromCDMInfo(info)
         entry.preset = "ESSENTIAL"
         entry.resource.spellID = spellID
+        if auras then
+          table.insert(auras.entries, 1, entry)
+          entry = auras
+        end
         table.insert(result.entries[2].entries, entry)
         seen[spellID] = true
       end
@@ -324,7 +338,8 @@ function addonTable.Core.GenerateCoolinatorLayoutFromExisting(layoutName)
     scale = 1,
     preset = "AURA_BARS",
     entries = {
-    }
+    },
+    visibility = {},
   }
   for _, id in ipairs(barsSaved) do
     local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(id)

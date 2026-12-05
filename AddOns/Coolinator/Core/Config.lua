@@ -6,15 +6,18 @@ local settings = {
   DESIGNS = {key = "designs", default = {}, refresh = {addonTable.Constants.RefreshReason.Design}},
   DESIGN_ASSIGNMENTS = {key = "design_assignments", default = {}, refresh = {addonTable.Constants.RefreshReason.Design}},
 
+  APPLY_ACTION_BAR_WIDGETS = {key = "apply_action_bar_widgets", default = false, refresh = {addonTable.Constants.RefreshReason.Design}},
+  ACTION_BARS = {key = "action_bars", default = {}, refresh = {addonTable.Constants.RefreshReason.Design}},
+  ACTION_BARS_ASSIGNMENTS = {key = "action_bars_assignments", default = {}, refresh = {addonTable.Constants.RefreshReason.Design}},
+
   COMPRESS_LAYOUT = {key = "compress_layout", default = true, refresh = {addonTable.Constants.RefreshReason.Design}},
-  USE_BLIZZARD_WIDGETS = {key = "use_blizzard_widgets", default = false, refresh = {addonTable.Constants.RefreshReason.Design}},
   SHOW_KEYBINDINGS = {key = "show_keybindings", default = false, refresh = {addonTable.Constants.RefreshReason.Design}},
   SHOW_TOOLTIPS = {key = "show_tooltips", default = true, refresh = {addonTable.Constants.RefreshReason.Design}},
   SHOW_GCD_SWIPE = {key = "show_gcd_swipe", default = false, refresh = {addonTable.Constants.RefreshReason.Design}},
 
   USE_MASQUE = {key = "use_masque", default = false, refresh = {addonTable.Constants.RefreshReason.Reload}},
   
-  PRESETS = {key = "presets", default = {migrated = 1, version = 12}, refresh = {addonTable.Constants.RefreshReason.Design}},
+  PRESETS = {key = "presets", default = {migrated = 2, version = -1}, refresh = {addonTable.Constants.RefreshReason.Design}},
 
   SOUNDS = {key = "sounds", default = {abilities = {}, auras = {}}},
 

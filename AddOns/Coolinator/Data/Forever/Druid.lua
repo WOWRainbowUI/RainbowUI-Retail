@@ -329,6 +329,7 @@ addonTable.Data.Spells[class] = {
   },
   [29] = {
     ['spells'] = {
+      [1] = 1082,
       [2] = 3029,
       [3] = 5201,
       [4] = 9849,
@@ -478,6 +479,7 @@ addonTable.Data.Spells[class] = {
   },
   [45] = {
     ['spells'] = {
+      [1] = 5215,
       [2] = 6783,
       [3] = 9913
     },

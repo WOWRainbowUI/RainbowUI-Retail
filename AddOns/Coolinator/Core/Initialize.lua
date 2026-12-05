@@ -33,20 +33,36 @@ local function ImportExisting()
   return false
 end
 
+function addonTable.Core.AutoGenerateActionBarsLayout(name)
+  local spec = addonTable.Utilities.GetSpecID()
+  local actionBars = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)
+  local actionBarsAssignments = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)
+  if not actionBars[spec] then
+    actionBars[spec] = {}
+  end
+  actionBars[spec][name or addonTable.Constants.DefaultName] = addonTable.Core.GenerateDefaultActionBarAuras()
+  if actionBarsAssignments[spec] == nil then
+    actionBarsAssignments[spec] = addonTable.Constants.DefaultName
+  end
+end
+
 function addonTable.Core.AutoGenerateLayout(name)
   local spec = addonTable.Utilities.GetSpecID()
-  local designs = addonTable.Config.Get(addonTable.Config.Options.DESIGNS)
-  if not designs[spec] then
-    designs[spec] = {}
+  local hudDesigns = addonTable.Config.Get(addonTable.Config.Options.DESIGNS)
+  local hudAssignments = addonTable.Config.Get(addonTable.Config.Options.DESIGN_ASSIGNMENTS)
+  if not hudDesigns[spec] then
+    hudDesigns[spec] = {}
   end
-  designs[spec][name or addonTable.Constants.DefaultName] = addonTable.Core.GenerateDefaultCDMLayout()
-  local assignments = addonTable.Config.Get(addonTable.Config.Options.DESIGN_ASSIGNMENTS)
-  if assignments[spec] == nil then
-    assignments[spec] = addonTable.Constants.DefaultName
+  hudDesigns[spec][name or addonTable.Constants.DefaultName] = addonTable.Core.GenerateDefaultCDMLayout()
+  if hudAssignments[spec] == nil then
+    hudAssignments[spec] = addonTable.Constants.DefaultName
   end
 end
 
 function addonTable.Core.Initialize()
+  addonTable.State.CDM = addonTable.Core.GetCDMOrderAurasOnly()
+  addonTable.SpellEquivalence = addonTable.Core.GenerateSpellOverrides()
+
   addonTable.Config.InitializeData()
   addonTable.SlashCmd.Initialize()
 
@@ -66,6 +82,7 @@ local function TriggerUpdate()
   addonTable.CurrentNumberFont = addonTable.Core.GetFont()
 
   addonTable.Core.AutoGenerateLayout()
+  addonTable.Core.AutoGenerateActionBarsLayout()
   addonTable.SpellEquivalence = addonTable.Core.GenerateSpellOverrides()
   ImportExisting()
   local layout = addonTable.Core.GetCurrentDesign()
@@ -143,8 +160,6 @@ end)
 
 EventUtil.ContinueOnPlayerLogin(function()
   addonTable.CurrentNumberFont = addonTable.Core.GetFont()
-  addonTable.State.CDM = addonTable.Core.GetCDMOrderAurasOnly()
-  addonTable.SpellEquivalence = addonTable.Core.GenerateSpellOverrides()
 
   addonTable.Core.AutoGenerateLayout()
   local layout = addonTable.Core.GetCurrentDesign()
@@ -152,9 +167,22 @@ EventUtil.ContinueOnPlayerLogin(function()
     addonTable.Core.ApplyPresets(layout)
   end
 
+  local actionBars = addonTable.Core.GetCurrentActionBars()
+  if actionBars then
+    for key, mapping in pairs(actionBars.mapping) do
+      for _, details in pairs(mapping) do
+        addonTable.Core.GeneratePresetsFromDesign({entries = {details}}, false)
+        addonTable.Core.ApplyPresets({entries = {details}})
+      end
+    end
+  end
+
   addonTable.Display.AbilityTracking = addonTable.Utilities.InitFrameWithMixin(UIParent, addonTable.Display.AbilityTrackingMixin)
   addonTable.Display.LayoutManager = addonTable.Utilities.InitFrameWithMixin(UIParent, addonTable.Display.LayoutManagerNextMixin)
   addonTable.Designer.LayoutManager = addonTable.Utilities.InitFrameWithMixin(UIParent, addonTable.Designer.LayoutManagerMixin)
+
+  addonTable.Display.ActionBars = addonTable.Utilities.InitFrameWithMixin(UIParent, addonTable.Display.ActionBarsMixin)
+  addonTable.Designer.ActionBarsMixin = addonTable.Utilities.InitFrameWithMixin(UIParent, addonTable.Designer.ActionBarsMixin)
 end)
 
 local startupFrame = CreateFrame("Frame")
@@ -182,6 +210,16 @@ function addonTable.Core.GetCurrentDesign()
   local spec = addonTable.Utilities.GetSpecID()
   local assignment = addonTable.Config.Get(addonTable.Config.Options.DESIGN_ASSIGNMENTS)[spec]
   local designs = addonTable.Config.Get(addonTable.Config.Options.DESIGNS)
+  if not designs[spec] then
+    return
+  end
+  return designs[spec][assignment or addonTable.Constants.DefaultName]
+end
+
+function addonTable.Core.GetCurrentActionBars()
+  local spec = addonTable.Utilities.GetSpecID()
+  local assignment = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)[spec]
+  local designs = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)
   if not designs[spec] then
     return
   end

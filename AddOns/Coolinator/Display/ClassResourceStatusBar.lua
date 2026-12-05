@@ -160,6 +160,18 @@ local function GenerateBarForResource(primaryResource, label)
   function mixin:OnLoad()
     self:SetIgnoringChildrenForBounds(true)
     addonTable.Display.GenerateStatusBar(self)
+
+    self.costStatusBar = CreateFrame("StatusBar", nil, self.statusBar)
+    self.costStatusBar:SetPoint("CENTER")
+    self.costStatusBar:SetStatusBarTexture(LSM:Fetch("statusbar", "MM: Solid Transparency"))
+    self.costStatusBar:SetMinMaxValues(0, 5)
+    self.costStatusBar:SetPoint("RIGHT", self.statusBar:GetStatusBarTexture())
+    self.costStatusBar:SetFillStyle(Enum.StatusBarFillStyle.Reverse)
+    self.costStatusBar:SetPoint("TOP")
+    self.costStatusBar:SetPoint("BOTTOM")
+
+    self.ticks = CreateTexturePool(self.statusBar, "OVERLAY")
+
     addonTable.Display.GenerateTexts(self, textsByKeys)
   end
 
@@ -173,6 +185,15 @@ local function GenerateBarForResource(primaryResource, label)
     self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 
     self.rawWidth, self.rawHeight, self.borderWidth, self.borderHeight, self.lowerScale = addonTable.Display.ApplyStatusBar(details, self.statusBar, self.border, self.borderMask, self.background)
+
+    local foregroundAsset = LSM:Fetch("statusbar", details.foreground.asset, true) or LSM:Fetch("statusbar", "MM: Solid White")
+    self.costStatusBar:SetStatusBarTexture(foregroundAsset)
+    self.costStatusBar:GetStatusBarTexture():AddMaskTexture(self.borderMask)
+    local color = details.costOverlay.color
+    self.costStatusBar:GetStatusBarTexture():SetVertexColor(color.r, color.g, color.b, color.a)
+    self.costStatusBar:SetShown(details.costOverlay.show)
+    self.costStatusBar:SetValue(0)
+
     self.details = details
 
     self.borderWrapper:SetFrameLevel(self.statusBar:GetFrameLevel() + 2)
@@ -180,15 +201,103 @@ local function GenerateBarForResource(primaryResource, label)
     if self.details.thresholdColors then
       self.curve = C_CurveUtil.CreateColorCurve()
       self.curve:SetType(Enum.LuaCurveType.Step)
+      local lastValue
       for index, entry in ipairs(self.details.thresholdColors) do
-        self.curve:AddPoint(self.details.thresholdColors[index - 1] and self.details.thresholdColors[index - 1].limit or 0, CreateColor(entry.color.r, entry.color.g, entry.color.b))
+        if lastValue ~= entry.limit then
+          self.curve:AddPoint(lastValue or 0, CreateColor(entry.color.r, entry.color.g, entry.color.b))
+          lastValue = entry.limit
+        end
       end
     end
 
     addonTable.Display.ApplyTexts(self, details, textsByKeys, details.scale)
     self.TextsContainer:SetFrameLevel(self.statusBar:GetFrameLevel() + 4)
 
-    self:Import(Enum.StatusBarInterpolation.Immediate)
+    self:Import(Enum.StatusBarInterpolation.ExponentialEaseOut)
+
+    self.clearCost = false
+
+    addonTable.CallbackRegistry:RegisterCallback("Update.SpellQueued", function(_, spellID, costs)
+      if costs then
+        local total = 0
+        for _, info in ipairs(costs) do
+          if info.type == primaryResource then
+            total = total + info.cost
+          end
+        end
+        self.costStatusBar:SetValue(total)
+      elseif not spellID then
+        self.costStatusBar:SetValue(0)
+      else
+        self.clearCost = true
+      end
+    end, self)
+  end
+
+  function mixin:UpdateTicks()
+    self.ticks:ReleaseAll()
+
+    local alternate = {}
+    local stackAtEnd = self.details.tickStackEnd
+    local width = self.statusBar:GetWidth()
+
+    local powerMax = UnitPowerMax("player", primaryResource)
+    for index, info in ipairs(self.details.ticksOverlay) do
+      local allocation = 0
+      if info.show and self.details.resource.ticks[index].spellID then
+        local actualID = addonTable.Utilities.IsAbilitySpellKnown(self.details.resource.ticks[index].spellID)
+        if actualID then
+          for _, cost in ipairs(C_Spell.GetSpellPowerCost(actualID)) do
+            if cost.type == primaryResource then
+              allocation = allocation + cost.cost
+              break
+            end
+          end
+        end
+      end
+      table.insert(alternate, allocation/powerMax * width)
+    end
+
+    if alternate[1] == 0 and alternate[2] == 0 then
+      return
+    end
+
+    for index, gap in ipairs(alternate) do
+      if gap > 0 and not stackAtEnd then
+        local step = 0
+        local color = self.details.ticksOverlay[index].color
+        local tickWidth = self.details.ticksOverlay[index].width * self.lowerScale
+        while step + gap < width do
+          step = step + gap
+          local tex = self.ticks:Acquire()
+          tex:SetColorTexture(color.r, color.g, color.b, color.a)
+          tex:SetWidth(tickWidth)
+          tex:SetPoint("TOP")
+          tex:SetPoint("BOTTOM")
+          tex:Show()
+          tex:AddMaskTexture(self.borderMask)
+          tex:SetPoint("LEFT", self.statusBar, "LEFT", step + tickWidth / 2, 0)
+        end
+      elseif gap > 0 then
+        if index == 2 then
+          gap = alternate[1] + gap
+        end
+
+        local color = self.details.ticksOverlay[index].color
+        local tickWidth = self.details.ticksOverlay[index].width * self.lowerScale
+
+        local step = gap
+
+        local tex = self.ticks:Acquire()
+        tex:SetColorTexture(color.r, color.g, color.b, color.a)
+        tex:SetWidth(tickWidth)
+        tex:SetPoint("TOP")
+        tex:SetPoint("BOTTOM")
+        tex:Show()
+        tex:AddMaskTexture(self.borderMask)
+        tex:SetPoint("LEFT", self.statusBar, "LEFT", step + tickWidth / 2, 0)
+      end
+    end
   end
 
   function mixin:Disable()
@@ -200,21 +309,28 @@ local function GenerateBarForResource(primaryResource, label)
     local current = UnitPower("player", primaryResource)
     if self.details.texts.value.usePercentage then
       self.TextsContainer.Value:SetFormattedText("%d", UnitPowerPercent("player", primaryResource, nil, CurveConstants.ScaleTo100))
-      self.statusBar:SetMinMaxValues(0, 100)
     else
       self.TextsContainer.Value:SetText(BreakUpLargeNumbers(current))
     end
     self.statusBar:SetMinMaxValues(0, max)
+    self.costStatusBar:SetMinMaxValues(0, max)
     self.statusBar:SetValue(current, animate)
     if self.details.thresholdColors then
       local color = UnitPowerPercent("player", primaryResource, nil, self.curve)
       self.statusBar:GetStatusBarTexture():SetVertexColor(color.r, color.g, color.b)
     end
+
+    if self.clearCost then
+      self.clearCost = false
+      self.costStatusBar:SetValue(0)
+    end
   end
 
   function mixin:ApplySize(...)
     SizeStatusBar(self, ...)
+    self.costStatusBar:SetWidth(self.statusBar:GetWidth())
     addonTable.Display.SizeTextsForBar(self, self.details, textsByKeys, self.details.scale)
+    self:UpdateTicks()
   end
   mixin.ApplyPadding = PadStatusBar
   mixin.GetDefaultSize = GetDefaultSize

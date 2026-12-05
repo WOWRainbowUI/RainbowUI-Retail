@@ -19,7 +19,7 @@ local valueBarTexts = {
 local function GetPrimaryClassResource(resource, fgColor, bgColor, t1, t2, t3)
   return {
     kind = "bar",
-    resource = {kind = "class", resource = resource},
+    resource = {kind = "class", resource = resource, ticks = {{}, {}, {}}},
     width = 2,
     height = 0.65,
     scale = 1.5,
@@ -42,6 +42,27 @@ local function GetPrimaryClassResource(resource, fgColor, bgColor, t1, t2, t3)
       {limit = 0.7, color = t1 or fgColor},
       {limit = 0.9, color = t2 or fgColor},
       {limit = 1, color = t3 or fgColor},
+    },
+    costOverlay = {
+      color = {r = 0.2, g = 0.2, b = 0.2, a = 0.6},
+      show = true,
+    },
+    ticksOverlay = {
+      {
+        show = true,
+        color = GetColor("000000", 0.8),
+        width = 2,
+      },
+      {
+        show = true,
+        color = GetColor("000000", 0.8),
+        width = 2,
+      },
+      {
+        show = true,
+        color = GetColor("000000", 0.8),
+        width = 2,
+      },
     },
     texts = valueBarTexts,
   }
@@ -105,6 +126,10 @@ local castBarTexts = {
     display = {"elapsed", "total"}, -- elapsed/remaining and total, with total being optional
   }
 }
+
+local actionBarTexts = CopyTable(iconTexts)
+actionBarTexts.cooldown.visible = false
+actionBarTexts.keybinding.visible = false
 
 local spellBarTexts = {
   name = {
@@ -296,8 +321,27 @@ addonTable.Designer.Defaults = {
     texts = iconTexts,
     showSwipe = true,
     swipeColor = GetColor("000000", 0.8),
-    reverse = false,
+    reverse = true,
     showIcon = true,
+    whenActive = "none",
+    whenInactive = "hide",
+    glowColor = GetColor("ffe114"),
+    showPandemic = true,
+    pandemicColor = GetColor("ff3030"),
+    playerSourced  = true,
+  },
+  AuraIconActionBar = {
+    kind = "icon",
+    preset = "ACTION_BAR",
+    style = "actionBarBlizzard",
+    resource = {kind = "aura", spellID = 0},
+    index = 1,
+    height = 1, scale = 1, alpha = 1,
+    texts = actionBarTexts,
+    showSwipe = true,
+    swipeColor = GetColor("00FFFF", 0.5),
+    reverse = true,
+    showIcon = false,
     whenActive = "none",
     whenInactive = "hide",
     glowColor = GetColor("ffe114"),

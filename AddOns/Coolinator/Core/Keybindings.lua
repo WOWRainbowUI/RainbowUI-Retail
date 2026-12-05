@@ -1,23 +1,8 @@
 ---@class addonTableCoolinator
 local addonTable = select(2, ...)
 
-local actionButtons = {
-  { prefix = "ACTIONBUTTON", count = 12, start = 1},
-  { prefix = "MULTIACTIONBAR1BUTTON", count = 12, start = 61},
-  { prefix = "MULTIACTIONBAR2BUTTON", count = 12, start = 49},
-  { prefix = "MULTIACTIONBAR3BUTTON", count = 12, start = 25},
-  { prefix = "MULTIACTIONBAR4BUTTON", count = 12, start = 37},
-  { prefix = "MULTIACTIONBAR5BUTTON", count = 12, start = 145},
-  { prefix = "MULTIACTIONBAR6BUTTON", count = 12, start = 157},
-  { prefix = "MULTIACTIONBAR6BUTTON", count = 12, start = 169},
-}
-local bonusActionButtons = {
-  { prefix = "ACTIONBUTTON", count = 12, start = 73}, -- Bonus bars
-  { prefix = "ACTIONBUTTON", count = 12, start = 85}, -- Bonus bars
-  { prefix = "ACTIONBUTTON", count = 12, start = 97}, -- Bonus bars
-  { prefix = "ACTIONBUTTON", count = 12, start = 109}, -- Bonus bars
-  { prefix = "ACTIONBUTTON", count = 12, start = 121},
-}
+local actionButtons = addonTable.Constants.ActionButtons
+local bonusActionButtons = addonTable.Constants.BonusActionButtons
 
 local function GenerateSlots()
   local tbl = CopyTable(actionButtons)
@@ -52,9 +37,9 @@ function addonTable.Core.StoreKeyBindings()
   local seenBinding = {}
   for _, details in ipairs(GenerateSlots()) do
     for i = 1, details.count do
-      local key1 = GetBindingKey(details.prefix .. i)
+      local action = details.start + i - 1
+      local key1 = GetBindingKey(details.bindingPrefix:format(details.noOffset and action or i))
       if key1 then
-        local action = details.start + i - 1
         local actionType, id, subType = GetActionInfo(action)
         if subType == "spell" then
           id = C_Spell.GetBaseSpell(id)

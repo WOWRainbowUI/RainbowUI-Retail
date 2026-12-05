@@ -249,7 +249,7 @@ function addonTable.Designer.GenerateOptionsFromDetails(detailsList)
 
   local frame = addonTable.CustomiseDialog.Components.GetContentFrame(
     "CoolinatorDesignerOptionsDialog" .. addonTable.Config.Get(addonTable.Config.Options.CURRENT_SKIN),
-    600, 550
+    600, 590
   )
   frame:ClearAllPoints()
   frame:SetPoint("TOPLEFT", 10, -10)

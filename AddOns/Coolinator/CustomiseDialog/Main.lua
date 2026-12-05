@@ -134,6 +134,7 @@ local function SetupGeneral(parent)
     local specID = addonTable.Utilities.GetSpecID()
     local designs = GetKeysArray(addonTable.Config.Get(addonTable.Config.Options.DESIGNS)[specID])
     local assignments = addonTable.Config.Get(addonTable.Config.Options.DESIGN_ASSIGNMENTS)
+    local actionBarsAssignments = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)
     table.sort(designs)
     for _, name in ipairs(designs) do
       local button = rootDescription:CreateRadio(name ~= "DEFAULT" and name or LIGHTBLUE_FONT_COLOR:WrapTextInColorCode(DEFAULT), function()
@@ -141,6 +142,7 @@ local function SetupGeneral(parent)
       end, function()
         addonTable.CallbackRegistry:TriggerEvent("Designer.Close")
         assignments[specID] = name
+        actionBarsAssignments[specID] = name
         addonTable.CallbackRegistry:TriggerEvent("RefreshStateChange", {[addonTable.Constants.RefreshReason.Design] = true})
       end)
       if name ~= "DEFAULT" and name ~= assignments[specID] then
@@ -156,6 +158,7 @@ local function SetupGeneral(parent)
             menu:Close()
             addonTable.Dialogs.ShowConfirm(addonTable.Locales.CONFIRM_DELETE_DESIGN_X:format(name), YES, NO, function()
               addonTable.Config.Get(addonTable.Config.Options.DESIGNS)[specID][name] = nil
+              addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID][name] = nil
             end)
           end)
           MenuUtil.HookTooltipScripts(delete, function(tooltip)
@@ -293,12 +296,12 @@ local function SetupBehaviour(parent)
   compressLayout:SetPoint("TOP")
   table.insert(allFrames, compressLayout)
 
-  local useBlizzardWidgets = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.USE_BLIZZARD_WIDGETS, 28, function(value)
-    addonTable.Config.Set(addonTable.Config.Options.USE_BLIZZARD_WIDGETS, not addonTable.Config.Get(addonTable.Config.Options.USE_BLIZZARD_WIDGETS))
+  local applyActionBarAuras = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.ACTION_BAR_WIDGETS, 28, function(value)
+    addonTable.Config.Set(addonTable.Config.Options.APPLY_ACTION_BAR_WIDGETS, not addonTable.Config.Get(addonTable.Config.Options.APPLY_ACTION_BAR_WIDGETS))
   end)
-  useBlizzardWidgets.option = addonTable.Config.Options.USE_BLIZZARD_WIDGETS
-  useBlizzardWidgets:SetPoint("TOP", compressLayout, "BOTTOM", 0, -30)
-  table.insert(allFrames, useBlizzardWidgets)
+  applyActionBarAuras.option = addonTable.Config.Options.APPLY_ACTION_BAR_WIDGETS
+  applyActionBarAuras:SetPoint("TOP", compressLayout, "BOTTOM", 0, -30)
+  table.insert(allFrames, applyActionBarAuras)
 
   local showKeybindings = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_KEYBINDINGS, 28, function(value)
     addonTable.Config.Set(addonTable.Config.Options.SHOW_KEYBINDINGS, not addonTable.Config.Get(addonTable.Config.Options.SHOW_KEYBINDINGS))

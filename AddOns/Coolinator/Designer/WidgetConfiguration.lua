@@ -264,6 +264,194 @@ local barTextureNoForegroundColor = {
     },
   }
 }
+
+local barTextureCostOverlay = CopyTable(barTextureNoForegroundColor)
+tAppendAll(barTextureCostOverlay.entries, {
+  { kind = "spacer" },
+  {
+    label = addonTable.Locales.COST_OVERLAY_COLOR,
+    kind = "colorPicker",
+    setter = function(details, value)
+      details.costOverlay.color = value
+    end,
+    getter = function(details)
+      return details.costOverlay.color
+    end,
+  },
+})
+
+local ticksOverlay = {
+  label = addonTable.Locales.TICKS,
+  entries = {
+    {
+      label = addonTable.Locales.STACK_COSTS,
+      kind = "checkbox",
+      setter = function(details, value)
+        details.tickStackEnd = value
+      end,
+      getter = function(details)
+        return details.tickStackEnd
+      end,
+    },
+    { kind = "spacer" },
+    {
+      label = addonTable.Locales.SHOW,
+      kind = "checkbox",
+      setter = function(details, value)
+        details.ticksOverlay[1].show = value
+      end,
+      getter = function(details)
+        return details.ticksOverlay[1].show
+      end,
+    },
+    {
+      label = addonTable.Locales.SPELL_COST_X:format(1),
+      kind = "selector",
+      formatter = function(details)
+        local value = details.resource.ticks[1].spellID
+        if value == nil then
+          return NONE
+        else
+          return "|T" .. C_Spell.GetSpellTexture(value) .. ":15|t " .. C_Spell.GetSpellName(value)
+        end
+      end,
+      getter = function(details)
+        return details
+      end,
+      setter = function(details, _)
+      end,
+      callback = function(details)
+        addonTable.CallbackRegistry:TriggerEvent("Designer.SelectAbility", function(spellID)
+          if spellID ~= details.resource.ticks[1].spellID then
+            details.ticksOverlay[1].show = true
+            details.resource.ticks[1].spellID = spellID
+            addonTable.Designer.Options.Announce()
+          end
+        end)
+      end,
+    },
+    {
+      label = addonTable.Locales.SPELL_RANK,
+      kind = "slider",
+      min = 0, max = 12,
+      formatter = function(value)
+        return value ~= 0 and value or addonTable.Locales.MAX
+      end,
+      setter = function(details, value)
+        if value ~= 0 then
+          details.resource.ticks[1].rank = value
+        else
+          details.resource.ticks[1].rank = nil
+        end
+      end,
+      getter = function(details)
+        return details.resource.ticks[1].rank or 0
+      end,
+      hide = not addonTable.Constants.IsForever,
+    },
+    {
+      label = addonTable.Locales.COLOR,
+      kind = "colorPicker",
+      setter = function(details, value)
+        details.ticksOverlay[1].color = value
+      end,
+      getter = function(details)
+        return details.ticksOverlay[1].color
+      end,
+    },
+    {
+      label = addonTable.Locales.WIDTH,
+      kind = "slider",
+      min = 1, max = 20,
+      valuePattern = "%d",
+      setter = function(details, value)
+        details.ticksOverlay[1].width = value
+      end,
+      getter = function(details)
+        return details.ticksOverlay[1].width
+      end,
+    },
+    { kind = "spacer" },
+    {
+      label = addonTable.Locales.SHOW,
+      kind = "checkbox",
+      setter = function(details, value)
+        details.ticksOverlay[2].show = value
+      end,
+      getter = function(details)
+        return details.ticksOverlay[2].show
+      end,
+    },
+    {
+      label = addonTable.Locales.SPELL_COST_X:format(2),
+      kind = "selector",
+      formatter = function(details)
+        local value = details.resource.ticks[2].spellID
+        if value == nil then
+          return NONE
+        else
+          return "|T" .. C_Spell.GetSpellTexture(value) .. ":15|t " .. C_Spell.GetSpellName(value)
+        end
+      end,
+      getter = function(details)
+        return details
+      end,
+      setter = function(details, _)
+      end,
+      callback = function(details)
+        addonTable.CallbackRegistry:TriggerEvent("Designer.SelectAbility", function(spellID)
+          if spellID ~= details.resource.ticks[2].spellID then
+            details.ticksOverlay[2].show = true
+            details.resource.ticks[2].spellID = spellID
+            addonTable.Designer.Options.Announce()
+          end
+        end)
+      end,
+    },
+    {
+      label = addonTable.Locales.SPELL_RANK,
+      kind = "slider",
+      min = 0, max = 12,
+      formatter = function(value)
+        return value ~= 0 and value or addonTable.Locales.MAX
+      end,
+      setter = function(details, value)
+        if value ~= 0 then
+          details.resource.ticks[2].rank = value
+        else
+          details.resource.ticks[2].rank = nil
+        end
+      end,
+      getter = function(details)
+        return details.resource.ticks[2].rank or 0
+      end,
+      hide = not addonTable.Constants.IsForever,
+    },
+    {
+      label = addonTable.Locales.COLOR,
+      kind = "colorPicker",
+      setter = function(details, value)
+        details.ticksOverlay[2].color = value
+      end,
+      getter = function(details)
+        return details.ticksOverlay[2].color
+      end,
+    },
+    {
+      label = addonTable.Locales.WIDTH,
+      kind = "slider",
+      min = 1, max = 20,
+      valuePattern = "%d",
+      setter = function(details, value)
+        details.ticksOverlay[2].width = value
+      end,
+      getter = function(details)
+        return details.ticksOverlay[2].width
+      end,
+    },
+  }
+}
+
 local pipIndex = {
   label = addonTable.Locales.GENERAL,
   entries = {
@@ -348,6 +536,72 @@ local classBarThresholds = {
       end,
       getter = function(details)
         return details.thresholdColors[3].color
+      end,
+    },
+    {
+      label = "4",
+      kind = "slider",
+      min = 0, max = 100,
+      valuePattern = "%d%%",
+      setter = function(details, value)
+        details.thresholdColors[4].limit = value / 100
+      end,
+      getter = function(details)
+        return details.thresholdColors[4].limit * 100
+      end,
+    },
+    {
+      label = addonTable.Locales.COLOR,
+      kind = "colorPicker",
+      setter = function(details, value)
+        details.thresholdColors[4].color = value
+      end,
+      getter = function(details)
+        return details.thresholdColors[4].color
+      end,
+    },
+    {
+      label = "5",
+      kind = "slider",
+      min = 0, max = 100,
+      valuePattern = "%d%%",
+      setter = function(details, value)
+        details.thresholdColors[5].limit = value / 100
+      end,
+      getter = function(details)
+        return details.thresholdColors[5].limit * 100
+      end,
+    },
+    {
+      label = addonTable.Locales.COLOR,
+      kind = "colorPicker",
+      setter = function(details, value)
+        details.thresholdColors[5].color = value
+      end,
+      getter = function(details)
+        return details.thresholdColors[5].color
+      end,
+    },
+    {
+      label = "6",
+      kind = "slider",
+      min = 0, max = 100,
+      valuePattern = "%d%%",
+      setter = function(details, value)
+        details.thresholdColors[6].limit = value / 100
+      end,
+      getter = function(details)
+        return details.thresholdColors[6].limit * 100
+      end,
+    },
+    {
+      label = addonTable.Locales.COLOR,
+      kind = "colorPicker",
+      setter = function(details, value)
+        details.thresholdColors[6].color = value
+      end,
+      getter = function(details)
+        return details.thresholdColors[6].color
       end,
     },
   }
@@ -708,10 +962,14 @@ addonTable.Designer.WidgetConfiguration = {
                 local labels = {
                   addonTable.Locales.SQUARE,
                   addonTable.Locales.BLIZZARD,
+                  addonTable.Locales.ACTION_BAR_BLIZZARD,
+                  addonTable.Locales.ACTION_BAR_SQUARE,
                 }
                 local values = {
                   "square",
-                  "blizzard"
+                  "blizzard",
+                  "actionBarBlizzard",
+                  "actionBarSquare",
                 }
                 return labels, values
               end,
@@ -1302,54 +1560,58 @@ addonTable.Designer.WidgetConfiguration = {
         },
       },
       ["rage"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["energy"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["mana"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["maelstrom"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["runic-power"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
-      },
-      ["pain"] = {
-        barTextureNoForegroundColor,
-        valueBarTexts,
-        classBarThresholds,
+        ticksOverlay,
       },
       ["fury"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["astral-power"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["insanity"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["focus"] = {
-        barTextureNoForegroundColor,
+        barTextureCostOverlay,
         valueBarTexts,
         classBarThresholds,
+        ticksOverlay,
       },
       ["runes"] = {
         runeBarTextures,
