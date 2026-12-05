@@ -157,7 +157,11 @@ end
 
 -- Sends the current session errors to another player using AceComm-3.0
 function addon:SendBugsToUser(player, session)
-	if type(player) ~= "string" or player:trim():len() < 2 then
+	if type(player) ~= "string" then
+		error(L["Player needs to be a valid name."])
+	end
+	player = player:trim()
+	if strlenutf8(player) < 2 then
 		error(L["Player needs to be a valid name."])
 	end
 	if not self.Serialize then
@@ -285,41 +289,6 @@ do
 		as:Embed(addon)
 	end
 
-	local popup = _G.StaticPopupDialogs
-	if type(popup) ~= "table" then
-		popup = {}
-	end
-	if type(popup.BugSackSendBugs) ~= "table" then
-		popup.BugSackSendBugs = {
-			text = L["Send all bugs from the currently viewed session (%d) in the sack to the player specified below."],
-			button1 = L["Send"],
-			button2 = CLOSE,
-			timeout = 0,
-			whileDead = true,
-			hideOnEscape = true,
-			hasEditBox = true,
-			OnAccept = function(self, data)
-				local recipient = self:GetEditBox():GetText()
-				addon:SendBugsToUser(recipient, data)
-			end,
-			OnShow = function(self)
-				self:GetButton1():Disable()
-			end,
-			EditBoxOnTextChanged = function(self)
-				local t = self:GetText()
-				local dialog = self:GetParent()
-				if t:len() > 2 and not t:find("%s") then
-					dialog:GetButton1():Enable()
-				else
-					dialog:GetButton1():Disable()
-				end
-			end,
-			enterClicksFirstButton = true,
-			--OnCancel = function() show() end, -- Need to wrap it so we don't pass |self| as an error argument to show().
-			preferredIndex = 1,
-		}
-	end
-
 	if type(BugSackDB) ~= "table" then
 		BugSackDB = {}
 	end
@@ -363,31 +332,42 @@ do
 	end
 	addon.db = sv
 
-	-- Make sure we grab any errors fired before bugsack loaded.
-	local session = addon:GetErrors(BugGrabber:GetSessionId())
-	if #session > 0 then
-		if not addon.db.mute then
-			local sound = LibSharedMedia:Fetch("sound", addon.db.soundMedia)
-			if addon.db.useMaster then
-				PlaySoundFile(sound, "Master")
-			else
-				PlaySoundFile(sound)
+	-- Wait until all BugSack files (sack.lua, config.lua, ldb.lua) have loaded
+	local initFrame = CreateFrame("Frame")
+	initFrame:SetScript("OnEvent", function(self, event, name)
+		if name == addonName then
+			self:UnregisterEvent(event)
+			self:SetScript("OnEvent", nil)
+
+			if addon.RegisterComm then
+				addon:RegisterComm("BugSack", "OnBugComm")
+			end
+
+			-- Set up our error event handler
+			EventRegistry:RegisterCallback("BugGrabber.BugGrabbed", onError, {})
+			EventRegistry:TriggerEvent("BugGrabber.DisplayRegistered")
+
+			-- Make sure we grab any errors fired before BugSack finished loading.
+			local sessionId = BugGrabber:GetSessionId()
+			local session = addon:GetErrors(sessionId)
+			if #session > 0 then
+				if not addon.db.mute then
+					local sound = LibSharedMedia:Fetch("sound", addon.db.soundMedia)
+					if addon.db.useMaster then
+						PlaySoundFile(sound, "Master")
+					else
+						PlaySoundFile(sound)
+					end
+				end
+				if addon.db.chatframe then
+					print(L["There's a bug in your soup!"])
+				end
+				if addon.db.auto and not InCombatLockdown() then
+					addon:OpenSack()
+				end
+				addon:UpdateDisplay()
 			end
 		end
-		if addon.db.chatframe then
-			print(L["There's a bug in your soup!"])
-		end
-		if addon.db.auto then
-			addon:OpenSack()
-		end
-		addon:UpdateDisplay()
-	end
-
-	if addon.RegisterComm then
-		addon:RegisterComm("BugSack", "OnBugComm")
-	end
-
-	-- Set up our error event handler
-	EventRegistry:RegisterCallback("BugGrabber.BugGrabbed", onError, {})
-	EventRegistry:TriggerEvent("BugGrabber.DisplayRegistered")
+	end)
+	initFrame:RegisterEvent("ADDON_LOADED")
 end
