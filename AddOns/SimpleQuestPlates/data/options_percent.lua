@@ -73,6 +73,7 @@ function SQP:CreatePercentOptions(content)
             if oc.percentAnimationsEnabled then oc.percentAnimationsEnabled:SetChecked(D.percentAnimationsEnabled) end
             SQP:SetSetting('showPercentIcon', D.showPercentIcon)
             SQP:SetSetting('percentShowIconBackground', D.percentShowIconBackground)
+            SQP:SetSetting('percentHideMainIcon', nil)
             SQP:SetSetting('percentLevelChip', nil)
             SQP:SetSetting('percentSignSide', D.percentSignSide)
             SQP:SetSetting('animateQuestIcons', D.animateQuestIcons)

@@ -18,7 +18,7 @@ local function BuildDisplayModes(parent, yOffset)
     local row = CreateFrame("Frame", nil, parent)
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, yOffset)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, yOffset)
-    row:SetHeight(22)
+    row:SetHeight(44)
     local left, right = SQP:CreateOptionColumns(row)
 
     local task = SQP:CreateStyledCheckbox(left, SQP.L["Task Icons"])
@@ -61,6 +61,16 @@ local function BuildDisplayModes(parent, yOffset)
         SQP:UpdatePreviewManually()
     end)
     SQP:SetControlTooltip(text, SQP.L["Use objective ratio text. Forever keeps its frame; Classic shows bare text."])
+
+    local hideMainIcon = SQP:CreateStyledCheckbox(left, SQP.L["Hide Main Icon"])
+    hideMainIcon:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -22)
+    hideMainIcon:SetPoint("TOPRIGHT", left, "TOPRIGHT", 0, -22)
+    hideMainIcon.checkbox:SetChecked(SQPSettings.hideMainIcon == true)
+    hideMainIcon.checkbox:SetScript("OnClick", function(self)
+        SQP:SetSetting("hideMainIcon", self:GetChecked() and true or false)
+        SQP:RefreshAllNameplates()
+    end)
+    SQP:SetControlTooltip(hideMainIcon, SQP.L["Hide the main background texture on quest types that use the Global setting."])
 end
 
 -- Global behavior toggles and the reset action.
@@ -156,7 +166,7 @@ local function BuildDisplayPage(leftColumn, rightColumn, generalCard)
         local c = displayCard.content
         local yOffset = -8
         BuildDisplayModes(c, yOffset)
-        yOffset = yOffset - 28
+        yOffset = yOffset - 50
 
         -- Side buttons are self-describing; no extra heading row.
         local sides = _G.RGXUI:CreateButtonGroup(c, { SQP.L["Left Side"], SQP.L["Right Side"] },

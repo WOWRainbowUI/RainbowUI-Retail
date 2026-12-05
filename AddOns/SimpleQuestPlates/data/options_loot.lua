@@ -76,6 +76,7 @@ function SQP:CreateLootOptions(content)
             if oc.lootAnimationsEnabled then oc.lootAnimationsEnabled:SetChecked(D.lootAnimationsEnabled) end
             SQP:SetSetting('showLootIcon',      D.showLootIcon)
             SQP:SetSetting('lootShowIconBackground', D.lootShowIconBackground)
+            SQP:SetSetting('lootHideMainIcon', nil)
             SQP:SetSetting('lootLevelChip', nil)
             SQP:SetSetting('animateQuestIcons', D.animateQuestIcons)
             SQP:SetSetting('lootAnimateMain',   D.lootAnimateMain)

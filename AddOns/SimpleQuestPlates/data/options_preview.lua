@@ -691,8 +691,7 @@ function SQP:CreatePreviewSection(parent)
         local previewTypeKey = self.questType or "kill"
         pcall(SQP.UpdateQuestFont, SQP, iconText, iconTextOutline, percentIcon, percentIconOutline, previewTypeKey)
 
-        -- Main icon tinting removed (redundant with color controls)
-        icon:SetVertexColor(1, 1, 1, 1)
+        SQP:ApplyMainIconVisibility(icon, previewTypeKey)
 
         local killTintEnabled = SQPSettings.killTintIcon and SQPSettings.killTintIconColor
         local lootTintEnabled = SQPSettings.lootTintIcon and SQPSettings.lootTintIconColor
@@ -833,7 +832,7 @@ function SQP:CreatePreviewSection(parent)
                 end
                 -- Same updater as live plates; do not maintain a parallel size
                 -- path in the preview.
-                SQP:UpdateUnifiedChip(questFrame)
+                SQP:UpdateUnifiedChip(questFrame, previewTypeKey)
             else
                 self.questChip:Hide()
             end

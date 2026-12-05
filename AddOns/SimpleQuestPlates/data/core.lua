@@ -165,6 +165,7 @@ SQP.DEFAULTS = {
     lootAnimationIntensity = 100,
     percentAnimationIntensity = 100,
     showIconBackground = true, -- Legacy shared display style toggle
+    hideMainIcon = false,
     -- Per-type background overrides are absent by default and inherit Global.
     killIconOffsetX = 1,
     killIconOffsetY = 16,

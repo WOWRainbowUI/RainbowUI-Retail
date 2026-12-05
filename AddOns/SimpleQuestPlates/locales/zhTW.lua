@@ -351,3 +351,10 @@ L["Toast Animation"] = "提示動畫"
 L["Color"] = "顏色"
 
 L["Preview — "] = "預覽 — "
+
+-- Rainbow UI: main icon visibility options.
+L["Hide Main Icon"] = "隱藏主要圖示"
+L["Show Main Icon"] = "顯示主要圖示"
+L["Use Global"] = "使用全域設定"
+L["Hide the main background texture on quest types that use the Global setting."] = "隱藏使用全域設定之任務類型的主要背景材質。"
+L["Control the main background texture without changing Text Mode or task icons."] = "控制主要背景材質，不影響文字模式或任務類型圖示。"

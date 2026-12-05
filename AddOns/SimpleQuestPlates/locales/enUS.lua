@@ -267,3 +267,10 @@ L["Disable overlays"] = "Disable overlays"
 L["Enable overlays"] = "Enable overlays"
 L["Move around minimap"] = "Move around minimap"
 L["Hide minimap icon"] = "Hide minimap icon"
+
+-- Rainbow UI: main icon visibility options.
+L["Hide Main Icon"] = "Hide Main Icon"
+L["Show Main Icon"] = "Show Main Icon"
+L["Use Global"] = "Use Global"
+L["Hide the main background texture on quest types that use the Global setting."] = "Hide the main background texture on quest types that use the Global setting."
+L["Control the main background texture without changing Text Mode or task icons."] = "Control the main background texture without changing Text Mode or task icons."

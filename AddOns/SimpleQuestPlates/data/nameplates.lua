@@ -77,6 +77,14 @@ function SQP:UsesTextMode(typeKey)
     return value == false
 end
 
+-- Change the artwork's vertex alpha, leaving region visibility, anchors and
+-- the independent animation alpha alone.
+function SQP:ApplyMainIconVisibility(texture, typeKey)
+    local hidden = SQPSettings[typeKey .. "HideMainIcon"]
+    if hidden == nil then hidden = SQPSettings.hideMainIcon end
+    texture:SetVertexColor(1, 1, 1, hidden == true and 0 or 1)
+end
+
 -- Background choice and text format are independent: Forever can retain
 -- its chip while Text Mode formats the count as an objective ratio.
 function SQP:GetDisplayStyle(typeKey)
@@ -201,7 +209,7 @@ end
 
 -- Background geometry follows the normal quest icon dimensions, not font size.
 -- Global Scale scales the overlay; Font Size changes only its text.
-function SQP:UpdateUnifiedChip(questFrame)
+function SQP:UpdateUnifiedChip(questFrame, typeKey)
     local chip = questFrame and questFrame.levelChip
     if not chip then
         return
@@ -220,6 +228,7 @@ function SQP:UpdateUnifiedChip(questFrame)
     chip:SetPoint("CENTER", iconText, "CENTER", 0, 0)
     chip:SetSize(28, 22)
     self:ApplyChipTexture(chip)
+    self:ApplyMainIconVisibility(chip.background, typeKey)
     chip:Show()
 end
 
@@ -886,8 +895,11 @@ function SQP:RefreshAllNameplates()
                 end
             end
             
-            -- Main icon tinting removed (redundant with color controls)
-            questFrame.icon:SetVertexColor(1, 1, 1, 1)
+            local typeKey = (questFrame.hasItem and "loot") or (questFrame.questType == 3 and "percent") or "kill"
+            self:ApplyMainIconVisibility(questFrame.icon, typeKey)
+            if questFrame.levelChip then
+                self:ApplyMainIconVisibility(questFrame.levelChip.background, typeKey)
+            end
 
             local killTintEnabled = SQPSettings.killTintIcon and SQPSettings.killTintIconColor
             local killTintR, killTintG, killTintB, killTintA = 1, 1, 1, 1

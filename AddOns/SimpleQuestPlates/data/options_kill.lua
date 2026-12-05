@@ -78,6 +78,7 @@ function SQP:CreateKillOptions(content)
             if oc.killAnimationsEnabled then oc.killAnimationsEnabled:SetChecked(D.killAnimationsEnabled) end
             SQP:SetSetting('showKillIcon',      D.showKillIcon)
             SQP:SetSetting('killShowIconBackground', D.killShowIconBackground)
+            SQP:SetSetting('killHideMainIcon', nil)
             SQP:SetSetting('killLevelChip', nil)
             SQP:SetSetting('animateQuestIcons', D.animateQuestIcons)
             SQP:SetSetting('killAnimateMain',   D.killAnimateMain)
