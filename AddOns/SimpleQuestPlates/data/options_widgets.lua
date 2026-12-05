@@ -312,6 +312,8 @@ function SQP:CreateDisplayStyleSection(parent, typeKey, activatePreviewFn, yOffs
         return value == false
     end
 
+    local visibilityKey = typeKey and (typeKey .. "HideMainIcon")
+    local visibility
     local function UpdateStyleButtons()
         local dd = SQP.optionControls[settingKey .. "StyleDropdown"]
         if dd and type(dd.SetValue) == "function" then
@@ -320,6 +322,10 @@ function SQP:CreateDisplayStyleSection(parent, typeKey, activatePreviewFn, yOffs
         local box = SQP.optionControls[settingKey .. "TextOnly"]
         if box and type(box.SetChecked) == "function" then
             box:SetChecked(IsTextMode())
+        end
+        if visibility then
+            local hidden = SQPSettings[visibilityKey]
+            visibility:SetValue(hidden == nil and "inherit" or (hidden and "hide" or "show"))
         end
     end
 
@@ -384,6 +390,32 @@ function SQP:CreateDisplayStyleSection(parent, typeKey, activatePreviewFn, yOffs
     end)
     SQP:SetControlTooltip(textFrame, "Use objective ratio text. Forever keeps its frame; Classic shows bare text. Unticking inherits Global text formatting.")
     if not opts.textRowY then yOffset = yOffset - 22 end
+
+    if visibilityKey then
+        visibility = Drops:CreateNestedDropdown(parent, {
+            label = "Hide Main Icon",
+            width = 300,
+            buttonWidth = 290,
+            triggerStyle = "retail",
+            items = {
+                { text = "Use Global", value = "inherit" },
+                { text = "Show Main Icon", value = "show" },
+                { text = "Hide Main Icon", value = "hide" },
+            },
+            onChange = function(value)
+                local hidden
+                if value ~= "inherit" then hidden = value == "hide" end
+                SQP:SetSetting(visibilityKey, hidden)
+                ApplyStyle()
+            end,
+        })
+        if visibility then
+            visibility:SetPoint("TOPLEFT", 8, yOffset)
+            visibility:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, yOffset)
+            SQP:SetControlTooltip(visibility, "Control the main background texture without changing Text Mode or task icons.")
+            yOffset = yOffset - 44
+        end
+    end
 
     UpdateStyleButtons()
     if self.optionControls then
