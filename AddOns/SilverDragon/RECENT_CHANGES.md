@@ -1,5 +1,6 @@
-## Changed in v2026.42
+## Changed in v2026.43
 
-* Forever: added new data for all the classic zones
-* Try to avoid an obscure error that seems to happen with the History tooltip
+* Update for 12.1.7
+* The minimap tracking scan method has been disabled, since Blizzard protected it
+* Twilight Highlands: give Julak-Doom a route
 
