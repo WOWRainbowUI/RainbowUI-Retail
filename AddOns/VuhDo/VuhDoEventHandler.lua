@@ -1040,6 +1040,8 @@ local function VUHDO_init()
 		VUHDO_RAID = { };
 	end
 
+	VUHDO_clearAllUnitInfoSecrets();
+
 	tHasPerCharacterConfig = _G["VUHDO_CONFIG"] and true or false;
 
 	VUHDO_loadCurrentProfile(); -- 1. Diese Reihenfolge scheint wichtig zu sein, erzeugt

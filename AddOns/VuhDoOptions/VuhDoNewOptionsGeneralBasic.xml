@@ -335,7 +335,7 @@
 
 			<Frame name="$parentGeneralPanel" inherits="VuhDoPanelTemplate">
 				<Size>
-					<AbsDimension x="190" y="165" />
+					<AbsDimension x="200" y="165" />
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT">
@@ -372,7 +372,7 @@
 
 					<Frame name="$parentMaxEmergenciesSlider" inherits="VuhDoHSliderTemplate">
 						<Size>
-							<AbsDimension x="150" y="50" />
+							<AbsDimension x="160" y="50" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
@@ -393,7 +393,7 @@
 
 					<Frame name="$parentIrrelevantSlider" inherits="VuhDoHSliderTemplate">
 						<Size>
-							<AbsDimension x="150" y="50" />
+							<AbsDimension x="160" y="50" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">

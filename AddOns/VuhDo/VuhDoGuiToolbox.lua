@@ -35,7 +35,15 @@ local VUHDO_FONT_CYRILLIC_FALLBACK_PATH = "Interface\\AddOns\\VuhDo\\Fonts\\arib
 local VUHDO_FONT_FAMILY_ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditionalchinese" };
 local VUHDO_FONT_FAMILY_NON_ROMAN_ALPHABETS = { "russian", "korean", "simplifiedchinese", "traditionalchinese" };
 
+local VUHDO_FONT_LOCALE_ALPHABETS = {
+	["koKR"] = "korean",
+	["zhCN"] = "simplifiedchinese",
+	["zhTW"] = "traditionalchinese",
+};
+
 local sIsNotInChina = GetLocale() ~= "zhCN" and GetLocale() ~= "zhTW" and GetLocale() ~= "koKR";
+local sLocaleAlphabet =VUHDO_FONT_LOCALE_ALPHABETS[GetLocale()];
+
 local sCjkFontSize = 12;
 local sIsManaBar = { };
 local sIsSideBarLeft = { };
@@ -485,31 +493,34 @@ end
 
 
 
---
-local tSetFontSuccess;
-local tIsValid;
-function VUHDO_isValidFontPath(aFontPath)
+do
+	--
+	local tIsValid;
+	function VUHDO_isValidFontPath(aFontPath)
 
-	if (aFontPath or "") == "" then
-		return false;
-	end
+		if (aFontPath or "") == "" then
+			return false;
+		end
 
-	tIsValid = sFontValidationCache[aFontPath];
+		tIsValid = sFontValidationCache[aFontPath];
 
-	if tIsValid ~= nil then
+		if tIsValid ~= nil then
+			return tIsValid;
+		end
+
+		if not sFontTestRegion then
+			sFontTestRegion = UIParent:CreateFontString(nil, "BACKGROUND");
+		end
+
+		tIsValid = pcall(sFontTestRegion.SetFont, sFontTestRegion, aFontPath, 10, "");
+
+		sFontValidationCache[aFontPath] = tIsValid;
+
 		return tIsValid;
+
 	end
 
-	if not sFontTestRegion then
-		sFontTestRegion = UIParent:CreateFontString(nil, "BACKGROUND");
-	end
 
-	tSetFontSuccess, tIsValid = pcall(sFontTestRegion.SetFont, sFontTestRegion, aFontPath, 10, "");
-	tIsValid = (tSetFontSuccess and tIsValid) and true or false;
-
-	sFontValidationCache[aFontPath] = tIsValid;
-
-	return tIsValid;
 
 end
 
@@ -635,20 +646,54 @@ do
 	--
 	local tMemberPath;
 	local tMemberFont;
-	local tFamilyKey;
 	local tFamilyName;
 	local tMembers;
 	local tFamily;
 	local tShadowAlpha;
+	local tFontPathKey;
+	local tFlags;
+	local tIsForceCyrillicFallback;
+	local tFamiliesByPath;
+	local tFamiliesBySize;
+	local tFamiliesByFlags;
+	local tFamiliesByShadow;
 	local function VUHDO_getFontFamily(aFontPath, aSize, aFlags, aShadowAlpha)
 
 		tShadowAlpha = aShadowAlpha or 1;
+		tFontPathKey = aFontPath or "";
+		tFlags = aFlags or "";
 
-		tFamilyKey = (aFontPath or "") .. "\031" .. (aSize or 0) .. "\031" .. (aFlags or "")
-			.. "\031" .. tostring(VUHDO_CONFIG["IS_FORCE_CYRILLIC_FALLBACK"])
-			.. "\031" .. tShadowAlpha;
+		tIsForceCyrillicFallback = VUHDO_CONFIG["IS_FORCE_CYRILLIC_FALLBACK"] and true or false;
 
-		tFamily = sFontFamilyCache[tFamilyKey];
+		tFamiliesByPath = sFontFamilyCache[tIsForceCyrillicFallback];
+
+		if not tFamiliesByPath then
+			tFamiliesByPath = { };
+			sFontFamilyCache[tIsForceCyrillicFallback] = tFamiliesByPath;
+		end
+
+		tFamiliesBySize = tFamiliesByPath[tFontPathKey];
+
+		if not tFamiliesBySize then
+			tFamiliesBySize = { };
+			tFamiliesByPath[tFontPathKey] = tFamiliesBySize;
+		end
+
+		tFamiliesByFlags = tFamiliesBySize[aSize or 0];
+
+		if not tFamiliesByFlags then
+			tFamiliesByFlags = { };
+			tFamiliesBySize[aSize or 0] = tFamiliesByFlags;
+		end
+
+		tFamiliesByShadow = tFamiliesByFlags[tFlags];
+
+		if not tFamiliesByShadow then
+			tFamiliesByShadow = { };
+			tFamiliesByFlags[tFlags] = tFamiliesByShadow;
+		end
+
+		tFamily = tFamiliesByShadow[tShadowAlpha];
 
 		if tFamily then
 			return tFamily;
@@ -659,12 +704,14 @@ do
 				["alphabet"] = "roman",
 				["file"] = aFontPath,
 				["height"] = aSize,
-				["flags"] = aFlags or "",
+				["flags"] = tFlags,
 			},
 		};
 
 		for _, tAlphabet in ipairs(VUHDO_FONT_FAMILY_NON_ROMAN_ALPHABETS) do
-			if tAlphabet == "russian" then
+			if tAlphabet == sLocaleAlphabet then
+				tMemberPath = aFontPath;
+			elseif tAlphabet == "russian" then
 				tMemberPath = VUHDO_resolveCyrillicFontPath(aFontPath);
 			else
 				tMemberPath = VUHDO_getAlphabetFontPath(tAlphabet);
@@ -682,7 +729,7 @@ do
 				["alphabet"] = tAlphabet,
 				["file"] = tMemberPath,
 				["height"] = aSize,
-				["flags"] = aFlags or "",
+				["flags"] = tFlags,
 			});
 		end
 
@@ -701,7 +748,7 @@ do
 			tMemberFont:SetShadowColor(0, 0, 0, tShadowAlpha);
 		end
 
-		sFontFamilyCache[tFamilyKey] = tFamily;
+		tFamiliesByShadow[tShadowAlpha] = tFamily;
 
 		return tFamily;
 
@@ -1228,7 +1275,7 @@ local function VUHDO_hideBlizzTarget()
 	VUHDO_unregisterAndSaveEvents(true, TargetFrame, TargetFrameToT, FocusFrameToT);
 	VUHDO_unregisterAndSaveEvents(false, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBar, TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar);
 
-	ComboFrame:ClearAllPoints();
+	return;
 
 end
 
@@ -1240,7 +1287,7 @@ local function VUHDO_showBlizzTarget()
 	VUHDO_registerOriginalEvents(true, TargetFrame, TargetFrameToT, FocusFrameToT);
 	VUHDO_registerOriginalEvents(false, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBar, TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar);
 
-	VUHDO_PixelUtil.SetPoint(ComboFrame, "TOPRIGHT", "TargetFrame", "TOPRIGHT", -44, -9);
+	return;
 
 end
 

@@ -37,6 +37,36 @@ end
 
 
 
+--
+local tRaid;
+function VUHDO_clearAllUnitInfoSecrets()
+
+	tRaid = _G["VUHDO_RAID"];
+
+	if not tRaid then
+		return;
+	end
+
+	for _, tInfo in pairs(tRaid) do
+		tInfo["blizzardClassColor"] = nil;
+		tInfo["hasSecretClass"] = nil;
+		tInfo["hasSecretHealth"] = nil;
+		tInfo["hasSecretHealthMax"] = nil;
+		tInfo["hasSecretPower"] = nil;
+		tInfo["hasSecretName"] = nil;
+		tInfo["hasSecretIdentity"] = nil;
+		tInfo["hasSecretCharmed"] = nil;
+		tInfo["hasSecretRaidIcon"] = nil;
+		tInfo["hasSecretRange"] = nil;
+		tInfo["hasSecretThreat"] = nil;
+	end
+
+	return;
+
+end
+
+
+
 VUHDO_RAID_NAMES = { };
 local VUHDO_RAID_NAMES = VUHDO_RAID_NAMES;
 
