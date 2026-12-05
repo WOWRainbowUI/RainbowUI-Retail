@@ -596,41 +596,41 @@ end
 
 if not C_ScriptErrors then
 	local real_seterrorhandler = seterrorhandler
+	local issecretvalue = issecretvalue
+	local lastWarningTime = 0
 
 	local grabError
 	do
-		local issecretvalue = issecretvalue or function() return false end
 		local GetErrorStack
 		do
 			local GetCallstackHeight, GetErrorCallstackHeight, debugstack = GetCallstackHeight, GetErrorCallstackHeight, debugstack
-			function GetErrorStack(stackLevel, localsLevel) -- This code is lifted from Blizzard's error handler, and adapted to compensate for GetErrorCallstackHeight sometimes being nil
+			function GetErrorStack() -- This code is lifted from Blizzard's error handler, and adapted to compensate for GetErrorCallstackHeight sometimes being nil
 				local currentStackHeight = GetCallstackHeight()
 				local errorCallStackHeight = GetErrorCallstackHeight()
-				if not stackLevel and errorCallStackHeight then
+				if errorCallStackHeight then
 					local errorStackOffset = errorCallStackHeight - 1
 					local debugStackLevel = currentStackHeight - errorStackOffset
 
 					local stack = debugstack(debugStackLevel)
 					if issecretvalue(stack) then
-						return "debugstack() returned secrets.", localsLevel or debugStackLevel
+						return "debugstack() returned secrets.", debugStackLevel
 					elseif stack == "" then
-						return nil, localsLevel or debugStackLevel
+						return nil, debugStackLevel
 					elseif stack then
-						return stack, localsLevel or debugStackLevel
+						return stack, debugStackLevel
 					else
-						return "debugstack() returned nil.", localsLevel or debugStackLevel
+						return "debugstack() returned nil.", debugStackLevel
 					end
 				else
-					local level = stackLevel or 3
-					local stack = debugstack(level)
+					local stack = debugstack(3)
 					if issecretvalue(stack) then
-						return "debugstack() returned secrets.", localsLevel or level
+						return "debugstack() returned secrets.", 3
 					elseif stack == "" then
-						return nil, localsLevel or level
+						return nil, 3
 					elseif stack then
-						return stack, localsLevel or level
+						return stack, 3
 					else
-						return "debugstack() returned nil.", localsLevel or level
+						return "debugstack() returned nil.", 3
 					end
 				end
 			end
@@ -651,8 +651,7 @@ if not C_ScriptErrors then
 			end
 		end
 
-		local lastWarningTime = 0
-		function grabError(errorMessage, isSimple, stackLevel, localsLevel)
+		function grabError(errorMessage)
 			-- Flood protection --
 			local curGetTime = GetTime()
 			msgsAllowed = msgsAllowed + (curGetTime - msgsAllowedLastTime) * BUGGRABBER_ERRORS_PER_SEC_BEFORE_THROTTLE
@@ -680,7 +679,7 @@ if not C_ScriptErrors then
 				return
 			end
 			errorMessage = tostring(errorMessage)
-			if issecretvalue(errorMessage) or (not isSimple and errorMessage:find("BugGrabber", nil, true)) then
+			if issecretvalue(errorMessage) or errorMessage:find("BugGrabber", nil, true) then
 				print("|cffffff00BugGrabber|r:", errorMessage)
 				return
 			end
@@ -690,27 +689,16 @@ if not C_ScriptErrors then
 			local errorObject, positionInDatabase = fetchFromDatabase(db, errorMessage)
 
 			if not errorObject then -- New error
-				-- Store the error
-				if isSimple then
-					errorObject = {
-						message = errorMessage,
-						session = addon:GetSessionId(),
-						time = time(),
-						counter = 1,
-					}
-					StoreError(errorObject)
-				else
-					errorObject = {
-						message = errorMessage,
-						session = addon:GetSessionId(),
-						time = time(),
-						counter = 1,
-					}
-					StoreError(errorObject) -- Always store the error before checking stack/locals incase something goes wrong whilst calling them
-					local stack, level = GetErrorStack(stackLevel, localsLevel)
-					errorObject.stack = stack
-					errorObject.locals = GetErrorLocals(level)
-				end
+				errorObject = {
+					message = errorMessage,
+					session = addon:GetSessionId(),
+					time = time(),
+					counter = 1,
+				}
+				StoreError(errorObject) -- Always store the error before checking stack/locals incase something goes wrong whilst calling them
+				local stack, level = GetErrorStack()
+				errorObject.stack = stack
+				errorObject.locals = GetErrorLocals(level)
 				if not isDisplayRegistered and not displayObjectName then
 					local link = addon:GetChatLink(errorObject)
 					local msg = L.ERROR_DETECTED:format(link)
@@ -726,11 +714,9 @@ if not C_ScriptErrors then
 					errorObject.time = time()
 
 					errorObject.session = session
-					if not isSimple then
-						local stack, level = GetErrorStack(stackLevel, localsLevel)
-						errorObject.stack = stack
-						errorObject.locals = GetErrorLocals(level)
-					end
+					local stack, level = GetErrorStack()
+					errorObject.stack = stack
+					errorObject.locals = GetErrorLocals(level)
 
 					if not isDisplayRegistered and not displayObjectName then
 						local link = addon:GetChatLink(errorObject)
@@ -754,9 +740,9 @@ if not C_ScriptErrors then
 								print(msg)
 							end
 
-							if not isSimple and elapsed > 120 then
+							if elapsed > 120 then
 								-- More than 2 minutes, update the stack again
-								local stack, level = GetErrorStack(stackLevel, localsLevel)
+								local stack, level = GetErrorStack()
 								errorObject.stack = stack
 								errorObject.locals = GetErrorLocals(level)
 							end
@@ -770,15 +756,136 @@ if not C_ScriptErrors then
 		end
 	end
 
+	local function grabEvent(errorMessage, stack, locals, checkSelf)
+		-- Flood protection --
+		local curGetTime = GetTime()
+		msgsAllowed = msgsAllowed + (curGetTime - msgsAllowedLastTime) * BUGGRABBER_ERRORS_PER_SEC_BEFORE_THROTTLE
+		msgsAllowedLastTime = curGetTime
+		if msgsAllowed < 1 then
+			if not paused then
+				if bugGrabberParentAddon == STANDALONE_NAME then
+					if curGetTime > lastWarningTime + 10 then
+						print(L.BUGGRABBER_STOPPED)
+						lastWarningTime = curGetTime
+					end
+				end
+				paused = true
+			end
+			return
+		end
+		paused = false
+		if msgsAllowed > BUGGRABBER_ERRORS_PER_SEC_BEFORE_THROTTLE then
+			msgsAllowed = BUGGRABBER_ERRORS_PER_SEC_BEFORE_THROTTLE
+		end
+		msgsAllowed = msgsAllowed - 1
+
+		if issecretvalue(errorMessage) then
+			print("|cffffff00BugGrabber|r:", errorMessage)
+			return
+		end
+		errorMessage = tostring(errorMessage)
+		if issecretvalue(errorMessage) or (checkSelf and errorMessage:find("BugGrabber", nil, true)) then
+			print("|cffffff00BugGrabber|r:", errorMessage)
+			return
+		end
+
+		if issecretvalue(stack) then
+			stack = "debugstack() returned secrets."
+		elseif stack == "" then
+			stack = nil
+		end
+
+		if issecretvalue(locals) then
+			locals = "debuglocals() returned secrets."
+		elseif locals == "" then
+			locals = nil
+		end
+
+		-- Insert the error into the database if it's not there
+		-- already. If it is, just increment the counter.
+		local errorObject, positionInDatabase = fetchFromDatabase(db, errorMessage)
+
+		if not errorObject then -- New error
+			errorObject = {
+				message = errorMessage,
+				session = addon:GetSessionId(),
+				time = time(),
+				counter = 1,
+				stack = stack,
+				locals = locals,
+			}
+			StoreError(errorObject)
+			if not isDisplayRegistered and not displayObjectName then
+				local link = addon:GetChatLink(errorObject)
+				local msg = L.ERROR_DETECTED:format(link)
+				print(msg)
+			end
+		else -- Old error
+			errorObject.counter = (type(errorObject.counter) == "number" and errorObject.counter or 0) + 1
+			local session = addon:GetSessionId()
+			if errorObject.session ~= session then -- Error from a different session, update it
+				-- Do not re-arrange this error in the DB unless it's from an older session
+				table.remove(db, positionInDatabase)
+				StoreError(errorObject)
+				errorObject.time = time()
+
+				errorObject.session = session
+				if stack then
+					errorObject.stack = stack
+					errorObject.locals = locals
+				end
+
+				if not isDisplayRegistered and not displayObjectName then
+					local link = addon:GetChatLink(errorObject)
+					local msg = L.ERROR_DETECTED:format(link)
+					print(msg)
+				end
+			else
+				local curTime = time()
+				local elapsed = type(errorObject.time) == "number" and (curTime - errorObject.time) or 0
+				errorObject.time = curTime
+				if elapsed > 10 then
+					-- Do not re-arrange this error in the DB unless 10 seconds have elapsed since the last time the error occured (timer will reset if the error is spamming)
+					table.remove(db, positionInDatabase)
+					StoreError(errorObject)
+
+					if elapsed > 30 then
+						-- Throttle the print
+						if not isDisplayRegistered and not displayObjectName then
+							local link = addon:GetChatLink(errorObject)
+							local msg = L.ERROR_DETECTED:format(link)
+							print(msg)
+						end
+
+						if stack and elapsed > 120 then
+							-- More than 2 minutes, update the stack again
+							errorObject.stack = stack
+							errorObject.locals = locals
+						end
+					end
+				end
+			end
+		end
+
+		local tableID = tostring(errorObject)
+		EventRegistry:TriggerEvent("BugGrabber.BugGrabbed", tableID)
+	end
+
 	local events = {}
 	do
+		local debugstack, debuglocals = debugstack, debuglocals
 		function events:ADDON_ACTION_FORBIDDEN(event, addonName, addonFunc)
 			local name = (addonName and addonName ~= "") and addonName or "<name>"
 			if not badAddons[name] then
 				badAddons[name] = true
 				local func = (addonFunc and addonFunc ~= "") and addonFunc or "<func>"
 				local msg = L.ADDON_CALL_PROTECTED:format(event, name, func)
-				grabError(msg, nil, 5, 6)
+				local stack = debugstack(3)
+				if not issecretvalue(stack) and not stack then
+					stack = "debugstack() returned nil."
+				end
+				local locals = debuglocals(4)
+				grabEvent(msg, stack, locals, true)
 				if paused then
 					badAddons[name] = nil
 				end
@@ -796,7 +903,7 @@ if not C_ScriptErrors then
 	function events:LUA_WARNING(_, warningText)
 		if not warningText then warningText = "" end
 		warningText = "LUA_WARNING: " .. warningText
-		grabError(warningText, true)
+		grabEvent(warningText)
 	end
 	ScriptErrorsFrame:UnregisterEvent("LUA_WARNING")
 
@@ -813,9 +920,7 @@ if not C_ScriptErrors then
 		frame.SetScript = noop
 	end
 
-	real_seterrorhandler(function(errorMessage)
-		return grabError(errorMessage)
-	end)
+	real_seterrorhandler(grabError)
 	function seterrorhandler() end
 end
 
