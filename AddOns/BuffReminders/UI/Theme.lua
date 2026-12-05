@@ -13,79 +13,83 @@ local BR = ns
 local CLEAR = { 0, 0, 0, 0 }
 local WHITE = { 1, 1, 1, 1 }
 
----@param c number[]
+---@param c RGBA
 ---@param a number
----@return number[]
+---@return RGBA
 local function Alpha(c, a)
     return { c[1], c[2], c[3], a }
 end
 
 ---@param c number
----@return number[]
+---@return RGBA
 local function Grey(c)
     return { c, c, c, 1 }
 end
 
 ---@class ThemeStyle A painted surface state: fill, 1 px edge, 1 px line under the top edge, text
----@field top number[]
----@field bottom number[]
----@field edge number[]
----@field line number[]
----@field text? number[]
+---@field top RGBA
+---@field bottom RGBA
+---@field edge RGBA
+---@field line RGBA
+---@field text? RGBA
 ---@field offset? number Downward shift of the text in pixels
----@field mark? number[] Checkmark color
----@field ring? number[] Focus ring color
----@field knobTop? number[]
----@field knobBottom? number[]
----@field sheen? number[] Line under the top edge of a knob or segment
----@field divider? number[] Dropdown line between the field and the arrow cap
----@field capTop? number[] Dropdown arrow cap
----@field capBottom? number[]
----@field capLine? number[]
----@field arrow? number[] Dropdown arrow
----@field title? number[] Tooltip title
----@field desc? number[] Tooltip description
+---@field mark? RGBA Checkmark color
+---@field ring? RGBA Focus ring color
+---@field knobTop? RGBA
+---@field knobBottom? RGBA
+---@field sheen? RGBA Line under the top edge of a knob or segment
+---@field divider? RGBA Dropdown line between the field and the arrow cap
+---@field capTop? RGBA Dropdown arrow cap
+---@field capBottom? RGBA
+---@field capLine? RGBA
+---@field arrow? RGBA Dropdown arrow
+---@field title? RGBA Tooltip title
+---@field desc? RGBA Tooltip description
 
 ---@class EditBoxTokens
 ---@field normal ThemeStyle
 ---@field hover ThemeStyle
 ---@field focus ThemeStyle
 ---@field disabled ThemeStyle
----@field readOnly number[]
----@field defaultText number[] Text of a field that shows the default value
----@field cursor? number[] nil = the cursor keeps the client color
+---@field readOnly RGBA
+---@field defaultText RGBA Text of a field that shows the default value
+---@field cursor? RGBA nil = the cursor keeps the client color
 
 ---@class SwatchTokens
----@field normal number[]
----@field hover number[]
----@field open? number[] Edge while the color picker is open; nil = the state is not drawn
----@field disabled number[]
----@field inner number[]
+---@field normal RGBA
+---@field hover RGBA
+---@field open? RGBA Edge while the color picker is open; nil = the state is not drawn
+---@field disabled RGBA
+---@field inner RGBA
+
+---@class NewTagTokens
+---@field text RGBA
+---@field glow RGBA Peak color of the pulsing glow behind the text
 
 ---@class ScrollbarTokens
 ---@field trackInset number
----@field trackLeft number[]
----@field trackRight number[]
----@field trackEdge number[]
----@field sheen number[]
----@field normal {left: number[], right: number[]}
----@field hover {left: number[], right: number[]}
----@field drag? {left: number[], right: number[]} nil = the state is not drawn
+---@field trackLeft RGBA
+---@field trackRight RGBA
+---@field trackEdge RGBA
+---@field sheen RGBA
+---@field normal {left: RGBA, right: RGBA}
+---@field hover {left: RGBA, right: RGBA}
+---@field drag? {left: RGBA, right: RGBA} nil = the state is not drawn
 
----@param top number[]
----@param bottom number[]
----@param edge number[]
----@param line number[]
----@param text? number[]
+---@param top RGBA
+---@param bottom RGBA
+---@param edge RGBA
+---@param line RGBA
+---@param text? RGBA
 ---@param offset? number
 ---@return ThemeStyle
 local function Style(top, bottom, edge, line, text, offset)
     return { top = top, bottom = bottom, edge = edge, line = line, text = text, offset = offset or 0 }
 end
 
----@param fill number[]
----@param edge number[]
----@param text? number[]
+---@param fill RGBA
+---@param edge RGBA
+---@param text? RGBA
 ---@return ThemeStyle
 local function Flat(fill, edge, text)
     return Style(fill, fill, edge, CLEAR, text)
@@ -212,6 +216,7 @@ local function BuildRetail()
         footerRule = { ends = Alpha(BORDER, 0.7), center = Alpha(BORDER, 0.7) },
         stripMask = { 0.09, 0.09, 0.107, 1 },
         sectionRule = { ends = DARK_GOLD, center = DARK_GOLD },
+        sectionSeparator = DARK_GOLD,
         tabRule = { ends = { 1, 1, 1, 0.08 }, center = { 1, 1, 1, 0.08 } },
 
         button = button,
@@ -378,6 +383,8 @@ local function BuildRetail()
             separator = Grey(0.25),
         },
         search = { glyph = TEXT_DISABLED, glyphActive = ACCENT, clear = TEXT_DISABLED, clearHover = ACCENT },
+        ---@type NewTagTokens
+        newTag = { text = GOLD_TEXT, glow = { 1, 0.7, 0.1, 0.6 } },
     }
     return theme
 end
@@ -450,8 +457,8 @@ local function BuildForever()
         return Style(P.raiseTop, P.raiseBottom, P.edge, P.sheen, text, offset)
     end
 
-    ---@param edge number[]
-    ---@param bottom? number[]
+    ---@param edge RGBA
+    ---@param bottom? RGBA
     local function Well(edge, bottom, text)
         return Style(P.fieldTop, bottom or P.fieldBottom, edge, P.fieldShade, text)
     end
@@ -526,6 +533,7 @@ local function BuildForever()
         footerRule = { ends = Alpha(P.edgeHover, 0), center = P.edgeHover },
         stripMask = Alpha(P.panelTop, 1),
         sectionRule = { ends = Alpha(P.accent, 0), center = Alpha(P.accent, 1) },
+        sectionSeparator = P.frameTop,
         tabRule = { ends = Alpha(P.edgeHover, 0), center = P.edgeHover },
 
         button = {
@@ -707,6 +715,7 @@ local function BuildForever()
             separator = P.edgeDisabled,
         },
         search = { glyph = P.textDisabled, glyphActive = P.accent, clear = P.textDisabled, clearHover = P.accent },
+        newTag = { text = P.knobHoverTop, glow = Alpha(P.accent, 0.55) },
     }
     return theme
 end
@@ -719,7 +728,7 @@ BR.THEME_CLEAR = CLEAR
 -- ============================================================================
 
 ---Color escape of an RGB color, for text that mixes colors.
----@param c number[]
+---@param c RGBA
 ---@return string
 function BR.ColorCode(c)
     return string.format(
@@ -734,7 +743,7 @@ end
 BR.TITLE_COLOR_CODE = BR.ColorCode(BR.Theme.titleText)
 
 ---@param fontString table
----@param c number[]
+---@param c RGBA
 ---@param alpha? number Overrides the alpha of c
 local function SetTextColor(fontString, c, alpha)
     fontString:SetTextColor(c[1], c[2], c[3], alpha or c[4] or 1)
@@ -762,7 +771,7 @@ end
 -- One color object per color table and alpha. Callers must not change a returned color.
 local colorCache = setmetatable({}, { __mode = "k" })
 
----@param c number[]
+---@param c RGBA
 ---@param alpha? number Overrides the alpha of c
 ---@return table color
 local function ThemeColor(c, alpha)
@@ -780,19 +789,54 @@ local function ThemeColor(c, alpha)
     return color
 end
 
+-- At a zoom between whole pixels per unit, the pixel grid can round a 1-unit line to zero pixels. Without the grid, a quad at least one pixel wide
+-- always covers a pixel center.
 ---@param texture table
----@param c number[]
+local function Unsnap(texture)
+    texture:SetSnapToPixelGrid(false)
+    texture:SetTexelSnappingBias(0)
+end
+
+---@param texture table
+---@param c RGBA
 local function SetColorTexture(texture, c)
+    Unsnap(texture)
     texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
 end
 BR.SetThemeColorTexture = SetColorTexture
 
+local BACKDROP_PIECES = {
+    "TopLeftCorner",
+    "TopRightCorner",
+    "BottomLeftCorner",
+    "BottomRightCorner",
+    "TopEdge",
+    "BottomEdge",
+    "LeftEdge",
+    "RightEdge",
+    "Center",
+}
+
+---Set a backdrop whose pieces skip the pixel grid, as a themed texture does.
+---@param frame table A BackdropTemplate frame
+---@param backdrop table
+function BR.SetThemeBackdrop(frame, backdrop)
+    frame:SetBackdrop(backdrop)
+    for _, key in ipairs(BACKDROP_PIECES) do
+        local piece = frame[key]
+        if piece then
+            Unsnap(piece)
+        end
+    end
+end
+
 ---Paint a white texture with a gradient. SetGradient takes the bottom or left color first.
 ---@param texture table
 ---@param orientation "VERTICAL"|"HORIZONTAL"
----@param first number[] Bottom or left color
----@param second number[] Top or right color
+---@param first RGBA Bottom or left color
+---@param second RGBA Top or right color
 local function PaintGradient(texture, orientation, first, second)
+    Unsnap(texture)
     texture:SetColorTexture(1, 1, 1, 1)
     texture:SetGradient(orientation, ThemeColor(first), ThemeColor(second))
 end
@@ -835,7 +879,7 @@ end
 BR.CreateRing = CreateRing
 
 ---@param sides table[]
----@param c number[]|{top: number[], bottom: number[]}
+---@param c RGBA|{top: RGBA, bottom: RGBA}
 local function PaintRing(sides, c)
     if c.top then
         SetColorTexture(sides[1], c.top)
@@ -844,8 +888,9 @@ local function PaintRing(sides, c)
         PaintGradient(sides[4], "VERTICAL", c.bottom, c.top)
         return
     end
+    local flat = c --[[@as RGBA]]
     for i = 1, 4 do
-        SetColorTexture(sides[i], c)
+        SetColorTexture(sides[i], flat)
     end
 end
 BR.PaintRing = PaintRing
@@ -872,8 +917,8 @@ BR.CreateSurface = CreateSurface
 
 ---A color { accent = a } resolves to the accent at alpha a.
 ---@param c table
----@param accent number[]
----@return number[]
+---@param accent RGBA
+---@return RGBA
 local function Resolve(c, accent)
     if c.accent then
         return Alpha(accent, c.accent)
@@ -883,7 +928,7 @@ end
 
 ---Copy a style with its accent colors resolved.
 ---@param style ThemeStyle
----@param accent number[]
+---@param accent RGBA
 ---@return ThemeStyle
 function BR.ResolveStyle(style, accent)
     return With(style, {
@@ -917,7 +962,7 @@ end
 ---half runs from the ends color to the center color.
 ---@param parent table
 ---@param layer string
----@param colors {ends: number[], center: number[]}
+---@param colors {ends: RGBA, center: RGBA}
 ---@return table left
 ---@return table right
 function BR.CreateRule(parent, layer, colors)
@@ -940,9 +985,9 @@ local KNOT_SIZE = 2
 local KNOT_INSET = 7
 
 ---@class ShellTokens
----@field lines (number[]|{top: number[], bottom: number[]})[] Frame lines from the outside in, 1 px each
----@field band? {top: number[], bottom: number[]} Header band; nil draws no band
----@field body {top: number[], bottom: number[]}
+---@field lines (RGBA|{top: RGBA, bottom: RGBA})[] Frame lines from the outside in, 1 px each
+---@field band? {top: RGBA, bottom: RGBA} Header band; nil draws no band
+---@field body {top: RGBA, bottom: RGBA}
 
 ---Draw a panel shell: the frame lines, a header band when the theme has one, and
 ---the body. Every texture sits on the frame itself, so child frames stay above it.
@@ -976,7 +1021,7 @@ end
 ---ends, and a shade line under it. The line keeps its anchors, so frames that
 ---hang from it do not move.
 ---@param line table Texture
----@param groove {color: number[], shade: number[], fadeLeft: number, fadeRight: number}
+---@param groove {color: RGBA, shade: RGBA, fadeLeft: number, fadeRight: number}
 function BR.AddGroove(line, groove)
     local parent = line:GetParent()
     local layer, sublevel = line:GetDrawLayer()

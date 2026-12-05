@@ -1,48 +1,32 @@
 # BuffReminders
 
-## [v7.2.0](https://github.com/zerbiniandrea/BuffReminders/tree/v7.2.0) (2026-12-02)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.1.6...v7.2.0) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
+## [v7.2.1](https://github.com/zerbiniandrea/BuffReminders/tree/v7.2.1) (2026-12-04)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.2.0...v7.2.1) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### New Features ✨
 
-- **Appearance:** show a chain icon on the width and height link toggle
-- **Expiration:** count an expiring buff's last minute in seconds
+- **Combat-buffs:** add a Combat Buffs row that shows the buffs you pick only in combat
+- **Layout:** close the coordinate editor on Apply or Escape, and add a close button to it
+- Mark new features with a glowing NEW tag that clears once you open its page
 - **WoW Forever:**
-  - **Tracking:** make smart mode the default and count only allies in range of your buffs
+  - **Consumables:** add an Elixir reminder that drinks the best elixir in your bags
+  - **Externals:** add External Buffs and Combat Buffs to WoW Forever, with a curated list
+  - **Priest:**
+    - Add Troll racial Shadowguard
+    - Add Undead racial Touch of Weakness
+  - **Shaman-shield:** accept Water Shield, and cast and show it when you have the talent
+  - **Warlock:** add an off-by-default Detect Invisibility reminder for warlocks
 
 ### Bug Fixes 🐛
 
-- **Click-to-cast:** update the target name in the tooltip after each cast while you keep hovering
-- **Consumables:**
-  - Detect the end of a meal after a full aura update
-  - Show the icon of the expiring weapon oil or stone when none is left in your bags
-- **Custom-buffs:**
-  - Respect a disabled bar glow mode in combat
-  - Hide bar glow reminders for spells you do not know
-  - Ignore every equipped copy for the in-bags item check
-  - Update the item cooldown condition when the cooldown ends
-  - Release removed custom and loadout icons from Masque and glows
-  - Keep custom buffs without a click action unclickable while click-to-cast is off
-- **Glow:** make a low healthstone count follow the expiring glow toggle
-- **Layout:** rename the mover of a detached icon when its buff is renamed
-- **Profiles:** show the custom buffs and loadout rules of a new profile at once
-- **Retail:**
-  - **Loadouts:** keep a detached loadout icon detached after an edit
-- **WoW Forever:**
-  - **Blessings:** keep the click pick on your own expiring blessing in raids
-  - **Buffs:** react at once to member scrolls and camp buffs
-  - **Click-to-cast:**
-    - Cast group buffs on members out of range when one of their group is in range
-    - Follow members who move in or out of range in the click target and its tooltip
-  - **Soulstone:** keep the Soulstone item hidden while Soulstone shows
+- Draw the options panel pixel-perfect, so its borders and lines stay whole at any UI scale
+- Keep the borders of the mover popup and the target tooltip whole at any UI scale
 
-### Performance ⚡️
+### Localization 🌐
 
-- **Appearance:** apply style, glow and layout changes without rechecking every buff
-- **Custom-buffs:** keep item icons cached across bag updates
-- **Druid:** cache the shapeshift form for the travel form check
+- Updated translations: zhTW
 
 ### Other Changes 🔧
 
-- 63 internal changes (code cleanup, build and docs). The full changelog lists each one.
+- 8 internal changes (code cleanup, build and docs). The full changelog lists each one.
 

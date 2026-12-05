@@ -104,7 +104,7 @@ end
 local TARGET_TIP = BR.Theme.targetTooltip
 local CHOICE_SPELL_FMT = L["Tooltip.ChoiceSpell"]
 
----@param c number[]
+---@param c RGBA
 ---@return string
 local function ColorEscape(c)
     return string.format("|cff%02x%02x%02x", floor(c[1] * 255 + 0.5), floor(c[2] * 255 + 0.5), floor(c[3] * 255 + 0.5))
@@ -148,7 +148,7 @@ local function ShowLastTargetTooltip(anchor, name, class, hint, lead, above, spe
     if not lastTargetTooltip then
         local tip = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
         tip:SetFrameStrata("TOOLTIP")
-        tip:SetBackdrop({
+        BR.SetThemeBackdrop(tip, {
             bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
@@ -158,6 +158,7 @@ local function ShowLastTargetTooltip(anchor, name, class, hint, lead, above, spe
         tip:SetBackdropBorderColor(edge[1], edge[2], edge[3], edge[4] or 1)
         tip.name = tip:CreateFontString(nil, "OVERLAY")
         tip.name:SetPoint("CENTER", 0, 0)
+        BR.RegisterScaledFrame(tip)
         lastTargetTooltip = tip
     end
     local tip = lastTargetTooltip

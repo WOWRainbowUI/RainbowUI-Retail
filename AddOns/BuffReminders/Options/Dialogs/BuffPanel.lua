@@ -194,7 +194,7 @@ local function AddClassHeader(layout, classToken)
     rule:SetHeight(1)
     rule:SetPoint("LEFT", name, "RIGHT", 6, 0)
     rule:SetPoint("RIGHT", head, "RIGHT")
-    rule:SetColorTexture(r, g, b, 0.25)
+    BR.SetThemeColorTexture(rule, { r, g, b, 0.25 })
     layout:Add(head, 14, COMPONENT_GAP)
 end
 
@@ -283,7 +283,7 @@ local function AddContentGrid(layout, setting, hintText, choices, pick, rows)
             cell:SetSize(GRID_CELL, GRID_CELL)
             local line, column = math.floor((c - 1) / perLine), (c - 1) % perLine
             cell:SetPoint("TOPLEFT", labelW + GRID_GAP + column * step, y - line * step)
-            cell:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            BR.SetThemeBackdrop(cell, { edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
             cell.icon = BR.CreateBuffIcon(cell, GRID_CELL - 2, choice.icon)
             cell.icon:SetPoint("CENTER")
             cell.check = cell:CreateTexture(nil, "OVERLAY")
@@ -706,14 +706,8 @@ local function CreateChoiceFlyout(grid, isLearned, inMainNote)
         end
         wasMouseDown = isMouseDown
     end)
-    flyout:EnableKeyboard(true)
-    flyout:SetScript("OnKeyDown", function(self, keyPressed)
-        if keyPressed == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            self:Close()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
+    BR.CloseOnEscape(flyout, function()
+        flyout:Close()
     end)
 
     function flyout:Close()
@@ -957,7 +951,7 @@ local function AddChoiceOrderGrid(layout, grid, spec)
             local colX = s == 1 and mainX + (CHOICE_MAIN_W - size) / 2
                 or backupX + (s - 2) * CHOICE_BACKUP_W + (CHOICE_BACKUP_W - size) / 2
             slot:SetPoint("LEFT", colX, 0)
-            slot:SetBackdrop({ bgFile = WHITE8, edgeFile = WHITE8, edgeSize = 1 })
+            BR.SetThemeBackdrop(slot, { bgFile = WHITE8, edgeFile = WHITE8, edgeSize = 1 })
             slot:SetBackdropColor(unpack(Theme.cell.well))
             slot.icon = BR.CreateBuffIcon(slot, size - 2)
             slot.icon:SetPoint("CENTER")
@@ -2103,7 +2097,7 @@ local function OpenEditor(info)
     local h = math.abs(layout:GetY())
     editorBody:SetHeight(h)
     editor:SetHeight(EDITOR_BODY_TOP + h + 16)
-    BR.ApplyDialogScale(editor)
+    BR.ApplyPanelScale(editor)
     editor:Show()
     Components.RefreshAll()
 end
@@ -2150,8 +2144,7 @@ local function EnsureDrawer()
     drawer:SetFrameLevel(230)
     drawer:SetClampedToScreen(true)
     drawer:EnableMouse(true)
-    -- The drawer constants are written in screen pixels, not in panel units.
-    BR.RegisterScaledDialog(drawer, 1)
+    BR.RegisterScaledFrame(drawer, "compact")
 
     for i = 1, 4 do
         local outset = 5 - i
@@ -2181,17 +2174,7 @@ local function EnsureDrawer()
     headSep:SetPoint("TOPRIGHT", -10, -30)
     BR.AddGroove(headSep, Theme.groove.drawer)
 
-    -- Modeless ESC-to-dismiss. Other keys propagate, so the drawer does not
-    -- block keyboard input.
-    drawer:EnableKeyboard(true)
-    drawer:SetScript("OnKeyDown", function(self, keyPressed)
-        if keyPressed == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            self:Hide()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
+    BR.CloseOnEscape(drawer)
 
     drawer:HookScript("OnHide", function(self)
         self:SetScript("OnUpdate", nil)
@@ -2244,7 +2227,7 @@ local function OpenDrawer(title, icon, anchor, fill, width)
         drawer:SetHeight(DRAWER_BODY_TOP + h + 12)
         -- The height decides the scale clamp, and a reopen on an already-shown
         -- drawer skips OnShow.
-        BR.ApplyDialogScale(drawer)
+        BR.ApplyPanelScale(drawer)
     end
     fill(layout, drawerBody, bodyW, function()
         layout:Reflow()
@@ -2309,7 +2292,7 @@ local function Show(info, anchor)
             layout:Space(4)
             local sep = drawerBody:CreateTexture(nil, "ARTWORK")
             sep:SetSize(bodyW, 1)
-            sep:SetColorTexture(0.4, 0.32, 0.05, 0.6)
+            BR.SetThemeColorTexture(sep, Theme.sectionSeparator)
             layout:Add(sep, 0, 8)
         end
 
@@ -2358,5 +2341,3 @@ BR.Options.Dialogs.BuffPanel = {
         EditorDialog:Close()
     end,
 }
-
-BR.Options.WhatsNew.Register({ cohort = "6.8.2", pageId = "allBuffs", key = "food" })

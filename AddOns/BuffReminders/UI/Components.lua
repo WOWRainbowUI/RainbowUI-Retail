@@ -474,6 +474,59 @@ function BR.CreateButton(parent, text, onClick, tooltip, styles)
     return btn
 end
 
+local CLOSE_SIZE = 22
+local CLOSE_INSET = -5
+
+---The close button of every panel and dialog. UIPanelCloseButton does not match the addon chrome.
+---@param parent table
+---@param onClick? function defaults to parent:Hide()
+---@return table button
+function BR.AddCloseButton(parent, onClick)
+    onClick = onClick or function()
+        parent:Hide()
+    end
+    local btn = BR.CreateButton(parent, "x", onClick, nil, Theme.closeButton)
+    btn:SetSize(CLOSE_SIZE, CLOSE_SIZE)
+    btn:SetPoint("TOPRIGHT", CLOSE_INSET, CLOSE_INSET)
+    return btn
+end
+
+---The width that the close button takes from the right edge of its parent.
+BR.CLOSE_BUTTON_EXTENT = CLOSE_SIZE - CLOSE_INSET
+
+---Close the frame on Escape, and pass every other key to the game.
+---A keyboard frame swallows every key until it sets propagation, which combat forbids.
+---So a frame that shows in combat takes no keys until it shows again.
+---@param frame Frame
+---@param onEscape? fun(frame: Frame) defaults to frame:Hide()
+function BR.CloseOnEscape(frame, onEscape)
+    frame:SetScript("OnKeyDown", function(self, key)
+        if InCombatLockdown() then
+            return
+        end
+        if key == "ESCAPE" then
+            self:SetPropagateKeyboardInput(false)
+            if onEscape then
+                onEscape(self)
+            else
+                self:Hide()
+            end
+        else
+            self:SetPropagateKeyboardInput(true)
+        end
+    end)
+    local function TakeKeys(self)
+        local canPropagate = not InCombatLockdown()
+        self:EnableKeyboard(canPropagate)
+        if canPropagate then
+            self:SetPropagateKeyboardInput(true)
+        end
+    end
+    frame:HookScript("OnShow", TakeKeys)
+    -- A frame that is created shown gets no OnShow on its first Show.
+    TakeKeys(frame)
+end
+
 ---@class ComponentConfig
 ---@field disabledReason? string|fun(): string Shown on hover while the control is disabled: why, and where to change it
 ---@field inherited? fun(): boolean True while the value follows the Defaults page: a disabled control keeps the value
@@ -525,7 +578,7 @@ local function DecorateEditBox(container, editBox)
         end
         PaintSurface(surface, style)
         PaintRing(ring, style.ring)
-        local text = isEnabled and textColor or style.text --[[@as number[] ]]
+        local text = isEnabled and textColor or style.text --[[@as RGBA ]]
         SetTextColor(editBox, text)
     end
 
@@ -940,7 +993,7 @@ local function CreateCheckboxCore(parent, initialChecked, onChange)
             style = isHovered and styles.hover or styles.normal
         end
         PaintSurface(surface, style)
-        local mark = style.mark --[[@as number[] ]]
+        local mark = style.mark --[[@as RGBA ]]
         checkmark:SetVertexColor(mark[1], mark[2], mark[3], mark[4] or 1)
         checkmark:SetShown(isChecked)
     end
@@ -1405,7 +1458,7 @@ local function DecorateDropdownField(button, arrow, buttonText)
         SetColorTexture(divider, style.divider)
         PaintGradient(capFill, "VERTICAL", style.capBottom, style.capTop)
         SetColorTexture(capLine, style.capLine)
-        local c = style.arrow --[[@as number[] ]]
+        local c = style.arrow --[[@as RGBA ]]
         arrow:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
         SetTextColor(buttonText, style.text)
     end
@@ -1980,7 +2033,7 @@ end
 ---@field key string
 ---@field label string
 ---@field tooltip TooltipText
----@field color? number[]
+---@field color? RGBA
 ---@field diffDbKey? string
 ---@field diffDefs? ToggleDef[]
 
@@ -2090,10 +2143,10 @@ local BAR_H = SEGMENT_H + 2
 ---@field onChange? fun()
 
 ---@class SegmentStyle
----@field top number[]
----@field bottom number[]
----@field text number[]
----@field sheen number[]
+---@field top RGBA
+---@field bottom RGBA
+---@field text RGBA
+---@field sheen RGBA
 ---@field tintTop? number Fill factors on a per-content color. Nil keeps top and bottom.
 ---@field tintBottom? number
 ---@field tintText? number Text factor on a per-content color. Nil keeps text.
@@ -2108,10 +2161,10 @@ local BLOCKED_SEGMENT = {
     sheen = CLEAR,
 }
 
----@param c number[]
+---@param c RGBA
 ---@param f number
 ---@param a? number
----@return number[]
+---@return RGBA
 local function Scale(c, f, a)
     return { c[1] * f, c[2] * f, c[3] * f, a or 1 }
 end
@@ -2120,8 +2173,8 @@ end
 local tintCache = setmetatable({}, { __mode = "k" })
 
 ---@param style SegmentStyle
----@param c number[]
----@return {top: number[], bottom: number[], text: number[]}
+---@param c RGBA
+---@return {top: RGBA, bottom: RGBA, text: RGBA}
 local function Tinted(style, c)
     local byStyle = tintCache[c]
     if not byStyle then
@@ -2144,7 +2197,7 @@ end
 
 ---@param btn table Segment button with .bg, .sheen, .label
 ---@param style SegmentStyle
----@param c? number[] Per-content color
+---@param c? RGBA Per-content color
 local function PaintSegment(btn, style, c)
     local colors = c and Tinted(style, c) or style
     PaintGradient(btn.bg, "VERTICAL", colors.bottom, colors.top)
@@ -2700,6 +2753,56 @@ function Components.TabBaseline(parent, anchorTab, width)
     return left
 end
 
+local NEW_TAG_FONT_SIZE = 10
+local NEW_TAG_GLOW_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\glow.tga"
+local NEW_TAG_GLOW_PAD_X = 10
+local NEW_TAG_GLOW_HEIGHT = 22
+local NEW_TAG_PULSE_SECONDS = 1.2
+
+---A glowing "NEW" for a feature that the user did not see yet. It starts hidden, and the caller anchors it.
+---@param parent table
+---@return Frame tag
+function Components.NewTag(parent)
+    local colors = Theme.newTag
+    local tag = CreateFrame("Frame", nil, parent)
+    tag:SetFrameLevel(parent:GetFrameLevel() + 5)
+    local text = tag:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local fontPath, _, fontFlags = text:GetFont()
+    if fontPath then
+        text:SetFont(fontPath, NEW_TAG_FONT_SIZE, fontFlags)
+    end
+    text:SetPoint("CENTER")
+    text:SetText(L["WhatsNew.Tag"])
+    SetTextColor(text, colors.text)
+    -- The tag spans the glow width, so a neighbor anchored at its edge stays out of the glow.
+    tag:SetSize(ceil(text:GetStringWidth()) + 2 * NEW_TAG_GLOW_PAD_X, ceil(text:GetStringHeight()))
+
+    local glow = tag:CreateTexture(nil, "ARTWORK")
+    glow:SetTexture(NEW_TAG_GLOW_TEXTURE)
+    glow:SetBlendMode("ADD")
+    glow:SetPoint("LEFT")
+    glow:SetPoint("RIGHT")
+    glow:SetHeight(NEW_TAG_GLOW_HEIGHT)
+    glow:SetVertexColor(colors.glow[1], colors.glow[2], colors.glow[3], colors.glow[4])
+
+    local pulse = glow:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.35)
+    fade:SetDuration(NEW_TAG_PULSE_SECONDS)
+    fade:SetSmoothing("IN_OUT")
+    tag:SetScript("OnShow", function()
+        pulse:Play()
+    end)
+    tag:SetScript("OnHide", function()
+        pulse:Stop()
+    end)
+
+    tag:Hide()
+    return tag
+end
+
 ---@class TextInputConfig : ComponentConfig
 ---@field label string
 ---@field value? string Deprecated, use get
@@ -2777,7 +2880,7 @@ function Components.TextInput(parent, config)
         inputContainer:SetBoxEnabled(enabled)
     end
 
-    ---@param color? number[] Nil for the text color of the theme state
+    ---@param color? RGBA Nil for the text color of the theme state
     function holder:SetTextColor(color)
         inputContainer:SetBoxTextColor(color)
     end

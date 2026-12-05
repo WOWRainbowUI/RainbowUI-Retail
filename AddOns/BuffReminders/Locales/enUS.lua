@@ -165,6 +165,9 @@ english["Overlay.NoAspect"] = "NO\nASPECT"
 english["Overlay.NoArmor"] = "NO\nARMOR"
 english["Overlay.NoRighteousFury"] = "NO\nFURY"
 english["Overlay.NoInnerFire"] = "NO\nINNER\nFIRE"
+english["Overlay.NoShadowguard"] = "NO\nSHADOW\nGUARD"
+english["Overlay.NoDetectInvisibility"] = "NO\nDETECT\nINVIS"
+english["Overlay.NoTouchOfWeakness"] = "NO\nTOUCH"
 english["Overlay.NoThorns"] = "NO\nTHORNS"
 english["Overlay.NoOath"] = "NO\nOATH"
 english["Overlay.NoFearWard"] = "NO\nFEAR\nWARD"
@@ -172,6 +175,7 @@ english["Overlay.NoRune"] = "NO\nRUNE"
 english["Overlay.DKWrongRune"] = "WRONG\nRUNE"
 english["Overlay.DKWrongRuneOH"] = "WRONG\nOH\nRUNE"
 english["Overlay.NoFlask"] = "NO\nFLASK"
+english["Overlay.NoElixir"] = "NO\nELIXIR"
 english["Overlay.NoFood"] = "NO\nFOOD"
 english["Overlay.NoMageFood"] = "MAGE\nFOOD"
 english["Overlay.NoWeaponBuff"] = "NO\nWEAPON\nBUFF"
@@ -298,16 +302,19 @@ english["Buff.TrueshotAura"] = "Trueshot Aura"
 english["Buff.MageArmor"] = "Frost/Ice/Mage Armor"
 english["Buff.RighteousFury"] = "Righteous Fury"
 english["Buff.InnerFire"] = "Inner Fire"
-english["Buff.LightningShield"] = "Lightning Shield"
+english["Buff.Shadowguard"] = "Shadowguard"
+english["Buff.TouchOfWeakness"] = "Touch of Weakness"
 english["Buff.ShamanImbue"] = "Shaman Imbue"
 english["Buff.SkyborneAttunement"] = "Attuned / Charged (Skyborne)"
 english["Buff.WarlockArmor"] = "Demon Skin/Armor"
+english["Buff.DetectInvisibility"] = "Detect Invisibility"
 english["Buff.Thorns"] = "Thorns"
 english["Buff.OathOfLight"] = "Oath of Light"
 english["Buff.FearWard"] = "Fear Ward"
 -- Consumable
 english["Buff.AugmentRune"] = "Augment Rune"
 english["Buff.Flask"] = "Flask"
+english["Buff.Elixir"] = "Elixir"
 english["Buff.DelveFood"] = "Delve Food"
 english["Buff.Food"] = "Food"
 english["Buff.MageFood"] = "Mage Food"
@@ -435,6 +442,10 @@ english["Sidebar.Display"] = "Display"
 english["Sidebar.Alerts"] = "Alerts"
 -- Externals (present-based display)
 english["Externals.Title"] = "External Buffs"
+english["CombatBuffs.Title"] = "Combat Buffs"
+english["CombatBuffs.Note"] =
+    "These buffs show only in combat. Use the row for a buff that you want to see in a fight, or for one that you must not keep in a fight."
+english["CombatBuffs.NoneTracked"] = "Track at least one buff on the Buffs > Combat Buffs page first."
 english["Externals.NoneTracked"] = "Track at least one buff on the Buffs > External Buffs page first."
 english["Externals.Sound"] = "Sound alert"
 english["Externals.Sound.Tooltip"] =
@@ -461,41 +472,41 @@ english["Externals.Boosts"] = "Damage & Mana"
 english["Externals.Movement"] = "Movement"
 english["Externals.Aggro"] = "Threat Redirects"
 english["Externals.Augmentation"] = "Augmentation"
-english["Externals.Countdown"] = "Countdown"
-english["Externals.AppearanceNote"] =
+english["Tracker.Countdown"] = "Countdown"
+english["Tracker.AppearanceNote"] =
     "Changes made in combat apply as soon as you leave it. Unlock the frames to drag the row."
-english["Externals.ShowSwipe"] = "Show duration swipe"
-english["Externals.ShowSwipe.Desc"] =
+english["Tracker.ShowSwipe"] = "Show duration swipe"
+english["Tracker.ShowSwipe.Desc"] =
     "Draw a dark sweep over the icon. The sweep uncovers the icon as the buff runs out."
-english["Externals.ShowTooltips"] = "Show tooltips"
-english["Externals.ShowTooltips.Desc"] =
+english["Tracker.ShowTooltips"] = "Show tooltips"
+english["Tracker.ShowTooltips.Desc"] =
     "Show the game's buff tooltip when the mouse is on an icon. The icons never take clicks, only mouse movement."
-english["Externals.CasterName"] = "Caster name"
-english["Externals.CasterName.Desc"] =
+english["Tracker.CasterName"] = "Caster name"
+english["Tracker.CasterName.Desc"] =
     "Show who cast the buff next to the icon, in class color."
 english["Externals.Sound.Claimed"] = "%s already plays a sound for this spell ID."
--- Externals: the player's own entries
-english["Externals.Custom"] = "Your Buffs"
-english["Externals.Custom.SpellID"] = "Spell ID"
-english["Externals.Custom.Name"] = "Name"
-english["Externals.Custom.Add"] = "Add"
-english["Externals.Custom.Edit"] = "Edit"
-english["Externals.Custom.Delete"] = "Delete this buff"
-english["Externals.Custom.Empty"] = "No buffs of your own yet."
-english["Externals.Custom.SpellIDs"] = "Spell IDs"
-english["Externals.Custom.RemoveID"] = "Remove this spell ID"
-english["Externals.Custom.Hint"] =
+-- Aura trackers: the player's own entries
+english["Tracker.Custom"] = "Your Buffs"
+english["Tracker.Custom.SpellID"] = "Spell ID"
+english["Tracker.Custom.Name"] = "Name"
+english["Tracker.Custom.Add"] = "Add"
+english["Tracker.Custom.Edit"] = "Edit"
+english["Tracker.Custom.Delete"] = "Delete this buff"
+english["Tracker.Custom.Empty"] = "No buffs of your own yet."
+english["Tracker.Custom.SpellIDs"] = "Spell IDs"
+english["Tracker.Custom.RemoveID"] = "Remove this spell ID"
+english["Tracker.Custom.Hint"] =
     "Use the aura ID from the buff tooltip, not the ability ID. Commas group several IDs into one icon."
-english["Externals.Custom.Unknown"] = "Unknown ID %d"
-english["Externals.Custom.AlreadyIn"] = "already in %s"
-english["Externals.Custom.RowTooltip"] = "Spell IDs: %s"
-english["Externals.Custom.Grab"] = "my buffs"
-english["Externals.Custom.GrabTitle"] = "Buffs on you now"
-english["Externals.Custom.Grab.Tooltip"] =
+english["Tracker.Custom.Unknown"] = "Unknown ID %d"
+english["Tracker.Custom.AlreadyIn"] = "already in %s"
+english["Tracker.Custom.RowTooltip"] = "Spell IDs: %s"
+english["Tracker.Custom.Grab"] = "my buffs"
+english["Tracker.Custom.GrabTitle"] = "Buffs on you now"
+english["Tracker.Custom.Grab.Tooltip"] =
     "Pick from the buffs on you now that no entry covers. The one you pick fills the field."
-english["Externals.Custom.GrabEmpty"] =
+english["Tracker.Custom.GrabEmpty"] =
     "No new buffs on you. The game hides your buffs in combat, in boss fights and in keystone runs."
-english["Externals.Custom.GrabMore"] = "and %d more"
+english["Tracker.Custom.GrabMore"] = "and %d more"
 
 -- Page titles
 english["Page.General"] = "General"
@@ -902,6 +913,11 @@ english["Options.DelveFoodTimer.Desc"] =
     "The delve food reminder hides 30 seconds after you enter a delve."
 
 -- ============================================================================
+-- OPTIONS: WHAT'S NEW
+-- ============================================================================
+english["WhatsNew.Tag"] = "NEW"
+
+-- ============================================================================
 -- OPTIONS: LAYOUT
 -- ============================================================================
 english["Options.Layout"] = "Layout"
@@ -929,8 +945,6 @@ english["BuffRow.Glyph.Sound"] = "Sound alert"
 english["BuffRow.Glyph.Detached"] = "Detached icon"
 english["BuffRow.Glyph.Detached.Desc"] =
     "This icon is placed freely on screen. Manage it in the buff's Settings or on the Layout page."
-english["BuffRow.Glyph.New"] = "New buff"
-english["BuffRow.Glyph.New.Desc"] = "Added in the latest update."
 english["Options.SearchReminders"] = "Search reminders"
 english["Options.SearchReminders.Desc"] = "Find a reminder by its name, a spell name, or a class name."
 -- %d is the number of matching reminders
@@ -1086,7 +1100,7 @@ english["Options.Override.Interaction.Desc"] =
     "Override the global interaction settings for this category.\nWhile off, the controls below show the inherited values from the Defaults page."
 english["Options.Override.Glow.Desc"] =
     "Override the global glow settings for this category.\nWhile off, the controls below show the inherited values from the Defaults page."
-english["Options.Override.Externals.Desc"] =
+english["Options.Override.Tracker.Desc"] =
     "Override the global appearance defaults for these icons.\nWhile off, the icon controls below show the inherited values from the Defaults page. Direction, text and tooltips are always separate."
 english["Options.Override.OpenDefaults"] = "Open"
 english["Options.Customize"] = "Customize"

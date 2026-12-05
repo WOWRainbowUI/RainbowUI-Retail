@@ -616,8 +616,6 @@ L["BuffRow.Option.Runeforge"] = "符文熔铸"
 L["BuffRow.Glyph.Sound"] = "声音警报"
 L["BuffRow.Glyph.Detached"] = "独立图标"
 L["BuffRow.Glyph.Detached.Desc"] = "该图标可在屏幕上自由放置。可在该增益的“设置”或“布局”页面中管理。"
-L["BuffRow.Glyph.New"] = "新增增益"
-L["BuffRow.Glyph.New.Desc"] = "在最近的更新中添加。"
 L["BuffPanel.EditOption"] = "编辑 %s"
 L["BuffPanel.Show"] = "显示"
 L["BuffPanel.MageFoodContent"] = "显示地点"
@@ -1055,8 +1053,6 @@ L["Buff.RighteousFury"] = "正义之怒"
 
 L["Buff.InnerFire"] = "心灵之火"
 
-L["Buff.LightningShield"] = "闪电盾"
-
 L["Buff.ShamanImbue"] = "萨满武器附魔"
 
 L["Buff.WarlockArmor"] = "恶魔皮肤/护甲"
@@ -1137,57 +1133,7 @@ L["Externals.MinorGroupDefensives"] = "小群体防御"
 
 L["Externals.Boosts"] = "伤害 & 法力"
 
-L["Externals.Countdown"] = "倒计时"
-
-L["Externals.ShowSwipe"] = "显示持续时间转圈"
-
-L["Externals.ShowSwipe.Desc"] = "在图示上扫一条黑色的线。当增益耗尽时，转圈会露出图示。"
-
-L["Externals.ShowTooltips"] = "显示工具提示"
-
-L["Externals.ShowTooltips.Desc"] = "当滑鼠位於图示上时显示游戏的增益工具提示。这些图示不需要点击，只需要移动滑鼠。"
-
-L["Externals.CasterName"] = "施放者名称"
-
-L["Externals.CasterName.Desc"] = "在图标旁以职业颜色显示增益施放者。"
-
 L["Externals.Sound.Claimed"] = "%s 已经为此法术ID播放一个声音。"
-
-L["Externals.Custom"] = "你的增益"
-
-L["Externals.Custom.SpellID"] = "法术ID"
-
-L["Externals.Custom.Name"] = "名字"
-
-L["Externals.Custom.Add"] = "添加"
-
-L["Externals.Custom.Edit"] = "编辑"
-
-L["Externals.Custom.Delete"] = "删除此增益"
-
-L["Externals.Custom.Empty"] = "你自己还没有增益。"
-
-L["Externals.Custom.SpellIDs"] = "法术ID"
-
-L["Externals.Custom.RemoveID"] = "移除此法术ID"
-
-L["Externals.Custom.Hint"] = "使用增益工具提示中的光环ID，而不是技能ID。逗号将多个ID组合到一个图示中。"
-
-L["Externals.Custom.Unknown"] = "未知ID %d"
-
-L["Externals.Custom.AlreadyIn"] = "已存在於 %s"
-
-L["Externals.Custom.RowTooltip"] = "法术ID: %s"
-
-L["Externals.Custom.Grab"] = "我的增益"
-
-L["Externals.Custom.GrabTitle"] = "现在你身上有增益"
-
-L["Externals.Custom.Grab.Tooltip"] = "请从你的增益中挑选现在没有条目涵盖的。您选择的那个将填满该栏位。"
-
-L["Externals.Custom.GrabEmpty"] = "你身上没有新的增益。游戏在战斗、首领战和传奇钥石运行中隐藏了你的增益。"
-
-L["Externals.Custom.GrabMore"] = "还有 %d 个"
 
 L["Options.AppliesEverywhere"] = "应用于所有类别，各类别无法覆盖。"
 
@@ -1505,8 +1451,6 @@ L["BuffPanel.MageArmor.Ice"] = "霜/冰甲术"
 
 L["Options.Override.Interaction.Desc"] = "覆写此类别的全域互动设定。\n关闭时，下面的控制项会显示从「预设值」页面继承的值。"
 
-L["Options.Override.Externals.Desc"] = "覆盖这些图标的全局外观默认值。\n关闭时，下方的图标控件显示从默认值页面继承的值。方向、文字与鼠标提示始终单独设置。"
-
 L["Options.Override.OpenDefaults"] = "打开"
 
 L["Options.Language"] = "语言"
@@ -1662,8 +1606,6 @@ L["BuffPanel.Show.Always"] = "所有人一律显示"
 
 L["BuffPanel.Show.Always.Desc"] = "所有人在所有场合都会看见提醒。"
 
-L["Externals.AppearanceNote"] = "战斗中所做的更改会在离开战斗后立即生效。解锁框架即可拖动整行。"
-
 L["BuffReminders"] = "增益提醒"
 L["|cffffffffBuff|r|cffffcc00Reminders|r"] = "|cffffffff增益|r|cffffcc00提醒|r"
 
@@ -1778,3 +1720,43 @@ L["Options.RoundMinutesUp.Desc"] = "开启：剩余 4:30 时显示 5m，与暴�
 L["BuffPanel.BattleShoutSeconds.Desc"] = "战斗怒吼剩余此秒数时显示提醒。即使开启“战斗中隐藏即将结束的增益”，战斗中仍会提醒。"
 L["Options.HideWhen.Expiring.Desc.Forever"] = "战斗中隐藏即将结束的增益，只显示完全缺少的增益。\n\n战斗怒吼仍会在结束前提醒，时间从你施放时开始计算。"
 L["Options.BuffTracking.Smart.Desc.Forever"] = "你的职业能提供的增益会追踪范围内盟友；其他职业的增益只检查你自己。"
+-- Rainbow UI: 7.2.1 tracker key migration and new combat buffs.
+L["Overlay.NoShadowguard"] = "没有\n暗影\n守卫"
+L["Overlay.NoDetectInvisibility"] = "没有\n侦测\n隐形"
+L["Overlay.NoTouchOfWeakness"] = "没有\n虚弱\n之触"
+L["Overlay.NoElixir"] = "没有\n药剂"
+L["Buff.Shadowguard"] = "暗影守卫"
+L["Buff.TouchOfWeakness"] = "虚弱之触"
+L["Buff.DetectInvisibility"] = "侦测隐形"
+L["Buff.Elixir"] = "药剂"
+L["CombatBuffs.Title"] = "战斗增益"
+L["CombatBuffs.Note"] = "这些增益只在战斗中显示。可用来追踪战斗中想看到的增益，或战斗中不应保留的增益。"
+L["CombatBuffs.NoneTracked"] = "请先在“增益 > 战斗增益”页面追踪至少一个增益。"
+L["Tracker.Countdown"] = "倒计时"
+L["Tracker.AppearanceNote"] = "战斗中所做的更改会在离开战斗后立即生效。解锁框架即可拖动整行。"
+L["Tracker.ShowSwipe"] = "显示持续时间转圈"
+L["Tracker.ShowSwipe.Desc"] = "在图示上扫一条黑色的线。当增益耗尽时，转圈会露出图示。"
+L["Tracker.ShowTooltips"] = "显示工具提示"
+L["Tracker.ShowTooltips.Desc"] = "当滑鼠位於图示上时显示游戏的增益工具提示。这些图示不需要点击，只需要移动滑鼠。"
+L["Tracker.CasterName"] = "施放者名称"
+L["Tracker.CasterName.Desc"] = "在图标旁以职业颜色显示增益施放者。"
+L["Tracker.Custom"] = "你的增益"
+L["Tracker.Custom.SpellID"] = "法术ID"
+L["Tracker.Custom.Name"] = "名字"
+L["Tracker.Custom.Add"] = "添加"
+L["Tracker.Custom.Edit"] = "编辑"
+L["Tracker.Custom.Delete"] = "删除此增益"
+L["Tracker.Custom.Empty"] = "你自己还没有增益。"
+L["Tracker.Custom.SpellIDs"] = "法术ID"
+L["Tracker.Custom.RemoveID"] = "移除此法术ID"
+L["Tracker.Custom.Hint"] = "使用增益工具提示中的光环ID，而不是技能ID。逗号将多个ID组合到一个图示中。"
+L["Tracker.Custom.Unknown"] = "未知ID %d"
+L["Tracker.Custom.AlreadyIn"] = "已存在於 %s"
+L["Tracker.Custom.RowTooltip"] = "法术ID: %s"
+L["Tracker.Custom.Grab"] = "我的增益"
+L["Tracker.Custom.GrabTitle"] = "现在你身上有增益"
+L["Tracker.Custom.Grab.Tooltip"] = "请从你的增益中挑选现在没有条目涵盖的。您选择的那个将填满该栏位。"
+L["Tracker.Custom.GrabEmpty"] = "你身上没有新的增益。游戏在战斗、首领战和传奇钥石运行中隐藏了你的增益。"
+L["Tracker.Custom.GrabMore"] = "还有 %d 个"
+L["WhatsNew.Tag"] = "新增"
+L["Options.Override.Tracker.Desc"] = "覆盖这些图标的全局外观默认值。\n关闭时，下方的图标控件显示从默认值页面继承的值。方向、文字与鼠标提示始终单独设置。"

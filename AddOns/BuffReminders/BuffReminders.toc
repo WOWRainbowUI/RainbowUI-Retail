@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.2.0
+## Version: v7.2.1
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -19,7 +19,6 @@
 ## Category-ptBR: Bônus e Penalidades
 ## Category-ruRU: Баффы и дебаффы
 ## Category-zhCN: 增益和减益
-## Category-zhTW: 增益與減益
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r 增益提醒
 ## Notes-zhTW: nBuffReminders |n|讓玩家快速掌握自己或隊伍缺少的增益效果，並提供直覺的提醒方式，延續了團隊增益追蹤的便利性。|n|cffffd200使用方法：|r從Esc>選項>插件>增益提醒，進行設定。
@@ -34,6 +33,7 @@ Locales\zhTW.lua
 
 Core\Core.lua
 Core\GameIds.lua
+UI\Pixels.lua
 UI\Theme.lua
 Context\Restrictions.lua
 Core\TextPositions.lua
@@ -41,8 +41,10 @@ Core\Settings\Profiles.lua
 Core\Settings\Migrations.lua
 Data\Retail\Consumables.lua
 Data\Retail\Buffs.lua
+Data\Retail\Externals.lua
 Data\Forever\Consumables.lua
 Data\Forever\Buffs.lua
+Data\Forever\Externals.lua
 Context\GameContext.lua
 Context\Icons.lua
 Data\BuffIndex.lua
@@ -93,9 +95,9 @@ Reminders\Rules\Reagents.lua
 Reminders\Scheduler.lua
 UI\ZoneAxes.lua
 UI\Components.lua
+UI\Panel.lua
 UI\Glow.lua
 Display\Fonts.lua
-Display\Pixels.lua
 Display\TextAnchors.lua
 Display\CountdownText.lua
 Display\Display.lua
@@ -136,7 +138,7 @@ Options\Pages\Buffs\Sections\ItemDisplay.lua
 Options\Pages\Buffs\Sections\Timing.lua
 Options\Pages\Buffs\Sections\Layout.lua
 Options\Pages\Buffs\Sections\CustomAppearance.lua
-Options\Pages\Buffs\Sections\ExternalsAppearance.lua
+Options\Pages\Buffs\Sections\TrackerAppearance.lua
 Options\Pages\Buffs\_BuffRow.lua
 Options\Pages\Buffs\_Template.lua
 Options\Pages\Buffs\AllBuffs.lua

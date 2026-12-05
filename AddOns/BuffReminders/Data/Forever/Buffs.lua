@@ -385,8 +385,72 @@ local DEMON_SETUP_TEXT = {
 local CREATE_HEALTHSTONE = { 11730, 11729, 5699, 6202, 6201 }
 local CREATE_SOULSTONE = { 20757, 20756, 20755, 20752, 693 }
 local SOULSTONE_ITEMS = { 16896, 16895, 16893, 16892, 5232 } -- Major to Minor
+local ELIXIR_AURAS = {
+    24361, -- Major Troll's Blood Elixir
+    17539, -- Greater Arcane Elixir
+    17538, -- Elixir of the Mongoose
+    17537, -- Elixir of Brute Force
+    1250918, -- Elixir of Cunning
+    1250920, -- Elixir of the Phalanx
+    1250926, -- Greater Cleric's Elixir
+    1250931, -- Elixir of Greater Fortitude
+    1250932, -- Elixir of Wicked Regeneration
+    1250940, -- Elixir of the Owl
+    1250941, -- Elixir of Sages
+    1250948, -- Greater Mageblood Elixir
+    1250972, -- Elixir of Nature Power
+    1250979, -- Elixir of Greater Spirit
+    1250981, -- Elixir of the Whale
+    1250985, -- Elixir of Ferocity
+    1250986, -- Elixir of the Grizzly
+    11348, -- Elixir of Greater Defense
+    11474, -- Elixir of Shadow Power
+    24363, -- Mageblood Elixir
+    1310077, -- Elixir of Holy Power
+    11334, -- Elixir of Greater Agility
+    11405, -- Elixir of Greater Strength
+    11390, -- Arcane Elixir
+    11396, -- Elixir of Greater Intellect
+    1250925, -- Cleric's Elixir
+    1250928, -- Elixir of Fortitude
+    1250978, -- Elixir of Spirit
+    1250984, -- Elixir of Strength
+    1250989, -- Elixir of Intellect
+    17535, -- Elixir of the Sages
+    11349, -- Elixir of Defense
+    21920, -- Elixir of Frost Power
+    439959, -- Lesser Arcane Elixir
+    11328, -- Elixir of Agility
+    3223, -- Troll's Blood Elixir
+    3593, -- Elixir of Lesser Fortitude
+    3164, -- Elixir of Ogre Strength
+    3160, -- Elixir of Lesser Agility
+    7844, -- Elixir of Fire Power
+    3220, -- Elixir of Lesser Defense
+    3222, -- Lesser Troll's Blood Elixir
+    1250924, -- Lesser Cleric's Elixir
+    1250944, -- Lesser Mageblood Elixir
+    1250971, -- Lesser Arcane Elixir
+    1250976, -- Elixir of Lesser Spirit
+    1250988, -- Elixir of Lesser Intellect
+    3166, -- Elixir of Wisdom
+    2374, -- Elixir of Minor Agility
+    2378, -- Elixir of Minor Fortitude
+    3219, -- Minor Troll's Blood Elixir
+    2367, -- Elixir of Minor Strength
+    673, -- Elixir of Minor Defense
+    1245244, -- Minor Arcane Elixir
+    1245249, -- Elixir of Minor Force
+    1250922, -- Minor Cleric's Elixir
+    1250942, -- Minor Mageblood Elixir
+    1250974, -- Elixir of Minor Spirit
+    27653, -- Bloodkelp Elixir of Dodging
+    27652, -- Bloodkelp Elixir of Resistance
+}
 local CONJURE_MANA_GEM = { 10054, 10053, 3552, 759 } -- Ruby, Citrine, Jade, Agate
 local SKYBORNE_RACIALS = { 1259705, 1259686 } -- Read Leyline (High Order), Skysight (Windshaper)
+-- Water Shield, the restoration talent, comes first, so that the click and the icon prefer it.
+local SHAMAN_SHIELDS = { 408510, 10432, 10431, 8134, 945, 905, 325, 324 } -- Water Shield, Lightning Shield
 
 -- Shaman weapon imbues per choice key of the shamanImbues grid, highest rank first.
 local SHAMAN_IMBUE_RANKS = {
@@ -2420,6 +2484,14 @@ local BUFF_TABLES = {
             clickMacro = DemonSetupMacro,
             infoTooltip = { title = L["Tooltip.DemonSetup"], desc = L["Tooltip.DemonSetup.Desc"] },
         },
+        {
+            spellID = { 11743, 2970, 132 }, -- Detect Greater, normal, Lesser Invisibility
+            key = "detectInvisibility",
+            name = L["Buff.DetectInvisibility"],
+            class = "WARLOCK",
+            overlayText = L["Overlay.NoDetectInvisibility"],
+            defaultEnabled = false, -- Only fights with invisible enemies need it.
+        },
         -- The stance bar stays readable in combat, so this reminder works there.
         {
             key = "druidWrongForm",
@@ -2496,13 +2568,6 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoInnerFire"],
         },
         {
-            spellID = { 10432, 10431, 8134, 945, 905, 325, 324 },
-            key = "lightningShield",
-            name = L["Buff.LightningShield"],
-            class = "SHAMAN",
-            overlayText = L["Overlay.NoShield"],
-        },
-        {
             spellID = 25780,
             key = "righteousFury",
             name = L["Buff.RighteousFury"],
@@ -2549,6 +2614,14 @@ local BUFF_TABLES = {
             customCheck = function()
                 return not BR.GameContext.Stances.IsShadowFormActive()
             end,
+        },
+        {
+            spellID = { 19312, 19311, 19310, 19309, 19308, 18137 },
+            key = "shadowguard",
+            name = L["Buff.Shadowguard"],
+            class = "PRIEST",
+            overlayText = L["Overlay.NoShadowguard"],
+            defaultEnabled = false,
         },
         -- Vanilla shamans do not dual-wield, so any imbue on the weapon counts.
         {
@@ -2605,6 +2678,14 @@ local BUFF_TABLES = {
             clickMacro = WarlockStoneMacro,
         },
         {
+            spellID = { 19266, 19265, 19264, 19262, 19261, 2652 },
+            key = "touchOfWeakness",
+            name = L["Buff.TouchOfWeakness"],
+            class = "PRIEST",
+            overlayText = L["Overlay.NoTouchOfWeakness"],
+            defaultEnabled = false,
+        },
+        {
             spellID = { 20906, 20905, 19506, 1299348, 1299346 },
             key = "trueshotAura",
             name = L["Buff.TrueshotAura"],
@@ -2636,6 +2717,20 @@ local BUFF_TABLES = {
             clickMacro = function()
                 return StanceMacro(BR.StanceRules.GetExpectedWarriorStanceID())
             end,
+        },
+        {
+            spellID = SHAMAN_SHIELDS,
+            key = "lightningShield",
+            name = L["Buff.WaterLightningShield"],
+            class = "SHAMAN",
+            icons = {
+                spells = { 10432 }, -- Lightning Shield
+                dynamic = function()
+                    local id = HighestKnownSpell(SHAMAN_SHIELDS)
+                    return id and BR.Icons.GetBuffTexture(id)
+                end,
+            },
+            overlayText = L["Overlay.NoShield"],
         },
     },
     ---@type SelfBuff[]
@@ -2703,6 +2798,16 @@ local BUFF_TABLES = {
     loadout = {},
     ---@type ConsumableBuff[]
     consumable = {
+        {
+            spellID = ELIXIR_AURAS,
+            icons = { spells = { 17539, 17538 } }, -- Greater Arcane Elixir, Elixir of the Mongoose
+            key = "elixir",
+            name = L["Buff.Elixir"],
+            overlayText = L["Overlay.NoElixir"],
+            consumableCategory = "elixir",
+            defaultEnabled = false,
+            disabledInCompetitivePvP = true,
+        },
         {
             spellID = {
                 17626, -- Flask of the Titans
@@ -2813,23 +2918,6 @@ local BUFF_TABLES = {
                 return CastHighestKnownMacro(CONJURE_MANA_GEM)
             end,
         },
-        -- Create Soulstone has no cooldown, so a stone can wait in the bags while the last one is on a target.
-        {
-            itemID = SOULSTONE_ITEMS,
-            key = "soulstoneItem",
-            name = L["Buff.SoulstoneItem"],
-            casterClass = "WARLOCK",
-            overlayText = L["Overlay.NoSoulstoneInBags"],
-            icons = { spells = { 693 } }, -- Create Soulstone (Minor)
-            defaultEnabled = false,
-            suppressedByEntry = "soulstone", -- the Soulstone click creates a stone too
-            visibilityCondition = function()
-                return BR.GameContext.PLAYER_CLASS == "WARLOCK" and HighestKnownSpell(CREATE_SOULSTONE) ~= nil
-            end,
-            clickMacro = function()
-                return CastHighestKnownMacro(CREATE_SOULSTONE)
-            end,
-        },
         {
             key = "scroll",
             name = L["Buff.Scroll"],
@@ -2853,6 +2941,23 @@ local BUFF_TABLES = {
             clickMacro = function()
                 local itemID = PickScroll()
                 return itemID and ("/use item:" .. itemID) or ""
+            end,
+        },
+        -- Create Soulstone has no cooldown, so a stone can wait in the bags while the last one is on a target.
+        {
+            itemID = SOULSTONE_ITEMS,
+            key = "soulstoneItem",
+            name = L["Buff.SoulstoneItem"],
+            casterClass = "WARLOCK",
+            overlayText = L["Overlay.NoSoulstoneInBags"],
+            icons = { spells = { 693 } }, -- Create Soulstone (Minor)
+            defaultEnabled = false,
+            suppressedByEntry = "soulstone", -- the Soulstone click creates a stone too
+            visibilityCondition = function()
+                return BR.GameContext.PLAYER_CLASS == "WARLOCK" and HighestKnownSpell(CREATE_SOULSTONE) ~= nil
+            end,
+            clickMacro = function()
+                return CastHighestKnownMacro(CREATE_SOULSTONE)
             end,
         },
         {
