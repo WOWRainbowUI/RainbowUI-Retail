@@ -600,3 +600,33 @@ do
     return times[swingType]
   end
 end
+
+do
+  local frame = CreateFrame("Frame")
+  frame:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+  frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+  frame:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+  frame:RegisterUnitEvent("UNIT_SPELLCAST_FAILED_QUIET", "player")
+  frame:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
+
+  local sentSpellID
+  frame:SetScript("OnEvent", function(_, eventName, ...)
+    if eventName == "UNIT_SPELLCAST_SENT" then
+      local _, _, _, spellID = ...
+      local costs = C_Spell.GetSpellPowerCost(spellID)
+      if costs and #costs > 0 then
+        sentSpellID = spellID
+        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID, costs)
+      end
+    elseif eventName == "UNIT_SPELLCAST_SUCCEEDED" then
+      local _, _, spellID = ...
+      addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID)
+    else
+      local _, _, spellID = ...
+      if spellID == sentSpellID then
+        sentSpellID = nil
+        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", nil)
+      end
+    end
+  end)
+end

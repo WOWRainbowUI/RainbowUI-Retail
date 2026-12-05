@@ -1,13 +1,12 @@
 ## Interface: 120107, 16001
 ## Title: Coolinator
-## Version: 179
+## Version: 182
 ## Author: plusmouse
 ## OptionalDeps: Masque
 ## SavedVariables: COOLINATOR_CONFIG
 ## SavedVariablesPerCharacter: COOLINATOR_CURRENT_PROFILE, COOLINATOR_LAST_INSTANCE
 ## IconTexture: Interface\AddOns\Coolinator\Assets\logo.tga
 ## AddonCompartmentFunc: Coolinator_AddonCompartmentCallback
-
 ## Category: Buffs & Debuffs
 ## Category-deDE: Buffs & Debuffs
 ## Category-esES: Beneficios y Perjuicios
@@ -18,7 +17,6 @@
 ## Category-ptBR: Bônus e Penalidades
 ## Category-ruRU: Баффы и дебаффы
 ## Category-zhCN: 增益和减益
-## Category-zhTW: 增益與減益
 
 ## Title-zhTW: |cFF00FFFF[戰鬥]|r 冷卻管家
 ## Notes-zhTW: Coolinator |n|n一款高度自訂的戰鬥資訊插件，可用圖示或進度條集中追蹤技能冷卻、增益/減益效果、職業資源與施法進度，並透過拖放介面自由調整位置、分組、顏色、邊框與發光效果，讓重要戰鬥資訊更清楚、更符合個人操作習慣。|n|n|cffffd200使用方法: |r輸入 /cooli 進行設定。
@@ -89,6 +87,8 @@ Display/BaseLayout.lua
 Display/LayoutShared.lua
 Display/LayoutNext.lua
 
+Display/ActionBars.lua
+
 Assets.lua
 
 CustomiseDialog/Components.lua
@@ -101,6 +101,7 @@ Designer/Components.lua
 Designer/Defaults.lua
 Designer/AddDialogs.lua
 Designer/Layout.lua
+Designer/ActionBars.lua
 Designer/WidgetConfiguration.lua
 
 Designer/Options/Utilities.lua

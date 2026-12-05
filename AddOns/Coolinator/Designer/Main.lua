@@ -4,6 +4,14 @@ local addonTable = select(2, ...)
 function addonTable.Designer.GenerateEditable(callback)
   local specID = addonTable.Utilities.GetSpecID()
   local assignments = addonTable.Config.Get(addonTable.Config.Options.DESIGN_ASSIGNMENTS)
+  local actionBarsAssignments = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)
+  do
+    local actionBars = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID]
+    if not actionBars[assignments[specID]] then
+      actionBars[assignments[specID]] = CopyTable(actionBars[addonTable.Constants.DefaultName])
+      actionBarsAssignments[specID] = assignments[specID]
+    end
+  end
   if assignments[specID] and assignments[specID] ~= addonTable.Constants.DefaultName then
     return true
   else
@@ -12,9 +20,15 @@ function addonTable.Designer.GenerateEditable(callback)
         addonTable.Dialogs.ShowAcknowledge(addonTable.Locales.INVALID_DESIGN_NAME)
       else
         local designs = addonTable.Config.Get(addonTable.Config.Options.DESIGNS)[specID]
-        designs[text] = CopyTable(designs[addonTable.Constants.DefaultName])
+        if not designs[text] then
+          designs[text] = CopyTable(designs[addonTable.Constants.DefaultName])
+        end
         assignments[specID] = text
-        addonTable.CallbackRegistry:TriggerEvent("Designer.Open")
+        local actionBars = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID]
+        if not actionBars[text] then
+          actionBars[text] = CopyTable(actionBars[addonTable.Constants.DefaultName])
+        end
+        actionBarsAssignments[specID] = text
         if callback then
           callback()
         end

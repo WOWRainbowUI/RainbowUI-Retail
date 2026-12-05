@@ -486,6 +486,115 @@ local function Iconsv33(group)
   end
 end
 
+local function ClassCostOverlayv34(group)
+  local compatible = {
+    ["rage"] = true,
+    ["energy"] = true,
+    ["mana"] = true,
+    ["runic-power"] = true,
+    ["fury"] = true,
+    ["focus"] = true,
+    ["insanity"] = true,
+    ["lunar-power"] = true,
+    ["maelstrom"] = true,
+    ["astral-power"] = true,
+  }
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" or entry.kind == "stack" then
+      ClassCostOverlayv34(entry)
+    elseif entry.kind == "bar" and entry.resource.kind == "class" and compatible[entry.resource.resource] then
+      entry.costOverlay = entry.costOverlay or {
+        color = {r = 0.2, g = 0.2, b = 0.2, a = 0.6},
+        show = true,
+      }
+    end
+  end
+end
+
+local function ClassCostOverlayv35(group)
+  local compatible = {
+    ["rage"] = true,
+    ["energy"] = true,
+    ["mana"] = true,
+    ["runic-power"] = true,
+    ["fury"] = true,
+    ["focus"] = true,
+    ["insanity"] = true,
+    ["lunar-power"] = true,
+    ["maelstrom"] = true,
+    ["astral-power"] = true,
+  }
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" or entry.kind == "stack" then
+      ClassCostOverlayv35(entry)
+    elseif entry.kind == "bar" and entry.resource.kind == "class" and compatible[entry.resource.resource] then
+      local borderColor = CopyTable(entry.border.color)
+      borderColor.a = 0.8
+      entry.resource.ticks = {
+        {spellID = nil},
+        {spellID = nil},
+        {spellID = nil},
+      }
+      entry.ticksOverlay = {
+        {
+          show = false,
+          color = CopyTable(borderColor),
+          width = 2,
+        },
+        {
+          show = false,
+          color = CopyTable(borderColor),
+          width = 2,
+        },
+        {
+          show = false,
+          color = CopyTable(borderColor),
+          width = 2,
+        },
+      }
+    end
+  end
+end
+
+local function ClassThresholdsMorev36(group)
+  local compatible = {
+    ["rage"] = true,
+    ["energy"] = true,
+    ["mana"] = true,
+    ["runic-power"] = true,
+    ["fury"] = true,
+    ["focus"] = true,
+    ["insanity"] = true,
+    ["lunar-power"] = true,
+    ["maelstrom"] = true,
+    ["astral-power"] = true,
+  }
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" or entry.kind == "stack" then
+      ClassThresholdsMorev36(entry)
+    elseif entry.kind == "bar" and entry.resource.kind == "class" and compatible[entry.resource.resource] then
+      while #entry.thresholdColors < 6 do
+        table.insert(entry.thresholdColors, {limit = 1, color = GetColor("FFFFFF")})
+      end
+    end
+  end
+end
+
+local function MissingVisibilityv37(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" then
+      entry.visibility = entry.visibility or {}
+    end
+    if entry.kind == "group" or entry.kind == "stack" then
+      MissingVisibilityv37(entry)
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -528,6 +637,10 @@ local steps = {
   Iconsv33,
   Iconsv33,
   IndexMissingv32,
+  ClassCostOverlayv34,
+  ClassCostOverlayv35,
+  ClassThresholdsMorev36,
+  MissingVisibilityv37,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 
@@ -545,6 +658,7 @@ end
 
 function addonTable.Core.MigrateSettings()
   addonTable.Core.AutoGenerateLayout()
+  addonTable.Core.AutoGenerateActionBarsLayout()
 
   for specID, specDetails in pairs(addonTable.Config.Get(addonTable.Config.Options.DESIGNS)) do
     for label, design in pairs(specDetails) do

@@ -328,3 +328,38 @@ function addonTable.CustomiseDialog.Components.GetContentFrame(name, width, heig
 
   return frame
 end
+
+function addonTable.CustomiseDialog.Components.GetSelector(parent, label, spacing, formatter, setter, callback)
+  local holder = CreateFrame("Frame", nil, parent)
+  holder:SetPoint("LEFT", 30, 0)
+  holder:SetPoint("RIGHT", 30, 0)
+
+  holder.Label = holder:CreateFontString(nil, nil, "GameFontHighlight")
+  holder.Label:SetText(label)
+  holder.Label:SetPoint("RIGHT", holder, "CENTER", -52 - spacing, 0)
+
+  holder.Button = CreateFrame("Button", nil, holder, "UIPanelDynamicResizeButtonTemplate")
+  holder.Button:SetText(addonTable.Locales.SELECT)
+  holder.Button:SetPoint("LEFT", holder, "CENTER", -36 - spacing, 0)
+  DynamicResizeButton_Resize(holder.Button)
+
+  addonTable.Skins.AddFrame("Button", holder.Button)
+
+  holder.Value = holder:CreateFontString(nil, nil, "GameFontHighlight")
+  holder.Value:SetText(label)
+  holder.Value:SetPoint("LEFT", holder.Button, "RIGHT", 10, 0)
+
+  holder:SetHeight(40)
+
+  local currentValue
+  function holder:SetValue(value)
+    currentValue = value
+    holder.Value:SetText(formatter(value))
+  end
+
+  holder.Button:SetScript("OnClick", function()
+    callback(currentValue)
+  end)
+
+  return holder
+end

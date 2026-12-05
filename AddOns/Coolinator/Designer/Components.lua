@@ -249,3 +249,35 @@ function addonTable.Designer.GroupMixin:TriggerLayout()
 end
 
 addonTable.Designer.SpacerMixin = CreateFromMixins(addonTable.Display.SpacerMixin)
+
+function addonTable.Designer.GetButton(frame, asset)
+  local button = CreateFrame("Button", nil, frame)
+  button:SetNormalTexture("Interface/AddOns/Coolinator/Assets/Buttons/dark-up.png")
+  button:SetPushedTexture("Interface/AddOns/Coolinator/Assets/Buttons/dark-down.png")
+  button.Icon = button:CreateTexture(nil ,"OVERLAY")
+  button.Icon:SetAllPoints()
+  button.Icon:SetPoint("CENTER")
+  button.Icon:SetTexture(asset)
+  button:SetScript("OnMouseDown", function()
+    button.Icon:SetPoint("CENTER", -1, -1)
+  end)
+  button:SetScript("OnMouseUp", function()
+    button.Icon:SetPoint("CENTER", 0, 0)
+  end)
+  button:SetSize(30, 30)
+  button:SetFrameLevel(9999)
+
+  return button
+end
+
+function addonTable.Designer.GetSelectorMarker(frame, isHover)
+  local texture = frame:CreateTexture()
+  texture:SetTexture("Interface/AddOns/Coolinator/Assets/selection-outline.png")
+  texture:SetVertexColor(78/255, 165/255, 252/255, isHover and 0.45 or 0.8)
+  texture:SetTextureSliceMargins(45, 45, 45, 45)
+  texture:SetTextureSliceMode(Enum.UITextureSliceMode.Tiled)
+  texture:SetScale(0.25)
+  texture:SetAllPoints()
+
+  return frame
+end

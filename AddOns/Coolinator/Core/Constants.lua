@@ -42,7 +42,8 @@ addonTable.Constants.Events = {
   "Update.SpellsDisplay",
   "Update.Totems",
   "Update.SwingTimer",
-  "Update.WidgetShowHide",
+  "Update.SpellQueued",
+  "FinalizeAuras",
 
   "Designer.Open",
   "Designer.Close",
@@ -50,6 +51,7 @@ addonTable.Constants.Events = {
   "Designer.Options.SavePreset",
   "Designer.Layout",
   "Designer.Reanchor",
+  "Designer.SelectAbility",
 }
 
 addonTable.Constants.RefreshReason = {
@@ -419,3 +421,62 @@ elseif addonTable.Constants.IsForever then
     [1239570] = 4, -- Paladin: Holy Shield (4)
   }
 end
+
+addonTable.Constants.ActionButtonsRemapping = {
+  ElvUI = {
+    ["ActionButton"] = "ElvUI_Bar1Button",
+    ["MultiBarBottomLeftButton"] = "ElvUI_Bar6Button",
+    ["MultiBarBottomRightButton"] = "ElvUI_Bar5Button",
+    ["MultiBarRightButton"] = "ElvUI_Bar3Button",
+    ["MultiBarLeftButton"] = "ElvUI_Bar4Button",
+    ["MultiBar5Button"] = "ElvUI_Bar13Button",
+  },
+  Bartender4 = {
+    ["ActionButton"] = "BT4Button",
+    ["MultiBarBottomLeftButton"] = "BT4Button",
+    ["MultiBarBottomRightButton"] = "BT4Button",
+    ["MultiBarRightButton"] = "BT4Button",
+    ["MultiBarLeftButton"] = "BT4Button",
+    ["MultiBar5Button"] = "BT4Button",
+  },
+  Default = {
+    ["ActionButton"] = "ActionButton",
+    ["MultiBarBottomLeftButton"] = "MultiBarBottomLeftButton",
+    ["MultiBarBottomRightButton"] = "MultiBarBottomRightButton",
+    ["MultiBarRightButton"] = "MultiBarRightButton",
+    ["MultiBarLeftButton"] = "MultiBarLeftButton",
+    ["MultiBar5Button"] = "MultiBar5Button",
+  }
+}
+
+addonTable.Constants.ActionButtons = {
+  -- Blizzard defaults
+  { widgetPrefix = "ActionButton", bindingPrefix = "ACTIONBUTTON%d", count = 12, start = 1},
+  { widgetPrefix = "MultiBarBottomLeftButton", bindingPrefix = "MULTIACTIONBAR1BUTTON%d", count = 12, start = 61},
+  { widgetPrefix = "MultiBarBottomRightButton", bindingPrefix = "MULTIACTIONBAR2BUTTON%d", count = 12, start = 49},
+  { widgetPrefix = "MultiBarRightButton", bindingPrefix = "MULTIACTIONBAR3BUTTON%d", count = 12, start = 25},
+  { widgetPrefix = "MultiBarLeftButton", bindingPrefix = "MULTIACTIONBAR4BUTTON%d", count = 12, start = 37},
+  { widgetPrefix = "MultiBar5Button", bindingPrefix = "MULTIACTIONBAR5BUTTON%d", count = 12, start = 145},
+  { widgetPrefix = nil, bindingPrefix = "MULTIACTIONBAR6BUTTON%d", count = 12, start = 157},
+  { widgetPrefix = nil, bindingPrefix = "MULTIACTIONBAR7BUTTON%d", count = 12, start = 169},
+
+  -- ElvUI extra bar
+  { widgetPrefix = "ElvUI_Bar2Button", bindingPrefix = "ELVUIBAR2BUTTON%d", count = 12, start = 13},
+
+  -- Bartender4 custom bindings
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 1, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 61, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 49, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 25, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 37, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 145, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 157, noOffset = true},
+  { widgetPrefix = nil, bindingPrefix = "CLICK BT4Button%d:Keybind", count = 12, start = 169, noOffset = true},
+}
+addonTable.Constants.BonusActionButtons = {
+  { widgetPrefix = "ActionButton", bindingPrefix = "ACTIONBUTTON%d", count = 12, start = 73}, -- Bonus bars
+  { widgetPrefix = "ActionButton", bindingPrefix = "ACTIONBUTTON%d", count = 12, start = 85}, -- Bonus bars
+  { widgetPrefix = "ActionButton", bindingPrefix = "ACTIONBUTTON%d", count = 12, start = 97}, -- Bonus bars
+  { widgetPrefix = "ActionButton", bindingPrefix = "ACTIONBUTTON%d", count = 12, start = 109}, -- Bonus bars
+  { widgetPrefix = "ActionButton", bindingPrefix = "ACTIONBUTTON%d", count = 12, start = 121},
+}

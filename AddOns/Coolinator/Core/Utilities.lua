@@ -41,9 +41,15 @@ end
 local setupComplete = false
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-frame:SetScript("OnEvent", function()
-  frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
-  setupComplete = true
+frame:RegisterEvent("VARIABLES_LOADED")
+local counter = 2
+frame:SetScript("OnEvent", function(_, e)
+  frame:UnregisterEvent(e)
+  counter = counter - 1
+  if counter == 0 then
+    addonTable.CallbackRegistry:TriggerEvent("FinalizeAuras")
+  end
+  setupComplete = counter == 0
 end)
 function addonTable.Utilities.IsAurasRestricted()
   return setupComplete and (InCombatLockdown() or C_Secrets.ShouldAurasBeSecret())

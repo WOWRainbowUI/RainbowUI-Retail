@@ -203,18 +203,6 @@ end
 
 addonTable.Designer.LayoutManagerMixin = CreateFromMixins(addonTable.Display.BaseLayoutManagerMixin)
 
-local function GetSelectorMarker(frame, isHover)
-  local texture = frame:CreateTexture()
-  texture:SetTexture("Interface/AddOns/Coolinator/Assets/selection-outline.png")
-  texture:SetVertexColor(78/255, 165/255, 252/255, isHover and 0.45 or 0.8)
-  texture:SetTextureSliceMargins(45, 45, 45, 45)
-  texture:SetTextureSliceMode(Enum.UITextureSliceMode.Tiled)
-  texture:SetScale(0.25)
-  texture:SetAllPoints()
-
-  return frame
-end
-
 local function GetInsertionMarker(frame, atlas)
   local texture = frame:CreateTexture()
   texture:SetAtlas(atlas)
@@ -232,26 +220,6 @@ local function ImportStyle(new, old)
   end
 end
 
-local function GetButton(frame, asset)
-  local button = CreateFrame("Button", nil, frame)
-  button:SetNormalTexture("Interface/AddOns/Coolinator/Assets/Buttons/dark-up.png")
-  button:SetPushedTexture("Interface/AddOns/Coolinator/Assets/Buttons/dark-down.png")
-  button.Icon = button:CreateTexture(nil ,"OVERLAY")
-  button.Icon:SetAllPoints()
-  button.Icon:SetPoint("CENTER")
-  button.Icon:SetTexture(asset)
-  button:SetScript("OnMouseDown", function()
-    button.Icon:SetPoint("CENTER", -1, -1)
-  end)
-  button:SetScript("OnMouseUp", function()
-    button.Icon:SetPoint("CENTER", 0, 0)
-  end)
-  button:SetSize(30, 30)
-  button:SetFrameLevel(9999)
-
-  return button
-end
-
 function addonTable.Designer.LayoutManagerMixin:OnLoad()
   addonTable.Display.BaseLayoutManagerMixin.OnLoad(self)
   self.relativeLayoutMode = false
@@ -267,8 +235,8 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
     barIcon = addonTable.Display.GeneratePool(addonTable.Designer.BarWithIconMixin, ""),
   }
 
-  self.selectorPool = CreateFramePool("Frame", UIParent, nil, nil, false, GetSelectorMarker)
-  self.hoverMarker = GetSelectorMarker(CreateFrame("Frame", nil, UIParent), true)
+  self.selectorPool = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Designer.GetSelectorMarker)
+  self.hoverMarker = addonTable.Designer.GetSelectorMarker(CreateFrame("Frame", nil, UIParent), true)
   self.hoverMarker:SetFrameLevel(9999)
 
   self.insertVertical = GetInsertionMarker(CreateFrame("Frame", nil, UIParent), "CDM-horizontal")
@@ -284,7 +252,7 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
   self.equipmentFrame = addonTable.Designer.GetEquipmentDialog()
   self.weaponImbuesFrame = addonTable.Designer.GetWeaponImbuesDialog()
   self.weaponOilsFrame = addonTable.Designer.GetWeaponOilsDialog()
-  self.selectParentButton = GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/chain.png")
+  self.selectParentButton = addonTable.Designer.GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/chain.png")
   self.selectParentButton:SetScript("OnEnter", function()
     GameTooltip:SetOwner(self.selectParentButton, "ANCHOR_LEFT")
     GameTooltip:SetText(addonTable.Locales.SELECT_GROUP)
@@ -293,8 +261,8 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
     GameTooltip:Hide()
   end)
   self.insertButton = {
-    GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/plus.png"),
-    GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/plus.png"),
+    addonTable.Designer.GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/plus.png"),
+    addonTable.Designer.GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/plus.png"),
   }
   for _, b in ipairs(self.insertButton) do
     b:SetScript("OnEnter", function()
@@ -305,8 +273,8 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
       GameTooltip:Hide()
     end)
   end
-  self.deleteButton = GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/cross.png")
-  self.dragButton = GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/drag.png")
+  self.deleteButton = addonTable.Designer.GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/cross.png")
+  self.dragButton = addonTable.Designer.GetButton(self, "Interface/AddOns/Coolinator/Assets/Buttons/drag.png")
   self.dragButton:SetSize(40, 40)
 
   addonTable.CallbackRegistry:RegisterCallback("Designer.Open", function()
@@ -328,6 +296,10 @@ function addonTable.Designer.LayoutManagerMixin:OnLoad()
     self.selection = new
   end, self)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Reanchor", self.Reanchor, self)
+
+  addonTable.CallbackRegistry:RegisterCallback("Designer.SelectAbility", function(_, callback)
+    self.abilityFrame:Update(callback)
+  end)
 
   self.keyboardTrap = CreateFrame("Frame", nil, self)
   self.keyboardTrap:Hide()

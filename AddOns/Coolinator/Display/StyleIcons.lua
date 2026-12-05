@@ -50,6 +50,9 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
     texts = details.texts,
     textsOnly = details.textsOnly,
     showIcon = details.showIcon,
+    swipeColor = details.swipeColor,
+    showSwipe = details.showSwipe,
+    reverse = details.reverse,
   }
   if parent.styleSet and tCompare(styleID, parent.styleSet, 5) and icon == parent.Icon then
     return
@@ -112,10 +115,14 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
     return
   end
 
+  icon:SetShown(details.showIcon)
+  parent.border:SetShown(details.showIcon)
+
   if styleSettings.id == "square" then
     local asset = addonTable.Assets.IconBorders["Cooli: 1px"]
     mask:SetTexture(asset.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetTexelSnappingBias(0)
+    parent.border:Show()
     parent.border:SetTexture(asset.file)
     parent.border:SetVertexColor(0, 0, 0)
     parent.border:SetTexelSnappingBias(0)
@@ -130,9 +137,39 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
     end
     icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
     icon:SetSize(addonTable.Constants.nativeSize - 4, addonTable.Constants.nativeSize - 4)
+  elseif styleSettings.id == "actionBarBlizzard" then
+    mask:SetTexture("Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-actionbar-mask.png", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetTexelSnappingBias(0)
+    parent.border:Hide()
+    for _, c in ipairs(cooldowns) do
+      if c.swipe then
+        local color = details.swipeColor
+        c.widget:SetSwipeColor(color.r, color.g, color.b, color.a)
+        c.widget:SetSwipeTexture("Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-actionbar-mask.png")
+      end
+      c.widget:SetReverse(details.reverse)
+    end
+    icon:SetTexCoord(0, 1, 0, 1)
+    icon:SetSize(addonTable.Constants.nativeSize - 4, addonTable.Constants.nativeSize - 4)
+  elseif styleSettings.id == "actionBarSquare" then
+    local asset = addonTable.Assets.IconBorders["Cooli: 1px"]
+    mask:SetTexture(asset.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetTexelSnappingBias(0)
+    parent.border:Hide()
+    for _, c in ipairs(cooldowns) do
+      if c.swipe then
+        local color = details.swipeColor
+        c.widget:SetSwipeColor(color.r, color.g, color.b, color.a)
+        c.widget:SetSwipeTexture(asset.mask)
+      end
+      c.widget:SetReverse(details.reverse)
+    end
+    icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+    icon:SetSize(addonTable.Constants.nativeSize - 4, addonTable.Constants.nativeSize - 4)
   else--if styleSettings.id == "blizzard" then
     mask:SetTexture("Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-mask.png", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetTexelSnappingBias(0)
+    parent.border:Show()
     parent.border:SetTexture("Interface/AddOns/Coolinator/Assets/IconBorders/blizzard.png")
     parent.border:SetVertexColor(0, 0, 0)
     parent.border:SetTexelSnappingBias(0)
@@ -152,9 +189,6 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
   for _, t in ipairs(maskedTextures) do
     t:AddMaskTexture(mask)
   end
-
-  icon:SetShown(details.showIcon)
-  parent.border:SetShown(details.showIcon)
 
   parent.styleSet = CopyTable(styleID)
 end

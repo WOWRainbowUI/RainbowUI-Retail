@@ -102,7 +102,11 @@ function addonTable.Display.AuraIconNextMixin:OnLoad()
       auraButton.PandemicBorder.texture:SetTexture(asset2.file)
       auraButton.PandemicBorder:ClearAllPoints()
       auraButton.PandemicBorder:SetPoint("CENTER", auraButton.Icon)
-      auraButton.PandemicBorder:SetSize(53, 53)
+      if details.style == "actionBarBlizzard" then
+        auraButton.PandemicBorder:SetSize(45, 45)
+      else
+        auraButton.PandemicBorder:SetSize(53, 53)
+      end
     end
     auraButton.PandemicBorder.texture:SetVertexColor(self.details.pandemicColor.r, self.details.pandemicColor.g, self.details.pandemicColor.b)
   end
@@ -125,10 +129,6 @@ function addonTable.Display.AuraIconNextMixin:GetDefaultSize()
 end
 
 function addonTable.Display.AuraIconNextMixin:ApplyPadding(horizontal, vertical)
-  if addonTable.Utilities.IsAurasRestricted() then
-    return
-  end
-
   if not self.helpfulButton then
     self.index, self.helpfulButton, self.harmfulButton, self.helpfulPetButton = addonTable.Display.GeneratePlayerAuraSlots(
       {initializeFrame = function(auraButton)
@@ -151,7 +151,7 @@ function addonTable.Display.AuraIconNextMixin:ApplyPadding(horizontal, vertical)
       self.details.playerSourced
     )
 
-  else
+  elseif not addonTable.Utilities.IsAurasRestricted() then
     self.helpfulButton:SetSize(offsetSize + horizontal, offsetSize + vertical)
     self.helpfulButton:SetScale(self:GetEffectiveScale() / UIParent:GetScale())
     self.helpfulButton:SetFrameLevel(self:GetFrameLevel() + 1)
