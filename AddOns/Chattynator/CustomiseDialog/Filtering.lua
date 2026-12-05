@@ -62,6 +62,7 @@ addonTable.CustomiseDialog.TYPE_LAYOUT = {
     {"PET_BATTLE_COMBAT_LOG"},
     {"PET_BATTLE_INFO"},
     {"PING"},
+    {"COLLECTED_APPEARANCE"},
   },
 
   ADDONS = {

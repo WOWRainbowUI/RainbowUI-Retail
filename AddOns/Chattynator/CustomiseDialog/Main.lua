@@ -504,7 +504,7 @@ local function SetupLayout(parent)
   return container
 end
 
-local function SetupMessages(parent)
+local function SetupStyleOptions(parent)
   local container = CreateFrame("Frame", nil, parent)
 
   local allFrames = {}
@@ -578,11 +578,18 @@ local function SetupMessages(parent)
   showTextShadow:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
   table.insert(allFrames, showTextShadow)
 
+  local enableSlugFlag = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.ENABLE_SLUG_FLAG, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.ENABLE_SLUG_FLAG, state)
+  end)
+  enableSlugFlag.option = addonTable.Config.Options.ENABLE_SLUG_FLAG
+  enableSlugFlag:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  table.insert(allFrames, enableSlugFlag)
+
   local enableMessageFade = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.ENABLE_MESSAGE_FADE, 28, function(state)
     addonTable.Config.Set(addonTable.Config.Options.ENABLE_MESSAGE_FADE, state)
   end)
   enableMessageFade.option = addonTable.Config.Options.ENABLE_MESSAGE_FADE
-  enableMessageFade:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  enableMessageFade:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0 , -30)
   table.insert(allFrames, enableMessageFade)
 
   local messageFadeTimer
@@ -592,21 +599,7 @@ local function SetupMessages(parent)
   messageFadeTimer.option = addonTable.Config.Options.MESSAGE_FADE_TIME
   messageFadeTimer:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
   table.insert(allFrames, messageFadeTimer)
-
-  local storeMessages = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.STORE_MESSAGES, 28, function(state)
-    addonTable.Config.Set(addonTable.Config.Options.STORE_MESSAGES, state)
-  end)
-  storeMessages.option = addonTable.Config.Options.STORE_MESSAGES
-  storeMessages:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
-  table.insert(allFrames, storeMessages)
-
-  local removeOldMessages = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.REMOVE_OLD_MESSAGES, 28, function(state)
-    addonTable.Config.Set(addonTable.Config.Options.REMOVE_OLD_MESSAGES, state)
-  end)
-  removeOldMessages.option = addonTable.Config.Options.REMOVE_OLD_MESSAGES
-  removeOldMessages:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
-  table.insert(allFrames, removeOldMessages)
-
+  
   container:SetScript("OnShow", function()
     local LibSharedMedia = LibStub and LibStub:GetLibrary("LibSharedMedia-3.0", true)
     local fontValues, fontLabels = {}, {}
@@ -641,6 +634,100 @@ local function SetupMessages(parent)
         end
       end
     end
+  end)
+
+  return container
+end
+
+local function SetupOtherMessageOptions(parent)
+  local container = CreateFrame("Frame", nil, parent)
+
+  local allFrames = {}
+
+  local storeMessages = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.STORE_MESSAGES, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.STORE_MESSAGES, state)
+  end)
+  storeMessages.option = addonTable.Config.Options.STORE_MESSAGES
+  storeMessages:SetPoint("TOP")
+  table.insert(allFrames, storeMessages)
+
+  local removeOldMessages = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.REMOVE_OLD_MESSAGES, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.REMOVE_OLD_MESSAGES, state)
+  end)
+  removeOldMessages.option = addonTable.Config.Options.REMOVE_OLD_MESSAGES
+  removeOldMessages:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  table.insert(allFrames, removeOldMessages)
+
+  local copyMessageOnClick = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.CLICK_TO_COPY_MESSAGE, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.COPY_CHAT_LINE, state)
+  end)
+  copyMessageOnClick.option = addonTable.Config.Options.COPY_CHAT_LINE
+  copyMessageOnClick:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  table.insert(allFrames, copyMessageOnClick)
+
+  local showDebugTooltip = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_DEBUG_TOOLTIP, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.DEBUG, state)
+  end)
+  showDebugTooltip.option = addonTable.Config.Options.DEBUG
+  showDebugTooltip:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  table.insert(allFrames, showDebugTooltip)
+
+  container:SetScript("OnShow", function()
+    for _, f in ipairs(allFrames) do
+      if f.SetValue then
+        if f.option then
+          f:SetValue(addonTable.Config.Get(f.option))
+        end
+      end
+    end
+  end)
+
+  return container
+end
+
+local function SetupMessages(parent)
+  local container = CreateFrame("Frame", nil, parent)
+
+  local styleContainer = SetupStyleOptions(container)
+  local otherContainer = SetupOtherMessageOptions(container)
+
+  local tabContainers = {
+    {name = addonTable.Locales.STYLE, container = styleContainer},
+    {name = addonTable.Locales.OTHER, container = otherContainer},
+  }
+
+  local Tabs = {}
+  local lastTab
+  for _, setup in ipairs(tabContainers) do
+    local tabContainer = setup.container
+    tabContainer:SetPoint("TOPLEFT", addonTable.Constants.ButtonFrameOffset, -45)
+    tabContainer:SetPoint("BOTTOMRIGHT")
+
+    local tabButton = addonTable.CustomiseDialog.Components.GetTab(container, setup.name)
+    if lastTab then
+      tabButton:SetPoint("LEFT", lastTab, "RIGHT", 5, 0)
+    else
+      tabButton:SetPoint("TOPLEFT", 0 + addonTable.Constants.ButtonFrameOffset + 5, 0)
+    end
+    lastTab = tabButton
+    tabContainer.button = tabButton
+    tabButton:SetScript("OnClick", function()
+      for _, c in ipairs(tabContainers) do
+        PanelTemplates_DeselectTab(c.container.button)
+        c.container:Hide()
+      end
+      PanelTemplates_SelectTab(tabButton)
+      tabContainer:Show()
+    end)
+    tabContainer:Hide()
+
+    table.insert(Tabs, tabButton)
+  end
+  container.Tabs = Tabs
+  PanelTemplates_SetNumTabs(container, #container.Tabs)
+
+  container:SetScript("OnShow", function()
+    Tabs[1]:Click()
   end)
 
   return container
@@ -749,26 +836,26 @@ local function SetupFormatting(parent)
     showItemIcons:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
     table.insert(allFrames, showItemIcons)
   end
-  if addonTable.Constants.IsForever then
-    local hideLastNamesDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.HIDE_LAST_NAMES, function(value)
-      return addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES) == value
-    end, function(value)
-      addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_NAMES, value)
-    end)
-    hideLastNamesDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
-    do
-      local entries = {
-      addonTable.Locales.NONE,
-      addonTable.Locales.SELF,
-      addonTable.Locales.EVERYONE,
-      }
-      local values = {
-        "none",
-        "self",
-        "everyone",
-      }
-      hideLastNamesDropdown:Init(entries, values)
-    end
+
+  local hideLastOrServerNameLocale = addonTable.Constants.IsForever and addonTable.Locales.HIDE_LAST_NAMES or addonTable.Locales.HIDE_SERVER_NAMES
+  local hideLastOrServerNameDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, hideLastOrServerNameLocale, function(value)
+    return addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES) == value
+  end, function(value)
+    addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES, value)
+  end)
+  hideLastOrServerNameDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  do
+    local entries = {
+    addonTable.Locales.NONE,
+    addonTable.Locales.SELF,
+    addonTable.Locales.EVERYONE,
+    }
+    local values = {
+      "none",
+      "self",
+      "everyone",
+    }
+    hideLastOrServerNameDropdown:Init(entries, values)
   end
 
   container:SetScript("OnShow", function()
@@ -1073,7 +1160,7 @@ function addonTable.CustomiseDialog.Toggle()
   local Tabs = {}
   for _, setup in ipairs(TabSetups) do
     local tabContainer = setup.callback(frame)
-    tabContainer:SetPoint("TOPLEFT", 0 + addonTable.Constants.ButtonFrameOffset, -65)
+    tabContainer:SetPoint("TOPLEFT", addonTable.Constants.ButtonFrameOffset, -65)
     tabContainer:SetPoint("BOTTOMRIGHT")
 
     local tabButton = addonTable.CustomiseDialog.Components.GetTab(frame, setup.name)

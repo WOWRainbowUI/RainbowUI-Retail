@@ -14,7 +14,7 @@ local substitutions = {
   {"%f[|]|H.-%f[|]|h(.-)%f[|]|h", "%1"}
 }
 
-local function CustomCleanup(text)
+function addonTable.Display.CustomCopyCleanup(text)
   for _, p in ipairs(substitutions) do
     text = text:gsub(p[1], p[2])
   end
@@ -111,7 +111,7 @@ function addonTable.Display.CopyChatMixin:LoadMessages(filterFunc, indexOffset)
         text = "???"
       end
       text = timestamp .. color:WrapTextInColorCode(text):gsub("|K(.-)|k", "???")
-      text = CustomCleanup(text)
+      text = addonTable.Display.CustomCopyCleanup(text)
       table.insert(messages, 1, text)
     end
     index = index + 1

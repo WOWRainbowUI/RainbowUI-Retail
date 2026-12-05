@@ -191,8 +191,10 @@ local skinners = {
       if not enableHooks then
         return
       end
+      local activeTabOpaque = addonTable.Config.Get("skins.blizzard.active_tab_opaque")
       alpha = 1 - addonTable.Config.Get("skins.blizzard.tab_transparency")
       if not tab:IsMouseMotionFocus() then
+        if activeTabOpaque and state then alpha = 1 end
         tab.background:SetAlpha(alpha)
       end
       if state then
@@ -301,10 +303,15 @@ end
 
 local function LoadSkin()
   addonTable.CallbackRegistry:RegisterCallback("SettingChanged", function(_, settingName)
-    if settingName == "skins.blizzard.tab_transparency" then
-      local alpha = 1 - addonTable.Config.Get(settingName)
+    if settingName == "skins.blizzard.tab_transparency" or settingName == "skins.blizzard.active_tab_opaque" then
+      local alpha = 1 - addonTable.Config.Get("skins.blizzard.tab_transparency")
+      local activeTabOpaque = addonTable.Config.Get("skins.blizzard.active_tab_opaque")
       for _, tab in ipairs(chatTabs) do
-        tab.background:SetAlpha(alpha)
+        if not tab.selected or not activeTabOpaque then
+          tab.background:SetAlpha(alpha)
+        else
+          tab.background:SetAlpha(1)
+        end
       end
     elseif settingName == "skins.blizzard.chat_transparency" then
       local alpha = 1 - addonTable.Config.Get(settingName)
@@ -344,5 +351,11 @@ addonTable.Skins.RegisterSkin(addonTable.Locales.BLIZZARD, "blizzard", LoadSkin,
     valuePattern = "%s%%",
     option = "tab_transparency",
     default = 0,
+  },
+  {
+    type = "checkbox",
+    text = addonTable.Locales.ACTIVE_TAB_OPAQUE,
+    option = "active_tab_opaque",
+    default = false,
   },
 })

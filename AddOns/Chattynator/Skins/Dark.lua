@@ -257,8 +257,10 @@ local skinners = {
       end
     end)
     local function SetSelected(_, state)
+      local activeTabOpaque = addonTable.Config.Get("skins.dark.active_tab_opaque")
       alpha = 1 - addonTable.Config.Get("skins.dark.tab_transparency")
       if not tab:IsMouseMotionFocus() then
+        if activeTabOpaque and state then alpha = 1 end
         tab.Left:SetAlpha(alpha)
         tab.Right:SetAlpha(alpha)
         tab.Middle:SetAlpha(alpha)
@@ -373,12 +375,19 @@ end
 
 local function LoadSkin()
   addonTable.CallbackRegistry:RegisterCallback("SettingChanged", function(_, settingName)
-    if settingName == "skins.dark.tab_transparency" then
-      local alpha = 1 - addonTable.Config.Get(settingName)
+    if settingName == "skins.dark.tab_transparency" or settingName == "skins.dark.active_tab_opaque" then
+      local alpha = 1 - addonTable.Config.Get("skins.dark.tab_transparency")
+      local activeTabOpaque = addonTable.Config.Get("skins.dark.active_tab_opaque")
       for _, tab in ipairs(chatTabs) do
-        tab.Left:SetAlpha(alpha)
-        tab.Right:SetAlpha(alpha)
-        tab.Middle:SetAlpha(alpha)
+        if not tab.selected or not activeTabOpaque then
+          tab.Left:SetAlpha(alpha)
+          tab.Right:SetAlpha(alpha)
+          tab.Middle:SetAlpha(alpha)
+        else
+          tab.Left:SetAlpha(1)
+          tab.Right:SetAlpha(1)
+          tab.Middle:SetAlpha(1)
+        end
       end
     elseif settingName == "skins.dark.chat_transparency" then
       for _, frame in ipairs(chatFrames) do
@@ -480,6 +489,12 @@ addonTable.Skins.RegisterSkin(addonTable.Locales.DARK, "dark", LoadSkin, SkinFra
     valuePattern = "%s%%",
     option = "tab_transparency",
     default = 0,
+  },
+  {
+    type = "checkbox",
+    text = addonTable.Locales.ACTIVE_TAB_OPAQUE,
+    option = "active_tab_opaque",
+    default = false,
   },
   {
     type = "colorPicker",

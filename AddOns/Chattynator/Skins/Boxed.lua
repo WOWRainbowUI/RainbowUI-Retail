@@ -197,12 +197,13 @@ local skinners = {
       end
     end)
     local function SetSelected(_, state)
+      local hideInactiveTabBG = addonTable.Config.Get("skins.boxed.hide_inactive_tab_bg")
       if not tab:IsMouseMotionFocus() then
         tab.Background:Hide()
         if state then
           tab.Base:SetAlpha(0.9)
         else
-          tab.Base:SetAlpha(0.2)
+          tab.Base:SetAlpha(hideInactiveTabBG and 0 or 0.2)
         end
       else
         tab.Background:Show()
@@ -308,6 +309,13 @@ local function LoadSkin()
       for _, tab in ipairs(chatTabs) do
         tab:GetFontString():SetTextColor(color.r, color.g, color.b)
       end
+    elseif settingName == "skins.boxed.hide_inactive_tab_bg" then
+      local hideInactiveTabBG = addonTable.Config.Get(settingName)
+      for _, tab in ipairs(chatTabs) do
+        if not tab.selected then
+          tab.Base:SetAlpha(hideInactiveTabBG and 0 or 0.2)
+        end
+      end
     elseif settingName == "skins.boxed.edit_box_bg_color" then
       local color = addonTable.Config.Get(settingName)
       local alpha = 1 - addonTable.Config.Get("skins.boxed.edit_box_transparency")
@@ -345,6 +353,12 @@ addonTable.Skins.RegisterSkin(addonTable.Locales.BOXED, "boxed", LoadSkin, SkinF
     text = addonTable.Locales.TAB_TEXT_COLOR,
     default = {r=1,g=0.843,b=0},
     option = "tab_text_color"
+  },
+  {
+    type = "checkbox",
+    text = addonTable.Locales.HIDE_INACTIVE_TAB_BG,
+    option = "hide_inactive_tab_bg",
+    default = false,
   },
   { type = "spacer" },
   {

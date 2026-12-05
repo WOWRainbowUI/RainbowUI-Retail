@@ -4,6 +4,20 @@ local addonTable = select(2, ...)
 ---@class DisplayScrollingMessages: Frame
 addonTable.Display.ScrollingMessagesMixin = {}
 
+local function LineOnEnterDebug(self)
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText("Type: " .. tostring(self.data.typeInfo.type))
+  GameTooltip:AddLine("Event: " .. tostring(self.data.typeInfo.event))
+  GameTooltip:AddLine("Player: " .. tostring(self.data.typeInfo.player or addonTable.Locales.NONE))
+  GameTooltip:AddLine("Source: " .. tostring(self.data.typeInfo.source or addonTable.Locales.NONE))
+  GameTooltip:AddLine("Recorder: " .. tostring(self.data.recordedBy))
+  GameTooltip:AddLine("Channel: " .. tostring(self.data.typeInfo.channel and C_EncodingUtil.SerializeJSON(self.data.typeInfo.channel) or self.data.typeInfo.channel and self.data.typeInfo.channel.name or addonTable.Locales.NONE))
+  local color = self.data.color
+  GameTooltip:AddLine("Color: " .. CreateColor(color.r, color.g, color.b):GenerateHexColorNoAlpha())
+  GameTooltip:AddLine("ID: " .. tostring(self.data.id))
+  GameTooltip:Show()
+end
+
 function addonTable.Display.ScrollingMessagesMixin:MyOnLoad()
   self:SetHyperlinkPropagateToParent(true)
   self:SetClipsChildren(true)
@@ -19,6 +33,19 @@ function addonTable.Display.ScrollingMessagesMixin:MyOnLoad()
 
   self.anyShown = true
 
+  self.clickerPool = CreateFramePool("Frame", self, nil, nil, false, function(frame)
+    frame:SetScript("OnEnter", LineOnEnterDebug)
+    frame:SetScript("OnLeave", function()
+      GameTooltip:Hide()
+    end)
+    frame:SetScript("OnMouseDown", function()
+      if issecretvalue(frame.data.text) then
+        UIErrorsFrame:AddMessage(addonTable.Locales.ACTION_UNAVAILABLE_DUE_TO_ENCOUNTER_RESTRICTIONS, 1.0, 0.1, 0.1, 1.0)
+      elseif frame.data then
+        addonTable.Dialogs.ShowCopy(addonTable.Display.CustomCopyCleanup(frame.data.text))
+      end
+    end)
+  end)
   self.pool = CreateFontStringPool(self, "BACKGROUND", 0, addonTable.Messages.font)
   self.barPool = CreateTexturePool(self, "BACKGROUND")
 
@@ -82,10 +109,12 @@ function addonTable.Display.ScrollingMessagesMixin:Clear()
   for _, fs in ipairs(self.visibleLines) do
     fs.timestamp = nil
     fs.bar = nil
+    fs.clicker = nil
   end
   self.visibleLines = {}
   self.pool:ReleaseAll()
   self.barPool:ReleaseAll()
+  self.clickerPool:ReleaseAll()
 end
 
 function addonTable.Display.ScrollingMessagesMixin:SetFilter(filterFunc)
@@ -108,6 +137,9 @@ function addonTable.Display.ScrollingMessagesMixin:UpdateAlphas(elapsed)
             fs.bar:SetAlpha(alpha)
           end
           fs:SetShown(alpha > 0)
+          if fs.clicker then
+            fs.clicker:SetShown(alpha > 0)
+          end
         end
       end
 
@@ -218,6 +250,10 @@ function addonTable.Display.ScrollingMessagesMixin:Render(newMessages)
         self.barPool:Release(fs.bar)
         fs.bar = nil
       end
+      if fs.clicker then
+        self.clickerPool:Release(fs.clicker)
+        fs.clicker = nil
+      end
       self.pool:Release(fs)
     end
     local showBar = addonTable.Config.Get(addonTable.Config.Options.SHOW_TIMESTAMP_SEPARATOR)
@@ -230,6 +266,8 @@ function addonTable.Display.ScrollingMessagesMixin:Render(newMessages)
       insetRight = -insetLeft - 2
       insetLeft = -3
     end
+    local copyChatLine = addonTable.Config.Get(addonTable.Config.Options.COPY_CHAT_LINE)
+    local debugEnabled = addonTable.Config.Get(addonTable.Config.Options.DEBUG)
     for i = start + math.min(#messages, lines) - 1, start, -1 do
       local m = messages[i]
       if m then
@@ -278,6 +316,18 @@ function addonTable.Display.ScrollingMessagesMixin:Render(newMessages)
           bar:SetWidth(2)
           bar:SetAlpha(1)
           fs.bar = bar
+        end
+        if copyChatLine or debugEnabled then
+          fs.clicker = self.clickerPool:Acquire()
+          fs.clicker:SetPoint("TOP", fs)
+          fs.clicker:SetPoint("BOTTOM", fs)
+          fs.clicker:SetPoint("LEFT")
+          fs.clicker:SetPoint("RIGHT")
+          fs.clicker.data  = m
+          fs.clicker:SetMouseClickEnabled(copyChatLine)
+          fs.clicker:SetMouseMotionEnabled(debugEnabled)
+          fs.clicker:Show()
+          fs.clicker:SetFrameLevel(self:GetFrameLevel() - 1)
         end
         table.insert(self.visibleLines, 1, fs)
       end
