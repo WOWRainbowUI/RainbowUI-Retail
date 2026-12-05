@@ -21,24 +21,7 @@ PawnSingleStatMultiplier = "_SingleMultiplier"
 PawnMultipleStatsFixed = "_MultipleFixed"
 PawnMultipleStatsExtract = "_MultipleExtract"
 
-local IsMainline = VgerCore.IsMidnightOrLater
-
-if VgerCore.IsLegionOrLater then
-	-- From Legion onward, there's no minimum level for wearing your class's best armor.
-	PawnBestArmorMinimumLevel = 0
-else
-	-- In Classic, the best armor for mail and plate classes wasn't available until level 40.
-	PawnBestArmorMinimumLevel = 40
-end
-
-if VgerCore.IsShadowlandsOrLater then
-	-- From Cataclysm onward, armor specializations heavily penalize using the wrong armor type starting at level 50, changed to 27 in Shadowlands. https://wowpedia.fandom.com/wiki/Armor_Skills
-	PawnArmorSpecializationLevel = 27
-elseif VgerCore.IsCataclysm or VgerCore.IsMists or VgerCore.IsDraenorOrLater then
-	PawnArmorSpecializationLevel = 50
-else
-	PawnArmorSpecializationLevel = nil
-end
+local IsMainline = PawnCore.IsMidnightOrLater
 
 ------------------------------------------------------------
 -- Localization
