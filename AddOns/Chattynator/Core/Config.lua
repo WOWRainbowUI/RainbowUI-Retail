@@ -112,6 +112,7 @@ local settings = {
   ENABLE_SMOOTH_SCROLLING_COMBAT = {key = "enable_smooth_scrolling_combat", default = false},
   TAB_FLASH_ON = {key = "tab_flash_on", default = "all"},
   SHOW_FONT_SHADOW = {key = "show_font_shadow", default = true, refresh = {addonTable.Constants.RefreshReason.MessageFont}},
+  ENABLE_SLUG_FLAG = {key = "enable_slug_flag_2", default = false, refresh = {addonTable.Constants.RefreshReason.MessageFont}},
 
   FADE_COMPLETELY = {key = "fade_completely", default = true},
   FADED_ALPHA = {key = "faded_alpha", default = 0.5},
@@ -120,7 +121,7 @@ local settings = {
   CLASS_COLORS = {key = "class_colors", default = true, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   SHOW_LEVEL = {key = "show_level", default = true, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   ITEM_ICONS = {key = "item_icons", default = false, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
-  HIDE_LAST_NAMES = {key = "hide_last_names_2", default = "none", refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
+  HIDE_LAST_OR_SERVER_NAMES = {key = "hide_last_or_server_names", default = "none", refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   LINK_URLS = {key = "link_urls", default = true, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   REDUCE_REDUNDANT_TEXT = {key = "reduce_redundant_text", default = false, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
 
@@ -132,8 +133,9 @@ local settings = {
   WHISPER_SOUNDS = {key = "whisper_sounds", default = "first"},
 
   COPY_TIMESTAMPS = {key = "copy_timestamps", default = true},
+  COPY_CHAT_LINE = {key = "copy_chat_line", default = false, refresh = {addonTable.Constants.RefreshReason.MessageWidget}},
   ENABLE_COMBAT_MESSAGES = {key = "enable_combat_messages", default = false},
-  DEBUG = {key = "debug", default = false},
+  DEBUG = {key = "debug", default = false, refresh = {addonTable.Constants.RefreshReason.MessageWidget}},
 
   APPLIED_MESSAGE_IDS = {key = "applied_message_ids", default = false, transfer = true},
   APPLIED_PLAYER_TABLE = {key = "applied_player_table_5", default = false, transfer = true},

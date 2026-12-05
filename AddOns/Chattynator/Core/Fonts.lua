@@ -9,12 +9,13 @@ local fonts = {
 
 local function GetOutlineKey()
   local outline = addonTable.Config.Get(addonTable.Config.Options.MESSAGE_FONT_OUTLINE)
+  local slug = addonTable.Config.Get(addonTable.Config.Options.ENABLE_SLUG_FLAG) and " slug" or ""
   if outline == "thin" then
-    return "OUTLINE"
+    return "OUTLINE" .. slug
   elseif outline == "thick" then
-    return "THICKOUTLINE"
+    return "THICKOUTLINE" .. slug
   else
-    return ""
+    return "" .. slug
   end
 end
 
@@ -44,10 +45,11 @@ local modes = {
 }
 
 function addonTable.Core.OverwriteDefaultFont(id)
+  local slug = addonTable.Config.Get(addonTable.Config.Options.ENABLE_SLUG_FLAG) and " slug" or ""
   for _, m in ipairs(modes) do
-    local key = m[1] .. m[2]
+    local key = m[1] .. slug .. m[2]
     if not fonts[id .. key] and fonts["default" .. key] then
-      addonTable.Core.CreateFont(id, m[1], m[2])
+      addonTable.Core.CreateFont(id, m[1] .. slug, m[2])
     end
     fonts["default" .. key] = fonts[id .. key] or fonts["default" .. key]
   end

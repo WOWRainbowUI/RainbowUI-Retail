@@ -1,12 +1,11 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## Title: Chattynator
-## Version: 244
+## Version: 246
 ## Author: plusmouse
 ## IconTexture: Interface\AddOns\Chattynator\Assets\Logo.png
 ## AddonCompartmentFunc: Chattynator_AddonCompartmentCallback
 ## SavedVariables: CHATTYNATOR_CONFIG, CHATTYNATOR_MESSAGE_LOG
 ## SavedVariablesPerCharacter: CHATTYNATOR_CURRENT_PROFILE, CHATTYNATOR_COMMAND_HISTORY
-
 ## Category-enUS: Chat
 ## Category-deDE: Chat
 ## Category-esES: Chat
@@ -17,8 +16,6 @@
 ## Category-ptBR: Bate-papo
 ## Category-ruRU: Чат
 ## Category-zhCN: 聊天
-## Category-zhTW: 對話
-
 
 ## Title-zhTW: |cffFF9999[聊天]|r 視窗增強
 ## Notes-zhTW: Chattynator |n|n一款支援多主題、高效能且具備長訊息歷史記錄的聊天視窗全面翻新插件。

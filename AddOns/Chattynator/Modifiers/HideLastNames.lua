@@ -25,20 +25,20 @@ end
 
 function addonTable.Modifiers.InitializeHideLastNames()
   if not addonTable.Constants.IsForever then
-    return
+    sep = "-"
   end
-  filterMode = addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES)
+  filterMode = addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES)
   if filterMode ~= "none" then
-    local playerFirstName, playerLastName = UnitName("player")
+    local playerFirstName, playerLastName = UnitFullName("player")
     playerFullName = playerFirstName .. sep .. playerLastName
     addonTable.Messages:AddLiveModifier(HideLastNames)
   end
   addonTable.CallbackRegistry:RegisterCallback("SettingChanged", function(_, settingName)
-    filterMode = addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES)
-    if settingName == addonTable.Config.Options.HIDE_LAST_NAMES then
+    filterMode = addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES)
+    if settingName == addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES then
       addonTable.Messages:RemoveLiveModifier(HideLastNames)
       if filterMode ~= "none" then
-        local playerFirstName, playerLastName = UnitName("player")
+        local playerFirstName, playerLastName = UnitFullName("player")
         playerFullName = playerFirstName .. sep .. playerLastName
         addonTable.Messages:AddLiveModifier(HideLastNames)
       end
