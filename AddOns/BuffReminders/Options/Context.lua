@@ -38,8 +38,6 @@ BR.Options.Constants = {
     -- A dialog declares its own width. These metrics cover the chrome that Helpers.CreateDialog draws.
     DIALOG_MARGIN = 16,
     DIALOG_TITLE_TOP = -12, -- y offset of the dialog title from TOP
-    DIALOG_CLOSE_SIZE = 22,
-    DIALOG_CLOSE_INSET = -5, -- x and y inset of the close button from TOPRIGHT
     DIALOG_ICON_SIZE = 18,
     DIALOG_MIN_HEIGHT = 80, -- height of a dialog before its body sizes it
     DIALOG_LEVEL = 200,
@@ -83,8 +81,8 @@ BR.Options.Groups = {
     {
         id = "buffs",
         titleKey = "Sidebar.Buffs",
-        -- Externals goes last, because it tracks buffs that the player receives, not missing buffs.
-        pages = { "allBuffs", "custom", "loadout", "externals" },
+        -- The aura trackers go last, because they show buffs that are present, not missing buffs.
+        pages = { "allBuffs", "custom", "loadout", "externals", "combatBuffs" },
     },
     {
         id = "appearance",
@@ -256,7 +254,7 @@ function Helpers.AddResetGlyph(frame)
 end
 
 ---@param parts table[] Lines or textures
----@param color number[]
+---@param color RGBA
 function Helpers.PaintParts(parts, color)
     for _, part in ipairs(parts) do
         -- A file texture takes a tint. A color texture or a line takes the color itself.
@@ -884,21 +882,6 @@ function Helpers.MakeDefaultsSetter(key)
     end
 end
 
----The close button of every panel and dialog. UIPanelCloseButton does not match the addon chrome.
----@param parent table
----@param onClick? function defaults to parent:Hide()
----@return table button
-function Helpers.AddCloseButton(parent, onClick)
-    local C = BR.Options.Constants
-    onClick = onClick or function()
-        parent:Hide()
-    end
-    local btn = BR.CreateButton(parent, "x", onClick, nil, Theme.closeButton)
-    btn:SetSize(C.DIALOG_CLOSE_SIZE, C.DIALOG_CLOSE_SIZE)
-    btn:SetPoint("TOPRIGHT", C.DIALOG_CLOSE_INSET, C.DIALOG_CLOSE_INSET)
-    return btn
-end
-
 -- ============================================================================
 -- DIALOG SHELL HELPERS
 -- ============================================================================
@@ -975,7 +958,7 @@ function Helpers.CreateDialog(config)
             titleFS:SetPoint("TOP", 0, config.titleY or C.DIALOG_TITLE_TOP)
         end
 
-        Helpers.AddCloseButton(dialog)
+        BR.AddCloseButton(dialog)
         dialog:SetScript("OnHide", TearDown)
 
         controller.dialog = dialog
@@ -1033,7 +1016,7 @@ end
 function Helpers.LayoutSeparator(layout, parent)
     local sep = parent:CreateTexture(nil, "ARTWORK")
     sep:SetHeight(1)
-    sep:SetColorTexture(BORDER_R, BORDER_G, BORDER_B, 0.6)
+    BR.SetThemeColorTexture(sep, { BORDER_R, BORDER_G, BORDER_B, 0.6 })
     layout:Add(sep, 1, COMPONENT_GAP)
     sep:SetWidth((parent.GetWidth and parent:GetWidth() or 600) - 40)
 end

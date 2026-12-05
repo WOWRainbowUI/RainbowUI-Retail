@@ -367,7 +367,7 @@ local function ShowTypeContent(typeIdx)
     entry.frame:Show()
     activeContainer = entry
     panel:SetHeight(entry.height)
-    BR.ApplyDialogScale(panel)
+    BR.ApplyPanelScale(panel)
     Components.RefreshAll()
     RefreshPreview()
 end
@@ -385,7 +385,7 @@ local function BuildPanel()
     titleFS = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     titleFS:SetPoint("TOP", 0, -10)
 
-    BR.Options.Helpers.AddCloseButton(panel)
+    BR.AddCloseButton(panel)
 
     expiringTab = Components.Tab(panel, { label = L["Options.GlowKind.Expiring"] })
     expiringTab:SetPoint("TOPLEFT", MARGIN, -42)
@@ -443,7 +443,7 @@ local function BuildPanel()
     local previewBox = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     previewBox:SetSize(PREVIEW_SIZE + PREVIEW_PAD * 2, PREVIEW_SIZE + PREVIEW_PAD * 2)
     previewBox:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -MARGIN, -70)
-    previewBox:SetBackdrop({
+    BR.SetThemeBackdrop(previewBox, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,

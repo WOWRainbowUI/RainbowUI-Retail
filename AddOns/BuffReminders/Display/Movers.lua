@@ -123,7 +123,7 @@ local function ConvertPosition(oldAnchor, newAnchor, x, y, width, height)
 end
 
 ---@param catKey string "main", a category name, a detached icon buff key, or a registered target
----@return table position {point, x, y}, or only x and y for a target
+---@return {x: number, y: number}
 local function GetSavedPosition(catKey)
     local target = moverTargets[catKey]
     if target then
@@ -136,16 +136,7 @@ local function GetSavedPosition(catKey)
         end
         return { x = 0, y = 0 }
     end
-    local defaults = BR.defaults
-    if catKey == "main" then
-        return (db.categorySettings and db.categorySettings.main and db.categorySettings.main.position)
-            or db.position
-            or { point = "CENTER", x = 0, y = 0 }
-    end
-    local catSettings = db.categorySettings and db.categorySettings[catKey]
-    return (catSettings and catSettings.position)
-        or (defaults.categorySettings[catKey] and defaults.categorySettings[catKey].position)
-        or { point = "CENTER", x = 0, y = 0 }
+    return db.categorySettings[catKey].position
 end
 
 local PositionMoverFrame
@@ -639,7 +630,6 @@ local function CreatePickFrames()
     pickKeys = CreateFrame("Frame", nil, UIParent)
     pickKeys:SetSize(1, 1)
     pickKeys:SetPoint("CENTER")
-    pickKeys:EnableKeyboard(true)
     pickKeys:Hide()
 
     pickHighlight = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
@@ -655,8 +645,9 @@ local function CreatePickFrames()
     pickHint = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     pickHint:SetSize(460, 60)
     pickHint:SetPoint("TOP", UIParent, "TOP", 0, -120)
+    BR.RegisterScaledFrame(pickHint)
     pickHint:SetFrameStrata("TOOLTIP")
-    pickHint:SetBackdrop({
+    BR.SetThemeBackdrop(pickHint, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
@@ -673,15 +664,8 @@ local function CreatePickFrames()
     pickHint.text:SetWidth(430)
     pickHint.text:SetJustifyH("CENTER")
 
-    -- Escape is the only key taken, and it is never a movement binding. Everything
-    -- else still reaches the game: picking must not trap the player.
-    pickKeys:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            StopPicking(nil)
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
+    BR.CloseOnEscape(pickKeys, function()
+        StopPicking(nil)
     end)
 end
 
@@ -692,7 +676,6 @@ StopPicking = function(name)
         pickTicker = nil
     end
     if pickKeys then
-        pickKeys:SetPropagateKeyboardInput(true)
         pickKeys:Hide()
         pickHighlight:Hide()
         pickHint:Hide()
@@ -822,11 +805,12 @@ local function CreateCoordinatePopup()
     end
     local popup = CreateFrame("Frame", nil, UIParent, "BackdropTemplate") --[[@as CoordinatePopup]]
     popup:SetSize(240, 210)
+    BR.RegisterScaledFrame(popup, "compact")
     popup:SetFrameStrata("DIALOG")
     popup:SetClampedToScreen(true)
     popup:EnableMouse(true)
     popup:SetMovable(true)
-    popup:SetBackdrop({
+    BR.SetThemeBackdrop(popup, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
@@ -888,7 +872,7 @@ local function CreateCoordinatePopup()
     local sep = popup:CreateTexture(nil, "ARTWORK")
     sep:SetSize(216, 1)
     sep:SetPoint("TOPLEFT", LABEL_X, -82)
-    sep:SetColorTexture(BORDER_R, BORDER_G, BORDER_B, 1)
+    BR.SetThemeColorTexture(sep, { BORDER_R, BORDER_G, BORDER_B, 1 })
 
     local anchorLabel = popup:CreateFontString(nil, "OVERLAY")
     ApplyFont(anchorLabel, 10)
@@ -899,7 +883,7 @@ local function CreateCoordinatePopup()
     local anchorBtn = CreateFrame("Button", nil, popup, "BackdropTemplate")
     anchorBtn:SetSize(MENU_WIDTH, 20)
     anchorBtn:SetPoint("TOPLEFT", LABEL_X, -104)
-    anchorBtn:SetBackdrop({
+    BR.SetThemeBackdrop(anchorBtn, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
@@ -945,7 +929,7 @@ local function CreateCoordinatePopup()
 
     local anchorMenu = CreateFrame("Frame", nil, anchorBtn, "BackdropTemplate")
     anchorMenu:SetFrameStrata("TOOLTIP")
-    anchorMenu:SetBackdrop({
+    BR.SetThemeBackdrop(anchorMenu, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
@@ -1108,7 +1092,7 @@ local function CreateCoordinatePopup()
     local pointBtn = CreateFrame("Button", nil, popup, "BackdropTemplate")
     pointBtn:SetSize(MENU_WIDTH, 20)
     pointBtn:SetPoint("TOPLEFT", LABEL_X, -144)
-    pointBtn:SetBackdrop({
+    BR.SetThemeBackdrop(pointBtn, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
@@ -1130,7 +1114,7 @@ local function CreateCoordinatePopup()
 
     local pointMenu = CreateFrame("Frame", nil, pointBtn, "BackdropTemplate")
     pointMenu:SetFrameStrata("TOOLTIP")
-    pointMenu:SetBackdrop({
+    BR.SetThemeBackdrop(pointMenu, {
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
@@ -1189,44 +1173,55 @@ local function CreateCoordinatePopup()
         end
     end)
 
-    local applyBtn = BR.CreateButton(popup, L["Mover.Apply"], function()
+    ---Save the typed coordinates. Text that is not a number reverts to the saved position.
+    ---@return boolean saved
+    local function ApplyCoords()
+        local catKey = popup.catKey
+        if not catKey then
+            return false
+        end
         local xVal = tonumber(xEdit:GetText())
         local yVal = tonumber(yEdit:GetText())
-        local catKey = popup.catKey
-        if not xVal or not yVal or not catKey then
-            return
+        if not xVal or not yVal then
+            local pos = GetSavedPosition(catKey)
+            SyncPopupCoords(catKey, pos.x, pos.y)
+            return false
         end
-        xVal = RoundCoord(xVal)
-        yVal = RoundCoord(yVal)
-        SavePosition(catKey, xVal, yVal)
+        SavePosition(catKey, RoundCoord(xVal), RoundCoord(yVal))
+        return true
+    end
+
+    local applyBtn = BR.CreateButton(popup, L["Mover.Apply"], function()
+        if ApplyCoords() then
+            popup:Hide()
+        end
     end)
     applyBtn:SetPoint("BOTTOM", 0, 8)
 
+    local closeBtn = BR.AddCloseButton(popup)
+    closeBtn:SetFrameLevel(titleBar:GetFrameLevel() + 1)
+
+    -- Enter keeps the popup open, so the user can adjust and check in steps.
+    local function OnEnterPressed(self)
+        ApplyCoords()
+        self:ClearFocus()
+    end
+    local function OnEscapePressed(self)
+        self:ClearFocus()
+        popup:Hide()
+    end
+    xEdit:SetScript("OnEnterPressed", OnEnterPressed)
+    yEdit:SetScript("OnEnterPressed", OnEnterPressed)
+    xEdit:SetScript("OnEscapePressed", OnEscapePressed)
+    yEdit:SetScript("OnEscapePressed", OnEscapePressed)
     xEdit:SetScript("OnTabPressed", function()
         yEdit:SetFocus()
-    end)
-
-    xEdit:SetScript("OnEnterPressed", function(self)
-        applyBtn:Click()
-        self:ClearFocus()
-    end)
-    yEdit:SetScript("OnEnterPressed", function(self)
-        applyBtn:Click()
-        self:ClearFocus()
     end)
     yEdit:SetScript("OnTabPressed", function()
         xEdit:SetFocus()
     end)
 
-    popup:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            HideAllMenus()
-            self:Hide()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
+    BR.CloseOnEscape(popup)
 
     popup.xEdit = xEdit
     popup.yEdit = yEdit
@@ -1255,8 +1250,8 @@ local function ShowCoordinatePopup(catKey, mover)
     coordPopup:SetPoint("LEFT", mover, "RIGHT", 10, 0)
 
     local pos = GetSavedPosition(catKey)
-    coordPopup.xEdit:SetText(tostring(pos.x or 0))
-    coordPopup.yEdit:SetText(tostring(pos.y or 0))
+    coordPopup.xEdit:SetText(tostring(pos.x))
+    coordPopup.yEdit:SetText(tostring(pos.y))
 
     local isDetached = IsIconDetached(catKey)
     local target = moverTargets[catKey]
@@ -1357,9 +1352,9 @@ local function CreateMoverFrame(catKey, displayName)
     if extFrame then
         local extAnchor = EXT_DIRECTION_ANCHORS[extPoint] and EXT_DIRECTION_ANCHORS[extPoint][initDirection]
             or initAnchor
-        mover:SetPoint(extAnchor, extFrame, extPoint, pos.x or 0, pos.y or 0)
+        mover:SetPoint(extAnchor, extFrame, extPoint, pos.x, pos.y)
     else
-        mover:SetPoint(initAnchor, UIParent, "CENTER", pos.x or 0, pos.y or 0)
+        mover:SetPoint(initAnchor, UIParent, "CENTER", pos.x, pos.y)
     end
 
     BR.SetupTooltip(mover, L["Mover.BuffAnchor"], L["Mover.DragTooltip"])
@@ -1418,16 +1413,13 @@ PositionMoverFrame = function(catKey)
     local extFrame, extPoint = ResolveAnchorParent(catKey)
     if extFrame then
         local extAnchor = EXT_DIRECTION_ANCHORS[extPoint] and EXT_DIRECTION_ANCHORS[extPoint][direction] or anchor
-        mover:SetPoint(extAnchor, extFrame, extPoint, pos.x or 0, pos.y or 0)
+        mover:SetPoint(extAnchor, extFrame, extPoint, pos.x, pos.y)
     else
-        mover:SetPoint(anchor, UIParent, "CENTER", pos.x or 0, pos.y or 0)
+        mover:SetPoint(anchor, UIParent, "CENTER", pos.x, pos.y)
     end
-    if coordPopup and coordPopup:IsShown() and coordPopup.catKey == catKey then
+    if coordPopup and not coordPopup.xEdit:HasFocus() and not coordPopup.yEdit:HasFocus() then
         -- Keep the text that the user edits.
-        if not coordPopup.xEdit:HasFocus() and not coordPopup.yEdit:HasFocus() then
-            coordPopup.xEdit:SetText(tostring(pos.x or 0))
-            coordPopup.yEdit:SetText(tostring(pos.y or 0))
-        end
+        SyncPopupCoords(catKey, pos.x, pos.y)
     end
 end
 
@@ -1436,7 +1428,7 @@ end
 -- ============================================================================
 
 ---@param key string Buff key
----@return table position {x, y}
+---@return {x: number, y: number}
 local function GetDetachedSavedPosition(key)
     local db = BR.profile
     if db.detachedIcons and db.detachedIcons[key] and db.detachedIcons[key].position then
@@ -1495,12 +1487,9 @@ PositionDetachedMoverFrame = function(key)
     end
     local pos = GetDetachedSavedPosition(key)
     mover:ClearAllPoints()
-    mover:SetPoint("CENTER", UIParent, "CENTER", pos.x or 0, pos.y or 0)
-    if coordPopup and coordPopup:IsShown() and coordPopup.catKey == key then
-        if not coordPopup.xEdit:HasFocus() and not coordPopup.yEdit:HasFocus() then
-            coordPopup.xEdit:SetText(tostring(pos.x or 0))
-            coordPopup.yEdit:SetText(tostring(pos.y or 0))
-        end
+    mover:SetPoint("CENTER", UIParent, "CENTER", pos.x, pos.y)
+    if coordPopup and not coordPopup.xEdit:HasFocus() and not coordPopup.yEdit:HasFocus() then
+        SyncPopupCoords(key, pos.x, pos.y)
     end
 end
 
@@ -1571,7 +1560,7 @@ local function CreateDetachedMover(key, displayName)
     end
 
     local pos = GetDetachedSavedPosition(key)
-    mover:SetPoint("CENTER", UIParent, "CENTER", pos.x or 0, pos.y or 0)
+    mover:SetPoint("CENTER", UIParent, "CENTER", pos.x, pos.y)
 
     BR.SetupTooltip(mover, L["Mover.BuffAnchor"], L["Mover.DragTooltip"])
 
@@ -1729,7 +1718,7 @@ local function ConvertDirectionPositions()
             local pos = GetSavedPosition(catKey)
             local size = settings.iconSize or 64
             local w = settings.iconWidth or size
-            local nx, ny = ConvertPosition(oldAnchor, newAnchor, pos.x or 0, pos.y or 0, w, size)
+            local nx, ny = ConvertPosition(oldAnchor, newAnchor, pos.x, pos.y, w, size)
             SavePosition(catKey, nx, ny)
         end
         lastDirection[catKey] = dir
@@ -1757,7 +1746,7 @@ local function RepositionAllFrames()
             if container then
                 local pos = GetDetachedSavedPosition(key)
                 container:ClearAllPoints()
-                container:SetPoint("CENTER", UIParent, "CENTER", pos.x or 0, pos.y or 0)
+                container:SetPoint("CENTER", UIParent, "CENTER", pos.x, pos.y)
             end
             PositionDetachedMoverFrame(key)
         end

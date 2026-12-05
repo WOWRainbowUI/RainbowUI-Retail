@@ -8,8 +8,6 @@ local BR = ns
 -- The panel chrome and a sidebar nav that builds a page on its first visit.
 -- The header search box filters the SEARCH_PAGE_ID page through its Search(text) function.
 
-local max, min = math.max, math.min
-
 local L = BR.L
 local Components = BR.Components
 local CreatePanel = BR.CreatePanel
@@ -185,19 +183,6 @@ local function CreateSidebarGroupHeader(parent, text)
     PaintGradient(sep, "HORIZONTAL", colors.left, colors.right)
 
     return header
-end
-
--- The what's-new dot right of a sidebar label. It starts hidden.
-local NOTIFY_DOT_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\dot.tga"
-local NOTIFY_DOT_COLOR = { 0.88, 0.42, 0.40 }
-local function AttachNotificationDot(anchorLabel)
-    local dot = anchorLabel:GetParent():CreateTexture(nil, "OVERLAY")
-    dot:SetTexture(NOTIFY_DOT_TEXTURE)
-    dot:SetVertexColor(NOTIFY_DOT_COLOR[1], NOTIFY_DOT_COLOR[2], NOTIFY_DOT_COLOR[3])
-    dot:SetSize(10, 10)
-    dot:SetPoint("LEFT", anchorLabel, "RIGHT", 6, 0)
-    dot:Hide()
-    return dot
 end
 
 -- A toggle for the sidebar footer (Lock / Test).
@@ -416,10 +401,6 @@ local function CreateOptionsPanel()
     panel:SetScript("OnHide", function()
         Components.ClearEditBoxFocus()
         BR.HideOptionsTooltip()
-        -- A panel close acknowledges the additions of this release. Persist first,
-        -- then recompute the snapshot, so the next open shows no dots.
-        BR.Options.WhatsNew.MarkSeen()
-        BR.Options.WhatsNew.Refresh()
     end)
 
     -- ====================================================================
@@ -498,11 +479,11 @@ local function CreateOptionsPanel()
     -- ====================================================================
     local MIN_PCT, MAX_PCT = PANEL_ZOOM.MIN, PANEL_ZOOM.MAX
 
-    BR.Options.Helpers.AddCloseButton(panel)
+    BR.AddCloseButton(panel)
 
     local scaleHolder = CreateFrame("Frame", nil, panel)
     -- The controls center on the header band, as the title does. The close button keeps the corner.
-    scaleHolder:SetPoint("RIGHT", panel, "TOPRIGHT", C.DIALOG_CLOSE_INSET - C.DIALOG_CLOSE_SIZE - 8, -HEADER_HEIGHT / 2)
+    scaleHolder:SetPoint("RIGHT", panel, "TOPRIGHT", -BR.CLOSE_BUTTON_EXTENT - 8, -HEADER_HEIGHT / 2)
     scaleHolder:SetSize(60, 16)
 
     local scaleDown = scaleHolder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -519,17 +500,21 @@ local function CreateOptionsPanel()
 
     local zoomIdle, zoomLimit, zoomHover = Theme.zoom.idle, Theme.zoom.limit, Theme.zoom.hover
 
+    -- The panel shrinks to fit the screen, so a higher zoom past the fit draws nothing larger.
+    local function CanZoomIn()
+        return BR.GetPanelZoom() < MAX_PCT and panel:GetScale() >= BR.PanelScale() - 0.0001
+    end
+
     local function UpdateScaleText()
         local pct = BR.GetPanelZoom()
         scaleValue:SetText(pct .. "%")
         SetTextColor(scaleDown, pct > MIN_PCT and zoomIdle or zoomLimit)
-        SetTextColor(scaleUp, pct < MAX_PCT and zoomIdle or zoomLimit)
+        SetTextColor(scaleUp, CanZoomIn() and zoomIdle or zoomLimit)
     end
 
     local function UpdateScale(delta)
-        BR.profile.optionsPanelZoom = max(MIN_PCT, min(MAX_PCT, BR.GetPanelZoom() + delta))
-        panel:SetScale(BR.PanelScale())
-        BR.RefreshDialogScales()
+        BR.SetPanelZoom(BR.GetPanelZoom() + delta)
+        BR.RefreshScaledFrames()
         UpdateScaleText()
     end
 
@@ -550,10 +535,12 @@ local function CreateOptionsPanel()
     local upBtn = CreateFrame("Button", nil, scaleHolder)
     upBtn:SetAllPoints(scaleUp)
     upBtn:SetScript("OnClick", function()
-        UpdateScale(PANEL_ZOOM.STEP)
+        if CanZoomIn() then
+            UpdateScale(PANEL_ZOOM.STEP)
+        end
     end)
     upBtn:SetScript("OnEnter", function()
-        if BR.GetPanelZoom() < MAX_PCT then
+        if CanZoomIn() then
             SetTextColor(scaleUp, zoomHover)
         end
     end)
@@ -566,7 +553,13 @@ local function CreateOptionsPanel()
     local searchHolder, searchEdit, UpdateSearchBar = CreateSearchBar(panel)
     searchHolder:SetPoint("RIGHT", scaleHolder, "LEFT", -16, 0)
 
-    panel:SetScale(BR.PanelScale())
+    BR.CallbackRegistry:RegisterCallback("PixelGridChanged", function()
+        if panel:IsShown() then
+            -- The zoom limit reads the fitted scale, and the order of two listeners is undefined.
+            BR.RefreshScaledFrames()
+            UpdateScaleText()
+        end
+    end)
 
     -- The header divider is the top layout primitive: the sidebar and the
     -- content area hang from it and run to the panel's bottom margin.
@@ -646,19 +639,6 @@ local function CreateOptionsPanel()
     end
 
     local sidebarButtons = {} -- pageId -> button
-    local pageDots = {} -- pageId -> what's-new dot on that sidebar button
-    local groupDots = {} -- { dot, group } per sidebar group header (bubble-up)
-
-    local function UpdateWhatsNewDots()
-        local WhatsNew = BR.Options.WhatsNew
-        for pageId, dot in pairs(pageDots) do
-            dot:SetShown(WhatsNew.IsPageNew(pageId))
-        end
-        for _, gd in ipairs(groupDots) do
-            gd.dot:SetShown(WhatsNew.IsGroupNew(gd.group))
-        end
-    end
-
     local function ActivatePage(pageId)
         if activePageId == pageId then
             return
@@ -683,6 +663,10 @@ local function CreateOptionsPanel()
             masqueBanner:Refresh()
             UpdateBannerLayout()
         end
+        -- The first activation runs while the panel builds, before the OnShow session starts.
+        if panel:IsShown() then
+            BR.Options.WhatsNew.VisitPage(pageId)
+        end
         Components.RefreshAll()
     end
 
@@ -703,7 +687,6 @@ local function CreateOptionsPanel()
             local header = CreateSidebarGroupHeader(sidebar, L[group.titleKey] or group.titleKey)
             header:SetPoint("TOPLEFT", 0, sidebarY)
             sidebarY = sidebarY - 22
-            groupDots[#groupDots + 1] = { dot = AttachNotificationDot(header.label), group = group }
 
             for _, pageId in ipairs(group.pages) do
                 local page = BR.Options.Pages[pageId]
@@ -714,7 +697,7 @@ local function CreateOptionsPanel()
                         ActivatePage(pageId)
                     end)
                     sidebarButtons[pageId] = btn
-                    pageDots[pageId] = AttachNotificationDot(btn.label)
+                    BR.Options.WhatsNew.AttachPageTag(btn, pageId)
                     sidebarY = sidebarY - 24
                     -- ActivatePage shows and builds only pages that have a container.
                     CreatePageContainer(pageId)
@@ -760,13 +743,24 @@ local function CreateOptionsPanel()
     end
 
     panel:SetScript("OnShow", function()
+        BR.Options.WhatsNew.BeginSession()
+        -- A caller can switch the page right after the show, so the visit waits for the page that stays.
+        C_Timer.After(0, function()
+            if panel:IsShown() and activePageId then
+                BR.Options.WhatsNew.VisitPage(activePageId)
+                Components.RefreshAll()
+            end
+        end)
         Components.RefreshAll()
         if masqueBanner then
             masqueBanner:Refresh()
         end
         UpdateBannerLayout()
-        UpdateWhatsNewDots()
     end)
+    -- After SetScript, which drops the hooks of an earlier script. The label hook runs after the
+    -- scale hook, because the zoom limit reads the fitted scale.
+    BR.RegisterScaledFrame(panel)
+    panel:HookScript("OnShow", UpdateScaleText)
 
     -- ====================================================================
     -- SIDEBAR FOOTER (global tools: Lock + Test)
@@ -830,10 +824,6 @@ local function CreateOptionsPanel()
     })
     unlockBanner:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, 0)
     unlockBanner:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, 0)
-
-    -- Snapshot the unacknowledged what's-new entries before the first page
-    -- builds. The row dots and the sidebar bubble-up read that snapshot.
-    BR.Options.WhatsNew.Refresh()
 
     -- A query typed on another page opens the search page first.
     searchEdit:HookScript("OnTextChanged", function(self)

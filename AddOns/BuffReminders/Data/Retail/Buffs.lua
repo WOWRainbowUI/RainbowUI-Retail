@@ -1032,6 +1032,25 @@ local BUFF_TABLES = {
             consumableCategory = "rune",
             disabledInCompetitivePvP = true,
         },
+        -- Delve food, from Brann or Valeera inside a delve
+        {
+            spellID = 442522,
+            key = "delveFood",
+            name = L["Buff.DelveFood"],
+            overlayText = L["Overlay.NoFood"],
+            groupId = "delveFood",
+            entryMode = function()
+                local defaults = BR.profile.defaults
+                return defaults and defaults.delveFoodTimer and "only" or nil
+            end,
+            entryWindow = "delve",
+            expiryWarning = "never", -- The 10-minute buff is too short for the expiration thresholds.
+            visibilityCondition = function()
+                return BR.GameContext.IsInDelve()
+            end,
+            disabledInCompetitivePvP = true,
+            ignoresReadyCheckFilter = true, -- Shows in a delve also when consumables are ready-check-only.
+        },
         {
             spellID = {
                 -- The War Within
@@ -1064,25 +1083,6 @@ local BUFF_TABLES = {
             groupId = "flask",
             consumableCategory = "flask",
             disabledInCompetitivePvP = true,
-        },
-        -- Delve food, from Brann or Valeera inside a delve
-        {
-            spellID = 442522,
-            key = "delveFood",
-            name = L["Buff.DelveFood"],
-            overlayText = L["Overlay.NoFood"],
-            groupId = "delveFood",
-            entryMode = function()
-                local defaults = BR.profile.defaults
-                return defaults and defaults.delveFoodTimer and "only" or nil
-            end,
-            entryWindow = "delve",
-            expiryWarning = "never", -- The 10-minute buff is too short for the expiration thresholds.
-            visibilityCondition = function()
-                return BR.GameContext.IsInDelve()
-            end,
-            disabledInCompetitivePvP = true,
-            ignoresReadyCheckFilter = true, -- Shows in a delve also when consumables are ready-check-only.
         },
         -- Food of every expansion
         {
@@ -1126,7 +1126,6 @@ local BUFF_TABLES = {
             itemID = { 113509 }, -- Conjured Mana Bun
             key = "mageFood",
             defaultEnabled = false,
-            addedIn = "6.3.0",
             name = L["Buff.MageFood"],
             casterClass = "MAGE",
             overlayText = L["Overlay.NoMageFood"],
@@ -1233,7 +1232,6 @@ local BUFF_TABLES = {
             spellID = 190336, -- Conjure Refreshment
             castSpellID = 190336,
             key = "refreshmentTable",
-            addedIn = "6.3.0",
             name = L["Buff.RefreshmentTable"],
             class = "MAGE",
             overlayText = L["Overlay.DropTable"],
@@ -1271,7 +1269,6 @@ local BUFF_TABLES = {
         {
             key = "repairGear",
             defaultEnabled = false,
-            addedIn = "6.3.0",
             name = L["Buff.RepairGear"],
             icons = { textures = { 1405803 } },
             overlayText = L["Overlay.Repair"],
