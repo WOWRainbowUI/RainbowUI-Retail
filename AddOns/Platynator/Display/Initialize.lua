@@ -96,7 +96,7 @@ function addonTable.Display.ManagerMixin:OnLoad()
   self:RegisterEvent("VARIABLES_LOADED")
 
   addonTable.CallbackRegistry:RegisterCallback("RefreshStateChange", function(_, state)
-    if state[addonTable.Constants.RefreshReason.Design] then
+    if state[addonTable.Constants.RefreshReason.Design] or  state[addonTable.Constants.RefreshReason.Scale] or state[addonTable.Constants.RefreshReason.TargetBehaviour] then
       self:SetScript("OnUpdate", function()
         self:SetScript("OnUpdate", nil)
         self:UpdateFriendlyFont()
@@ -105,21 +105,11 @@ function addonTable.Display.ManagerMixin:OnLoad()
         self:UpdateActivePlates()
         self:UpdateSoftInteract()
         self:UpdateStacking()
-        self:UpdateAllClickRegions()
         self:UpdateTargetScale()
       end)
     end
     if state[addonTable.Constants.RefreshReason.SimplifiedScale] then
       self:UpdateSimplifiedScale()
-    end
-    if state[addonTable.Constants.RefreshReason.Scale] or state[addonTable.Constants.RefreshReason.TargetBehaviour] then
-      self:UpdateFriendlyFont()
-      self:UpdateNamePlateSize()
-      self:RestylePoolsStaggered()
-
-      self:UpdateActivePlates()
-      self:UpdateAllClickRegions()
-      self:UpdateTargetScale()
     end
     if state[addonTable.Constants.RefreshReason.StackingBehaviour] then
       self:UpdateNamePlateSize()

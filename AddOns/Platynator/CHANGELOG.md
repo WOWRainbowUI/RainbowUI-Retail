@@ -1,8 +1,13 @@
 # Platynator
 
-## [552](https://github.com/TheMouseNest/Platynator/tree/552) (2026-12-01)
-[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/551...552) 
+## [553](https://github.com/TheMouseNest/Platynator/tree/553) (2026-12-04)
+[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/552...553) 
 
-- Update toc for 12.1.7  
-- Add class icons back  
-- Fix subtle bug with swapping sub-tabs on widgets breaking sliders  
+- Fix stuttering when moving fade/scale sliders with a lot of plates visible  
+- Add missing event for detecting being in a group  
+- Fix a typo  
+- Another clipping padding change  
+- Health fill text: Add more padding to avoid clipping  
+- Health fill text: Filter out absorb gap when absorbs disabled  
+- Fix for health fill text clipping too much  
+- 12.2.0 PTR: (only on PTR) hide interrupt marker options cause they're borked  

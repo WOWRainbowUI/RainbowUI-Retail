@@ -972,6 +972,7 @@ do
   local instanceTracker = CreateFrame("Frame")
   instanceTracker:RegisterEvent("PLAYER_ENTERING_WORLD")
   instanceTracker:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+  instanceTracker:RegisterEvent("GROUP_ROSTER_UPDATE")
   instanceTracker:RegisterEvent("INSTANCE_GROUP_SIZE_CHANGED")
   instanceTracker:SetScript("OnEvent", function(_, event)
     inInstance = addonTable.Display.Utilities.IsInRelevantInstance({dungeon = true, raid = true, delve = true, pvp = true})

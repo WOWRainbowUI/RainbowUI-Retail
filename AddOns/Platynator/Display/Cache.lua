@@ -140,6 +140,7 @@ local getter = {
       absolute = 0,
       absorbs = 0,
       maxWithAbsorbs = 0,
+      maxHealth = 0,
       markerAlpha = 1,
     }
     if not UnitIsDeadOrGhost(unit) then
@@ -151,6 +152,7 @@ local getter = {
       result.markerAlpha = healthCalculator:EvaluateCurrentHealthPercent(healthCurve)
       healthCalculator:SetMaximumHealthMode(Enum.UnitMaximumHealthMode.Default)
       result.percent = healthCalculator:EvaluateCurrentHealthPercent(CurveConstants.ScaleTo100)
+      result.maxHealth = healthCalculator:GetMaximumHealth()
     end
     return result, true
   end,

@@ -10,7 +10,7 @@ function addonTable.Display.CastBarMixin:PostInit()
     self.modColors = addonTable.Display.Utilities.TintAutoColors(self.details.autoColors, self.details.background.color)
   end
 
-  self.showInterruptMarker = self.interruptMarker.active
+  self.showInterruptMarker = self.interruptMarker.active and not addonTable.Constants.IsMidnightNext
 end
 
 function addonTable.Display.CastBarMixin:SetUnit(unit)
