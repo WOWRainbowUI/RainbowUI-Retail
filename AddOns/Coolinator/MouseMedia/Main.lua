@@ -32,6 +32,7 @@ local BarBackgrounds = {
   ["MM: Solid White"] = {file = prefix .. "Assets/Special/white.png"},
 
   ["MM: Bevelled"] = {file = prefix .. "Assets/%s/BarBackgrounds/bevelled.png", has4k = true},
+  ["MM: Bevelled Lighter"] = {file = prefix .. "Assets/%s/BarBackgrounds/bevelled-lighter.png", has4k = true},
   ["MM: Bevelled Grey"] = {file = prefix .. "Assets/%s/BarBackgrounds/bevelled-grey.png", has4k = true},
   ["MM: Bevelled Edge"] = {file = prefix .. "Assets/%s/BarBackgrounds/bevelled-edge.png", has4k = true},
   ["MM: Bevelled Edge (Inverted)"] = {file = prefix .. "Assets/%s/BarBackgrounds/bevelled-edge-inverted.png", has4k = true},
@@ -87,6 +88,7 @@ local BarBordersSliced = {
   ["MM: Blizzard Metal"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-metal.png", width = 44, height = 44, margin = 0.48, extra = 14, modifier = 0.4},
   ["MM: Blizzard Gray Inset"] = {file = prefix .. "Assets/%s/BarBorders/blizzard-grey-inset.png", width = 69, height = 69, margin = 0.35, extra = 13, modifier = 0.4, has4k = true, DPIScale = 0.8},
   ["MM: Blizzard Glow"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-glow.png", width = 136, height = 136, margin = 0.5, extra = 33, modifier = 0.4, has4k = false, DPIScale = 0.8},
+  ["MM: Blizzard Forever"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-forever.png", width = 34, height = 34, margin = 0.4, extra = 2, modifier = 0.35},
 }
 
 local BarMasks = {
@@ -112,6 +114,7 @@ local BarMasks = {
   ["MM: Blizzard Cast Bar"] = {file = prefix .. "Assets/%s/BarBorders/blizzard-cast-bar-square-mask.png", width = 48, height = 48, has4k = true, margin = 0.35},
   ["MM: Blizzard Gray Inset"] = {file = prefix .. "Assets/%s/BarBorders/blizzard-grey-inset-mask.png", width = 52, height = 52, has4k = true, margin = 0.35},
   ["MM: Blizzard Glow"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-glow-mask.png", width = 64, height = 64, has4k = false, margin = 0.4},
+  ["MM: Blizzard Forever"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-forever-mask.png", width = 32, height = 32, margin = 0.4},
 }
 
 local Highlights = {

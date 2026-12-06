@@ -15,6 +15,35 @@ addonTable.Data.Spells[class] = {
     ['isRanked'] = true
   },
   [2] = {
+    ['spells'] = {
+      [1] = 116,
+      [2] = 205,
+      [3] = 837,
+      [4] = 7322,
+      [5] = 8406,
+      [6] = 8407,
+      [7] = 8408,
+      [8] = 10179,
+      [9] = 10180,
+      [10] = 10181
+    },
+    ['name'] = 'Frostbolt',
+    ['isRanked'] = true
+  },
+  [3] = {
+    ['spells'] = {
+      [1] = 2136,
+      [2] = 2137,
+      [3] = 2138,
+      [4] = 8412,
+      [5] = 8413,
+      [6] = 10197,
+      [7] = 10199
+    },
+    ['name'] = 'Fire Blast',
+    ['isRanked'] = true
+  },
+  [4] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 133,
@@ -32,7 +61,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Fireball',
     ['isRanked'] = true
   },
-  [3] = {
+  [5] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 1459,
@@ -44,42 +73,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Arcane Intellect',
     ['isRanked'] = true
   },
-  [4] = {
-    ['spells'] = {
-      [1] = 5504,
-      [2] = 5505,
-      [3] = 5506,
-      [4] = 6127,
-      [5] = 10138,
-      [6] = 10139
-    },
-    ['name'] = 'Conjure Water',
-    ['isRanked'] = true
-  },
-  [5] = {
-    ['spells'] = {
-      [1] = 116,
-      [2] = 205,
-      [3] = 837,
-      [4] = 7322,
-      [5] = 8406,
-      [6] = 8407,
-      [7] = 8408,
-      [8] = 10179,
-      [9] = 10180,
-      [10] = 10181
-    },
-    ['name'] = 'Frostbolt',
-    ['isRanked'] = true
-  },
   [6] = {
-    ['spells'] = {
-      [1] = 1296017
-    },
-    ['name'] = 'Comprehend Scroll',
-    ['isRanked'] = false
-  },
-  [7] = {
     ['spells'] = {
       [1] = 587,
       [2] = 597,
@@ -91,20 +85,19 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Conjure Food',
     ['isRanked'] = true
   },
-  [8] = {
+  [7] = {
     ['spells'] = {
-      [1] = 2136,
-      [2] = 2137,
-      [3] = 2138,
-      [4] = 8412,
-      [5] = 8413,
-      [6] = 10197,
-      [7] = 10199
+      [1] = 5504,
+      [2] = 5505,
+      [3] = 5506,
+      [4] = 6127,
+      [5] = 10138,
+      [6] = 10139
     },
-    ['name'] = 'Fire Blast',
+    ['name'] = 'Conjure Water',
     ['isRanked'] = true
   },
-  [9] = {
+  [8] = {
     ['spells'] = {
       [1] = 5143,
       [2] = 5144,
@@ -117,7 +110,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Arcane Missiles',
     ['isRanked'] = true
   },
-  [10] = {
+  [9] = {
     ['spells'] = {
       [1] = 118,
       [2] = 12824,
@@ -127,7 +120,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Polymorph',
     ['isRanked'] = true
   },
-  [11] = {
+  [10] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 122,
@@ -138,7 +131,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Frost Nova',
     ['isRanked'] = true
   },
-  [12] = {
+  [11] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 604,
@@ -150,14 +143,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Dampen Magic',
     ['isRanked'] = true
   },
-  [13] = {
+  [12] = {
     ['spells'] = {
       [1] = 130
     },
     ['name'] = 'Slow Fall',
     ['isRanked'] = false
   },
-  [14] = {
+  [13] = {
     ['spells'] = {
       [1] = 1449,
       [2] = 8437,
@@ -169,7 +162,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Arcane Explosion',
     ['isRanked'] = true
   },
-  [15] = {
+  [14] = {
     ['spells'] = {
       [1] = 2120,
       [2] = 2121,
@@ -181,7 +174,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Flamestrike',
     ['isRanked'] = true
   },
-  [16] = {
+  [15] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 1008,
@@ -192,21 +185,21 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Amplify Magic',
     ['isRanked'] = true
   },
-  [17] = {
+  [16] = {
     ['spells'] = {
       [1] = 475
     },
     ['name'] = 'Remove Lesser Curse',
     ['isRanked'] = false
   },
-  [18] = {
+  [17] = {
     ['spells'] = {
       [1] = 1953
     },
     ['name'] = 'Blink',
     ['isRanked'] = false
   },
-  [19] = {
+  [18] = {
     ['spells'] = {
       [1] = 10,
       [2] = 6141,
@@ -218,14 +211,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Blizzard',
     ['isRanked'] = true
   },
-  [20] = {
+  [19] = {
     ['spells'] = {
       [1] = 12051
     },
     ['name'] = 'Evocation',
     ['isRanked'] = false
   },
-  [21] = {
+  [20] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 543,
@@ -237,7 +230,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Fire Ward',
     ['isRanked'] = true
   },
-  [22] = {
+  [21] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 1463,
@@ -250,7 +243,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Mana Shield',
     ['isRanked'] = true
   },
-  [23] = {
+  [22] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 6143,
@@ -262,7 +255,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Frost Ward',
     ['isRanked'] = true
   },
-  [24] = {
+  [23] = {
     ['spells'] = {
       [1] = 2948,
       [2] = 8444,
@@ -275,23 +268,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Scorch',
     ['isRanked'] = true
   },
-  [25] = {
+  [24] = {
     ['spells'] = {
       [1] = 2139
     },
     ['name'] = 'Counterspell',
     ['isRanked'] = false
   },
-  [26] = {
-    ['spells'] = {
-      [1] = 1326053,
-      [2] = 1326054,
-      [3] = 1326055
-    },
-    ['name'] = 'Frost Blast',
-    ['isRanked'] = true
-  },
-  [27] = {
+  [25] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 11366,
@@ -306,7 +290,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Pyroblast',
     ['isRanked'] = true
   },
-  [28] = {
+  [26] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 120,
@@ -318,14 +302,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Cone of Cold',
     ['isRanked'] = true
   },
-  [29] = {
+  [27] = {
     ['spells'] = {
       [1] = 759
     },
     ['name'] = 'Conjure Mana Agate',
     ['isRanked'] = false
   },
-  [30] = {
+  [28] = {
     ['spells'] = {
       [1] = 1312002,
       [2] = 400640,
@@ -337,7 +321,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Ice Lance',
     ['isRanked'] = true
   },
-  [31] = {
+  [29] = {
     ['spells'] = {
       [1] = 400574,
       [2] = 1239696,
@@ -348,7 +332,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Arcane Blast',
     ['isRanked'] = true
   },
-  [32] = {
+  [30] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 7302,
@@ -359,7 +343,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Ice Armor',
     ['isRanked'] = true
   },
-  [33] = {
+  [31] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 6117,
@@ -369,7 +353,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Mage Armor',
     ['isRanked'] = true
   },
-  [34] = {
+  [32] = {
     ['spells'] = {
       [1] = 1326079,
       [2] = 1326080,
@@ -379,7 +363,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Arcane Wrath',
     ['isRanked'] = true
   },
-  [35] = {
+  [33] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 11113,
@@ -391,14 +375,14 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Blast Wave',
     ['isRanked'] = true
   },
-  [36] = {
+  [34] = {
     ['spells'] = {
       [1] = 3552
     },
     ['name'] = 'Conjure Mana Jade',
     ['isRanked'] = false
   },
-  [37] = {
+  [35] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 401502,
@@ -408,7 +392,7 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Frostfire Bolt',
     ['isRanked'] = true
   },
-  [38] = {
+  [36] = {
     ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 11426,
@@ -419,35 +403,36 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Ice Barrier',
     ['isRanked'] = true
   },
-  [39] = {
+  [37] = {
     ['spells'] = {
       [1] = 10053
     },
     ['name'] = 'Conjure Mana Citrine',
     ['isRanked'] = false
   },
-  [40] = {
+  [38] = {
     ['spells'] = {
       [1] = 10054
     },
     ['name'] = 'Conjure Mana Ruby',
     ['isRanked'] = false
   },
-  [41] = {
+  [39] = {
     ['spells'] = {
       [1] = 12472
     },
     ['name'] = 'Cold Snap',
     ['isRanked'] = false
   },
-  [42] = {
+  [40] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 11958
     },
     ['name'] = 'Ice Block',
     ['isRanked'] = false
   },
-  [43] = {
+  [41] = {
     ['spells'] = {
       [1] = 11129,
       [2] = 28682
@@ -455,21 +440,31 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Combustion',
     ['isRanked'] = false
   },
-  [44] = {
+  [42] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 12042
     },
     ['name'] = 'Arcane Power',
     ['isRanked'] = false
   },
-  [45] = {
+  [43] = {
+    ['auraTag'] = 'ABILITYANDAURA',
     ['spells'] = {
       [1] = 12043
     },
     ['name'] = 'Presence of Mind',
     ['isRanked'] = false
   },
-  [46] = {
+  [44] = {
+    ['auraTag'] = false,
+    ['spells'] = {
+      [1] = 1318827
+    },
+    ['name'] = 'Mana Gems',
+    ['isRanked'] = false
+  },
+  [45] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 1320379,
@@ -480,10 +475,19 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Polymorph',
     ['isRanked'] = false
   },
+  [46] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 28682
+    },
+    ['name'] = 'Combustion',
+    ['isRanked'] = false
+  },
   [47] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
-      [1] = 400625
+      [1] = 400625,
+      [2] = 400624
     },
     ['name'] = 'Heating Up',
     ['isRanked'] = false
@@ -499,12 +503,21 @@ addonTable.Data.Spells[class] = {
   [49] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
-      [1] = 400589
+      [1] = 11213
+    },
+    ['name'] = 'Arcane Concentration',
+    ['isRanked'] = false
+  },
+  [50] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 400589,
+      [2] = 400588
     },
     ['name'] = 'Missile Barrage',
     ['isRanked'] = false
   },
-  [50] = {
+  [51] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 400573
@@ -512,7 +525,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Arcane Blast',
     ['isRanked'] = false
   },
-  [51] = {
+  [52] = {
+    ['auraTag'] = 'HARMAURA',
+    ['spells'] = {
+      [1] = 400574
+    },
+    ['name'] = 'Arcane Blast',
+    ['isRanked'] = true
+  },
+  [53] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 412538
@@ -520,15 +541,24 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Ignite',
     ['isRanked'] = false
   },
-  [52] = {
+  [54] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
-      [1] = 400670
+      [1] = 11119
+    },
+    ['name'] = 'Ignite',
+    ['isRanked'] = false
+  },
+  [55] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 400670,
+      [2] = 400647
     },
     ['name'] = 'Fingers of Frost',
     ['isRanked'] = false
   },
-  [53] = {
+  [56] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 12494
@@ -536,7 +566,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Frostbite',
     ['isRanked'] = false
   },
-  [54] = {
+  [57] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 11071
+    },
+    ['name'] = 'Frostbite',
+    ['isRanked'] = false
+  },
+  [58] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 12579
@@ -544,7 +582,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Winter\'s Chill',
     ['isRanked'] = false
   },
-  [55] = {
+  [59] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 11180
+    },
+    ['name'] = 'Winter\'s Chill',
+    ['isRanked'] = false
+  },
+  [60] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 22959
@@ -552,15 +598,32 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Fire Vulnerability',
     ['isRanked'] = false
   },
-  [56] = {
+  [61] = {
+    ['auraTag'] = 'HARMAURA',
+    ['spells'] = {
+      [1] = 11095
+    },
+    ['name'] = 'Improved Scorch',
+    ['isRanked'] = false
+  },
+  [62] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
-      [1] = 1324401
+      [1] = 1324401,
+      [2] = 1329553
     },
     ['name'] = 'Counterspell - Silenced',
     ['isRanked'] = false
   },
-  [57] = {
+  [63] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 11255
+    },
+    ['name'] = 'Improved Counterspell',
+    ['isRanked'] = false
+  },
+  [64] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 12355
@@ -568,7 +631,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Impact',
     ['isRanked'] = false
   },
-  [58] = {
+  [65] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 11103
+    },
+    ['name'] = 'Impact',
+    ['isRanked'] = false
+  },
+  [66] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 12484
@@ -576,7 +647,15 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Chilled',
     ['isRanked'] = false
   },
-  [59] = {
+  [67] = {
+    ['auraTag'] = 'HELPAURA',
+    ['spells'] = {
+      [1] = 11185
+    },
+    ['name'] = 'Improved Blizzard',
+    ['isRanked'] = false
+  },
+  [68] = {
     ['auraTag'] = 'HARMAURA',
     ['spells'] = {
       [1] = 116,
@@ -594,12 +673,22 @@ addonTable.Data.Spells[class] = {
     ['name'] = 'Frostbolt',
     ['isRanked'] = true
   },
-  [60] = {
+  [69] = {
+    ['auraTag'] = 'HARMAURA',
+    ['spells'] = {
+      [1] = 1326053,
+      [2] = 1326054,
+      [3] = 1326055
+    },
+    ['name'] = 'Frost Blast',
+    ['isRanked'] = true
+  },
+  [70] = {
     ['auraTag'] = 'HELPAURA',
     ['spells'] = {
       [1] = 23028
     },
     ['name'] = 'Arcane Brilliance',
     ['isRanked'] = false
-  }
+  },
 }

@@ -132,13 +132,8 @@ function addonTable.Display.ActionBarsMixin:GetIcon(details)
     widget:Enable()
     widget:Setup(details)
     widget:SetScale(details.scale)
-    local wrapper = self.pools.wrappers:Acquire()
-    wrapper:Show()
-    wrapper:SetSize(10, 10)
-    wrapper:SetPoint("CENTER")
-    widget:SetParent(wrapper)
 
-    return widget, wrapper
+    return widget
   else
     local widget = self.pools.auras:Acquire()
     widget:Show()
@@ -181,16 +176,22 @@ function addonTable.Display.ActionBarsMixin:UpdateSlots()
         end
 
         if details then
-          details.scale = buttonWidget:GetWidth() * buttonWidget:GetEffectiveScale() / UIParent:GetEffectiveScale() / (addonTable.Constants.nativeSize - 4)
-          local widget, wrapper
+          local scale = buttonWidget:GetWidth() * buttonWidget:GetEffectiveScale() / UIParent:GetEffectiveScale() / (addonTable.Constants.nativeSize - 4)
+          local widget
           if details.kind == "icon" then
-            widget, wrapper = self:GetIcon(details)
+            widget = self:GetIcon(details)
           elseif details.kind == "stack" then
             widget = self:GetStack(details)
           end
-          if wrapper then
-            wrapper:SetFrameLevel(300)
-          end
+
+          local wrapper = self.pools.wrappers:Acquire()
+          wrapper:Show()
+          wrapper:SetSize(10, 10)
+          wrapper:SetPoint("CENTER")
+          widget:SetParent(wrapper)
+          wrapper:SetFrameLevel(300)
+          wrapper:SetScale(scale)
+
           widget:SetFrameLevel(300)
           widget:SetAlpha(details.alpha)
           widget:SetPoint("CENTER", buttonWidget)
