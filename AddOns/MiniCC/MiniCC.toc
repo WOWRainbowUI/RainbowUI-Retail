@@ -3,7 +3,7 @@
 ## Notes: Loads the old MiniCC settings file so MiniAuras can import it. Does nothing else.
 ## Category: Mini
 ## Author: Verz
-## Version: 5.46.2
+## Version: 5.47.0
 ## SavedVariables: MiniCCDB
 ## X-MiniAuras-Bridge: 1
 ## IconTexture: Interface\AddOns\MiniAuras\Icon.blp
@@ -12,7 +12,6 @@
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r MA 技能提醒-資料轉移
 ## Notes-zhTW: MiniAuras |n|n將舊插件極簡冷卻時間的設定轉移到MA 技能提醒。
 ## Category-zhTW: 戰鬥
-## Dependencies: MiniAuras
 ## DefaultState: disabled
 
 Bridge.lua

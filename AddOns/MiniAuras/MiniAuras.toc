@@ -3,12 +3,16 @@
 ## Notes: Shows CC and important spells on frames/nameplates/alerts in PvP.
 ## Category: Mini
 ## Author: Verz
-## Version: 5.46.2
+## Version: 5.47.0
 ## SavedVariables: MiniAurasDB
-## OptionalDeps: ElvUI, Grid2, DandersFrames, FrameSort, Masque, TPerl, TidyPlates_ThreatPlates, VuhDo, BuzzardFrames, NDui, EllesmereUIUnitFrames, FlareUI
+## OptionalDeps: MiniCC, ElvUI, Grid2, DandersFrames, FrameSort, Masque, TPerl, TidyPlates_ThreatPlates, VuhDo, BuzzardFrames, NDui, EllesmereUIUnitFrames, FlareUI
 ## IconTexture: Interface\AddOns\MiniAuras\Icon.blp
 ## X-Curse-Project-ID: 1439482
 ## X-Wago-ID: YK9brjGL
+
+## Title-zhTW: |cffFF2D2D[戰鬥]|r MA 技能提醒
+## Notes-zhTW: MiniAuras |n|n在隊伍、團隊框架與名條上顯示控場及重要技能提示，提供技能冷卻、打斷和飾品追蹤，以及音效與語音提醒。|n|n|cffffd200使用方法：|r輸入 /miniauras 或從 Esc > 選項 > 插件 > 技能提醒，進行設定。
+## Category-zhTW: 戰鬥
 
 Libs\MiniFramework\MiniFramework.xml
 
@@ -51,6 +55,7 @@ Core\Display\TextureSlotContainer.lua
 
 Core\Auras\AuraCategoryIds.lua
 Core\Auras\AuraTtsSounds.lua
+Core\Auras\SpellRanks.lua
 Core\Auras\AuraFilters.lua
 Core\Auras\SpellNameIndex.lua
 Core\Auras\SpellSearch.lua
@@ -58,7 +63,6 @@ Core\Auras\AuraCountdownText.lua
 Core\Auras\AuraMasque.lua
 Core\Auras\AuraButtonPaint.lua
 Core\Auras\AuraContainerDisplay.lua
-Core\Auras\SpellRanks.lua
 Core\Auras\TrackedBuffs.lua
 Core\Auras\ClassBuffs.lua
 
@@ -154,6 +158,7 @@ Config\Migrations\V84.lua
 Config\Migrations\V85.lua
 Config\Migrations\V86.lua
 Config\Migrations\V87.lua
+Config\Migrations\V88.lua
 Config\Config.lua
 Config\PanelHelpers.lua
 Config\SpellPicker.lua
@@ -187,9 +192,3 @@ Config\Panels\Miscellaneous.lua
 Config\Panels\Profiles.lua
 
 MiniAuras.lua
-
-## Title-zhTW: |cffFF2D2D[戰鬥]|r MA 技能提醒
-## Notes-zhTW: MiniAuras |n|n在隊伍、團隊框架與名條上顯示控場及重要技能提示，提供技能冷卻、打斷和飾品追蹤，以及音效與語音提醒。|n|n|cffffd200使用方法：|r輸入 /miniauras 或從 Esc > 選項 > 插件 > 技能提醒，進行設定。
-## Category-zhTW: 戰鬥
-
-
