@@ -1611,9 +1611,9 @@ function StyleEngine:ApplyStyle(cdFrame, forcedCategory)
     if wantSwipe ~= nil and cdFrame.SetDrawSwipe then
         if fs.drawSwipe ~= wantSwipe then
             fs.suppressSwipeDraw = true
-            pcall(cdFrame.SetDrawSwipe, cdFrame, wantSwipe)
+            local ok = pcall(cdFrame.SetDrawSwipe, cdFrame, wantSwipe)
             fs.suppressSwipeDraw = nil
-            fs.drawSwipe = wantSwipe
+            if ok then fs.drawSwipe = wantSwipe end
         end
     elseif category == CATEGORY.TellMeWhen then
         fs.drawSwipe = nil
@@ -1682,11 +1682,13 @@ function StyleEngine:ApplyStyle(cdFrame, forcedCategory)
             local r, g, b, a = 0, 0, 0, self:GetSwipeShadeAlpha(config)
             if not IsSameSwipeColor(fs.swipeColor, r, g, b, a) then
                 fs.suppressSwipe = true
-                pcall(cdFrame.SetSwipeColor, cdFrame, r, g, b, a)
+                local ok = pcall(cdFrame.SetSwipeColor, cdFrame, r, g, b, a)
                 fs.suppressSwipe = nil
-                local sc = fs.swipeColor or {}
-                sc.r, sc.g, sc.b, sc.a = r, g, b, a
-                fs.swipeColor = sc
+                if ok then
+                    local sc = fs.swipeColor or {}
+                    sc.r, sc.g, sc.b, sc.a = r, g, b, a
+                    fs.swipeColor = sc
+                end
             end
         else
             self:ResetSwipeColor(cdFrame)
@@ -1748,9 +1750,9 @@ function StyleEngine:ApplyStyle(cdFrame, forcedCategory)
         end
         if hideNums ~= nil and fs.hideNums ~= hideNums then
             fs.suppressHideNums = true
-            pcall(cdFrame.SetHideCountdownNumbers, cdFrame, hideNums)
+            local ok = pcall(cdFrame.SetHideCountdownNumbers, cdFrame, hideNums)
             fs.suppressHideNums = nil
-            fs.hideNums = hideNums
+            if ok then fs.hideNums = hideNums end
         elseif hideNums == nil and (category == CATEGORY.TellMeWhen or category == CATEGORY.ForeverAuras) then
             fs.hideNums = nil
         end

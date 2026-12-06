@@ -1,3 +1,8 @@
+## 4.7.7 - Cooldown Timer and Swipe Fixes
+
+- Fixed cooldown numbers and swipe shading staying out of sync after a failed update.
+- Fixed a single icon error freezing cooldown styling across other icons.
+
 ## 4.7.6 - WoW 12.1.7 Compatibility
 
 - Updated compatibility for WoW 12.1.7.
