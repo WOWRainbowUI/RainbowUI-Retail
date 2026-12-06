@@ -48,7 +48,9 @@ L["By class"] = true
 L["By date"] = true
 L["By name"] = true
 L["CLEAR"] = true
+L["Clear is not allowed when you are in combat"] = true
 L["Click Cast Bindings"] = true
+L["Close the talent window first"] = true
 L["Cooldown Manager"] = true
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = true
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = true
@@ -71,6 +73,7 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = true
 L["Deleting %d 'Myslot' talent loadout(s)..."] = true
 L["Duplicate CVar entry"] = true
 L["Export"] = true
+L["Export is not allowed when you are in combat"] = true
 L["Failed to apply talents"] = true
 L["Failed to send profile '%s' to %s."] = true
 L["Feedback"] = true
@@ -87,6 +90,7 @@ L["Ignore unlearned skill [id=%s], %s"] = true
 L["Import"] = true
 L["Import failed"] = true
 L["Import is not allowed when you are in combat"] = true
+L["Import stopped: you entered combat. Import again once out of combat."] = true
 L["Importing..."] = true
 L["Invalid CVar value"] = true
 L["Kept your text, discarded the received profile '%s'."] = true
@@ -121,6 +125,7 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = true
 L["Save the profile before sharing it."] = true
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = true
+L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = true
 L["Save your changes before sharing, only saved profiles can be shared."] = true
 L["Select a profile"] = true
 L["Select a saved profile to share it."] = true
@@ -134,6 +139,7 @@ L["Stance Action Bar"] = true
 L["Starting backup..."] = true
 L["Stopped sending a shared profile."] = true
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = true
+L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = true
 L["Talent loadouts are not supported by this game version"] = true
 L["Talents are already being applied"] = true
 L["Talents cannot be changed in combat"] = true
@@ -142,6 +148,7 @@ L["Talents for another spec"] = true
 L["Talents match"] = true
 L["Talents out of date"] = true
 L["That Battle.net friend is not online in World of Warcraft."] = true
+L["The link to profile '%s' is ready: open chat and it will be added."] = true
 L["The profile has no Cooldown Manager layout for your class"] = true
 L["The talents of this profile are different from your current talents."] = true
 L["These talents are for %s, switch to that specialization first"] = true
@@ -189,7 +196,11 @@ L["By class"] = "按职业"
 L["By date"] = "按日期"
 L["By name"] = "按名称"
 L["CLEAR"] = "清除"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "点击施法绑定"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "冷却管理器"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "技能监控的更改将在重新加载界面后生效。现在重载吗？"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "技能监控布局已保存，将在下次登录或重新加载界面时生效。"
@@ -212,6 +223,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "已删除 %d 个'Myslot'天赋配�
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "正在删除 %d 个'Myslot'天赋配置..."
 L["Duplicate CVar entry"] = "重复的 CVar 条目"
 L["Export"] = "导出"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "应用天赋失败"
 L["Failed to send profile '%s' to %s."] = "发送配置文件'%s'给 %s 失败。"
 L["Feedback"] = "反馈"
@@ -228,6 +241,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "忽略未学会的技能 [id=%s], %s"
 L["Import"] = "导入"
 L["Import failed"] = "导入失败"
 L["Import is not allowed when you are in combat"] = "战斗中无法导入"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "正在导入..."
 L["Invalid CVar value"] = "无效的 CVar 值"
 L["Kept your text, discarded the received profile '%s'."] = "已保留你的文本，丢弃收到的配置文件'%s'。"
@@ -262,6 +277,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "正在请求配置文件'%s'（来自 %s）..."
 L["Save the profile before sharing it."] = "分享前请先保存配置文件。"
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "将此配置文件的天赋保存为天赋配置'Myslot'（替换之前的配置），并在天赋窗口中打开。在那里点击'应用改动'即可使用。"
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "分享前请保存更改，只能分享已保存的配置文件。"
 L["Select a profile"] = "选择配置文件"
 L["Select a saved profile to share it."] = "选择一个已保存的配置文件进行分享。"
@@ -275,6 +292,8 @@ L["Stance Action Bar"] = "姿态动作条"
 L["Starting backup..."] = "正在开始备份..."
 L["Stopped sending a shared profile."] = "已停止发送分享的配置文件。"
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "天赋配置'Myslot'已就绪，在天赋窗口中点击'应用改动'即可使用"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "此游戏版本不支持天赋配置"
 L["Talents are already being applied"] = "天赋正在应用中"
 L["Talents cannot be changed in combat"] = "战斗中无法更改天赋"
@@ -298,6 +317,15 @@ L["Try force importing"] = "尝试强制导入"
 L["Unsaved"] = "未保存"
 L["Use random mount instead of an unattained mount"] = "使用随机坐骑替代未获得的坐骑"
 L["You saved changes in the Cooldown Manager, so the layout Myslot saved earlier will not be applied."] = "你已在技能监控中保存更改，因此不会应用 Myslot 之前保存的布局。"
+
+-- 新版天賦與分享提示
+L["Clear is not allowed when you are in combat"] = "战斗中无法清除"
+L["Close the talent window first"] = "请先关闭天赋窗口"
+L["Export is not allowed when you are in combat"] = "战斗中无法导出"
+L["Import stopped: you entered combat. Import again once out of combat."] = "已停止导入：你已进入战斗。请在脱离战斗后重新导入。"
+L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "将此配置文件的天赋保存为“Myslot”天赋配置，替换之前的配置。然后在天赋窗口的配置列表中选择它，并点击“应用改动”以使用。"
+L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "“Myslot”天赋配置已就绪：打开天赋窗口，在配置列表中选择“Myslot”，再点击“应用改动”"
+L["The link to profile '%s' is ready: open chat and it will be added."] = "配置文件“%s”的链接已就绪：打开聊天输入框即可加入。"
 
 elseif locale == 'zhTW' then
 L[" before Import"] = " 匯入前"
@@ -330,7 +358,11 @@ L["By class"] = "依職業"
 L["By date"] = "依日期"
 L["By name"] = "依名稱"
 L["CLEAR"] = "清除"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "點擊施放綁定"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "技能監控"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "技能監控的變更會在重新載入介面後生效。現在重載嗎？"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "技能監控配置已儲存，會在下次登入或重新載入介面時生效。"
@@ -353,6 +385,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "已刪除 %d 個'Myslot'天賦配�
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "正在刪除 %d 個'Myslot'天賦配置..."
 L["Duplicate CVar entry"] = "重複的 CVar 項目"
 L["Export"] = "匯出"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "套用天賦失敗"
 L["Failed to send profile '%s' to %s."] = "傳送設定檔'%s'給 %s 失敗。"
 L["Feedback"] = "反饋"
@@ -369,6 +403,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "忽略未學會的技能 [id=%s], %s"
 L["Import"] = "匯入"
 L["Import failed"] = "匯入失敗"
 L["Import is not allowed when you are in combat"] = "戰鬥中無法匯入"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "正在匯入..."
 L["Invalid CVar value"] = "無效的 CVar 值"
 L["Kept your text, discarded the received profile '%s'."] = "已保留你的文本，捨棄收到的設定檔'%s'。"
@@ -403,6 +439,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "正在請求設定檔'%s'（來自 %s）..."
 L["Save the profile before sharing it."] = "分享前請先儲存設定檔。"
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "將此設定檔的天賦儲存為天賦配置'Myslot'（取代先前的配置），並在天賦視窗中開啟。在那裡點擊'套用變更'即可使用。"
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "分享前請儲存變更，只能分享已儲存的設定檔。"
 L["Select a profile"] = "選擇設定檔"
 L["Select a saved profile to share it."] = "選擇一個已儲存的設定檔進行分享。"
@@ -416,6 +454,8 @@ L["Stance Action Bar"] = "姿態快捷列"
 L["Starting backup..."] = "正在開始備份..."
 L["Stopped sending a shared profile."] = "已停止傳送分享的設定檔。"
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "天賦配置'Myslot'已就緒，在天賦視窗中點擊'套用變更'即可使用"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "此遊戲版本不支援天賦配置"
 L["Talents are already being applied"] = "天賦正在套用中"
 L["Talents cannot be changed in combat"] = "戰鬥中無法變更天賦"
@@ -439,4 +479,13 @@ L["Try force importing"] = "嘗試強制匯入"
 L["Unsaved"] = "未保存"
 L["Use random mount instead of an unattained mount"] = "使用隨機坐騎替代未獲得的坐騎"
 L["You saved changes in the Cooldown Manager, so the layout Myslot saved earlier will not be applied."] = "你已在技能監控中儲存變更，因此不會套用 Myslot 先前儲存的配置。"
+-- 新版天賦與分享提示
+L["Clear is not allowed when you are in combat"] = "戰鬥中無法清除"
+L["Close the talent window first"] = "請先關閉天賦視窗"
+L["Export is not allowed when you are in combat"] = "戰鬥中無法匯出"
+L["Import stopped: you entered combat. Import again once out of combat."] = "已停止匯入：你已進入戰鬥。請在脫離戰鬥後重新匯入。"
+L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "將此設定檔的天賦儲存為「Myslot」天賦配置，取代先前的配置。接著在天賦視窗的配置清單選取它，並點擊「套用變更」以使用。"
+L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "「Myslot」天賦配置已就緒：開啟天賦視窗，在配置清單選取「Myslot」，再點擊「套用變更」"
+L["The link to profile '%s' is ready: open chat and it will be added."] = "設定檔「%s」的連結已就緒：開啟聊天輸入框即可加入。"
+
 end

@@ -1,4 +1,4 @@
-## Interface: 120107, 110207, 16001
+## Interface: 120107, 120200, 16001, 50504, 40402, 38002, 30405, 20506, 11509
 ## X-Curse-Project-ID: 48863
 ## X-Wago-ID: BKpq0BGE
 ## Title: Myslot
@@ -13,16 +13,15 @@
 ## Notes-ruRU: Myslot предназначен для передачи настроек между учетными записями. Обратная связь: farmer1992@gmail.com
 ## Notes-zhCN: Myslot 用于在账户之间传输设置。反馈: farmer1992@gmail.com
 ## Author: Boshi Lian(farmer1992@gmail.com)
-## Version: v6.3.2
+## Version: v6.3.3
 ## SavedVariables: MyslotExports
 ## SavedVariablesPerCharacter: MyslotSettings
 ## IconTexture: Interface\AddOns\Myslot\Myslot.blp
 
-## DefaultState: disabled
-
 ## Title-zhTW: |cff00CCFF[快捷列]|r 匯出/匯入
 ## Notes-zhTW: Myslot |n|n用來備份、複製與搬移快捷列配置、巨集及按鍵綁定。特別適合在不同角色、帳號、伺服器或電腦之間快速重建操作配置時使用。|n|n|cffffd200使用方法: |r點小地圖按鈕進行設定。
 ## Category-zhTW: 介面
+## DefaultState: disabled
 
 libs\base64.lua
 libs\crc32.lua
