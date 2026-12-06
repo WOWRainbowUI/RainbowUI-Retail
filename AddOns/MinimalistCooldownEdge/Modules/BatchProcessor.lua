@@ -37,6 +37,20 @@ function BatchProcessor:SetStyleCallback(fn)
     styleCallback = fn
 end
 
+local function ApplySnapshotChunk()
+    local stop = min(snapshotIndex + CHUNK_SIZE - 1, snapshotTotal)
+    for i = snapshotIndex, stop do
+        local frame = snapshotFrames[i]
+        local forcedCategory = snapshotForced[i]
+        snapshotFrames[i] = nil
+        snapshotForced[i] = nil
+        snapshotIndex = i + 1
+        if frame and not MCE:IsForbiddenCached(frame) then
+            styleCallback(frame, forcedCategory ~= true and forcedCategory or nil)
+        end
+    end
+end
+
 local function ProcessDirtyFrames()
     if snapshotIndex == 0 then
         if dirtyCount == 0 or not styleCallback then
@@ -58,18 +72,10 @@ local function ProcessDirtyFrames()
         snapshotIndex = 1
     end
 
-    local stop = min(snapshotIndex + CHUNK_SIZE - 1, snapshotTotal)
-    for i = snapshotIndex, stop do
-        local frame = snapshotFrames[i]
-        local forcedCategory = snapshotForced[i]
-        snapshotFrames[i] = nil
-        snapshotForced[i] = nil
-        if frame and not MCE:IsForbiddenCached(frame) then
-            styleCallback(frame, forcedCategory ~= true and forcedCategory or nil)
-        end
-    end
-
-    if stop >= snapshotTotal then
+    -- A widget may become inaccessible between queuing and styling. Report the
+    -- error through WoW and resume at the next widget without stalling the queue.
+    xpcall(ApplySnapshotChunk, geterrorhandler())
+    if snapshotIndex > snapshotTotal then
         snapshotIndex = 0
         snapshotTotal = 0
         if dirtyCount > 0 then
@@ -78,7 +84,6 @@ local function ProcessDirtyFrames()
             batchScheduled = false
         end
     else
-        snapshotIndex = stop + 1
         RunNextFrame(ProcessDirtyFrames)
     end
 end
