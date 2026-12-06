@@ -1,13 +1,14 @@
 # Astral Keys
 
-## [4.63](https://github.com/astralguild/AstralKeys/tree/4.63) (2026-11-03)
-[Full Changelog](https://github.com/astralguild/AstralKeys/compare/4.61...4.63) [Previous Releases](https://github.com/astralguild/AstralKeys/releases)
+## [4.65](https://github.com/astralguild/AstralKeys/tree/4.65) (2026-12-05)
+[Full Changelog](https://github.com/astralguild/AstralKeys/compare/4.64...4.65) [Previous Releases](https://github.com/astralguild/AstralKeys/releases)
 
-- Merge branch 'main' of https://github.com/astralguild/AstralKeys  
-- Typo fix  
-- Merge pull request #143 from KSUMatt/patch-2  
-    Add guard for nil mplusSummary  
 - Update AstralKeys.toc  
-- Add guard for nil mplusSummary  
-    The game can return NIL here. Similar to other check in file.  
-- Speculative fix for some cross-realm character friend issues  
+- Merge pull request #144 from timmons1234/fix-guild-sync-batching-114  
+    Fix guild key list sync batching and flush final message (#114)  
+- Merge pull request #145 from timmons1234/fix-vault-keystone-detection-133  
+    Detect newly acquired keystones from Great Vault and bags (#133)  
+- Unregister BAG\_UPDATE\_DELAYED once keystone is set and simplify check  
+- Remove unnecessary oversized-entry guard in AstralKeys\_PushKeyList  
+- Detect newly acquired keystones from Great Vault and bags (#133)  
+- Fix guild key list sync batching and flush final message (#114)  
