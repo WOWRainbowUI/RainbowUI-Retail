@@ -192,6 +192,7 @@ local sliderList = {}
 local dropdownList = {}
 local buttonList = {}
 local settingsPopups = {}
+local popupOwners = {}
 local settingsPopupsHooked
 local MAX_SEARCH_CHECKBOXES = 25
 local MAX_SEARCH_SLIDERS = 15
@@ -199,29 +200,47 @@ local MAX_SEARCH_DROPDOWNS = 3
 local SEARCH_DROPDOWN_SCALE = 0.8
 
 local function GetSearchCategory(parent)
-    local category
+    local category, popupFrom
     local frame = parent
     while frame and frame ~= UIParent do
         if frame.name then
             category = frame.name
             break
         end
-        frame = settingsPopups[frame] or frame:GetParent()
+        local owner = popupOwners[frame]
+        if owner then
+            popupFrom = popupFrom or owner.Text:GetText()
+            frame = owner:GetParent()
+        else
+            frame = settingsPopups[frame] or frame:GetParent()
+        end
     end
     if category == "Better|cff00c0ffBlizz|rFrames |A:gmchat-icon-blizz:16:16|a" then
         category = L["Search_Name_General"]
     end
-    return category
+    return category, popupFrom
 end
 
 local function SearchCategoryOf(widget)
-    if not widget.searchCategory then
-        widget.searchCategory = GetSearchCategory(widget:GetParent())
+    if widget.searchCategory then
+        return widget.searchCategory
     end
-    return widget.searchCategory
+    return GetSearchCategory(widget:GetParent())
 end
 
-local function KeepPopupInSettings(popup, panel, strata)
+local function HidePopupWithAnchor(popup, anchor)
+    if not anchor.bbfPopups then
+        anchor.bbfPopups = {}
+        anchor:HookScript("OnHide", function(self)
+            for other in pairs(self.bbfPopups) do
+                other:Hide()
+            end
+        end)
+    end
+    anchor.bbfPopups[popup] = true
+end
+
+local function KeepPopupInSettings(popup, panel, strata, owner)
     strata = strata or "DIALOG"
     popup:SetParent(UIParent)
     if popup.Bg then
@@ -249,6 +268,10 @@ local function KeepPopupInSettings(popup, panel, strata)
         end)
     end
     settingsPopups[popup] = panel
+    popupOwners[popup] = owner
+    if owner then
+        HidePopupWithAnchor(popup, owner)
+    end
 end
 
 local function RecolorEntireAuraWhitelist(r, g, b, a)
@@ -654,10 +677,6 @@ local function CreateSlider(parent, label, minValue, maxValue, stepValue, elemen
         label = label,
         element = element
     })
-
-    local category = GetSearchCategory(parent)
-
-    slider.searchCategory = category
 
     if sliderWidth then
         slider:SetWidth(sliderWidth)
@@ -1142,7 +1161,7 @@ local function CreateTooltip(widget, tooltipText, anchor)
     end)
 end
 
-local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarName, category)
+local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarName, category, popupFrom)
     widget.tooltipTitle = title
     widget.tooltipMainText = mainText
     widget.tooltipSubText = subText
@@ -1230,7 +1249,8 @@ local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarNa
         end
         if category then
             GameTooltip:AddLine("")
-            GameTooltip:AddLine("|A:shop-games-magnifyingglass:17:17|a " .. string.format(L["Tooltip_Setting_Located_In_Section"], category), 0.4, 0.8, 1, true)
+            local located = popupFrom and string.format(L["Tooltip_Setting_Located_In_Popup"], category, popupFrom) or string.format(L["Tooltip_Setting_Located_In_Section"], category)
+            GameTooltip:AddLine("|A:shop-games-magnifyingglass:17:17|a " .. located, 0.4, 0.8, 1, true)
         end
         GameTooltip:Show()
         ApplyGuiFontToTooltip()
@@ -1956,7 +1976,7 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
         self:GenerateMenu()
     end
 
-    table.insert(dropdownList, { dropdown = dropdown, label = label, options = options, category = GetSearchCategory(parent) })
+    table.insert(dropdownList, { dropdown = dropdown, label = label, options = options })
 
     return dropdown
 end
@@ -1976,9 +1996,6 @@ local function CreateCheckbox(option, label, parent, cvarName, extraFunc)
     --checkBox.Text:SetPoint(a,b,c,d-4,e-1)
     checkBox:SetSize(23,23)
 
-    local category = GetSearchCategory(parent)
-
-    checkBox.searchCategory = category
 
     checkBox.bbfMouseDownHandlers = {}
     local hookScript, setScript = checkBox.HookScript, checkBox.SetScript
@@ -3278,7 +3295,7 @@ local function CreateSearchFrame()
                 resultDropdown:SetDefaultText(data.label)
                 resultDropdown:SetSelectionText(dropdown.selectionText)
                 resultDropdown:SetupMenu(dropdown.menuGenerator)
-                CreateTooltipTwo(resultDropdown, dropdown.tooltipTitle or data.label, dropdown.tooltipMainText, nil, nil, nil, data.category or GetSearchCategory(dropdown:GetParent()))
+                CreateTooltipTwo(resultDropdown, dropdown.tooltipTitle or data.label, dropdown.tooltipMainText, nil, nil, nil, SearchCategoryOf(dropdown))
                 resultDropdown:Show()
                 yOffsetCheckbox = yOffsetCheckbox - 26
             end
@@ -3867,7 +3884,7 @@ function BBF.OpenMoveNamesWindow(anchor)
             self:Hide()
         end)
 
-        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
         BBF.MoveNamesWindow = f
         f:Hide()
     end
@@ -3968,7 +3985,7 @@ function BBF.OpenActionBarCDTextWindow(anchor)
             BBF.ActionBarCooldownTextColor()
         end)
 
-        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
         BBF.ActionBarCDTextWindow = f
         f:Hide()
     end
@@ -4049,7 +4066,7 @@ function BBF.OpenActionBarRangeWindow(anchor)
         useOverlay:HookScript("OnClick", UpdateColorBox)
         UpdateColorBox()
 
-        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
         BBF.ActionBarRangeWindow = f
         f:Hide()
     end
@@ -4148,7 +4165,7 @@ function BBF.OpenInterruptRangeWindow(anchor)
         useOverlay:HookScript("OnClick", UpdateState)
         UpdateState()
 
-        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
         BBF.InterruptRangeWindow = f
         f:Hide()
     end
@@ -4260,6 +4277,12 @@ local function ShowSettingsPopup(f, anchor)
     if f:IsShown() then
         f:Hide()
         return
+    end
+    if anchor then
+        if not popupOwners[f] and anchor:GetObjectType() == "CheckButton" then
+            popupOwners[f] = anchor
+        end
+        HidePopupWithAnchor(f, anchor)
     end
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", anchor or BetterBlizzFrames, "BOTTOMLEFT", 0, -6)
@@ -5044,34 +5067,35 @@ local function guiGeneralTab()
             }
 
             local previousCheckbox
-            for i, classData in ipairs(classes) do
-                local classCheckbox = CreateFrame("CheckButton", nil, classOptionsFrame, "UICheckButtonTemplate")
-                classCheckbox:SetSize(24, 24)
+            local shownClasses = 0
+            for _, classData in ipairs(classes) do
                 local localizedClassName = GetClassInfo(classData.classID)
-                classCheckbox.Text:SetText(string.format(L["Ignore_Class"], localizedClassName))
+                if localizedClassName and classData.color then
+                    local classCheckbox = CreateFrame("CheckButton", nil, classOptionsFrame, "UICheckButtonTemplate")
+                    classCheckbox:SetSize(24, 24)
+                    classCheckbox.Text:SetText(string.format(L["Ignore_Class"], localizedClassName))
 
-                -- Set the color of the checkbox label to the class color
-                local r, g, b = classData.color.r, classData.color.g, classData.color.b
-                classCheckbox.Text:SetTextColor(r, g, b)
+                    local r, g, b = classData.color.r, classData.color.g, classData.color.b
+                    classCheckbox.Text:SetTextColor(r, g, b)
 
-                -- Position the checkboxes
-                if i == 1 then
-                    classCheckbox:SetPoint("TOPLEFT", classOptionsFrame, "TOPLEFT", 10, -30)
-                else
-                    classCheckbox:SetPoint("TOPLEFT", previousCheckbox, "BOTTOMLEFT", 0, 3)
+                    if not previousCheckbox then
+                        classCheckbox:SetPoint("TOPLEFT", classOptionsFrame, "TOPLEFT", 10, -30)
+                    else
+                        classCheckbox:SetPoint("TOPLEFT", previousCheckbox, "BOTTOMLEFT", 0, 3)
+                    end
+
+                    classCheckbox:SetChecked(BetterBlizzFramesDB[classData.var])
+
+                    classCheckbox:SetScript("OnClick", function(self)
+                        BetterBlizzFramesDB[classData.var] = self:GetChecked() or nil
+                        BBF.HideFrames()
+                    end)
+
+                    previousCheckbox = classCheckbox
+                    shownClasses = shownClasses + 1
                 end
-
-                -- Set the state from the DB
-                classCheckbox:SetChecked(BetterBlizzFramesDB[classData.var])
-
-                -- Save the state back to the DB when toggled
-                classCheckbox:SetScript("OnClick", function(self)
-                    BetterBlizzFramesDB[classData.var] = self:GetChecked() or nil
-                    BBF.HideFrames()
-                end)
-
-                previousCheckbox = classCheckbox
             end
+            classOptionsFrame:SetHeight(42 + 21 * shownClasses)
             classOptionsFrame:Show()
         else
             -- Toggle visibility of the frame when the function is called
@@ -5805,8 +5829,12 @@ local function guiGeneralTab()
     local hideLevelTextAlways = CreateCheckbox("hideLevelTextAlways", L["Always"], hideOptionsHolder, nil, BBF.HideFrames)
     hideLevelTextAlways:SetPoint("LEFT", hideLevelText.Text, "RIGHT", 0, 0)
     CreateTooltip(hideLevelTextAlways, L["Tooltip_Always"])
+    hideLevelTextAlways:HookScript("OnClick", function()
+        BBF.ShowPopup("BBF_CONFIRM_RELOAD")
+    end)
 
     hideLevelText:HookScript("OnClick", function(self)
+        BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         if self:GetChecked() then
             hideLevelTextAlways:Enable()
             hideLevelTextAlways:Show()
@@ -7809,7 +7837,7 @@ local function guiFrameLook()
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         f.title:SetPoint("TOP", f, "TOP", 0, -6)
         f.title:SetText(checkbox.Text:GetText())
-        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", checkbox)
         f:Hide()
 
         f.widgets = {}
@@ -7874,24 +7902,43 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 172)
-        local color = f.Add(CreateCheckbox("unitFrameFontColor", L["Color"], f))
+        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 248)
+        local color = f.Add(CreateCheckbox("unitFrameFontColor", L["FontTexture_Color_Text"], f))
         color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
-        CreateTooltipTwo(color, L["Color"], L["Tooltip_UnitFrame_Font_Color_Desc"])
-        color:HookScript("OnClick", function() BBF.FontColors() end)
-        color:SetScript("OnMouseDown", function(self, button)
-            if button == "RightButton" then
-                OpenColorOptions(BetterBlizzFramesDB.unitFrameFontColorRGB, BBF.FontColors)
-            end
+        CreateTooltipTwo(color, L["FontTexture_Color_Text"], L["Tooltip_UnitFrame_Font_Color_Desc"])
+        color:HookScript("OnClick", function()
+            BBF.FontColors()
+            f.Refresh()
         end)
-        local colorLvl = f.Add(CreateCheckbox("unitFrameFontColorLvl", L["FontTexture_Color_Level"], f))
-        colorLvl:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
-        CreateTooltipTwo(colorLvl, L["FontTexture_Color_Level"], L["Tooltip_Color_Level_Font_Desc"])
-        colorLvl:HookScript("OnClick", function() BBF.FontColors() end)
-        local _, outline = AddFontDropdowns(f, "unitFrame", -40)
+        local _, outline = AddFontDropdowns(f, "unitFrame", -38)
         f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
             BBF.SetCustomFonts()
         end, { anchorFrame = outline, x = 0, y = -5 }, 155))
+        local levelHeader = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        levelHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -156)
+        levelHeader:SetFont(fontLarge, 14)
+        levelHeader:SetTextColor(1, 1, 1)
+        levelHeader:SetText(L["FontTexture_Level_Text_Header"])
+        local levelFont = f.Add(CreateCheckbox("changeUnitFrameFontLevel", L["Tooltip_Change_UnitFrame_Level_Font_Desc"], f))
+        levelFont:SetPoint("TOPLEFT", levelHeader, "BOTTOMLEFT", -4, -4)
+        CreateTooltipTwo(levelFont, L["Tooltip_Change_UnitFrame_Level_Font_Desc"], L["Tooltip_Change_UnitFrame_Level_Font_Etc_Desc"])
+        levelFont:HookScript("OnClick", function(self)
+            BBF.SetCustomFonts()
+            ReloadWhenOff(self)
+        end)
+        local colorLvl = f.Add(CreateCheckbox("unitFrameFontColorLvl", L["Color"], f))
+        colorLvl:SetPoint("TOPLEFT", levelFont, "BOTTOMLEFT", 0, -2)
+        CreateTooltipTwo(colorLvl, L["Color"], L["Tooltip_Level_Font_Color_Desc"])
+        colorLvl:HookScript("OnClick", function()
+            BBF.FontColors()
+            f.Refresh()
+        end)
+        local swatch = f.Add(CreateColorBox(f, "unitFrameFontColorRGB", "", BBF.FontColors), function() return color:GetChecked() or colorLvl:GetChecked() end)
+        swatch:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
+        local keepDifficulty = f.Add(CreateCheckbox("unitFrameFontColorLvlDifficulty", L["FontTexture_Keep_Difficulty_Colors"], f), function() return colorLvl:GetChecked() end)
+        keepDifficulty:SetPoint("LEFT", colorLvl.Text, "RIGHT", 0, 0)
+        CreateTooltipTwo(keepDifficulty, L["FontTexture_Keep_Difficulty_Colors"], L["Tooltip_Keep_Difficulty_Colors_Desc"])
+        keepDifficulty:HookScript("OnClick", function() BBF.FontColors() end)
         f.Refresh()
     end
 
@@ -9640,7 +9687,7 @@ local function guiMisc()
     unclampMinimap:SetPoint("TOPLEFT", otherStuffText, "BOTTOMLEFT", -24, pixelsOnFirstBox)
     CreateTooltipTwo(unclampMinimap, L["Unclamp_Minimap"], L["Tooltip_Unclamp_Minimap_Desc"])
 
-    local lowerToTStrata = CreateCheckbox("lowerToTStrata", L["Lower_ToT_Strata"], contentFrame, nil, BBF.LowerToTStrata)
+    local lowerToTStrata = CreateCheckbox("lowerToTStrata", L["Lower_ToT_Strata"], contentFrame, nil, BBF.UpdateToTStrata)
     lowerToTStrata:SetPoint("TOPLEFT", unclampMinimap, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(lowerToTStrata, L["Lower_ToT_Strata"], L["Tooltip_Lower_ToT_Strata_Desc"])
 

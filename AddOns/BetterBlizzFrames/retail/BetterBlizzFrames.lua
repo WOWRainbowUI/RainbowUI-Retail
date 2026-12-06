@@ -668,6 +668,7 @@ local defaultSettings = {
     partyRaidFrameBackgroundHealthColor = {0,0,0,0.5},
     partyRaidFrameBackgroundManaColor = {0,0,0,0.5},
     unitFrameFontColorRGB = {1,1,1,1},
+    changeUnitFrameFontLevel = true,
     partyFrameFontColorRGB = {1,1,1,1},
     unitFrameValueFontColorRGB = {1,1,1,1},
     actionBarFontColorRGB = {1,1,1,1},
@@ -1023,6 +1024,7 @@ local function LoadingScreenDetector(_, event)
 
         BBF.MinimapHider()
         BBF.FadeMicroMenu()
+        BBF.FadeBagsBar()
     elseif event == "LOADING_SCREEN_DISABLED" or event == "PLAYER_LEAVING_WORLD" then
         if BetterBlizzFramesDB.playerFrameOCD then
             BBF.FixStupidBlizzPTRShit()
@@ -2788,12 +2790,14 @@ end
 local function KeepTextureSolid(texture)
     if not texture then return end
     texture:SetIgnoreParentAlpha(true)
-    texture:SetAlpha(1)
 end
 
 local function KeepRangeBackgroundSolid(frame)
     if not BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then return end
-    KeepTextureSolid(frame.background)
+    if frame.background then
+        KeepTextureSolid(frame.background)
+        frame.background:SetAlpha(1)
+    end
     KeepTextureSolid(frame.bbfHealthBackground)
     KeepTextureSolid(frame.bbfManaBackground)
 end
@@ -3001,6 +3005,7 @@ function BBF.MoveToTFrames()
         end
         FocusFrameToT:SetScale(BetterBlizzFramesDB.focusToTScale)
         --FocusFrameToT.SetPoint=function()end
+        BBF.UpdateToTStrata()
     else
         C_Timer.After(1.5, function()
             BBF.MoveToTFrames()
@@ -3679,6 +3684,7 @@ function BBF.RaiseTargetFrameLevel()
     BBF.RaiseCombosAboveTargetArt()
 
     BBF.raisingTargetFrameLevel = true
+    BBF.UpdateToTStrata()
 end
 
 function BBF.RaiseTargetCastbarStratas()
@@ -5973,6 +5979,7 @@ Frame:SetScript("OnEvent", function(...)
             BBF.UpdateUserDarkModeSettings()
             HookClassComboPoints()
             BBF.FadeMicroMenu()
+            BBF.FadeBagsBar()
             BBF.HideTalkingHeads()
             BBF.HookOverShields()
             BBF.HookCastbarsForEvoker()
@@ -6275,6 +6282,13 @@ First:SetScript("OnEvent", function(_, event, addonName)
             end
             BetterBlizzFramesDB.fontOutlineFix = true
         end
+        if not BetterBlizzFramesDB.fadeBagsBarSplit then
+            if BetterBlizzFramesDB.fadeMicroMenu then
+                BetterBlizzFramesDB.fadeBagsBar = true
+                BetterBlizzFramesDB.fadeMicroMenuBagsTogether = true
+            end
+            BetterBlizzFramesDB.fadeBagsBarSplit = true
+        end
         if not BetterBlizzFramesDB.fontSizeNumFix then
             local sizeKeys = {
                 "unitFrameFontSize", "unitFrameValueFontSize",
@@ -6335,7 +6349,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
         BBF.AlwaysHideStatusBarTexts()
         BBF.HideTooltip()
         BBF.ColorTooltips()
-        BBF.LowerToTStrata()
+        BBF.UpdateToTStrata()
         BBF.FlipPortraits()
         BBF.UpdateAuraCollapseButton()
         BBF.PlayerElite(BetterBlizzFramesDB.playerEliteFrameMode)
@@ -6431,10 +6445,6 @@ First:SetScript("OnEvent", function(_, event, addonName)
         if BetterBlizzFramesDB.enableLoCFrame == nil and (BetterBlizzFramesDB.hideLossOfControlFrameBg or BetterBlizzFramesDB.hideLossOfControlFrameLines) then
             BetterBlizzFramesDB.enableLoCFrame = true
             BBF.locTweaksMigrated = true
-        end
-
-        if BetterBlizzFramesDB.hideOgRaidFrameBg and BetterBlizzFramesDB.changePartyRaidFrameBackgroundColor then
-            BBF.Print(L["Print_Raid_Bg_Conflict"])
         end
 
         if not BetterBlizzFramesDB.updatePopup220 then
