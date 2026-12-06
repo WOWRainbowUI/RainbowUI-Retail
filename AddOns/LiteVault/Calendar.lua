@@ -1,6 +1,7 @@
 local GetCoinTextureString = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
 -- Calendar.lua
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 local function UIText(key, fallback)
@@ -21,6 +22,42 @@ local DAY_NAMES = nil
 local DAYS_IN_MONTH = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
 local dayButtons = {}
 local currentPlannerChar = nil
+
+-- Modern right column: from level with the Sort row (63px from the window top)
+-- down to level with the Omnium Folio strip (26px from the window bottom).
+local CALENDAR_MODERN_TOP_GAP = 63
+local CALENDAR_MODERN_BOTTOM_GAP = 26
+
+-- Calendar day: a flat cell without bevel shading. Its events are drawn as
+-- named bars across the days they run (see lv.LayoutCalendarBody), so the
+-- per-day stripes are hidden.
+local function StyleCalendarDay(btn)
+    btn.surfaceUpper:Hide()
+    btn.surfaceUpperTransition:Hide()
+    btn.surfaceLower:Hide()
+    if btn.isToday then
+        btn.todayTint:Hide()
+        btn.todayTintTransition:Hide()
+    end
+    -- Cells have no edge of their own; today and profit/loss days keep their
+    -- colored outline.
+    if not btn.isToday and not btn.profitDirection then
+        btn:SetBackdropBorderColor(0, 0, 0, 0)
+    end
+    -- Day numbers in soft gray, today in gold. The day picked for the details
+    -- line gets a light outline.
+    if not btn.isToday then
+        local t = lv.GetTheme()
+        btn.text:SetTextColor(unpack(t.textSecondary))
+        if btn.dayNum and btn.dayNum == lv.calSelectedDay and not btn.profitDirection then
+            btn:SetBackdropBorderColor(unpack(t.textSecondary))
+        end
+    end
+    for _, bar in ipairs(btn.bars) do
+        bar:Hide()
+    end
+    if btn.moreText then btn.moreText:Hide() end
+end
 
 local function FormatTooltipMoney(copper)
     if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
@@ -805,7 +842,507 @@ function lv.InitCalendar(parent)
         end
     end)
 
+    -- Calendar header: the month name on the panel with thin chevrons either
+    -- side, and plain gray weekday labels.
+    -- A chevron from two short strokes. SetRotation turns counter-clockwise, so
+    -- +45 degrees draws "/" and -45 degrees draws "\".
+    --   "<": upper stroke "/" up-right of the tip, lower stroke "\" down-right.
+    --   ">": upper stroke "\" up-left of the tip, lower stroke "/" down-left.
+    local CHEVRON_STROKES = {
+        left  = { { math.pi / 4, 2, 2.5 }, { -math.pi / 4, 2, -2.5 } },
+        right = { { -math.pi / 4, -2, 2.5 }, { math.pi / 4, -2, -2.5 } },
+    }
+    local function EnsureChevron(button, pointsLeft)
+        if button.modernChevron then return end
+        button.modernChevron = {}
+        for i, stroke in ipairs(CHEVRON_STROKES[pointsLeft and "left" or "right"]) do
+            local line = button:CreateTexture(nil, "OVERLAY")
+            line:SetSize(8, 2)
+            line:SetColorTexture(1, 1, 1, 1)
+            line:SetPoint("CENTER", button, "CENTER", stroke[2], stroke[3])
+            line:SetRotation(stroke[1])
+            button.modernChevron[i] = line
+        end
+    end
+
+    function lv.LayoutCalendarChrome()
+        local t = lv.GetTheme()
+        for _, button in ipairs({ plannerBtn, worldEventsBtn, filterBtn }) do
+            lv.ApplyLinkButton(button)
+        end
+        for _, button in ipairs({ prevMonth, nextMonth }) do
+            local normal, pushed = button:GetNormalTexture(), button:GetPushedTexture()
+            if normal then normal:SetAlpha(0) end
+            if pushed then pushed:SetAlpha(0) end
+        end
+        EnsureChevron(prevMonth, true)
+        EnsureChevron(nextMonth, false)
+        headerBg:SetBackdropColor(0, 0, 0, 0)
+        headerBg:SetBackdropBorderColor(0, 0, 0, 0)
+        lv.calTitle:SetTextColor(unpack(t.textPrimary))
+        for i, h in ipairs(lv.dayHeaders) do
+            h:SetBackdropColor(0, 0, 0, 0)
+            h:SetBackdropBorderColor(0, 0, 0, 0)
+            h.dayText:SetText(lv.ModernLabel(DAY_NAMES and DAY_NAMES[i] or h.dayText:GetText()))
+            h.dayText:SetTextColor(unpack(t.textMuted))
+        end
+        for _, button in ipairs({ prevMonth, nextMonth }) do
+            for _, line in ipairs(button.modernChevron) do
+                line:Show()
+                line:SetVertexColor(unpack(t.textSecondary))
+            end
+        end
+    end
+
+    C_Timer.After(0, function()
+        if lv.RegisterThemedElement then
+            lv.RegisterThemedElement(headerBg, function() lv.LayoutCalendarChrome() end)
+        end
+        lv.LayoutCalendarChrome()
+    end)
+
+    -- Calendar body, run after each month is drawn.
+    -- Modern (the event-bars mockup): month-long events as capsules above the
+    -- weekdays; every other event as one named bar across the days it runs,
+    -- stacked in up to two lanes per week (a "+N" in the corner of a day when
+    -- more overlap); a details line for the selected day under the grid; the
+    -- links under that; and the panel sized to fit.
+    local LINK_GAP = 14
+    local CELL_W, CELL_STEP_X = 44, 48
+    local BAR_HEIGHT, BAR_TOP, LANE_STEP, MAX_LANES = 12, 17, 13, 2
+    local STRIP_HEIGHT, STRIP_STEP, MAX_STRIPS = 20, 24, 2
+    local DETAILS_HEIGHT = 56
+    local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+    -- Softer event colors (the mockup's), light enough for dark label text.
+    local EVENT_COLORS = {
+        timewalking = { 0.239, 0.647, 0.957 },
+        darkmoon = { 0.690, 0.486, 0.949 },
+        dungeon = { 0.310, 0.753, 0.553 },
+        pvp = { 0.898, 0.325, 0.294 },
+        bonus = { 0.961, 0.620, 0.231 },
+    }
+    local LABEL_COLOR = { 0.063, 0.082, 0.102 }
+    lv.CALENDAR_EVENT_COLORS = EVENT_COLORS
+
+    local barPool, stripPool = {}, {}
+    local detailsFrame
+
+    -- A bar: optional half-circle ends (only where the event really starts or
+    -- ends), a fill between them, and the event name in dark text.
+    local function AcquireBar(pool, index)
+        local bar = pool[index]
+        if bar then return bar end
+        bar = CreateFrame("Frame", nil, CalFrame)
+        bar:EnableMouse(false)
+        bar.left = bar:CreateTexture(nil, "ARTWORK")
+        bar.left:SetTexture(CIRCLE)
+        bar.left:SetTexCoord(0, 0.5, 0, 1)
+        bar.right = bar:CreateTexture(nil, "ARTWORK")
+        bar.right:SetTexture(CIRCLE)
+        bar.right:SetTexCoord(0.5, 1, 0, 1)
+        bar.middle = bar:CreateTexture(nil, "ARTWORK")
+        bar.middle:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bar.text = bar:CreateFontString(nil, "OVERLAY")
+        bar.text:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 9, "")
+        bar.text:SetShadowOffset(0, 0)
+        bar.text:SetJustifyH("LEFT")
+        bar.text:SetWordWrap(false)
+        bar.note = bar:CreateFontString(nil, "OVERLAY")
+        bar.note:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 9, "")
+        bar.note:SetShadowOffset(0, 0)
+        bar.note:SetJustifyH("RIGHT")
+        pool[index] = bar
+        return bar
+    end
+
+    local function PaintBar(bar, width, height, color, roundStart, roundEnd, label, note)
+        bar:SetSize(width, height)
+        bar:SetFrameLevel(CalFrame:GetFrameLevel() + 20)
+        local radius = height / 2
+        bar.left:ClearAllPoints()
+        bar.left:SetSize(radius, height)
+        bar.left:SetPoint("LEFT", bar, "LEFT", 0, 0)
+        bar.left:SetShown(roundStart)
+        bar.right:ClearAllPoints()
+        bar.right:SetSize(radius, height)
+        bar.right:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+        bar.right:SetShown(roundEnd)
+        bar.middle:ClearAllPoints()
+        bar.middle:SetPoint("TOPLEFT", bar, "TOPLEFT", roundStart and radius or 0, 0)
+        bar.middle:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", roundEnd and -radius or 0, 0)
+        for _, part in ipairs({ bar.left, bar.right, bar.middle }) do
+            part:SetVertexColor(color[1], color[2], color[3], 1)
+        end
+        local pad = math.max(4, radius)
+        -- Font set on every paint, so it follows a language switch.
+        bar.text:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 9, "")
+        bar.note:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 9, "")
+        bar.note:ClearAllPoints()
+        bar.note:SetPoint("RIGHT", bar, "RIGHT", -pad, 0)
+        bar.note:SetText(note or "")
+        bar.note:SetTextColor(LABEL_COLOR[1], LABEL_COLOR[2], LABEL_COLOR[3], 0.75)
+        local noteWidth = note and math.ceil(bar.note:GetStringWidth() or 0) + 8 or 0
+        bar.text:ClearAllPoints()
+        bar.text:SetPoint("LEFT", bar, "LEFT", pad, 0)
+        bar.text:SetWidth(math.max(1, width - pad * 2 - noteWidth))
+        bar.text:SetText(label or "")
+        bar.text:SetTextColor(LABEL_COLOR[1], LABEL_COLOR[2], LABEL_COLOR[3], 1)
+        bar:Show()
+    end
+
+    local function HidePool(pool, from)
+        for i = from or 1, #pool do pool[i]:Hide() end
+    end
+
+    local function CalendarDate(info)
+        if type(info) ~= "table" then return nil end
+        local ok, year, month, day = pcall(function() return info.year, info.month, info.monthDay end)
+        if ok and year and month and day then return year, month, day end
+        return nil
+    end
+
+    -- "Dec 1": month names in Latin script are cut to three letters; other
+    -- scripts keep the full localized name.
+    local function ShortDate(year, month, day)
+        local name = L["MONTH_" .. month] or tostring(month)
+        if not name:find("[\128-\255]") and #name > 3 then
+            name = name:sub(1, 3)
+        end
+        return string.format("%s %d", name, day)
+    end
+
+    local function EnsureDetails()
+        if detailsFrame then return detailsFrame end
+        detailsFrame = CreateFrame("Frame", nil, CalFrame)
+        detailsFrame:SetSize(332, DETAILS_HEIGHT)
+        detailsFrame.bg = detailsFrame:CreateTexture(nil, "BACKGROUND")
+        detailsFrame.bg:SetAllPoints()
+        detailsFrame.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+        detailsFrame.title = detailsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        detailsFrame.title:SetPoint("TOPLEFT", 10, -8)
+        detailsFrame.title:SetJustifyH("LEFT")
+        detailsFrame.items = {}
+        return detailsFrame
+    end
+
+    -- One details item: an optional color square and a one-line label.
+    local function AcquireDetailsItem(index)
+        local item = detailsFrame.items[index]
+        if item then return item end
+        item = {}
+        item.swatch = detailsFrame:CreateTexture(nil, "ARTWORK")
+        item.swatch:SetTexture("Interface\\Buttons\\WHITE8X8")
+        item.swatch:SetSize(8, 8)
+        item.label = detailsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        item.label:SetJustifyH("LEFT")
+        item.label:SetWordWrap(false)
+        detailsFrame.items[index] = item
+        return item
+    end
+
+    -- Lays out { color, text, textColor } items left to right, moving a whole
+    -- item to the next line when it does not fit. Past the last line, a
+    -- "+N more" item stands in for the rest. Returns the number of lines used.
+    local DETAILS_INNER_WIDTH, DETAILS_LINE, DETAILS_MAX_LINES, ITEM_GAP = 312, 15, 3, 14
+    local function LayoutDetailsItems(entries, textColor, maxLines)
+        maxLines = maxLines or DETAILS_MAX_LINES
+        local x, line, used = 0, 1, 0
+
+        -- Sets an item's text and returns its full width (square + label).
+        local function Prepare(index, entry)
+            local item = AcquireDetailsItem(index)
+            item.label:SetText(entry.text)
+            item.label:SetTextColor(unpack(entry.textColor or textColor))
+            local swatchWidth = entry.color and 12 or 0
+            local labelWidth = math.min(math.ceil(item.label:GetStringWidth() or 0), DETAILS_INNER_WIDTH - swatchWidth)
+            return item, swatchWidth, labelWidth
+        end
+
+        local function Put(item, entry, swatchWidth, labelWidth)
+            local top = -26 - (line - 1) * DETAILS_LINE
+            item.swatch:ClearAllPoints()
+            if entry.color then
+                item.swatch:SetPoint("TOPLEFT", detailsFrame, "TOPLEFT", 10 + x, top - 2)
+                item.swatch:SetVertexColor(entry.color[1], entry.color[2], entry.color[3], 1)
+                item.swatch:Show()
+            else
+                item.swatch:Hide()
+            end
+            item.label:ClearAllPoints()
+            item.label:SetPoint("TOPLEFT", detailsFrame, "TOPLEFT", 10 + x + swatchWidth, top)
+            item.label:SetWidth(labelWidth + 2)
+            item.label:Show()
+            x = x + swatchWidth + labelWidth + ITEM_GAP
+        end
+
+        for i, entry in ipairs(entries) do
+            used = used + 1
+            local item, swatchWidth, labelWidth = Prepare(used, entry)
+            local width = swatchWidth + labelWidth
+            local wraps = x > 0 and x + width > DETAILS_INNER_WIDTH
+            if wraps and line >= maxLines then
+                -- Out of lines: this slot says how many items did not fit.
+                local more = { text = string.format("+%d", #entries - i + 1), textColor = textColor }
+                item, swatchWidth, labelWidth = Prepare(used, more)
+                Put(item, more, swatchWidth, labelWidth)
+                break
+            end
+            if wraps then line, x = line + 1, 0 end
+            Put(item, entry, swatchWidth, labelWidth)
+        end
+        for i = used + 1, #detailsFrame.items do
+            detailsFrame.items[i].swatch:Hide()
+            detailsFrame.items[i].label:Hide()
+        end
+        return line
+    end
+
+    function lv.LayoutCalendarBody(rows)
+        local links = { plannerBtn, worldEventsBtn, filterBtn }
+        for _, button in ipairs(links) do button:ClearAllPoints() end
+
+        local t = lv.GetTheme()
+        -- The right column starts level with the Sort row, as in the mockup.
+        CalFrame:ClearAllPoints()
+        CalFrame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -28, -CALENDAR_MODERN_TOP_GAP)
+        local month = lv.calMonth or {}
+        local events = month.events or {}
+        local offset = month.startOffset or 0
+        local daysInMonth = month.daysInMonth or 30
+
+        -- Sort events into month-long ones and runs of consecutive days.
+        local allMonth, runs = {}, {}
+        for _, record in pairs(events) do
+            local covered = 0
+            for day = 1, daysInMonth do
+                if record.days[day] then covered = covered + 1 end
+            end
+            if covered == daysInMonth then
+                allMonth[#allMonth + 1] = record
+            else
+                local day = 1
+                while day <= daysInMonth do
+                    if record.days[day] then
+                        local first = day
+                        while day < daysInMonth and record.days[day + 1] do day = day + 1 end
+                        runs[#runs + 1] = { record = record, from = first, to = day }
+                    end
+                    day = day + 1
+                end
+            end
+        end
+        local function ByOrder(a, b)
+            if a.order ~= b.order then return (a.order or 99) < (b.order or 99) end
+            return a.title < b.title
+        end
+        table.sort(allMonth, ByOrder)
+
+        -- Events of the same type as a month-long strip (for example the weekly
+        -- Timewalking dungeon events under Turbulent Timeways) fold into that
+        -- strip: they are listed in the day details, not drawn as bars.
+        local stripTypes = {}
+        for _, record in ipairs(allMonth) do stripTypes[record.key] = true end
+        local kept = {}
+        for _, run in ipairs(runs) do
+            if not stripTypes[run.record.key] then kept[#kept + 1] = run end
+        end
+        runs = kept
+
+        -- Fixed panel height: the calendar, the weekly quests and the totals fill
+        -- the right column exactly (bottom level with the Folio strip), so the
+        -- panels never move from month to month. The space left under the grid
+        -- decides how many details lines fit; a 6-week month with two month-long
+        -- events keeps only the first strip (the other is in the day details).
+        rows = math.max(4, math.min(6, rows or 5))
+        local windowHeight = (lv.Layout and lv.Layout.mainFrameHeight) or 820
+        local weeklyHeight = (lv.WeeklyBox and lv.WeeklyBox:GetHeight()) or 175
+        if weeklyHeight < 100 then weeklyHeight = 175 end
+        local calHeight = math.floor(windowHeight - CALENDAR_MODERN_TOP_GAP - CALENDAR_MODERN_BOTTOM_GAP
+            - (weeklyHeight + 8) - ((lv.TOTALS_MODERN_HEIGHT or 58) + 6))
+        local linkTop = -(calHeight - 12 - 18)
+        local function DetailsRoom(stripCount)
+            local stripSpace = stripCount > 0 and (stripCount * STRIP_STEP + 4) or 0
+            local gridBottomAt = -44 - stripSpace - 18 - (rows - 1) * lv.CALENDAR_MODERN_ROW_STEP - lv.CALENDAR_MODERN_DAY_HEIGHT
+            return (gridBottomAt - 10) - (linkTop + 8)
+        end
+        local strips = math.min(#allMonth, MAX_STRIPS)
+        while strips > 1 and DetailsRoom(strips) < 26 + DETAILS_LINE + 6 do
+            strips = strips - 1
+        end
+        local maxDetailsLines = math.max(1, math.min(DETAILS_MAX_LINES, math.floor((DetailsRoom(strips) - 32) / DETAILS_LINE)))
+
+        -- Month-long capsules under the month name.
+        local y = -44
+        for i = 1, strips do
+            local record = allMonth[i]
+            local strip = AcquireBar(stripPool, i)
+            strip:ClearAllPoints()
+            strip:SetPoint("TOPLEFT", CalFrame, "TOPLEFT", 14, y)
+            local note
+            local sy, sm, sd = CalendarDate(record.startTime)
+            local ey, em, ed = CalendarDate(record.endTime)
+            if sy and ey then
+                note = ShortDate(sy, sm, sd) .. " – " .. ShortDate(ey, em, ed)
+            end
+            PaintBar(strip, 332, STRIP_HEIGHT, EVENT_COLORS[record.key] or EVENT_COLORS.bonus, true, true, record.title, note)
+            y = y - STRIP_STEP
+        end
+        HidePool(stripPool, strips + 1)
+        if strips > 0 then y = y - 4 end
+
+        -- Weekday labels, then the grid.
+        for i, h in ipairs(lv.dayHeaders) do
+            h:ClearAllPoints()
+            h:SetSize(44, 14)
+            h:SetPoint("TOPLEFT", CalFrame, "TOPLEFT", 14 + (i - 1) * CELL_STEP_X, y)
+            h.dayText:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 10, "")
+            h.dayText:SetText(lv.ModernLabel(DAY_NAMES and DAY_NAMES[i] or h.dayText:GetText()))
+            h.dayText:SetTextColor(unpack(t.textMuted))
+        end
+        local gridTop = y - 18
+        local rowStep = lv.CALENDAR_MODERN_ROW_STEP
+        for i = 1, 42 do
+            local btn = dayButtons[i]
+            if btn and btn:IsShown() then
+                btn:ClearAllPoints()
+                btn:SetPoint("TOPLEFT", CalFrame, "TOPLEFT", 14 + ((i - 1) % 7) * CELL_STEP_X, gridTop - math.floor((i - 1) / 7) * rowStep)
+            end
+        end
+
+        -- Split each run at week rows; an end is rounded only where the event
+        -- really starts or ends (not where it continues from or into another
+        -- month).
+        local segments = {}
+        for _, run in ipairs(runs) do
+            local record = run.record
+            local sy, sm = CalendarDate(record.startTime)
+            local ey, em = CalendarDate(record.endTime)
+            local startedBefore = sy and (sy < month.year or (sy == month.year and sm < month.month))
+            local endsAfter = ey and (ey > month.year or (ey == month.year and em > month.month))
+            local opens = not (run.from == 1 and startedBefore)
+            local closes = not (run.to == daysInMonth and endsAfter)
+            local day = run.from
+            while day <= run.to do
+                local index = day - 1 + offset
+                local row, col = math.floor(index / 7), index % 7
+                local rowEnd = math.min(run.to, day + (6 - col))
+                segments[#segments + 1] = {
+                    record = record, row = row, startCol = col, endCol = (rowEnd - 1 + offset) % 7,
+                    from = day, to = rowEnd,
+                    roundStart = opens and day == run.from, roundEnd = closes and rowEnd == run.to,
+                }
+                day = rowEnd + 1
+            end
+        end
+        table.sort(segments, function(a, b)
+            if a.row ~= b.row then return a.row < b.row end
+            if a.startCol ~= b.startCol then return a.startCol < b.startCol end
+            return ByOrder(a.record, b.record)
+        end)
+
+        -- Lanes per week row: each segment takes the lowest lane free from its
+        -- first column. Segments past the last lane count toward "+N".
+        local laneEnds, overflow = {}, {}
+        local drawn = 0
+        for _, seg in ipairs(segments) do
+            laneEnds[seg.row] = laneEnds[seg.row] or {}
+            local lanes = laneEnds[seg.row]
+            local lane = 1
+            while lanes[lane] and lanes[lane] >= seg.startCol do lane = lane + 1 end
+            lanes[lane] = seg.endCol
+            if lane <= MAX_LANES then
+                drawn = drawn + 1
+                local bar = AcquireBar(barPool, drawn)
+                local left = 14 + seg.startCol * CELL_STEP_X + (seg.roundStart and 3 or 0)
+                local right = 14 + seg.endCol * CELL_STEP_X + CELL_W - (seg.roundEnd and 3 or 0)
+                local top = gridTop - seg.row * rowStep - BAR_TOP - (lane - 1) * LANE_STEP
+                bar:ClearAllPoints()
+                bar:SetPoint("TOPLEFT", CalFrame, "TOPLEFT", left, top)
+                -- A one-day piece is too short for a readable name: color only
+                -- (the day's details line names it).
+                local label = (seg.endCol > seg.startCol) and seg.record.title or nil
+                PaintBar(bar, right - left, BAR_HEIGHT, EVENT_COLORS[seg.record.key] or EVENT_COLORS.bonus,
+                    seg.roundStart, seg.roundEnd, label)
+            else
+                for d = seg.from, seg.to do overflow[d] = (overflow[d] or 0) + 1 end
+            end
+        end
+        HidePool(barPool, drawn + 1)
+        for i = 1, 42 do
+            local btn = dayButtons[i]
+            if btn and btn.moreText then
+                local extra = btn.dayNum and overflow[btn.dayNum]
+                if btn:IsShown() and extra then
+                    btn.moreText:SetText("+" .. extra)
+                    btn.moreText:SetTextColor(unpack(t.textSecondary))
+                    btn.moreText:Show()
+                else
+                    btn.moreText:Hide()
+                end
+            end
+        end
+
+        -- Details for the selected day.
+        local gridBottom = gridTop - (rows - 1) * rowStep - lv.CALENDAR_MODERN_DAY_HEIGHT
+        local details = EnsureDetails()
+        details:ClearAllPoints()
+        details:SetPoint("TOPLEFT", CalFrame, "TOPLEFT", 14, gridBottom - 10)
+        local inset = t.modernInset or t.backgroundSolid
+        details.bg:SetVertexColor(inset[1], inset[2], inset[3], 1)
+        local day = lv.calSelectedDay or 1
+        local weekday = DAY_NAMES and DAY_NAMES[((day - 1 + offset) % 7) + 1] or ""
+        local title = string.format("%s, %s", weekday, ShortDate(month.year or 0, month.month or 1, day))
+        if month.today == day then
+            title = title .. lv.TextSeparator() .. (_G.TODAY or "Today")
+        end
+        details.title:SetText(title)
+        details.title:SetTextColor(unpack(t.textPrimary))
+        -- Net gold first (short), then the day's events in type order.
+        local entries = {}
+        local stats = month.money and month.money[day]
+        if stats and stats.net and stats.net ~= 0 then
+            local gold = math.floor(math.abs(stats.net) / 10000)
+            local formatted = lv.FormatGoldThousands and lv.FormatGoldThousands(gold) or tostring(gold)
+            entries[#entries + 1] = {
+                text = string.format("%s%sg", stats.net > 0 and "+" or "-", formatted),
+                textColor = stats.net > 0 and { 0.333, 1, 0.333, 1 } or { 1, 0.4, 0.4, 1 },
+            }
+        end
+        local dayEvents = {}
+        for _, record in pairs(events) do
+            if record.days[day] then dayEvents[#dayEvents + 1] = record end
+        end
+        table.sort(dayEvents, ByOrder)
+        for _, record in ipairs(dayEvents) do
+            entries[#entries + 1] = { color = EVENT_COLORS[record.key] or EVENT_COLORS.bonus, text = record.title }
+        end
+        if #entries == 0 then
+            entries[1] = { text = _G.NONE or "None" }
+        end
+        local lines = LayoutDetailsItems(entries, t.textSecondary, maxDetailsLines)
+        local detailsHeight = 26 + lines * DETAILS_LINE + 6
+        details:SetHeight(detailsHeight)
+        details:Show()
+
+        -- Links: plain text, right-aligned along the bottom of the panel.
+        for _, button in ipairs(links) do
+            local width = button.Text and (button.Text:GetStringWidth() or 0) or 60
+            button:SetSize(math.ceil(width) + 4, 18)
+        end
+        filterBtn:SetPoint("TOPRIGHT", CalFrame, "TOPRIGHT", -14, linkTop)
+        worldEventsBtn:SetPoint("RIGHT", filterBtn, "LEFT", -LINK_GAP, 0)
+        plannerBtn:SetPoint("RIGHT", worldEventsBtn, "LEFT", -LINK_GAP, 0)
+
+        CalFrame:SetHeight(calHeight)
+    end
+
 end
+
+-- Modern calendar grid sizes (day cells are tall enough for two event bars).
+lv.CALENDAR_MODERN_WEEKDAY_TOP = -48
+lv.CALENDAR_MODERN_GRID_TOP = -66
+lv.CALENDAR_MODERN_ROW_STEP = 48
+lv.CALENDAR_MODERN_DAY_HEIGHT = 44
 
 -- 2. UPDATE LOGIC
 function lv.UpdateCalendar()
@@ -822,7 +1359,17 @@ function lv.UpdateCalendar()
     if (lv.VIEW_YEAR % 4 == 0 and (lv.VIEW_YEAR % 100 ~= 0 or lv.VIEW_YEAR % 400 == 0)) then DAYS_IN_MONTH[2] = 29 else DAYS_IN_MONTH[2] = 28 end
     local startOffset = firstDay.wday - 1
     local moneyStatsByDay, bestMoneyDay, worstMoneyDay = GetCalendarMoneyStats(lv.VIEW_YEAR, lv.VIEW_MONTH)
-    
+
+    -- Modern event bars: every shown event's days this month, keyed by title.
+    -- The selected day resets to today (or the 1st) when the month changes.
+    local monthEvents = {}
+    local monthKey = lv.VIEW_YEAR * 100 + lv.VIEW_MONTH
+    if lv.calSelectedMonth ~= monthKey then
+        lv.calSelectedMonth = monthKey
+        local isThisMonth = (lv.VIEW_MONTH == today.month and lv.VIEW_YEAR == today.year)
+        lv.calSelectedDay = isThisMonth and today.day or 1
+    end
+
     for i=1, 42 do
         if not dayButtons[i] then
             dayButtons[i] = CreateFrame("Button", nil, lv.CalFrame, "BackdropTemplate")
@@ -896,8 +1443,19 @@ function lv.UpdateCalendar()
                 end
                 GameTooltip:Hide()
             end)
+            -- Clicking a day shows its events under the calendar.
+            dayButtons[i]:SetScript("OnClick", function(self)
+                if self.dayNum then
+                    lv.calSelectedDay = self.dayNum
+                    lv.UpdateCalendar()
+                end
+            end)
+            -- "+N" in the corner when more events overlap than fit as bars.
+            dayButtons[i].moreText = dayButtons[i]:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            dayButtons[i].moreText:SetPoint("TOPRIGHT", -4, -4)
+            dayButtons[i].moreText:Hide()
         end
-        
+
         local btn, dayNum = dayButtons[i], i - startOffset
         local t = lv.GetTheme()
         btn:SetBackdropColor(unpack(t.calendarDayBg))
@@ -1027,6 +1585,24 @@ function lv.UpdateCalendar()
                                     end)
 
                                     table.insert(btn.eventList, { title = title .. rangeStr })
+
+                                    -- One record per occurrence: Blizzard repeats some
+                                    -- events weekly under the same name, so the start
+                                    -- date is part of the key.
+                                    local occurrence = title
+                                    pcall(function()
+                                        if event.startTime then
+                                            occurrence = string.format("%s@%d-%d-%d", title, event.startTime.year or 0,
+                                                event.startTime.month or 0, event.startTime.monthDay or 0)
+                                        end
+                                    end)
+                                    local record = monthEvents[occurrence]
+                                    if not record then
+                                        record = { title = title, key = cfg.key, order = cfg.order, days = {},
+                                            startTime = event.startTime, endTime = event.endTime }
+                                        monthEvents[occurrence] = record
+                                    end
+                                    record.days[dayNum] = true
                                     break -- FIX: Stop looking for other keywords once a match is found to prevent duplicates
                                 end
                             end
@@ -1051,11 +1627,29 @@ function lv.UpdateCalendar()
                 btn.todayTint:Show()
                 btn.todayTintTransition:Show()
             end
+            StyleCalendarDay(btn)
             btn.restingBg = { btn:GetBackdropColor() }
-            btn:SetPoint("TOPLEFT", 14 + ((i-1)%7)*48, -80 - math.floor((i-1)/7)*46)
+            -- Modern days are shorter (the mockup's 36px) on a tighter grid.
+            local gridTop = lv.CALENDAR_MODERN_GRID_TOP or -80
+            local rowStep = lv.CALENDAR_MODERN_ROW_STEP or 46
+            btn:SetSize(44, lv.CALENDAR_MODERN_DAY_HEIGHT or 44)
+            btn:SetPoint("TOPLEFT", 14 + ((i-1)%7)*48, gridTop - math.floor((i-1)/7)*rowStep)
         else
             btn:Hide()
         end
+    end
+
+    if lv.LayoutCalendarBody then
+        lv.calMonth = {
+            events = monthEvents,
+            startOffset = startOffset,
+            daysInMonth = DAYS_IN_MONTH[lv.VIEW_MONTH],
+            year = lv.VIEW_YEAR,
+            month = lv.VIEW_MONTH,
+            today = (lv.VIEW_MONTH == today.month and lv.VIEW_YEAR == today.year) and today.day or nil,
+            money = moneyStatsByDay,
+        }
+        lv.LayoutCalendarBody(math.ceil((startOffset + DAYS_IN_MONTH[lv.VIEW_MONTH]) / 7))
     end
 end
 

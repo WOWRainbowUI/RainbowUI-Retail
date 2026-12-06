@@ -1,6 +1,7 @@
 -- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
 local GetItemQualityColor = (C_Item and C_Item.GetItemQualityColor) or _G.GetItemQualityColor
 local _, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 
 local ICON_SIZE = 36
 local COLS = 8

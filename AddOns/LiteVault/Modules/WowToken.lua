@@ -269,10 +269,6 @@ function lv.GetWowTokenInfo()
     }
 end
 
-function lv.RequestWowTokenPriceRefresh()
-    return RequestTokenPriceRefresh()
-end
-
 SLASH_LITEVAULTTOKEN1 = "/lvtoken"
 SlashCmdList["LITEVAULTTOKEN"] = function()
     local info = lv.GetWowTokenInfo and lv.GetWowTokenInfo() or nil

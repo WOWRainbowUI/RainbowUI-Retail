@@ -1,7 +1,6 @@
 local _, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 
-local ROW_HEIGHT = 34
-local ICON_SIZE = 22
 local TRAIT_SYSTEM_ID = 48
 local TRAIT_TREE_ID = 1186
 local NODE_SIZE = 40
@@ -9,7 +8,6 @@ local NODE_GAP = 10
 local FLYOUT_PADDING = 8
 local COMMIT_TIMEOUT = 1.5
 
-local folioView
 local dashboardFolioFrame
 local selectionFlyout
 local ShowSelectionChoices
@@ -32,35 +30,6 @@ local function GetFolioLabel()
     return _G.RUNES_OF_POWER or "Omnium Folio"
 end
 
-local function GetCharacterDisplayName(charKey)
-    return (charKey and charKey:match("^([^-]+)")) or charKey or UNKNOWN
-end
-
-local function FormatFolioStatusText()
-    if pendingCommitConfigID then
-        return Text("TEXT_FOLIO_COMMITTING", "Committing Folio changes...")
-    end
-    if InCombatLockdown and InCombatLockdown() then
-        return Text("TEXT_FOLIO_UNAVAILABLE_COMBAT", "Folio changes are unavailable in combat.")
-    end
-    return Text("TEXT_FOLIO_HELP", "Left-click to purchase. Right-click to refund. Selection nodes open a choice flyout.")
-end
-
-local function CreateActionButton(parent, width, label)
-    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    btn:SetSize(width, 24)
-    btn:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 12,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    btn.Text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    btn.Text:SetPoint("CENTER")
-    btn.Text:SetText(label)
-    return btn
-end
-
 local function SortNodesByPosition(a, b)
     local ay = tonumber(a.posY) or 0
     local by = tonumber(b.posY) or 0
@@ -75,53 +44,6 @@ local function SortNodesByPosition(a, b)
     end
 
     return (tonumber(a.nodeID) or 0) < (tonumber(b.nodeID) or 0)
-end
-
-local function OpenNativeFolio()
-    if InCombatLockdown and InCombatLockdown() then
-        return false
-    end
-
-    local function ShowLandingPage()
-        local page = _G.ExpansionLandingPage
-        if not page then
-            return false
-        end
-
-        if _G.ShowUIPanel then
-            pcall(_G.ShowUIPanel, page)
-        elseif page.Show then
-            pcall(page.Show, page)
-        end
-
-        if page.ShowTraitTab then
-            local ok = pcall(page.ShowTraitTab, page)
-            if ok then
-                return true
-            end
-        end
-
-        return page.IsShown and page:IsShown() or true
-    end
-
-    if ShowLandingPage() then
-        return true
-    end
-
-    if _G.UIParentLoadAddOn then
-        pcall(_G.UIParentLoadAddOn, "Blizzard_ExpansionLandingPage")
-        if ShowLandingPage() then
-            return true
-        end
-    end
-
-    local landingButton = _G.ExpansionLandingPageMinimapButton
-    if landingButton and landingButton.Click then
-        pcall(landingButton.Click, landingButton)
-        return ShowLandingPage()
-    end
-
-    return false
 end
 
 local function HasTreeOnConfig(configInfo, treeID)
@@ -386,158 +308,6 @@ local function BuildLiveFolioState()
         nodes = nodes,
         selectedNodes = selectedNodes,
     }
-end
-
-local function ApplyFolioViewTheme(frame, theme)
-    if not frame or not theme then
-        return
-    end
-
-    frame:SetBackdropColor(unpack(theme.backgroundTransparent or theme.background))
-    frame:SetBackdropBorderColor(unpack(theme.borderPrimary))
-
-    if frame.title then
-        frame.title:SetTextColor(unpack(theme.textGold or theme.textPrimary))
-    end
-    if frame.charLabel then
-        frame.charLabel:SetTextColor(unpack(theme.textPrimary))
-    end
-    if frame.pointsText then
-        frame.pointsText:SetTextColor(unpack(theme.textPrimary))
-    end
-    if frame.progressText then
-        frame.progressText:SetTextColor(unpack(theme.textPrimary))
-    end
-    if frame.updatedText then
-        frame.updatedText:SetTextColor(unpack(theme.textMuted or theme.textSecondary))
-    end
-    if frame.noteText then
-        frame.noteText:SetTextColor(unpack(theme.textMuted or theme.textSecondary))
-    end
-    if frame.emptyText then
-        frame.emptyText:SetTextColor(unpack(theme.textSecondary))
-    end
-end
-
-local function ApplyFolioButtonTheme(btn, theme)
-    if not btn or not theme then
-        return
-    end
-
-    local enabled = not btn.IsEnabled or btn:IsEnabled()
-    btn:SetBackdropColor(unpack(theme.buttonBgAlt or theme.buttonBg))
-    btn:SetBackdropBorderColor(unpack(theme.borderPrimary))
-    if btn.Text then
-        btn.Text:SetTextColor(unpack(enabled and theme.textPrimary or theme.textSecondary))
-    end
-    btn:SetAlpha(enabled and 1 or 0.55)
-end
-
-local function ApplyFolioRowTheme(row, theme)
-    if not row or not theme then
-        return
-    end
-
-    local bg = row.altRow and (theme.buttonBgAlt or theme.buttonBg) or (theme.backgroundSolid or theme.background)
-    row:SetBackdropColor(bg[1], bg[2], bg[3], 0.5)
-    row:SetBackdropBorderColor(unpack(theme.borderPrimary))
-    row.nameText:SetTextColor(unpack(theme.textPrimary))
-    row.rankText:SetTextColor(unpack(theme.textSecondary))
-end
-
-local function ApplyFolioScrollBarTheme(scrollBar, theme)
-    if not scrollBar or not theme then
-        return
-    end
-
-    local thumb = scrollBar.ThumbTexture or scrollBar.thumbTexture
-    if not thumb and scrollBar.GetThumbTexture then
-        thumb = scrollBar:GetThumbTexture()
-    end
-    if thumb and thumb.SetVertexColor then
-        thumb:SetVertexColor(unpack(theme.borderPrimary))
-    end
-
-    local track = scrollBar.TrackBG or scrollBar.BG or scrollBar.Background
-    if track and track.SetVertexColor then
-        track:SetVertexColor(unpack(theme.backgroundAlt or theme.background))
-    end
-
-    local function ThemeScrollButton(button)
-        if not button then
-            return
-        end
-
-        local normalTexture = button.GetNormalTexture and button:GetNormalTexture() or nil
-        local pushedTexture = button.GetPushedTexture and button:GetPushedTexture() or nil
-        local disabledTexture = button.GetDisabledTexture and button:GetDisabledTexture() or nil
-        local highlightTexture = button.GetHighlightTexture and button:GetHighlightTexture() or nil
-
-        if normalTexture and normalTexture.SetVertexColor then
-            normalTexture:SetVertexColor(unpack(theme.textSecondary))
-        end
-        if pushedTexture and pushedTexture.SetVertexColor then
-            pushedTexture:SetVertexColor(unpack(theme.textPrimary))
-        end
-        if disabledTexture and disabledTexture.SetVertexColor then
-            disabledTexture:SetVertexColor(unpack(theme.textMuted or theme.textSecondary))
-        end
-        if highlightTexture and highlightTexture.SetVertexColor then
-            highlightTexture:SetVertexColor(unpack(theme.textPrimary))
-        end
-    end
-
-    ThemeScrollButton(scrollBar.ScrollUpButton or scrollBar.UpButton)
-    ThemeScrollButton(scrollBar.ScrollDownButton or scrollBar.DownButton)
-end
-
-local function EnsureFolioRows(view, count)
-    view.rows = view.rows or {}
-    for index = #view.rows + 1, count do
-        local row = CreateFrame("Frame", nil, view.scrollChild, "BackdropTemplate")
-        row:SetHeight(ROW_HEIGHT)
-        row:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 10,
-            insets = { left = 2, right = 2, top = 2, bottom = 2 },
-        })
-
-        row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(ICON_SIZE, ICON_SIZE)
-        row.icon:SetPoint("LEFT", 8, 0)
-        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-        row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-        row.nameText:SetPoint("RIGHT", -82, 0)
-        row.nameText:SetJustifyH("LEFT")
-
-        row.rankText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        row.rankText:SetPoint("RIGHT", -10, 0)
-        row.rankText:SetWidth(72)
-        row.rankText:SetJustifyH("RIGHT")
-
-        view.rows[index] = row
-    end
-end
-
-local function RefreshRowLayout(view, count)
-    for index, row in ipairs(view.rows or {}) do
-        row:ClearAllPoints()
-        row.altRow = (index % 2 == 0)
-        if index <= count then
-            row:SetPoint("TOPLEFT", 0, -((index - 1) * (ROW_HEIGHT + 4)))
-            row:SetPoint("RIGHT", -4, 0)
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-
-    local totalHeight = math.max(1, count * (ROW_HEIGHT + 4))
-    view.scrollChild:SetHeight(totalHeight)
-    view.scrollFrame:SetVerticalScroll(0)
 end
 
 local function IsFrameDescendantOfFrame(child, parent)
@@ -1100,6 +870,51 @@ local function ApplyDashboardNodeTheme(button, theme)
     end
 end
 
+-- Folio node: a round icon inside a ring, gold when the
+-- node is unlocked and gray otherwise, instead of the square framed icon.
+-- Uses WoW's own circle mask, so no extra art is shipped.
+local CIRCLE_TEXTURE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+local function StyleFolioNodeShape(button, theme)
+    if not (button and theme) then return end
+    if not button.modernRing then
+        button.modernRing = button:CreateTexture(nil, "BACKGROUND", nil, 1)
+        button.modernRing:SetAllPoints(button)
+        button.modernRing:SetTexture(CIRCLE_TEXTURE)
+        button.modernDisc = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+        button.modernDisc:SetPoint("TOPLEFT", 2, -2)
+        button.modernDisc:SetPoint("BOTTOMRIGHT", -2, 2)
+        button.modernDisc:SetTexture(CIRCLE_TEXTURE)
+        button.modernIconMask = button:CreateMaskTexture()
+        button.modernIconMask:SetTexture(CIRCLE_TEXTURE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        button.modernIconMask:SetAllPoints(button.icon)
+    end
+    local isActive = button.nodeData and button.nodeData.dashboardIsActive
+    local ring = isActive and (theme.textGold or { 1, 0.82, 0 }) or { 0.62, 0.62, 0.62, 1 }
+    button:SetBackdropColor(0, 0, 0, 0)
+    button:SetBackdropBorderColor(0, 0, 0, 0)
+    button.modernRing:SetVertexColor(ring[1], ring[2], ring[3], 1)
+    button.modernRing:Show()
+    local disc = theme.modernInset or theme.backgroundSolid
+    button.modernDisc:SetVertexColor(disc[1], disc[2], disc[3], 1)
+    button.modernDisc:Show()
+    if not button.modernIconMasked then
+        button.icon:AddMaskTexture(button.modernIconMask)
+        button.modernIconMasked = true
+    end
+    -- The mockup's nodes have no choice arrows; clicking still opens the choices.
+    if button.leftTriangle then button.leftTriangle:Hide() end
+    if button.rightTriangle then button.rightTriangle:Hide() end
+end
+
+do
+    local ApplyNodeThemeBase = ApplyDashboardNodeTheme
+    ApplyDashboardNodeTheme = function(button, theme)
+        ApplyNodeThemeBase(button, theme)
+        StyleFolioNodeShape(button, theme)
+    end
+end
+
 local function ApplyDashboardFolioTheme(frame, theme)
     if not frame or not theme then
         return
@@ -1145,66 +960,9 @@ local function ApplyCompleteFolioTheme(theme)
         return
     end
 
-    if folioView then
-        ApplyFolioViewTheme(folioView, theme)
-        ApplyFolioButtonTheme(folioView.openBtn, theme)
-        if folioView.scrollBar then
-            ApplyFolioScrollBarTheme(folioView.scrollBar, theme)
-        end
-        for _, row in ipairs(folioView.rows or {}) do
-            ApplyFolioRowTheme(row, theme)
-        end
-    end
-
     if dashboardFolioFrame then
         ApplyDashboardFolioTheme(dashboardFolioFrame, theme)
     end
-end
-
-local function PopulateFolioView(state, reason)
-    if not folioView then
-        return
-    end
-
-    folioView.title:SetText(GetFolioLabel())
-    folioView.charLabel:SetText(GetCharacterDisplayName(lv.PLAYER_KEY))
-    folioView.updatedText:SetText(Text("TEXT_FOLIO_LIVE_CHARACTER"))
-    folioView.noteText:SetText(FormatFolioStatusText())
-
-    if state then
-        folioView.pointsText:SetText(string.format(Text("TEXT_FOLIO_AVAILABLE_POINTS_FMT"), tonumber(state.availablePoints) or 0))
-        folioView.progressText:SetText(string.format(Text("TEXT_FOLIO_PROGRESS_FMT"), tonumber(state.selectedNodeCount) or 0, tonumber(state.totalNodeCount) or 0, tonumber(state.spentPoints) or 0))
-    else
-        folioView.pointsText:SetText(Text("TEXT_FOLIO_AVAILABLE_POINTS_NONE"))
-        folioView.progressText:SetText(Text("TEXT_FOLIO_SELECTED_NODES_NONE"))
-    end
-
-    local selectedNodes = state and state.selectedNodes or {}
-    EnsureFolioRows(folioView, #selectedNodes)
-    RefreshRowLayout(folioView, #selectedNodes)
-
-    if state and #selectedNodes > 0 then
-        folioView.emptyText:Hide()
-        for index, row in ipairs(folioView.rows or {}) do
-            if index <= #selectedNodes then
-                local node = selectedNodes[index]
-                row.icon:SetTexture(node.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-                row.nameText:SetText(node.name or string.format(Text("TEXT_FOLIO_NODE_FMT"), tonumber(node.nodeID) or 0))
-                if tonumber(node.currentRank) and tonumber(node.currentRank) > 0 then
-                    row.rankText:SetText(string.format(Text("TEXT_FOLIO_RANK_FMT"), tonumber(node.currentRank) or 0))
-                else
-                    row.rankText:SetText(Text("TEXT_FOLIO_SELECTED"))
-                end
-            end
-        end
-    else
-        folioView.emptyText:SetText(reason and FolioReasonText(reason) or Text("TEXT_FOLIO_NO_COMMITTED_NODES"))
-        folioView.emptyText:Show()
-    end
-
-    folioView.openBtn:SetEnabled(not (pendingCommitConfigID and state and pendingCommitConfigID == state.configID))
-
-    ApplyCompleteFolioTheme(lv.GetTheme and lv.GetTheme() or nil)
 end
 
 local function EnsureDashboardNodeButtons(frame, count)
@@ -1381,10 +1139,18 @@ local function RefreshDashboardNodeButton(button, nodeData)
     end)
 end
 
+-- As wide as the character cards above.
+local function SizeDashboardFolio()
+    if not dashboardFolioFrame then return end
+    local width = lv.MODERN_CARD_WIDTH or (lv.Layout and lv.Layout.totalDisplayWidth) or 540
+    dashboardFolioFrame:SetWidth(width)
+end
+
 local function PopulateDashboardFolio(state, reason)
     if not dashboardFolioFrame then
         return
     end
+    SizeDashboardFolio()
 
     dashboardFolioFrame.title:SetText(GetFolioLabel())
 
@@ -1404,7 +1170,12 @@ local function PopulateDashboardFolio(state, reason)
 
     EnsureDashboardNodeButtons(dashboardFolioFrame, #state.nodes)
 
-    local dashboardNodeGap = 28
+    -- Shrink the gap when the Folio has more nodes than fit at the default spacing.
+    -- 22px keeps room for the choice triangles drawn on either side of a node.
+    local nodeCount = math.max(1, #state.nodes)
+    local availableWidth = (dashboardFolioFrame:GetWidth() or 0) - 32
+    local fitGap = nodeCount > 1 and math.floor((availableWidth - nodeCount * NODE_SIZE) / (nodeCount - 1)) or 28
+    local dashboardNodeGap = math.max(22, math.min(28, fitGap))
     local totalWidth = (#state.nodes * NODE_SIZE) + (math.max(0, #state.nodes - 1) * dashboardNodeGap)
     dashboardFolioFrame.nodesContainer:SetSize(math.max(totalWidth, NODE_SIZE), NODE_SIZE)
 
@@ -1441,7 +1212,6 @@ end
 
 local function RefreshAllFolioDisplays()
     local state, reason = BuildLiveFolioState()
-    PopulateFolioView(state, reason)
     PopulateDashboardFolio(state, reason)
     for callback in pairs(registeredFolioViews) do
         pcall(callback, state, reason)
@@ -1487,20 +1257,6 @@ function lv.RefreshFolioDisplays()
     RefreshAllFolioDisplays()
 end
 
-function lv.SetFolioContentVisible(visible)
-    if not folioView then
-        return
-    end
-
-    if visible then
-        RefreshAllFolioDisplays()
-        ApplyCompleteFolioTheme(lv.GetTheme and lv.GetTheme() or nil)
-        folioView:Show()
-    else
-        folioView:Hide()
-    end
-end
-
 function lv.RefreshFolioViewForCurrentChar(playerKey)
     if playerKey == lv.PLAYER_KEY then
         RefreshAllFolioDisplays()
@@ -1514,9 +1270,11 @@ function lv.AttachFolioDashboardFrame()
 
     EnsureEventFrame()
 
+    -- Full-width strip under the character list (12.1.7 added Folio nodes that no
+    -- longer fit in the right column). The totals panel sits under the weekly box.
     local frame = CreateFrame("Frame", nil, lv.LVWindow, "BackdropTemplate")
-    frame:SetSize(360, 98)
-    frame:SetPoint("TOP", lv.WeeklyBox, "BOTTOM", 0, -6)
+    frame:SetSize(lv.MODERN_CARD_WIDTH or (lv.Layout and lv.Layout.totalDisplayWidth) or 540, 82)
+    frame:SetPoint("BOTTOMLEFT", lv.LVWindow, "BOTTOMLEFT", 35, 26)
     frame:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
     })
@@ -1524,10 +1282,10 @@ function lv.AttachFolioDashboardFrame()
     frame:Hide()
 
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    frame.title:SetPoint("TOPLEFT", 16, -14)
+    frame.title:SetPoint("TOPLEFT", 16, -9)
 
     frame.pointsText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.pointsText:SetPoint("TOPRIGHT", -16, -15)
+    frame.pointsText:SetPoint("TOPRIGHT", -16, -10)
     frame.pointsText:SetJustifyH("RIGHT")
 
     frame.progressText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -1545,7 +1303,7 @@ function lv.AttachFolioDashboardFrame()
     frame.emptyText:Hide()
 
     frame.nodesContainer = CreateFrame("Frame", nil, frame)
-    frame.nodesContainer:SetPoint("BOTTOM", frame, "BOTTOM", 0, 18)
+    frame.nodesContainer:SetPoint("BOTTOM", frame, "BOTTOM", 0, 10)
     frame.nodesContainer:SetSize(NODE_SIZE, NODE_SIZE)
 
     dashboardFolioFrame = frame
@@ -1553,6 +1311,9 @@ function lv.AttachFolioDashboardFrame()
 
     if lv.RegisterThemedElement then
         lv.RegisterThemedElement(frame, function(_, theme)
+            -- Switching style changes the strip's width, so lay the nodes out again.
+            SizeDashboardFolio()
+            RefreshAllFolioDisplays()
             ApplyCompleteFolioTheme(theme)
         end)
     end
@@ -1578,98 +1339,12 @@ function lv.SetDashboardFolioVisible(visible)
     end
 end
 
-function lv.InitFolioUI(env)
-    if folioView then
-        return
-    end
-
-    local parent = env and env.LVWindow or lv.LVWindow
-    if not parent then
-        return
-    end
-
-    local view = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    view:SetPoint("TOPLEFT", 35, -65)
-    view:SetPoint("BOTTOMRIGHT", -15, 25)
-    view:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 14,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    view:Hide()
-
-    view.title = view:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    view.title:SetPoint("TOPLEFT", 16, -16)
-
-    view.updatedText = view:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    view.updatedText:SetPoint("TOPRIGHT", -16, -18)
-    view.updatedText:SetJustifyH("RIGHT")
-
-    view.charLabel = view:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    view.charLabel:SetPoint("TOPLEFT", 16, -48)
-    view.charLabel:SetJustifyH("LEFT")
-
-    view.openBtn = CreateActionButton(view, 140, "Open Blizzard Folio")
-    view.openBtn:SetPoint("TOPRIGHT", -16, -46)
-
-    view.pointsText = view:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    view.pointsText:SetPoint("TOPLEFT", 16, -80)
-    view.pointsText:SetJustifyH("LEFT")
-
-    view.progressText = view:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    view.progressText:SetPoint("TOPLEFT", 16, -102)
-    view.progressText:SetJustifyH("LEFT")
-
-    view.noteText = view:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    view.noteText:SetPoint("TOPLEFT", 16, -124)
-    view.noteText:SetPoint("RIGHT", -16, 0)
-    view.noteText:SetJustifyH("LEFT")
-
-    view.emptyText = view:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    view.emptyText:SetPoint("TOPLEFT", 20, -184)
-    view.emptyText:SetPoint("RIGHT", -28, 0)
-    view.emptyText:SetJustifyH("CENTER")
-    view.emptyText:Hide()
-
-    view.scrollFrame = CreateFrame("ScrollFrame", nil, view, "UIPanelScrollFrameTemplate")
-    view.scrollFrame:SetPoint("TOPLEFT", 16, -154)
-    view.scrollFrame:SetPoint("BOTTOMRIGHT", -32, 16)
-    view.scrollBar = view.scrollFrame.ScrollBar or view.scrollFrame.scrollBar
-
-    view.scrollChild = CreateFrame("Frame", nil, view.scrollFrame)
-    view.scrollChild:SetSize(1, 1)
-    view.scrollFrame:SetScrollChild(view.scrollChild)
-
-    view.openBtn:SetScript("OnClick", function()
-        OpenNativeFolio()
-    end)
-
-    folioView = view
-    lv.LVFolioView = view
-
-    EnsureEventFrame()
-
-    if lv.RegisterThemedElement then
-        lv.RegisterThemedElement(view, function(_, theme)
-            ApplyCompleteFolioTheme(theme)
-        end)
-    end
-
-    RefreshAllFolioDisplays()
-    ApplyCompleteFolioTheme(lv.GetTheme and lv.GetTheme() or nil)
-end
-
 function lv.GetLiveFolioState()
     return BuildLiveFolioState()
 end
 
 function lv.GetFolioLabelText()
     return GetFolioLabel()
-end
-
-function lv.GetFolioStatusText()
-    return FormatFolioStatusText()
 end
 
 function lv.GetFolioNodeMetrics()
@@ -1692,10 +1367,6 @@ function lv.ApplySharedFolioTheme(theme)
     ApplyCompleteFolioTheme(theme)
 end
 
-function lv.ShowFolioSelectionChoices(ownerButton)
-    ShowSelectionChoices(ownerButton)
-end
-
 function lv.HideFolioSelectionChoices(ownerFrame)
     HideSelectionFlyout(ownerFrame)
 end
@@ -1711,8 +1382,3 @@ function lv.RegisterFolioView(refreshCallback)
     pcall(refreshCallback, state, reason)
 end
 
-function lv.UnregisterFolioView(refreshCallback)
-    if refreshCallback then
-        registeredFolioViews[refreshCallback] = nil
-    end
-end

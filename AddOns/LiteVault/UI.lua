@@ -2,6 +2,7 @@
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
 -- UI.lua (Enhanced Visual Polish)
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 local function UIText(key, fallback)
@@ -35,6 +36,8 @@ local function FormatGoldAligned(copperAmount, iconSize)
     return string.format("%s%s %02d%s %02d%s", FormatGoldThousands(gold), goldIcon, silver, silverIcon, copper, copperIcon)
 end
 lv.FormatGoldAligned = FormatGoldAligned
+-- Always groups thousands with commas, whatever WoW's own separator setting is.
+lv.FormatGoldThousands = FormatGoldThousands
 
 -- Compact formatting is intentionally limited to the Dashboard balance rows.
 -- Other callers of FormatGoldAligned continue to receive exact coin values.
@@ -108,7 +111,7 @@ lv.EnsureBorderStyle(LVWindow, "window")
 
 -- Apply theme colors (initial application, will be updated by theme system)
 local function ApplyMainWindowTheme(frame, theme)
-    frame:SetBackdropColor(unpack(theme.background))
+    frame:SetBackdropColor(unpack(theme.modernWindow or theme.background))
     lv.ApplyBorderStyle(frame, "window", theme)
 end
 
@@ -274,8 +277,6 @@ if lv.ApplyLocaleFont then
 end
 lv.profitTab = profitTab
 
-local folioTab = nil
-lv.folioTab = nil
 
 local instancesTab = CreateFrame("Button", nil, LVWindow, "BackdropTemplate")
 instancesTab:SetSize(92, 24)
@@ -373,6 +374,12 @@ local function UpdateTopTabLayout()
     achievementsBtn:SetPoint("LEFT", factionsTab, "RIGHT", -4, 0)
     instancesTab:ClearAllPoints()
     instancesTab:SetPoint("LEFT", achievementsBtn, "RIGHT", -4, 0)
+
+    -- The points above are only a base. A language change runs this again, so
+    -- let the header put the tabs back in the header bar.
+    if lv.LayoutWindowHeader then
+        lv.LayoutWindowHeader()
+    end
 end
 
 UpdateTopTabLayout()
@@ -461,6 +468,13 @@ factionsTab:SetScript("OnLeave", function()
     end
 end)
 
+-- Hovering a flat tab lightens it instead of drawing a box.
+for _, tab in ipairs({ dashboardTab, profitTab, achievementsBtn, instancesTab, optionsTab, factionsTab }) do
+    tab:HookScript("OnEnter", function(self)
+        lv.StyleTopTab(self, self.lvTabActive, true)
+    end)
+end
+
 -- Raid Lockouts Button
 local raidLockoutsBtn = CreateFrame("Button", nil, LVWindow, "BackdropTemplate")
 raidLockoutsBtn:SetSize(120, 26)
@@ -527,6 +541,98 @@ mainTitle:SetTextColor(1, 0.82, 0)
 local versionText = LVWindow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 versionText:SetPoint("TOP", mainTitle, "BOTTOM", 0, -4)
 versionText:SetText("|cff9933ff" .. L["ADDON_VERSION"] .. "|r")
+
+-- Window header: a darker header bar inside the window with the title at the
+-- left, the tabs inline after it, and a small X to close.
+local MODERN_HEADER_HEIGHT = 52
+local headerTabs = { optionsTab, dashboardTab, profitTab, factionsTab, achievementsBtn, instancesTab }
+
+local function EnsureModernHeaderParts()
+    if LVWindow.modernHeader then return end
+    local bar = LVWindow:CreateTexture(nil, "BACKGROUND", nil, 2)
+    bar:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 1, -1)
+    bar:SetPoint("TOPRIGHT", LVWindow, "TOPRIGHT", -1, -1)
+    bar:SetHeight(MODERN_HEADER_HEIGHT)
+    local divider = LVWindow:CreateTexture(nil, "BORDER")
+    divider:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
+    divider:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+    divider:SetHeight(1)
+    LVWindow.modernHeader, LVWindow.modernHeaderDivider = bar, divider
+
+    -- Close "X" drawn from two rotated lines.
+    closeBtn.modernX = {}
+    for i, angle in ipairs({ math.pi / 4, -math.pi / 4 }) do
+        local line = closeBtn:CreateTexture(nil, "OVERLAY")
+        line:SetSize(14, 2)
+        line:SetPoint("CENTER")
+        line:SetColorTexture(1, 1, 1, 1)
+        line:SetRotation(angle)
+        closeBtn.modernX[i] = line
+    end
+    closeBtn:HookScript("OnEnter", function(self)
+        local t = lv.GetTheme()
+        self:SetBackdropBorderColor(0, 0, 0, 0)
+        local c = t.buttonBgHover
+        self:SetBackdropColor(c[1], c[2], c[3], 0.6)
+        for _, line in ipairs(self.modernX) do line:SetVertexColor(unpack(t.textPrimary)) end
+    end)
+    closeBtn:HookScript("OnLeave", function()
+        lv.LayoutWindowHeader()
+    end)
+end
+
+function lv.LayoutWindowHeader()
+    local t = lv.GetTheme()
+    EnsureModernHeaderParts()
+    local base = t.background
+    local header = t.modernHeader or { base[1] * 0.8, base[2] * 0.8, base[3] * 0.8, 1 }
+    LVWindow.modernHeader:SetColorTexture(header[1], header[2], header[3], 1)
+    local edge = t.modernBorder or t.borderPrimary
+    LVWindow.modernHeaderDivider:SetColorTexture(edge[1], edge[2], edge[3], edge[4] or 1)
+    LVWindow.modernHeader:Show()
+    LVWindow.modernHeaderDivider:Show()
+
+    -- Title and version at the left of the bar.
+    mainTitle:ClearAllPoints()
+    mainTitle:SetPoint("LEFT", LVWindow.modernHeader, "LEFT", 22, 0)
+    versionText:ClearAllPoints()
+    versionText:SetPoint("BOTTOMLEFT", mainTitle, "BOTTOMRIGHT", 8, 2)
+    -- Small gray version number, as in the mockup.
+    versionText:SetFontObject("GameFontHighlightSmall")
+    versionText:SetText(L["ADDON_VERSION"])
+    versionText:SetTextColor(unpack(t.textMuted))
+
+    -- Tabs inline after the title, full header height, edge to edge.
+    for i, tab in ipairs(headerTabs) do
+        tab:ClearAllPoints()
+        tab:SetHeight(MODERN_HEADER_HEIGHT)
+        if i == 1 then
+            local titleWidth = (mainTitle:GetStringWidth() or 0) + 8 + (versionText:GetStringWidth() or 0)
+            tab:SetPoint("TOPLEFT", LVWindow.modernHeader, "TOPLEFT", 22 + math.ceil(titleWidth) + 22, 0)
+        else
+            tab:SetPoint("LEFT", headerTabs[i - 1], "RIGHT", 0, 0)
+        end
+    end
+
+    -- Small X at the right of the bar.
+    closeBtn:ClearAllPoints()
+    closeBtn:SetPoint("RIGHT", LVWindow.modernHeader, "RIGHT", -12, 0)
+    closeBtn:SetSize(30, 30)
+    closeBtn.Text:Hide()
+    closeBtn:SetBackdropColor(0, 0, 0, 0)
+    closeBtn:SetBackdropBorderColor(0, 0, 0, 0)
+    for _, line in ipairs(closeBtn.modernX) do
+        line:SetVertexColor(unpack(t.textSecondary))
+        line:Show()
+    end
+end
+
+-- Keep the close button's theme refresh from boxing the Modern X again.
+C_Timer.After(0, function()
+    if lv.RegisterThemedElement then
+        lv.RegisterThemedElement(closeBtn, function() lv.LayoutWindowHeader() end)
+    end
+end)
 
 -- 2. FILTER FRAME
 local FilterFrame = CreateFrame("Frame", "LiteVaultFilterFrame", LVWindow, "BackdropTemplate")
@@ -685,9 +791,9 @@ sortLabel:SetText(L["LABEL_SORT_BY"])
 C_Timer.After(0, function()
     if lv.RegisterThemedElement then
         lv.RegisterThemedElement(sortLabel, function(label, theme)
-            label:SetTextColor(unpack(theme.textGold))
+            label:SetTextColor(unpack(theme.textMuted))
         end)
-        sortLabel:SetTextColor(unpack(lv.GetTheme().textGold))
+        sortLabel:SetTextColor(unpack(lv.GetTheme().textMuted))
     end
 end)
 
@@ -699,21 +805,48 @@ local sortModes = {
     {textKey = "SORT_LAST_ACTIVE", mode = "lastActive"}
 }
 
+-- Modern style: the four sort buttons sit edge to edge on one dark track.
+
+local sortTrack = CreateFrame("Frame", nil, sortFrame, "BackdropTemplate")
+sortTrack:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+sortTrack:SetFrameLevel(sortFrame:GetFrameLevel())
+sortTrack:Hide()
+lv.sortTrack = sortTrack
+
+local function LayoutSortButtons()
+    for i, b in ipairs(sortButtons) do
+        b:ClearAllPoints()
+        if i == 1 then
+            b:SetPoint("LEFT", sortLabel, "RIGHT", 10, 0)
+        else
+            b:SetPoint("LEFT", sortButtons[i - 1], "RIGHT", 0, 0)
+        end
+    end
+    local first, last = sortButtons[1], sortButtons[#sortButtons]
+    sortTrack:ClearAllPoints()
+    if first and last then
+        sortTrack:SetPoint("TOPLEFT", first, "TOPLEFT", -2, 2)
+        sortTrack:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 2, -2)
+        local c = lv.GetTheme().borderPrimary
+        sortTrack:SetBackdropColor(c[1], c[2], c[3], 0.7)
+        sortTrack:Show()
+    else
+        sortTrack:Hide()
+    end
+end
+
 local function UpdateSortButtonStates(theme)
     local t = theme or lv.GetTheme()
     if not t then return end
     local activeMode = lv.NormalizeCharacterSortMode and lv.NormalizeCharacterSortMode(lv.currentSortMode) or lv.currentSortMode or "gold"
 
+    -- Label: small gray "SORT BY".
+    sortLabel:SetText(lv.ModernLabel(L["LABEL_SORT_BY"]))
+    sortLabel:SetTextColor(unpack(t.textMuted))
+
+    LayoutSortButtons()
     for _, b in ipairs(sortButtons) do
-        if activeMode == b.mode then
-            b:SetBackdropBorderColor(unpack(t.borderPrimary))
-            b:SetBackdropColor(unpack(t.tabActive))
-            b.text:SetTextColor(unpack(t.textPrimary))
-        else
-            b:SetBackdropBorderColor(unpack(t.borderSubdued))
-            b:SetBackdropColor(unpack(t.tabInactive))
-            b.text:SetTextColor(unpack(t.textSecondary))
-        end
+        lv.StyleSegment(b, activeMode == b.mode)
     end
 end
 
@@ -749,17 +882,13 @@ for i, sortInfo in ipairs(sortModes) do
 
     btn:SetScript("OnEnter", function(self)
         if lv.currentSortMode ~= self.mode then
-            local t = lv.GetTheme()
-            self:SetBackdropBorderColor(unpack(t.borderHover))
-            self:SetBackdropColor(unpack(t.buttonBgHover))
+            lv.StyleSegment(self, false, true)
         end
     end)
 
     btn:SetScript("OnLeave", function(self)
         if lv.currentSortMode ~= self.mode then
-            local t = lv.GetTheme()
-            self:SetBackdropBorderColor(unpack(t.borderSubdued))
-            self:SetBackdropColor(unpack(t.tabInactive))
+            lv.StyleSegment(self, false, false)
         end
     end)
 
@@ -796,8 +925,9 @@ local function ApplyGoldBoxLayout(view)
 
     lv.GoldBox:ClearAllPoints()
     if view == "profit" then
-        lv.GoldBox:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 18, -74)
-        lv.GoldBox:SetPoint("BOTTOMRIGHT", LVWindow, "BOTTOMRIGHT", -18, 18)
+        -- 24px side margins, 16px under the header.
+        lv.GoldBox:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 24, -68)
+        lv.GoldBox:SetPoint("BOTTOMRIGHT", LVWindow, "BOTTOMRIGHT", -24, 20)
     else
         lv.GoldBox:SetSize(360, 218)
         if lv.WeeklyBox then
@@ -863,11 +993,6 @@ if lv.InitAchievementsUI then
         setCurrentMainView = function(view) currentMainView = view end,
         setDashboardContentVisible = SetDashboardContentVisible,
         setProfitContentVisible = SetProfitContentVisible,
-        setFolioContentVisible = function(visible)
-            if lv.SetFolioContentVisible then
-                lv.SetFolioContentVisible(visible)
-            end
-        end,
         setFactionCardsVisible = SetFactionCardsVisible,
         getFactionWeeklyWindow = function() return FactionWeeklyWindow end,
     })
@@ -928,14 +1053,18 @@ weeklyUI.title, weeklyUI.summary, weeklyUI.content, weeklyUI.warning = CreateWee
 weeklyUI.rows = {}
 lv.weeklyUI = weeklyUI
 
-local WEEKLY_ROW_HEIGHT = 28
-local WEEKLY_METADATA_ROW_HEIGHT = 32
-local WEEKLY_ROW_GAP = 3
 local WEEKLY_STATUS_WIDTH = 116
+-- 14px panel padding, header line, then 30px rows.
+local WEEKLY_MODERN_PADDING = 14
+local WEEKLY_MODERN_FIRST_ROW = -38
+local WEEKLY_MODERN_ROW_HEIGHT = 30
+local WEEKLY_MODERN_METADATA_ROW_HEIGHT = 36
+local WEEKLY_MODERN_BOTTOM_PADDING = 8
 
+-- Rows have no box of their own; the status pill is drawn by StyleWeeklyQuestRow.
 local function ApplyWeeklyQuestRowTheme(row, theme)
-    row:SetBackdropColor(unpack(theme.weeklyQuestRowBg))
-    row:SetBackdropBorderColor(unpack(theme.weeklyQuestRowBorder))
+    row:SetBackdropColor(0, 0, 0, 0)
+    row:SetBackdropBorderColor(0, 0, 0, 0)
     row.name:SetTextColor(unpack(theme.textPrimary))
     row.metadata:SetTextColor(unpack(theme.textMuted))
 end
@@ -945,7 +1074,7 @@ local function EnsureWeeklyQuestRow(index)
     if row then return row end
 
     row = CreateFrame("Frame", nil, WeeklyBox, "BackdropTemplate")
-    row:SetSize(320, WEEKLY_ROW_HEIGHT)
+    row:SetSize(320, WEEKLY_MODERN_ROW_HEIGHT)
     row:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
@@ -981,15 +1110,15 @@ end
 C_Timer.After(0, function()
     if lv.RegisterThemedElement then
         lv.RegisterThemedElement(weeklyUI.title, function(label, theme)
-            label:SetTextColor(unpack(theme.textGold))
+            label:SetTextColor(unpack(theme.textPrimary))
         end)
         lv.RegisterThemedElement(weeklyUI.summary, function(label, theme)
-            label:SetTextColor(unpack(theme.weeklyQuestSummaryText))
+            label:SetTextColor(unpack(theme.textMuted))
         end)
     end
     local t = lv.GetTheme()
-    weeklyUI.title:SetTextColor(unpack(t.textGold))
-    weeklyUI.summary:SetTextColor(unpack(t.weeklyQuestSummaryText))
+    weeklyUI.title:SetTextColor(unpack(t.textPrimary))
+    weeklyUI.summary:SetTextColor(unpack(t.textMuted))
 end)
 
 local weeklyTabDefs = {
@@ -1351,6 +1480,29 @@ local function GetWeeklyQuestStatusLabel(state)
     return tostring(L[key] or key):gsub("^%[", ""):gsub("%]$", ""):gsub("%-", " ")
 end
 
+-- Weekly quest row: no box and no divider lines (rows are separated by
+-- spacing alone), with the status shown as a small rounded pill tinted by state.
+local function StyleWeeklyQuestRow(row, state, theme)
+    row:SetBackdropColor(0, 0, 0, 0)
+    row:SetBackdropBorderColor(0, 0, 0, 0)
+
+    local pillColor, textColor
+    if state == "done" then
+        local c = theme.weeklyQuestCompleteText
+        pillColor, textColor = { c[1], c[2], c[3], 0.16 }, c
+    elseif state == "in_progress" then
+        local c = theme.textGold
+        pillColor, textColor = { c[1], c[2], c[3], 0.16 }, c
+    else
+        pillColor, textColor = (theme.modernInset or theme.backgroundSolid), theme.textSecondary
+    end
+    -- Small text in a rounded capsule, as in the mockup.
+    row.status:SetFontObject("GameFontHighlightSmall")
+    row.status:SetTextColor(unpack(textColor))
+    local textWidth = row.status.GetUnboundedStringWidth and row.status:GetUnboundedStringWidth() or row.status:GetStringWidth() or 0
+    lv.SetCapsuleBehind(row, row.status, pillColor, 10, math.ceil(textWidth) + 20, 20)
+end
+
 local function RenderWeeklyQuestRows(data, questList)
     questList = questList or {}
     data.weeklyQuests = data.weeklyQuests or {}
@@ -1373,7 +1525,13 @@ local function RenderWeeklyQuestRows(data, questList)
 
     local completed = 0
     local theme = lv.GetTheme()
-    local rowTop = -42
+    -- Rows are 30px tall, edge to edge across the panel's 14px padding, with
+    -- no gaps and no divider lines, text flush left and the status pill flush
+    -- right.
+    local rowX = WEEKLY_MODERN_PADDING
+    local rowWidth = WeeklyBox:GetWidth() - WEEKLY_MODERN_PADDING * 2
+    local nameInset = 0
+    local rowTop = WEEKLY_MODERN_FIRST_ROW
     for index, quest in ipairs(questList) do
         local state = GetWeeklyQuestState(quest)
         if state == "done" then completed = completed + 1 end
@@ -1384,17 +1542,22 @@ local function RenderWeeklyQuestRows(data, questList)
         local row = EnsureWeeklyQuestRow(index)
         local metadataKey = quest.dashboardMetadataKey
         local metadata = metadataKey and L[metadataKey] or ""
-        local rowHeight = metadata ~= "" and WEEKLY_METADATA_ROW_HEIGHT or WEEKLY_ROW_HEIGHT
-        row:SetHeight(rowHeight)
+        local rowHeight = metadata ~= "" and WEEKLY_MODERN_METADATA_ROW_HEIGHT or WEEKLY_MODERN_ROW_HEIGHT
+        row:SetSize(rowWidth, rowHeight)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", WeeklyBox, "TOPLEFT", 20, rowTop)
+        row:SetPoint("TOPLEFT", WeeklyBox, "TOPLEFT", rowX, rowTop)
+        row.status:ClearAllPoints()
+        row.status:SetPoint("RIGHT", row, "RIGHT", -10, 0)
         row.name:ClearAllPoints()
         if metadata ~= "" then
-            row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 11, -4)
+            row.name:SetPoint("TOPLEFT", row, "TOPLEFT", nameInset, -4)
         else
-            row.name:SetPoint("LEFT", row, "LEFT", 11, 0)
+            row.name:SetPoint("LEFT", row, "LEFT", nameInset, 0)
         end
         row.name:SetPoint("RIGHT", row.status, "LEFT", -10, 0)
+        row.metadata:ClearAllPoints()
+        row.metadata:SetPoint("TOPLEFT", row, "TOPLEFT", nameInset, -19)
+        row.metadata:SetPoint("RIGHT", row.status, "LEFT", -10, 0)
         row.name:SetText(L[quest.name])
         row.metadata:SetText(metadata)
         if metadata ~= "" then
@@ -1410,11 +1573,32 @@ local function RenderWeeklyQuestRows(data, questList)
         else
             row.status:SetTextColor(unpack(theme.weeklyQuestNotStartedText))
         end
+        StyleWeeklyQuestRow(row, state, theme)
         row:Show()
-        rowTop = rowTop - rowHeight - WEEKLY_ROW_GAP
+        rowTop = rowTop - rowHeight
+    end
+
+    -- The box fits its rows exactly. The calendar above sizes itself from this
+    -- box, so it is laid out again when the height changes.
+    local boxHeight = -rowTop + WEEKLY_MODERN_BOTTOM_PADDING
+    if math.abs((WeeklyBox:GetHeight() or 0) - boxHeight) > 0.5 then
+        WeeklyBox:SetHeight(boxHeight)
+        if lv.UpdateCalendar then lv.UpdateCalendar() end
     end
 
     weeklyUI.summary:SetText(string.format(UIText("LABEL_WEEKLY_COMPLETION_SUMMARY", "%d / %d Complete"), completed, #questList))
+
+    -- Header: title at the left, count at the right on the same line.
+    weeklyUI.title:ClearAllPoints()
+    weeklyUI.summary:ClearAllPoints()
+    weeklyUI.title:SetPoint("TOPLEFT", WeeklyBox, "TOPLEFT", WEEKLY_MODERN_PADDING, -12)
+    weeklyUI.summary:SetPoint("RIGHT", WeeklyBox, "TOPRIGHT", -WEEKLY_MODERN_PADDING, -21)
+    weeklyUI.summary:SetJustifyH("RIGHT")
+    weeklyUI.summary:SetFontObject("GameFontHighlight")
+    -- White title (the name keeps its class color) and a plain "0 / 4" count.
+    weeklyUI.title:SetTextColor(unpack(theme.textPrimary))
+    weeklyUI.summary:SetText(string.format("%d / %d", completed, #questList))
+    weeklyUI.summary:SetTextColor(unpack(theme.textMuted))
 end
 lv.RenderWeeklyQuestRows = RenderWeeklyQuestRows
 
@@ -1460,6 +1644,7 @@ end
 FactionWeeklyWindow = CreateFactionWeeklyWindow()
 
 local factionSectionMode = "weeklies"
+local ApplyFactionsLayout -- Modern Factions layout (assigned further down)
 local factionSectionTabs = {}
 local FactionTokkaWindow
 
@@ -1478,13 +1663,15 @@ local function SetFactionSectionMode(mode)
     local showWeeklies = factionSectionMode == "weeklies"
     FactionWeeklyWindow:SetShown(showWeeklies)
     if FactionTokkaWindow then FactionTokkaWindow:SetShown(not showWeeklies) end
-    SetFactionCardsVisible(showWeeklies)
+    -- The faction list stays beside the Captain Tokka panel too.
+    SetFactionCardsVisible(true)
     UpdateFactionSectionTabs()
     if showWeeklies then
         if lv.UpdateFactionWeeklyWindow then lv.UpdateFactionWeeklyWindow() end
     elseif lv.UpdateCaptainTokkaWindow then
         lv.UpdateCaptainTokkaWindow()
     end
+    if ApplyFactionsLayout then ApplyFactionsLayout() end
 end
 
 local function CreateFactionSectionTab(mode, labelKey, anchor)
@@ -1572,11 +1759,8 @@ local factionWeeklyMode = "amani"
 
 local FACTION_CARD_WIDTH = 310
 local FACTION_CARD_HEIGHT = 82
-local FACTION_CARD_COLUMNS = 2
 local FACTION_CARD_X_STEP = 320
 local FACTION_CARD_Y_STEP = 88
-local FACTION_CARD_TOP_PADDING = 8
-local FACTION_CARD_TEXT_GAP = 12
 
 local FACTION_CARD_CONFIG = {
     { key = "amani", labelKey = "BUTTON_AMANI_TRIBE", short = "AT", atlas = "majorfactions_icons_origin512", color = {0.84, 0.68, 0.38} },
@@ -1738,6 +1922,7 @@ local function ApplyFactionCardVisual(card, theme, hovered)
 end
 
 local ShowFactionCardTooltip
+local ApplyModernFactionCard -- Modern faction card style (assigned further down)
 local RefreshFactionCards
 
 local function CreateFactionCards()
@@ -1997,24 +2182,6 @@ local function SetTokkaTrackerVisible(visible)
     EnsureTokkaTrackerRows()
     tokkaTracker.header:SetShown(visible)
     for _, row in ipairs(tokkaTracker.rows) do row:SetShown(visible) end
-end
-
-local function RenderTokkaTracker()
-    EnsureTokkaTrackerRows()
-    local completed, total = GetTokkaTreasureProgress()
-    local completeColor = completed == total and "|cff20ff20" or "|cffffff00"
-    tokkaTracker.header:SetText(string.format("%s    %s%d / %d|r", L["TITLE_TREASURES_OF_THE_DAMNED"], completeColor, completed, total))
-    for index, row in ipairs(tokkaTracker.rows) do
-        local done = IsTokkaArtifactCompleted(row.artifact.questID)
-        local prefix = done and "|cff20ff20[+] |r" or "|cff888888[-] |r"
-        row.label:SetText(prefix .. (L[row.artifact.artifactName] or row.artifact.artifactName))
-        local t = lv.GetTheme()
-        local stripe = (index % 2 == 0) and t.rowStripeEven or t.rowStripeOdd
-        row:SetBackdropColor(unpack(stripe))
-    end
-    local frameWidth = math.max(tokkaScrollFrame:GetWidth(), 1)
-    tokkaScrollChild:SetSize(frameWidth, math.max(305, tokkaScrollFrame:GetHeight()))
-    tokkaScrollFrame:SetVerticalScroll(0)
 end
 
 local factionTabButtons = {}
@@ -2374,11 +2541,12 @@ ShowFactionCardTooltip = function(self)
 end
 
 RefreshFactionCards = function()
-    local showCards = (currentMainView == "factions") and FactionWeeklyWindow and FactionWeeklyWindow:IsShown()
+    local showCards = (currentMainView == "factions")
 
     for _, card in ipairs(factionCards) do
         local progressText, info = BuildFactionRenownText(card.cfg.key)
-        local label = (info and info.name) or L[card.cfg.labelKey] or card.cfg.key
+        -- If Blizzard returns an empty name, fall back to LiteVault's own label.
+        local label = (info and info.name ~= nil and info.name ~= "" and info.name) or L[card.cfg.labelKey] or card.cfg.key
         local level = info and (info.level or info.renownLevel or info.reaction or 0) or 0
         local earned = info and (info.earned or 0) or 0
         local threshold = info and (info.threshold or 0) or 0
@@ -2418,6 +2586,7 @@ RefreshFactionCards = function()
         if t then
             ApplyFactionCardVisual(card, t, card.factionCardHovered)
         end
+        if ApplyModernFactionCard then ApplyModernFactionCard(card, info) end
 
         if showCards then
             card:Show()
@@ -2924,11 +3093,26 @@ local function ShouldDisplayFactionQuest(quest)
         local choice = LiteVaultDB and LiteVaultDB.accountWideFactionChoices
             and LiteVaultDB.accountWideFactionChoices.silvermoon
         local currentReset = lv.GetLastWeeklyReset and lv.GetLastWeeklyReset() or nil
-        if not (cfg and cfg.subFactionLookup and cfg.subFactionLookup[quest.id]
-            and type(choice) == "table" and choice.questID == quest.id
-            and (not currentReset or ((choice.updatedAt or 0) >= currentReset))) then
+        if not (cfg and cfg.subFactionLookup and cfg.subFactionLookup[quest.id]) then
             return false
         end
+        local savedValid = type(choice) == "table" and choice.questID
+            and (not currentReset or ((choice.updatedAt or 0) >= currentReset))
+        if savedValid then
+            return choice.questID == quest.id
+        end
+        -- No saved pick this reset: ask the game whether this character has
+        -- the runestone quest in its log or has already done it this week.
+        local ql = C_QuestLog
+        if ql then
+            if ql.GetLogIndexForQuestID and ql.GetLogIndexForQuestID(quest.id) then
+                return true
+            end
+            if ql.IsQuestFlaggedCompleted and ql.IsQuestFlaggedCompleted(quest.id) then
+                return true
+            end
+        end
+        return false
     end
 
     return true
@@ -2946,8 +3130,41 @@ local function BuildFactionQuestRowText(quest)
     return row
 end
 
+-- Silvermoon Court: LiteVault learns which Fortify the Runestones quest was
+-- picked this week when it is turned in. Until then, show one "Fortify the
+-- Runestones" row listing the four choices instead of nothing.
+local function BuildRunestoneChoiceRow()
+    if factionWeeklyMode ~= "silvermoon" then return nil end
+    local cfg = lv.ACCOUNT_WIDE_FACTION_CHOICES and lv.ACCOUNT_WIDE_FACTION_CHOICES.silvermoon
+    if not (cfg and cfg.subFactionLookup) then return nil end
+    local def = GetFactionWeeklyTabDef("silvermoon")
+    local options, title, state = {}, nil, "not_started"
+    for _, quest in ipairs((def and def.quests and def.quests()) or {}) do
+        if cfg.subFactionLookup[quest.id] then
+            if ShouldDisplayFactionQuest(quest) then
+                return nil -- this week's choice is known and shown as its own row
+            end
+            local name = GetWeeklyQuestDisplayName(quest) or quest.name
+            local base, option = name:match("^(.-)%s*[:：]%s*(.+)$")
+            title = title or base or name
+            options[#options + 1] = option or name
+            if GetFactionQuestState(quest) == "in_progress" then state = "in_progress" end
+        end
+    end
+    if #options == 0 then return nil end
+    return {
+        name = title,
+        state = state,
+        who = string.format(UIText("TEXT_FACTION_CHOOSE_ONE_FMT", "Choose one this week: %s"), table.concat(options, ", ")),
+    }
+end
+
 local function BuildFactionQuestText(quests)
     local rows = {}
+    local choice = BuildRunestoneChoiceRow()
+    if choice then
+        rows[1] = choice.name .. ": " .. BuildFactionQuestStatusText(choice.state) .. "\n  |cffbbbbbb" .. choice.who .. "|r"
+    end
     for _, quest in ipairs(quests or {}) do
         local row = BuildFactionQuestRowText(quest)
         if row then
@@ -2960,6 +3177,511 @@ local function BuildFactionQuestText(quests)
     end
     return table.concat(rows, "\n\n"), #rows
 end
+
+-- ============================================================
+-- MODERN FACTIONS LAYOUT (the Factions mockup)
+-- Title row with the Faction weeklies / Captain Tokka switch; the faction
+-- cards as one list on the left (clicking one selects it); the selected
+-- faction's weekly quests (or the Captain Tokka tracker) as a panel on the
+-- right.
+-- ============================================================
+local FACTIONS_TOP = -68
+local FACTIONS_PANELS_TOP = -126
+local FACTION_LIST_WIDTH, FACTION_ROW_HEIGHT, FACTION_ROW_GAP = 536, 63, 6
+local FACTION_PROGRESS_WIDTH = 140 -- fits "Paragon 6,724 / 7,500"
+local FACTION_PANEL_LEFT = 24 + FACTION_LIST_WIDTH + 20
+local FACTION_CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local factionModernSelected -- faction key highlighted in the list
+local factionHeader -- title row
+local factionQuestRows = {}
+local factionWarningBanner
+
+
+local function SetFlatPanel(frame, color)
+    frame:SetBackdropColor(color[1], color[2], color[3], color[4] or 1)
+    frame:SetBackdropBorderColor(0, 0, 0, 0)
+    if frame.lvBorderStyleInner then frame.lvBorderStyleInner:Hide() end
+end
+
+local function EnsureFactionHeader()
+    if factionHeader then return factionHeader end
+    factionHeader = CreateFrame("Frame", nil, LVWindow)
+    factionHeader:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 24, FACTIONS_TOP)
+    factionHeader:SetPoint("TOPRIGHT", LVWindow, "TOPRIGHT", -24, FACTIONS_TOP)
+    factionHeader:SetHeight(44)
+    factionHeader.title = factionHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    factionHeader.title:SetPoint("TOPLEFT", 0, 0)
+    factionHeader.subtitle = factionHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    factionHeader.subtitle:SetPoint("TOPLEFT", factionHeader.title, "BOTTOMLEFT", 0, -4)
+    -- No section switch: the Captain Tokka row in the list opens his panel.
+    return factionHeader
+end
+
+local function LayoutFactionHeader()
+    local header = EnsureFactionHeader()
+    local t = lv.GetTheme()
+    header.title:SetText(L["BUTTON_FACTIONS"])
+    header.title:SetFont(lv.LocaleFont(header.title:GetFont()), 20, "")
+    header.title:SetTextColor(unpack(t.textPrimary))
+    header.subtitle:SetText(UIText("TEXT_FACTIONS_SUBTITLE", "Renown for every Midnight faction and who still needs each weekly."))
+    header.subtitle:SetFont(lv.LocaleFont(header.subtitle:GetFont()), 12, "")
+    header.subtitle:SetTextColor(unpack(t.textMuted))
+end
+
+-- Text and progress for a faction card, from the faction's renown details.
+local function GetModernFactionProgress(card, info)
+    if not info then
+        return UIText("LABEL_RENOWN_UNAVAILABLE", "Renown unavailable"), "", 0, false
+    end
+    local thousands = lv.FormatGoldThousands or tostring
+    local earned = tonumber(info.earned) or 0
+    local threshold = tonumber(info.threshold) or 0
+    local level = info.level or info.renownLevel or 0
+    -- Max renown (with or without Paragon) is shown in gold.
+    local maxed = info.isAtMaxRenown and true or false
+    local levelText
+    if info.kind == "customFriendship" or info.kind == "standard" then
+        levelText = info.reactionName or ""
+    elseif maxed then
+        levelText = string.format(UIText("LABEL_RENOWN_VALUE_FMT", "Renown %d"), level) .. lv.TextSeparator() .. UIText("LABEL_RENOWN_MAX", "Max")
+    else
+        levelText = string.format(UIText("LABEL_RENOWN_VALUE_FMT", "Renown %d"), level)
+    end
+    local progressText, percent = "", 0
+    local paragonThreshold = tonumber(info.paragonThreshold) or 0
+    if info.isParagon and paragonThreshold > 0 then
+        -- Paragon progress fills the bar once renown is maxed.
+        local progress = math.max(0, math.min(paragonThreshold, tonumber(info.paragonProgress) or 0))
+        progressText = UIText("LABEL_PARAGON", "Paragon") .. " " .. thousands(progress) .. " / " .. thousands(paragonThreshold)
+        percent = progress / paragonThreshold
+    elseif maxed then
+        progressText, percent = UIText("LABEL_RENOWN_MAXIMUM", "Maximum"), 1
+    elseif threshold > 0 then
+        progressText = thousands(earned) .. " / " .. thousands(threshold)
+        percent = math.min(1, earned / threshold)
+    end
+    local inParagon = info.isParagon and paragonThreshold > 0
+    return levelText, progressText, percent, maxed, inParagon
+end
+
+local function SelectModernFaction(card)
+    local cfg = card.cfg
+    factionModernSelected = cfg.key
+    if cfg.sectionMode == "tokka" then
+        SetFactionSectionMode("tokka")
+    else
+        if GetFactionWeeklyTabDef(cfg.key) then
+            factionWeeklyMode = cfg.key
+        end
+        SetFactionSectionMode("weeklies")
+    end
+    -- Redraw every row from fresh renown data, so the newly selected row (and
+    -- the one that lost the selection) are complete.
+    if RefreshFactionCards then RefreshFactionCards() end
+end
+
+-- Blizzard's Paragon glow pulse (ReputationBarParagonIconMixin:OnUpdate): the
+-- glow fades in over one second, out over the next, and repeats.
+local function ParagonGlowPulse(self)
+    local now = GetTime()
+    local value = now - math.floor(now)
+    local alpha = (math.floor(now) % 2 == 0) and value or (1 - value)
+    self.glow:SetAlpha(alpha)
+end
+
+local function EnsureModernFactionCardParts(card)
+    if card.modernStripe then return end
+    card.modernStripe = card:CreateTexture(nil, "OVERLAY")
+    card.modernStripe:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    card.modernStripe:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+    card.modernStripe:SetWidth(3)
+    card.modernRing = card:CreateTexture(nil, "ARTWORK", nil, 1)
+    card.modernRing:SetTexture(FACTION_CIRCLE)
+    card.modernRing:SetSize(36, 36)
+    card.modernDisc = card:CreateTexture(nil, "ARTWORK", nil, 2)
+    card.modernDisc:SetTexture(FACTION_CIRCLE)
+    card.modernDisc:SetSize(32, 32)
+    card.modernDisc:SetPoint("CENTER", card.modernRing, "CENTER", 0, 0)
+    card.modernIconMask = card:CreateMaskTexture()
+    card.modernIconMask:SetTexture(FACTION_CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    card.modernTrack = CreateFrame("Frame", nil, card)
+    card.modernTrack:SetHeight(6)
+    card.modernTrack:EnableMouse(false)
+    card.modernFill = CreateFrame("Frame", nil, card.modernTrack)
+    card.modernFill:SetHeight(6)
+    card.modernFill:EnableMouse(false)
+    card.modernFill:SetPoint("LEFT", card.modernTrack, "LEFT", 0, 0)
+    card:HookScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" and self.cfg then
+            SelectModernFaction(self)
+        end
+    end)
+    -- Paragon cache: Blizzard's reputation bag, with its checkmark and glow
+    -- when this character has a cache waiting.
+    local bag = CreateFrame("Frame", nil, card)
+    -- Same textures, atlas sizes and offsets as Blizzard's ParagonIcon.
+    bag:SetSize(20, 20)
+    bag:EnableMouse(false)
+    bag.glow = bag:CreateTexture(nil, "BACKGROUND")
+    bag.glow:SetAtlas("ParagonReputation_Glow", true)
+    bag.glow:SetPoint("CENTER", bag, "CENTER", -1, 0)
+    bag.icon = bag:CreateTexture(nil, "ARTWORK")
+    bag.icon:SetAtlas("ParagonReputation_Bag", true)
+    bag.icon:SetPoint("CENTER", bag, "CENTER", 0, 0)
+    bag.check = bag:CreateTexture(nil, "OVERLAY")
+    bag.check:SetAtlas("ParagonReputation_Checkmark", true)
+    bag.check:SetPoint("CENTER", bag, "CENTER", 5, -2)
+    bag:Hide()
+    card.modernParagonBag = bag
+    -- The tooltip handler repaints the card in its boxed colors; hover here is
+    -- just a lighter row.
+    card:HookScript("OnEnter", function(self)
+        ApplyModernFactionCard(self, self.factionDetails)
+        SetFlatPanel(self, lv.GetTheme().backgroundAlt)
+    end)
+end
+
+local BOXED_CARD_LAYERS = { "innerBorder", "topAccent", "bottomAccent" }
+
+ApplyModernFactionCard = function(card, info)
+
+    local t = lv.GetTheme()
+    EnsureModernFactionCardParts(card)
+    local cfg = card.cfg
+    local color = cfg.color or { 0.55, 0.55, 0.55 }
+    local selected = (factionModernSelected or factionWeeklyMode) == cfg.key
+
+    -- One flat row: lighter and gold-striped when selected.
+    SetFlatPanel(card, selected and t.backgroundAlt or t.dataBoxBg)
+    for _, key in ipairs(BOXED_CARD_LAYERS) do
+        if card[key] then card[key]:Hide() end
+    end
+    for _, segment in ipairs(card.cornerBrackets or {}) do segment:Hide() end
+    for _, line in ipairs(card.emblemAccentLines or {}) do line:Hide() end
+    card.modernStripe:SetColorTexture(1, 0.82, 0, 1)
+    card.modernStripe:SetShown(selected)
+
+    -- Round emblem in the faction's color.
+    card.emblemBg:ClearAllPoints()
+    card.emblemBg:SetPoint("LEFT", card, "LEFT", 16, 0)
+    card.emblemBg:SetSize(36, 36)
+    card.emblemBg:SetBackdropColor(0, 0, 0, 0)
+    card.emblemBg:SetBackdropBorderColor(0, 0, 0, 0)
+    card.modernRing:ClearAllPoints()
+    card.modernRing:SetPoint("CENTER", card.emblemBg, "CENTER", 0, 0)
+    card.modernRing:SetVertexColor(color[1], color[2], color[3], 1)
+    local inset = t.modernInset or t.backgroundSolid
+    card.modernDisc:SetVertexColor(inset[1], inset[2], inset[3], 1)
+    card.modernRing:Show()
+    card.modernDisc:Show()
+    card.emblemIcon:ClearAllPoints()
+    card.emblemIcon:SetPoint("CENTER", card.emblemBg, "CENTER", 0, 0)
+    card.emblemIcon:SetSize(30, 30)
+    card.modernIconMask:ClearAllPoints()
+    card.modernIconMask:SetAllPoints(card.emblemIcon)
+    if not card.modernIconMasked then
+        card.emblemIcon:AddMaskTexture(card.modernIconMask)
+        card.modernIconMasked = true
+    end
+    card.emblemText:SetTextColor(color[1], color[2], color[3])
+
+    -- Name and level on the first line; progress bar and numbers on the second.
+    local levelText, progressText, percent, maxed, inParagon = GetModernFactionProgress(card, info)
+    card.nameText:ClearAllPoints()
+    card.nameText:SetPoint("TOPLEFT", card, "TOPLEFT", 64, -14)
+    card.nameText:SetFont(lv.LocaleFont(card.nameText:GetFont()), 14, "")
+    card.nameText:SetTextColor(unpack(t.textPrimary))
+    card.levelText:ClearAllPoints()
+    card.levelText:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -15)
+    -- A fixed, left-aligned column, so "Renown" and the Paragon bag line up on
+    -- every row whatever the level is.
+    card.levelText:SetWidth(FACTION_PROGRESS_WIDTH)
+    card.levelText:SetJustifyH("LEFT")
+    card.levelText:SetWordWrap(false)
+    card.levelText:SetFont(lv.LocaleFont(card.levelText:GetFont()), 11, "")
+    card.levelText:SetText(levelText)
+    card.levelText:SetTextColor(unpack(maxed and t.textGold or t.textSecondary))
+    -- Paragon bag before the level text; checked and glowing when a cache is
+    -- waiting for this character (the same signal Blizzard's reputation list uses).
+    local bag = card.modernParagonBag
+    local pending = info and info.hasRewardPending and true or false
+    if inParagon or pending then
+        bag:ClearAllPoints()
+        bag:SetPoint("RIGHT", card.levelText, "LEFT", -6, 0)
+        bag.check:SetShown(pending)
+        bag.glow:SetShown(pending)
+        bag:SetScript("OnUpdate", pending and ParagonGlowPulse or nil)
+        bag.icon:SetDesaturated(false)
+        bag:Show()
+    else
+        bag:SetScript("OnUpdate", nil)
+        bag:Hide()
+    end
+    card.progressText:ClearAllPoints()
+    card.progressText:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 13)
+    card.progressText:SetWidth(FACTION_PROGRESS_WIDTH)
+    card.progressText:SetJustifyH("LEFT") -- same column as the renown text above
+    card.progressText:SetFont(lv.LocaleFont(card.progressText:GetFont()), 11, "")
+    card.progressText:SetText(progressText)
+    card.progressText:SetTextColor(unpack(t.textMuted))
+    card.modernTrack:ClearAllPoints()
+    card.modernTrack:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 64, 16)
+    card.modernTrack:SetPoint("RIGHT", card, "RIGHT", -(14 + FACTION_PROGRESS_WIDTH + 10), 0)
+    lv.SetCapsule(card.modernTrack, inset)
+    card.modernTrack:Show()
+    local trackWidth = FACTION_LIST_WIDTH - 64 - (14 + FACTION_PROGRESS_WIDTH + 10)
+    if percent > 0 then
+        card.modernFill:SetWidth(math.max(6, trackWidth * percent))
+        -- Gold only for a fully maxed faction; Paragon progress uses the faction color.
+        lv.SetCapsule(card.modernFill, (maxed and not inParagon) and t.textGold or color)
+        card.modernFill:Show()
+    else
+        card.modernFill:Hide()
+    end
+end
+
+-- One quest row in the weeklies panel: name and status pill, then who still
+-- needs it (or that everyone is done), and the next-week note when there is one.
+local function GetFactionQuestRow(index)
+    local row = factionQuestRows[index]
+    if row then return row end
+    row = CreateFrame("Frame", nil, factionUI.scrollChild)
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -7)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row.status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.status:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -9)
+    row.name:SetPoint("RIGHT", row.status, "LEFT", -18, 0)
+    row.who = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.who:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
+    row.who:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.who:SetJustifyH("LEFT")
+    row.who:SetWordWrap(true)
+    row.note = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.note:SetPoint("TOPLEFT", row.who, "BOTTOMLEFT", 0, -3)
+    row.note:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.note:SetJustifyH("LEFT")
+    row.note:SetWordWrap(true)
+    factionQuestRows[index] = row
+    return row
+end
+
+local FACTION_STATE_STYLE = {
+    done = { color = { 0.310, 0.753, 0.553 } },
+    in_progress = { color = { 1, 0.82, 0 } },
+    locked = { color = { 0.961, 0.620, 0.231 } },
+}
+
+local function RenderModernFactionQuests()
+    local t = lv.GetTheme()
+    local def = GetActiveFactionWeeklyTab()
+    local selectedCfg
+    for _, card in ipairs(factionCards) do
+        if card.cfg.key == (factionModernSelected or factionWeeklyMode) then selectedCfg = card.cfg end
+    end
+    local noWeeklies = selectedCfg and not GetFactionWeeklyTabDef(selectedCfg.key) and selectedCfg.sectionMode ~= "tokka"
+    local quests = (not noWeeklies and def and def.quests and def.quests()) or {}
+    local width = math.max(1, factionUI.scrollFrame:GetWidth())
+    -- Rows to draw: Silvermoon Court's Runestone choice row (until this week's
+    -- pick is known), then each quest that is shown for this faction.
+    local entries = {}
+    local choice = (not noWeeklies) and BuildRunestoneChoiceRow() or nil
+    if choice then
+        entries[1] = { name = choice.name, state = choice.state, who = choice.who }
+    end
+    for _, quest in ipairs(quests) do
+        if ShouldDisplayFactionQuest(quest) then
+            -- The pill is this character's status; the line under it lists the
+            -- tracked characters who still need the quest.
+            entries[#entries + 1] = {
+                name = GetWeeklyQuestDisplayName(quest),
+                state = GetFactionQuestState(quest),
+                who = BuildFactionQuestRosterText(quest),
+                note = BuildWeeklyQuestNextWeekText(quest),
+            }
+        end
+    end
+
+    local y, shown, done = 0, 0, 0
+    for _, entry in ipairs(entries) do
+        do
+            shown = shown + 1
+            local row = GetFactionQuestRow(shown)
+            local state = entry.state
+            if state == "done" then done = done + 1 end
+            local style = FACTION_STATE_STYLE[state]
+            row.name:SetText(entry.name)
+            row.name:SetFont(lv.LocaleFont(row.name:GetFont()), 12, "")
+            row.name:SetTextColor(unpack(t.textPrimary))
+            -- Same pill words as the dashboard's weekly quests ("Done", not "[Done]").
+            local statusText
+            if state == "locked" then
+                statusText = tostring(L["STATUS_LOCKED"] or "Locked")
+                if not statusText:find("[\128-\255]") then
+                    statusText = statusText:sub(1, 1):upper() .. statusText:sub(2):lower()
+                end
+            else
+                statusText = GetWeeklyQuestStatusLabel(state)
+            end
+            row.status:SetText(statusText)
+            local textColor = style and style.color or t.textSecondary
+            row.status:SetTextColor(textColor[1], textColor[2], textColor[3], 1)
+            local pillColor = style and { textColor[1], textColor[2], textColor[3], 0.16 } or (t.modernInset or t.backgroundSolid)
+            local statusWidth = math.ceil(row.status:GetStringWidth() or 40)
+            lv.SetCapsuleBehind(row, row.status, pillColor, 10, statusWidth + 20, 20)
+            local who = entry.who
+            local hasWho = who ~= nil and who ~= ""
+            row.who:SetText(who or "")
+            row.who:SetTextColor(unpack(t.textMuted))
+            row.who:SetShown(hasWho)
+            row.note:ClearAllPoints()
+            row.note:SetPoint("TOPLEFT", hasWho and row.who or row.name, "BOTTOMLEFT", 0, hasWho and -3 or -4)
+            row.note:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+            local note = entry.note
+            row.note:SetText(note or "")
+            row.note:SetShown(note ~= nil and note ~= "")
+            row:SetWidth(width)
+            local height = 7 + 16 + 7
+            if hasWho then height = height + 4 + math.ceil(row.who:GetStringHeight() or 12) end
+            if note and note ~= "" then height = height + 3 + math.ceil(row.note:GetStringHeight() or 12) end
+            row:SetHeight(height)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", factionUI.scrollChild, "TOPLEFT", 0, -y)
+            row:Show()
+            y = y + height
+        end
+    end
+    for i = shown + 1, #factionQuestRows do factionQuestRows[i]:Hide() end
+
+    factionUI.content:ClearAllPoints()
+    factionUI.content:SetPoint("TOPLEFT", factionUI.scrollChild, "TOPLEFT", 24, -60)
+    factionUI.content:SetPoint("TOPRIGHT", factionUI.scrollChild, "TOPRIGHT", -24, -60)
+    factionUI.content:SetJustifyH("CENTER")
+    factionUI.content:SetTextColor(unpack(t.textMuted))
+    if shown == 0 then
+        if noWeeklies then
+            factionUI.content:SetText(string.format(UIText("TEXT_FACTION_NO_WEEKLIES_FMT", "%s has no weekly quests to track. Its renown is shown on the left."), L[selectedCfg.labelKey] or selectedCfg.key))
+        else
+            factionUI.content:SetText(UIText("MSG_NO_FACTION_WEEKLY_COMPLETIONS"))
+        end
+        factionUI.content:Show()
+    else
+        factionUI.content:Hide()
+    end
+    factionUI.scrollChild:SetSize(width, math.max(y + 8, factionUI.scrollFrame:GetHeight()))
+    factionUI.scrollFrame:SetVerticalScroll(0)
+    return shown, done, noWeeklies, selectedCfg
+end
+
+ApplyFactionsLayout = function()
+    local inFactions = currentMainView == "factions"
+    local t = lv.GetTheme()
+
+    local header = EnsureFactionHeader()
+    header:SetShown(inFactions)
+    for _, button in pairs(factionSectionTabs) do button:Hide() end
+    if not inFactions then return end
+    LayoutFactionHeader()
+    if not factionModernSelected then factionModernSelected = factionWeeklyMode end
+    if factionSectionMode == "tokka" then factionModernSelected = "tokka" end
+
+    -- Faction list on the left.
+    for index, card in ipairs(factionCards) do
+        card:SetParent(LVWindow)
+        card:ClearAllPoints()
+        card:SetSize(FACTION_LIST_WIDTH, FACTION_ROW_HEIGHT)
+        card:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 24, FACTIONS_PANELS_TOP - (index - 1) * (FACTION_ROW_HEIGHT + FACTION_ROW_GAP))
+        card:SetShown(true)
+        ApplyModernFactionCard(card, card.factionDetails)
+    end
+
+    -- Right panel: the weeklies window, or the Captain Tokka window.
+    local panels = { FactionWeeklyWindow, FactionTokkaWindow }
+    for _, panel in ipairs(panels) do
+        if panel then
+            panel:ClearAllPoints()
+            panel:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", FACTION_PANEL_LEFT, FACTIONS_PANELS_TOP)
+            panel:SetPoint("BOTTOMRIGHT", LVWindow, "BOTTOMRIGHT", -24, 20)
+            SetFlatPanel(panel, t.dataBoxBg)
+        end
+    end
+    for _, button in ipairs(factionTabButtons) do button:Hide() end
+    if factionSectionMode == "tokka" then
+        -- Lay the Tokka panel out again now that it has its Modern size.
+        tokkaTracker.ApplyModern(t)
+        return
+    end
+
+    local shown, done, noWeeklies, selectedCfg = RenderModernFactionQuests()
+
+    -- Header: faction name with done / total, then whose weeklies these are.
+    factionTitle:ClearAllPoints()
+    factionTitle:SetPoint("TOPLEFT", FactionWeeklyWindow, "TOPLEFT", 14, -12)
+    factionTitle:SetText(selectedCfg and (L[selectedCfg.labelKey] or selectedCfg.key) or "")
+    factionTitle:SetFont(lv.LocaleFont(factionTitle:GetFont()), 15, "")
+    factionTitle:SetTextColor(unpack(t.textPrimary))
+    if not FactionWeeklyWindow.modernCount then
+        FactionWeeklyWindow.modernCount = FactionWeeklyWindow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        FactionWeeklyWindow.modernCount:SetPoint("TOPRIGHT", FactionWeeklyWindow, "TOPRIGHT", -14, -14)
+        FactionWeeklyWindow.modernSubtitle = FactionWeeklyWindow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        FactionWeeklyWindow.modernSubtitle:SetPoint("TOPLEFT", factionTitle, "BOTTOMLEFT", 0, -4)
+    end
+    FactionWeeklyWindow.modernCount:SetText(shown > 0 and string.format("%d / %d", done, shown) or "")
+    FactionWeeklyWindow.modernCount:SetFont(lv.LocaleFont(FactionWeeklyWindow.modernCount:GetFont()), 12, "")
+    FactionWeeklyWindow.modernCount:SetTextColor(unpack(t.textMuted))
+    FactionWeeklyWindow.modernCount:Show()
+    FactionWeeklyWindow.modernSubtitle:SetText(BuildFactionWindowTitleText())
+    FactionWeeklyWindow.modernSubtitle:SetFont(lv.LocaleFont(FactionWeeklyWindow.modernSubtitle:GetFont()), 11, "")
+    FactionWeeklyWindow.modernSubtitle:SetTextColor(unpack(t.textMuted))
+    FactionWeeklyWindow.modernSubtitle:Show()
+
+    -- Warning as a soft red banner (Silvermoon Court's Runestones).
+    local warningText = (not noWeeklies) and GetFactionWarningText(GetActiveFactionWeeklyTab()) or ""
+    local listTop = -48
+    if not factionWarningBanner then
+        factionWarningBanner = CreateFrame("Frame", nil, FactionWeeklyWindow)
+        factionWarningBanner.bg = factionWarningBanner:CreateTexture(nil, "BACKGROUND")
+        factionWarningBanner.bg:SetAllPoints()
+        factionWarningBanner.bg:SetColorTexture(0.898, 0.325, 0.294, 0.12)
+    end
+    if warningText ~= "" then
+        factionUI.warning:SetText(warningText)
+        factionUI.warning:ClearAllPoints()
+        factionUI.warning:SetPoint("TOPLEFT", FactionWeeklyWindow, "TOPLEFT", 24, listTop - 8)
+        factionUI.warning:SetPoint("RIGHT", FactionWeeklyWindow, "RIGHT", -24, 0)
+        factionUI.warning:SetFont(lv.LocaleFont(factionUI.warning:GetFont()), 11, "")
+        factionUI.warning:SetTextColor(0.941, 0.639, 0.616)
+        factionUI.warning:Show()
+        local bannerHeight = math.ceil(factionUI.warning:GetStringHeight() or 28) + 16
+        factionWarningBanner:ClearAllPoints()
+        factionWarningBanner:SetPoint("TOPLEFT", FactionWeeklyWindow, "TOPLEFT", 14, listTop)
+        factionWarningBanner:SetPoint("RIGHT", FactionWeeklyWindow, "RIGHT", -14, 0)
+        factionWarningBanner:SetHeight(bannerHeight)
+        factionWarningBanner:Show()
+        listTop = listTop - bannerHeight - 8
+    else
+        factionUI.warning:Hide()
+        factionWarningBanner:Hide()
+    end
+
+    factionUI.scrollFrame:ClearAllPoints()
+    factionUI.scrollFrame:SetPoint("TOPLEFT", FactionWeeklyWindow, "TOPLEFT", 14, listTop)
+    factionUI.scrollFrame:SetPoint("BOTTOMRIGHT", FactionWeeklyWindow, "BOTTOMRIGHT", -14, 12)
+    -- Rows were sized from the old scroll width; lay them out again at this width.
+    RenderModernFactionQuests()
+end
+
+-- Switching the style while the Factions tab is open redraws it right away.
+C_Timer.After(0, function()
+    if lv.RegisterThemedElement then
+        lv.RegisterThemedElement(FactionWeeklyWindow, function()
+            if currentMainView == "factions" then
+                SetFactionSectionMode(factionSectionMode)
+            end
+        end)
+    end
+end)
 
 function lv.UpdateFactionWeeklyWindow()
     factionTitle:SetText(BuildFactionWindowTitleText())
@@ -2985,6 +3707,7 @@ function lv.UpdateFactionWeeklyWindow()
     RefreshFactionScrollLayout(true)
 
     RefreshFactionCards()
+    if ApplyFactionsLayout then ApplyFactionsLayout() end
 end
 
 SLASH_LVHARATIDEBUG1 = "/lvharatidebug"
@@ -3172,16 +3895,140 @@ SlashCmdList["LVHARATIDEBUG"] = function()
     end
 end
 
-function lv.UpdateCaptainTokkaWindow()
-    local theme = lv.GetTheme()
-    FactionTokkaWindow:SetBackdropColor(unpack(theme.background))
-    lv.ApplyBorderStyle(FactionTokkaWindow, "panel", theme)
+-- Modern Captain Tokka panel: the same parts as the Modern weeklies panel
+-- (title with a count, the reputation underneath, the warning as a soft red
+-- banner, then flat 30px rows with status pills), plus a progress bar for the
+-- Treasures of the Damned in Tokka's color. Kept on tokkaTracker so UI.lua's
+-- main chunk gains no new locals.
+tokkaTracker.COLOR = { 0.24, 0.66, 0.72 }
+tokkaTracker.ROW_HEIGHT = 30
+
+function tokkaTracker.GetState(questID)
+    if IsTokkaArtifactCompleted(questID) then return "done" end
+    if C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(questID) then
+        return "in_progress"
+    end
+    return "not_started"
+end
+
+function tokkaTracker.ApplyModern(theme)
+    EnsureTokkaTrackerRows()
+    local t = theme
+    local completed, total = GetTokkaTreasureProgress()
+
+    -- Header: name and count, reputation underneath.
+    tokkaTitle:ClearAllPoints()
+    tokkaTitle:SetPoint("TOPLEFT", FactionTokkaWindow, "TOPLEFT", 14, -12)
     tokkaTitle:SetText(L["BUTTON_CAPTAIN_TOKKA"])
+    tokkaTitle:SetFont(lv.LocaleFont(tokkaTitle:GetFont()), 15, "")
+    tokkaTitle:SetTextColor(unpack(t.textPrimary))
+    if not tokkaTracker.count then
+        tokkaTracker.count = FactionTokkaWindow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        tokkaTracker.count:SetPoint("TOPRIGHT", FactionTokkaWindow, "TOPRIGHT", -14, -14)
+    end
+    tokkaTracker.count:SetText(string.format("%d / %d", completed, total))
+    tokkaTracker.count:SetFont(lv.LocaleFont(tokkaTracker.count:GetFont()), 12, "")
+    tokkaTracker.count:SetTextColor(unpack(t.textMuted))
+    tokkaTracker.count:Show()
+    tokkaReputation:ClearAllPoints()
+    tokkaReputation:SetPoint("TOPLEFT", tokkaTitle, "BOTTOMLEFT", 0, -4)
+    tokkaReputation:SetText(BuildFactionRenownText("tokka") or L["LABEL_RENOWN_UNAVAILABLE"])
+    tokkaReputation:SetFont(lv.LocaleFont(tokkaReputation:GetFont()), 11, "")
+    tokkaReputation:SetTextColor(unpack(t.textMuted))
+
+    -- One-time turn-in warning as a soft red banner.
+    local listTop = -48
+    if not tokkaTracker.banner then
+        tokkaTracker.banner = CreateFrame("Frame", nil, FactionTokkaWindow)
+        tokkaTracker.banner.bg = tokkaTracker.banner:CreateTexture(nil, "BACKGROUND")
+        tokkaTracker.banner.bg:SetAllPoints()
+        tokkaTracker.banner.bg:SetColorTexture(0.898, 0.325, 0.294, 0.12)
+    end
     tokkaWarning:SetText(L["WARNING_TOKKA_ONE_TIME_ARTIFACTS"])
-    local reputationText = BuildFactionRenownText("tokka")
-    tokkaReputation:SetText(reputationText or L["LABEL_RENOWN_UNAVAILABLE"])
-    SetTokkaTrackerVisible(true)
-    RenderTokkaTracker()
+    tokkaWarning:ClearAllPoints()
+    tokkaWarning:SetPoint("TOPLEFT", FactionTokkaWindow, "TOPLEFT", 24, listTop - 8)
+    tokkaWarning:SetPoint("RIGHT", FactionTokkaWindow, "RIGHT", -24, 0)
+    tokkaWarning:SetFont(lv.LocaleFont(tokkaWarning:GetFont()), 11, "")
+    tokkaWarning:SetTextColor(0.941, 0.639, 0.616)
+    local bannerHeight = math.ceil(tokkaWarning:GetStringHeight() or 28) + 16
+    tokkaTracker.banner:ClearAllPoints()
+    tokkaTracker.banner:SetPoint("TOPLEFT", FactionTokkaWindow, "TOPLEFT", 14, listTop)
+    tokkaTracker.banner:SetPoint("RIGHT", FactionTokkaWindow, "RIGHT", -14, 0)
+    tokkaTracker.banner:SetHeight(bannerHeight)
+    tokkaTracker.banner:Show()
+    listTop = listTop - bannerHeight - 12
+
+    tokkaScrollFrame:ClearAllPoints()
+    tokkaScrollFrame:SetPoint("TOPLEFT", FactionTokkaWindow, "TOPLEFT", 14, listTop)
+    tokkaScrollFrame:SetPoint("BOTTOMRIGHT", FactionTokkaWindow, "BOTTOMRIGHT", -14, 12)
+    local width = math.max(tokkaScrollFrame:GetWidth() or 1, 1)
+
+    -- Section label with the collection progress bar.
+    local header = tokkaTracker.header
+    header:ClearAllPoints()
+    header:SetPoint("TOPLEFT", tokkaScrollChild, "TOPLEFT", 0, 0)
+    header:SetText(lv.ModernLabel(L["TITLE_TREASURES_OF_THE_DAMNED"]))
+    header:SetFont(lv.LocaleFont(header:GetFont()), 10, "")
+    header:SetTextColor(unpack(t.textMuted))
+    header:Show()
+    if not tokkaTracker.track then
+        tokkaTracker.track = CreateFrame("Frame", nil, tokkaScrollChild)
+        tokkaTracker.track:SetHeight(6)
+        tokkaTracker.fill = CreateFrame("Frame", nil, tokkaTracker.track)
+        tokkaTracker.fill:SetHeight(6)
+        tokkaTracker.fill:SetPoint("LEFT", tokkaTracker.track, "LEFT", 0, 0)
+    end
+    local track = tokkaTracker.track
+    track:ClearAllPoints()
+    track:SetPoint("TOPLEFT", tokkaScrollChild, "TOPLEFT", 0, -20)
+    track:SetPoint("RIGHT", tokkaScrollChild, "RIGHT", 0, 0)
+    lv.SetCapsule(track, t.modernInset or t.backgroundSolid)
+    track:Show()
+    if total > 0 and completed > 0 then
+        tokkaTracker.fill:SetWidth(math.max(6, width * completed / total))
+        lv.SetCapsule(tokkaTracker.fill, completed == total and FACTION_STATE_STYLE.done.color or tokkaTracker.COLOR)
+        tokkaTracker.fill:Show()
+    else
+        tokkaTracker.fill:Hide()
+    end
+
+    -- One flat row per artifact: name on the left, status pill on the right.
+    local rowsTop = 36
+    for index, row in ipairs(tokkaTracker.rows) do
+        local state = tokkaTracker.GetState(row.artifact.questID)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", tokkaScrollChild, "TOPLEFT", 0, -(rowsTop + (index - 1) * tokkaTracker.ROW_HEIGHT))
+        row:SetPoint("RIGHT", tokkaScrollChild, "RIGHT", 0, 0)
+        row:SetHeight(tokkaTracker.ROW_HEIGHT)
+        row:SetBackdropColor(0, 0, 0, 0)
+        if not row.status then
+            row.status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        end
+        row.status:ClearAllPoints()
+        row.status:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        row.status:SetText(GetWeeklyQuestStatusLabel(state))
+        row.status:SetFont(lv.LocaleFont(row.status:GetFont()), 11, "")
+        local style = FACTION_STATE_STYLE[state]
+        local textColor = style and style.color or t.textSecondary
+        row.status:SetTextColor(textColor[1], textColor[2], textColor[3], 1)
+        row.status:Show()
+        local pillColor = style and { textColor[1], textColor[2], textColor[3], 0.16 } or (t.modernInset or t.backgroundSolid)
+        lv.SetCapsuleBehind(row, row.status, pillColor, 10, math.ceil(row.status:GetStringWidth() or 40) + 20, 20)
+        row.label:ClearAllPoints()
+        row.label:SetPoint("LEFT", row, "LEFT", 0, 0)
+        row.label:SetPoint("RIGHT", row.status, "LEFT", -18, 0)
+        row.label:SetWordWrap(false)
+        row.label:SetText(L[row.artifact.artifactName] or row.artifact.artifactName)
+        row.label:SetFont(lv.LocaleFont(row.label:GetFont()), 12, "")
+        row.label:SetTextColor(unpack(t.textPrimary))
+        row:Show()
+    end
+    tokkaScrollChild:SetSize(width, math.max(rowsTop + #tokkaTracker.rows * tokkaTracker.ROW_HEIGHT + 8, tokkaScrollFrame:GetHeight() or 0))
+    tokkaScrollFrame:SetVerticalScroll(0)
+end
+
+function lv.UpdateCaptainTokkaWindow()
+    tokkaTracker.ApplyModern(lv.GetTheme())
 end
 
 function lv.ShowFactionSection()
@@ -3191,27 +4038,15 @@ end
 
 function lv.HideFactionSection()
     FactionWeeklyWindow:Hide()
+    if factionHeader then factionHeader:Hide() end
     if FactionTokkaWindow then FactionTokkaWindow:Hide() end
     for _, button in pairs(factionSectionTabs) do button:Hide() end
     SetFactionCardsVisible(false)
 end
 
-function lv.ShowFactionWeeklyWindow()
-    if lv.SetMainView then
-        lv.SetMainView("factions")
-    else
-        lv.ShowFactionSection()
-        if lv.RefreshAchievementsButton then
-            lv.RefreshAchievementsButton()
-        end
-        if lv.UpdateFactionWeeklyWindow then
-            lv.UpdateFactionWeeklyWindow()
-        end
-    end
-end
-
 FactionWeeklyWindow:SetScript("OnHide", function()
-    SetFactionCardsVisible(false)
+    -- The faction list stands on its own beside this window (it stays up for
+    -- Captain Tokka too); leaving the tab hides it via HideFactionSection.
     if lv.RefreshAchievementsButton then
         lv.RefreshAchievementsButton()
     end
@@ -3221,11 +4056,93 @@ FactionWeeklyWindow:SetScript("OnShow", function()
     RefreshFactionCards()
 end)
 
+-- Totals panel layout: three columns, each a small gray label over a large
+-- number.
+local TOTALS_MODERN_COLUMN = 114
+local TOTALS_MODERN_HEIGHT = 58
+lv.TOTALS_MODERN_HEIGHT = TOTALS_MODERN_HEIGHT -- the calendar sizes itself around it
+local TOTALS_LABEL_GRAY = { 0.549, 0.592, 0.639, 1 }
+
+-- The three column labels: small, gray, capitals, no colon. Called again when the
+-- language changes so the label font follows the new language.
+function lv.StyleTotalsLabels()
+    if not (LVWindow and LVWindow.totalLabel and LVWindow.wbBankLabel and LVWindow.timeLabel) then return end
+    local texts = {
+        (L["LABEL_TOTAL_GOLD"]:gsub("%%s", "")),
+        L["LABEL_WARBAND_BANK"],
+        L["TOOLTIP_TOTAL_TIME_TITLE"],
+    }
+    for i, label in ipairs({ LVWindow.totalLabel, LVWindow.wbBankLabel, LVWindow.timeLabel }) do
+        label:SetFontObject("GameFontNormalSmall")
+        label:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 10, "")
+        label:SetJustifyH("LEFT")
+        label:SetText(lv.ModernLabel(texts[i]))
+        label:SetTextColor(unpack(TOTALS_LABEL_GRAY))
+    end
+end
+
+local function LayoutTotals(totP)
+    local bg = LVWindow.totalBg
+    if not bg then return end
+    if not LVWindow.timeLabel then
+        LVWindow.timeLabel = bg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        LVWindow.timeLabel:SetJustifyH("LEFT")
+    end
+    local labels = { LVWindow.totalLabel, LVWindow.wbBankLabel, LVWindow.timeLabel }
+    local values = { LVWindow.totalValue, LVWindow.wbBankValue, LVWindow.timeBtn }
+    local targets = { LVWindow.totalMoneyTooltip, LVWindow.wbBankMoneyTooltip }
+
+    -- One row of numbers: the box only needs to be as tall as a label over a value.
+    bg:SetHeight(TOTALS_MODERN_HEIGHT)
+    -- Amounts of 1,000g and up use the short k/m form on its own ("902k", no
+    -- "g" after the k); smaller ones are whole gold with commas and a
+    -- gold-colored "g", so nothing spills into the next column.
+    local function Compact(copper)
+        copper = math.max(0, tonumber(copper) or 0)
+        if copper >= 10000000 then
+            return FormatDashboardMoney(copper, 14)
+        end
+        return FormatGoldThousands(math.floor(copper / 10000)) .. "|cffffd100g|r"
+    end
+    LVWindow.totalValue:SetText(Compact(LVWindow.totalMoneyExact))
+    LVWindow.wbBankValue:SetText(Compact(LVWindow.wbBankMoneyExact))
+    LVWindow.timeLabel:Show()
+    lv.StyleTotalsLabels()
+    for i, label in ipairs(labels) do
+        local x = 16 + (i - 1) * TOTALS_MODERN_COLUMN
+        label:ClearAllPoints()
+        label:SetPoint("TOPLEFT", bg, "TOPLEFT", x, -13)
+        label:SetWidth(TOTALS_MODERN_COLUMN - 8)
+        values[i]:ClearAllPoints()
+        values[i]:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -5)
+    end
+    LVWindow.timeBtn:SetSize(TOTALS_MODERN_COLUMN - 8, 22)
+    LVWindow.totalValue:SetFontObject("GameFontHighlightLarge")
+    LVWindow.wbBankValue:SetFontObject("GameFontHighlightLarge")
+    LVWindow.timeText:SetFontObject("GameFontHighlightLarge")
+    if lv.FormatWarbandTime then
+        LVWindow.timeText:SetText(lv.FormatWarbandTime(totP or 0, LVWindow.timeStyle))
+    end
+    for i, target in ipairs(targets) do
+        if target then
+            target:ClearAllPoints()
+            target:SetPoint("TOPLEFT", labels[i], "TOPLEFT", -4, 4)
+            target:SetSize(TOTALS_MODERN_COLUMN - 4, 48)
+        end
+    end
+end
+
 function lv.UpdateTotalDisplay(totG, totP)
     if not LVWindow.totalBg then
         LVWindow.totalBg = CreateFrame("Frame", nil, LVWindow, "BackdropTemplate")
-        LVWindow.totalBg:SetPoint("BOTTOMLEFT", 35, 26)
-        LVWindow.totalBg:SetSize(lv.Layout.totalDisplayWidth, 52)
+        -- Right column, under the weekly box (the Omnium Folio uses the wide strip
+        -- under the character list instead).
+        if lv.WeeklyBox then
+            LVWindow.totalBg:SetPoint("TOP", lv.WeeklyBox, "BOTTOM", 0, -6)
+        else
+            LVWindow.totalBg:SetPoint("BOTTOMRIGHT", -35, 26)
+        end
+        LVWindow.totalBg:SetSize(360, 98)
         LVWindow.totalBg:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
         lv.EnsureBorderStyle(LVWindow.totalBg, "panelStructural")
 
@@ -3237,40 +4154,46 @@ function lv.UpdateTotalDisplay(totG, totP)
             end)
         end
 
-        -- Time Text & Interaction (Right)
+        -- Three stacked rows: Total Gold, Warband Bank, Total Time.
+        local leftPad = lv.Layout.totalGoldLeft
+        local rowOffset = 24
+
+        -- Total Time row (bottom); click cycles the display style
         LVWindow.timeBtn = CreateFrame("Button", nil, LVWindow.totalBg)
-        LVWindow.timeBtn:SetSize(200, 40)
-        LVWindow.timeBtn:SetPoint("RIGHT", -20, 0)
+        LVWindow.timeBtn:SetHeight(22)
+        LVWindow.timeBtn:SetPoint("LEFT", leftPad, -rowOffset)
+        LVWindow.timeBtn:SetPoint("RIGHT", -leftPad, -rowOffset)
         LVWindow.timeText = LVWindow.timeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        LVWindow.timeText:SetPoint("RIGHT", 0, 0)
+        LVWindow.timeText:SetPoint("LEFT", 0, 0)
+        LVWindow.timeText:SetJustifyH("LEFT")
         LVWindow.timeStyle = 1 -- Default style
 
         -- Keep both money values in a compact, fixed column just after the
-        -- longer Warband Bank label. Total Time retains its own right column.
-        local moneyValueLeft = lv.Layout.totalGoldLeft + 125
+        -- longer Warband Bank label.
+        local moneyValueLeft = leftPad + 125
 
         -- Total Gold row (left label, aligned value column)
         LVWindow.totalLabel = LVWindow.totalBg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        LVWindow.totalLabel:SetPoint("LEFT", lv.Layout.totalGoldLeft, 10)
+        LVWindow.totalLabel:SetPoint("LEFT", leftPad, rowOffset)
         LVWindow.totalLabel:SetTextColor(1, 0.82, 0)
 
         LVWindow.totalValue = LVWindow.totalBg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        LVWindow.totalValue:SetPoint("LEFT", LVWindow.totalBg, "LEFT", moneyValueLeft, 10)
+        LVWindow.totalValue:SetPoint("LEFT", LVWindow.totalBg, "LEFT", moneyValueLeft, rowOffset)
         LVWindow.totalValue:SetJustifyH("LEFT")
 
         -- Warband Bank row (same font as Total Gold)
         LVWindow.wbBankLabel = LVWindow.totalBg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        LVWindow.wbBankLabel:SetPoint("LEFT", lv.Layout.totalGoldLeft, -10)
+        LVWindow.wbBankLabel:SetPoint("LEFT", leftPad, 0)
         LVWindow.wbBankLabel:SetTextColor(1, 0.82, 0)
 
         LVWindow.wbBankValue = LVWindow.totalBg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        LVWindow.wbBankValue:SetPoint("LEFT", LVWindow.totalBg, "LEFT", moneyValueLeft, -10)
+        LVWindow.wbBankValue:SetPoint("LEFT", LVWindow.totalBg, "LEFT", moneyValueLeft, 0)
         LVWindow.wbBankValue:SetJustifyH("LEFT")
 
         local function CreateMoneyTooltipTarget(yOffset, titleProvider, amountKey)
             local target = CreateFrame("Frame", nil, LVWindow.totalBg)
             target:SetPoint("LEFT", 0, yOffset)
-            target:SetPoint("RIGHT", LVWindow.timeBtn, "LEFT", -4, yOffset)
+            target:SetPoint("RIGHT", 0, yOffset)
             target:SetHeight(22)
             target:EnableMouse(true)
             target:SetScript("OnEnter", function(self)
@@ -3283,10 +4206,10 @@ function lv.UpdateTotalDisplay(totG, totP)
             return target
         end
 
-        LVWindow.totalMoneyTooltip = CreateMoneyTooltipTarget(10, function()
+        LVWindow.totalMoneyTooltip = CreateMoneyTooltipTarget(rowOffset, function()
             return L["LABEL_TOTAL_GOLD"]:gsub("%%s", "")
         end, "totalMoneyExact")
-        LVWindow.wbBankMoneyTooltip = CreateMoneyTooltipTarget(-10, function()
+        LVWindow.wbBankMoneyTooltip = CreateMoneyTooltipTarget(0, function()
             return L["LABEL_WARBAND_BANK"]
         end, "wbBankMoneyExact")
 
@@ -3338,6 +4261,7 @@ function lv.UpdateTotalDisplay(totG, totP)
     else
         LVWindow.timeText:SetText(string.format(L["LABEL_COMBINED_TIME"], math.floor(totP/86400), math.floor((totP%86400)/3600)))
     end
+    LayoutTotals(totP)
 end
 
 function lv.UpdateUI(force)
@@ -3569,7 +4493,7 @@ function lv.ShowWarbandLedger()
 
             row.time = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             local font, size = row.time:GetFont()
-            row.time:SetFont(font, size, "THINOUTLINE")
+            row.time:SetFont(lv.LocaleFont(font), size, "THINOUTLINE")
             row.time:SetPoint("LEFT", 0, 0)
             row.time:SetWidth(70)
             row.time:SetJustifyH("LEFT")
@@ -3742,6 +4666,7 @@ function lv.RefreshLocalizedUI()
     if lv.calendarProfitHighlightsDesc then
         lv.calendarProfitHighlightsDesc:SetText(L["OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS_DESC"])
     end
+
     if lv.RefreshBagPanelLocale then
         lv.RefreshBagPanelLocale()
     end
@@ -3794,14 +4719,10 @@ function lv.RefreshLocalizedUI()
         RefreshFactionCards()
     end
     if LVWindow and LVWindow.wbBankLabel and LVWindow.wbBankValue then
-        local totalGoldLabel = L["LABEL_TOTAL_GOLD"]:gsub("%%s", "")
-        if LVWindow.totalLabel then
-            LVWindow.totalLabel:SetText(totalGoldLabel)
-        end
         local wbBankGold = (LiteVaultDB and LiteVaultDB["Warband Bank"] and LiteVaultDB["Warband Bank"].gold) or 0
-        LVWindow.wbBankLabel:SetText(L["LABEL_WARBAND_BANK"])
         LVWindow.wbBankMoneyExact = wbBankGold
         LVWindow.wbBankValue:SetText(FormatDashboardMoney(wbBankGold, 14))
+        lv.StyleTotalsLabels()
     end
 
     -- Resize frames for locale

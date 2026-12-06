@@ -5,7 +5,6 @@ local L = {
     -- ==========================================================================
     -- ADDON INFO
     -- ==========================================================================
-    ADDON_NAME = "LiteVault",
 
     -- ==========================================================================
     -- COMMON UI ELEMENTS
@@ -47,8 +46,6 @@ local L = {
     TOOLTIP_RAID_LOCKOUTS_DESC = "查看团队锁定与进度",
     TOOLTIP_ACTIONS_TITLE = "角色操作",
     TOOLTIP_ACTIONS_DESC = "打开操作菜单",
-    TOOLTIP_THEME_TITLE = "切换主题",
-    TOOLTIP_THEME_DESC = "在暗色与亮色主题间切换",
     TOOLTIP_FILTER_TITLE = "地图筛选",
     TOOLTIP_FILTER_DESC = "点击查看完整列表",
     TOOLTIP_WORLD_EVENTS_TITLE = "世界事件",
@@ -79,7 +76,6 @@ local L = {
     LABEL_WEEKLY_QUESTS = "%s的每周任务",
     LABEL_WEEKLY_COMPLETION_SUMMARY = "%d / %d 已完成",
     BUTTON_WEEKLIES = "每周",
-    BUTTON_EVENTS = "活动",
     BUTTON_FACTIONS = "阵营",
     BUTTON_AMANI_TRIBE = "阿曼尼部族",
     BUTTON_HARATI = "哈拉提",
@@ -91,15 +87,12 @@ local L = {
     LABEL_RENOWN = "声望",
     LABEL_RENOWN_LEVEL = "等级",
     LABEL_RENOWN_UNAVAILABLE = "名望数据不可用",
-    WARNING_EVENT_QUESTS = "这些活动中的一部分在游戏内仍有问题或尚未解锁。",
 
-    WARNING_WEEKLY_HARATI_CHOICE = "警告！一旦选择了哈拉尼尔传说任务，该选择将锁定至整个账号。",
     WARNING_WEEKLY_RUNESTONES = "警告！请选择符文石任务时务必谨慎。一旦你本周选定一个，该选择就会锁定到整个账号。",
     MSG_NO_WEEKLY_QUESTS_CONFIGURED = "该阵营尚未设置每周任务。",
     LABEL_WEEKLY_PROFIT = "本周收益：",
     LABEL_WARBAND_PROFIT = "战团收益：",
     LABEL_WARBAND_BANK = "战团银行：",
-    LABEL_TOP_EARNERS = "本周最高收入：",
     LABEL_TOTAL_GOLD = "总金币：%s",
     LABEL_TOTAL_TIME = "总时间：%s",
     LABEL_COMBINED_TIME = "总游戏时间：%d天 %d小时",
@@ -125,10 +118,6 @@ local L = {
     TOOLTIP_VOIDSHARDS_TITLE = "升腾虚空碎片",
     TOOLTIP_VOIDCORES_TITLE = "升腾虚空核心",
 
-    TOOLTIP_VAULT_TITLE = "宝库",
-    TOOLTIP_VAULT_DESC = "点击打开每周宝库",
-    TOOLTIP_VAULT_ACTIVE_ONLY = "打开每周宝库。",
-    TOOLTIP_VAULT_ALT_ONLY = "每周宝库只能为当前激活的角色打开。",
 
     TOOLTIP_CURRENCY_TITLE = "角色货币",
     TOOLTIP_CURRENCY_DESC = "点击查看完整列表。",
@@ -136,49 +125,26 @@ local L = {
     TOOLTIP_BAGS_TITLE = "查看背包",
     TOOLTIP_BAGS_DESC = "查看该角色已保存的背包和材料袋内容。",
 
-    TOOLTIP_LEDGER_DESC = "按来源追踪金币收入与支出。",
 
-    TOOLTIP_WARBAND_BANK_TITLE = "战团银行账本",
-    TOOLTIP_WARBAND_BANK_DESC = "点击查看战团银行交易。",
 
-    TOOLTIP_RESTORE_TITLE = "恢复",
-    TOOLTIP_RESTORE_DESC = "将此角色恢复到主页",
 
-    TOOLTIP_IGNORE_TITLE = "忽略",
-    TOOLTIP_IGNORE_DESC = "将此角色从主页移除",
 
-    TOOLTIP_DELETE_TITLE = "删除",
-    TOOLTIP_DELETE_DESC = "永久删除此角色数据",
-    TOOLTIP_DELETE_WARNING = "警告：此操作无法撤销！",
 
-    TOOLTIP_FAVORITE_TITLE = "收藏",
-    TOOLTIP_FAVORITE_DESC = "将此角色固定到列表顶部",
 
     -- Character data displays
-    LABEL_ILVL = "装等：%d",
     LABEL_MPLUS_SCORE = "M+分数：%d",
     LABEL_NO_KEY = "没有M+钥石",
     LABEL_NO_PROFESSIONS = "无专业",
     LABEL_UNKNOWN = "未知",
     LABEL_SKILL_LEVEL = "技能：%d/%d",
     LABEL_CONCENTRATION = "专注：%d/%d",
-    LABEL_CONC_DAILY_RESET = "每日：%d小时 %d分钟",
-    LABEL_CONC_WEEKLY_RESET = "完全重置：%d天 %d小时",
-    LABEL_CONC_FULL = "(已满)",
     LABEL_KNOWLEDGE_AVAILABLE = "可用知识点：%d",
     LABEL_NO_KNOWLEDGE = "没有可用知识点",
-    LABEL_VAULT_PROGRESS = "团：%d/3    M+：%d/3    世界：%d/3",
-    BUTTON_KNOWLEDGE = "知识",
-    BUTTON_PROFS = "专业",
 
     TOOLTIP_PROFS_TITLE = "专业",
     TOOLTIP_PROFS_DESC = "查看专注和知识点。",
     TITLE_PROFESSIONS = "%s的专业",
-    TITLE_KNOWLEDGE_TRACKER = "知识追踪器",
-    TOOLTIP_KNOWLEDGE_DESC = "查看已花费、未花费与总知识点",
     LABEL_SPENT = "已花费",
-    LABEL_UNSPENT = "未花费",
-    LABEL_MAX = "最大",
     LABEL_EARNED = "已获得",
     LABEL_TREATISE = "论述",
     LABEL_ARTISAN_QUEST = "工匠",
@@ -186,13 +152,10 @@ local L = {
     LABEL_WEEKLY = "每周",
     LABEL_UNLOCKED = "已解锁",
     LABEL_UNLOCK_REQUIREMENTS = "解锁需求",
-    LABEL_SOURCE_NOTE = "每周来源与追赶进度快照",
     TITLE_KNOWLEDGE_SOURCES = "知识来源",
     TAB_TREASURES = "宝藏",
     LABEL_UNIQUE_TREASURES = "唯一宝藏",
     LABEL_WEEKLY_TREASURES = "每周宝藏",
-    LABEL_HOVER_TREASURE_CHECKLIST = "悬停可查看宝藏清单",
-    LABEL_TREASURE_CLICK_HINT = "点击唯一宝藏以设置路径点",
     LABEL_ZONE = "区域",
     LABEL_COORDINATES = "坐标",
 
@@ -202,7 +165,6 @@ local L = {
     MSG_TOMTOM_NOT_DETECTED = "未检测到 TomTom。",
 
     MSG_TREASURE_BLIZZ_WAYPOINT_SET = "已设置地图路径点：%s（%.1f，%.1f）",
-    TITLE_PROF_TREASURES_FMT = "%s宝藏",
     LABEL_PROFESSION = "专业",
     LABEL_UNIQUE_TREASURE_FMT = "%s唯一宝藏 %d",
     LABEL_WEEKLY_TREASURE_FMT = "%s每周宝藏 %d",
@@ -256,18 +218,13 @@ local L = {
     -- ==========================================================================
     -- RAID LOCKOUTS WINDOW
     -- ==========================================================================
-    TITLE_RAID_FORMAT = "%s的%s%s - 法力熔炉欧米伽",
 
     DIFFICULTY_NORMAL = "普通",
     DIFFICULTY_HEROIC = "英雄",
     DIFFICULTY_MYTHIC = "史诗",
 
     MSG_NO_CHAR_DATA = "未找到角色数据",
-    MSG_NO_PROGRESSION = "没有%s进度记录",
-    MSG_NO_LOCKOUT = "本周没有%s锁定",
 
-    LABEL_BOSS = "首领 %d",
-    LABEL_PROGRESS_COUNT = "%d/8",
     LABEL_MIDNIGHT_SEASON_1 = "午夜第1赛季",
 
     -- ==========================================================================
@@ -277,41 +234,21 @@ local L = {
     LABEL_CURRENT_BALANCE = "当前余额：",
     LABEL_RECENT_TRANSACTIONS = "近期交易：",
     MSG_NO_TRANSACTIONS = "（尚无交易记录）",
-    TIP_RELOAD_SAVE = "提示：切换角色前请先 /reload 以保存数据",
     ACTION_DEPOSITED = "存入",
     ACTION_WITHDREW = "取出",
 
     -- ==========================================================================
     -- CHARACTER LEDGER
     -- ==========================================================================
-    LABEL_RESETS_IN = "%d天 %d小时后重置",
 
-    TAB_SUMMARY = "总览",
-    TAB_SOURCES = "来源",
-    TAB_HISTORY = "记录",
-    TAB_WARBAND = "战团",
-    HEADER_SOURCE = "来源",
-    HEADER_INCOME = "收入",
-    HEADER_EXPENSE = "支出",
 
-    LABEL_TOTAL = "总计",
-    LABEL_NET_PROFIT = "净收益",
-    MSG_NO_GOLD_ACTIVITY = "本周没有金币活动",
-    MSG_NO_TRANSACTIONS_WEEK = "本周没有交易",
 
     -- Ledger source categories
-    LEDGER_QUESTS = "任务",
     LEDGER_AUCTION = "拍卖行",
     LEDGER_TRADE = "交易",
     LEDGER_VENDOR = "商人",
-    LEDGER_REPAIRS = "修理",
     LEDGER_TRANSMOG = "幻化",
-    LEDGER_FLIGHT = "飞行路线",
-    LEDGER_CRAFTING = "制造",
-    LEDGER_CACHE = "宝箱/藏品",
     LEDGER_MAIL = "邮件",
-    LEDGER_LOOT = "拾取",
-    LEDGER_WARBAND_BANK = "战团银行",
     LEDGER_OTHER = "其他",
 
     -- ==========================================================================
@@ -340,14 +277,8 @@ local L = {
     MSG_WEEKLY_RESET = "检测到每周重置！已清除团队锁定。",
     MSG_ALREADY_TRACKED = "该角色已在追踪列表中。",
     MSG_CHAR_ADDED = "%s 已加入追踪。",
-    MSG_RAID_RESET_SEASON = "午夜第1赛季的团队进度已重置！",
-    MSG_CLEARED_PROGRESSION = "已清除 %d 个角色的进度数据。",
-    MSG_WEEKLY_PROFIT_RESET = "已重置 %d 个角色的每周收益追踪。",
-    MSG_WARBAND_BALANCE = "战团：%s",
     MSG_WARBAND_BANK_BALANCE = "战团银行：%s",
     MSG_WEEKLY_DATA_RESET = "已重置 %d 个角色的每周数据。",
-    MSG_RAID_MANUAL_RESET = "已手动重置团队进度！",
-    MSG_CLEARED_DATA = "已清除 %d 个角色的数据。",
 
     -- Prompt to reload when time-played suppression setting changes
     MSG_RELOAD_TIMEPLAYED = "请重新加载界面以使游戏时间消息抑制生效。",
@@ -364,19 +295,13 @@ local L = {
     -- ==========================================================================
     -- LANGUAGE SELECTION
     -- ==========================================================================
-    BUTTON_LANGUAGE = "语言",
-    TOOLTIP_LANGUAGE_TITLE = "语言",
-    TOOLTIP_LANGUAGE_DESC = "更改界面语言",
     TITLE_LANGUAGE_SELECT = "选择语言",
     LANG_AUTO = "自动（检测）",
-    MSG_LANGUAGE_CHANGED = "语言已更改。请重新加载界面以应用所有更改。",
 
     -- ==========================================================================
     -- OPTIONS
     -- ==========================================================================
     BUTTON_OPTIONS = "选项",
-    TOOLTIP_OPTIONS_TITLE = "选项",
-    TOOLTIP_OPTIONS_DESC = "配置 LiteVault 选项",
     TITLE_OPTIONS = "LiteVault 选项",
     OPTION_DISABLE_TIMEPLAYED = "禁用游戏时间追踪",
     OPTION_DISABLE_TIMEPLAYED_DESC = "阻止 /played 消息出现在聊天框",
@@ -412,10 +337,6 @@ local L = {
     LABEL_NO_RECENT_RUNS = "没有近期记录",
     SECTION_MPLUS = "史诗+",
     LABEL_MPLUS_CURRENT_KEY = "当前钥石：",
-    LABEL_RUNS_TODAY = "今日次数：%d",
-    LABEL_RUNS_THIS_WEEK = "本周次数：%d",
-    SECTION_RECENT_MPLUS_RUNS = "近期 M+ 记录",
-    LABEL_NO_RECENT_MPLUS_RUNS = "没有近期 M+ 记录",
 
     -- Month names
     MONTH_1 = "一月",
@@ -512,41 +433,11 @@ local L = {
     ["虚光泥灰"] = "虚光泥灰",
     TELEPORT_PANEL_TITLE = "M+ 传送",
     TELEPORT_CAST_BTN = "传送",
-    TELEPORT_ERR_COMBAT = "战斗中无法传送。",
-    WORLD_EVENT_SALTHERIL = "萨瑟里尔的夜宴",
-    WORLD_EVENT_ABUNDANCE = "丰饶",
-    WORLD_EVENT_HARANIR = "哈拉尼尔传奇",
     WORLD_EVENT_STORMARION = "风暴玛瑞恩突袭",
     TOOLTIP_TREASURE_SET_WAYPOINT = "点击放置 TomTom 路径点",
     MSG_TREASURE_WAYPOINT_SET = "路径点已设置：%s (%.1f, %.1f)",
-    TIME_TODAY = "今天 %H:%M",
     MSG_CAP_WARNING = "副本上限警告！本小时已进入 %d/10 个副本。",
     MSG_CAP_SLOT_OPEN = "副本名额现已空出！(已使用 %d/10)",
-    MSG_RAID_DEBUG_ON = "LiteVault 团队副本调试：开启",
-    MSG_RAID_DEBUG_OFF = "LiteVault 团队副本调试：关闭",
-    MSG_RAID_DEBUG_TIP = "再次使用 /lvraiddbg 可关闭调试输出",
-    MSG_TRACKED_KILL = "已追踪 %s 击杀：%s (%s)",
-    LOCALE_DEBUG_ON = "语言调试模式已开启 - 显示字符串键名",
-    LOCALE_DEBUG_OFF = "语言调试模式已关闭 - 显示翻译文本",
-    LOCALE_BORDERS_ON = "边框模式已开启 - 显示文本边界",
-    LOCALE_BORDERS_HINT = "绿色 = 适配，红色 = 可能溢出",
-    LOCALE_BORDERS_OFF = "边框模式已关闭",
-    LOCALE_FORCED = "语言已强制设为 %s",
-    LOCALE_RESET_TIP = "使用 /lvlocale reset 恢复自动检测",
-    LOCALE_INVALID = "无效语言。有效选项：",
-    LOCALE_RESET = "语言已重置为自动检测：%s",
-    LOCALE_TITLE = "LiteVault 本地化",
-    LOCALE_DETECTED = "检测到的语言：%s",
-    LOCALE_FORCED_TO = "强制语言：%s",
-    LOCALE_DEBUG_KEYS = "调试键：",
-    LOCALE_DEBUG_BORDERS = "调试边框：",
-    LOCALE_ON = "开启",
-    LOCALE_OFF = "关闭",
-    LOCALE_COMMANDS = "命令：",
-    LOCALE_CMD_DEBUG = "/lvlocale debug - 切换键名显示模式",
-    LOCALE_CMD_BORDERS = "/lvlocale borders - 切换文本边界可视化",
-    LOCALE_CMD_LANG = "/lvlocale lang XX - 强制语言（例如 deDE、zhCN）",
-    LOCALE_CMD_RESET = "/lvlocale reset - 重置为自动检测",
     LABEL_QUEST = "任务",
     BUTTON_DASHBOARD = "概览",
     BUTTON_PROFIT = "收益",
@@ -596,7 +487,6 @@ local L = {
     MSG_VAULT_SAVED = "该角色上次登录时保存的宏伟宝库快照。",
     SECTION_DELVE_CURRENCY = "地下堡货币",
     SECTION_UPGRADE_CRESTS = "升级纹章",
-    LABEL_CAP_SHORT = "上限 %s",
     ["午夜宝藏"] = "午夜宝藏",
     ["追踪午夜的四个宝藏成就及其奖励。"] = "追踪午夜的四个宝藏成就及其奖励。",
     ["午夜地下堡行者的荣耀"] = "午夜地下堡行者的荣耀",
@@ -774,8 +664,8 @@ L["BUTTON_WARBAND_BANK_HISTORY"] = "Warband Bank History"
 L["BUTTON_WARBAND_PROFIT_EXPORT"] = "Warband Weekly Profit CSV"
 L["BUTTON_WEEKLY_PROFIT_EXPORT"] = "Weekly Profit CSV"
 L["LABEL_CHARACTER_TIME"] = "Character / Time"
-L["LABEL_CURRENT"] = "Current"
-L["LABEL_DEFENSE_FMT"] = "Defense: %s"
+L["LABEL_CURRENT"] = "当前"
+L["LABEL_DEFENSE_FMT"] = "防御：%s"
 L["LABEL_DETAIL"] = "Detail"
 L["LABEL_DETAILS"] = "Details"
 L["LABEL_GOLD"] = "Gold"
@@ -785,16 +675,14 @@ L["LABEL_LAST_UPDATED"] = "Last Updated"
 L["LABEL_NET"] = "Net"
 L["LABEL_PREVIOUS"] = "Previous"
 L["LABEL_RECENT_HISTORY"] = "Recent History"
-L["LABEL_RUNESTONE"] = "Runestone"
+L["LABEL_RUNESTONE"] = "符文石"
 L["LABEL_SHARE"] = "Share"
 L["LABEL_SOURCE"] = "Source"
 L["LABEL_STATUS"] = "Status"
 L["LABEL_TOKEN_AFFORDABLE"] = "可负担"
 L["LABEL_TOKEN_DELTA"] = "差值"
-L["LABEL_TOKEN_NOT_AFFORDABLE"] = "Cannot Afford"
-L["LABEL_TOKEN_STALE"] = "Stale"
 L["LABEL_WARBAND_WEEKLY_PROFIT"] = "Warband Weekly Profit"
-L["LABEL_WOW_TOKEN"] = "WoW Token:"
+L["LABEL_WOW_TOKEN"] = "时光徽章："
 L["MSG_NIT_TIMEPLAYED_WARNING"] = "NovaInstanceTracker detected. The /played message may be suppressed by NIT even when LiteVault's option is disabled."
 L["MSG_PROFIT_GOAL_INVALID"] = "Enter a valid gold amount."
 L["MSG_PROFIT_GOAL_NOT_SET"] = "No goal set"
@@ -806,7 +694,6 @@ L["MSG_TIMEPLAYED_SUPPRESSED"] = "Time played messages will be suppressed."
 L["MSG_WOW_TOKEN_API_UNAVAILABLE"] = "WoW Token API is unavailable in this client."
 L["MSG_WOW_TOKEN_DATA_UNAVAILABLE"] = "WoW Token data unavailable."
 L["MSG_WOW_TOKEN_VISIT_AH"] = "Visit the Auction House to update WoW Token price."
-L["MSG_WOW_TOKEN_VISIT_AH_SHORT"] = "Visit AH"
 L["TAB_GLYPHS"] = "Glyphs"
 L["TEXT_PROFIT_EXPORT_HINT"] = "Click in the box and press Ctrl+C to copy."
 L["TEXT_PROFIT_EXPORT_SUBTITLE"] = "Copy the CSV text below."
@@ -878,19 +765,17 @@ L["TOOLTIP_LOCK_MINI_FOLIO"] = "Lock Mini Folio"
 L["TOOLTIP_UNLOCK_MINI_FOLIO"] = "Unlock Mini Folio"
 L["TEXT_PROFIT_TOKENS_THIS_MONTH_FMT"] = "本月时光徽章：%d"
 L["TITLE_PROFIT_WOW_TOKENS_THIS_MONTH"] = "本月的魔兽世界时光徽章"
-L["TITLE_WOW_TOKEN_HISTORY"] = "WoW Token History"
+L["TITLE_WOW_TOKEN_HISTORY"] = "时光徽章历史"
 L["TOOLTIP_PROFIT_WOW_TOKENS_THIS_MONTH"] = "统计当前自然月内购买的魔兽世界时光徽章。购买时光徽章的支出不计入利润总额。"
 L["TOOLTIP_RUNESTONE_EVENT"] = "Fortify the Runestones"
 L["TOOLTIP_RUNESTONE_SET_WAYPOINT"] = "Click to set waypoint."
-L["TOOLTIP_WOW_TOKEN_DESC"] = "Last known WoW Token market price."
-L["TOOLTIP_WOW_TOKEN_TITLE"] = "WoW Token"
 
-L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Mount: %s"
+L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "坐骑：%s"
 L["LABEL_INFO"] = "Info"
-L["Achievements"] = "Achievements"
-L["Criteria"] = "Criteria"
-L["Details"] = "Details"
-L["Groups"] = "Groups"
+L["Achievements"] = "成就"
+L["Criteria"] = "条件"
+L["Details"] = "详情"
+L["Groups"] = "分组"
 L["Treasures of Midnight"] = "Treasures of Midnight"
 L["Glory of the Midnight Delver"] = "Glory of the Midnight Delver"
 L["Runestone Rush"] = "Runestone Rush"
@@ -911,10 +796,10 @@ L["Abundance: Prosperous Plentitude!"] = "Abundance: Prosperous Plentitude!"
 
 L["DIFFICULTY_LFR"] = "LFR"
 L["LABEL_VAULT_TIER_FMT"] = "Tier %d"
-L["LABEL_CRESTS"] = "Crests:"
-L["TITLE_MOUNT_DROPS"] = "Mount Drops"
-L["STATUS_COLLECTED_PARENS"] = "(Collected)"
-L["STATUS_UNCOLLECTED_PARENS"] = "(Uncollected)"
+L["LABEL_CRESTS"] = "纹章："
+L["TITLE_MOUNT_DROPS"] = "坐骑掉落"
+L["STATUS_COLLECTED_PARENS"] = "（已收集）"
+L["STATUS_UNCOLLECTED_PARENS"] = "（未收集）"
 
 L["BUTTON_BREAKDOWN"] = "Breakdown"
 L["BUTTON_WARBAND_PROFIT_BREAKDOWN"] = "Warband Breakdown"
@@ -923,7 +808,6 @@ L["LABEL_MAX_RENOWN"] = "最高名望"
 L["LABEL_PARAGON"] = "典范"
 L["LABEL_REWARD_FMT"] = "奖励：%s"
 L["LABEL_REWARD_LOADING"] = "正在加载奖励数据……"
-L["TOOLTIP_FACTION_CARD_HINT"] = "Click to switch this faction."
 L["LABEL_GAINED"] = "收入"
 L["LABEL_TOP_SOURCES"] = "主要来源"
 L["LABEL_TOP_INCOME_SOURCE"] = "最高收入来源"
@@ -933,8 +817,39 @@ L["TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"] = "本周战团获得金币最多的来
 L["TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"] = "本周战团花费金币最多的去向。"
 L["MSG_PROFIT_NO_INCOME"] = "尚未记录收入。"
 L["MSG_PROFIT_NO_SPENDING"] = "尚未记录支出。"
-L["MSG_NO_GOLD_WORLD_QUESTS"] = "No active gold world quests found."
-L["LEDGER_WORLD_QUESTS"] = "World Quests"
+L["BUTTON_DELVES"] = "地下堡"
+L["BUTTON_LABYRINTHS"] = "迷宫"
+L["SECTION_COFFER_KEYS"] = "宝匣钥匙"
+L["LABEL_DELVE_KEYS_FMT"] = "钥匙 %d · 碎片 %d"
+L["LABEL_SHARDS_THIS_WEEK"] = "本周碎片"
+L["SECTION_VAULT_WORLD"] = "宏伟宝库 · 世界"
+L["LABEL_TIER_FMT"] = "层级 %d"
+L["TEXT_VAULT_NEXT_SLOT_FMT"] = "再完成 %d 次解锁下一个栏位"
+L["TEXT_VAULT_ALL_SLOTS"] = "所有栏位已解锁"
+L["SECTION_BOUNTIFUL_TODAY"] = "今日丰裕"
+L["TEXT_BOUNTIFUL_NONE"] = "今日没有丰裕地下堡。"
+L["TEXT_BOUNTIFUL_UNKNOWN"] = "今日尚未检查。"
+L["SECTION_RECENT_DELVES"] = "最近的地下堡"
+L["TEXT_NO_DELVES"] = "尚未记录地下堡。"
+L["SECTION_WARBAND_WORLD_VAULT"] = "战团 · 世界宝库"
+L["LABEL_VAULT_KEYS_FMT"] = "%d / %d · 钥匙 %d"
+L["TEXT_NOT_IN_LABYRINTH"] = "不在迷宫中"
+L["LABEL_CHAMBERS_CLEARED_FMT"] = "已通过 %d 个房间"
+L["SECTION_BEST_RUN"] = "最佳记录"
+L["LABEL_CHAMBERS_FMT"] = "%d 个房间"
+L["TEXT_NO_LABYRINTH_RUNS"] = "尚未记录迷宫进度。"
+L["SECTION_THIS_WEEK"] = "本周"
+L["LABEL_CHAMBERS"] = "房间"
+L["SECTION_WARBAND_BEST_RUN"] = "战团 · 最佳记录"
+L["TEXT_NO_RUNS_YET"] = "暂无记录"
+L["TEXT_DELVES_SUBTITLE"] = "你战团的钥匙、宝库与记录"
+L["TEXT_LABYRINTHS_SUBTITLE"] = "你战团的房间、记录与最佳成绩"
+L["TEXT_INSTANCES_SUBTITLE"] = "你战团的副本记录、每小时上限与旧团本"
+L["TEXT_MPLUS_SUBTITLE"] = "你的钥石、评分、赛季最佳与历史"
+L["TEXT_OPTIONS_SUBTITLE"] = "语言、外观与功能"
+L["SECTION_OPTIONS_APPEARANCE"] = "外观"
+L["SECTION_OPTIONS_FEATURES"] = "功能"
+L["SECTION_OPTIONS_GAME"] = "游戏"
 L["LEDGER_UPGRADE"] = "升级"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] = "禁用符文石地图标记"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS_DESC"] = "不再在永歌森林地图上显示 LiteVault 的符文石标记。"
@@ -952,17 +867,17 @@ L["Abundance Event"] = "Abundance Event"
 L["Legends of the Haranir"] = "Legends of the Haranir"
 L["Darkness Unmade"] = "Darkness Unmade"
 L["Harvesting the Void"] = "Harvesting the Void"
-L["Alchemy"] = "Alchemy"
-L["Blacksmithing"] = "Blacksmithing"
-L["Enchanting"] = "Enchanting"
-L["Engineering"] = "Engineering"
-L["Inscription"] = "Inscription"
-L["Jewelcrafting"] = "Jewelcrafting"
-L["Leatherworking"] = "Leatherworking"
-L["Tailoring"] = "Tailoring"
-L["Herbalism"] = "Herbalism"
-L["Mining"] = "Mining"
-L["Skinning"] = "Skinning"
+L["Alchemy"] = "炼金术"
+L["Blacksmithing"] = "锻造"
+L["Enchanting"] = "附魔"
+L["Engineering"] = "工程学"
+L["Inscription"] = "铭文"
+L["Jewelcrafting"] = "珠宝加工"
+L["Leatherworking"] = "制皮"
+L["Tailoring"] = "裁缝"
+L["Herbalism"] = "草药学"
+L["Mining"] = "采矿"
+L["Skinning"] = "剥皮"
 L["Remnant of Anguish"] = "Remnant of Anguish"
 L["Brimming Arcana"] = "Brimming Arcana"
 L["Voidlight Marl"] = "Voidlight Marl"
@@ -974,20 +889,20 @@ L["Veteran Dawncrest"] = "Veteran Dawncrest"
 L["Champion Dawncrest"] = "Champion Dawncrest"
 L["Hero Dawncrest"] = "Hero Dawncrest"
 L["Myth Dawncrest"] = "Myth Dawncrest"
-L["Raid resync unavailable."] = "Raid resync unavailable."
-L["Time played messages will be suppressed."] = "Time played messages will be suppressed."
-L["Time played messages restored."] = "Time played messages restored."
+L["Raid resync unavailable."] = "团队副本重新同步不可用。"
+L["Time played messages will be suppressed."] = "游戏时间消息将被隐藏。"
+L["Time played messages restored."] = "游戏时间消息已恢复。"
 L["%dm %02ds"] = "%dm %02ds"
-L["LABEL_MOUNTS_FMT"] = "Mounts: %d/%d"
+L["LABEL_MOUNTS_FMT"] = "坐骑：%d/%d"
 L["The Voidspire"] = "The Voidspire"
 L["The Dreamrift"] = "The Dreamrift"
 L["March of Quel'Danas"] = "March of Quel'Danas"
 L["Lady Liadrin Weekly"] = "莉亚德琳女士周常"
-L["Back"] = "Back"
-L["Warband Bank"] = "Warband Bank"
+L["Back"] = "返回"
+L["Warband Bank"] = "战团银行"
 L["Treatise"] = "论述"
 L["Artisan"] = "工匠"
-L["Catch-up"] = "Catch-up"
+L["Catch-up"] = "追赶"
 L["LABEL_MONTHLY_PROFIT"] = "月度利润"
 L["LABEL_TOP_WEEKLY_EARNERS"] = "每周收益最高角色"
 L["LABEL_TOP_MONTHLY_EARNERS"] = "每月收益最高角色"
@@ -1022,7 +937,7 @@ L["BUTTON_CAPTAIN_TOKKA"] = "托卡队长"
 L["LABEL_VALEERA_SANGUINAR"] = "Valeera Sanguinar"
 L["LABEL_SLAYERS_DUELLUM"] = "Slayer's Duellum"
 L["LABEL_MAXIMUM"] = "Maximum"
-L["BUTTON_FACTION_WEEKLIES"] = "Faction Weeklies"
+L["BUTTON_FACTION_WEEKLIES"] = "阵营周常"
 L["TITLE_TREASURES_OF_THE_DAMNED"] = "Treasures of the Damned"
 L["LABEL_COMPLETED"] = "Completed"
 L["LABEL_NOT_COMPLETED"] = "Not Completed"
@@ -1121,6 +1036,29 @@ L.OPTION_DISABLE_VOLUME_FOG = "禁用体积雾"
 L.OPTION_DISABLE_VOLUME_FOG_DESC = "移除体积雾和大气薄雾。关闭此选项会恢复雾效。"
 L.TEXT_MAIL_LAST_CHECKED_FMT = "上次检查：%s"
 L.TEXT_MAIL_OFFLINE_NOTE = "上次已知状态。此角色登录时更新。"
+L["LABEL_GREAT_VAULT"] = "宏伟宝库"
+L["LABEL_PROFIT_THIS_RESET"] = "本次重置以来"
+L["LABEL_PROFIT_THIS_MONTH"] = "本月"
+L["LABEL_ALL_CHARACTERS"] = "所有角色"
+L["LINK_PROFIT_LEDGER"] = "账目"
+L["LINK_PROFIT_HISTORY"] = "历史"
+L["LINK_PROFIT_BREAKDOWN"] = "明细"
+L["TEXT_PROFIT_LIST_TOTAL_FMT"] = "总计 %s"
+L["TEXT_FACTIONS_SUBTITLE"] = "Midnight各阵营的名望，以及谁还需要完成各项每周任务。"
+L["TEXT_FACTION_NO_WEEKLIES_FMT"] = "%s没有可追踪的每周任务。名望显示在左侧。"
+L["LABEL_RENOWN_MAX"] = "满级"
+L["LABEL_RENOWN_MAXIMUM"] = "已满"
+L["LABEL_ACHIEVEMENT_COMPLETE"] = "已完成"
+L["LABEL_ACHIEVEMENT_NOT_AVAILABLE"] = "尚未开放"
+L["TEXT_ACHIEVEMENT_PROGRESS_FMT"] = "已完成 %d/%d"
+L["TEXT_ACHIEVEMENT_CLICK_OPEN"] = "点击打开。"
+L["TEXT_ACHIEVEMENT_NO_DETAILS"] = "此成就没有详细信息。"
+L["TEXT_FACTION_CHOOSE_ONE_FMT"] = "本周选择其一：%s"
+L["TEXT_PROFIT_SOURCE_WOW_TOKEN"] = "时光徽章"
+L.LABEL_STURDY_CHEST_FMT = "坚固的箱子 %d"
+L.LABEL_KNOWLEDGE_TITLE = "知识"
+L.LABEL_CONCENTRATION_TITLE = "专注"
+L.LABEL_SECONDARY_PROFESSIONS = "辅助专业"
 lv.RegisterLocale("zhCN", L)
 
 -- Store for reload functionality

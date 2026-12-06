@@ -4,6 +4,7 @@ local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemI
 -- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
 local GetItemQualityColor = (C_Item and C_Item.GetItemQualityColor) or _G.GetItemQualityColor
 local _, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 
 local PANEL_WIDTH = 446
 local PANEL_HEIGHT = 500
@@ -64,9 +65,6 @@ local RIGHT_COLUMN_SLOTS = {
     [6] = true, [7] = true, [8] = true, [11] = true, [12] = true, [13] = true, [14] = true,
 }
 
-local WEAPON_SLOTS = {
-    [16] = true, [17] = true,
-}
 
 local STATS_GOLD_R = 1
 local STATS_GOLD_G = 0.82

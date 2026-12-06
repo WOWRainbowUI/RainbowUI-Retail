@@ -1,5 +1,6 @@
 -- Currency.lua
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 -- 1. ORDERED LIST (Midnight-only)
@@ -147,16 +148,6 @@ local function RefreshActiveCrestCurrencyIDs()
         end
     end
 end
-
--- TWW currency IDs for Midnight detection (locale-independent)
-local TWW_CURRENCY_IDS = {
-    [2815] = true, -- Resonance Crystals
-    [3008] = true, -- Twilight's Blade Insignia
-    [2914] = true, -- Weathered Ethereal Crest
-    [2915] = true, -- Carved Ethereal Crest
-    [2916] = true, -- Runed Ethereal Crest
-    [2917] = true, -- Gilded Ethereal Crest
-}
 
 local GetCurrencyCapMeta
 local GetCurrencyIDByKeyword
@@ -471,13 +462,34 @@ end)
 lv.LVCurrencyWindow = LVCurrencyWindow
 
 local ROW_WIDTH = 280
-local NAME_COL_WIDTH = 195
+local NAME_COL_WIDTH = 186
+local AMOUNT_COL_WIDTH = 56 -- short amounts ("30.8k", "1.57m") fit with room to spare
 local VALUE_COL_AMOUNT = -8
 local VALUE_COL_ACCOUNT_DIVIDER = -162
 local VALUE_COL_ACCOUNT = -116
 local VALUE_COL_META_DIVIDER = -98
 local VALUE_COL_META = -116
 local VALUE_COL_CAP = -8
+
+-- An amount in the same short form as gold on the dashboard: in full under
+-- 1,000, then "8k", "30.8k", "157k", "1.57m", "12.3m", "157m". The tooltip
+-- still shows the exact amount.
+local function FormatCurrencyAmount(amount)
+    amount = math.max(0, tonumber(amount) or 0)
+    if amount < 1000 then return tostring(math.floor(amount)) end
+    local divisor, suffix = 1000, "k"
+    if amount >= 1000000 then divisor, suffix = 1000000, "m" end
+    local scaled = amount / divisor
+    local decimals = (scaled < 10 and 2) or (scaled < 100 and 1) or 0
+    -- Round down, so 999,999 reads "999k" rather than "1000k".
+    local factor = 10 ^ decimals
+    local value = string.format("%." .. decimals .. "f", math.floor(scaled * factor) / factor)
+    if decimals > 0 then
+        value = value:gsub("(%..-)0+$", "%1"):gsub("%.$", "")
+    end
+    return value .. suffix
+end
+lv.FormatCurrencyAmount = FormatCurrencyAmount
 
 local function ShowCurrencyTooltip(anchor, currencyID)
     if not anchor or not currencyID then
@@ -511,7 +523,7 @@ for i = 1, #CURRENCY_DISPLAY_ORDER do
 
     f.val = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.val:SetPoint("RIGHT", f, "RIGHT", VALUE_COL_AMOUNT, 0)
-    f.val:SetWidth(48)
+    f.val:SetWidth(AMOUNT_COL_WIDTH)
     f.val:SetJustifyH("RIGHT")
     lv.ApplyLocaleFont(f.val, 12) -- Apply crisp font for zhTW
 
@@ -624,13 +636,13 @@ local function RenderCurrencyWindow(charKey)
                 row.sectionTitle:Hide()
                 row.icon:SetTexture((curData and curData.icon) or 134400)
                 row.name:SetText(L[keyword] or keyword) -- Localized when available, fallback to English key
-                row.val:SetText(BreakUpLargeNumbers(amount))
+                row.val:SetText(FormatCurrencyAmount(amount))
                 row.currencyID = currencyID
                 local accountTotal = GetAccountCurrencyTotal(currencyID, amount)
                 if accountTotal and accountTotal ~= amount then
                     row.divider:SetText("/")
                     row.divider:Show()
-                    row.accountVal:SetText(BreakUpLargeNumbers(accountTotal))
+                    row.accountVal:SetText(FormatCurrencyAmount(accountTotal))
                     row.accountVal:Show()
                 else
                     row.divider:Hide()

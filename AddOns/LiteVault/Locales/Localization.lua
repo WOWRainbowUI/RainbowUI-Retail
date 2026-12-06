@@ -15,7 +15,7 @@ lv.L = L
 
 function lv.GetAddonVersion()
     local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
-    return (type(version) == "string" and version ~= "") and version or "12.1.5.1"
+    return (type(version) == "string" and version ~= "") and version or "12.1.7.1"
 end
 
 -- =============================================================================
@@ -40,6 +40,39 @@ function lv.GetLocale()
         return lv.localeDebug.forcedLocale
     end
     return GetLocale()
+end
+
+-- Font files that carry each language's characters. Every retail client ships
+-- these, because Blizzard's own font families point at them.
+local LOCALE_FONT_FILES = {
+    zhCN = "Fonts\\ARKai_T.ttf",
+    zhTW = "Fonts\\bLEI00D.ttf",
+    koKR = "Fonts\\2002.TTF",
+    ruRU = "Fonts\\FRIZQT___CYR.TTF",
+}
+lv.LOCALE_FONT_FILES = LOCALE_FONT_FILES
+
+-- A raw SetFont(path) drops the font family that lets WoW fall back to other
+-- alphabets. When LiteVault is forced to a language the game client is not in,
+-- the client's default font has no glyphs for it (Chinese shows as boxes), so
+-- pick that language's font instead. Wrap the path of every text SetFont call.
+function lv.LocaleFont(path)
+    local forced = lv.localeDebug.forcedLocale
+    if not forced then return path end
+    local client = GetLocale and GetLocale() or "enUS"
+    if forced == client then return path end
+    return LOCALE_FONT_FILES[forced] or path
+end
+
+-- " · " between two parts of a line ("Human · Fire"). WoW's Cyrillic font has no
+-- middle dot (it draws a box), so use a plain dash wherever that font is in
+-- use: a Russian client, or LiteVault set to Russian.
+function lv.TextSeparator()
+    local client = GetLocale and GetLocale() or "enUS"
+    if client == "ruRU" or lv.localeDebug.forcedLocale == "ruRU" then
+        return " - "
+    end
+    return " \194\183 "
 end
 
 -- Register locale strings (called by each locale file)
@@ -209,37 +242,6 @@ function lv.ResetLocale()
 end
 
 -- Add debug border to a FontString
-function lv.AddDebugBorder(fontString)
-    if not lv.localeDebug.showBorders then return end
-    if not fontString or not fontString.GetStringWidth then return end
-
-    -- Get dimensions
-    local textWidth = fontString:GetStringWidth()
-    local textHeight = fontString:GetStringHeight()
-    local containerWidth = fontString:GetWidth()
-
-    -- Determine if overflowing (text wider than container, if container is set)
-    local isOverflowing = containerWidth > 0 and textWidth > containerWidth
-
-    -- Create or get border texture
-    if not fontString.lvDebugBorder then
-        local border = fontString:GetParent():CreateTexture(nil, "OVERLAY")
-        border:SetPoint("TOPLEFT", fontString, "TOPLEFT", -1, 1)
-        border:SetPoint("BOTTOMRIGHT", fontString, "BOTTOMRIGHT", 1, -1)
-        border:SetColorTexture(0, 0, 0, 0)
-        fontString.lvDebugBorder = border
-        table.insert(borderedElements, fontString)
-    end
-
-    -- Set border color based on overflow status
-    if isOverflowing then
-        fontString.lvDebugBorder:SetColorTexture(1, 0, 0, 0.3) -- Red = overflow
-    else
-        fontString.lvDebugBorder:SetColorTexture(0, 1, 0, 0.2) -- Green = fits
-    end
-    fontString.lvDebugBorder:Show()
-end
-
 -- Clear all debug borders
 function lv.ClearAllBorders()
     for _, fontString in ipairs(borderedElements) do
@@ -389,14 +391,6 @@ function lv.ApplyLocaleFont(fontString, size)
     -- Blizzard's locale-aware font objects already handle CJK correctly.
     -- Forcing UNIT_NAME_FONT here causes missing-glyph squares on some zh clients.
     -- Keep this as a no-op so existing font objects render with the client's proper locale font.
-end
-
-function lv.IsCJKLocale()
-    return lv.Layout and lv.Layout.isCJK
-end
-
-function lv.IsWideTextLocale()
-    return lv.Layout and lv.Layout.isWideTextLocale
 end
 
 -- Re-initialize layout when locale changes

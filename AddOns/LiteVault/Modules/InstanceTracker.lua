@@ -112,6 +112,36 @@ local function IsLegacyRaid(playerLevel, difficultyID, mapID, instanceName)
     return false
 end
 
+-- True when a raid is one of this season's configured raids.
+local function IsCurrentSeasonRaid(instanceName, instanceID)
+    local seasonKey = lv.ResolveConfiguredRaid and lv.ResolveConfiguredRaid(instanceName, instanceID)
+    local season = seasonKey and lv.RAID_SEASONS and lv.RAID_SEASONS[seasonKey]
+    return season ~= nil and season.category == "current" and seasonKey == lv.CURRENT_RAID_SEASON
+end
+
+-- Runs saved before a current-season raid was configured (The Unbinding of
+-- Kith'ix, before 12.1.5 support) were labeled legacy. Relabel them, and drop
+-- them from the legacy raid list. Safe to run on every login.
+function lv.InstanceTracker.RelabelCurrentSeasonRaids()
+    EnsureDB()
+    local fixed = 0
+    for _, run in ipairs(LiteVaultDB.instances.runs or {}) do
+        if type(run) == "table" and run.type == "raid" and run.isLegacy and IsCurrentSeasonRaid(run.name, run.instanceID) then
+            run.isLegacy = false
+            fixed = fixed + 1
+        end
+    end
+    local legacy = LiteVaultDB.legacyRaids and LiteVaultDB.legacyRaids.runs or {}
+    for i = #legacy, 1, -1 do
+        local run = legacy[i]
+        if type(run) == "table" and IsCurrentSeasonRaid(run.name, run.instanceID) then
+            table.remove(legacy, i)
+            fixed = fixed + 1
+        end
+    end
+    return fixed
+end
+
 local function PersistCompletedRun(run)
     if not run or run.practiceRun or (run.isMythicPlus and not run.mplusCompleted) or run.mplusPersisted then return false end
     -- Defensive dedupe: we may get repeated exit transitions when zoning/reloading.
@@ -665,6 +695,10 @@ tracker:SetScript("OnEvent", function(_, event, ...)
     end
 
     EnsureDB()
+    if event == "PLAYER_ENTERING_WORLD" and not lv.InstanceTracker.relabeledRaids then
+        lv.InstanceTracker.relabeledRaids = true
+        lv.InstanceTracker.RelabelCurrentSeasonRaids()
+    end
     if not lv.InstanceTracker.currentRun and LiteVaultDB.instances.current then
         if not LiteVaultDB.instances.current.finalized then
             lv.InstanceTracker.currentRun = CopyRun(LiteVaultDB.instances.current)

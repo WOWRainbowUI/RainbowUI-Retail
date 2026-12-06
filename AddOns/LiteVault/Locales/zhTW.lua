@@ -5,7 +5,6 @@ local L = {
     -- ==========================================================================
     -- ADDON INFO
     -- ==========================================================================
-    ADDON_NAME = "LiteVault",
 
     -- ==========================================================================
     -- COMMON UI ELEMENTS
@@ -47,8 +46,6 @@ local L = {
     TOOLTIP_RAID_LOCKOUTS_DESC = "查看團隊鎖定與進度",
     TOOLTIP_ACTIONS_TITLE = "角色動作",
     TOOLTIP_ACTIONS_DESC = "開啟動作選單",
-    TOOLTIP_THEME_TITLE = "切換主題",
-    TOOLTIP_THEME_DESC = "在暗色與亮色主題間切換",
     TOOLTIP_FILTER_TITLE = "地圖篩選",
     TOOLTIP_FILTER_DESC = "點一下查看完整清單",
     TOOLTIP_WORLD_EVENTS_TITLE = "世界活動",
@@ -79,7 +76,6 @@ local L = {
     LABEL_WEEKLY_QUESTS = "%s的每週任務",
     LABEL_WEEKLY_COMPLETION_SUMMARY = "%d / %d 已完成",
     BUTTON_WEEKLIES = "每週",
-    BUTTON_EVENTS = "事件",
     BUTTON_FACTIONS = "陣營",
     BUTTON_AMANI_TRIBE = "阿曼尼部族",
     BUTTON_HARATI = "哈拉提",
@@ -91,15 +87,12 @@ local L = {
     LABEL_RENOWN = "聲望",
     LABEL_RENOWN_LEVEL = "等級",
     LABEL_RENOWN_UNAVAILABLE = "名望資料不可用",
-    WARNING_EVENT_QUESTS = "部分活動目前在遊戲內仍有問題或尚未解鎖。",
 
-    WARNING_WEEKLY_HARATI_CHOICE = "警告！一旦選擇了哈拉尼爾傳說任務，該選擇將鎖定至整個帳號。",
     WARNING_WEEKLY_RUNESTONES = "警告！請謹慎選擇符文石任務。一旦你本週選定一個，該選擇就會鎖定到整個帳號。",
     MSG_NO_WEEKLY_QUESTS_CONFIGURED = "此陣營尚未設定每週任務。",
     LABEL_WEEKLY_PROFIT = "本週收益：",
     LABEL_WARBAND_PROFIT = "戰隊收益：",
     LABEL_WARBAND_BANK = "戰隊銀行：",
-    LABEL_TOP_EARNERS = "本週最高收入：",
     LABEL_TOTAL_GOLD = "總金幣：%s",
     LABEL_TOTAL_TIME = "總時間：%s",
     LABEL_COMBINED_TIME = "總遊玩時間：%d天 %d小時",
@@ -128,55 +121,33 @@ local L = {
     TOOLTIP_VAULT_DESC = "點擊開啟每週寶庫",
     TOOLTIP_VAULT_ACTIVE_ONLY = "開啟每週寶庫。",
     TOOLTIP_VAULT_ALT_ONLY = "每週寶庫只能為目前啟用的角色開啟。",
+
     TOOLTIP_CURRENCY_TITLE = "貨幣",
     TOOLTIP_CURRENCY_DESC = "點一下查看完整清單。",
 
     TOOLTIP_BAGS_TITLE = "查看背包",
     TOOLTIP_BAGS_DESC = "查看此角色已儲存的背包和材料袋內容。",
 
-    TOOLTIP_LEDGER_DESC = "依來源追蹤金幣收入與支出。",
 
-    TOOLTIP_WARBAND_BANK_TITLE = "戰隊銀行帳本",
-    TOOLTIP_WARBAND_BANK_DESC = "點一下查看戰隊銀行交易。",
 
-    TOOLTIP_RESTORE_TITLE = "還原",
-    TOOLTIP_RESTORE_DESC = "將此角色還原到主頁",
 
-    TOOLTIP_IGNORE_TITLE = "忽略",
-    TOOLTIP_IGNORE_DESC = "將此角色從主頁移除",
 
-    TOOLTIP_DELETE_TITLE = "刪除",
-    TOOLTIP_DELETE_DESC = "永久刪除此角色資料",
-    TOOLTIP_DELETE_WARNING = "警告：此動作無法復原！",
 
-    TOOLTIP_FAVORITE_TITLE = "最愛",
-    TOOLTIP_FAVORITE_DESC = "將此角色釘選到清單頂端",
 
     -- Character data displays
-    LABEL_ILVL = "裝等：%d",
     LABEL_MPLUS_SCORE = "M+分數：%d",
     LABEL_NO_KEY = "沒有M+鑰石",
     LABEL_NO_PROFESSIONS = "無專業",
     LABEL_UNKNOWN = "未知",
     LABEL_SKILL_LEVEL = "技能：%d/%d",
     LABEL_CONCENTRATION = "專注：%d/%d",
-    LABEL_CONC_DAILY_RESET = "每日：%d小時 %d分鐘",
-    LABEL_CONC_WEEKLY_RESET = "完全重置：%d天 %d小時",
-    LABEL_CONC_FULL = "(已滿)",
     LABEL_KNOWLEDGE_AVAILABLE = "可用知識點：%d",
     LABEL_NO_KNOWLEDGE = "沒有可用知識點",
-    LABEL_VAULT_PROGRESS = "團：%d/3    M+：%d/3    世界：%d/3",
-    BUTTON_KNOWLEDGE = "知識",
-    BUTTON_PROFS = "專業",
 
     TOOLTIP_PROFS_TITLE = "專業",
     TOOLTIP_PROFS_DESC = "檢視專注與知識點。",
     TITLE_PROFESSIONS = "%s的專業",
-    TITLE_KNOWLEDGE_TRACKER = "知識追蹤器",
-    TOOLTIP_KNOWLEDGE_DESC = "檢視已花費、未花費與總知識點",
     LABEL_SPENT = "已花費",
-    LABEL_UNSPENT = "未花費",
-    LABEL_MAX = "上限",
     LABEL_EARNED = "已獲得",
     LABEL_TREATISE = "論文",
     LABEL_ARTISAN_QUEST = "工匠任務",
@@ -184,13 +155,13 @@ local L = {
     LABEL_WEEKLY = "每週",
     LABEL_UNLOCKED = "已解鎖",
     LABEL_UNLOCK_REQUIREMENTS = "解鎖需求",
-    LABEL_SOURCE_NOTE = "每週來源與追趕進度快照",
     TITLE_KNOWLEDGE_SOURCES = "知識來源",
     TAB_TREASURES = "寶藏",
     LABEL_UNIQUE_TREASURES = "一次性寶藏",
     LABEL_WEEKLY_TREASURES = "每週寶藏",
     LABEL_HOVER_TREASURE_CHECKLIST = "滑鼠指向可查看寶藏清單",
     LABEL_TREASURE_CLICK_HINT = "點擊一次性寶藏以設置路線點",
+
     LABEL_ZONE = "區域",
     LABEL_COORDINATES = "座標",
     TOOLTIP_TREASURE_SET_BLIZZ_WAYPOINT = "點一下設定地圖路線點",
@@ -199,7 +170,6 @@ local L = {
     MSG_TOMTOM_NOT_DETECTED = "未偵測到 TomTom。",
 
     MSG_TREASURE_BLIZZ_WAYPOINT_SET = "已設置地圖路線點：%s（%.1f，%.1f）",
-    TITLE_PROF_TREASURES_FMT = "%s寶藏",
     LABEL_PROFESSION = "專業",
     LABEL_UNIQUE_TREASURE_FMT = "%s一次性寶藏 %d",
     LABEL_WEEKLY_TREASURE_FMT = "%s每週寶藏 %d",
@@ -253,18 +223,13 @@ local L = {
     -- ==========================================================================
     -- RAID LOCKOUTS WINDOW
     -- ==========================================================================
-    TITLE_RAID_FORMAT = "%s的%s%s - 法力熔爐奧米加",
 
     DIFFICULTY_NORMAL = "普通",
     DIFFICULTY_HEROIC = "英雄",
     DIFFICULTY_MYTHIC = "傳奇",
 
     MSG_NO_CHAR_DATA = "找不到角色資料",
-    MSG_NO_PROGRESSION = "沒有%s進度記錄",
-    MSG_NO_LOCKOUT = "本週沒有%s鎖定",
 
-    LABEL_BOSS = "首領 %d",
-    LABEL_PROGRESS_COUNT = "%d/8",
     LABEL_MIDNIGHT_SEASON_1 = "至暗之夜第1賽季",
 
     -- ==========================================================================
@@ -274,41 +239,21 @@ local L = {
     LABEL_CURRENT_BALANCE = "目前餘額：",
     LABEL_RECENT_TRANSACTIONS = "最近交易：",
     MSG_NO_TRANSACTIONS = "（尚無交易紀錄）",
-    TIP_RELOAD_SAVE = "提示：切換角色前請先 /reload 以儲存資料",
     ACTION_DEPOSITED = "存入",
     ACTION_WITHDREW = "提領",
 
     -- ==========================================================================
     -- CHARACTER LEDGER
     -- ==========================================================================
-    LABEL_RESETS_IN = "%d天 %d小時後重置",
 
-    TAB_SUMMARY = "總覽",
-    TAB_SOURCES = "來源",
-    TAB_HISTORY = "紀錄",
-    TAB_WARBAND = "戰隊",
-    HEADER_SOURCE = "來源",
-    HEADER_INCOME = "收入",
-    HEADER_EXPENSE = "支出",
 
-    LABEL_TOTAL = "總計",
-    LABEL_NET_PROFIT = "淨收益",
-    MSG_NO_GOLD_ACTIVITY = "本週沒有金幣活動",
-    MSG_NO_TRANSACTIONS_WEEK = "本週沒有交易",
 
     -- Ledger source categories
-    LEDGER_QUESTS = "任務",
     LEDGER_AUCTION = "拍賣場",
     LEDGER_TRADE = "交易",
     LEDGER_VENDOR = "商人",
-    LEDGER_REPAIRS = "修裝",
     LEDGER_TRANSMOG = "塑形",
-    LEDGER_FLIGHT = "飛行路線",
-    LEDGER_CRAFTING = "製作",
-    LEDGER_CACHE = "寶箱/藏寶",
     LEDGER_MAIL = "郵件",
-    LEDGER_LOOT = "拾取",
-    LEDGER_WARBAND_BANK = "戰隊銀行",
     LEDGER_OTHER = "其他",
 
     -- ==========================================================================
@@ -337,14 +282,8 @@ local L = {
     MSG_WEEKLY_RESET = "偵測到每週重置！已清除團隊鎖定。",
     MSG_ALREADY_TRACKED = "此角色已在追蹤清單中。",
     MSG_CHAR_ADDED = "%s 已加入追蹤。",
-    MSG_RAID_RESET_SEASON = "至暗之夜第1賽季的團隊進度已重置！",
-    MSG_CLEARED_PROGRESSION = "已清除 %d 個角色的進度資料。",
-    MSG_WEEKLY_PROFIT_RESET = "已重置 %d 個角色的每週收益追蹤。",
-    MSG_WARBAND_BALANCE = "戰隊：%s",
     MSG_WARBAND_BANK_BALANCE = "戰隊銀行：%s",
     MSG_WEEKLY_DATA_RESET = "已重置 %d 個角色的每週資料。",
-    MSG_RAID_MANUAL_RESET = "已手動重置團隊進度！",
-    MSG_CLEARED_DATA = "已清除 %d 個角色的資料。",
 
     -- Prompt to reload when time-played suppression setting changes
     MSG_RELOAD_TIMEPLAYED = "請重新載入介面以套用遊玩時間訊息抑制。",
@@ -361,12 +300,8 @@ local L = {
     -- ==========================================================================
     -- LANGUAGE SELECTION
     -- ==========================================================================
-    BUTTON_LANGUAGE = "語言",
-    TOOLTIP_LANGUAGE_TITLE = "語言",
-    TOOLTIP_LANGUAGE_DESC = "更改介面語言",
     TITLE_LANGUAGE_SELECT = "選擇語言",
     LANG_AUTO = "自動（偵測）",
-    MSG_LANGUAGE_CHANGED = "語言已變更。請重新載入介面以套用所有變更。",
 
     -- ==========================================================================
     -- OPTIONS
@@ -375,6 +310,7 @@ local L = {
     TOOLTIP_OPTIONS_TITLE = "設定",
     TOOLTIP_OPTIONS_DESC = "設定戰隊追蹤選項",
     TITLE_OPTIONS = "戰隊追蹤設定",
+
     OPTION_DISABLE_TIMEPLAYED = "停用遊玩時間追蹤",
     OPTION_DISABLE_TIMEPLAYED_DESC = "防止 /played 訊息出現在聊天視窗",
     OPTION_ENABLE_24HR_CLOCK = "啟用 24 小時制時鐘",
@@ -409,10 +345,6 @@ local L = {
     LABEL_NO_RECENT_RUNS = "沒有近期紀錄",
     SECTION_MPLUS = "傳奇+",
     LABEL_MPLUS_CURRENT_KEY = "目前鑰石：",
-    LABEL_RUNS_TODAY = "今日次數：%d",
-    LABEL_RUNS_THIS_WEEK = "本週次數：%d",
-    SECTION_RECENT_MPLUS_RUNS = "近期 M+ 紀錄",
-    LABEL_NO_RECENT_MPLUS_RUNS = "沒有近期 M+ 紀錄",
 
     -- Month names
     MONTH_1 = "一月",
@@ -545,6 +477,7 @@ local L = {
     LOCALE_CMD_BORDERS = "/lvlocale borders - 切換文字邊界視覺化",
     LOCALE_CMD_LANG = "/lvlocale lang XX - 強制語言（例如 deDE、zhCN）",
     LOCALE_CMD_RESET = "/lvlocale reset - 重設為自動偵測",
+
     LABEL_QUEST = "任務",
     BUTTON_DASHBOARD = "概覽",
     BUTTON_PROFIT = "收益",
@@ -701,6 +634,111 @@ local L = {
     ["Title: \"Dustlord\""] = "頭銜：「粉塵之主」",
     ["Title: \"Chronicler of the Haranir\""] = "頭銜：「哈拉尼爾撰史者」",
     ["home reward labels:"] = "住家獎勵標籤：",
+    ["午夜寶藏"] = "午夜寶藏",
+    ["追蹤午夜的四個寶藏成就與其獎勵。"] = "追蹤午夜的四個寶藏成就與其獎勵。",
+    ["午夜探究者的榮耀"] = "午夜探究者的榮耀",
+    ["完成「午夜探究者的榮耀」以獲得這隻坐騎。"] = "完成「午夜探究者的榮耀」以獲得這隻坐騎。",
+    ["追蹤午夜的四個稀有成就與區域稀有獎勵。"] = "追蹤午夜的四個稀有成就與區域稀有獎勵。",
+    ["追蹤午夜的四個稀有成就。"] = "追蹤午夜的四個稀有成就。",
+    ["完成此區域的五個望遠鏡。"] = "完成此區域的五個望遠鏡。",
+    ["完成全部四個午夜探究者支援成就，以完成這個綜合成就。"] = "完成全部四個午夜探究者支援成就，以完成這個綜合成就。",
+    ["赤紅龍鷹"] = "赤紅龍鷹",
+    ["巨型螳螂"] = "巨型螳螂",
+    ["成就"] = "成就",
+    ["獎勵"] = "獎勵",
+    ["詳細資訊"] = "詳細資訊",
+    ["條件"] = "條件",
+    ["資訊"] = "資訊",
+    ["共用掉落"] = "共用掉落",
+    ["群組"] = "群組",
+    ["返回群組"] = "返回群組",
+    ["未知"] = "未知",
+    ["物品"] = "物品",
+    ["未列出成就獎勵。"] = "未列出成就獎勵。",
+    ["點擊以設定路徑點。"] = "點擊以設定路徑點。",
+    ["點擊以開啟此追蹤器。"] = "點擊以開啟此追蹤器。",
+    ["追蹤器尚未加入。"] = "追蹤器尚未加入。",
+    ["座標待補充。"] = "座標待補充。",
+    ["在此完成洞穴流程以取得進度。"] = "在此完成洞穴流程以取得進度。",
+    ["使用潛伏祕法為符文石充能，以啟動它的防禦事件。"] = "使用潛伏祕法為符文石充能，以啟動它的防禦事件。",
+    ["成就進度來源："] = "成就進度來源：",
+    ["風暴艾里昂突襲"] = "風暴艾里昂突襲",
+    ["永恆繪景"] = "永恆繪景",
+    ["追蹤已知的 Ever-Painting 畫布。x/y 已標記。"] = "追蹤已知的 Ever-Painting 畫布。x/y 已標記。",
+    ["尚未加入 Ever-Painting 的追蹤條目。"] = "尚未加入 Ever-Painting 的追蹤條目。",
+    ["符文石衝刺"] = "符文石衝刺",
+    ["追蹤已知的 Runestone Rush 條目。x/y 已標記。"] = "追蹤已知的 Runestone Rush 條目。x/y 已標記。",
+    ["尚未加入 Runestone Rush 的追蹤條目。"] = "尚未加入 Runestone Rush 的追蹤條目。",
+    ["派對必須繼續"] = "派對必須繼續",
+    ["追蹤「派對必須繼續」的四個陣營邀請。x/y 已標記。"] = "追蹤「派對必須繼續」的四個陣營邀請。x/y 已標記。",
+    ["尚未加入「派對必須繼續」的追蹤條目。"] = "尚未加入「派對必須繼續」的追蹤條目。",
+    ["探索追蹤器"] = "探索追蹤器",
+    ["追蹤 Explore Eversong Woods 的進度。x/y 已標記。"] = "追蹤 Explore Eversong Woods 的進度。x/y 已標記。",
+    ["尚未加入 Explore Eversong Woods 的追蹤條目。"] = "尚未加入 Explore Eversong Woods 的追蹤條目。",
+    ["追蹤 Explore Voidstorm 的進度。x/y 已標記。"] = "追蹤 Explore Voidstorm 的進度。x/y 已標記。",
+    ["尚未加入 Explore Voidstorm 的追蹤條目。"] = "尚未加入 Explore Voidstorm 的追蹤條目。",
+    ["追蹤 Explore Zul'Aman 的進度。x/y 已標記。"] = "追蹤 Explore Zul'Aman 的進度。x/y 已標記。",
+    ["尚未加入 Explore Zul'Aman 的追蹤條目。"] = "尚未加入 Explore Zul'Aman 的追蹤條目。",
+    ["追蹤 Explore Harandar 的進度。x/y 已標記。"] = "追蹤 Explore Harandar 的進度。x/y 已標記。",
+    ["尚未加入 Explore Harandar 的追蹤條目。"] = "尚未加入 Explore Harandar 的追蹤條目。",
+    ["追逐的刺激"] = "追逐的刺激",
+    ["在 Voidstorm 中躲避飢渴存在的追捕至少 60 秒。"] = "在 Voidstorm 中躲避飢渴存在的追捕至少 60 秒。",
+    ["這個成就不需要在 LiteVault 中追蹤座標。在 Voidstorm 中撐過飢渴存在事件至少 60 秒。"] = "這個成就不需要在 LiteVault 中追蹤座標。在 Voidstorm 中撐過飢渴存在事件至少 60 秒。",
+    ["尚未加入「追逐的刺激」的追蹤條目。"] = "尚未加入「追逐的刺激」的追蹤條目。",
+    ["沒時間磨爪"] = "沒時間磨爪",
+    ["在擁有 15 層或以上「掠食者追擊」時完成 Harandar 世界任務「利爪執法」。"] = "在擁有 15 層或以上「掠食者追擊」時完成 Harandar 世界任務「利爪執法」。",
+    ["這個成就不需要在 LiteVault 中追蹤座標。在擁有 15 層或以上「掠食者追擊」時完成 Harandar 世界任務「利爪執法」。"] = "這個成就不需要在 LiteVault 中追蹤座標。在擁有 15 層或以上「掠食者追擊」時完成 Harandar 世界任務「利爪執法」。",
+    ["尚未加入「沒時間磨爪」的追蹤條目。"] = "尚未加入「沒時間磨爪」的追蹤條目。",
+    ["從搖籃到墳墓"] = "從搖籃到墳墓",
+    ["嘗試飛往 Harandar 上空高處的 The Cradle。"] = "嘗試飛往 Harandar 上空高處的 The Cradle。",
+    ["飛入 Harandar 上空高處的 The Cradle 以完成這個成就。"] = "飛入 Harandar 上空高處的 The Cradle 以完成這個成就。",
+    ["哈拉尼爾編年史家"] = "哈拉尼爾編年史家",
+    ["這些日誌只會在每週任務「哈拉尼爾傳說」期間出現。處於幻象中時，請留意小地圖上的放大鏡圖示。"] = "這些日誌只會在每週任務「哈拉尼爾傳說」期間出現。處於幻象中時，請留意小地圖上的放大鏡圖示。",
+    ["找回下方列出的哈拉尼爾日誌條目。"] = "找回下方列出的哈拉尼爾日誌條目。",
+    ["找回下方列出的哈拉尼爾日誌條目。x/y 已標記。"] = "找回下方列出的哈拉尼爾日誌條目。x/y 已標記。",
+    ["傳說永不消逝"] = "傳說永不消逝",
+    ["這與每週任務「哈拉尼爾傳說」有關。如果你目前還沒有進度，預計大約需要 7 週完成。"] = "這與每週任務「哈拉尼爾傳說」有關。如果你目前還沒有進度，預計大約需要 7 週完成。",
+    ["守護下方列出的每個哈拉尼爾傳說地點。"] = "守護下方列出的每個哈拉尼爾傳說地點。",
+    ["保護下方列出的每個哈拉尼爾傳說地點。x/y 已標記。"] = "保護下方列出的每個哈拉尼爾傳說地點。x/y 已標記。",
+    ["把牠們拍乾淨"] = "把牠們拍乾淨",
+    ["找出所有藏在 Harandar 的發光飛蛾。x/y 已找到。"] = "找出所有藏在 Harandar 的發光飛蛾。x/y 已找到。",
+    ["尚未加入座標分組。"] = "尚未加入座標分組。",
+    ["這個追蹤器分成 3 組，每組 40 個座標，讓飛蛾路線更容易管理。"] = "這個追蹤器分成 3 組，每組 40 個座標，讓飛蛾路線更容易管理。",
+    ["飛蛾 1-40 會在 Hara'ti 聲望 1 出現，並於聲望 2 可追蹤。"] = "飛蛾 1-40 會在 Hara'ti 聲望 1 出現，並於聲望 2 可追蹤。",
+    ["飛蛾 41-80 會在 Hara'ti 聲望 4 出現，並於聲望 6 可追蹤。"] = "飛蛾 41-80 會在 Hara'ti 聲望 4 出現，並於聲望 6 可追蹤。",
+    ["飛蛾 81-120 會在 Hara'ti 聲望 9 出現，並於聲望 11 可追蹤。"] = "飛蛾 81-120 會在 Hara'ti 聲望 9 出現，並於聲望 11 可追蹤。",
+    ["LiteVault 路線預設你已經解鎖 Hara'ti 聲望 11。"] = "LiteVault 路線預設你已經解鎖 Hara'ti 聲望 11。",
+    ["%s 包含 %d 個飛蛾座標。點擊飛蛾以放置路徑點。"] = "%s 包含 %d 個飛蛾座標。點擊飛蛾以放置路徑點。",
+    ["第 1 組"] = "第 1 組",
+    ["第 2 組"] = "第 2 組",
+    ["第 3 組"] = "第 3 組",
+    ["飛蛾"] = "飛蛾",
+    ["一個奇點問題"] = "一個奇點問題",
+    ["完成 Stormarion Assault 的三波攻勢。x/y 已標記。"] = "完成 Stormarion Assault 的三波攻勢。x/y 已標記。",
+    ["尚未加入「一個奇點問題」的追蹤條目。"] = "尚未加入「一個奇點問題」的追蹤條目。",
+    ["豐饒：繁盛滿盈！"] = "豐饒：繁盛滿盈！",
+    ["在每個地點完成一次豐饒收穫洞穴流程。x/y 已標記。"] = "在每個地點完成一次豐饒收穫洞穴流程。x/y 已標記。",
+    ["你必須在每個地點完成一次豐饒收穫洞穴流程才能獲得進度。只拜訪洞穴是不夠的。"] = "你必須在每個地點完成一次豐饒收穫洞穴流程才能獲得進度。只拜訪洞穴是不夠的。",
+    ["尚未加入「豐饒：繁盛滿盈！」的追蹤條目。"] = "尚未加入「豐饒：繁盛滿盈！」的追蹤條目。",
+    ["祝福祭壇"] = "祝福祭壇",
+    ["觸發每個列出的祝福效果以取得進度。"] = "觸發每個列出的祝福效果以取得進度。",
+    ["觸發每個列出的祝福效果。x/y 已標記。"] = "觸發每個列出的祝福效果。x/y 已標記。",
+    ["綜合成就摘要"] = "綜合成就摘要",
+    ["完成下方列出的 Eversong Woods 成就。x/y 已完成。"] = "完成下方列出的 Eversong Woods 成就。x/y 已完成。",
+    ["完成下方列出的所有 Voidstorm 成就。x/y 已完成。"] = "完成下方列出的所有 Voidstorm 成就。x/y 已完成。",
+    ["完成下方列出的所有 Zul'Aman 成就。x/y 已完成。"] = "完成下方列出的所有 Zul'Aman 成就。x/y 已完成。",
+    ["透過完成下方成就來協助 Hara'ti。x/y 已完成。"] = "透過完成下方成就來協助 Hara'ti。x/y 已完成。",
+    ["透過完成下方成就來集結你的力量對抗 Xal'atath。x/y 已完成。"] = "透過完成下方成就來集結你的力量對抗 Xal'atath。x/y 已完成。",
+    ["尚未加入 Making an Amani Out of You 的追蹤條目。"] = "尚未加入 Making an Amani Out of You 的追蹤條目。",
+    ["尚未加入 That's Aln, Folks! 的追蹤條目。"] = "尚未加入 That's Aln, Folks! 的追蹤條目。",
+    ["尚未加入 Forever Song 的追蹤條目。"] = "尚未加入 Forever Song 的追蹤條目。",
+    ["尚未加入 Yelling into the Voidstorm 的追蹤條目。"] = "尚未加入 Yelling into the Voidstorm 的追蹤條目。",
+    ["尚未加入 Light Up the Night 的追蹤條目。"] = "尚未加入 Light Up the Night 的追蹤條目。",
+    ["坐騎：璀璨花翼"] = "坐騎：璀璨花翼",
+    ["家園裝飾：On'ohia 的呼喚"] = "家園裝飾：On'ohia 的呼喚",
+    ["頭銜：「塵領主」"] = "頭銜：「塵領主」",
+    ["頭銜：「哈拉尼爾編年史家」"] = "頭銜：「哈拉尼爾編年史家」",
+    ["家園獎勵標籤："] = "家園獎勵標籤：",
 }
 
 L["團隊副本重新同步無法使用。"] = "團隊副本重新同步無法使用。"
@@ -773,8 +811,8 @@ L["BUTTON_WARBAND_BANK_HISTORY"] = "Warband Bank History"
 L["BUTTON_WARBAND_PROFIT_EXPORT"] = "Warband Weekly Profit CSV"
 L["BUTTON_WEEKLY_PROFIT_EXPORT"] = "Weekly Profit CSV"
 L["LABEL_CHARACTER_TIME"] = "Character / Time"
-L["LABEL_CURRENT"] = "Current"
-L["LABEL_DEFENSE_FMT"] = "Defense: %s"
+L["LABEL_CURRENT"] = "目前"
+L["LABEL_DEFENSE_FMT"] = "防禦：%s"
 L["LABEL_DETAIL"] = "Detail"
 L["LABEL_DETAILS"] = "Details"
 L["LABEL_GOLD"] = "Gold"
@@ -784,16 +822,14 @@ L["LABEL_LAST_UPDATED"] = "Last Updated"
 L["LABEL_NET"] = "Net"
 L["LABEL_PREVIOUS"] = "Previous"
 L["LABEL_RECENT_HISTORY"] = "Recent History"
-L["LABEL_RUNESTONE"] = "Runestone"
+L["LABEL_RUNESTONE"] = "符文石"
 L["LABEL_SHARE"] = "Share"
 L["LABEL_SOURCE"] = "Source"
 L["LABEL_STATUS"] = "Status"
 L["LABEL_TOKEN_AFFORDABLE"] = "可負擔"
 L["LABEL_TOKEN_DELTA"] = "差值"
-L["LABEL_TOKEN_NOT_AFFORDABLE"] = "Cannot Afford"
-L["LABEL_TOKEN_STALE"] = "Stale"
 L["LABEL_WARBAND_WEEKLY_PROFIT"] = "Warband Weekly Profit"
-L["LABEL_WOW_TOKEN"] = "WoW Token:"
+L["LABEL_WOW_TOKEN"] = "魔獸代幣："
 L["MSG_NIT_TIMEPLAYED_WARNING"] = "NovaInstanceTracker detected. The /played message may be suppressed by NIT even when LiteVault's option is disabled."
 L["MSG_PROFIT_GOAL_INVALID"] = "Enter a valid gold amount."
 L["MSG_PROFIT_GOAL_NOT_SET"] = "No goal set"
@@ -805,7 +841,6 @@ L["MSG_TIMEPLAYED_SUPPRESSED"] = "Time played messages will be suppressed."
 L["MSG_WOW_TOKEN_API_UNAVAILABLE"] = "WoW Token API is unavailable in this client."
 L["MSG_WOW_TOKEN_DATA_UNAVAILABLE"] = "WoW Token data unavailable."
 L["MSG_WOW_TOKEN_VISIT_AH"] = "Visit the Auction House to update WoW Token price."
-L["MSG_WOW_TOKEN_VISIT_AH_SHORT"] = "Visit AH"
 L["TAB_GLYPHS"] = "Glyphs"
 L["TEXT_PROFIT_EXPORT_HINT"] = "Click in the box and press Ctrl+C to copy."
 L["TEXT_PROFIT_EXPORT_SUBTITLE"] = "Copy the CSV text below."
@@ -877,19 +912,17 @@ L["TOOLTIP_LOCK_MINI_FOLIO"] = "Lock Mini Folio"
 L["TOOLTIP_UNLOCK_MINI_FOLIO"] = "Unlock Mini Folio"
 L["TEXT_PROFIT_TOKENS_THIS_MONTH_FMT"] = "本月魔獸代幣：%d"
 L["TITLE_PROFIT_WOW_TOKENS_THIS_MONTH"] = "本月的 WoW 代幣"
-L["TITLE_WOW_TOKEN_HISTORY"] = "WoW Token History"
+L["TITLE_WOW_TOKEN_HISTORY"] = "魔獸代幣歷史"
 L["TOOLTIP_PROFIT_WOW_TOKENS_THIS_MONTH"] = "統計目前日曆月份內購買的 WoW 代幣。代幣購買支出不計入利潤總額。"
 L["TOOLTIP_RUNESTONE_EVENT"] = "Fortify the Runestones"
 L["TOOLTIP_RUNESTONE_SET_WAYPOINT"] = "Click to set waypoint."
-L["TOOLTIP_WOW_TOKEN_DESC"] = "Last known WoW Token market price."
-L["TOOLTIP_WOW_TOKEN_TITLE"] = "WoW Token"
 
-L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Mount: %s"
+L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "坐騎：%s"
 L["LABEL_INFO"] = "Info"
-L["Achievements"] = "Achievements"
-L["Criteria"] = "Criteria"
-L["Details"] = "Details"
-L["Groups"] = "Groups"
+L["Achievements"] = "成就"
+L["Criteria"] = "條件"
+L["Details"] = "詳細資訊"
+L["Groups"] = "分組"
 L["Treasures of Midnight"] = "Treasures of Midnight"
 L["Glory of the Midnight Delver"] = "Glory of the Midnight Delver"
 L["Runestone Rush"] = "Runestone Rush"
@@ -910,10 +943,10 @@ L["Abundance: Prosperous Plentitude!"] = "Abundance: Prosperous Plentitude!"
 
 L["DIFFICULTY_LFR"] = "LFR"
 L["LABEL_VAULT_TIER_FMT"] = "Tier %d"
-L["LABEL_CRESTS"] = "Crests:"
-L["TITLE_MOUNT_DROPS"] = "Mount Drops"
-L["STATUS_COLLECTED_PARENS"] = "(Collected)"
-L["STATUS_UNCOLLECTED_PARENS"] = "(Uncollected)"
+L["LABEL_CRESTS"] = "紋章："
+L["TITLE_MOUNT_DROPS"] = "坐騎掉落"
+L["STATUS_COLLECTED_PARENS"] = "（已收藏）"
+L["STATUS_UNCOLLECTED_PARENS"] = "（未收藏）"
 
 L["BUTTON_BREAKDOWN"] = "Breakdown"
 L["BUTTON_WARBAND_PROFIT_BREAKDOWN"] = "Warband Breakdown"
@@ -922,7 +955,6 @@ L["LABEL_MAX_RENOWN"] = "最高名望"
 L["LABEL_PARAGON"] = "典範"
 L["LABEL_REWARD_FMT"] = "獎勵：%s"
 L["LABEL_REWARD_LOADING"] = "正在載入獎勵資料……"
-L["TOOLTIP_FACTION_CARD_HINT"] = "Click to switch this faction."
 L["LABEL_GAINED"] = "收入"
 L["LABEL_TOP_SOURCES"] = "主要來源"
 L["LABEL_TOP_INCOME_SOURCE"] = "最高收入來源"
@@ -932,8 +964,39 @@ L["TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"] = "本週戰隊獲得金幣最多的來
 L["TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"] = "本週戰隊花費金幣最多的去向。"
 L["MSG_PROFIT_NO_INCOME"] = "尚未記錄收入。"
 L["MSG_PROFIT_NO_SPENDING"] = "尚未記錄支出。"
-L["MSG_NO_GOLD_WORLD_QUESTS"] = "No active gold world quests found."
-L["LEDGER_WORLD_QUESTS"] = "World Quests"
+L["BUTTON_DELVES"] = "探究"
+L["BUTTON_LABYRINTHS"] = "迷宮"
+L["SECTION_COFFER_KEYS"] = "寶匣鑰匙"
+L["LABEL_DELVE_KEYS_FMT"] = "鑰匙 %d · 碎片 %d"
+L["LABEL_SHARDS_THIS_WEEK"] = "本週碎片"
+L["SECTION_VAULT_WORLD"] = "宏偉寶庫 · 世界"
+L["LABEL_TIER_FMT"] = "層級 %d"
+L["TEXT_VAULT_NEXT_SLOT_FMT"] = "再完成 %d 次解鎖下一個欄位"
+L["TEXT_VAULT_ALL_SLOTS"] = "所有欄位已解鎖"
+L["SECTION_BOUNTIFUL_TODAY"] = "今日豐碩"
+L["TEXT_BOUNTIFUL_NONE"] = "今日沒有豐碩探究。"
+L["TEXT_BOUNTIFUL_UNKNOWN"] = "今日尚未檢查。"
+L["SECTION_RECENT_DELVES"] = "最近的探究"
+L["TEXT_NO_DELVES"] = "尚未記錄探究。"
+L["SECTION_WARBAND_WORLD_VAULT"] = "戰隊 · 世界寶庫"
+L["LABEL_VAULT_KEYS_FMT"] = "%d / %d · 鑰匙 %d"
+L["TEXT_NOT_IN_LABYRINTH"] = "不在迷宮中"
+L["LABEL_CHAMBERS_CLEARED_FMT"] = "已通過 %d 個房間"
+L["SECTION_BEST_RUN"] = "最佳紀錄"
+L["LABEL_CHAMBERS_FMT"] = "%d 個房間"
+L["TEXT_NO_LABYRINTH_RUNS"] = "尚未記錄迷宮進度。"
+L["SECTION_THIS_WEEK"] = "本週"
+L["LABEL_CHAMBERS"] = "房間"
+L["SECTION_WARBAND_BEST_RUN"] = "戰隊 · 最佳紀錄"
+L["TEXT_NO_RUNS_YET"] = "尚無紀錄"
+L["TEXT_DELVES_SUBTITLE"] = "你戰隊的鑰匙、寶庫與紀錄"
+L["TEXT_LABYRINTHS_SUBTITLE"] = "你戰隊的房間、紀錄與最佳成績"
+L["TEXT_INSTANCES_SUBTITLE"] = "你戰隊的副本紀錄、每小時上限與舊團隊副本"
+L["TEXT_MPLUS_SUBTITLE"] = "你的鑰石、評分、賽季最佳與歷史"
+L["TEXT_OPTIONS_SUBTITLE"] = "語言、外觀與功能"
+L["SECTION_OPTIONS_APPEARANCE"] = "外觀"
+L["SECTION_OPTIONS_FEATURES"] = "功能"
+L["SECTION_OPTIONS_GAME"] = "遊戲"
 L["LEDGER_UPGRADE"] = "升級"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] = "停用符文石地圖標記"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS_DESC"] = "不再於永歌森林地圖上顯示 LiteVault 的符文石標記。"
@@ -951,17 +1014,17 @@ L["Abundance Event"] = "Abundance Event"
 L["Legends of the Haranir"] = "Legends of the Haranir"
 L["Darkness Unmade"] = "Darkness Unmade"
 L["Harvesting the Void"] = "Harvesting the Void"
-L["Alchemy"] = "Alchemy"
-L["Blacksmithing"] = "Blacksmithing"
-L["Enchanting"] = "Enchanting"
-L["Engineering"] = "Engineering"
-L["Inscription"] = "Inscription"
-L["Jewelcrafting"] = "Jewelcrafting"
-L["Leatherworking"] = "Leatherworking"
-L["Tailoring"] = "Tailoring"
-L["Herbalism"] = "Herbalism"
-L["Mining"] = "Mining"
-L["Skinning"] = "Skinning"
+L["Alchemy"] = "鍊金術"
+L["Blacksmithing"] = "鍛造"
+L["Enchanting"] = "附魔"
+L["Engineering"] = "工程學"
+L["Inscription"] = "銘文學"
+L["Jewelcrafting"] = "珠寶設計"
+L["Leatherworking"] = "製皮"
+L["Tailoring"] = "裁縫"
+L["Herbalism"] = "草藥學"
+L["Mining"] = "採礦"
+L["Skinning"] = "剝皮"
 L["Remnant of Anguish"] = "Remnant of Anguish"
 L["Brimming Arcana"] = "Brimming Arcana"
 L["Voidlight Marl"] = "Voidlight Marl"
@@ -973,20 +1036,20 @@ L["Veteran Dawncrest"] = "Veteran Dawncrest"
 L["Champion Dawncrest"] = "Champion Dawncrest"
 L["Hero Dawncrest"] = "Hero Dawncrest"
 L["Myth Dawncrest"] = "Myth Dawncrest"
-L["Raid resync unavailable."] = "Raid resync unavailable."
-L["Time played messages will be suppressed."] = "Time played messages will be suppressed."
-L["Time played messages restored."] = "Time played messages restored."
+L["Raid resync unavailable."] = "團隊副本重新同步無法使用。"
+L["Time played messages will be suppressed."] = "遊戲時間訊息將被隱藏。"
+L["Time played messages restored."] = "遊戲時間訊息已恢復。"
 L["%dm %02ds"] = "%dm %02ds"
-L["LABEL_MOUNTS_FMT"] = "Mounts: %d/%d"
+L["LABEL_MOUNTS_FMT"] = "坐騎：%d/%d"
 L["The Voidspire"] = "The Voidspire"
 L["The Dreamrift"] = "The Dreamrift"
 L["March of Quel'Danas"] = "March of Quel'Danas"
 L["Lady Liadrin Weekly"] = "莉雅德倫女士每週任務"
-L["Back"] = "Back"
-L["Warband Bank"] = "Warband Bank"
+L["Back"] = "返回"
+L["Warband Bank"] = "戰隊銀行"
 L["Treatise"] = "論述"
 L["Artisan"] = "工匠"
-L["Catch-up"] = "Catch-up"
+L["Catch-up"] = "追趕"
 L["LABEL_MONTHLY_PROFIT"] = "每月利潤"
 L["LABEL_TOP_WEEKLY_EARNERS"] = "每週收益最高角色"
 L["LABEL_TOP_MONTHLY_EARNERS"] = "每月收益最高角色"
@@ -1021,7 +1084,7 @@ L["BUTTON_CAPTAIN_TOKKA"] = "托卡隊長"
 L["LABEL_VALEERA_SANGUINAR"] = "Valeera Sanguinar"
 L["LABEL_SLAYERS_DUELLUM"] = "Slayer's Duellum"
 L["LABEL_MAXIMUM"] = "Maximum"
-L["BUTTON_FACTION_WEEKLIES"] = "Faction Weeklies"
+L["BUTTON_FACTION_WEEKLIES"] = "陣營每週任務"
 L["TITLE_TREASURES_OF_THE_DAMNED"] = "Treasures of the Damned"
 L["LABEL_COMPLETED"] = "Completed"
 L["LABEL_NOT_COMPLETED"] = "Not Completed"
@@ -1120,6 +1183,29 @@ L.OPTION_DISABLE_VOLUME_FOG = "停用體積霧"
 L.OPTION_DISABLE_VOLUME_FOG_DESC = "移除體積霧和大氣霧霾。關閉此選項會恢復霧效。"
 L.TEXT_MAIL_LAST_CHECKED_FMT = "上次檢查：%s"
 L.TEXT_MAIL_OFFLINE_NOTE = "上次已知狀態。此角色登入時更新。"
+L["LABEL_GREAT_VAULT"] = "宏偉寶庫"
+L["LABEL_PROFIT_THIS_RESET"] = "本次重置以來"
+L["LABEL_PROFIT_THIS_MONTH"] = "本月"
+L["LABEL_ALL_CHARACTERS"] = "所有角色"
+L["LINK_PROFIT_LEDGER"] = "帳目"
+L["LINK_PROFIT_HISTORY"] = "歷史"
+L["LINK_PROFIT_BREAKDOWN"] = "明細"
+L["TEXT_PROFIT_LIST_TOTAL_FMT"] = "總計 %s"
+L["TEXT_FACTIONS_SUBTITLE"] = "Midnight各陣營的名望，以及誰還需要完成各項每週任務。"
+L["TEXT_FACTION_NO_WEEKLIES_FMT"] = "%s沒有可追蹤的每週任務。名望顯示在左側。"
+L["LABEL_RENOWN_MAX"] = "滿級"
+L["LABEL_RENOWN_MAXIMUM"] = "已滿"
+L["LABEL_ACHIEVEMENT_COMPLETE"] = "已完成"
+L["LABEL_ACHIEVEMENT_NOT_AVAILABLE"] = "尚未開放"
+L["TEXT_ACHIEVEMENT_PROGRESS_FMT"] = "已完成 %d/%d"
+L["TEXT_ACHIEVEMENT_CLICK_OPEN"] = "點擊開啟。"
+L["TEXT_ACHIEVEMENT_NO_DETAILS"] = "此成就沒有詳細資訊。"
+L["TEXT_FACTION_CHOOSE_ONE_FMT"] = "本週選擇其一：%s"
+L["TEXT_PROFIT_SOURCE_WOW_TOKEN"] = "魔獸代幣"
+L.LABEL_STURDY_CHEST_FMT = "堅固的箱子 %d"
+L.LABEL_KNOWLEDGE_TITLE = "知識"
+L.LABEL_CONCENTRATION_TITLE = "專注"
+L.LABEL_SECONDARY_PROFESSIONS = "輔助專業"
 lv.RegisterLocale("zhTW", L)
 
 -- Store for reload functionality

@@ -1,5 +1,6 @@
 -- Professions.lua - Profession details window for LiteVault
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 local function LT(key, fallback)
     local v = L and L[key]
@@ -372,7 +373,7 @@ function lv.ScanProfessionDetails()
     if declined or not LiteVaultDB[name] then return end
     local db = LiteVaultDB[name]
 
-    local prof1, prof2 = GetProfessions()
+    local prof1, prof2, archaeology, fishing, cooking = GetProfessions()
     local scanTimestamp = time()
     local weeklyResetStart = lv.GetLastWeeklyReset and lv.GetLastWeeklyReset() or nil
 
@@ -518,6 +519,25 @@ function lv.ScanProfessionDetails()
         end
     end
 
+    -- Secondary professions only have a skill level: Cooking, Fishing, Archaeology.
+    local secondary = {}
+    for _, entry in ipairs({ { cooking, "cooking" }, { fishing, "fishing" }, { archaeology, "archaeology" } }) do
+        if entry[1] then
+            -- The 11th value is the expansion tier the skill belongs to ("Dragon Isles Fishing").
+            local profName, icon, skillLevel, maxSkillLevel, _, _, skillLineID, _, _, _, tierName = GetProfessionInfo(entry[1])
+            if profName and profName ~= "" then
+                if type(tierName) ~= "string" or tierName == "" or tierName == profName then tierName = nil end
+                secondary[#secondary + 1] = {
+                    key = entry[2], name = profName, icon = icon, skillLineID = skillLineID, tierName = tierName,
+                    skillLevel = skillLevel or 0, maxSkillLevel = maxSkillLevel or 0,
+                }
+            end
+        end
+    end
+    if #secondary > 0 or #newDetails > 0 then
+        db.secondaryProfessions = secondary
+    end
+
     -- A non-empty scan is authoritative and naturally removes replaced professions.
     if #newDetails > 0 then
         db.professions = {}
@@ -566,8 +586,20 @@ local function GetStoredWeeklySourceData(profData)
     return summary, entries, status
 end
 
+-- ---------------------------------------------------------------------------
+-- Window, Modern look: a darker header bar with the title, a gray status line
+-- under it, a pill switcher for Overview / Weekly / Treasures and a small X.
+-- Each profession is a flat card: icon, name and skill at the top, then the
+-- tab's content (stats, weekly sources, or treasure lists with status pills).
+-- ---------------------------------------------------------------------------
+local PROF_HEADER_HEIGHT = 60
+local PROF_WINDOW_WIDTH = lv.Layout.professionWindowWidth or 760
+local PROF_CARD_WIDTH = PROF_WINDOW_WIDTH - 40
+local PROF_GOLD = { 1, 0.82, 0, 1 }
+local PROF_DARK_TEXT = { 0.23, 0.16, 0, 1 }
+
 local LVProfessionWindow = CreateFrame("Frame", "LiteVaultProfessionWindow", UIParent, "BackdropTemplate")
-LVProfessionWindow:SetSize(lv.Layout.professionWindowWidth or 760, lv.Layout.professionWindowHeight or 540)
+LVProfessionWindow:SetSize(PROF_WINDOW_WIDTH, lv.Layout.professionWindowHeight or 540)
 LVProfessionWindow:SetPoint("CENTER")
 LVProfessionWindow:SetFrameStrata("DIALOG")
 LVProfessionWindow:SetMovable(true)
@@ -576,320 +608,337 @@ LVProfessionWindow:SetToplevel(true)
 LVProfessionWindow:RegisterForDrag("LeftButton")
 LVProfessionWindow:SetScript("OnDragStart", LVProfessionWindow.StartMoving)
 LVProfessionWindow:SetScript("OnDragStop", LVProfessionWindow.StopMovingOrSizing)
-
 LVProfessionWindow:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8X8",
     edgeFile = "Interface\\Buttons\\WHITE8X8",
-    edgeSize = 2,
+    edgeSize = 1,
 })
 lv.EnsureBorderStyle(LVProfessionWindow, "panelStructural")
 LVProfessionWindow:Hide()
 
--- Register for theming
-C_Timer.After(0, function()
-    if lv.RegisterThemedElement then
-        lv.RegisterThemedElement(LVProfessionWindow, function(f, theme)
-            f:SetBackdropColor(unpack(theme.backgroundSolid))
-            lv.ApplyBorderStyle(f, "panelStructural", theme)
-        end)
-        local t = lv.GetTheme()
-        LVProfessionWindow:SetBackdropColor(unpack(t.backgroundSolid))
-        lv.ApplyBorderStyle(LVProfessionWindow, "panelStructural", t)
+local function ProfText(parent, template, size, flags)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    if size then fs:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), size, flags or "") end
+    return fs
+end
+
+-- Status words come as "[Done]"; pills and the status line want "Done".
+local function ProfStatusWord(key)
+    return (tostring(L[key] or key):gsub("^%[", ""):gsub("%]$", ""):gsub("%-", " "))
+end
+
+-- A small rounded label: gold with dark text when done, otherwise the raised
+-- shade with gray text.
+local function CreateProfPill(parent)
+    local pill = CreateFrame("Frame", nil, parent)
+    pill:SetSize(60, 18)
+    pill.text = ProfText(pill, "GameFontHighlightSmall", 10)
+    pill.text:SetPoint("CENTER")
+    pill.text:SetJustifyH("CENTER")
+    return pill
+end
+
+local function SetProfPill(pill, text, done, t)
+    pill.text:SetText(text or "")
+    pill:SetWidth(math.max(44, math.ceil(pill.text:GetStringWidth() or 30) + 18))
+    if done then
+        lv.SetCapsule(pill, PROF_GOLD)
+        pill.text:SetTextColor(unpack(PROF_DARK_TEXT))
+    else
+        lv.SetCapsule(pill, t.buttonBg or t.backgroundAlt)
+        pill.text:SetTextColor(unpack(t.textSecondary or t.textPrimary))
     end
-end)
+    pill:Show()
+end
 
--- Title
-LVProfessionWindow.title = LVProfessionWindow:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-LVProfessionWindow.title:SetPoint("TOPLEFT", 22, -20)
+-- A thin rounded bar: a track and a gold fill.
+local function SetProfBar(bar, fraction, t)
+    fraction = math.max(0, math.min(1, tonumber(fraction) or 0))
+    lv.SetCapsule(bar, t.buttonBg or t.backgroundAlt)
+    local width = math.floor((bar:GetWidth() or 0) * fraction + 0.5)
+    if width < 5 then
+        bar.fill:Hide()
+    else
+        bar.fill:SetWidth(width)
+        bar.fill:Show()
+        lv.SetCapsule(bar.fill, PROF_GOLD)
+    end
+end
 
-LVProfessionWindow.status = LVProfessionWindow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-LVProfessionWindow.status:SetPoint("TOPLEFT", LVProfessionWindow.title, "BOTTOMLEFT", 0, -6)
+-- Header bar and its divider.
+LVProfessionWindow.header = LVProfessionWindow:CreateTexture(nil, "BACKGROUND", nil, 2)
+LVProfessionWindow.header:SetPoint("TOPLEFT", 1, -1)
+LVProfessionWindow.header:SetPoint("TOPRIGHT", -1, -1)
+LVProfessionWindow.header:SetHeight(PROF_HEADER_HEIGHT)
+LVProfessionWindow.headerDivider = LVProfessionWindow:CreateTexture(nil, "BORDER")
+LVProfessionWindow.headerDivider:SetPoint("TOPLEFT", LVProfessionWindow.header, "BOTTOMLEFT", 0, 0)
+LVProfessionWindow.headerDivider:SetPoint("TOPRIGHT", LVProfessionWindow.header, "BOTTOMRIGHT", 0, 0)
+LVProfessionWindow.headerDivider:SetHeight(1)
 
-LVProfessionWindow.updated = LVProfessionWindow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+LVProfessionWindow.title = ProfText(LVProfessionWindow, "GameFontNormalLarge", 16)
+LVProfessionWindow.title:SetPoint("TOPLEFT", 22, -13)
+
+-- "Live · Last Updated: 5m ago" in gray under the title.
+LVProfessionWindow.status = ProfText(LVProfessionWindow, "GameFontHighlightSmall", 11)
+LVProfessionWindow.status:SetPoint("TOPLEFT", LVProfessionWindow.title, "BOTTOMLEFT", 0, -5)
+LVProfessionWindow.updated = ProfText(LVProfessionWindow, "GameFontHighlightSmall", 11)
 LVProfessionWindow.updated:SetPoint("LEFT", LVProfessionWindow.status, "RIGHT", 0, 0)
 
--- Close Button
-local profClose = lv.CreateSmallActionButton(LVProfessionWindow, {
-    width = lv.Layout.professionCloseWidth or 68,
-    height = 28,
-    point = { "TOPRIGHT", -16, -16 },
-    text = L["BUTTON_CLOSE"],
-    fontObject = "GameFontHighlightSmall",
-})
-profClose.Text = profClose.text
-lv.ApplyLocaleFont(profClose.Text, 12)
+-- Small X at the right of the header.
+local profClose = CreateFrame("Button", nil, LVProfessionWindow, "BackdropTemplate")
+profClose:SetSize(30, 30)
+profClose:SetPoint("RIGHT", LVProfessionWindow.header, "RIGHT", -12, 0)
+profClose:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+profClose.lines = {}
+for i, angle in ipairs({ math.pi / 4, -math.pi / 4 }) do
+    local line = profClose:CreateTexture(nil, "OVERLAY")
+    line:SetSize(14, 2)
+    line:SetPoint("CENTER")
+    line:SetColorTexture(1, 1, 1, 1)
+    line:SetRotation(angle)
+    profClose.lines[i] = line
+end
+local function StyleProfClose(btn, hovered)
+    local t = lv.GetTheme()
+    if hovered then
+        local c = t.buttonBgHover
+        btn:SetBackdropColor(c[1], c[2], c[3], 0.6)
+    else
+        btn:SetBackdropColor(0, 0, 0, 0)
+    end
+    for _, line in ipairs(btn.lines) do
+        line:SetVertexColor(unpack(hovered and t.textPrimary or t.textSecondary))
+    end
+end
+profClose:SetScript("OnClick", function() LVProfessionWindow:Hide() end)
+profClose:SetScript("OnEnter", function(self) StyleProfClose(self, true) end)
+profClose:SetScript("OnLeave", function(self) StyleProfClose(self, false) end)
 lv.professionCloseBtn = profClose
 
-local profSourcesTabBtn = lv.CreateInteriorNavigationButton(LVProfessionWindow, {
-    width = lv.Layout.professionTabWidth or 104,
-    height = 30,
-    point = { "TOPLEFT", 20, -66 },
-    text = L["TAB_OVERVIEW"],
-})
-lv.ApplyLocaleFont(profSourcesTabBtn.Text, 12)
+-- One pill-shaped switcher for the three tabs (the active one gold).
+local PROF_TABS = {
+    { key = "overview", label = "TAB_OVERVIEW" },
+    { key = "weekly", label = "LABEL_WEEKLY" },
+    { key = "treasures", label = "TAB_TREASURES" },
+}
+local profSegment = CreateFrame("Frame", nil, LVProfessionWindow)
+profSegment:SetSize(260, 26)
+profSegment:SetPoint("RIGHT", profClose, "LEFT", -12, 0)
+profSegment.items = {}
 
-local profTreasuresTabBtn = lv.CreateInteriorNavigationButton(LVProfessionWindow, {
-    width = lv.Layout.professionTreasureTabWidth or 108,
-    height = 30,
-    text = L["TAB_TREASURES"],
-})
-lv.ApplyLocaleFont(profTreasuresTabBtn.Text, 12)
+local function RefreshProfessionTabButtons()
+    local t = lv.GetTheme()
+    if not t then return end
+    local x = 3
+    for _, item in ipairs(profSegment.items) do
+        item.Text:SetText(L[item.labelKey] or item.labelKey)
+        local width = math.ceil(item.Text:GetStringWidth() or 40) + 24
+        item:SetWidth(width)
+        item:ClearAllPoints()
+        item:SetPoint("LEFT", profSegment, "LEFT", x, 0)
+        x = x + width + 2
+        if item.tabKey == currentProfTab then
+            lv.SetCapsule(item, PROF_GOLD)
+            item.Text:SetTextColor(unpack(PROF_DARK_TEXT))
+        else
+            lv.SetCapsule(item, item.hovered and (t.buttonBg or t.backgroundAlt) or nil)
+            item.Text:SetTextColor(unpack(item.hovered and t.textPrimary or t.textSecondary))
+        end
+    end
+    profSegment:SetWidth(x + 1)
+    lv.SetCapsule(profSegment, t.modernInset or t.backgroundSolid)
+end
 
-local profWeeklyTabBtn = lv.CreateInteriorNavigationButton(LVProfessionWindow, {
-    width = lv.Layout.professionTabWidth or 104,
-    height = 30,
-    point = { "LEFT", profSourcesTabBtn, "RIGHT", 8, 0 },
-    text = L["LABEL_WEEKLY"],
-})
-lv.ApplyLocaleFont(profWeeklyTabBtn.Text, 12)
-profTreasuresTabBtn:SetPoint("LEFT", profWeeklyTabBtn, "RIGHT", 8, 0)
+for _, tab in ipairs(PROF_TABS) do
+    local item = CreateFrame("Button", nil, profSegment)
+    item:SetHeight(20)
+    item.tabKey, item.labelKey = tab.key, tab.label
+    item.Text = ProfText(item, "GameFontHighlightSmall", 11)
+    item.Text:SetPoint("CENTER")
+    item.Text:SetJustifyH("CENTER")
+    item:SetScript("OnEnter", function(self) self.hovered = true; RefreshProfessionTabButtons() end)
+    item:SetScript("OnLeave", function(self) self.hovered = false; RefreshProfessionTabButtons() end)
+    item:SetScript("OnClick", function(self)
+        if currentProfTab == self.tabKey then return end
+        currentProfTab = self.tabKey
+        RefreshProfessionTabButtons()
+        if currentProfChar then lv.ShowProfessionWindow(currentProfChar, true) end
+    end)
+    profSegment.items[#profSegment.items + 1] = item
+end
+LVProfessionWindow.segment = profSegment
 
 local profScroll = CreateFrame("ScrollFrame", nil, LVProfessionWindow)
-profScroll:SetPoint("TOPLEFT", 18, -108)
-profScroll:SetPoint("BOTTOMRIGHT", -22, 18)
+profScroll:SetPoint("TOPLEFT", 20, -(PROF_HEADER_HEIGHT + 14))
+profScroll:SetPoint("BOTTOMRIGHT", -20, 16)
 profScroll:SetClipsChildren(true)
 profScroll:EnableMouseWheel(true)
 
 local profContent = CreateFrame("Frame", nil, profScroll)
-profContent:SetSize((lv.Layout.professionWindowWidth or 760) - 48, 1)
+profContent:SetSize(PROF_CARD_WIDTH, 1)
 profScroll:SetScrollChild(profContent)
 profScroll:SetScript("OnMouseWheel", function(self, delta)
     local maxScroll = math.max(0, profContent:GetHeight() - self:GetHeight())
     self:SetVerticalScroll(math.max(0, math.min(maxScroll, self:GetVerticalScroll() - (delta * 36))))
 end)
 
-local function StyleProfessionTab(btn, active, hovered, theme)
-    local t = theme or lv.GetTheme()
-    lv.StyleInteriorNavigationButton(btn, active, hovered, t, t and (t.backgroundSolid or t.background))
+local function ApplyProfessionWindowTheme(t)
+    t = t or lv.GetTheme()
+    LVProfessionWindow:SetBackdropColor(unpack(t.modernWindow or t.backgroundSolid))
+    lv.ApplyBorderStyle(LVProfessionWindow, "panelStructural", t)
+    local header = t.modernHeader or t.backgroundSolid
+    LVProfessionWindow.header:SetColorTexture(header[1], header[2], header[3], 1)
+    local edge = t.modernBorder or t.borderPrimary
+    LVProfessionWindow.headerDivider:SetColorTexture(edge[1], edge[2], edge[3], edge[4] or 1)
+    LVProfessionWindow.title:SetTextColor(unpack(t.textPrimary))
+    StyleProfClose(profClose, false)
+    RefreshProfessionTabButtons()
 end
-
--- Register close button for theming
-C_Timer.After(0, function()
-    if lv.RegisterThemedElement then
-        lv.RegisterThemedElement(profClose, function(btn, theme)
-            lv.StyleSmallActionButton(btn, false, theme)
-        end)
-        lv.RegisterThemedElement(profSourcesTabBtn, function(btn, theme)
-            StyleProfessionTab(btn, currentProfTab == "overview", false, theme)
-        end)
-        lv.RegisterThemedElement(profTreasuresTabBtn, function(btn, theme)
-            StyleProfessionTab(btn, currentProfTab == "treasures", false, theme)
-        end)
-        lv.RegisterThemedElement(profWeeklyTabBtn, function(btn, theme)
-            StyleProfessionTab(btn, currentProfTab == "weekly", false, theme)
-        end)
-        local t = lv.GetTheme()
-        lv.StyleSmallActionButton(profClose, false, t)
-        StyleProfessionTab(profSourcesTabBtn, true, false, t)
-        StyleProfessionTab(profTreasuresTabBtn, false, false, t)
-        StyleProfessionTab(profWeeklyTabBtn, false, false, t)
-    end
-end)
-
-profClose:SetScript("OnClick", function() LVProfessionWindow:Hide() end)
-profClose:SetScript("OnEnter", function(self)
-    lv.StyleSmallActionButton(self, true)
-end)
-profClose:SetScript("OnLeave", function(self)
-    lv.StyleSmallActionButton(self, false)
-end)
-
-profSourcesTabBtn:SetScript("OnEnter", function(self)
-    StyleProfessionTab(self, currentProfTab == "overview", true)
-end)
-profSourcesTabBtn:SetScript("OnLeave", function(self)
-    StyleProfessionTab(self, currentProfTab == "overview", false)
-end)
-
-profTreasuresTabBtn:SetScript("OnEnter", function(self)
-    StyleProfessionTab(self, currentProfTab == "treasures", true)
-end)
-profTreasuresTabBtn:SetScript("OnLeave", function(self)
-    StyleProfessionTab(self, currentProfTab == "treasures", false)
-end)
-
-profWeeklyTabBtn:SetScript("OnEnter", function(self)
-    StyleProfessionTab(self, currentProfTab == "weekly", true)
-end)
-profWeeklyTabBtn:SetScript("OnLeave", function(self)
-    StyleProfessionTab(self, currentProfTab == "weekly", false)
-end)
-
-local function RefreshProfessionTabButtons()
-    local t = lv.GetTheme()
-    if not t then return end
-    profClose.Text:SetText(L["BUTTON_CLOSE"])
-    profSourcesTabBtn.Text:SetText(L["TAB_OVERVIEW"])
-    profTreasuresTabBtn.Text:SetText(L["TAB_TREASURES"])
-    profWeeklyTabBtn.Text:SetText(L["LABEL_WEEKLY"])
-    local srcActive = (currentProfTab == "overview")
-    local treActive = (currentProfTab == "treasures")
-    local weeklyActive = (currentProfTab == "weekly")
-    StyleProfessionTab(profSourcesTabBtn, srcActive, false, t)
-    StyleProfessionTab(profTreasuresTabBtn, treActive, false, t)
-    StyleProfessionTab(profWeeklyTabBtn, weeklyActive, false, t)
-end
-
-profSourcesTabBtn:SetScript("OnClick", function()
-    if currentProfTab == "overview" then return end
-    currentProfTab = "overview"
-    RefreshProfessionTabButtons()
-    if currentProfChar then
-        lv.ShowProfessionWindow(currentProfChar, true)
-    end
-end)
-
-profTreasuresTabBtn:SetScript("OnClick", function()
-    if currentProfTab == "treasures" then return end
-    currentProfTab = "treasures"
-    RefreshProfessionTabButtons()
-    if currentProfChar then
-        lv.ShowProfessionWindow(currentProfChar, true)
-    end
-end)
-
-profWeeklyTabBtn:SetScript("OnClick", function()
-    if currentProfTab == "weekly" then return end
-    currentProfTab = "weekly"
-    RefreshProfessionTabButtons()
-    if currentProfChar then
-        lv.ShowProfessionWindow(currentProfChar, true)
-    end
-end)
 
 lv.LVProfessionWindow = LVProfessionWindow
 
--- Create profession display rows (max 2 professions)
+-- Profession cards (two professions at most).
+local PROF_STAT_X = 300       -- Overview: first stat column
+local PROF_STAT_GAP = 200     -- Overview: second stat column
+local PROF_LIST_TOP = -66     -- Weekly / Treasures: where the lists start
+local PROF_LIST_ROW = 26
+local PROF_COLUMN_WIDTH = math.floor((PROF_CARD_WIDTH - 48) / 2)
+
+-- A list row: a divider above it, a label at the left and a pill at the right.
+local function CreateProfListRow(parent)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(PROF_COLUMN_WIDTH, PROF_LIST_ROW)
+    row.line = row:CreateTexture(nil, "BORDER")
+    row.line:SetPoint("TOPLEFT")
+    row.line:SetPoint("TOPRIGHT")
+    row.line:SetHeight(1)
+    row.pill = CreateProfPill(row)
+    row.pill:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.text = ProfText(row, "GameFontHighlight", 12)
+    row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
+    row.text:SetPoint("RIGHT", row.pill, "LEFT", -8, 0)
+    row:Hide()
+    return row
+end
+
 local profRows = {}
 for i = 1, 2 do
     local f = CreateFrame("Frame", nil, profContent, "BackdropTemplate")
-    f:SetSize((lv.Layout.professionWindowWidth or 760) - 58, 120)
-    f:SetPoint("TOPLEFT", 4, -4 - ((i-1) * 132))
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    lv.EnsureBorderStyle(f, "panelCompact")
+    f:SetSize(PROF_CARD_WIDTH, 120)
+    f:SetPoint("TOPLEFT", 0, -((i - 1) * 132))
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 
-    -- Profession icon
-    f.iconBadge = CreateCircularBadge(f, "TOPLEFT", f, "TOPLEFT", 16, -18, PROFESSION_WINDOW_BADGE_STYLE)
+    f.iconBadge = CreateCircularBadge(f, "TOPLEFT", f, "TOPLEFT", 16, -14, PROFESSION_WINDOW_BADGE_STYLE)
     f.icon = f.iconBadge.icon
 
-    -- Profession name
-    f.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    f.name:SetPoint("TOPLEFT", f.iconBadge, "TOPRIGHT", 10, -2)
+    f.name = ProfText(f, "GameFontNormalLarge", 15)
+    f.name:SetPoint("TOPLEFT", f.iconBadge, "TOPRIGHT", 12, -1)
     f.name:SetWidth(240)
-    f.name:SetJustifyH("LEFT")
-    f.name:SetWordWrap(false)
-
-    -- Skill level
-    f.skill = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.skill:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -4)
+    f.skill = ProfText(f, "GameFontHighlightSmall", 11)
+    f.skill:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -5)
     f.skill:SetWidth(240)
-    f.skill:SetJustifyH("LEFT")
-    f.skill:SetWordWrap(false)
 
-    -- Concentration bar background
-    f.concBg = f:CreateTexture(nil, "BACKGROUND")
-    f.concBg:SetSize(350, 16)
-    f.concBg:SetPoint("TOPLEFT", 330, -68)
-    f.concBg:SetColorTexture(0.1, 0.1, 0.1, 0.8)
+    -- Overview: Knowledge and Concentration as label-over-value stats.
+    f.knowledgeLabel = ProfText(f, "GameFontHighlightSmall", 10)
+    f.knowledgeLabel:SetPoint("TOPLEFT", PROF_STAT_X, -16)
+    f.knowledge = ProfText(f, "GameFontHighlight", 14)
+    f.knowledge:SetPoint("TOPLEFT", f.knowledgeLabel, "BOTTOMLEFT", 0, -5)
+    f.knowledge:SetWidth(PROF_STAT_GAP - 16)
 
-    -- Concentration bar fill
-    f.concBar = f:CreateTexture(nil, "ARTWORK")
-    f.concBar:SetSize(350, 16)
-    f.concBar:SetPoint("TOPLEFT", f.concBg, "TOPLEFT", 0, 0)
-    f.concBar:SetColorTexture(0.25, 0.4, 0.7, 1) -- Muted blue for concentration
+    f.concLabel = ProfText(f, "GameFontHighlightSmall", 10)
+    f.concLabel:SetPoint("TOPLEFT", PROF_STAT_X + PROF_STAT_GAP, -16)
+    f.concText = ProfText(f, "GameFontHighlight", 14)
+    f.concText:SetPoint("TOPLEFT", f.concLabel, "BOTTOMLEFT", 0, -5)
+    f.concBar = CreateFrame("Frame", nil, f)
+    f.concBar:SetSize(PROF_CARD_WIDTH - PROF_STAT_X - PROF_STAT_GAP - 16, 5)
+    f.concBar:SetPoint("TOPLEFT", f.concText, "BOTTOMLEFT", 0, -7)
+    f.concBar.fill = CreateFrame("Frame", nil, f.concBar)
+    f.concBar.fill:SetPoint("TOPLEFT")
+    f.concBar.fill:SetPoint("BOTTOMLEFT")
+    f.concBar.fill:SetWidth(1)
 
-    -- Concentration bar border (thin 1px border)
-    f.concBorder = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    f.concBorder:SetSize(352, 18)
-    f.concBorder:SetPoint("CENTER", f.concBg, "CENTER", 0, 0)
-    f.concBorder:SetBackdrop({
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    f.concBorder:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+    -- Weekly: knowledge sources as rows with "done / total" pills, two columns.
+    f.sourceRows = {}
+    for idx = 1, 5 do
+        local row = CreateProfListRow(f)
+        local col = (idx <= 3) and 0 or 1
+        local rowIdx = (idx <= 3) and (idx - 1) or (idx - 4)
+        row:SetPoint("TOPLEFT", 16 + col * (PROF_COLUMN_WIDTH + 16), PROF_LIST_TOP - rowIdx * PROF_LIST_ROW)
+        row:EnableMouse(false) -- the card's tooltip lists every source's quests
+        f.sourceRows[idx] = row
+    end
 
-    -- Concentration text
-    f.concText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.concText:SetPoint("CENTER", f.concBg, "CENTER", 0, 0)
-
-    -- Concentration reset times (daily + weekly)
-    f.concReset = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.concReset:SetPoint("TOPLEFT", f.concBg, "BOTTOMLEFT", 0, -4)
-
-    -- Knowledge points
-    f.knowledge = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.knowledge:SetPoint("TOPLEFT", 330, -30)
-    f.knowledge:SetWidth(350)
-    f.knowledge:SetJustifyH("LEFT")
-    f.knowledge:SetWordWrap(false)
-
-    -- Sources summary (always visible in Skills window)
-    f.sourcesTop = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.sourcesTop:SetPoint("TOPLEFT", f.knowledge, "BOTTOMLEFT", 0, -3)
-    f.sourcesBottom = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.sourcesBottom:SetPoint("TOPLEFT", f.sourcesTop, "BOTTOMLEFT", 0, -2)
-
-    f.treasureHint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.treasureHint:SetPoint("TOPLEFT", f.skill, "BOTTOMLEFT", 0, -6)
-    f.treasureHint:Hide()
-
-    f.uniqueHeader = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.uniqueHeader:SetPoint("TOPLEFT", 14, -54)
-    f.uniqueHeader:Hide()
-
-    f.weeklyHeader = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.weeklyHeader:SetPoint("TOPLEFT", 356, -54)
-    f.weeklyHeader:Hide()
+    -- Treasures: a gray label with its count over each list.
+    f.uniqueHeader = ProfText(f, "GameFontHighlightSmall", 10)
+    f.uniqueHeader:SetPoint("TOPLEFT", 16, PROF_LIST_TOP + 4)
+    f.uniqueCount = ProfText(f, "GameFontHighlightSmall", 10)
+    f.uniqueCount:SetPoint("TOPRIGHT", f, "TOPLEFT", 16 + PROF_COLUMN_WIDTH, PROF_LIST_TOP + 4)
+    f.uniqueCount:SetJustifyH("RIGHT")
+    f.weeklyHeader = ProfText(f, "GameFontHighlightSmall", 10)
+    f.weeklyHeader:SetPoint("TOPLEFT", 32 + PROF_COLUMN_WIDTH, PROF_LIST_TOP + 4)
+    f.weeklyCount = ProfText(f, "GameFontHighlightSmall", 10)
+    f.weeklyCount:SetPoint("TOPRIGHT", f, "TOPLEFT", 32 + 2 * PROF_COLUMN_WIDTH, PROF_LIST_TOP + 4)
+    f.weeklyCount:SetJustifyH("RIGHT")
 
     f.treasureButtons = {}
     for idx = 1, 16 do
-        local btn = CreateFrame("Button", nil, f)
-        btn:SetSize(326, 16)
+        local btn = CreateProfListRow(f)
         local col = (idx <= 8) and 0 or 1
-        local rowIdx = ((idx - 1) % 8)
-        btn:SetPoint("TOPLEFT", 14 + (col * 342), -74 - (rowIdx * 18))
-        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        btn.text:SetPoint("LEFT", 0, 0)
-        btn.text:SetJustifyH("LEFT")
-        btn.text:SetWidth(326)
-        btn.text:SetWordWrap(false)
-        btn:Hide()
+        local rowIdx = (idx - 1) % 8
+        btn:SetPoint("TOPLEFT", 16 + col * (PROF_COLUMN_WIDTH + 16), PROF_LIST_TOP - 14 - rowIdx * PROF_LIST_ROW)
         f.treasureButtons[idx] = btn
     end
 
     profRows[i] = f
 end
 
--- Register concentration bar borders for theming
-C_Timer.After(0, function()
-    if lv.RegisterThemedElement then
-        for i = 1, 2 do
-            local row = profRows[i]
-            lv.RegisterThemedElement(row.concBorder, function(border, theme)
-                border:SetBackdropBorderColor(unpack(theme.borderPrimary))
-            end)
-            lv.RegisterThemedElement(row, function(card, theme)
-                card:SetBackdropColor(unpack(theme.backgroundAlt or theme.backgroundSolid))
-                lv.ApplyBorderStyle(card, "panelCompact", theme)
-            end)
-            -- Apply initial theme
-            local t = lv.GetTheme()
-            row.concBorder:SetBackdropBorderColor(unpack(t.borderPrimary))
-            row:SetBackdropColor(unpack(t.backgroundAlt or t.backgroundSolid))
-            lv.ApplyBorderStyle(row, "panelCompact", t)
-        end
-    end
-end)
+-- Secondary professions (Cooking, Fishing, Archaeology): one card on the Overview,
+-- three columns of icon, name, skill and a bar. They have no knowledge or treasures.
+local PROF_SECONDARY_COLUMN = math.floor((PROF_CARD_WIDTH - 32) / 3)
+local profSecondary = CreateFrame("Frame", nil, profContent, "BackdropTemplate")
+profSecondary:SetSize(PROF_CARD_WIDTH, 108)
+profSecondary:SetBackdrop({ bgFile = "Interface\Buttons\WHITE8X8" })
+profSecondary.header = ProfText(profSecondary, "GameFontHighlightSmall", 10)
+profSecondary.header:SetPoint("TOPLEFT", 16, -14)
+profSecondary.entries = {}
+for idx = 1, 3 do
+    local x = 16 + (idx - 1) * PROF_SECONDARY_COLUMN
+    local e = {}
+    e.badge = CreateCircularBadge(profSecondary, "TOPLEFT", profSecondary, "TOPLEFT", x, -36, PROFESSION_WINDOW_BADGE_STYLE)
+    e.name = ProfText(profSecondary, "GameFontHighlight", 13)
+    e.name:SetPoint("TOPLEFT", e.badge, "TOPRIGHT", 10, 0)
+    e.name:SetWidth(PROF_SECONDARY_COLUMN - 62)
+    e.tier = ProfText(profSecondary, "GameFontHighlightSmall", 10)
+    e.tier:SetPoint("TOPLEFT", e.name, "BOTTOMLEFT", 0, -3)
+    e.tier:SetWidth(PROF_SECONDARY_COLUMN - 62)
+    e.tier:SetWordWrap(false)
+    e.skill = ProfText(profSecondary, "GameFontHighlightSmall", 11)
+    e.bar = CreateFrame("Frame", nil, profSecondary)
+    e.bar:SetSize(PROF_SECONDARY_COLUMN - 62, 5)
+    e.bar:SetPoint("TOPLEFT", e.skill, "BOTTOMLEFT", 0, -6)
+    e.bar.fill = CreateFrame("Frame", nil, e.bar)
+    e.bar.fill:SetPoint("TOPLEFT")
+    e.bar.fill:SetPoint("BOTTOMLEFT")
+    e.bar.fill:SetWidth(1)
+    profSecondary.entries[idx] = e
+end
+profSecondary:Hide()
+LVProfessionWindow.secondary = profSecondary
 
 -- No professions text
 local noProfText = profContent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 noProfText:SetPoint("CENTER", 0, 0)
-noProfText:SetText("|cff666666" .. L["LABEL_NO_PROFESSIONS"] .. "|r")
+noProfText:SetText(L["LABEL_NO_PROFESSIONS"])
 noProfText:Hide()
+
+C_Timer.After(0, function()
+    if lv.RegisterThemedElement then
+        lv.RegisterThemedElement(LVProfessionWindow, function(_, theme) ApplyProfessionWindowTheme(theme) end)
+    end
+    ApplyProfessionWindowTheme()
+end)
 
 local QueueTreasureRefreshOnItemLoad
 
@@ -919,9 +968,84 @@ local function GetTreasureZoneName(questID)
     return zoneName
 end
 
+-- Names for treatise and weekly quests whose title the game may not have loaded yet.
+local QUEST_NAME_FALLBACK = {
+    -- Midnight Treatises
+    [95127] = "Thalassian Treatise on Alchemy",
+    [95128] = "Thalassian Treatise on Blacksmithing",
+    [95129] = "Thalassian Treatise on Enchanting",
+    [83728] = "Thalassian Treatise on Engineering",
+    [95130] = "Thalassian Treatise on Herbalism",
+    [95131] = "Thalassian Treatise on Inscription",
+    [95133] = "Thalassian Treatise on Jewelcrafting",
+    [95134] = "Thalassian Treatise on Leatherworking",
+    [95135] = "Thalassian Treatise on Mining",
+    [95136] = "Thalassian Treatise on Skinning",
+    [95137] = "Thalassian Treatise on Tailoring",
+
+    -- Midnight weekly artisan quests
+    [93690] = "Alchemy Services Requested",
+    [93691] = "Blacksmithing Services Requested",
+    [93692] = "Engineering Services Requested",
+    [93693] = "Inscription Services Requested",
+    [93694] = "Jewelcrafting Services Requested",
+    [93695] = "Leatherworking Services Requested",
+    [93696] = "Tailoring Services Requested",
+    [93697] = "Enchanting Trainer Weekly",
+    [93698] = "Enchanting Trainer Weekly",
+    [93699] = "Enchanting Trainer Weekly",
+    [93700] = "Herbalism Trainer Weekly",
+    [93701] = "Herbalism Trainer Weekly",
+    [93702] = "Herbalism Trainer Weekly",
+    [93703] = "Herbalism Trainer Weekly",
+    [93704] = "Herbalism Trainer Weekly",
+    [93705] = "Mining Trainer Weekly",
+    [93706] = "Mining Trainer Weekly",
+    [93707] = "Mining Trainer Weekly",
+    [93708] = "Mining Trainer Weekly",
+    [93709] = "Mining Trainer Weekly",
+    [93710] = "Skinning Trainer Weekly",
+    [93711] = "Skinning Trainer Weekly",
+    [93712] = "Skinning Trainer Weekly",
+    [93713] = "Skinning Trainer Weekly",
+    [93714] = "Skinning Trainer Weekly",
+}
+local TREASURE_ITEM_BY_QUEST = {
+    [81425] = 238465, [81426] = 238465, [81427] = 238465, [81428] = 238465, [81429] = 238465, [81430] = 238466,
+    [88529] = 238626, [88530] = 238625, [88534] = 238625, [88536] = 238625, [88537] = 238625, [88549] = 238625,
+    [88673] = 237496, [88674] = 237496, [88675] = 237496, [88676] = 237496, [88677] = 237496, [88678] = 237506,
+    [89067] = 238572, [89068] = 238573, [89069] = 238574, [89070] = 238575, [89071] = 238576, [89072] = 238577, [89073] = 238578, [89074] = 238579,
+    [89078] = 238612, [89079] = 238613, [89080] = 238614, [89081] = 238615, [89082] = 238616, [89083] = 238617, [89084] = 238618, [89085] = 238619,
+    [89089] = 238588, [89090] = 238589, [89091] = 238590, [89092] = 238591, [89093] = 238592, [89094] = 238593, [89095] = 238594, [89096] = 238595,
+    [89100] = 238548, [89101] = 238549, [89102] = 238550, [89103] = 238551, [89104] = 238552, [89105] = 238553, [89106] = 238554, [89107] = 238555,
+    [89111] = 238532, [89112] = 238533, [89113] = 238534, [89114] = 238535, [89115] = 238536, [89116] = 238537, [89117] = 238538, [89118] = 238539,
+    [89122] = 238580, [89123] = 238581, [89124] = 238582, [89125] = 238583, [89126] = 238584, [89127] = 238585, [89128] = 238586, [89129] = 238587,
+    [89133] = 238556, [89134] = 238557, [89135] = 238558, [89136] = 238559, [89137] = 238560, [89138] = 238561, [89139] = 238562, [89140] = 238563,
+    [89144] = 238596, [89145] = 238597, [89146] = 238598, [89147] = 238599, [89148] = 238600, [89149] = 238601, [89150] = 238602, [89151] = 238603,
+    [89155] = 238475, [89156] = 238474, [89157] = 238473, [89158] = 238472, [89159] = 238471, [89160] = 238470, [89161] = 238469, [89162] = 238468,
+    [89166] = 238628, [89167] = 238629, [89168] = 238630, [89169] = 238631, [89170] = 238632, [89171] = 238633, [89172] = 238634, [89173] = 238635,
+    [89177] = 238540, [89178] = 238541, [89179] = 238542, [89180] = 238543, [89181] = 238544, [89182] = 238545, [89183] = 238546, [89184] = 238547,
+    [93528] = 259188, [93529] = 259189, [93530] = 259190, [93531] = 259191, [93532] = 259192, [93533] = 259193, [93534] = 259194, [93535] = 259195,
+    [93536] = 259196, [93537] = 259197, [93538] = 259199, [93539] = 259198, [93540] = 259200, [93541] = 259201, [93542] = 259202, [93543] = 259203,
+    [95048] = 267654, [95049] = 267654, [95050] = 267654, [95051] = 267654, [95052] = 267654, [95053] = 267655,
+}
+
+-- Treasures are named by the item they give (localized by the game); a hidden
+-- tracking quest's own title is not what players see.
 local function GetQuestDisplayName(questID)
     if not questID then
         return L["LABEL_UNKNOWN"]
+    end
+    local itemID = TREASURE_ITEM_BY_QUEST[questID]
+    if itemID then
+        local itemName = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+        if itemName and itemName ~= "" then
+            return LT(itemName, itemName)
+        end
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(itemID)
+            QueueTreasureRefreshOnItemLoad(itemID)
+        end
     end
     local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID)
     if title and title ~= "" then
@@ -930,91 +1054,8 @@ local function GetQuestDisplayName(questID)
     if C_QuestLog and C_QuestLog.RequestLoadQuestByID then
         C_QuestLog.RequestLoadQuestByID(questID)
     end
-    local QUEST_NAME_FALLBACK = {
-        -- Midnight Treatises
-        [95127] = "Thalassian Treatise on Alchemy",
-        [95128] = "Thalassian Treatise on Blacksmithing",
-        [95129] = "Thalassian Treatise on Enchanting",
-        [83728] = "Thalassian Treatise on Engineering",
-        [95130] = "Thalassian Treatise on Herbalism",
-        [95131] = "Thalassian Treatise on Inscription",
-        [95133] = "Thalassian Treatise on Jewelcrafting",
-        [95134] = "Thalassian Treatise on Leatherworking",
-        [95135] = "Thalassian Treatise on Mining",
-        [95136] = "Thalassian Treatise on Skinning",
-        [95137] = "Thalassian Treatise on Tailoring",
-
-        -- Midnight weekly artisan quests
-        [93690] = "Alchemy Services Requested",
-        [93691] = "Blacksmithing Services Requested",
-        [93692] = "Engineering Services Requested",
-        [93693] = "Inscription Services Requested",
-        [93694] = "Jewelcrafting Services Requested",
-        [93695] = "Leatherworking Services Requested",
-        [93696] = "Tailoring Services Requested",
-        [93697] = "Enchanting Trainer Weekly",
-        [93698] = "Enchanting Trainer Weekly",
-        [93699] = "Enchanting Trainer Weekly",
-        [93700] = "Herbalism Trainer Weekly",
-        [93701] = "Herbalism Trainer Weekly",
-        [93702] = "Herbalism Trainer Weekly",
-        [93703] = "Herbalism Trainer Weekly",
-        [93704] = "Herbalism Trainer Weekly",
-        [93705] = "Mining Trainer Weekly",
-        [93706] = "Mining Trainer Weekly",
-        [93707] = "Mining Trainer Weekly",
-        [93708] = "Mining Trainer Weekly",
-        [93709] = "Mining Trainer Weekly",
-        [93710] = "Skinning Trainer Weekly",
-        [93711] = "Skinning Trainer Weekly",
-        [93712] = "Skinning Trainer Weekly",
-        [93713] = "Skinning Trainer Weekly",
-        [93714] = "Skinning Trainer Weekly",
-
-        -- Midnight catch-up unlock hidden quest IDs
-        [93532] = "Enchanting Catch-up Unlock",
-        [93533] = "Enchanting Catch-up Unlock",
-        [95048] = "Enchanting Catch-up Unlock",
-        [95053] = "Enchanting Catch-up Unlock",
-        [81421] = "Herbalism Catch-up Unlock",
-        [81430] = "Herbalism Catch-up Unlock",
-        [88673] = "Mining Catch-up Unlock",
-        [88678] = "Mining Catch-up Unlock",
-        [88534] = "Skinning Catch-up Unlock",
-        [88529] = "Skinning Catch-up Unlock",
-    }
-    local TREASURE_ITEM_BY_QUEST = {
-        [81425] = 238465, [81426] = 238465, [81427] = 238465, [81428] = 238465, [81429] = 238465, [81430] = 238466,
-        [88529] = 238626, [88530] = 238625, [88534] = 238625, [88536] = 238625, [88537] = 238625, [88549] = 238625,
-        [88673] = 237496, [88674] = 237496, [88675] = 237496, [88676] = 237496, [88677] = 237496, [88678] = 237506,
-        [89067] = 238572, [89068] = 238573, [89069] = 238574, [89070] = 238575, [89071] = 238576, [89072] = 238577, [89073] = 238578, [89074] = 238579,
-        [89078] = 238612, [89079] = 238613, [89080] = 238614, [89081] = 238615, [89082] = 238616, [89083] = 238617, [89084] = 238618, [89085] = 238619,
-        [89089] = 238588, [89090] = 238589, [89091] = 238590, [89092] = 238591, [89093] = 238592, [89094] = 238593, [89095] = 238594, [89096] = 238595,
-        [89100] = 238548, [89101] = 238549, [89102] = 238550, [89103] = 238551, [89104] = 238552, [89105] = 238553, [89106] = 238554, [89107] = 238555,
-        [89111] = 238532, [89112] = 238533, [89113] = 238534, [89114] = 238535, [89115] = 238536, [89116] = 238537, [89117] = 238538, [89118] = 238539,
-        [89122] = 238580, [89123] = 238581, [89124] = 238582, [89125] = 238583, [89126] = 238584, [89127] = 238585, [89128] = 238586, [89129] = 238587,
-        [89133] = 238556, [89134] = 238557, [89135] = 238558, [89136] = 238559, [89137] = 238560, [89138] = 238561, [89139] = 238562, [89140] = 238563,
-        [89144] = 238596, [89145] = 238597, [89146] = 238598, [89147] = 238599, [89148] = 238600, [89149] = 238601, [89150] = 238602, [89151] = 238603,
-        [89155] = 238475, [89156] = 238474, [89157] = 238473, [89158] = 238472, [89159] = 238471, [89160] = 238470, [89161] = 238469, [89162] = 238468,
-        [89166] = 238628, [89167] = 238629, [89168] = 238630, [89169] = 238631, [89170] = 238632, [89171] = 238633, [89172] = 238634, [89173] = 238635,
-        [89177] = 238540, [89178] = 238541, [89179] = 238542, [89180] = 238543, [89181] = 238544, [89182] = 238545, [89183] = 238546, [89184] = 238547,
-        [93528] = 259188, [93529] = 259189, [93530] = 259190, [93531] = 259191, [93532] = 259192, [93533] = 259193, [93534] = 259194, [93535] = 259195,
-        [93536] = 259196, [93537] = 259197, [93538] = 259199, [93539] = 259198, [93540] = 259200, [93541] = 259201, [93542] = 259202, [93543] = 259203,
-        [95048] = 267654, [95049] = 267654, [95050] = 267654, [95051] = 267654, [95052] = 267654, [95053] = 267655,
-    }
     if QUEST_NAME_FALLBACK[questID] then
         return QUEST_NAME_FALLBACK[questID]
-    end
-    local itemID = TREASURE_ITEM_BY_QUEST[questID]
-    if itemID then
-        local itemName = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
-        if (not itemName or itemName == "") and C_Item and C_Item.RequestLoadItemDataByID then
-            C_Item.RequestLoadItemDataByID(itemID)
-            QueueTreasureRefreshOnItemLoad(itemID)
-        end
-        if itemName and itemName ~= "" then
-            return LT(itemName, itemName)
-        end
     end
     local SKILL_NAME_BY_ID = {
         [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting", [202] = "Engineering",
@@ -1150,19 +1191,6 @@ local function CleanTrackerLabel(text)
     return cleaned
 end
 
-local function CountCompletedQuests(questList)
-    if not questList or #questList == 0 then
-        return 0, 0
-    end
-    local done = 0
-    for _, qid in ipairs(questList) do
-        if C_QuestLog.IsQuestFlaggedCompleted(qid) then
-            done = done + 1
-        end
-    end
-    return done, #questList
-end
-
 local function IsStoredQuestDone(profData, questID)
     if not profData or not profData.treasureQuestStates then
         return nil
@@ -1264,6 +1292,127 @@ local function FormatProfessionSnapshotAge(timestamp)
 end
 
 -- 3. PUBLIC FUNCTION
+-- Gathering professions have no concentration.
+local GATHERING_SKILL_LINES = { [182] = true, [186] = true, [393] = true }
+local GATHERING_PROFESSION_NAMES = {
+    ["Mining"] = true, ["Herbalism"] = true, ["Skinning"] = true,
+    ["Bergbau"] = true, ["Kräuterkunde"] = true, ["Kürschnerei"] = true,
+    ["Minage"] = true, ["Herboristerie"] = true, ["Dépeçage"] = true,
+    ["Minería"] = true, ["Herboristería"] = true, ["Desuello"] = true,
+    ["Mineração"] = true, ["Herborismo"] = true, ["Esfolamento"] = true,
+    ["Горное дело"] = true, ["Травничество"] = true, ["Снятие шкур"] = true,
+    ["采矿"] = true, ["草药学"] = true, ["剥皮"] = true,
+    ["採礦"] = true, ["草藥學"] = true, ["剝皮"] = true,
+    ["채광"] = true, ["약초채집"] = true, ["무두질"] = true,
+}
+
+-- The Weekly tab's tooltip: every knowledge source with its quests.
+local function ShowKnowledgeSourcesTooltip(card)
+    local entries = card._knowledgeEntries or {}
+    if #entries == 0 then return end
+    GameTooltip:SetOwner(card, "ANCHOR_CURSOR_RIGHT")
+    GameTooltip:ClearLines()
+    GameTooltip:SetText(card._profDisplayName or LT("TITLE_KNOWLEDGE_SOURCES"), 0.4, 0.8, 1)
+    GameTooltip:SetClampedToScreen(true)
+    for _, e in ipairs(entries) do
+        if e.key == "treatise" then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L["LABEL_TREATISE"], 1, 0.82, 0)
+            if e.questID then
+                GameTooltip:AddLine(QuestStatusLine(e.done, GetStoredQuestDisplayName(e.questID, e.questName)), 1, 1, 1)
+            end
+        elseif e.key == "artisan" then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L["LABEL_ARTISAN_QUEST"], 1, 0.82, 0)
+            if e.currencyInfo then
+                local cur = tonumber(e.currencyInfo.quantity) or 0
+                local max = tonumber(e.currencyInfo.maxQuantity) or 0
+                GameTooltip:AddLine(string.format("%s: %d/%d", CleanTrackerLabel(e.currencyInfo.name) or L["LABEL_ARTISAN_QUEST"], cur, max), 1, 1, 1)
+            end
+            if e.questIDs and #e.questIDs > 0 then
+                local doneCount = tonumber(e.doneCount) or 0
+                local totalCount = tonumber(e.totalCount) or #e.questIDs
+                GameTooltip:AddLine(string.format("%s: %d/%d", L["LABEL_WEEKLY"], doneCount, totalCount), 0.85, 0.85, 0.85)
+                for _, qid in ipairs(e.questIDs) do
+                    local done = e.questStates and e.questStates[qid] and true or false
+                    GameTooltip:AddLine(QuestStatusLine(done, GetStoredQuestDisplayName(qid, e.questNames and e.questNames[qid])), 1, 1, 1)
+                end
+            end
+        elseif e.key == "catchup" and e.currencyInfo then
+            local ci = e.currencyInfo
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(CleanTrackerLabel(ci.name) or L["LABEL_CATCHUP"], 1, 0.82, 0)
+            GameTooltip:AddLine(string.format("%s: %d/%d", L["LABEL_CATCHUP"], tonumber(ci.quantity) or 0, tonumber(ci.maxQuantity) or 0), 1, 1, 1)
+            if e.unlockQuests and #e.unlockQuests > 0 then
+                GameTooltip:AddLine(L["LABEL_UNLOCK_REQUIREMENTS"], 1, 0.82, 0)
+                for _, qid in ipairs(e.unlockQuests) do
+                    local done = e.unlockQuestStates and e.unlockQuestStates[qid] and true or false
+                    GameTooltip:AddLine(QuestStatusLine(done, GetStoredQuestDisplayName(qid, e.unlockQuestNames and e.unlockQuestNames[qid])), 1, 1, 1)
+                end
+            end
+        end
+    end
+    GameTooltip:Show()
+end
+
+-- The tooltip of one treasure row: zone, coordinates, note, and what a click does.
+local function ShowTreasureTooltip(btn)
+    local questID, label = btn.questID, btn.label
+    GameTooltip:SetOwner(btn, "ANCHOR_CURSOR_RIGHT")
+    GameTooltip:ClearLines()
+    GameTooltip:SetText(label, 0.4, 0.8, 1)
+    local wp = TREASURE_WAYPOINT_BY_QUEST[questID]
+    if wp then
+        local zoneName = GetTreasureZoneName(questID)
+        if zoneName then
+            GameTooltip:AddLine(string.format("%s: %s", L["LABEL_ZONE"], zoneName), 1, 1, 1)
+        end
+        GameTooltip:AddLine(string.format("%s: %.1f / %.1f", L["LABEL_COORDINATES"], wp.x * 100, wp.y * 100), 1, 1, 1)
+        if wp.note and wp.note ~= "" then
+            GameTooltip:AddLine(wp.note, 0.85, 0.85, 0.85, true)
+        end
+        if HasTomTom() then
+            GameTooltip:AddLine(L["TOOLTIP_TREASURE_SET_WAYPOINT"], 0.2, 1, 0.2)
+        elseif CanUseBlizzardWaypoint() then
+            GameTooltip:AddLine(L["TOOLTIP_TREASURE_SET_BLIZZ_WAYPOINT"], 0.2, 1, 0.2)
+        else
+            GameTooltip:AddLine(L["MSG_TOMTOM_NOT_DETECTED"], 1, 0.2, 0.2)
+        end
+    else
+        GameTooltip:AddLine(L["TOOLTIP_TREASURE_NO_FIXED_LOCATION"], 1, 0.82, 0)
+    end
+    GameTooltip:Show()
+end
+
+local function HideProfessionParts(card)
+    for _, region in ipairs({ card.knowledgeLabel, card.knowledge, card.concLabel, card.concText, card.concBar,
+        card.uniqueHeader, card.uniqueCount, card.weeklyHeader, card.weeklyCount }) do
+        region:Hide()
+    end
+    for _, row in ipairs(card.sourceRows) do row:Hide() end
+    for _, btn in ipairs(card.treasureButtons) do
+        btn:Hide()
+        btn:SetScript("OnClick", nil)
+        btn:SetScript("OnEnter", nil)
+        btn:SetScript("OnLeave", nil)
+    end
+end
+
+-- A list row: its label, a "done / total" or status pill, and the divider.
+local function FillProfListRow(row, index, text, pillText, done, t)
+    row.text:SetText(text or "")
+    row.text:SetTextColor(unpack(t.textPrimary))
+    SetProfPill(row.pill, pillText, done, t)
+    local c = t.buttonBg or t.backgroundAlt
+    row.line:SetColorTexture(c[1], c[2], c[3], 1)
+    row.line:SetShown(index > 1)
+    row:Show()
+end
+
+local function CountPill(done, total)
+    return string.format("%d / %d", done or 0, total or 0), (total or 0) > 0 and (done or 0) >= total
+end
+
 function lv.ShowProfessionWindow(charKey, forceRefresh)
     if LVProfessionWindow:IsShown() and currentProfChar == charKey and not forceRefresh then
         LVProfessionWindow:Hide()
@@ -1280,15 +1429,16 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
     local data = LiteVaultDB[charKey]
     if not data then return end
 
+    local t = lv.GetTheme()
+    ApplyProfessionWindowTheme(t)
     local nameOnly = charKey:match("^([^-]+)")
     local cc = C_ClassColor.GetClassColor(data.class or "WARRIOR")
     LVProfessionWindow.title:SetText(string.format(L["TITLE_PROFESSIONS"], cc:WrapTextInColorCode(nameOnly)))
-    RefreshProfessionTabButtons()
 
-    -- Hide all rows first
     for i = 1, 2 do
         profRows[i]:Hide()
     end
+    profSecondary:Hide()
     noProfText:Hide()
     profScroll:SetVerticalScroll(0)
 
@@ -1309,371 +1459,237 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
             hasStaleSnapshot = true
         end
     end
+    -- Status word in a soft color (green live, amber cached, red stale), the rest gray.
+    local statusKey, statusColor = "STATUS_CACHED", "ffd9b45c"
     if lv.IsCurrentProfessionCharacter(charKey) then
-        LVProfessionWindow.status:SetText("|cff66ff66" .. L["STATUS_LIVE"] .. "|r")
+        statusKey, statusColor = "STATUS_LIVE", "ff4fc08d"
     elseif hasStaleSnapshot then
-        LVProfessionWindow.status:SetText("|cffff6666" .. L["STATUS_STALE"] .. "|r")
-    else
-        LVProfessionWindow.status:SetText("|cffffff66" .. L["STATUS_CACHED"] .. "|r")
+        statusKey, statusColor = "STATUS_STALE", "ffe06c6c"
     end
-    LVProfessionWindow.updated:SetText(string.format("  ·  %s: %s", L["LABEL_LAST_UPDATED"], FormatProfessionSnapshotAge(latestSnapshot)))
+    LVProfessionWindow.status:SetText(string.format("|c%s%s|r", statusColor, ProfStatusWord(statusKey)))
+    LVProfessionWindow.updated:SetText(string.format("%s%s: %s", lv.TextSeparator(), L["LABEL_LAST_UPDATED"], FormatProfessionSnapshotAge(latestSnapshot)))
+    LVProfessionWindow.updated:SetTextColor(unpack(t.textMuted))
 
-    -- Gathering professions don't have concentration
-    local gatheringProfs = {
-        ["Mining"] = true, ["Herbalism"] = true, ["Skinning"] = true,
-        -- German
-        ["Bergbau"] = true, ["Kräuterkunde"] = true, ["Kürschnerei"] = true,
-        -- French
-        ["Minage"] = true, ["Herboristerie"] = true, ["Dépeçage"] = true,
-        -- Spanish
-        ["Minería"] = true, ["Herboristería"] = true, ["Desuello"] = true,
-        -- Portuguese
-        ["Mineração"] = true, ["Herborismo"] = true, ["Esfolamento"] = true,
-        -- Russian
-        ["Горное дело"] = true, ["Травничество"] = true, ["Снятие шкур"] = true,
-        -- Chinese (Simplified)
-        ["采矿"] = true, ["草药学"] = true, ["剥皮"] = true,
-        -- Chinese (Traditional)
-        ["採礦"] = true, ["草藥學"] = true, ["剝皮"] = true,
-        -- Korean
-        ["채광"] = true, ["약초채집"] = true, ["무두질"] = true,
-    }
-    local gatheringSkillLines = { [182] = true, [186] = true, [393] = true }
+    local secondaryData = data.secondaryProfessions or {}
+    local showSecondary = currentProfTab == "overview" and #secondaryData > 0
 
-    if #profData == 0 then
+    if #profData == 0 and not showSecondary then
+        noProfText:SetTextColor(unpack(t.textMuted))
         noProfText:Show()
         profContent:SetHeight(math.max(1, profScroll:GetHeight()))
-    else
-        local yOffset = -4
-        local requestedTreasureData = false
-        for i, prof in ipairs(profData) do
-            if i > 2 then break end
-            local row = profRows[i]
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", profContent, "TOPLEFT", 4, yOffset)
+        LVProfessionWindow:Show()
+        return
+    end
 
-            SetCircularBadgeTexture(row.iconBadge, prof.icon or 136243)
-            SetCircularBadgeState(row.iconBadge, false)
-            -- Translate profession name using locale, fallback to stored name
-            local displayName = L[prof.name] or prof.name or L["LABEL_UNKNOWN"]
-            row._profDisplayName = displayName
-            row.name:SetText(string.format("|cff66ccff%s|r", displayName))
-            row.skill:SetText(string.format(L["LABEL_SKILL_LEVEL"], prof.skillLevel or 0, prof.maxSkillLevel or 0))
+    local yOffset = 0
+    local requestedTreasureData = false
+    for i, prof in ipairs(profData) do
+        if i > 2 then break end
+        local row = profRows[i]
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", profContent, "TOPLEFT", 0, yOffset)
+        row:SetBackdropColor(unpack(t.backgroundSolid))
+        HideProfessionParts(row)
+        row:SetScript("OnEnter", nil)
+        row:SetScript("OnLeave", nil)
 
-            -- Check if this is a gathering profession (no concentration)
-            -- Use original English name for lookup since gatheringProfs uses English keys
-            local isGathering = gatheringSkillLines[prof.skillLineID] or gatheringProfs[prof.name] or false
+        SetCircularBadgeTexture(row.iconBadge, prof.icon or 136243)
+        SetCircularBadgeState(row.iconBadge, false)
+        local displayName = L[prof.name] or prof.name or L["LABEL_UNKNOWN"]
+        row._profDisplayName = displayName
+        row.name:SetText(displayName)
+        row.name:SetTextColor(unpack(t.textPrimary))
+        row.skill:SetText(string.format(L["LABEL_SKILL_LEVEL"], prof.skillLevel or 0, prof.maxSkillLevel or 0))
+        row.skill:SetTextColor(unpack(t.textMuted))
 
-            if currentProfTab == "overview" or currentProfTab == "weekly" then
-                row.treasureHint:Hide()
-                row.uniqueHeader:Hide()
-                row.weeklyHeader:Hide()
-                for _, btn in ipairs(row.treasureButtons) do
-                    btn:Hide()
-                end
-                -- Concentration display (only for crafting professions)
-                if isGathering then
-                    row.concBg:Hide()
-                    row.concBar:Hide()
-                    row.concText:Hide()
-                    row.concBorder:Hide()
-                    row.concReset:Hide()
-                    row.knowledge:ClearAllPoints()
-                    row.knowledge:SetPoint("TOPLEFT", 330, -36)
-                else
-                    row.concBg:Show()
-                    row.concBar:Show()
-                    row.concText:Show()
-                    row.concBorder:Show()
-                    row.concReset:Hide()
-                    row.knowledge:ClearAllPoints()
-                    row.knowledge:SetPoint("TOPLEFT", 330, -36)
+        local isGathering = GATHERING_SKILL_LINES[prof.skillLineID] or GATHERING_PROFESSION_NAMES[prof.name] or false
+        local cardHeight
 
-                    local conc = prof.concentration or 0
-                    local maxConc = prof.maxConcentration or 1000
-                    if maxConc == 0 then maxConc = 1000 end
-                    local concPercent = conc / maxConc
-                    row.concBar:SetWidth(math.max(1, 350 * concPercent))
-                    row.concText:SetText(string.format(L["LABEL_CONCENTRATION"], conc, maxConc))
-
-                    -- Concentration regenerates continuously; it does not use the
-                    -- daily/weekly reset model formerly shown here.
-                    row.concReset:SetText("")
-                end
-
-                local kp = prof.knowledgePoints or 0
-                if kp > 0 then
-                    row.knowledge:SetText(string.format(L["LABEL_KNOWLEDGE_AVAILABLE"], kp))
-                else
-                    row.knowledge:SetText(string.format("|cff888888%s|r", L["LABEL_NO_KNOWLEDGE"]))
-                end
-
-                local weeklyDone, weeklyTotal, catchCur, catchMax = 0, 0, 0, 0
-                local treatiseDoneCount, treatiseTotalCount = 0, 0
-                local artisanDoneCount, artisanTotalCount = 0, 0
-                local unlockDoneCount, unlockTotalCount = 0, 0
-                local sourceStatus = "unknown"
-                do
-                    local s, entries, status = GetStoredWeeklySourceData(prof)
-                    sourceStatus = status
-                    if s then
-                        weeklyDone = tonumber(s.weeklyDone) or 0
-                        weeklyTotal = tonumber(s.weeklyTotal) or 0
-                        catchCur = tonumber(s.catchUpCurrent) or 0
-                        catchMax = tonumber(s.catchUpMax) or 0
-                    end
-                    for _, e in ipairs(entries or {}) do
-                        if e.key == "treatise" then
-                            treatiseTotalCount = 1
-                            treatiseDoneCount = (e.done and 1) or 0
-                        elseif e.key == "artisan" then
-                            artisanDoneCount = tonumber(e.doneCount) or ((e.done and 1) or 0)
-                            artisanTotalCount = tonumber(e.totalCount) or ((e.questIDs and #e.questIDs) or ((e.questID and 1) or 0))
-                        elseif e.key == "catchup" then
-                            unlockTotalCount = e.unlockQuests and #e.unlockQuests or 0
-                            for _, qid in ipairs(e.unlockQuests or {}) do
-                                if e.unlockQuestStates and e.unlockQuestStates[qid] then
-                                    unlockDoneCount = unlockDoneCount + 1
-                                end
-                            end
-                        end
-                    end
-                    row._knowledgeEntries = entries
-                end
-
-                if sourceStatus == "current" then
-                    row.sourcesTop:SetText(string.format("|cffffffcc%s: |cffffff00%d/%d|r   |cffffffcc%s: |cffffff00%d/%d|r",
-                        L["LABEL_WEEKLY"], weeklyDone, weeklyTotal,
-                        L["LABEL_CATCHUP"], catchCur, catchMax))
-                    row.sourcesBottom:SetText(string.format("|cffffffcc%s: |cffffff00%d/%d|r   |cffffffcc%s: |cffffff00%d/%d|r   |cffffffcc%s: |cffffff00%d/%d|r",
-                        L["LABEL_TREATISE"], treatiseDoneCount, treatiseTotalCount,
-                        L["LABEL_ARTISAN_QUEST"], artisanDoneCount, artisanTotalCount,
-                        L["LABEL_UNLOCKED"], unlockDoneCount, unlockTotalCount))
-                else
-                    row.sourcesTop:SetText(string.format("|cffffffcc%s: |cff888888%s|r", L["LABEL_WEEKLY"], L["LABEL_UNKNOWN"]))
-                    row.sourcesBottom:SetText(string.format("|cffffffcc%s: |cff888888%s|r", L["LABEL_CATCHUP"], L["LABEL_UNKNOWN"]))
-                    row._knowledgeEntries = {}
-                end
-
-                if currentProfTab == "overview" then
-                    row.skill:Show()
-                    row.knowledge:Show()
-                    row.sourcesTop:Hide()
-                    row.sourcesBottom:Hide()
-                    row:SetScript("OnEnter", nil)
-                else
-                    row.skill:Hide()
-                    row.concBg:Hide()
-                    row.concBar:Hide()
-                    row.concText:Hide()
-                    row.concBorder:Hide()
-                    row.concReset:Hide()
-                    row.knowledge:Hide()
-                    row.sourcesTop:ClearAllPoints()
-                    row.sourcesTop:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -12)
-                    row.sourcesBottom:ClearAllPoints()
-                    row.sourcesBottom:SetPoint("TOPLEFT", row.sourcesTop, "BOTTOMLEFT", 0, -8)
-                    row.sourcesTop:Show()
-                    row.sourcesBottom:Show()
-                end
-
-                row:SetScript("OnEnter", function(self)
-                    if currentProfTab ~= "weekly" then return end
-                    local entries = self._knowledgeEntries or {}
-                    if #entries == 0 then return end
-                    GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
-                    GameTooltip:ClearLines()
-                local tooltipTitle = self._profDisplayName or LT("TITLE_KNOWLEDGE_SOURCES")
-                    GameTooltip:SetText(tooltipTitle, 0.4, 0.8, 1)
-                    GameTooltip:SetClampedToScreen(true)
-
-                    for _, e in ipairs(entries) do
-                        if e.key == "treatise" then
-                            GameTooltip:AddLine(" ")
-                            GameTooltip:AddLine(L["LABEL_TREATISE"], 1, 0.82, 0)
-                            if e.questID then
-                                local qName = GetStoredQuestDisplayName(e.questID, e.questName)
-                                GameTooltip:AddLine(QuestStatusLine(e.done, qName), 1, 1, 1)
-                            end
-                        elseif e.key == "artisan" then
-                            GameTooltip:AddLine(" ")
-                            GameTooltip:AddLine(L["LABEL_ARTISAN_QUEST"], 1, 0.82, 0)
-                            if e.currencyInfo then
-                                local cur = tonumber(e.currencyInfo.quantity) or 0
-                                local max = tonumber(e.currencyInfo.maxQuantity) or 0
-                                GameTooltip:AddLine(string.format("%s: %d/%d", CleanTrackerLabel(e.currencyInfo.name) or L["LABEL_ARTISAN_QUEST"], cur, max), 1, 1, 1)
-                            end
-                            if e.questIDs and #e.questIDs > 0 then
-                                local doneCount = tonumber(e.doneCount) or 0
-                                local totalCount = tonumber(e.totalCount) or #e.questIDs
-                                GameTooltip:AddLine(string.format("%s: %d/%d", L["LABEL_WEEKLY"], doneCount, totalCount), 0.85, 0.85, 0.85)
-                                for _, qid in ipairs(e.questIDs) do
-                                    local done = e.questStates and e.questStates[qid] and true or false
-                                    local qName = GetStoredQuestDisplayName(qid, e.questNames and e.questNames[qid])
-                                    GameTooltip:AddLine(QuestStatusLine(done, qName), 1, 1, 1)
-                                end
-                            end
-                        elseif e.key == "catchup" and e.currencyInfo then
-                            local ci = e.currencyInfo
-                            GameTooltip:AddLine(" ")
-                            GameTooltip:AddLine(CleanTrackerLabel(ci.name) or L["LABEL_CATCHUP"], 1, 0.82, 0)
-                            GameTooltip:AddLine(string.format("%s: %d/%d", L["LABEL_CATCHUP"], tonumber(ci.quantity) or 0, tonumber(ci.maxQuantity) or 0), 1, 1, 1)
-                            if e.unlockQuests and #e.unlockQuests > 0 then
-                                GameTooltip:AddLine(L["LABEL_UNLOCK_REQUIREMENTS"], 1, 0.82, 0)
-                                for _, qid in ipairs(e.unlockQuests) do
-                                    local done = e.unlockQuestStates and e.unlockQuestStates[qid] and true or false
-                                    local qName = GetStoredQuestDisplayName(qid, e.unlockQuestNames and e.unlockQuestNames[qid])
-                                    GameTooltip:AddLine(QuestStatusLine(done, qName), 1, 1, 1)
-                                end
-                            end
-                        end
-                    end
-                    GameTooltip:Show()
-                end)
+        if currentProfTab == "overview" then
+            -- Knowledge, and Concentration with a bar (crafting professions only).
+            row.knowledgeLabel:SetText(lv.ModernLabel(LT("LABEL_KNOWLEDGE_TITLE", "Knowledge")))
+            row.knowledgeLabel:SetTextColor(unpack(t.textMuted))
+            row.knowledgeLabel:Show()
+            local kp = prof.knowledgePoints or 0
+            if kp > 0 then
+                row.knowledge:SetText(string.format(L["LABEL_KNOWLEDGE_AVAILABLE"], kp))
+                row.knowledge:SetTextColor(unpack(PROF_GOLD))
             else
-                -- Treasures tab
-                row:SetScript("OnEnter", nil)
-                row.concBg:Hide()
-                row.concBar:Hide()
-                row.concText:Hide()
-                row.concBorder:Hide()
-                row.concReset:Hide()
-                row.knowledge:Hide()
-                row.sourcesTop:Hide()
-                row.sourcesBottom:Hide()
-                row.treasureHint:Hide()
-                row.uniqueHeader:Show()
-                row.weeklyHeader:Show()
-
-                local tData = MIDNIGHT_TREASURE_QUESTS[prof.skillLineID]
-                local uniqueDone, uniqueTotal = CountCompletedQuestsForCharacter(charKey, prof, tData and tData.unique or nil)
-                local weeklyDoneCount, weeklyTotalCount = CountCompletedQuestsForCharacter(charKey, prof, tData and tData.weekly or nil)
-                local weeklySnapshotStatus = lv.KnowledgeSources and lv.KnowledgeSources.GetSnapshotStatus
-                    and lv.KnowledgeSources.GetSnapshotStatus(prof.weeklySources) or "unknown"
-                local uniqueRows = tData and tData.unique and #tData.unique or 0
-                local weeklyRows = weeklySnapshotStatus == "current" and tData and tData.weekly and #tData.weekly or 0
-                row._treasureRowCount = math.max(uniqueRows, weeklyRows)
-                row.skill:SetText("")
-                row.uniqueHeader:SetText(string.format("|cffffffcc%s: |cffffff00%d/%d|r", LT("LABEL_UNIQUE_TREASURES"), uniqueDone, uniqueTotal))
-                if weeklySnapshotStatus == "current" then
-                    row.weeklyHeader:SetText(string.format("|cffffffcc%s: |cffffff00%d/%d|r", LT("LABEL_WEEKLY_TREASURES"), weeklyDoneCount, weeklyTotalCount))
-                else
-                    row.weeklyHeader:SetText(string.format("|cffffffcc%s: |cff888888%s|r", LT("LABEL_WEEKLY_TREASURES"), L["LABEL_UNKNOWN"]))
-                end
-                row._treasureData = tData
-
-                for _, btn in ipairs(row.treasureButtons) do
-                    btn:Hide()
-                    btn:SetScript("OnClick", nil)
-                    btn:SetScript("OnEnter", nil)
-                    btn:SetScript("OnLeave", nil)
-                end
-
-                local function ConfigureTreasureButton(btn, questID, clickable)
-                    local done = IsQuestDoneForCharacter(charKey, prof, questID)
-                    local label = GetQuestDisplayName(questID)
-                    if label and label:match("^Quest%s+%d+") then
-                        requestedTreasureData = true
-                    end
-                    local color = done and "|cff00ff00" or "|cffff5555"
-                    btn.text:SetText(color .. label .. "|r")
-                    btn:Show()
-                    btn:SetScript("OnEnter", function(self)
-                        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
-                        GameTooltip:ClearLines()
-                        GameTooltip:SetText(label, 0.4, 0.8, 1)
-                        if TREASURE_WAYPOINT_BY_QUEST[questID] then
-                            local wp = TREASURE_WAYPOINT_BY_QUEST[questID]
-                            local zoneName = GetTreasureZoneName(questID)
-                            if zoneName then
-                                GameTooltip:AddLine(string.format("%s: %s", L["LABEL_ZONE"], zoneName), 1, 1, 1)
-                            end
-                            GameTooltip:AddLine(string.format("%s: %.1f / %.1f", L["LABEL_COORDINATES"], wp.x * 100, wp.y * 100), 1, 1, 1)
-                            if wp.note and wp.note ~= "" then
-                                GameTooltip:AddLine(wp.note, 0.85, 0.85, 0.85, true)
-                            end
-                            if HasTomTom() then
-                                GameTooltip:AddLine(L["TOOLTIP_TREASURE_SET_WAYPOINT"], 0.2, 1, 0.2)
-                            elseif CanUseBlizzardWaypoint() then
-                                GameTooltip:AddLine(L["TOOLTIP_TREASURE_SET_BLIZZ_WAYPOINT"], 0.2, 1, 0.2)
-                            else
-                                GameTooltip:AddLine(L["MSG_TOMTOM_NOT_DETECTED"], 1, 0.2, 0.2)
-                            end
-                        else
-                            GameTooltip:AddLine(L["TOOLTIP_TREASURE_NO_FIXED_LOCATION"], 1, 0.82, 0)
-                        end
-                        GameTooltip:Show()
-                    end)
-                    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-                    if clickable and TREASURE_WAYPOINT_BY_QUEST[questID] then
-                        btn:SetScript("OnClick", function()
-                            SetTreasureWaypoint(questID, label)
-                        end)
-                    end
-                end
-
-                local buttonIndex = 1
-                for _, qid in ipairs(tData and tData.unique or {}) do
-                    if row.treasureButtons[buttonIndex] then
-                        ConfigureTreasureButton(row.treasureButtons[buttonIndex], qid, true)
-                        buttonIndex = buttonIndex + 1
-                    end
-                end
-                buttonIndex = 9
-                if weeklySnapshotStatus == "current" then
-                    for _, qid in ipairs(tData and tData.weekly or {}) do
-                        if row.treasureButtons[buttonIndex] then
-                            ConfigureTreasureButton(row.treasureButtons[buttonIndex], qid, false)
-                            buttonIndex = buttonIndex + 1
+                row.knowledge:SetText(L["LABEL_NO_KNOWLEDGE"])
+                row.knowledge:SetTextColor(unpack(t.textMuted))
+            end
+            row.knowledge:Show()
+            if not isGathering then
+                local conc = prof.concentration or 0
+                local maxConc = prof.maxConcentration or 1000
+                if maxConc == 0 then maxConc = 1000 end
+                row.concLabel:SetText(lv.ModernLabel(LT("LABEL_CONCENTRATION_TITLE", "Concentration")))
+                row.concLabel:SetTextColor(unpack(t.textMuted))
+                row.concText:SetText(string.format("%d / %d", conc, maxConc))
+                row.concText:SetTextColor(unpack(t.textPrimary))
+                row.concLabel:Show()
+                row.concText:Show()
+                row.concBar:Show()
+                SetProfBar(row.concBar, conc / maxConc, t)
+            end
+            cardHeight = 70
+        elseif currentProfTab == "weekly" then
+            local weeklyDone, weeklyTotal, catchCur, catchMax = 0, 0, 0, 0
+            local treatiseDone, treatiseTotal = 0, 0
+            local artisanDone, artisanTotal = 0, 0
+            local unlockDone, unlockTotal = 0, 0
+            local summary, entries, sourceStatus = GetStoredWeeklySourceData(prof)
+            if summary then
+                weeklyDone = tonumber(summary.weeklyDone) or 0
+                weeklyTotal = tonumber(summary.weeklyTotal) or 0
+                catchCur = tonumber(summary.catchUpCurrent) or 0
+                catchMax = tonumber(summary.catchUpMax) or 0
+            end
+            for _, e in ipairs(entries or {}) do
+                if e.key == "treatise" then
+                    treatiseTotal = 1
+                    treatiseDone = (e.done and 1) or 0
+                elseif e.key == "artisan" then
+                    artisanDone = tonumber(e.doneCount) or ((e.done and 1) or 0)
+                    artisanTotal = tonumber(e.totalCount) or ((e.questIDs and #e.questIDs) or ((e.questID and 1) or 0))
+                elseif e.key == "catchup" then
+                    unlockTotal = e.unlockQuests and #e.unlockQuests or 0
+                    for _, qid in ipairs(e.unlockQuests or {}) do
+                        if e.unlockQuestStates and e.unlockQuestStates[qid] then
+                            unlockDone = unlockDone + 1
                         end
                     end
                 end
             end
-
-            row:SetScript("OnLeave", function()
-                GameTooltip:Hide()
-            end)
-
-            row:Show()
-            if currentProfTab == "treasures" then
-                -- Treasure entries begin 74px below the card top, use 18px rows,
-                -- and need 12px of clear space below the final 16px text row.
-                local treasureHeight = math.max(96, 84 + ((row._treasureRowCount or 0) * 18))
-                row:SetHeight(treasureHeight)
-                yOffset = yOffset - (treasureHeight + 12)
-            else
-                if currentProfTab == "overview" then
-                    local overviewHeight = isGathering and 106 or 122
-                    row:SetHeight(overviewHeight)
-                    row.knowledge:Show()
-                    row.sourcesTop:Hide()
-                    row.sourcesBottom:Hide()
-                    yOffset = yOffset - (overviewHeight + 12)
-                else
-                    row:SetHeight(116)
-                    row.knowledge:Hide()
-                    row.sourcesTop:Show()
-                    row.sourcesBottom:Show()
-                    yOffset = yOffset - 128
+            local sources = row.sourceRows
+            if sourceStatus == "current" then
+                row._knowledgeEntries = entries or {}
+                local rows = {
+                    { L["LABEL_WEEKLY"], weeklyDone, weeklyTotal },
+                    { L["LABEL_CATCHUP"], catchCur, catchMax },
+                    { L["LABEL_UNLOCKED"], unlockDone, unlockTotal },
+                    { L["LABEL_TREATISE"], treatiseDone, treatiseTotal },
+                    { L["LABEL_ARTISAN_QUEST"], artisanDone, artisanTotal },
+                }
+                for idx, item in ipairs(rows) do
+                    local pillText, done = CountPill(item[2], item[3])
+                    FillProfListRow(sources[idx], (idx <= 3) and idx or (idx - 3), item[1], pillText, done, t)
                 end
-                row.treasureHint:Hide()
-                row.uniqueHeader:Hide()
-                row.weeklyHeader:Hide()
-                for _, btn in ipairs(row.treasureButtons) do
-                    btn:Hide()
+            else
+                -- Not scanned this week yet: the two totals as Unknown.
+                row._knowledgeEntries = {}
+                FillProfListRow(sources[1], 1, L["LABEL_WEEKLY"], L["LABEL_UNKNOWN"], false, t)
+                FillProfListRow(sources[4], 1, L["LABEL_CATCHUP"], L["LABEL_UNKNOWN"], false, t)
+            end
+            row:SetScript("OnEnter", ShowKnowledgeSourcesTooltip)
+            row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            cardHeight = -PROF_LIST_TOP + 3 * PROF_LIST_ROW + 12
+        else
+            -- Treasures: unique treasures (click for a waypoint) and this week's.
+            local tData = MIDNIGHT_TREASURE_QUESTS[prof.skillLineID]
+            local uniqueDone, uniqueTotal = CountCompletedQuestsForCharacter(charKey, prof, tData and tData.unique or nil)
+            local weeklyDoneCount, weeklyTotalCount = CountCompletedQuestsForCharacter(charKey, prof, tData and tData.weekly or nil)
+            local weeklySnapshotStatus = lv.KnowledgeSources and lv.KnowledgeSources.GetSnapshotStatus
+                and lv.KnowledgeSources.GetSnapshotStatus(prof.weeklySources) or "unknown"
+            row.uniqueHeader:SetText(lv.ModernLabel(LT("LABEL_UNIQUE_TREASURES")))
+            row.uniqueCount:SetText(string.format("%d / %d", uniqueDone, uniqueTotal))
+            row.weeklyHeader:SetText(lv.ModernLabel(LT("LABEL_WEEKLY_TREASURES")))
+            if weeklySnapshotStatus == "current" then
+                row.weeklyCount:SetText(string.format("%d / %d", weeklyDoneCount, weeklyTotalCount))
+            else
+                row.weeklyCount:SetText(L["LABEL_UNKNOWN"])
+            end
+            for _, region in ipairs({ row.uniqueHeader, row.uniqueCount, row.weeklyHeader, row.weeklyCount }) do
+                region:SetTextColor(unpack(t.textMuted))
+                region:Show()
+            end
+            row._treasureData = tData
+
+            local doneWord, notDoneWord = ProfStatusWord("STATUS_DONE"), ProfStatusWord("STATUS_NOT_STARTED")
+            local function ConfigureTreasureButton(btn, index, questID, clickable)
+                local done = IsQuestDoneForCharacter(charKey, prof, questID)
+                local label = GetQuestDisplayName(questID)
+                if label and label:match("^Quest%s+%d+") then
+                    requestedTreasureData = true
+                end
+                btn.questID, btn.label = questID, label
+                FillProfListRow(btn, index, label, done and doneWord or notDoneWord, done, t)
+                btn:SetScript("OnEnter", ShowTreasureTooltip)
+                btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                if clickable and TREASURE_WAYPOINT_BY_QUEST[questID] then
+                    btn:SetScript("OnClick", function() SetTreasureWaypoint(questID, label) end)
                 end
             end
-        end
 
-        profContent:SetHeight(math.max(profScroll:GetHeight(), math.abs(yOffset) + 4))
-
-        if currentProfTab == "treasures" and requestedTreasureData and not pendingTreasureRefresh then
-            C_Timer.After(0.8, function()
-                if currentProfChar == charKey and LVProfessionWindow:IsShown() and currentProfTab == "treasures" then
-                    lv.ShowProfessionWindow(charKey, true)
+            local uniqueRows, weeklyRows = 0, 0
+            for idx, qid in ipairs(tData and tData.unique or {}) do
+                if idx > 8 then break end
+                ConfigureTreasureButton(row.treasureButtons[idx], idx, qid, true)
+                uniqueRows = idx
+            end
+            if weeklySnapshotStatus == "current" then
+                for idx, qid in ipairs(tData and tData.weekly or {}) do
+                    if idx > 8 then break end
+                    ConfigureTreasureButton(row.treasureButtons[8 + idx], idx, qid, false)
+                    weeklyRows = idx
                 end
-            end)
+            end
+            local listRows = math.max(1, uniqueRows, weeklyRows)
+            cardHeight = -PROF_LIST_TOP + 14 + listRows * PROF_LIST_ROW + 10
         end
+
+        row:SetHeight(cardHeight)
+        row:Show()
+        yOffset = yOffset - (cardHeight + 12)
+    end
+
+    if showSecondary then
+        profSecondary:ClearAllPoints()
+        profSecondary:SetPoint("TOPLEFT", profContent, "TOPLEFT", 0, yOffset)
+        profSecondary:SetBackdropColor(unpack(t.backgroundSolid))
+        profSecondary.header:SetText(lv.ModernLabel(LT("LABEL_SECONDARY_PROFESSIONS", "Secondary Professions")))
+        profSecondary.header:SetTextColor(unpack(t.textMuted))
+        for idx, e in ipairs(profSecondary.entries) do
+            local prof = secondaryData[idx]
+            local shown = prof ~= nil
+            e.badge:SetShown(shown)
+            e.name:SetShown(shown)
+            e.skill:SetShown(shown)
+            e.tier:SetShown(shown and prof.tierName ~= nil)
+            e.bar:SetShown(shown)
+            if prof then
+                SetCircularBadgeTexture(e.badge, prof.icon or 136243)
+                SetCircularBadgeState(e.badge, false)
+                e.name:SetText(L[prof.name] or prof.name or L["LABEL_UNKNOWN"])
+                e.name:SetTextColor(unpack(t.textPrimary))
+                -- Which expansion's skill this is, under the name; skill moves up without one.
+                e.skill:ClearAllPoints()
+                if prof.tierName then
+                    e.tier:SetText(prof.tierName)
+                    e.tier:SetTextColor(unpack(t.textSecondary or t.textMuted))
+                    e.skill:SetPoint("TOPLEFT", e.tier, "BOTTOMLEFT", 0, -3)
+                else
+                    e.skill:SetPoint("TOPLEFT", e.name, "BOTTOMLEFT", 0, -4)
+                end
+                local maxSkill = tonumber(prof.maxSkillLevel) or 0
+                e.skill:SetText(string.format("%d / %d", prof.skillLevel or 0, maxSkill))
+                e.skill:SetTextColor(unpack(t.textMuted))
+                SetProfBar(e.bar, maxSkill > 0 and (prof.skillLevel or 0) / maxSkill or 0, t)
+            end
+        end
+        profSecondary:SetHeight(108)
+        profSecondary:Show()
+        yOffset = yOffset - (108 + 12)
+    end
+
+    profContent:SetHeight(math.max(profScroll:GetHeight(), math.abs(yOffset)))
+
+    if currentProfTab == "treasures" and requestedTreasureData and not pendingTreasureRefresh then
+        C_Timer.After(0.8, function()
+            if currentProfChar == charKey and LVProfessionWindow:IsShown() and currentProfTab == "treasures" then
+                lv.ShowProfessionWindow(charKey, true)
+            end
+        end)
     end
 
     LVProfessionWindow:Show()

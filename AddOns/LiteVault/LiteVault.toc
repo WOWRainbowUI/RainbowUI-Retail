@@ -2,15 +2,15 @@
 ## Title: LiteVault
 ## Notes: Lightweight Warband Tracker
 ## Author: Dragon
-## Version: 12.1.5.1
+## Version: 12.1.7.1
 ## SavedVariables: LiteVaultDB, LiteVaultOrder, LiteVaultMinimapDB
 ## IconTexture: Interface\AddOns\LiteVault\button.png
+# Localization (must load first)
 
 ## Title-zhTW: |cffFF7F00[戰隊]|r 追蹤
 ## Notes-zhTW: LiteVault |n|n輕量級的角色與戰隊管理插件，集中顯示並追蹤多角色的各種重要資訊。|n|n|cffffd200使用方法: |r點小地圖按鈕。
 ## Category-zhTW: 戰隊
 
-# Localization (must load first)
 Locales\Localization.lua
 Locales\enUS.lua
 Locales\zhCN.lua
@@ -43,14 +43,17 @@ Modules\Stats.lua
 Modules\MountDrops.lua
 Modules\InstanceTracker.lua
 Modules\MPlusPlanner.lua
-Modules\MPlusPlannerDebug.lua
 Modules\InstanceCap.lua
+Modules\DelveTracker.lua
 Teleports.lua
 Achievements.lua
 Modules\RunestoneMapPins.lua
 Modules\RunestoneMapPins.xml
 UI\CharacterOverlay.lua
+UI\DelvePanel.lua
+UI\InstanceModern.lua
 UI\InstancePanel.lua
+UI\OptionsModern.lua
 List.lua
 UI.lua
 UI\Profit.lua

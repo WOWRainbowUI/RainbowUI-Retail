@@ -5,7 +5,6 @@ local L = {
     -- ==========================================================================
     -- ADDON INFO
     -- ==========================================================================
-    ADDON_NAME = "LiteVault",
 
     -- ==========================================================================
     -- COMMON UI ELEMENTS
@@ -37,7 +36,6 @@ local L = {
     LABEL_MYTHIC_PLUS = "M+",
     TELEPORT_PANEL_TITLE = "M+ Teleports",
     TELEPORT_CAST_BTN = "Teleport",
-    TELEPORT_ERR_COMBAT = "Cannot teleport during combat.",
 
     -- ==========================================================================
     -- MAIN WINDOW
@@ -60,8 +58,6 @@ local L = {
     TOOLTIP_RAID_LOCKOUTS_DESC = "View raid lockouts and progression",
     TOOLTIP_ACTIONS_TITLE = "Character Actions",
     TOOLTIP_ACTIONS_DESC = "Open action menu",
-    TOOLTIP_THEME_TITLE = "Toggle Theme",
-    TOOLTIP_THEME_DESC = "Switch between Dark and Light mode",
     TOOLTIP_FILTER_TITLE = "Map Filter",
     TOOLTIP_FILTER_DESC = "Click to view full list",
     TOOLTIP_WORLD_EVENTS_TITLE = "World Events",
@@ -83,7 +79,6 @@ local L = {
     LABEL_WEEKLY_QUESTS = "%s's Weekly Quests",
     LABEL_WEEKLY_COMPLETION_SUMMARY = "%d / %d Complete",
     BUTTON_WEEKLIES = "Weeklies",
-    BUTTON_EVENTS = "Events",
     BUTTON_FACTIONS = "Factions",
     BUTTON_FACTION_WEEKLIES = "Faction Weeklies",
     BUTTON_AMANI_TRIBE = "Amani Tribe",
@@ -112,9 +107,6 @@ local L = {
     LABEL_PARAGON = "Paragon",
     LABEL_REWARD_FMT = "Reward: %s",
     LABEL_REWARD_LOADING = "Reward data loading...",
-    TOOLTIP_FACTION_CARD_HINT = "Click to switch this faction.",
-    WARNING_EVENT_QUESTS = "Some of these events are bugged or locked in game.",
-    WARNING_WEEKLY_HARATI_CHOICE = "Warning! Once you choose a Legends of the Haranir quest, it's locked to your account.",
     WARNING_WEEKLY_RUNESTONES = "Warning! Choose the Runestone quest wisely. Once you pick one for the week, that choice is locked for your account.",
     MSG_NO_WEEKLY_QUESTS_CONFIGURED = "No faction quests configured yet.",
     LABEL_WEEKLY_PROFIT = "Weekly Profit:",
@@ -130,10 +122,7 @@ local L = {
     LABEL_LAST_UPDATED = "Last Updated",
     LABEL_TOKEN_DELTA = "Delta",
     LABEL_TOKEN_AFFORDABLE = "Affordable",
-    LABEL_TOKEN_NOT_AFFORDABLE = "Cannot Afford",
-    LABEL_TOKEN_STALE = "Stale",
     LABEL_GAINED = "Gained",
-    LABEL_TOP_EARNERS = "Top Earners (Weekly):",
     LABEL_TOP_SOURCES = "Top Sources",
     LABEL_TOP_INCOME_SOURCE = "Top Income Source",
     LABEL_TOP_EXPENSE_SOURCE = "Top Expense Source",
@@ -144,9 +133,6 @@ local L = {
     TOOLTIP_TOTAL_TIME_TITLE = "Total Time",
     TOOLTIP_TOTAL_TIME_DESC = "Total time played across all tracked characters.",
     TOOLTIP_TOTAL_TIME_CLICK = "Click to cycle format.",
-    TOOLTIP_WOW_TOKEN_TITLE = "WoW Token",
-    TOOLTIP_WOW_TOKEN_DESC = "Last known WoW Token market price.",
-    MSG_WOW_TOKEN_VISIT_AH_SHORT = "Visit AH",
     MSG_WOW_TOKEN_VISIT_AH = "Visit the Auction House to update WoW Token price.",
 
     -- Quest status
@@ -158,7 +144,39 @@ local L = {
     TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND = "Where your warband spent the most gold this week.",
     MSG_PROFIT_NO_INCOME = "No income recorded yet.",
     MSG_PROFIT_NO_SPENDING = "No spending recorded yet.",
-    MSG_NO_GOLD_WORLD_QUESTS = "No active gold world quests found.",
+    BUTTON_DELVES = "Delves",
+    BUTTON_LABYRINTHS = "Labyrinths",
+    SECTION_COFFER_KEYS = "Coffer Keys",
+    LABEL_DELVE_KEYS_FMT = "%d keys · %d shards",
+    LABEL_SHARDS_THIS_WEEK = "Shards this week",
+    SECTION_VAULT_WORLD = "Great Vault · World",
+    LABEL_TIER_FMT = "Tier %d",
+    TEXT_VAULT_NEXT_SLOT_FMT = "%d more to unlock the next slot",
+    TEXT_VAULT_ALL_SLOTS = "All slots unlocked",
+    SECTION_BOUNTIFUL_TODAY = "Bountiful Today",
+    TEXT_BOUNTIFUL_NONE = "No bountiful Delves today.",
+    TEXT_BOUNTIFUL_UNKNOWN = "Not checked yet today.",
+    SECTION_RECENT_DELVES = "Recent Delves",
+    TEXT_NO_DELVES = "No Delves recorded yet.",
+    SECTION_WARBAND_WORLD_VAULT = "Warband · World Vault",
+    LABEL_VAULT_KEYS_FMT = "%d / %d · %d keys",
+    TEXT_NOT_IN_LABYRINTH = "Not in a Labyrinth",
+    LABEL_CHAMBERS_CLEARED_FMT = "%d chambers cleared",
+    SECTION_BEST_RUN = "Best Run",
+    LABEL_CHAMBERS_FMT = "%d chambers",
+    TEXT_NO_LABYRINTH_RUNS = "No Labyrinth runs recorded yet.",
+    SECTION_THIS_WEEK = "This Week",
+    LABEL_CHAMBERS = "Chambers",
+    SECTION_WARBAND_BEST_RUN = "Warband · Best Run",
+    TEXT_NO_RUNS_YET = "No runs yet",
+    TEXT_DELVES_SUBTITLE = "Keys, vault and runs across your warband",
+    TEXT_LABYRINTHS_SUBTITLE = "Chambers, runs and bests across your warband",
+    TEXT_INSTANCES_SUBTITLE = "Runs, the hourly cap and legacy raids across your warband",
+    TEXT_MPLUS_SUBTITLE = "Your key, score, season bests and history",
+    TEXT_OPTIONS_SUBTITLE = "Language, appearance and features",
+    SECTION_OPTIONS_APPEARANCE = "Appearance",
+    SECTION_OPTIONS_FEATURES = "Features",
+    SECTION_OPTIONS_GAME = "Game",
 
     -- ==========================================================================
     -- CHARACTER LIST
@@ -172,10 +190,6 @@ local L = {
     TOOLTIP_VOIDSHARDS_TITLE = "Ascendant Voidshards",
     TOOLTIP_VOIDCORES_TITLE = "Ascendant Voidcores",
 
-    TOOLTIP_VAULT_TITLE = "Great Vault",
-    TOOLTIP_VAULT_DESC = "Press to open the great vault",
-    TOOLTIP_VAULT_ACTIVE_ONLY = "Open the Great Vault.",
-    TOOLTIP_VAULT_ALT_ONLY = "Great Vault can only be opened for the active character.",
 
     TOOLTIP_CURRENCY_TITLE = "Character Currencies",
     TOOLTIP_CURRENCY_DESC = "Click to view full list.",
@@ -183,43 +197,24 @@ local L = {
     TOOLTIP_BAGS_TITLE = "View Bags",
     TOOLTIP_BAGS_DESC = "View saved bag contents and reagent bag items for this character.",
 
-    TOOLTIP_LEDGER_DESC = "Track gold income and expenses by source.",
 
-    TOOLTIP_WARBAND_BANK_TITLE = "Warband Bank Ledger",
-    TOOLTIP_WARBAND_BANK_DESC = "Click to view warband bank transactions.",
 
-    TOOLTIP_RESTORE_TITLE = "Restore",
-    TOOLTIP_RESTORE_DESC = "Restore this character to the main page",
 
-    TOOLTIP_IGNORE_TITLE = "Ignore",
-    TOOLTIP_IGNORE_DESC = "Remove this character from the main page",
 
-    TOOLTIP_DELETE_TITLE = "Delete",
-    TOOLTIP_DELETE_DESC = "Permanently delete this character's data",
-    TOOLTIP_DELETE_WARNING = "Warning: This cannot be undone!",
 
-    TOOLTIP_FAVORITE_TITLE = "Favorite",
-    TOOLTIP_FAVORITE_DESC = "Pin this character to the top of the list",
 
     -- Character data displays
-    LABEL_ILVL = "iLvl: %d",
     LABEL_MPLUS_SCORE = "M+ Score: %d",
     LABEL_NO_KEY = "No M+ Key",
     LABEL_NO_PROFESSIONS = "No Professions",
     LABEL_UNKNOWN = "Unknown",
     LABEL_SKILL_LEVEL = "Skill: %d/%d",
     LABEL_CONCENTRATION = "Concentration: %d/%d",
-    LABEL_CONC_DAILY_RESET = "Daily: %dh %dm",
-    LABEL_CONC_WEEKLY_RESET = "Full reset: %dd %dh",
-    LABEL_CONC_FULL = "(Full)",
     LABEL_KNOWLEDGE_AVAILABLE = "%d Knowledge Available",
     LABEL_NO_KNOWLEDGE = "No Knowledge Available",
-    LABEL_VAULT_PROGRESS = "R: %d/3    M+: %d/3    W: %d/3",
-    BUTTON_PROFS = "Skills",
 
     TOOLTIP_PROFS_TITLE = "Professions",
     TOOLTIP_PROFS_DESC = "See concentration and knowledge points.",
-    BUTTON_KNOWLEDGE = "Knowledge",
 
     -- ==========================================================================
     -- CALENDAR
@@ -258,9 +253,6 @@ local L = {
     WORLD_EVENT_KALIMDOR = "Kalimdor Cup",
     WORLD_EVENT_EASTERN = "Eastern Kingdoms Cup",
     WORLD_EVENT_WINDS = "Winds of Mysterious Fortune",
-    WORLD_EVENT_SALTHERIL = "Saltheril's Soiree",
-    WORLD_EVENT_ABUNDANCE = "Abundance",
-    WORLD_EVENT_HARANIR = "Legends of the Haranir",
     WORLD_EVENT_STORMARION = "Stormarion Assault",
 
     -- ==========================================================================
@@ -272,11 +264,7 @@ local L = {
     -- PROFESSION WINDOW
     -- ==========================================================================
     TITLE_PROFESSIONS = "%s's Professions",
-    TITLE_KNOWLEDGE_TRACKER = "Knowledge Tracker",
-    TOOLTIP_KNOWLEDGE_DESC = "View spent, unspent, and max knowledge",
     LABEL_SPENT = "Spent",
-    LABEL_UNSPENT = "Unspent",
-    LABEL_MAX = "Max",
     LABEL_EARNED = "Earned",
     LABEL_TREATISE = "Treatise",
     LABEL_ARTISAN_QUEST = "Artisan",
@@ -284,13 +272,10 @@ local L = {
     LABEL_WEEKLY = "Weekly",
     LABEL_UNLOCKED = "Unlocked",
     LABEL_UNLOCK_REQUIREMENTS = "Unlock Requirements",
-    LABEL_SOURCE_NOTE = "Weekly sources and catch-up snapshot",
     TITLE_KNOWLEDGE_SOURCES = "Knowledge Sources",
     TAB_TREASURES = "Treasures",
     LABEL_UNIQUE_TREASURES = "Unique Treasures",
     LABEL_WEEKLY_TREASURES = "Weekly Treasures",
-    LABEL_HOVER_TREASURE_CHECKLIST = "Hover for treasure checklist",
-    LABEL_TREASURE_CLICK_HINT = "Click a unique treasure to set a waypoint",
     LABEL_ZONE = "Zone",
     LABEL_QUEST = "Quest",
     LABEL_COORDINATES = "Coordinates",
@@ -302,7 +287,6 @@ local L = {
     MSG_TOMTOM_NOT_DETECTED = "TomTom not detected.",
     MSG_TREASURE_WAYPOINT_SET = "Waypoint set: %s (%.1f, %.1f)",
     MSG_TREASURE_BLIZZ_WAYPOINT_SET = "Map waypoint set: %s (%.1f, %.1f)",
-    TITLE_PROF_TREASURES_FMT = "%s Treasures",
     LABEL_PROFESSION = "Profession",
     LABEL_UNIQUE_TREASURE_FMT = "%s Unique Treasure %d",
     LABEL_WEEKLY_TREASURE_FMT = "%s Weekly Treasure %d",
@@ -312,7 +296,6 @@ local L = {
     -- ==========================================================================
     -- RAID LOCKOUTS WINDOW
     -- ==========================================================================
-    TITLE_RAID_FORMAT = "%s's %s %s - Manaforge Omega",
 
     DIFFICULTY_LFR = "LFR",
     DIFFICULTY_NORMAL = "Normal",
@@ -320,12 +303,8 @@ local L = {
     DIFFICULTY_MYTHIC = "Mythic",
 
     MSG_NO_CHAR_DATA = "No character data found",
-    MSG_NO_PROGRESSION = "No %s progression recorded",
-    MSG_NO_LOCKOUT = "No %s lockout this week",
 
-    LABEL_BOSS = "Boss %d",
     LABEL_CHARACTER = "Character",
-    LABEL_PROGRESS_COUNT = "%d/8",
     LABEL_MIDNIGHT_SEASON_1 = "Season 1 of Midnight",
 
     -- ==========================================================================
@@ -335,47 +314,25 @@ local L = {
     LABEL_CURRENT_BALANCE = "Current Balance:",
     LABEL_RECENT_TRANSACTIONS = "Recent Transactions:",
     MSG_NO_TRANSACTIONS = "(No transactions recorded yet)",
-    TIP_RELOAD_SAVE = "Tip: /reload before switching characters to save data",
     ACTION_DEPOSITED = "deposited",
     ACTION_WITHDREW = "withdrew",
 
     -- ==========================================================================
     -- CHARACTER LEDGER
     -- ==========================================================================
-    LABEL_RESETS_IN = "Resets in %dd %dh",
 
-    TAB_SUMMARY = "Summary",
-    TAB_SOURCES = "Sources",
-    TAB_HISTORY = "History",
-    TAB_WARBAND = "Warband",
-    HEADER_SOURCE = "Source",
-    HEADER_INCOME = "Income",
-    HEADER_EXPENSE = "Expense",
 
-    LABEL_TOTAL = "Total",
-    LABEL_NET_PROFIT = "Net Profit",
-    MSG_NO_GOLD_ACTIVITY = "No gold activity this week",
-    MSG_NO_TRANSACTIONS_WEEK = "No transactions this week",
 
     -- Ledger source categories
-    LEDGER_QUESTS = "Quests",
-    LEDGER_WORLD_QUESTS = "World Quests",
     LEDGER_AUCTION = "Auction House",
     LEDGER_TRADE = "Trade",
     LEDGER_VENDOR = "Vendor",
     LEDGER_UPGRADE = "Upgrade",
-    LEDGER_REPAIRS = "Repairs",
     LEDGER_TRANSMOG = "Transmog",
-    LEDGER_FLIGHT = "Flight Paths",
-    LEDGER_CRAFTING = "Crafting",
-    LEDGER_CACHE = "Cache/Trove",
     LEDGER_MAIL = "Mail",
-    LEDGER_LOOT = "Loot",
-    LEDGER_WARBAND_BANK = "Warband Bank",
     LEDGER_OTHER = "Other",
 
     -- Time formats
-    TIME_TODAY = "Today %H:%M",
 
     -- ==========================================================================
     -- FRESHNESS INDICATORS (Utils.lua)
@@ -403,14 +360,8 @@ local L = {
     MSG_WEEKLY_RESET = "Weekly reset detected! Raid lockouts cleared.",
     MSG_ALREADY_TRACKED = "This character is already being tracked.",
     MSG_CHAR_ADDED = "%s has been added to tracking.",
-    MSG_RAID_RESET_SEASON = "Raid progression has been reset for Midnight Season 1!",
-    MSG_CLEARED_PROGRESSION = "Cleared progression data for %d characters.",
-    MSG_WEEKLY_PROFIT_RESET = "Weekly profit tracking reset for %d characters.",
-    MSG_WARBAND_BALANCE = "Warband: %s",
     MSG_WARBAND_BANK_BALANCE = "Warband Bank: %s",
     MSG_WEEKLY_DATA_RESET = "Weekly data reset for %d characters.",
-    MSG_RAID_MANUAL_RESET = "Raid progression manually reset!",
-    MSG_CLEARED_DATA = "Cleared data for %d characters.",
     MSG_CAP_WARNING = "Instance cap warning! %d/10 instances this hour.",
     MSG_CAP_SLOT_OPEN = "An instance slot is now open! (%d/10 used)",
 
@@ -427,53 +378,22 @@ local L = {
     HELP_NEVER = "Never",
 
     -- Raid debug
-    MSG_RAID_DEBUG_ON = "LiteVault raid debug: ON",
-    MSG_RAID_DEBUG_OFF = "LiteVault raid debug: OFF",
-    MSG_RAID_DEBUG_TIP = "Use /lvraiddbg again to turn off debug output",
-    MSG_TRACKED_KILL = "Tracked %s kill: %s (%s)",
 
     -- ==========================================================================
     -- LOCALE DEBUG (Localization.lua)
     -- ==========================================================================
-    LOCALE_DEBUG_ON = "Locale debug mode ON - Showing string keys",
-    LOCALE_DEBUG_OFF = "Locale debug mode OFF - Showing translations",
-    LOCALE_BORDERS_ON = "Border mode ON - Showing text boundaries",
-    LOCALE_BORDERS_HINT = "Green = fits, Red = may overflow",
-    LOCALE_BORDERS_OFF = "Border mode OFF",
-    LOCALE_FORCED = "Locale forced to %s",
-    LOCALE_RESET_TIP = "Use /lvlocale reset to return to auto-detect",
-    LOCALE_INVALID = "Invalid locale. Valid options:",
-    LOCALE_RESET = "Locale reset to auto-detect: %s",
 
-    LOCALE_TITLE = "LiteVault Localization",
-    LOCALE_DETECTED = "Detected locale: %s",
-    LOCALE_FORCED_TO = "Forced locale: %s",
-    LOCALE_DEBUG_KEYS = "Debug keys:",
-    LOCALE_DEBUG_BORDERS = "Debug borders:",
-    LOCALE_ON = "ON",
-    LOCALE_OFF = "OFF",
-    LOCALE_COMMANDS = "Commands:",
-    LOCALE_CMD_DEBUG = "/lvlocale debug - Toggle key display mode",
-    LOCALE_CMD_BORDERS = "/lvlocale borders - Toggle text border visualization",
-    LOCALE_CMD_LANG = "/lvlocale lang XX - Force locale (e.g., deDE, zhCN)",
-    LOCALE_CMD_RESET = "/lvlocale reset - Reset to auto-detect",
 
     -- ==========================================================================
     -- LANGUAGE SELECTION
     -- ==========================================================================
-    BUTTON_LANGUAGE = "Lang",
-    TOOLTIP_LANGUAGE_TITLE = "Language",
-    TOOLTIP_LANGUAGE_DESC = "Change the interface language",
     TITLE_LANGUAGE_SELECT = "Select Language",
     LANG_AUTO = "Auto (detect)",
-    MSG_LANGUAGE_CHANGED = "Language changed. Reload UI to apply all changes.",
 
     -- ==========================================================================
     -- OPTIONS
     -- ==========================================================================
     BUTTON_OPTIONS = "Options",
-    TOOLTIP_OPTIONS_TITLE = "Options",
-    TOOLTIP_OPTIONS_DESC = "Configure LiteVault settings",
     TITLE_OPTIONS = "LiteVault Options",
     OPTION_DISABLE_TIMEPLAYED = "Disable Time Played Tracking",
     OPTION_DISABLE_TIMEPLAYED_DESC = "Prevents /played messages from appearing in chat",
@@ -489,6 +409,24 @@ local L = {
     OPTION_DISABLE_RUNESTONE_MAP_PINS_DESC = "Hide LiteVault's Fortify the Runestones pins on the Eversong Woods map.",
     OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS = "Enable Calendar Profit Highlights",
     OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS_DESC = "Show green and red profit-day highlights on the calendar.",
+    LABEL_GREAT_VAULT = "Great Vault",
+    LABEL_PROFIT_THIS_RESET = "This reset",
+    LABEL_PROFIT_THIS_MONTH = "This month",
+    LABEL_ALL_CHARACTERS = "All characters",
+    LINK_PROFIT_LEDGER = "Ledger",
+    LINK_PROFIT_HISTORY = "History",
+    LINK_PROFIT_BREAKDOWN = "Breakdown",
+    TEXT_PROFIT_LIST_TOTAL_FMT = "%s total",
+    TEXT_FACTIONS_SUBTITLE = "Renown for every Midnight faction and who still needs each weekly.",
+    TEXT_FACTION_NO_WEEKLIES_FMT = "%s has no weekly quests to track. Its renown is shown on the left.",
+    LABEL_RENOWN_MAX = "Max",
+    LABEL_RENOWN_MAXIMUM = "Maximum",
+    TEXT_FACTION_CHOOSE_ONE_FMT = "Choose one this week: %s",
+    LABEL_ACHIEVEMENT_COMPLETE = "Complete",
+    LABEL_ACHIEVEMENT_NOT_AVAILABLE = "Not available yet",
+    TEXT_ACHIEVEMENT_PROGRESS_FMT = "%d of %d complete",
+    TEXT_ACHIEVEMENT_CLICK_OPEN = "Click to open.",
+    TEXT_ACHIEVEMENT_NO_DETAILS = "No details for this achievement.",
     -- Instance Tracker
     TITLE_INSTANCE_TRACKER = "Instance Tracker",
     SECTION_INSTANCE_CAP = "Instance Cap (10/hour)",
@@ -512,10 +450,6 @@ local L = {
     LABEL_NO_RECENT_RUNS = "No recent runs",
     SECTION_MPLUS = "Mythic+",
     LABEL_MPLUS_CURRENT_KEY = "Current Key:",
-    LABEL_RUNS_TODAY = "Runs Today: %d",
-    LABEL_RUNS_THIS_WEEK = "Runs This Week: %d",
-    SECTION_RECENT_MPLUS_RUNS = "Recent M+ Runs",
-    LABEL_NO_RECENT_MPLUS_RUNS = "No recent M+ runs",
 
     -- ==========================================================================
     -- ACHIEVEMENT TRACKER
@@ -639,7 +573,6 @@ local L = {
     MSG_VAULT_SAVED = "Saved Great Vault snapshot from this character's last login.",
     SECTION_DELVE_CURRENCY = "Delve Currency",
     SECTION_UPGRADE_CRESTS = "Upgrade Crests",
-    LABEL_CAP_SHORT = "cap %s",
 }
 
 L["Raid resync unavailable."] = "Raid resync unavailable."
@@ -772,7 +705,6 @@ L["TAB_RAID_LEGACY"] = "Legacy"
 L["LABEL_WARBAND_PROGRESSION"] = "Warband Progression"
 L["STATUS_KILLED"] = "Killed"
 L["STATUS_NOT_KILLED"] = "Not killed"
-L["LABEL_KILLED_BY"] = "Killed by:"
 L["TEXT_NO_WARBAND_RAID_KILL"] = "No tracked character has this kill."
 L["TEXT_MORE_CHARACTERS_FMT"] = "+ %d more"
 L["TOOLTIP_RAID_BOSS_DIFFICULTY_FMT"] = "%s — %s"
@@ -990,6 +922,10 @@ L.TOOLTIP_ENTRANCE_COORDINATES_FMT = "Entrance: %.2f, %.2f (map %d)"
 L.TOOLTIP_INSCRIPTION_COORDINATES_FMT = "Inscription: %.2f, %.2f (map %d)"
 L.TOOLTIP_ENTRANCE_INSCRIPTION_CLICK_INSTRUCTIONS = "Shift-click for entrance; click for inscription."
 L.LABEL_100_RENOWN_FMT = "100 Renown: %s"
+L.LABEL_STURDY_CHEST_FMT = "Sturdy Chest %d"
+L.LABEL_KNOWLEDGE_TITLE = "Knowledge"
+L.LABEL_CONCENTRATION_TITLE = "Concentration"
+L.LABEL_SECONDARY_PROFESSIONS = "Secondary Professions"
 L.TOOLTIP_ACHIEVEMENT_CREDIT_FROM_FMT = "Achievement credit from: %s"
 L.NOTE_HARANDAR_TREASURE_REQUIREMENTS = "Some treasures require extra steps or items to open."
 L.NOTE_FORGOTTEN_MASK_LOCATION = "On a broken stone wall on Gnarldor Isle, south of the delve entrance."
