@@ -1,6 +1,6 @@
 ## Interface: 120107, 50504, 20506, 16001, 11509
 ## Title: Dejunk
-## Version: 3.5.1
+## Version: 3.6.0
 ## Author: https://github.com/moody
 ## IconTexture: Interface\AddOns\Dejunk\assets\dejunk-icon
 ## AddonCompartmentFunc: Dejunk_OnAddonCompartmentClick
@@ -8,8 +8,8 @@
 ## SavedVariables: __DEJUNK_ADDON_GLOBAL_SAVED_VARIABLES__, __DEJUNK_ADDON_V3_SAVED_VARIABLES__
 ## SavedVariablesPerCharacter: __DEJUNK_ADDON_PERCHAR_SAVED_VARIABLES__
 
-Dejunk.xml
-
 ## Title-zhTW: |cffFFFF99[商人]|r 大量賣垃圾
 ## Notes-zhTW: Dejunk |n|n依照清單和篩選規則出售或摧毀垃圾物品，支援自動出售、自動修理與開啟可開啟的物品。請先確認出售及保留清單。
 ## Category-zhTW: 交易
+
+Dejunk.xml

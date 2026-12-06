@@ -1,5 +1,6 @@
 local ADDON_NAME = ... ---@type string
 local Addon = select(2, ...) ---@type Addon
+local B = Addon:GetModule("Blizzard")
 local Commands = Addon:GetModule("Commands")
 local L = Addon:GetModule("Locale")
 local Widgets = Addon:GetModule("Widgets")
