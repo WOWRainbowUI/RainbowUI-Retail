@@ -1,5 +1,6 @@
 -- List.lua (Enhanced Edition)
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 local rows = {}
 local isManaging = false
@@ -146,14 +147,6 @@ local DATA_BADGE_STYLE = {
     shellSize = 20,
     innerSize = 18,
     iconSize = 18,
-}
-
-local LEDGER_BADGE_STYLE = {
-    frameSize = 20,
-    hoverSize = 18,
-    shellSize = 16,
-    innerSize = 14,
-    iconSize = 14,
 }
 
 local function CreateProfessionBadge(parent, point, relativeTo, relativePoint, xOffset, yOffset)
@@ -374,7 +367,7 @@ local ContentChar, ScrollFrameChar
 function lv.InitList(parent, window)
     local charBg = CreateFrame("Frame", nil, window, "BackdropTemplate")
     charBg:SetPoint("TOPLEFT", 35, -100) -- Moved down from -75 to -100
-    charBg:SetPoint("BOTTOMLEFT", 35, 85)
+    charBg:SetPoint("BOTTOMLEFT", 35, 115) -- Leaves room for the 82px Omnium Folio strip below
     charBg:SetWidth(lv.Layout.charListWidth)
     charBg:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -444,6 +437,8 @@ function lv.InitList(parent, window)
             lv.RegisterThemedElement(OptionsPanel, function(f, theme)
                 f:SetBackdropColor(unpack(theme.background))
                 lv.ApplyBorderStyle(f, "panel", theme)
+                -- A style switch lands here: lay the panel out for the new style.
+                if lv.UpdateOptionsPanelLayout then lv.UpdateOptionsPanelLayout() end
             end)
             local t = lv.GetTheme()
             OptionsPanel:SetBackdropColor(unpack(t.background))
@@ -785,34 +780,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    -- Canonical option-description accent.
-    local function ApplyOptionDescColors(theme)
-        local r, g, b = unpack(theme.textAccent or theme.textSecondary)
-        timePlayedDesc:SetTextColor(r, g, b)
-        timeFormatDesc:SetTextColor(r, g, b)
-        disableVolumeFogDesc:SetTextColor(r, g, b)
-        disableBagViewDesc:SetTextColor(r, g, b)
-        disableOverlayDesc:SetTextColor(r, g, b)
-        disableTeleportsDesc:SetTextColor(r, g, b)
-        miniFolioEnabledDesc:SetTextColor(r, g, b)
-        disableRunestonePinsDesc:SetTextColor(r, g, b)
-        calendarProfitHighlightsDesc:SetTextColor(r, g, b)
-    end
-
-    C_Timer.After(0, function()
-        ApplyOptionDescColors(lv.GetTheme())
-        if lv.RegisterThemedElement then
-            lv.RegisterThemedElement(timePlayedDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(timeFormatDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(disableVolumeFogDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(disableBagViewDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(disableOverlayDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(disableTeleportsDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(miniFolioEnabledDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(disableRunestonePinsDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-            lv.RegisterThemedElement(calendarProfitHighlightsDesc, function(_, theme) ApplyOptionDescColors(theme) end)
-        end
-    end)
+    -- Option descriptions are colored by UI/OptionsModern.lua's layout.
 
     -- ======================================
     -- LANGUAGE SECTION
@@ -839,7 +807,6 @@ function lv.InitList(parent, window)
 
     -- Store language buttons for updating
     local langButtons = {}
-    local langDropdownExpanded = false
 
     local function GetCurrentLangCode()
         return lv.localeDebug.forcedLocale or "auto"
@@ -849,25 +816,6 @@ function lv.InitList(parent, window)
         return (lang and lang.nameKey and L[lang.nameKey]) or (lang and lang.name) or "Unknown"
     end
 
-    local function GetOrderedLanguages()
-        local currentLang = GetCurrentLangCode()
-        local ordered = {}
-
-        for _, lang in ipairs(LANGUAGES) do
-            if lang.code == currentLang or (currentLang == "auto" and lang.code == "auto") then
-                table.insert(ordered, lang)
-                break
-            end
-        end
-
-        for _, lang in ipairs(LANGUAGES) do
-            if not (lang.code == currentLang or (currentLang == "auto" and lang.code == "auto")) then
-                table.insert(ordered, lang)
-            end
-        end
-
-        return ordered
-    end
 
     -- Create language option buttons
     for i, lang in ipairs(LANGUAGES) do
@@ -891,14 +839,8 @@ function lv.InitList(parent, window)
             local currentLang = GetCurrentLangCode()
             local isCurrent = (self.langCode == currentLang) or (currentLang == "auto" and self.langCode == "auto")
 
-            if isCurrent then
-                langDropdownExpanded = not langDropdownExpanded
-                lv.UpdateLangButtons()
-                if lv.UpdateOptionsPanelLayout then
-                    lv.UpdateOptionsPanelLayout()
-                end
-                return
-            end
+            -- Every language is already showing as a pill; the current one does nothing.
+            if isCurrent then return end
 
             if self.langCode == "auto" then
                 lv.localeDebug.forcedLocale = nil
@@ -907,7 +849,6 @@ function lv.InitList(parent, window)
                 lv.localeDebug.forcedLocale = self.langCode
                 if LiteVaultDB then LiteVaultDB.forcedLocale = self.langCode end
             end
-            langDropdownExpanded = false
 
             -- Update all buttons immediately to show new selection
             lv.UpdateLangButtons()
@@ -931,13 +872,7 @@ function lv.InitList(parent, window)
         end)
 
         btn:SetScript("OnEnter", function(self)
-            local currentLang = GetCurrentLangCode()
-            local isCurrent = (self.langCode == currentLang) or (currentLang == "auto" and self.langCode == "auto")
-            if isCurrent or langDropdownExpanded then
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-            end
+            lv.OptionsModern.StyleLangButton(self, true)
         end)
 
         btn:SetScript("OnLeave", function(self)
@@ -948,132 +883,45 @@ function lv.InitList(parent, window)
     end
 
     local optionRows = {
-        { checkbox = disableTimePlayedCB, desc = timePlayedDesc },
-        { checkbox = timeFormatCB, desc = timeFormatDesc },
-        { checkbox = disableVolumeFogCB, desc = disableVolumeFogDesc },
-        { checkbox = disableBagViewCB, desc = disableBagViewDesc },
-        { checkbox = disableOverlayCB, desc = disableOverlayDesc },
-        { checkbox = disableTeleportsCB, desc = disableTeleportsDesc },
-        { checkbox = miniFolioEnabledCB, desc = miniFolioEnabledDesc },
-        { checkbox = disableRunestonePinsCB, desc = disableRunestonePinsDesc },
-        { checkbox = calendarProfitHighlightsCB, desc = calendarProfitHighlightsDesc },
+        { id = "timePlayed", checkbox = disableTimePlayedCB, desc = timePlayedDesc },
+        { id = "clock24", checkbox = timeFormatCB, desc = timeFormatDesc },
+        { id = "volumeFog", checkbox = disableVolumeFogCB, desc = disableVolumeFogDesc },
+        { id = "bagViewing", checkbox = disableBagViewCB, desc = disableBagViewDesc },
+        { id = "overlay", checkbox = disableOverlayCB, desc = disableOverlayDesc },
+        { id = "teleports", checkbox = disableTeleportsCB, desc = disableTeleportsDesc },
+        { id = "miniFolio", checkbox = miniFolioEnabledCB, desc = miniFolioEnabledDesc },
+        { id = "runestonePins", checkbox = disableRunestonePinsCB, desc = disableRunestonePinsDesc },
+        { id = "calendarHighlights", checkbox = calendarProfitHighlightsCB, desc = calendarProfitHighlightsDesc },
+    }
+
+    -- UI/OptionsModern.lua lays out and styles these widgets.
+    local modernOptionsCtx = {
+        panel = OptionsPanel, title = optionsPanelTitle, scroll = optionsScroll, content = optionsContent,
+        rows = optionRows, langTitle = langSectionTitle, langButtons = langButtons,
+        isCurrentLang = function(code)
+            local currentLang = GetCurrentLangCode()
+            return code == currentLang or (currentLang == "auto" and code == "auto")
+        end,
     }
 
     function lv.UpdateOptionsPanelLayout()
         if not OptionsPanel then return end
-        local contentWidth = math.max(1, optionsScroll:GetWidth() - 12)
-        optionsContent:SetWidth(contentWidth)
-        optionsLabelWidth = contentWidth - 55
-        optionsDescWidth = contentWidth - 55
-        languageButtonWidth = math.min(languageButtonBaseWidth, math.max(120, contentWidth - 20))
-
-        disableTimePlayedCB.Text:SetWidth(optionsLabelWidth)
-        timePlayedDesc:SetWidth(optionsDescWidth)
-        timeFormatCB.Text:SetWidth(optionsLabelWidth)
-        timeFormatDesc:SetWidth(optionsDescWidth)
-        disableVolumeFogCB.Text:SetWidth(optionsLabelWidth)
-        disableVolumeFogDesc:SetWidth(optionsDescWidth)
-        disableBagViewCB.Text:SetWidth(optionsLabelWidth)
-        disableBagViewDesc:SetWidth(optionsDescWidth)
-        disableOverlayCB.Text:SetWidth(optionsLabelWidth)
-        disableOverlayDesc:SetWidth(optionsDescWidth)
-        disableTeleportsCB.Text:SetWidth(optionsLabelWidth)
-        disableTeleportsDesc:SetWidth(optionsDescWidth)
-        miniFolioEnabledCB.Text:SetWidth(optionsLabelWidth)
-        miniFolioEnabledDesc:SetWidth(optionsDescWidth)
-        disableRunestonePinsCB.Text:SetWidth(optionsLabelWidth)
-        disableRunestonePinsDesc:SetWidth(optionsDescWidth)
-        calendarProfitHighlightsCB.Text:SetWidth(optionsLabelWidth)
-        calendarProfitHighlightsDesc:SetWidth(optionsDescWidth)
-        local topY = -35
-        local rowGap = 14
-        local descOffsetX = 30
-        local descGap = 4
-        local sectionGap = 18
-        local languageGap = 20
-        local buttonGap = 24
-
-        langSectionTitle:ClearAllPoints()
-        langSectionTitle:SetPoint("TOPLEFT", 15, topY)
-
-        local langY = topY - languageGap
-        local orderedLanguages = GetOrderedLanguages()
-        local visibleButtonCount = 0
-        for i, lang in ipairs(orderedLanguages) do
-            local btn = langButtons[i]
-            if btn then
-                btn:SetSize(languageButtonWidth, 20)
-                btn:ClearAllPoints()
-                btn:SetPoint("TOPLEFT", 15, langY - (visibleButtonCount * buttonGap))
-                local currentLang = GetCurrentLangCode()
-                local isCurrent = (lang.code == currentLang) or (currentLang == "auto" and lang.code == "auto")
-                btn:SetShown(isCurrent or langDropdownExpanded)
-                if isCurrent or langDropdownExpanded then
-                    visibleButtonCount = visibleButtonCount + 1
-                end
-            end
-        end
-
-        for i = #orderedLanguages + 1, #langButtons do
-            local btn = langButtons[i]
-            if btn then
-                btn:Hide()
-            end
-        end
-
-        local languageBlockBottomY = langY - (math.max(0, visibleButtonCount - 1) * buttonGap) - sectionGap - 10
-        topY = languageBlockBottomY
-
-        for _, row in ipairs(optionRows) do
-            local cb = row.checkbox
-            local desc = row.desc
-            cb:ClearAllPoints()
-            cb:SetPoint("TOPLEFT", 15, topY)
-
-            local labelHeight = math.max(18, math.ceil(cb.Text:GetStringHeight() or 0))
-            cb:SetHeight(math.max(24, labelHeight + 6))
-
-            desc:ClearAllPoints()
-            desc:SetPoint("TOPLEFT", cb, "TOPLEFT", descOffsetX, -(labelHeight + descGap))
-
-            local descHeight = math.max(14, math.ceil(desc:GetStringHeight() or 0))
-            topY = topY - math.max(cb:GetHeight() + descHeight + descGap, 52) - rowGap
-        end
-
-        local bottomY = topY - 22
-        local contentHeight = math.max(optionsScroll:GetHeight(), math.abs(bottomY))
-        optionsContent:SetHeight(contentHeight)
-        optionsScroll:SetVerticalScroll(math.min(optionsScroll:GetVerticalScroll(), math.max(0, contentHeight - optionsScroll:GetHeight())))
+        lv.OptionsModern.Layout(modernOptionsCtx)
     end
 
     -- Function to update language button styles
     function lv.UpdateLangButtonStyle(btn)
-        local t = lv.GetTheme()
-        local currentLang = GetCurrentLangCode()
-        local isCurrent = (btn.langCode == currentLang) or (currentLang == "auto" and btn.langCode == "auto")
-
-        if isCurrent then
-            btn:SetBackdropColor(unpack(t.tabActive))
-            btn:SetBackdropBorderColor(unpack(t.borderPrimary))
-            btn.Text:SetTextColor(1, 0.82, 0)
-        else
-            btn:SetBackdropColor(unpack(t.buttonBg))
-            btn:SetBackdropBorderColor(unpack(t.borderSubdued))
-            btn.Text:SetTextColor(unpack(t.textSecondary))
-        end
+        lv.OptionsModern.StyleLangButton(btn, false)
     end
 
     -- Function to update all language buttons
     function lv.UpdateLangButtons()
-        local orderedLanguages = GetOrderedLanguages()
-        local currentLang = GetCurrentLangCode()
-        for i, lang in ipairs(orderedLanguages) do
+        for i, lang in ipairs(LANGUAGES) do
             local btn = langButtons[i]
             if btn then
                 btn.langCode = lang.code
                 btn.nameKey = lang.nameKey
-                local label = GetLanguageLabel(lang)
-                btn.Text:SetText(label)
+                btn.Text:SetText(GetLanguageLabel(lang))
                 lv.UpdateLangButtonStyle(btn)
             end
         end
@@ -1215,10 +1063,452 @@ function lv.InitList(parent, window)
         self.Text:SetTextColor(unpack(t.textPrimary))
         GameTooltip:Hide()
     end)
+
+    -- Character list frame: no box, the cards sit straight on the window, and
+    -- Manage sits at the right end of the Sort row.
+    function lv.LayoutCharacterListPanel()
+        ScrollFrameChar:ClearAllPoints()
+        manageBtn:ClearAllPoints()
+        charBg:SetBackdropColor(0, 0, 0, 0)
+        charBg:SetBackdropBorderColor(0, 0, 0, 0)
+        if charBg.lvBorderStyleInner then charBg.lvBorderStyleInner:Hide() end
+        ScrollFrameChar:SetPoint("TOPLEFT", charBg, "TOPLEFT", -5, -2)
+        ScrollFrameChar:SetPoint("BOTTOMRIGHT", charBg, "BOTTOMRIGHT", 0, 0)
+        if lv.sortFrame then
+            manageBtn:SetPoint("RIGHT", lv.sortFrame, "RIGHT", 0, 0)
+        else
+            manageBtn:SetPoint("TOPRIGHT", charBg, "TOPRIGHT", 0, 30)
+        end
+        manageBtn:SetSize(84, 24)
+        lv.ApplyGhostButton(manageBtn)
+    end
+
+    C_Timer.After(0, function()
+        if lv.RegisterThemedElement then
+            lv.RegisterThemedElement(charBg, function() lv.LayoutCharacterListPanel() end)
+        end
+        lv.LayoutCharacterListPanel()
+    end)
+end
+
+-- Character card (the dashboard mockup): one compact flat panel with a
+-- class-colored stripe; portrait and play time on the left; name, identity and
+-- gold across the top; item level and M+ score as labeled numbers beside the
+-- Great Vault pill; keystone line; profession and upgrade pills along the
+-- bottom with the raid, currency and Actions buttons at the right.
+local MODERN_CARD_HEIGHT = 142
+local MODERN_CARD_WIDTH = 530
+lv.MODERN_CARD_WIDTH = MODERN_CARD_WIDTH -- the Omnium Folio strip matches it
+
+local function Place(region, ...)
+    if not region then return end
+    region:ClearAllPoints()
+    region:SetPoint(...)
+end
+
+-- Clean text without the heavy outlines, keeping WoW's usual shadow. The
+-- original font file is kept so lv.LocaleFont can switch back to the client's
+-- own font after a forced language is cleared.
+local function SetCleanFont(fontString, size)
+    if not fontString then return end
+    if not fontString.lvBaseFont then
+        fontString.lvBaseFont = { fontString:GetFont() }
+    end
+    local font = fontString.lvBaseFont[1] or STANDARD_TEXT_FONT
+    fontString:SetFont(lv.LocaleFont(font), size or fontString.lvBaseFont[2] or 12, "")
+end
+
+local function PlainText(text)
+    text = tostring(text or "")
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return text
+end
+
+local MODERN_VAULT_DONE = { 0.310, 0.753, 0.553, 1 }
+
+local function SetModernClear(box)
+    if not (box and box.SetBackdropColor) then return end
+    box:SetBackdropColor(0, 0, 0, 0)
+    box:SetBackdropBorderColor(0, 0, 0, 0)
+end
+
+-- A bottom-row pill: the box's own backdrop is cleared and a rounded capsule
+-- in the inset color is drawn behind its content.
+local function SetModernPill(box)
+    if not box then return end
+    SetModernClear(box)
+    if lv.SetCapsule then
+        local t = lv.GetTheme()
+        lv.SetCapsule(box, t.modernInset or t.backgroundSolid)
+    end
+end
+
+local function SetSmallLabel(fontString, text)
+    fontString:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 10, "")
+    fontString:SetText(lv.ModernLabel and lv.ModernLabel(text) or text)
+    fontString:SetTextColor(unpack(lv.GetTheme().textMuted))
+end
+
+local function EnsureModernCardParts(r)
+    if r.modernBg then return end
+    local bg = CreateFrame("Frame", nil, r, "BackdropTemplate")
+    bg:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+    bg:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+    bg:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    bg:EnableMouse(false)
+    bg.stripe = bg:CreateTexture(nil, "ARTWORK")
+    bg.stripe:SetPoint("TOPLEFT", bg, "TOPLEFT", 1, -1)
+    bg.stripe:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT", 1, 1)
+    bg.stripe:SetWidth(3)
+    r.modernBg = bg
+
+    -- Item level and M+ score: small uppercase label over a large number.
+    local function Stat(xOffset)
+        local label = r.dataBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetPoint("TOPLEFT", r.dataBox, "TOPLEFT", xOffset, 0)
+        label:SetJustifyH("LEFT")
+        local value = r.dataBox:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        value:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
+        value:SetJustifyH("LEFT")
+        value:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 22, "")
+        return label, value
+    end
+    r.modernIlvlLabel, r.modernIlvlValue = Stat(0)
+    r.modernMplusLabel, r.modernMplusValue = Stat(86)
+
+    -- Gold as one clean number, silver and copper small and gray under it.
+    r.modernGold = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    r.modernGold:SetPoint("TOPRIGHT", r, "TOPRIGHT", -14, -16)
+    r.modernGold:SetJustifyH("RIGHT")
+    r.modernGoldSub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.modernGoldSub:SetPoint("TOPRIGHT", r.modernGold, "BOTTOMRIGHT", 0, -7)
+    r.modernGoldSub:SetJustifyH("RIGHT")
+
+    -- Great Vault: a "GREAT VAULT" heading over three small progress bars, inside
+    -- the (still clickable) vault button.
+    r.modernVault = CreateFrame("Frame", nil, r.vaultBox)
+    r.modernVault:SetAllPoints(r.vaultBox)
+    r.modernVault.heading = r.modernVault:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.modernVault.heading:SetPoint("TOPLEFT", r.modernVault, "TOPLEFT", 0, 0)
+    r.modernVault.columns = {}
+    for i = 1, 3 do
+        local column = { segments = {} }
+        for s = 1, 3 do
+            local seg = r.modernVault:CreateTexture(nil, "ARTWORK")
+            seg:SetSize(25, 4)
+            if s == 1 then
+                seg:SetPoint("TOPLEFT", r.modernVault, "TOPLEFT", (i - 1) * 84, -17)
+            else
+                seg:SetPoint("LEFT", column.segments[s - 1], "RIGHT", 2, 0)
+            end
+            column.segments[s] = seg
+        end
+        column.label = r.modernVault:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        column.label:SetPoint("TOPLEFT", column.segments[1], "BOTTOMLEFT", 0, -4)
+        column.label:SetJustifyH("LEFT")
+        r.modernVault.columns[i] = column
+    end
+
+    -- Keystone as a pill in the bottom row.
+    r.modernKeyPill = CreateFrame("Frame", nil, r.dataBox)
+    r.modernKeyPill:SetHeight(28)
+    r.modernKeyPill:EnableMouse(false)
+
+    -- Their own OnLeave handlers paint a box back in; clear it again.
+    for _, box in ipairs({ r.vaultBox, r.professionFrame, r.upgradeFrame }) do
+        if box and box.HookScript then
+            box:HookScript("OnLeave", SetModernClear)
+        end
+    end
+end
+
+local function ShowModernCardParts(r)
+    for _, region in ipairs({ r.modernBg, r.modernIlvlLabel, r.modernIlvlValue, r.modernMplusLabel,
+        r.modernMplusValue, r.modernGold, r.modernGoldSub, r.modernVault, r.modernKeyPill }) do
+        region:Show()
+    end
+end
+
+local function UpdateModernVault(r, data)
+    local t = lv.GetTheme()
+    SetSmallLabel(r.modernVault.heading, L["LABEL_GREAT_VAULT"])
+    local names = { _G.RAID or "Raid", _G.DUNGEONS or "Dungeons", _G.WORLD or "World" }
+    local counts = { tonumber(data.vR) or 0, tonumber(data.vM) or 0, tonumber(data.vW) or 0 }
+    for i, column in ipairs(r.modernVault.columns) do
+        local done = math.max(0, math.min(3, counts[i]))
+        for s, seg in ipairs(column.segments) do
+            local color = (s <= done) and MODERN_VAULT_DONE or t.backgroundAlt
+            seg:SetColorTexture(color[1], color[2], color[3], 1)
+        end
+        column.label:SetText(string.format("%s %d/3", names[i], done))
+        column.label:SetTextColor(unpack(t.textSecondary))
+    end
+end
+
+-- ---------- Modern action group: [Raids | Currency | Actions] ----------
+local ACTION_SEGMENT_WIDTH, ACTION_SEGMENT_HEIGHT = 26, 22
+local ACTION_ICON_SIZE = 16
+local ACTION_HOVER_GOLD = { 1, 0.82, 0 }
+-- White line icons (sword, coins, three dots), tinted gray and gold on hover.
+local ACTION_ICONS = {
+    raidBtn = "Interface\\AddOns\\LiteVault\\Art\\ModernIconRaids",
+    currencyBtn = "Interface\\AddOns\\LiteVault\\Art\\ModernIconCurrency",
+    optionsBtn = "Interface\\AddOns\\LiteVault\\Art\\ModernIconMore",
+}
+local ACTION_KEYS = { "raidBtn", "currencyBtn", "optionsBtn" }
+
+-- The base button parts the line icons replace: badge textures, the colored
+-- icon and the "Actions" word.
+local function HideBadgeParts(button)
+    for _, key in ipairs({ "hover", "shell", "inner", "iconBoost", "icon", "text" }) do
+        if button[key] then button[key]:Hide() end
+    end
+end
+
+local function SetModernSegmentHover(button, hovered)
+    local t = lv.GetTheme()
+    HideBadgeParts(button)
+    if button.modernFill then
+        local c = t.buttonBgHover or t.backgroundAlt
+        button.modernFill:SetColorTexture(c[1], c[2], c[3], 0.6)
+        button.modernFill:SetShown(hovered)
+    end
+    if button.modernIcon then
+        local color = hovered and ACTION_HOVER_GOLD or t.textSecondary
+        button.modernIcon:SetVertexColor(color[1], color[2], color[3], 1)
+        button.modernIcon:Show()
+    end
+end
+
+local function EnsureModernActionGroup(r)
+    if r.modernActionGroup then return r.modernActionGroup end
+    -- The outline is four line textures (not a backdrop edge), so each can be
+    -- sized to whole screen pixels and never rounds away at small UI scales.
+    local group = CreateFrame("Frame", nil, r)
+    group:EnableMouse(false)
+    group.edges = {}
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+        group.edges[side] = group:CreateTexture(nil, "OVERLAY")
+    end
+    group.dividers = { group:CreateTexture(nil, "OVERLAY"), group:CreateTexture(nil, "OVERLAY") }
+    for _, key in ipairs(ACTION_KEYS) do
+        local button = r[key]
+        button.modernFill = button:CreateTexture(nil, "BACKGROUND", nil, -7)
+        button.modernFill:SetAllPoints(button)
+        button.modernFill:Hide()
+        button.modernIcon = button:CreateTexture(nil, "OVERLAY")
+        button.modernIcon:SetSize(ACTION_ICON_SIZE, ACTION_ICON_SIZE)
+        button.modernIcon:SetPoint("CENTER", button, "CENTER", 0, 0)
+        button.modernIcon:SetTexture(ACTION_ICONS[key])
+        button.modernIcon:Hide()
+        -- Runs after the button's own handlers, so the segment look wins.
+        button:HookScript("OnEnter", function(self) SetModernSegmentHover(self, true) end)
+        button:HookScript("OnLeave", function(self) SetModernSegmentHover(self, false) end)
+    end
+    r.modernActionGroup = group
+    return group
+end
+
+local function LayoutModernActionGroup(r, t)
+    local group = EnsureModernActionGroup(r)
+    local buttons = {}
+    for _, key in ipairs(ACTION_KEYS) do
+        if r[key]:IsShown() then buttons[#buttons + 1] = r[key] end
+    end
+    local count = #buttons
+    local border = t.borderSecondary or t.backgroundAlt
+    local level = (r.dataBox:GetFrameLevel() or 1) + 8
+    group:ClearAllPoints()
+    group:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -12, 12)
+    group:SetSize(math.max(1, count * ACTION_SEGMENT_WIDTH + math.max(0, count - 1) + 2), ACTION_SEGMENT_HEIGHT + 2)
+    group:SetFrameLevel(level)
+    group:SetShown(count > 0)
+
+    -- One screen pixel, in this frame's units (at least one whole pixel).
+    local px = 1
+    if PixelUtil and PixelUtil.GetNearestPixelSize and group.GetEffectiveScale then
+        px = PixelUtil.GetNearestPixelSize(1, group:GetEffectiveScale(), 1) or 1
+    end
+    local edges = group.edges
+    for _, edge in pairs(edges) do
+        edge:ClearAllPoints()
+        edge:SetColorTexture(border[1], border[2], border[3], 1)
+        edge:Show()
+    end
+    edges.top:SetPoint("TOPLEFT", group, "TOPLEFT", 0, 0)
+    edges.top:SetPoint("TOPRIGHT", group, "TOPRIGHT", 0, 0)
+    edges.top:SetHeight(px)
+    edges.bottom:SetPoint("BOTTOMLEFT", group, "BOTTOMLEFT", 0, 0)
+    edges.bottom:SetPoint("BOTTOMRIGHT", group, "BOTTOMRIGHT", 0, 0)
+    edges.bottom:SetHeight(px)
+    edges.left:SetPoint("TOPLEFT", group, "TOPLEFT", 0, 0)
+    edges.left:SetPoint("BOTTOMLEFT", group, "BOTTOMLEFT", 0, 0)
+    edges.left:SetWidth(px)
+    edges.right:SetPoint("TOPRIGHT", group, "TOPRIGHT", 0, 0)
+    edges.right:SetPoint("BOTTOMRIGHT", group, "BOTTOMRIGHT", 0, 0)
+    edges.right:SetWidth(px)
+
+    -- Actions loses its own box: the group draws the outline.
+    local options = r.optionsBtn
+    if not options.lvNoBackdrop and options.SetBackdrop then
+        options:SetBackdrop(nil)
+        options.lvNoBackdrop = true
+    end
+
+    for i, button in ipairs(buttons) do
+        Place(button, "TOPLEFT", group, "TOPLEFT", 1 + (i - 1) * (ACTION_SEGMENT_WIDTH + 1), -1)
+        button:SetSize(ACTION_SEGMENT_WIDTH, ACTION_SEGMENT_HEIGHT)
+        button:SetFrameLevel(level + 1)
+        SetModernSegmentHover(button, false)
+    end
+    for i, divider in ipairs(group.dividers) do
+        if i < count then
+            -- Sits on the right edge of segment i, the full height of the group.
+            divider:ClearAllPoints()
+            divider:SetPoint("TOPLEFT", buttons[i], "TOPRIGHT", 0, 1)
+            divider:SetPoint("BOTTOMLEFT", buttons[i], "BOTTOMRIGHT", 0, -1)
+            divider:SetWidth(px)
+            divider:SetColorTexture(border[1], border[2], border[3], 1)
+            divider:Show()
+        else
+            divider:Hide()
+        end
+    end
+end
+
+local function ApplyCardStyle(r, data, cc)
+    local t = lv.GetTheme()
+    local muted = t.textMuted
+    EnsureModernCardParts(r)
+    local isBank = (data.class == "Bank")
+    r:SetSize(MODERN_CARD_WIDTH, MODERN_CARD_HEIGHT)
+
+    -- One panel for the whole card, edged like the other Modern panels.
+    r.modernBg:SetFrameLevel(math.max(0, r:GetFrameLevel()))
+    r.modernBg:SetBackdropColor(unpack(t.dataBoxBg))
+    r.modernBg:SetBackdropBorderColor(unpack(t.modernBorder or t.borderPrimary))
+    r.modernBg.stripe:SetColorTexture(cc.r or 1, cc.g or 0.82, cc.b or 0, 1)
+
+    -- Clean text: no outlines.
+    SetCleanFont(r.nameText, 17)
+    SetCleanFont(r.identityText, 12)
+    SetCleanFont(r.portraitTimeText, 11)
+    SetCleanFont(r.freshnessText, 10)
+    SetCleanFont(r.keyText, 11)
+
+    -- Name in class color with the realm in gray beside it.
+    if not isBank and r.charName then
+        local charName, realm = tostring(r.charName):match("^([^-]+)%-(.+)$")
+        if charName and cc.GenerateHexColor then
+            r.nameText:SetText(string.format("|c%s%s|r |cff8c97a3%s|r", cc:GenerateHexColor(), charName, realm))
+        end
+    end
+    r.nameText:SetWidth(0)
+    local nameWidth = r.nameText.GetUnboundedStringWidth and r.nameText:GetUnboundedStringWidth() or r.nameText:GetStringWidth() or 0
+    -- Capped so a long name stops short of the raid and currency buttons.
+    r.nameText:SetWidth(math.min(math.ceil(nameWidth) + 2, 240))
+
+    r.identityText:SetText((PlainText(r.identityText:GetText()):gsub(" | ", lv.TextSeparator())))
+    r.identityText:SetTextColor(unpack(t.textSecondary))
+    r.portraitTimeText:SetText(PlainText(r.portraitTimeText:GetText()))
+    r.portraitTimeText:SetTextColor(unpack(muted))
+
+    -- Left column: plain square portrait, play time under it (one quiet line).
+    if r.pClassBorder then r.pClassBorder:Hide() end
+    Place(r.pFrame, "TOPLEFT", r, "TOPLEFT", 16, -16)
+    r.pFrame:SetSize(52, 52)
+    r.pFrame:SetBackdropBorderColor(unpack(t.modernBorder or t.borderPrimary))
+    if r.face then r.face:SetSize(50, 50) end
+    Place(r.portraitTimeText, "TOP", r.pFrame, "BOTTOM", 0, -6)
+    Place(r.freshnessFrame, "TOP", r.portraitTimeText, "BOTTOM", 0, -2)
+    r.freshnessFrame:Hide()
+
+    -- Top line: name over race and spec; gold at the right.
+    Place(r.identityText, "TOPLEFT", r, "TOPLEFT", 84, -40)
+    Place(r.goldText, "TOPRIGHT", r, "TOPRIGHT", -14, -18)
+    r.goldText:Hide()
+    local copper = math.max(0, tonumber(data.gold) or 0)
+    local gold = math.floor(copper / 10000)
+    r.modernGold:SetText(string.format("%s|cffffd100g|r", lv.FormatGoldThousands and lv.FormatGoldThousands(gold) or tostring(gold)))
+    r.modernGoldSub:SetText(string.format("%ds %dc", math.floor(copper / 100) % 100, copper % 100))
+    r.modernGoldSub:SetTextColor(unpack(muted))
+    -- The card's update re-anchors the mail icon to the hidden gold text every
+    -- time, so it is moved beside the Modern gold here.
+    if r.mailIndicator then
+        r.mailIndicator:ClearAllPoints()
+        r.mailIndicator:SetPoint("RIGHT", r.modernGold, "LEFT", -6, 0)
+    end
+
+    -- The inner data box melts into the card and holds the stats and pills.
+    r.dataBox:ClearAllPoints()
+    r.dataBox:SetPoint("TOPLEFT", r, "TOPLEFT", 84, -62)
+    r.dataBox:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -12, 12)
+    SetModernClear(r.dataBox)
+    if r.dataBox.lvBorderStyleInner then r.dataBox.lvBorderStyleInner:Hide() end
+    if r.levelWatermark then r.levelWatermark:Hide() end
+
+    -- Stats row: ITEM LEVEL, M+ SCORE and the GREAT VAULT bars.
+    r.mplusText:Hide()
+    r.ilvlText:Hide()
+    ShowModernCardParts(r)
+    if isBank then
+        for _, region in ipairs({ r.modernIlvlLabel, r.modernIlvlValue, r.modernMplusLabel,
+            r.modernMplusValue, r.modernVault, r.modernKeyPill }) do
+            region:Hide()
+        end
+    else
+        SetSmallLabel(r.modernIlvlLabel, _G.STAT_AVERAGE_ITEM_LEVEL or L["SORT_ILVL"])
+        r.modernIlvlValue:SetText(string.format("|c%s%d|r", lv.GetiLvLColor(data.ilvl or 0), data.ilvl or 0))
+        SetSmallLabel(r.modernMplusLabel, L["SORT_MPLUS"])
+        r.modernMplusValue:SetText(string.format("|c%s%d|r", lv.GetMPlusColor(data.mplus or 0), data.mplus or 0))
+        UpdateModernVault(r, data)
+    end
+    Place(r.vaultBox, "TOPRIGHT", r.dataBox, "TOPRIGHT", 0, 0)
+    r.vaultBox:SetSize(250, 38)
+    SetModernClear(r.vaultBox)
+    if r.vaultProgress then r.vaultProgress:Hide() end
+
+    -- Bottom row of pills: professions, upgrade currencies, keystone; buttons
+    -- at the right.
+    if r.professionFrame then
+        r.professionFrame:ClearAllPoints()
+        r.professionFrame:SetPoint("BOTTOMLEFT", r.dataBox, "BOTTOMLEFT", 0, 0)
+        SetModernPill(r.professionFrame)
+    end
+    SetModernPill(r.upgradeFrame)
+    if not isBank then
+        local before = (r.upgradeFrame and r.upgradeFrame:IsShown()) and r.upgradeFrame or r.professionFrame
+        r.keyText:SetText(data.currentKey and r.keyText:GetText() or PlainText(r.keyText:GetText()))
+        if not data.currentKey then r.keyText:SetTextColor(unpack(t.textSecondary)) end
+        r.modernKeyPill:ClearAllPoints()
+        r.modernKeyPill:SetPoint("LEFT", before, "RIGHT", 8, 0)
+        -- The text moves into the pill frame so the pill's background draws
+        -- behind it, and is sized to its content so it centers.
+        r.keyText:SetParent(r.modernKeyPill)
+        r.keyText:SetWidth(0)
+        local keyWidth = r.keyText.GetUnboundedStringWidth and r.keyText:GetUnboundedStringWidth() or r.keyText:GetStringWidth() or 60
+        keyWidth = math.ceil(keyWidth)
+        r.keyText:SetWidth(keyWidth + 2)
+        r.modernKeyPill:SetWidth(keyWidth + 24)
+        r.keyText:ClearAllPoints()
+        r.keyText:SetPoint("CENTER", r.modernKeyPill, "CENTER", 0, 0)
+        r.modernKeyPill:Show()
+        SetModernPill(r.modernKeyPill)
+    end
+
+    -- Raids, Currency and Actions: one joined control of icon segments at the
+    -- bottom right.
+    LayoutModernActionGroup(r, t)
+end
+lv.ApplyCharacterCardStyle = ApplyCardStyle
+
+local function GetCardStep()
+    return MODERN_CARD_HEIGHT + 10
 end
 
 -- 2. LIST UPDATE (ENHANCED WITH NEW FEATURES)
 function lv.UpdateList()
+    if lv.LayoutCharacterListPanel then lv.LayoutCharacterListPanel() end
     local function RefreshPlayerCardPortrait(row)
         if not row or not row.face or row.charName ~= lv.PLAYER_KEY then
             return
@@ -1306,14 +1596,14 @@ function lv.UpdateList()
                         r.levelText:SetPoint("TOP", 0, -5)
                         r.levelText:SetJustifyH("CENTER")
                         r.levelText:SetTextColor(1, 0.82, 0)
-                        r.levelText:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+                        r.levelText:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 13, "OUTLINE")
                         r.levelText:SetShadowOffset(1, -1)
                         r.levelText:SetShadowColor(0, 0, 0, 1)
 
                         r.portraitIlvlText = r.pFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                         r.portraitIlvlText:SetPoint("BOTTOMLEFT", r.pFrame, "BOTTOMLEFT", 2, 2)
                         r.portraitIlvlText:SetJustifyH("LEFT")
-                        r.portraitIlvlText:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+                        r.portraitIlvlText:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 12, "OUTLINE")
                         r.portraitIlvlText:SetShadowOffset(1, -1)
                         r.portraitIlvlText:SetShadowColor(0, 0, 0, 1)
 
@@ -1322,7 +1612,7 @@ function lv.UpdateList()
                         r.portraitTimeText:SetJustifyH("RIGHT")
                         local timeFont, timeFontSize = r.portraitTimeText:GetFont()
                         if timeFont and timeFontSize then
-                            r.portraitTimeText:SetFont(timeFont, timeFontSize, "OUTLINE")
+                            r.portraitTimeText:SetFont(lv.LocaleFont(timeFont), timeFontSize, "OUTLINE")
                         end
                         
                         -- No mask - square portraits!
@@ -1339,7 +1629,7 @@ function lv.UpdateList()
                         local identityFont, identityFontSize = r.identityText:GetFont()
                         if identityFont and identityFontSize then
                             -- One pixel larger than GameFontNormalSmall for readability.
-                            r.identityText:SetFont(identityFont, identityFontSize + 1, "OUTLINE")
+                            r.identityText:SetFont(lv.LocaleFont(identityFont), identityFontSize + 1, "OUTLINE")
                         end
 
                         r.nameText = r:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
@@ -1348,7 +1638,7 @@ function lv.UpdateList()
                         r.nameText:SetWordWrap(false)
                         local nameFont, nameFontSize = r.nameText:GetFont()
                         if nameFont and nameFontSize then
-                            r.nameText:SetFont(nameFont, nameFontSize, "OUTLINE")
+                            r.nameText:SetFont(lv.LocaleFont(nameFont), nameFontSize, "OUTLINE")
                         end
 
                         -- Favorite indicator (display only): Blizzard's gold favorites star from the
@@ -1409,7 +1699,7 @@ function lv.UpdateList()
                         r.levelWatermark:SetPoint("TOPRIGHT", r.dataBox, "TOPRIGHT", -18, -12)
                         r.levelWatermark:SetJustifyH("CENTER")
                         r.levelWatermark:SetJustifyV("MIDDLE")
-                        r.levelWatermark:SetFont(STANDARD_TEXT_FONT, 112, "OUTLINE")
+                        r.levelWatermark:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 112, "OUTLINE")
                         r.levelWatermark:SetTextColor(1, 0.82, 0, 0.16)
                         
                         -- Top row: M+ Score (iLvl moved to topDataText)
@@ -1565,7 +1855,7 @@ function lv.UpdateList()
                         r.ilvlText:SetPoint("BOTTOMRIGHT", r.dataBox, "BOTTOMRIGHT", -18, 18)
                         r.ilvlText:SetWidth(84)
                         r.ilvlText:SetJustifyH("RIGHT")
-                        r.ilvlText:SetFont(STANDARD_TEXT_FONT, 24, "OUTLINE")
+                        r.ilvlText:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 24, "OUTLINE")
                         r.ilvlText:SetAlpha(0.42)
                         r.ilvlText:SetShadowOffset(1, -1)
                         r.ilvlText:SetShadowColor(0, 0, 0, 0.85)
@@ -2462,15 +2752,16 @@ function lv.UpdateList()
                         end
                     end
                     
-                    r:SetPoint("TOPLEFT", 5, -(idx - 1) * 260) -- Increased to 260 for profession display
+                    r:SetPoint("TOPLEFT", 5, -(idx - 1) * GetCardStep())
                     r:SetFrameLevel(ContentChar:GetFrameLevel() + idx) -- Each row above previous
+                    ApplyCardStyle(r, data, cc)
                     r:Show()
                     totG, totP, idx = totG + (data.gold or 0), totP + (data.played or 0), idx + 1
                 end
             end
         end
     end
-    ContentChar:SetHeight(idx * 260)
+    ContentChar:SetHeight(idx * GetCardStep())
     
     if lv.UpdateTotalDisplay then lv.UpdateTotalDisplay(totG, totP) end
 end

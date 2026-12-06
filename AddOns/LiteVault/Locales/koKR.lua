@@ -5,7 +5,6 @@ local L = {
     -- ==========================================================================
     -- ADDON INFO
     -- ==========================================================================
-    ADDON_NAME = "LiteVault",
 
     -- ==========================================================================
     -- COMMON UI ELEMENTS
@@ -45,8 +44,6 @@ local L = {
 
     TOOLTIP_RAID_LOCKOUTS_TITLE = "공격대 귀속",
     TOOLTIP_RAID_LOCKOUTS_DESC = "모든 캐릭터의 보스 처치 현황 보기",
-    TOOLTIP_THEME_TITLE = "테마 전환",
-    TOOLTIP_THEME_DESC = "다크 모드와 라이트 모드 전환",
     TOOLTIP_FILTER_TITLE = "지도 필터",
     TOOLTIP_FILTER_DESC = "전체 목록 보기 클릭",
     TOOLTIP_WORLD_EVENTS_TITLE = "월드 이벤트",
@@ -65,21 +62,17 @@ local L = {
     LABEL_WEEKLY_QUESTS = "%s의 주간 퀘스트",
     LABEL_WEEKLY_COMPLETION_SUMMARY = "%d / %d 완료",
     BUTTON_WEEKLIES = "주간",
-    BUTTON_EVENTS = "이벤트",
     BUTTON_FACTIONS = "세력",
     BUTTON_AMANI_TRIBE = "아마니 부족",
     BUTTON_HARATI = "하라티",
     BUTTON_SINGULARITY = "특이점",
     BUTTON_SILVERMOON_COURT = "실버문 궁정",
     TITLE_FACTION_WEEKLIES = "%s의 세력 주간 퀘스트",
-    WARNING_EVENT_QUESTS = "이 이벤트 중 일부는 게임 내에서 버그가 있거나 잠겨 있을 수 있습니다.",
 
-    WARNING_WEEKLY_HARATI_CHOICE = "경고! 하라니르 전설 퀘스트를 선택하면 계정 전체에 잠깁니다.",
     WARNING_WEEKLY_RUNESTONES = "경고! 룬석 퀘스트는 신중히 선택하세요. 이번 주에 하나를 고르면 그 선택은 계정 전체에 적용됩니다.",
     LABEL_WEEKLY_PROFIT = "주간 수익:",
     LABEL_WARBAND_PROFIT = "전투단 수익:",
     LABEL_WARBAND_BANK = "전투단 은행:",
-    LABEL_TOP_EARNERS = "최고 수익 (주간):",
     LABEL_TOTAL_GOLD = "총 골드: %s",
     LABEL_TOTAL_TIME = "총 시간: %s",
     LABEL_COMBINED_TIME = "합계 시간: %d일 %d시간",
@@ -105,10 +98,6 @@ local L = {
     TOOLTIP_VOIDSHARDS_TITLE = "승천한 공허 파편",
     TOOLTIP_VOIDCORES_TITLE = "승천한 공허핵",
 
-    TOOLTIP_VAULT_TITLE = "대금고",
-    TOOLTIP_VAULT_DESC = "대금고 열기 클릭",
-    TOOLTIP_VAULT_ACTIVE_ONLY = "대금고 열기.",
-    TOOLTIP_VAULT_ALT_ONLY = "대금고는 현재 활성 캐릭터로만 열 수 있습니다.",
 
     TOOLTIP_CURRENCY_TITLE = "캐릭터 화폐",
     TOOLTIP_CURRENCY_DESC = "전체 목록 보기 클릭",
@@ -116,39 +105,21 @@ local L = {
     TOOLTIP_BAGS_TITLE = "가방 보기",
     TOOLTIP_BAGS_DESC = "이 캐릭터의 저장된 가방 및 재료 가방 내용 보기.",
 
-    TOOLTIP_LEDGER_DESC = "출처별 골드 수입 및 지출 추적",
 
-    TOOLTIP_WARBAND_BANK_TITLE = "전투단 은행 장부",
-    TOOLTIP_WARBAND_BANK_DESC = "전투단 은행 거래 내역 보기 클릭",
 
-    TOOLTIP_RESTORE_TITLE = "복원",
-    TOOLTIP_RESTORE_DESC = "이 캐릭터를 메인 페이지로 복원",
 
-    TOOLTIP_IGNORE_TITLE = "무시",
-    TOOLTIP_IGNORE_DESC = "이 캐릭터를 메인 페이지에서 제거",
 
-    TOOLTIP_DELETE_TITLE = "삭제",
-    TOOLTIP_DELETE_DESC = "이 캐릭터의 데이터 영구 삭제",
-    TOOLTIP_DELETE_WARNING = "경고: 이 작업은 취소할 수 없습니다!",
 
-    TOOLTIP_FAVORITE_TITLE = "즐겨찾기",
-    TOOLTIP_FAVORITE_DESC = "이 캐릭터를 목록 상단에 고정",
 
     -- Character data displays
-    LABEL_ILVL = "템렙: %d",
     LABEL_MPLUS_SCORE = "쐐기 점수: %d",
     LABEL_NO_KEY = "쐐기 열쇠 없음",
     LABEL_NO_PROFESSIONS = "전문 기술 없음",
     LABEL_UNKNOWN = "알 수 없음",
     LABEL_SKILL_LEVEL = "기술: %d/%d",
     LABEL_CONCENTRATION = "집중력: %d/%d",
-    LABEL_CONC_DAILY_RESET = "일일: %d시간 %d분",
-    LABEL_CONC_WEEKLY_RESET = "전체 초기화: %d일 %d시간",
-    LABEL_CONC_FULL = "(최대)",
     LABEL_KNOWLEDGE_AVAILABLE = "%d 지식 포인트 사용 가능",
     LABEL_NO_KNOWLEDGE = "사용 가능한 지식 없음",
-    LABEL_VAULT_PROGRESS = "공: %d/3    쐐기: %d/3    월드: %d/3",
-    BUTTON_PROFS = "전문",
 
     TOOLTIP_PROFS_TITLE = "전문 기술",
     TOOLTIP_PROFS_DESC = "집중력과 지식 포인트 보기",
@@ -157,8 +128,6 @@ local L = {
     TAB_TREASURES = "보물",
     LABEL_UNIQUE_TREASURES = "고유 보물",
     LABEL_WEEKLY_TREASURES = "주간 보물",
-    LABEL_HOVER_TREASURE_CHECKLIST = "보물 목록을 보려면 마우스를 올리세요",
-    TITLE_PROF_TREASURES_FMT = "%s 보물",
     LABEL_PROFESSION = "전문 기술",
     LABEL_UNIQUE_TREASURE_FMT = "%s 고유 보물 %d",
     LABEL_WEEKLY_TREASURE_FMT = "%s 주간 보물 %d",
@@ -210,18 +179,13 @@ local L = {
     -- ==========================================================================
     -- RAID LOCKOUTS WINDOW
     -- ==========================================================================
-    TITLE_RAID_FORMAT = "%s의 %s %s - 마나포지 오메가",
 
     DIFFICULTY_NORMAL = "일반",
     DIFFICULTY_HEROIC = "영웅",
     DIFFICULTY_MYTHIC = "신화",
 
     MSG_NO_CHAR_DATA = "캐릭터 데이터 없음",
-    MSG_NO_PROGRESSION = "%s 진행도 기록 없음",
-    MSG_NO_LOCKOUT = "이번 주 %s 귀속 없음",
 
-    LABEL_BOSS = "보스 %d",
-    LABEL_PROGRESS_COUNT = "%d/8",
 
     -- ==========================================================================
     -- WARBAND BANK LEDGER
@@ -230,40 +194,21 @@ local L = {
     LABEL_CURRENT_BALANCE = "현재 잔액:",
     LABEL_RECENT_TRANSACTIONS = "최근 거래:",
     MSG_NO_TRANSACTIONS = "(거래 기록 없음)",
-    TIP_RELOAD_SAVE = "팁: 캐릭터 변경 전 /reload로 저장",
     ACTION_DEPOSITED = "입금",
     ACTION_WITHDREW = "출금",
 
     -- ==========================================================================
     -- CHARACTER LEDGER
     -- ==========================================================================
-    LABEL_RESETS_IN = "%d일 %d시간 후 초기화",
 
-    TAB_SUMMARY = "요약",
-    TAB_HISTORY = "기록",
-    TAB_WARBAND = "Warband",
-    HEADER_SOURCE = "출처",
-    HEADER_INCOME = "수입",
-    HEADER_EXPENSE = "지출",
 
-    LABEL_TOTAL = "합계",
-    LABEL_NET_PROFIT = "순수익",
-    MSG_NO_GOLD_ACTIVITY = "이번 주 골드 활동 없음",
-    MSG_NO_TRANSACTIONS_WEEK = "이번 주 거래 없음",
 
     -- Ledger source categories
-    LEDGER_QUESTS = "퀘스트",
     LEDGER_AUCTION = "경매장",
     LEDGER_TRADE = "거래",
     LEDGER_VENDOR = "상인",
-    LEDGER_REPAIRS = "수리",
     LEDGER_TRANSMOG = "형상변환",
-    LEDGER_FLIGHT = "비행 경로",
-    LEDGER_CRAFTING = "제작",
-    LEDGER_CACHE = "상자/보물",
     LEDGER_MAIL = "우편",
-    LEDGER_LOOT = "전리품",
-    LEDGER_WARBAND_BANK = "전투단 은행",
     LEDGER_OTHER = "기타",
 
     -- ==========================================================================
@@ -292,14 +237,8 @@ local L = {
     MSG_WEEKLY_RESET = "주간 초기화 감지! 공격대 귀속이 초기화되었습니다.",
     MSG_ALREADY_TRACKED = "이 캐릭터는 이미 추적 중입니다.",
     MSG_CHAR_ADDED = "%s이(가) 추적에 추가되었습니다.",
-    MSG_RAID_RESET_SEASON = "공격대 진행도가 미드나잇 시즌 1로 초기화되었습니다!",
-    MSG_CLEARED_PROGRESSION = "%d개 캐릭터의 진행도 데이터가 삭제되었습니다.",
-    MSG_WEEKLY_PROFIT_RESET = "%d개 캐릭터의 주간 수익 추적이 초기화되었습니다.",
-    MSG_WARBAND_BALANCE = "전투단: %s",
     MSG_WARBAND_BANK_BALANCE = "전투단 은행: %s",
     MSG_WEEKLY_DATA_RESET = "%d개 캐릭터의 주간 데이터가 초기화되었습니다.",
-    MSG_RAID_MANUAL_RESET = "공격대 진행도가 수동으로 초기화되었습니다!",
-    MSG_CLEARED_DATA = "%d개 캐릭터의 데이터가 삭제되었습니다.",
     MSG_TIMEPLAYED_INITIAL_UNSUPPRESSABLE = "블리자드의 초기 플레이 시간 메시지는 숨길 수 없습니다.",
 
     -- Slash command help
@@ -313,19 +252,13 @@ local L = {
     -- ==========================================================================
     -- LANGUAGE SELECTION
     -- ==========================================================================
-    BUTTON_LANGUAGE = "언어",
-    TOOLTIP_LANGUAGE_TITLE = "언어",
-    TOOLTIP_LANGUAGE_DESC = "인터페이스 언어 변경",
     TITLE_LANGUAGE_SELECT = "언어 선택",
     LANG_AUTO = "자동 (감지)",
-    MSG_LANGUAGE_CHANGED = "언어가 변경되었습니다. 모든 변경사항을 적용하려면 UI를 다시 로드하세요.",
 
     -- ==========================================================================
     -- OPTIONS
     -- ==========================================================================
     BUTTON_OPTIONS = "옵션",
-    TOOLTIP_OPTIONS_TITLE = "옵션",
-    TOOLTIP_OPTIONS_DESC = "LiteVault 설정 구성",
     TITLE_OPTIONS = "LiteVault 옵션",
     OPTION_DISABLE_TIMEPLAYED = "플레이 시간 추적 비활성화",
     OPTION_DISABLE_TIMEPLAYED_DESC = "/played 메시지가 채팅에 표시되지 않도록 합니다",
@@ -435,7 +368,6 @@ local L = {
     OPTION_ENABLE_24HR_CLOCK_DESC = "24시간제와 12시간제 사이를 전환합니다",
     TELEPORT_PANEL_TITLE = "M+ 지문 이동",
     TELEPORT_CAST_BTN = "이동",
-    TELEPORT_ERR_COMBAT = "전투 중에는 이동할 수 없습니다.",
     BUTTON_VAULT = "금고",
     BUTTON_ACTIONS = "액션",
     BUTTON_RAIDS = "공격대",
@@ -455,16 +387,8 @@ local L = {
     LABEL_RENOWN_LEVEL = "레벨",
     LABEL_RENOWN_UNAVAILABLE = "명성 정보 없음",
     MSG_NO_WEEKLY_QUESTS_CONFIGURED = "아직 설정된 세력 주간 퀘스트가 없습니다.",
-    BUTTON_KNOWLEDGE = "지식",
-    WORLD_EVENT_SALTHERIL = "살테릴의 사로연",
-    WORLD_EVENT_ABUNDANCE = "풍요",
-    WORLD_EVENT_HARANIR = "하라니르 전설",
     WORLD_EVENT_STORMARION = "스톰마리온 공습",
-    TITLE_KNOWLEDGE_TRACKER = "지식 추적기",
-    TOOLTIP_KNOWLEDGE_DESC = "소모, 미사용, 최대 지식 점수 보기",
     LABEL_SPENT = "사용함",
-    LABEL_UNSPENT = "미사용",
-    LABEL_MAX = "최대",
     LABEL_EARNED = "획득",
     LABEL_TREATISE = "논문",
     LABEL_ARTISAN_QUEST = "장인",
@@ -472,8 +396,6 @@ local L = {
     LABEL_WEEKLY = "주간",
     LABEL_UNLOCKED = "해금됨",
     LABEL_UNLOCK_REQUIREMENTS = "해금 조건",
-    LABEL_SOURCE_NOTE = "주간 획득처 및 보충 현황",
-    LABEL_TREASURE_CLICK_HINT = "고유 보물을 클릭하면 경로 표시를 설정합니다",
     LABEL_ZONE = "지역",
     LABEL_COORDINATES = "좌표",
     TOOLTIP_TREASURE_SET_WAYPOINT = "클릭하여 TomTom 경로 표시 설정",
@@ -486,36 +408,9 @@ local L = {
     STATUS_DONE_WORD = "완료",
     STATUS_MISSING_WORD = "부족",
     LABEL_MIDNIGHT_SEASON_1 = "미드나이트 시즌 1",
-    TAB_SOURCES = "출처",
-    TIME_TODAY = "오늘 %H:%M",
     MSG_CAP_WARNING = "인스턴스 제한 경고! 이 시간에 %d/10 인스턴스를 사용했습니다.",
     MSG_CAP_SLOT_OPEN = "인스턴스 자리가 이제 비었습니다! (%d/10 사용 중)",
     MSG_RELOAD_TIMEPLAYED = "플레이 시간 메시지 숨김을 적용하려면 UI를 새로고침하세요.",
-    MSG_RAID_DEBUG_ON = "LiteVault 공격대 디버그: 켜짐",
-    MSG_RAID_DEBUG_OFF = "LiteVault 공격대 디버그: 꺼짐",
-    MSG_RAID_DEBUG_TIP = "디버그 출력을 끄려면 /lvraiddbg를 다시 사용하세요.",
-    MSG_TRACKED_KILL = "%s 처치 기록: %s (%s)",
-    LOCALE_DEBUG_ON = "로케일 디버그 모드 켜짐 - 문자열 키를 표시합니다",
-    LOCALE_DEBUG_OFF = "로케일 디버그 모드 꺼짐 - 번역문을 표시합니다",
-    LOCALE_BORDERS_ON = "경계 모드 켜짐 - 텍스트 경계를 표시합니다",
-    LOCALE_BORDERS_HINT = "초록 = 맞음, 빨강 = 넘을 수 있음",
-    LOCALE_BORDERS_OFF = "경계 모드 꺼짐",
-    LOCALE_FORCED = "로케일이 %s로 강제되었습니다",
-    LOCALE_RESET_TIP = "자동 감지로 돌아가려면 /lvlocale reset을 사용하세요.",
-    LOCALE_INVALID = "잘못된 로케일입니다. 유효한 옵션:",
-    LOCALE_RESET = "로케일이 자동 감지로 초기화되었습니다: %s",
-    LOCALE_TITLE = "LiteVault 로케일",
-    LOCALE_DETECTED = "감지된 로케일: %s",
-    LOCALE_FORCED_TO = "강제된 로케일: %s",
-    LOCALE_DEBUG_KEYS = "디버그 키:",
-    LOCALE_DEBUG_BORDERS = "디버그 경계:",
-    LOCALE_ON = "켜짐",
-    LOCALE_OFF = "꺼짐",
-    LOCALE_COMMANDS = "명령어:",
-    LOCALE_CMD_DEBUG = "/lvlocale debug - 키 표시 모드 전환",
-    LOCALE_CMD_BORDERS = "/lvlocale borders - 텍스트 경계 표시 전환",
-    LOCALE_CMD_LANG = "/lvlocale lang XX - 로케일 강제 설정 (예: deDE, zhCN)",
-    LOCALE_CMD_RESET = "/lvlocale reset - 자동 감지로 초기화",
     TITLE_INSTANCE_TRACKER = "인스턴스 추적기",
     SECTION_INSTANCE_CAP = "인스턴스 제한 (시간당 10회)",
     LABEL_CAP_CURRENT = "현재: %d/10",
@@ -538,10 +433,6 @@ local L = {
     LABEL_NO_RECENT_RUNS = "최근 진행기록 없음",
     SECTION_MPLUS = "신화+",
     LABEL_MPLUS_CURRENT_KEY = "현재 열쇠:",
-    LABEL_RUNS_TODAY = "오늘 진행: %d",
-    LABEL_RUNS_THIS_WEEK = "이번 주 진행: %d",
-    SECTION_RECENT_MPLUS_RUNS = "최근 신화+ 진행",
-    LABEL_NO_RECENT_MPLUS_RUNS = "최근 신화+ 진행기록 없음",
     LABEL_QUEST = "퀘스트",
     BUTTON_DASHBOARD = "대시보드",
     BUTTON_PROFIT = "수익",
@@ -590,7 +481,6 @@ local L = {
     MSG_VAULT_SAVED = "이 캐릭터의 마지막 접속 시 저장된 위대한 금고 스냅샷입니다.",
     SECTION_DELVE_CURRENCY = "구렁 화폐",
     SECTION_UPGRADE_CRESTS = "업그레이드 문장",
-    LABEL_CAP_SHORT = "상한 %s",
     ["한밤의 보물"] = "한밤의 보물",
     ["한밤의 보물 업적 4개와 해당 보상을 추적합니다."] = "한밤의 보물 업적 4개와 해당 보상을 추적합니다.",
     ["한밤의 구렁 탐험가의 영예"] = "한밤의 구렁 탐험가의 영예",
@@ -768,8 +658,8 @@ L["BUTTON_WARBAND_BANK_HISTORY"] = "Warband Bank History"
 L["BUTTON_WARBAND_PROFIT_EXPORT"] = "Warband Weekly Profit CSV"
 L["BUTTON_WEEKLY_PROFIT_EXPORT"] = "Weekly Profit CSV"
 L["LABEL_CHARACTER_TIME"] = "Character / Time"
-L["LABEL_CURRENT"] = "Current"
-L["LABEL_DEFENSE_FMT"] = "Defense: %s"
+L["LABEL_CURRENT"] = "현재"
+L["LABEL_DEFENSE_FMT"] = "방어: %s"
 L["LABEL_DETAIL"] = "Detail"
 L["LABEL_DETAILS"] = "Details"
 L["LABEL_GOLD"] = "Gold"
@@ -779,16 +669,14 @@ L["LABEL_LAST_UPDATED"] = "Last Updated"
 L["LABEL_NET"] = "Net"
 L["LABEL_PREVIOUS"] = "Previous"
 L["LABEL_RECENT_HISTORY"] = "Recent History"
-L["LABEL_RUNESTONE"] = "Runestone"
+L["LABEL_RUNESTONE"] = "룬석"
 L["LABEL_SHARE"] = "Share"
 L["LABEL_SOURCE"] = "Source"
 L["LABEL_STATUS"] = "Status"
 L["LABEL_TOKEN_AFFORDABLE"] = "구매 가능"
 L["LABEL_TOKEN_DELTA"] = "차이"
-L["LABEL_TOKEN_NOT_AFFORDABLE"] = "Cannot Afford"
-L["LABEL_TOKEN_STALE"] = "Stale"
 L["LABEL_WARBAND_WEEKLY_PROFIT"] = "Warband Weekly Profit"
-L["LABEL_WOW_TOKEN"] = "WoW Token:"
+L["LABEL_WOW_TOKEN"] = "WoW 토큰:"
 L["MSG_NIT_TIMEPLAYED_WARNING"] = "NovaInstanceTracker detected. The /played message may be suppressed by NIT even when LiteVault's option is disabled."
 L["MSG_PROFIT_GOAL_INVALID"] = "Enter a valid gold amount."
 L["MSG_PROFIT_GOAL_NOT_SET"] = "No goal set"
@@ -800,7 +688,6 @@ L["MSG_TIMEPLAYED_SUPPRESSED"] = "Time played messages will be suppressed."
 L["MSG_WOW_TOKEN_API_UNAVAILABLE"] = "WoW Token API is unavailable in this client."
 L["MSG_WOW_TOKEN_DATA_UNAVAILABLE"] = "WoW Token data unavailable."
 L["MSG_WOW_TOKEN_VISIT_AH"] = "Visit the Auction House to update WoW Token price."
-L["MSG_WOW_TOKEN_VISIT_AH_SHORT"] = "Visit AH"
 L["TAB_GLYPHS"] = "Glyphs"
 L["TEXT_PROFIT_EXPORT_HINT"] = "Click in the box and press Ctrl+C to copy."
 L["TEXT_PROFIT_EXPORT_SUBTITLE"] = "Copy the CSV text below."
@@ -872,19 +759,17 @@ L["TOOLTIP_LOCK_MINI_FOLIO"] = "Lock Mini Folio"
 L["TOOLTIP_UNLOCK_MINI_FOLIO"] = "Unlock Mini Folio"
 L["TEXT_PROFIT_TOKENS_THIS_MONTH_FMT"] = "이번 달 토큰: %d"
 L["TITLE_PROFIT_WOW_TOKENS_THIS_MONTH"] = "이번 달 WoW 토큰"
-L["TITLE_WOW_TOKEN_HISTORY"] = "WoW Token History"
+L["TITLE_WOW_TOKEN_HISTORY"] = "WoW 토큰 기록"
 L["TOOLTIP_PROFIT_WOW_TOKENS_THIS_MONTH"] = "현재 달에 구매한 WoW 토큰을 집계합니다. 토큰 구매 비용은 총이익에서 제외됩니다."
 L["TOOLTIP_RUNESTONE_EVENT"] = "Fortify the Runestones"
 L["TOOLTIP_RUNESTONE_SET_WAYPOINT"] = "Click to set waypoint."
-L["TOOLTIP_WOW_TOKEN_DESC"] = "Last known WoW Token market price."
-L["TOOLTIP_WOW_TOKEN_TITLE"] = "WoW Token"
 
-L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Mount: %s"
+L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "탈것: %s"
 L["LABEL_INFO"] = "Info"
-L["Achievements"] = "Achievements"
-L["Criteria"] = "Criteria"
-L["Details"] = "Details"
-L["Groups"] = "Groups"
+L["Achievements"] = "업적"
+L["Criteria"] = "조건"
+L["Details"] = "세부 정보"
+L["Groups"] = "그룹"
 L["Treasures of Midnight"] = "Treasures of Midnight"
 L["Glory of the Midnight Delver"] = "Glory of the Midnight Delver"
 L["Runestone Rush"] = "Runestone Rush"
@@ -905,10 +790,10 @@ L["Abundance: Prosperous Plentitude!"] = "Abundance: Prosperous Plentitude!"
 
 L["DIFFICULTY_LFR"] = "LFR"
 L["LABEL_VAULT_TIER_FMT"] = "Tier %d"
-L["LABEL_CRESTS"] = "Crests:"
-L["TITLE_MOUNT_DROPS"] = "Mount Drops"
-L["STATUS_COLLECTED_PARENS"] = "(Collected)"
-L["STATUS_UNCOLLECTED_PARENS"] = "(Uncollected)"
+L["LABEL_CRESTS"] = "문장:"
+L["TITLE_MOUNT_DROPS"] = "탈것 획득"
+L["STATUS_COLLECTED_PARENS"] = "(수집함)"
+L["STATUS_UNCOLLECTED_PARENS"] = "(미수집)"
 
 L["BUTTON_BREAKDOWN"] = "Breakdown"
 L["BUTTON_WARBAND_PROFIT_BREAKDOWN"] = "Warband Breakdown"
@@ -917,7 +802,6 @@ L["LABEL_MAX_RENOWN"] = "최대 영예"
 L["LABEL_PARAGON"] = "불멸의 동맹"
 L["LABEL_REWARD_FMT"] = "보상: %s"
 L["LABEL_REWARD_LOADING"] = "보상 데이터 불러오는 중..."
-L["TOOLTIP_FACTION_CARD_HINT"] = "Click to switch this faction."
 L["LABEL_GAINED"] = "획득"
 L["LABEL_TOP_SOURCES"] = "주요 출처"
 L["LABEL_TOP_INCOME_SOURCE"] = "최고 수입 출처"
@@ -927,8 +811,39 @@ L["TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"] = "이번 주 전투부대가 가장 �
 L["TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"] = "이번 주 전투부대가 가장 많은 골드를 지출한 항목입니다."
 L["MSG_PROFIT_NO_INCOME"] = "아직 기록된 수입이 없습니다."
 L["MSG_PROFIT_NO_SPENDING"] = "아직 기록된 지출이 없습니다."
-L["MSG_NO_GOLD_WORLD_QUESTS"] = "No active gold world quests found."
-L["LEDGER_WORLD_QUESTS"] = "World Quests"
+L["BUTTON_DELVES"] = "구렁"
+L["BUTTON_LABYRINTHS"] = "미궁"
+L["SECTION_COFFER_KEYS"] = "금고 열쇠"
+L["LABEL_DELVE_KEYS_FMT"] = "열쇠 %d개 · 조각 %d개"
+L["LABEL_SHARDS_THIS_WEEK"] = "이번 주 조각"
+L["SECTION_VAULT_WORLD"] = "위대한 금고 · 월드"
+L["LABEL_TIER_FMT"] = "단계 %d"
+L["TEXT_VAULT_NEXT_SLOT_FMT"] = "다음 칸까지 %d회 남음"
+L["TEXT_VAULT_ALL_SLOTS"] = "모든 칸 해제됨"
+L["SECTION_BOUNTIFUL_TODAY"] = "오늘의 풍요로운 구렁"
+L["TEXT_BOUNTIFUL_NONE"] = "오늘은 풍요로운 구렁이 없습니다."
+L["TEXT_BOUNTIFUL_UNKNOWN"] = "오늘 아직 확인하지 않았습니다."
+L["SECTION_RECENT_DELVES"] = "최근 구렁"
+L["TEXT_NO_DELVES"] = "아직 기록된 구렁이 없습니다."
+L["SECTION_WARBAND_WORLD_VAULT"] = "전투부대 · 월드 금고"
+L["LABEL_VAULT_KEYS_FMT"] = "%d / %d · 열쇠 %d개"
+L["TEXT_NOT_IN_LABYRINTH"] = "미궁에 있지 않음"
+L["LABEL_CHAMBERS_CLEARED_FMT"] = "방 %d개 완료"
+L["SECTION_BEST_RUN"] = "최고 기록"
+L["LABEL_CHAMBERS_FMT"] = "방 %d개"
+L["TEXT_NO_LABYRINTH_RUNS"] = "아직 기록된 미궁 진행이 없습니다."
+L["SECTION_THIS_WEEK"] = "이번 주"
+L["LABEL_CHAMBERS"] = "방"
+L["SECTION_WARBAND_BEST_RUN"] = "전투부대 · 최고 기록"
+L["TEXT_NO_RUNS_YET"] = "아직 기록 없음"
+L["TEXT_DELVES_SUBTITLE"] = "전투부대의 열쇠, 금고, 기록"
+L["TEXT_LABYRINTHS_SUBTITLE"] = "전투부대의 방, 기록, 최고 기록"
+L["TEXT_INSTANCES_SUBTITLE"] = "전투부대의 던전 기록, 시간당 제한, 이전 공격대"
+L["TEXT_MPLUS_SUBTITLE"] = "내 쐐기돌, 점수, 시즌 최고 기록 및 내역"
+L["TEXT_OPTIONS_SUBTITLE"] = "언어, 모양 및 기능"
+L["SECTION_OPTIONS_APPEARANCE"] = "모양"
+L["SECTION_OPTIONS_FEATURES"] = "기능"
+L["SECTION_OPTIONS_GAME"] = "게임"
 L["LEDGER_UPGRADE"] = "업그레이드"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] = "룬석 지도 표식 비활성화"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS_DESC"] = "영원노래 숲 지도에 LiteVault 룬석 표식을 더 이상 표시하지 않습니다."
@@ -946,17 +861,17 @@ L["Abundance Event"] = "Abundance Event"
 L["Legends of the Haranir"] = "Legends of the Haranir"
 L["Darkness Unmade"] = "Darkness Unmade"
 L["Harvesting the Void"] = "Harvesting the Void"
-L["Alchemy"] = "Alchemy"
-L["Blacksmithing"] = "Blacksmithing"
-L["Enchanting"] = "Enchanting"
-L["Engineering"] = "Engineering"
-L["Inscription"] = "Inscription"
-L["Jewelcrafting"] = "Jewelcrafting"
-L["Leatherworking"] = "Leatherworking"
-L["Tailoring"] = "Tailoring"
-L["Herbalism"] = "Herbalism"
-L["Mining"] = "Mining"
-L["Skinning"] = "Skinning"
+L["Alchemy"] = "연금술"
+L["Blacksmithing"] = "대장기술"
+L["Enchanting"] = "마법부여"
+L["Engineering"] = "기계공학"
+L["Inscription"] = "주문각인"
+L["Jewelcrafting"] = "보석세공"
+L["Leatherworking"] = "가죽세공"
+L["Tailoring"] = "재봉술"
+L["Herbalism"] = "약초채집"
+L["Mining"] = "채광"
+L["Skinning"] = "무두질"
 L["Remnant of Anguish"] = "Remnant of Anguish"
 L["Brimming Arcana"] = "Brimming Arcana"
 L["Voidlight Marl"] = "Voidlight Marl"
@@ -968,20 +883,20 @@ L["Veteran Dawncrest"] = "Veteran Dawncrest"
 L["Champion Dawncrest"] = "Champion Dawncrest"
 L["Hero Dawncrest"] = "Hero Dawncrest"
 L["Myth Dawncrest"] = "Myth Dawncrest"
-L["Raid resync unavailable."] = "Raid resync unavailable."
-L["Time played messages will be suppressed."] = "Time played messages will be suppressed."
-L["Time played messages restored."] = "Time played messages restored."
+L["Raid resync unavailable."] = "공격대 재동기화를 사용할 수 없습니다."
+L["Time played messages will be suppressed."] = "플레이 시간 메시지가 숨겨집니다."
+L["Time played messages restored."] = "플레이 시간 메시지가 복원되었습니다."
 L["%dm %02ds"] = "%dm %02ds"
-L["LABEL_MOUNTS_FMT"] = "Mounts: %d/%d"
+L["LABEL_MOUNTS_FMT"] = "탈것: %d/%d"
 L["The Voidspire"] = "The Voidspire"
 L["The Dreamrift"] = "The Dreamrift"
 L["March of Quel'Danas"] = "March of Quel'Danas"
 L["Lady Liadrin Weekly"] = "여군주 리아드린 주간 퀘스트"
-L["Back"] = "Back"
-L["Warband Bank"] = "Warband Bank"
+L["Back"] = "뒤로"
+L["Warband Bank"] = "전투부대 은행"
 L["Treatise"] = "논문"
 L["Artisan"] = "장인"
-L["Catch-up"] = "Catch-up"
+L["Catch-up"] = "따라잡기"
 L["LABEL_MONTHLY_PROFIT"] = "월간 수익"
 L["LABEL_TOP_WEEKLY_EARNERS"] = "주간 최고 수익 캐릭터"
 L["LABEL_TOP_MONTHLY_EARNERS"] = "월간 최고 수익 캐릭터"
@@ -1016,7 +931,7 @@ L["BUTTON_CAPTAIN_TOKKA"] = "대장 토카"
 L["LABEL_VALEERA_SANGUINAR"] = "Valeera Sanguinar"
 L["LABEL_SLAYERS_DUELLUM"] = "Slayer's Duellum"
 L["LABEL_MAXIMUM"] = "Maximum"
-L["BUTTON_FACTION_WEEKLIES"] = "Faction Weeklies"
+L["BUTTON_FACTION_WEEKLIES"] = "진영 주간 퀘스트"
 L["TITLE_TREASURES_OF_THE_DAMNED"] = "Treasures of the Damned"
 L["LABEL_COMPLETED"] = "Completed"
 L["LABEL_NOT_COMPLETED"] = "Not Completed"
@@ -1113,6 +1028,30 @@ L.TEXT_ALL_TRACKED_CHARACTERS_COMPLETED = "추적 중인 모든 캐릭터 완료
 L.TEXT_NO_TRACKED_CHARACTERS = "추적 중인 캐릭터 없음"
 L.OPTION_DISABLE_VOLUME_FOG = "볼륨 안개 비활성화"
 L.OPTION_DISABLE_VOLUME_FOG_DESC = "볼륨 안개와 대기 연무를 제거합니다. 이 옵션을 끄면 안개가 복원됩니다."
+
+L["LABEL_GREAT_VAULT"] = "위대한 금고"
+L["LABEL_PROFIT_THIS_RESET"] = "이번 초기화 이후"
+L["LABEL_PROFIT_THIS_MONTH"] = "이번 달"
+L["LABEL_ALL_CHARACTERS"] = "모든 캐릭터"
+L["LINK_PROFIT_LEDGER"] = "장부"
+L["LINK_PROFIT_HISTORY"] = "기록"
+L["LINK_PROFIT_BREAKDOWN"] = "세부 내역"
+L["TEXT_PROFIT_LIST_TOTAL_FMT"] = "총 %s"
+L["TEXT_FACTIONS_SUBTITLE"] = "Midnight 각 세력의 명성과 각 주간 퀘스트를 아직 해야 하는 캐릭터."
+L["TEXT_FACTION_NO_WEEKLIES_FMT"] = "%s 세력은 추적할 주간 퀘스트가 없습니다. 명성은 왼쪽에 표시됩니다."
+L["LABEL_RENOWN_MAX"] = "최대"
+L["LABEL_RENOWN_MAXIMUM"] = "최대"
+L["LABEL_ACHIEVEMENT_COMPLETE"] = "완료"
+L["LABEL_ACHIEVEMENT_NOT_AVAILABLE"] = "아직 이용할 수 없음"
+L["TEXT_ACHIEVEMENT_PROGRESS_FMT"] = "%d/%d 완료"
+L["TEXT_ACHIEVEMENT_CLICK_OPEN"] = "클릭하여 열기."
+L["TEXT_ACHIEVEMENT_NO_DETAILS"] = "이 업적에 대한 세부 정보가 없습니다."
+L["TEXT_FACTION_CHOOSE_ONE_FMT"] = "이번 주에 하나를 선택하세요: %s"
+L["TEXT_PROFIT_SOURCE_WOW_TOKEN"] = "WoW 토큰"
+L.LABEL_STURDY_CHEST_FMT = "튼튼한 상자 %d"
+L.LABEL_KNOWLEDGE_TITLE = "지식"
+L.LABEL_CONCENTRATION_TITLE = "집중"
+L.LABEL_SECONDARY_PROFESSIONS = "보조 전문 기술"
 lv.RegisterLocale("koKR", L)
 
 -- Store for reload functionality

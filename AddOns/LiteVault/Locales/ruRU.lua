@@ -5,7 +5,6 @@ local L = {
     -- ==========================================================================
     -- ADDON INFO
     -- ==========================================================================
-    ADDON_NAME = "LiteVault",
 
     -- ==========================================================================
     -- COMMON UI ELEMENTS
@@ -46,8 +45,6 @@ local L = {
 
     TOOLTIP_RAID_LOCKOUTS_TITLE = "Блокировки рейдов",
     TOOLTIP_RAID_LOCKOUTS_DESC = "Просмотр убитых боссов всех персонажей",
-    TOOLTIP_THEME_TITLE = "Переключить тему",
-    TOOLTIP_THEME_DESC = "Переключение между тёмной и светлой темой",
     TOOLTIP_FILTER_TITLE = "Фильтр карты",
     TOOLTIP_FILTER_DESC = "Нажмите для полного списка",
     TOOLTIP_WORLD_EVENTS_TITLE = "Мировые события",
@@ -66,20 +63,16 @@ local L = {
     LABEL_WEEKLY_QUESTS = "Еженедельные задания %s",
     LABEL_WEEKLY_COMPLETION_SUMMARY = "%d / %d выполнено",
     BUTTON_WEEKLIES = "Неделя",
-    BUTTON_EVENTS = "События",
     BUTTON_FACTIONS = "Фракции",
     BUTTON_AMANI_TRIBE = "Племя Амани",
     BUTTON_HARATI = "Хара'ти",
     BUTTON_SINGULARITY = "Сингулярность",
     BUTTON_SILVERMOON_COURT = "Двор Сребролуния",
-    WARNING_EVENT_QUESTS = "Некоторые из этих событий могут быть сломаны или недоступны в игре.",
 
-    WARNING_WEEKLY_HARATI_CHOICE = "Внимание! Выбранное задание «Легенды Харанир» блокируется для всей учётной записи.",
     WARNING_WEEKLY_RUNESTONES = "Внимание! Выбирайте задание с руническими камнями с умом. Как только вы выберете одно на эту неделю, выбор закрепится за всей учетной записью.",
     LABEL_WEEKLY_PROFIT = "Недельная прибыль:",
     LABEL_WARBAND_PROFIT = "Прибыль отряда:",
     LABEL_WARBAND_BANK = "Банк отряда:",
-    LABEL_TOP_EARNERS = "Лучшие заработки (Неделя):",
     LABEL_TOTAL_GOLD = "Всего золота: %s",
     LABEL_TOTAL_TIME = "Общее время: %s",
     LABEL_COMBINED_TIME = "Суммарное время: %dд %dч",
@@ -105,10 +98,6 @@ local L = {
     TOOLTIP_VOIDSHARDS_TITLE = "Вознесённые осколки Бездны",
     TOOLTIP_VOIDCORES_TITLE = "Вознесённые ядра Бездны",
 
-    TOOLTIP_VAULT_TITLE = "Великое Хранилище",
-    TOOLTIP_VAULT_DESC = "Нажмите чтобы открыть великое хранилище",
-    TOOLTIP_VAULT_ACTIVE_ONLY = "Открыть Великое Хранилище.",
-    TOOLTIP_VAULT_ALT_ONLY = "Великое Хранилище можно открыть только для активного персонажа.",
 
     TOOLTIP_CURRENCY_TITLE = "Валюты персонажа",
     TOOLTIP_CURRENCY_DESC = "Нажмите для полного списка.",
@@ -116,39 +105,21 @@ local L = {
     TOOLTIP_BAGS_TITLE = "Просмотр сумок",
     TOOLTIP_BAGS_DESC = "Просмотр сохранённого содержимого сумок и сумки реагентов.",
 
-    TOOLTIP_LEDGER_DESC = "Отслеживание доходов и расходов золота по источникам.",
 
-    TOOLTIP_WARBAND_BANK_TITLE = "Журнал банка отряда",
-    TOOLTIP_WARBAND_BANK_DESC = "Нажмите для просмотра транзакций.",
 
-    TOOLTIP_RESTORE_TITLE = "Восстановить",
-    TOOLTIP_RESTORE_DESC = "Восстановить этого персонажа на главную страницу",
 
-    TOOLTIP_IGNORE_TITLE = "Игнорировать",
-    TOOLTIP_IGNORE_DESC = "Убрать этого персонажа с главной страницы",
 
-    TOOLTIP_DELETE_TITLE = "Удалить",
-    TOOLTIP_DELETE_DESC = "Навсегда удалить данные этого персонажа",
-    TOOLTIP_DELETE_WARNING = "Внимание: Это действие нельзя отменить!",
 
-    TOOLTIP_FAVORITE_TITLE = "Избранное",
-    TOOLTIP_FAVORITE_DESC = "Закрепить этого персонажа вверху списка",
 
     -- Character data displays
-    LABEL_ILVL = "Ур. пр.: %d",
     LABEL_MPLUS_SCORE = "Рейтинг М+: %d",
     LABEL_NO_KEY = "Нет ключа М+",
     LABEL_NO_PROFESSIONS = "Нет профессий",
     LABEL_UNKNOWN = "Неизвестно",
     LABEL_SKILL_LEVEL = "Навык: %d/%d",
     LABEL_CONCENTRATION = "Концентрация: %d/%d",
-    LABEL_CONC_DAILY_RESET = "Ежедневно: %dч %dм",
-    LABEL_CONC_WEEKLY_RESET = "Полный сброс: %dд %dч",
-    LABEL_CONC_FULL = "(Полная)",
     LABEL_KNOWLEDGE_AVAILABLE = "%d Знаний доступно",
     LABEL_NO_KNOWLEDGE = "Нет доступных знаний",
-    LABEL_VAULT_PROGRESS = "Р: %d/3    М+: %d/3    М: %d/3",
-    BUTTON_PROFS = "Проф.",
 
     TOOLTIP_PROFS_TITLE = "Профессии",
     TOOLTIP_PROFS_DESC = "Просмотр концентрации и знаний",
@@ -157,8 +128,6 @@ local L = {
     TAB_TREASURES = "Сокровища",
     LABEL_UNIQUE_TREASURES = "Уникальные сокровища",
     LABEL_WEEKLY_TREASURES = "Еженедельные сокровища",
-    LABEL_HOVER_TREASURE_CHECKLIST = "Наведите, чтобы увидеть список сокровищ",
-    TITLE_PROF_TREASURES_FMT = "Сокровища: %s",
     LABEL_PROFESSION = "Профессия",
     LABEL_UNIQUE_TREASURE_FMT = "Уникальное сокровище %s %d",
     LABEL_WEEKLY_TREASURE_FMT = "Еженедельное сокровище %s %d",
@@ -210,18 +179,13 @@ local L = {
     -- ==========================================================================
     -- RAID LOCKOUTS WINDOW
     -- ==========================================================================
-    TITLE_RAID_FORMAT = "%s %s %s - Манакузня Омега",
 
     DIFFICULTY_NORMAL = "Обычный",
     DIFFICULTY_HEROIC = "Героический",
     DIFFICULTY_MYTHIC = "Эпохальный",
 
     MSG_NO_CHAR_DATA = "Данные персонажа не найдены",
-    MSG_NO_PROGRESSION = "Нет записанного прогресса %s",
-    MSG_NO_LOCKOUT = "Нет блокировки %s на этой неделе",
 
-    LABEL_BOSS = "Босс %d",
-    LABEL_PROGRESS_COUNT = "%d/8",
 
     -- ==========================================================================
     -- WARBAND BANK LEDGER
@@ -230,40 +194,21 @@ local L = {
     LABEL_CURRENT_BALANCE = "Текущий баланс:",
     LABEL_RECENT_TRANSACTIONS = "Последние транзакции:",
     MSG_NO_TRANSACTIONS = "(Транзакции ещё не записаны)",
-    TIP_RELOAD_SAVE = "Совет: /reload перед сменой персонажа для сохранения",
     ACTION_DEPOSITED = "внёс",
     ACTION_WITHDREW = "снял",
 
     -- ==========================================================================
     -- CHARACTER LEDGER
     -- ==========================================================================
-    LABEL_RESETS_IN = "Сброс через %dд %dч",
 
-    TAB_SUMMARY = "Сводка",
-    TAB_HISTORY = "История",
-    TAB_WARBAND = "Отряд",
-    HEADER_SOURCE = "Источник",
-    HEADER_INCOME = "Доход",
-    HEADER_EXPENSE = "Расход",
 
-    LABEL_TOTAL = "Всего",
-    LABEL_NET_PROFIT = "Чистая прибыль",
-    MSG_NO_GOLD_ACTIVITY = "Нет активности золота на этой неделе",
-    MSG_NO_TRANSACTIONS_WEEK = "Нет транзакций на этой неделе",
 
     -- Ledger source categories
-    LEDGER_QUESTS = "Задания",
     LEDGER_AUCTION = "Аукцион",
     LEDGER_TRADE = "Торговля",
     LEDGER_VENDOR = "Торговец",
-    LEDGER_REPAIRS = "Ремонт",
     LEDGER_TRANSMOG = "Трансмогрификация",
-    LEDGER_FLIGHT = "Маршруты полётов",
-    LEDGER_CRAFTING = "Ремесло",
-    LEDGER_CACHE = "Сундук/Тайник",
     LEDGER_MAIL = "Почта",
-    LEDGER_LOOT = "Добыча",
-    LEDGER_WARBAND_BANK = "Банк отряда",
     LEDGER_OTHER = "Прочее",
 
     -- ==========================================================================
@@ -292,14 +237,8 @@ local L = {
     MSG_WEEKLY_RESET = "Обнаружен еженедельный сброс! Блокировки рейдов очищены.",
     MSG_ALREADY_TRACKED = "Этот персонаж уже отслеживается.",
     MSG_CHAR_ADDED = "%s добавлен в отслеживание.",
-    MSG_RAID_RESET_SEASON = "Прогресс рейда сброшен для Midnight Сезон 1!",
-    MSG_CLEARED_PROGRESSION = "Данные прогресса очищены для %d персонажей.",
-    MSG_WEEKLY_PROFIT_RESET = "Отслеживание недельной прибыли сброшено для %d персонажей.",
-    MSG_WARBAND_BALANCE = "Отряд: %s",
     MSG_WARBAND_BANK_BALANCE = "Банк отряда: %s",
     MSG_WEEKLY_DATA_RESET = "Недельные данные сброшены для %d персонажей.",
-    MSG_RAID_MANUAL_RESET = "Прогресс рейда сброшен вручную!",
-    MSG_CLEARED_DATA = "Данные очищены для %d персонажей.",
     MSG_TIMEPLAYED_INITIAL_UNSUPPRESSABLE = "Начальное сообщение Blizzard о времени игры не может быть скрыто.",
 
     -- Slash command help
@@ -313,19 +252,13 @@ local L = {
     -- ==========================================================================
     -- LANGUAGE SELECTION
     -- ==========================================================================
-    BUTTON_LANGUAGE = "Язык",
-    TOOLTIP_LANGUAGE_TITLE = "Язык",
-    TOOLTIP_LANGUAGE_DESC = "Изменить язык интерфейса",
     TITLE_LANGUAGE_SELECT = "Выбор языка",
     LANG_AUTO = "Авто (определить)",
-    MSG_LANGUAGE_CHANGED = "Язык изменён. Перезагрузите интерфейс для применения всех изменений.",
 
     -- ==========================================================================
     -- OPTIONS
     -- ==========================================================================
     BUTTON_OPTIONS = "Настройки",
-    TOOLTIP_OPTIONS_TITLE = "Настройки",
-    TOOLTIP_OPTIONS_DESC = "Настроить параметры LiteVault",
     TITLE_OPTIONS = "Настройки LiteVault",
     OPTION_DISABLE_TIMEPLAYED = "Отключить отслеживание времени игры",
     OPTION_DISABLE_TIMEPLAYED_DESC = "Предотвращает появление сообщений /played в чате",
@@ -416,7 +349,6 @@ local L = {
     OPTION_ENABLE_24HR_CLOCK_DESC = "Переключение между 24- и 12-часовым форматом",
     TELEPORT_PANEL_TITLE = "M+ телепорты",
     TELEPORT_CAST_BTN = "Телепорт",
-    TELEPORT_ERR_COMBAT = "Нельзя телепортироваться в бою.",
     BUTTON_VAULT = "Хранилище",
     BUTTON_RAIDS = "Рейды",
     BUTTON_FAVORITE = "Избранное",
@@ -435,16 +367,8 @@ local L = {
     LABEL_RENOWN_LEVEL = "Уровень",
     LABEL_RENOWN_UNAVAILABLE = "Известность недоступна",
     MSG_NO_WEEKLY_QUESTS_CONFIGURED = "Задания фракций пока не настроены.",
-    BUTTON_KNOWLEDGE = "Знания",
-    WORLD_EVENT_SALTHERIL = "Вечер Салтерила",
-    WORLD_EVENT_ABUNDANCE = "Изобилие",
-    WORLD_EVENT_HARANIR = "Легенды Харанир",
     WORLD_EVENT_STORMARION = "Штурм Штормариона",
-    TITLE_KNOWLEDGE_TRACKER = "Отслеживание знаний",
-    TOOLTIP_KNOWLEDGE_DESC = "Показать потраченные, непотраченные и максимальные знания",
     LABEL_SPENT = "Потрачено",
-    LABEL_UNSPENT = "Не потрачено",
-    LABEL_MAX = "Максимум",
     LABEL_EARNED = "Получено",
     LABEL_TREATISE = "Трактат",
     LABEL_ARTISAN_QUEST = "Ремесленник",
@@ -452,8 +376,6 @@ local L = {
     LABEL_WEEKLY = "Еженедельно",
     LABEL_UNLOCKED = "Открыто",
     LABEL_UNLOCK_REQUIREMENTS = "Требования для открытия",
-    LABEL_SOURCE_NOTE = "Еженедельные источники и снимок навёрстывания",
-    LABEL_TREASURE_CLICK_HINT = "Нажмите на уникальное сокровище, чтобы поставить точку маршрута",
     LABEL_ZONE = "Зона",
     LABEL_COORDINATES = "Координаты",
     TOOLTIP_TREASURE_SET_WAYPOINT = "Нажмите, чтобы поставить точку маршрута TomTom",
@@ -466,36 +388,9 @@ local L = {
     STATUS_DONE_WORD = "Готово",
     STATUS_MISSING_WORD = "Отсутствует",
     LABEL_MIDNIGHT_SEASON_1 = "1-й сезон Midnight",
-    TAB_SOURCES = "Источники",
-    TIME_TODAY = "Сегодня %H:%M",
     MSG_CAP_WARNING = "Предупреждение о лимите инстансов! %d/10 инстансов за этот час.",
     MSG_CAP_SLOT_OPEN = "Теперь доступен слот инстанса! (%d/10 использовано)",
     MSG_RELOAD_TIMEPLAYED = "Перезагрузите интерфейс, чтобы скрытие сообщения /played вступило в силу.",
-    MSG_RAID_DEBUG_ON = "Отладка рейдов LiteVault: ВКЛ",
-    MSG_RAID_DEBUG_OFF = "Отладка рейдов LiteVault: ВЫКЛ",
-    MSG_RAID_DEBUG_TIP = "Используйте /lvraiddbg ещё раз, чтобы отключить вывод отладки",
-    MSG_TRACKED_KILL = "Отслежен килл %s: %s (%s)",
-    LOCALE_DEBUG_ON = "Режим отладки локали ВКЛ - показываются ключи строк",
-    LOCALE_DEBUG_OFF = "Режим отладки локали ВЫКЛ - показываются переводы",
-    LOCALE_BORDERS_ON = "Режим границ ВКЛ - показываются границы текста",
-    LOCALE_BORDERS_HINT = "Зелёный = помещается, Красный = может выйти за пределы",
-    LOCALE_BORDERS_OFF = "Режим границ ВЫКЛ",
-    LOCALE_FORCED = "Локаль принудительно установлена на %s",
-    LOCALE_RESET_TIP = "Используйте /lvlocale reset, чтобы вернуться к автоопределению",
-    LOCALE_INVALID = "Недопустимая локаль. Допустимые варианты:",
-    LOCALE_RESET = "Локаль сброшена на автоопределение: %s",
-    LOCALE_TITLE = "Локализация LiteVault",
-    LOCALE_DETECTED = "Определённая локаль: %s",
-    LOCALE_FORCED_TO = "Принудительная локаль: %s",
-    LOCALE_DEBUG_KEYS = "Ключи отладки:",
-    LOCALE_DEBUG_BORDERS = "Границы отладки:",
-    LOCALE_ON = "ВКЛ",
-    LOCALE_OFF = "ВЫКЛ",
-    LOCALE_COMMANDS = "Команды:",
-    LOCALE_CMD_DEBUG = "/lvlocale debug - Переключить режим показа ключей",
-    LOCALE_CMD_BORDERS = "/lvlocale borders - Переключить отображение границ текста",
-    LOCALE_CMD_LANG = "/lvlocale lang XX - Принудительно выбрать локаль (например, deDE, zhCN)",
-    LOCALE_CMD_RESET = "/lvlocale reset - Вернуться к автоопределению",
     TITLE_INSTANCE_TRACKER = "Отслеживание инстансов",
     SECTION_INSTANCE_CAP = "Лимит инстансов (10/час)",
     LABEL_CAP_CURRENT = "Текущее: %d/10",
@@ -518,10 +413,6 @@ local L = {
     LABEL_NO_RECENT_RUNS = "Нет недавних забегов",
     SECTION_MPLUS = "Мифик+",
     LABEL_MPLUS_CURRENT_KEY = "Текущий ключ:",
-    LABEL_RUNS_TODAY = "Забеги сегодня: %d",
-    LABEL_RUNS_THIS_WEEK = "Забеги за неделю: %d",
-    SECTION_RECENT_MPLUS_RUNS = "Недавние забеги М+",
-    LABEL_NO_RECENT_MPLUS_RUNS = "Нет недавних забегов М+",
     LABEL_QUEST = "Задание",
     BUTTON_DASHBOARD = "Обзор",
     BUTTON_PROFIT = "Прибыль",
@@ -570,7 +461,6 @@ local L = {
     MSG_VAULT_SAVED = "Сохранённый снимок Великого хранилища с последнего входа этого персонажа.",
     SECTION_DELVE_CURRENCY = "Валюта вылазок",
     SECTION_UPGRADE_CRESTS = "Гербы улучшения",
-    LABEL_CAP_SHORT = "лимит %s",
     ["Сокровища Midnight"] = "Сокровища Midnight",
     ["Отслеживайте четыре достижения за сокровища Midnight и их награды."] = "Отслеживайте четыре достижения за сокровища Midnight и их награды.",
     ["Слава исследователя вылазок Midnight"] = "Слава исследователя вылазок Midnight",
@@ -748,8 +638,8 @@ L["BUTTON_WARBAND_BANK_HISTORY"] = "Warband Bank History"
 L["BUTTON_WARBAND_PROFIT_EXPORT"] = "Warband Weekly Profit CSV"
 L["BUTTON_WEEKLY_PROFIT_EXPORT"] = "Weekly Profit CSV"
 L["LABEL_CHARACTER_TIME"] = "Character / Time"
-L["LABEL_CURRENT"] = "Current"
-L["LABEL_DEFENSE_FMT"] = "Defense: %s"
+L["LABEL_CURRENT"] = "Текущий"
+L["LABEL_DEFENSE_FMT"] = "Защита: %s"
 L["LABEL_DETAIL"] = "Detail"
 L["LABEL_DETAILS"] = "Details"
 L["LABEL_GOLD"] = "Gold"
@@ -759,16 +649,14 @@ L["LABEL_LAST_UPDATED"] = "Last Updated"
 L["LABEL_NET"] = "Net"
 L["LABEL_PREVIOUS"] = "Previous"
 L["LABEL_RECENT_HISTORY"] = "Recent History"
-L["LABEL_RUNESTONE"] = "Runestone"
+L["LABEL_RUNESTONE"] = "Рунический камень"
 L["LABEL_SHARE"] = "Share"
 L["LABEL_SOURCE"] = "Source"
 L["LABEL_STATUS"] = "Status"
 L["LABEL_TOKEN_AFFORDABLE"] = "Доступен"
 L["LABEL_TOKEN_DELTA"] = "Разница"
-L["LABEL_TOKEN_NOT_AFFORDABLE"] = "Cannot Afford"
-L["LABEL_TOKEN_STALE"] = "Stale"
 L["LABEL_WARBAND_WEEKLY_PROFIT"] = "Warband Weekly Profit"
-L["LABEL_WOW_TOKEN"] = "WoW Token:"
+L["LABEL_WOW_TOKEN"] = "Жетон WoW:"
 L["MSG_NIT_TIMEPLAYED_WARNING"] = "NovaInstanceTracker detected. The /played message may be suppressed by NIT even when LiteVault's option is disabled."
 L["MSG_PROFIT_GOAL_INVALID"] = "Enter a valid gold amount."
 L["MSG_PROFIT_GOAL_NOT_SET"] = "No goal set"
@@ -780,7 +668,6 @@ L["MSG_TIMEPLAYED_SUPPRESSED"] = "Time played messages will be suppressed."
 L["MSG_WOW_TOKEN_API_UNAVAILABLE"] = "WoW Token API is unavailable in this client."
 L["MSG_WOW_TOKEN_DATA_UNAVAILABLE"] = "WoW Token data unavailable."
 L["MSG_WOW_TOKEN_VISIT_AH"] = "Visit the Auction House to update WoW Token price."
-L["MSG_WOW_TOKEN_VISIT_AH_SHORT"] = "Visit AH"
 L["TAB_GLYPHS"] = "Glyphs"
 L["TEXT_PROFIT_EXPORT_HINT"] = "Click in the box and press Ctrl+C to copy."
 L["TEXT_PROFIT_EXPORT_SUBTITLE"] = "Copy the CSV text below."
@@ -852,19 +739,17 @@ L["TOOLTIP_LOCK_MINI_FOLIO"] = "Lock Mini Folio"
 L["TOOLTIP_UNLOCK_MINI_FOLIO"] = "Unlock Mini Folio"
 L["TEXT_PROFIT_TOKENS_THIS_MONTH_FMT"] = "Жетонов в этом месяце: %d"
 L["TITLE_PROFIT_WOW_TOKENS_THIS_MONTH"] = "Жетоны WoW в этом месяце"
-L["TITLE_WOW_TOKEN_HISTORY"] = "WoW Token History"
+L["TITLE_WOW_TOKEN_HISTORY"] = "История жетона WoW"
 L["TOOLTIP_PROFIT_WOW_TOKENS_THIS_MONTH"] = "Учитывает жетоны WoW, купленные в текущем календарном месяце. Покупки жетонов исключаются из общей прибыли."
 L["TOOLTIP_RUNESTONE_EVENT"] = "Fortify the Runestones"
 L["TOOLTIP_RUNESTONE_SET_WAYPOINT"] = "Click to set waypoint."
-L["TOOLTIP_WOW_TOKEN_DESC"] = "Last known WoW Token market price."
-L["TOOLTIP_WOW_TOKEN_TITLE"] = "WoW Token"
 
-L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Mount: %s"
+L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Транспорт: %s"
 L["LABEL_INFO"] = "Info"
-L["Achievements"] = "Achievements"
-L["Criteria"] = "Criteria"
-L["Details"] = "Details"
-L["Groups"] = "Groups"
+L["Achievements"] = "Достижения"
+L["Criteria"] = "Критерии"
+L["Details"] = "Подробности"
+L["Groups"] = "Группы"
 L["Treasures of Midnight"] = "Treasures of Midnight"
 L["Glory of the Midnight Delver"] = "Glory of the Midnight Delver"
 L["Runestone Rush"] = "Runestone Rush"
@@ -885,10 +770,10 @@ L["Abundance: Prosperous Plentitude!"] = "Abundance: Prosperous Plentitude!"
 
 L["DIFFICULTY_LFR"] = "LFR"
 L["LABEL_VAULT_TIER_FMT"] = "Tier %d"
-L["LABEL_CRESTS"] = "Crests:"
-L["TITLE_MOUNT_DROPS"] = "Mount Drops"
-L["STATUS_COLLECTED_PARENS"] = "(Collected)"
-L["STATUS_UNCOLLECTED_PARENS"] = "(Uncollected)"
+L["LABEL_CRESTS"] = "Гербы:"
+L["TITLE_MOUNT_DROPS"] = "Добыча транспорта"
+L["STATUS_COLLECTED_PARENS"] = "(Получено)"
+L["STATUS_UNCOLLECTED_PARENS"] = "(Не получено)"
 
 L["BUTTON_BREAKDOWN"] = "Breakdown"
 L["BUTTON_WARBAND_PROFIT_BREAKDOWN"] = "Warband Breakdown"
@@ -897,7 +782,6 @@ L["LABEL_MAX_RENOWN"] = "Максимальная известность"
 L["LABEL_PARAGON"] = "Идеал"
 L["LABEL_REWARD_FMT"] = "Награда: %s"
 L["LABEL_REWARD_LOADING"] = "Загрузка данных о награде..."
-L["TOOLTIP_FACTION_CARD_HINT"] = "Click to switch this faction."
 L["LABEL_GAINED"] = "Получено"
 L["LABEL_TOP_SOURCES"] = "Основные источники"
 L["LABEL_TOP_INCOME_SOURCE"] = "Главный источник дохода"
@@ -907,8 +791,39 @@ L["TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"] = "Где ваш отряд получ�
 L["TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"] = "На что ваш отряд потратил больше всего золота на этой неделе."
 L["MSG_PROFIT_NO_INCOME"] = "Доходы пока не зарегистрированы."
 L["MSG_PROFIT_NO_SPENDING"] = "Расходы пока не зарегистрированы."
-L["MSG_NO_GOLD_WORLD_QUESTS"] = "No active gold world quests found."
-L["LEDGER_WORLD_QUESTS"] = "World Quests"
+L["BUTTON_DELVES"] = "Вылазки"
+L["BUTTON_LABYRINTHS"] = "Лабиринты"
+L["SECTION_COFFER_KEYS"] = "Ключи от сундуков"
+L["LABEL_DELVE_KEYS_FMT"] = "Ключей: %d, осколков: %d"
+L["LABEL_SHARDS_THIS_WEEK"] = "Осколки за неделю"
+L["SECTION_VAULT_WORLD"] = "Великое хранилище - Мир"
+L["LABEL_TIER_FMT"] = "Уровень %d"
+L["TEXT_VAULT_NEXT_SLOT_FMT"] = "Осталось %d до следующей ячейки"
+L["TEXT_VAULT_ALL_SLOTS"] = "Все ячейки открыты"
+L["SECTION_BOUNTIFUL_TODAY"] = "Щедрые сегодня"
+L["TEXT_BOUNTIFUL_NONE"] = "Сегодня нет щедрых вылазок."
+L["TEXT_BOUNTIFUL_UNKNOWN"] = "Сегодня ещё не проверено."
+L["SECTION_RECENT_DELVES"] = "Последние вылазки"
+L["TEXT_NO_DELVES"] = "Вылазки пока не записаны."
+L["SECTION_WARBAND_WORLD_VAULT"] = "Отряд - Хранилище (мир)"
+L["LABEL_VAULT_KEYS_FMT"] = "%d / %d, ключей: %d"
+L["TEXT_NOT_IN_LABYRINTH"] = "Не в лабиринте"
+L["LABEL_CHAMBERS_CLEARED_FMT"] = "Пройдено залов: %d"
+L["SECTION_BEST_RUN"] = "Лучший забег"
+L["LABEL_CHAMBERS_FMT"] = "Залов: %d"
+L["TEXT_NO_LABYRINTH_RUNS"] = "Забеги в лабиринт пока не записаны."
+L["SECTION_THIS_WEEK"] = "На этой неделе"
+L["LABEL_CHAMBERS"] = "Залы"
+L["SECTION_WARBAND_BEST_RUN"] = "Отряд - Лучший забег"
+L["TEXT_NO_RUNS_YET"] = "Забегов пока нет"
+L["TEXT_DELVES_SUBTITLE"] = "Ключи, хранилище и забеги вашего отряда"
+L["TEXT_LABYRINTHS_SUBTITLE"] = "Залы, забеги и рекорды вашего отряда"
+L["TEXT_INSTANCES_SUBTITLE"] = "Забеги, часовой лимит и старые рейды вашего отряда"
+L["TEXT_MPLUS_SUBTITLE"] = "Ваш ключ, рейтинг, лучшие забеги сезона и история"
+L["TEXT_OPTIONS_SUBTITLE"] = "Язык, внешний вид и функции"
+L["SECTION_OPTIONS_APPEARANCE"] = "Внешний вид"
+L["SECTION_OPTIONS_FEATURES"] = "Функции"
+L["SECTION_OPTIONS_GAME"] = "Игра"
 L["LEDGER_UPGRADE"] = "Улучшение"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] = "Отключить метки рунных камней"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS_DESC"] = "Скрывает метки рунных камней LiteVault на карте Лесов Вечной Песни."
@@ -926,17 +841,17 @@ L["Abundance Event"] = "Abundance Event"
 L["Legends of the Haranir"] = "Legends of the Haranir"
 L["Darkness Unmade"] = "Darkness Unmade"
 L["Harvesting the Void"] = "Harvesting the Void"
-L["Alchemy"] = "Alchemy"
-L["Blacksmithing"] = "Blacksmithing"
-L["Enchanting"] = "Enchanting"
-L["Engineering"] = "Engineering"
-L["Inscription"] = "Inscription"
-L["Jewelcrafting"] = "Jewelcrafting"
-L["Leatherworking"] = "Leatherworking"
-L["Tailoring"] = "Tailoring"
-L["Herbalism"] = "Herbalism"
-L["Mining"] = "Mining"
-L["Skinning"] = "Skinning"
+L["Alchemy"] = "Алхимия"
+L["Blacksmithing"] = "Кузнечное дело"
+L["Enchanting"] = "Наложение чар"
+L["Engineering"] = "Инженерное дело"
+L["Inscription"] = "Начертание"
+L["Jewelcrafting"] = "Ювелирное дело"
+L["Leatherworking"] = "Кожевничество"
+L["Tailoring"] = "Портняжное дело"
+L["Herbalism"] = "Травничество"
+L["Mining"] = "Горное дело"
+L["Skinning"] = "Снятие шкур"
 L["Remnant of Anguish"] = "Remnant of Anguish"
 L["Brimming Arcana"] = "Brimming Arcana"
 L["Voidlight Marl"] = "Voidlight Marl"
@@ -948,20 +863,20 @@ L["Veteran Dawncrest"] = "Veteran Dawncrest"
 L["Champion Dawncrest"] = "Champion Dawncrest"
 L["Hero Dawncrest"] = "Hero Dawncrest"
 L["Myth Dawncrest"] = "Myth Dawncrest"
-L["Raid resync unavailable."] = "Raid resync unavailable."
-L["Time played messages will be suppressed."] = "Time played messages will be suppressed."
-L["Time played messages restored."] = "Time played messages restored."
+L["Raid resync unavailable."] = "Повторная синхронизация рейдов недоступна."
+L["Time played messages will be suppressed."] = "Сообщения о времени в игре будут скрыты."
+L["Time played messages restored."] = "Сообщения о времени в игре восстановлены."
 L["%dm %02ds"] = "%dm %02ds"
-L["LABEL_MOUNTS_FMT"] = "Mounts: %d/%d"
+L["LABEL_MOUNTS_FMT"] = "Транспорт: %d/%d"
 L["The Voidspire"] = "The Voidspire"
 L["The Dreamrift"] = "The Dreamrift"
 L["March of Quel'Danas"] = "March of Quel'Danas"
 L["Lady Liadrin Weekly"] = "Еженедельное задание: Леди Лиадрин"
-L["Back"] = "Back"
-L["Warband Bank"] = "Warband Bank"
+L["Back"] = "Назад"
+L["Warband Bank"] = "Банк отряда"
 L["Treatise"] = "Трактат"
 L["Artisan"] = "Ремесленник"
-L["Catch-up"] = "Catch-up"
+L["Catch-up"] = "Догоняющий"
 L["LABEL_MONTHLY_PROFIT"] = "Прибыль за месяц"
 L["LABEL_TOP_WEEKLY_EARNERS"] = "Лидеры по доходу за неделю"
 L["LABEL_TOP_MONTHLY_EARNERS"] = "Лидеры по доходу за месяц"
@@ -996,7 +911,7 @@ L["BUTTON_CAPTAIN_TOKKA"] = "Капитан Токка"
 L["LABEL_VALEERA_SANGUINAR"] = "Valeera Sanguinar"
 L["LABEL_SLAYERS_DUELLUM"] = "Slayer's Duellum"
 L["LABEL_MAXIMUM"] = "Maximum"
-L["BUTTON_FACTION_WEEKLIES"] = "Faction Weeklies"
+L["BUTTON_FACTION_WEEKLIES"] = "Еженедельные задания фракций"
 L["TITLE_TREASURES_OF_THE_DAMNED"] = "Treasures of the Damned"
 L["LABEL_COMPLETED"] = "Completed"
 L["LABEL_NOT_COMPLETED"] = "Not Completed"
@@ -1092,6 +1007,30 @@ L.TEXT_ALL_TRACKED_CHARACTERS_COMPLETED = "Все отслеживаемые п�
 L.TEXT_NO_TRACKED_CHARACTERS = "Нет отслеживаемых персонажей"
 L.OPTION_DISABLE_VOLUME_FOG = "Отключить объемный туман"
 L.OPTION_DISABLE_VOLUME_FOG_DESC = "Убирает объемный туман и атмосферную дымку. Отключение этой настройки восстанавливает туман."
+
+L["LABEL_GREAT_VAULT"] = "Великое хранилище"
+L["LABEL_PROFIT_THIS_RESET"] = "С момента сброса"
+L["LABEL_PROFIT_THIS_MONTH"] = "В этом месяце"
+L["LABEL_ALL_CHARACTERS"] = "Все персонажи"
+L["LINK_PROFIT_LEDGER"] = "Журнал"
+L["LINK_PROFIT_HISTORY"] = "История"
+L["LINK_PROFIT_BREAKDOWN"] = "Разбивка"
+L["TEXT_PROFIT_LIST_TOTAL_FMT"] = "Всего: %s"
+L["TEXT_FACTIONS_SUBTITLE"] = "Известность у каждой фракции Midnight и кому ещё нужно каждое еженедельное задание."
+L["TEXT_FACTION_NO_WEEKLIES_FMT"] = "У фракции «%s» нет еженедельных заданий. Известность показана слева."
+L["LABEL_RENOWN_MAX"] = "Макс."
+L["LABEL_RENOWN_MAXIMUM"] = "Максимум"
+L["LABEL_ACHIEVEMENT_COMPLETE"] = "Выполнено"
+L["LABEL_ACHIEVEMENT_NOT_AVAILABLE"] = "Пока недоступно"
+L["TEXT_ACHIEVEMENT_PROGRESS_FMT"] = "Выполнено: %d из %d"
+L["TEXT_ACHIEVEMENT_CLICK_OPEN"] = "Нажмите, чтобы открыть."
+L["TEXT_ACHIEVEMENT_NO_DETAILS"] = "Нет подробностей об этом достижении."
+L["TEXT_FACTION_CHOOSE_ONE_FMT"] = "Выберите одно на этой неделе: %s"
+L["TEXT_PROFIT_SOURCE_WOW_TOKEN"] = "Жетон WoW"
+L.LABEL_STURDY_CHEST_FMT = "Прочный сундук %d"
+L.LABEL_KNOWLEDGE_TITLE = "Знания"
+L.LABEL_CONCENTRATION_TITLE = "Концентрация"
+L.LABEL_SECONDARY_PROFESSIONS = "Вторичные профессии"
 lv.RegisterLocale("ruRU", L)
 
 -- Store for reload functionality

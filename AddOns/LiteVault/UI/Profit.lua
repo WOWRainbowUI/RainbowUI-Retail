@@ -1,5 +1,6 @@
 -- UI/Profit.lua
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 -- Profit UI renders GoldTracker-backed transaction history and summaries.
@@ -821,14 +822,6 @@ local function BuildWarbandSourceBreakdown(transactions)
     }
 end
 
-local function FormatProfitBreakdownAmount(amount, isExpense, iconSize)
-    amount = math.abs(amount or 0)
-    if isExpense then
-        return "|cffff6666-" .. FormatGoldAligned(amount, iconSize or 14) .. "|r"
-    end
-    return "|cff00ff88+" .. FormatGoldAligned(amount, iconSize or 14) .. "|r"
-end
-
 local function FormatProfitBreakdownShare(value)
     if type(value) == "table" then
         if value.displayPercent ~= nil then
@@ -1366,133 +1359,7 @@ local function EnsureProfitBreakdownCard(parent, index)
     return card
 end
 
-local GetProfitBreakdownRow
 local ResizeProfitBreakdownCard
-
-local function UpdateProfitBreakdownCard(card, cfg)
-    if not card then
-        return
-    end
-
-    local entries = (cfg and cfg.entries) or {}
-    local top = entries[1]
-    local t = lv.GetTheme and lv.GetTheme()
-    local muted = t and (t.borderSecondary or t.borderPrimary) or { 0.36, 0.38, 0.42, 1 }
-
-    card.title:SetText((cfg and cfg.title) or "")
-    card.subtitle:SetText((cfg and cfg.subtitle) or "")
-    card.legendTitle:SetText(UIText("LABEL_TOP_SOURCES"))
-
-    local share = top and top.share or 0
-    for i, segment in ipairs(card.ringSegments) do
-        local ratio = (i - 0.5) / #card.ringSegments
-        local cumulative = 0
-        local matched = nil
-        for _, entry in ipairs(entries) do
-            cumulative = cumulative + (entry.share or 0)
-            if ratio <= cumulative then
-                matched = entry
-                break
-            end
-        end
-
-        if matched then
-            local cr, cg, cb, ca = GetProfitBreakdownSourceColor(matched.source)
-            segment.texture:SetColorTexture(cr, cg, cb, ca or 1)
-            segment.tooltipTitle = matched.label or matched.source or UIText("LABEL_UNKNOWN")
-            segment.tooltipAmount = FormatProfitBreakdownAmount(matched.amount or 0, cfg and cfg.isExpense)
-            segment.tooltipShare = string.format("%s %s", UIText("LABEL_SHARE"), FormatProfitBreakdownShare(matched))
-        else
-            segment.texture:SetColorTexture(muted[1], muted[2], muted[3], 0.28)
-            segment.tooltipTitle = nil
-            segment.tooltipAmount = nil
-            segment.tooltipShare = nil
-        end
-    end
-
-    if top then
-        card.percent:SetText(FormatProfitBreakdownShare(top))
-        card.centerLabel:SetText(WrapProfitSourceText(top.source, top.label or ""))
-        card.centerAmount:SetText(FormatProfitBreakdownAmount(top.amount or 0, cfg and cfg.isExpense))
-    else
-        card.percent:SetText("0%")
-        card.centerLabel:SetText((cfg and cfg.emptyLabel) or UIText("MSG_NO_TRANSACTIONS"))
-        card.centerAmount:SetText((cfg and cfg.isExpense) and "|cffff6666-" .. FormatGoldAligned(0, 14) .. "|r" or "|cff00ff88+" .. FormatGoldAligned(0, 14) .. "|r")
-    end
-
-    for i = 1, #entries do
-        local row = GetProfitBreakdownRow(card, i)
-        local entry = entries[i]
-        if entry then
-            local sr, sg, sb, sa = GetProfitBreakdownSourceColor(entry.source)
-            row.swatch:SetColorTexture(sr, sg, sb, sa or 1)
-            row.label:SetText(string.format("%d. %s", i, WrapProfitSourceText(entry.source, entry.label or entry.source or UIText("LABEL_UNKNOWN"))))
-            row.share:SetText("|cff999999" .. FormatProfitBreakdownShare(entry) .. "|r")
-            row.amount:SetText(FormatProfitBreakdownAmount(entry.amount or 0, cfg and cfg.isExpense, 11))
-            row:Show()
-        end
-    end
-    if card.rows then
-        for i = #entries + 1, #card.rows do
-            card.rows[i]:Hide()
-        end
-    end
-end
-
-GetProfitBreakdownRow = function(card, index)
-    card.rows = card.rows or {}
-    if card.rows[index] then
-        return card.rows[index]
-    end
-
-    local row = CreateFrame("Frame", nil, card.sourcesBox)
-    row:SetSize(258, 22)
-    row:SetPoint("TOPLEFT", 12, -30 - ((index - 1) * 22))
-
-    row.swatch = row:CreateTexture(nil, "ARTWORK")
-    row.swatch:SetTexture("Interface\\Buttons\\WHITE8X8")
-    row.swatch:SetSize(8, 8)
-    row.swatch:SetPoint("LEFT", 0, 0)
-
-    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    row.label:SetPoint("LEFT", 14, 0)
-    row.label:SetWidth(112)
-    row.label:SetJustifyH("LEFT")
-    row.label:SetWordWrap(false)
-
-    row.amount = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.amount:SetPoint("RIGHT", 0, 0)
-    row.amount:SetWidth(96)
-    row.amount:SetJustifyH("RIGHT")
-    row.amount:SetWordWrap(false)
-    if row.amount.SetNonSpaceWrap then
-        row.amount:SetNonSpaceWrap(false)
-    end
-
-    row.share = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    row.share:SetPoint("RIGHT", row.amount, "LEFT", -6, 0)
-    row.share:SetWidth(40)
-    row.share:SetJustifyH("RIGHT")
-    row.share:SetWordWrap(false)
-
-    if lv.RegisterThemedElement then
-        lv.RegisterThemedElement(row.label, function(label, theme)
-            label:SetTextColor(unpack(theme.textSecondary or theme.textPrimary))
-        end)
-        lv.RegisterThemedElement(row.share, function(label, theme)
-            label:SetTextColor(unpack(theme.textMuted or theme.textSecondary or theme.textPrimary))
-        end)
-    end
-
-    local t = lv.GetTheme and lv.GetTheme()
-    if t then
-        row.label:SetTextColor(unpack(t.textSecondary or t.textPrimary))
-        row.share:SetTextColor(unpack(t.textMuted or t.textSecondary or t.textPrimary))
-    end
-
-    card.rows[index] = row
-    return row
-end
 
 ResizeProfitBreakdownCard = function(card, rowCount)
     rowCount = math.max(5, tonumber(rowCount) or 0)
@@ -2245,32 +2112,25 @@ RenderWarbandProfitBreakdown = function(series)
         frame.modeToggle:Hide()
     end
 
-    UpdateProfitBreakdownCard(incomeCard, {
-        title = UIText("LABEL_TOP_INCOME_SOURCE"),
-        subtitle = UIText("TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"),
-        entries = breakdown.incomeEntries,
-        total = breakdown.totalIncome,
-        emptyLabel = UIText("MSG_PROFIT_NO_INCOME"),
+    incomeCard:Hide()
+    expenseCard:Hide()
+    frame.summary:Hide()
+    lv.RenderModernProfitBreakdown(frame, breakdown, {
+        {
+            title = UIText("LABEL_GAINED"),
+            subtitle = UIText("TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"),
+            entries = breakdown.incomeEntries,
+            total = breakdown.totalIncome,
+            emptyLabel = UIText("MSG_PROFIT_NO_INCOME"),
+        },
+        {
+            title = UIText("LABEL_SPENT"),
+            subtitle = UIText("TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"),
+            entries = breakdown.expenseEntries,
+            total = breakdown.totalExpense,
+            emptyLabel = UIText("MSG_PROFIT_NO_SPENDING"),
+        },
     })
-    UpdateProfitBreakdownCard(expenseCard, {
-        title = UIText("LABEL_TOP_EXPENSE_SOURCE"),
-        subtitle = UIText("TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"),
-        entries = breakdown.expenseEntries,
-        total = breakdown.totalExpense,
-        emptyLabel = UIText("MSG_PROFIT_NO_SPENDING"),
-        isExpense = true,
-    })
-
-    frame.summary:SetText(string.format(
-        "%s %s    %s %s    %s %s",
-        UIText("LABEL_GAINED"),
-        FormatProfitGraphAmount(breakdown.totalIncome or 0),
-        UIText("LABEL_SPENT"),
-        FormatProfitBreakdownAmount(breakdown.totalExpense or 0, true),
-        UIText("LABEL_NET"),
-        FormatProfitGraphAmount((breakdown.totalIncome or 0) - (breakdown.totalExpense or 0))
-    ))
-    frame.summary:Show()
 end
 
 local function GetProfitLedgerRow(frame, index)
@@ -2563,19 +2423,10 @@ for i, def in ipairs(summaryCardDefs) do
     card.value:SetJustifyH("RIGHT")
     card.value:SetText(FormatGoldAligned(0, 16))
     card.graphMode = def.key
+    card.cardKey = def.key
+    card.titleKey, card.titleFallback = def.titleKey, def.titleFallback
     card:EnableMouse(true)
-    card:SetScript("OnEnter", function(self)
-        local t = lv.GetTheme and lv.GetTheme()
-        if t then
-            self:SetBackdropBorderColor(unpack(t.borderHover or t.borderPrimary))
-        end
-    end)
-    card:SetScript("OnLeave", function(self)
-        local t = lv.GetTheme and lv.GetTheme()
-        if t then
-            self:SetBackdropBorderColor(unpack(t.borderSecondary or t.borderPrimary))
-        end
-    end)
+    -- The cards are not clickable, so they get no hover highlight.
 
     goldUI.summaryCards[i] = card
     goldUI[def.key .. "Card"] = card
@@ -2890,6 +2741,7 @@ local function UpdateProfitGoalRow(row, progress)
     if not row then
         return
     end
+    row.modernProgress = progress
 
     local goalAmount = progress and tonumber(progress.goal) or 0
     local currentAmount = progress and tonumber(progress.current) or 0
@@ -2931,41 +2783,934 @@ local function UpdateSummaryCard(card, summary, mode)
     card.graphMode = mode
 end
 
+-- ============================================================
+-- MODERN PROFIT LAYOUT (the Profit mockup)
+-- ============================================================
+local PROFIT_CONTENT_WIDTH = 932
+local PROFIT_CARD_WIDTH, PROFIT_CARD_HEIGHT, PROFIT_CARDS_TOP = 300, 132, -54
+local PROFIT_GOALS_TOP, PROFIT_GOALS_HEIGHT = -200, 112
+local PROFIT_LISTS_TOP, PROFIT_LIST_WIDTH, PROFIT_LIST_HEIGHT = -326, 458, 406
+local PROFIT_CHART_WIDTH, PROFIT_CHART_HEIGHT = 272, 34
+local PROFIT_EARNER_ROW_HEIGHT = 41
+local PROFIT_GAIN = { 0.333, 0.780, 0.416 }
+local PROFIT_LOSS = { 0.898, 0.325, 0.294 }
+local GOLD_G = "|cffffd100g|r"
+
+
+-- Whole gold with thousands separators; signed adds "+" for gains.
+local function ProfitGold(copper, signed)
+    copper = tonumber(copper) or 0
+    local gold = math.floor(math.abs(copper) / 10000)
+    local text = lv.FormatGoldThousands and lv.FormatGoldThousands(gold) or tostring(gold)
+    if copper < 0 then
+        return "-" .. text
+    elseif signed and copper > 0 then
+        return "+" .. text
+    end
+    return text
+end
+
+local function SetProfitFont(fontString, size)
+    local font = fontString:GetFont()
+    fontString:SetFont(lv.LocaleFont(font or STANDARD_TEXT_FONT), size, "")
+end
+
+local function SmallCapsLabel(fontString, text)
+    SetProfitFont(fontString, 10)
+    fontString:SetText(lv.ModernLabel and lv.ModernLabel(text) or text)
+    fontString:SetTextColor(unpack(lv.GetTheme().textMuted))
+end
+
+-- A text-only button (the mockup's links). It is styled by lv.ApplyLinkButton.
+local function CreateProfitLink(parent, onClick)
+    local link = CreateFrame("Button", nil, parent)
+    link:SetHeight(16)
+    link.Text = link:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    link.Text:SetPoint("CENTER")
+    link:SetScript("OnClick", onClick)
+    return link
+end
+
+local function SizeLinkToText(link, text)
+    link.Text:SetText(text)
+    SetProfitFont(link.Text, 11)
+    link:SetWidth(math.ceil(link.Text:GetStringWidth() or 40) + 4)
+    if lv.ApplyLinkButton then lv.ApplyLinkButton(link) end
+end
+
+-- Pill button: no box, a rounded capsule that lightens on hover.
+local function PaintPillButton(button, hovered)
+    local t = lv.GetTheme()
+    button:SetBackdropColor(0, 0, 0, 0)
+    button:SetBackdropBorderColor(0, 0, 0, 0)
+    lv.SetCapsule(button, hovered and (t.buttonBgHover or t.backgroundAlt) or (t.modernInset or t.backgroundSolid))
+    if button.Text then
+        button.Text:SetTextColor(unpack(hovered and t.textPrimary or t.textSecondary))
+    end
+end
+
+local function ApplyPillButton(button)
+    if not button.lvPillHooked then
+        button.lvPillHooked = true
+        -- After the button's own hover handlers, so the pill look wins.
+        button:HookScript("OnEnter", function(self) PaintPillButton(self, true) end)
+        button:HookScript("OnLeave", function(self) PaintPillButton(self, false) end)
+    end
+    PaintPillButton(button, false)
+end
+
+-- A rounded track or fill (capsule) that is its own small frame.
+local function EnsureCapsuleFrame(owner, key, parent)
+    local frame = owner[key]
+    if not frame then
+        frame = CreateFrame("Frame", nil, parent or owner)
+        frame:EnableMouse(false)
+        owner[key] = frame
+    end
+    return frame
+end
+
+-- Daily bars: green for a gain, red for a loss, a 2px gray stub for a day
+-- with nothing recorded. Slots fix the bar width, so a week and a month keep
+-- their own bar sizes however many days have passed.
+local function DrawProfitChart(chart, values, slots, gap)
+    chart.bars = chart.bars or {}
+    local maxAbs = 0
+    for _, value in ipairs(values) do
+        maxAbs = math.max(maxAbs, math.abs(tonumber(value) or 0))
+    end
+    local barWidth = math.max(1, (PROFIT_CHART_WIDTH - gap * (slots - 1)) / slots)
+    local t = lv.GetTheme()
+    for i, value in ipairs(values) do
+        if i > slots then break end
+        local bar = chart.bars[i]
+        if not bar then
+            bar = chart:CreateTexture(nil, "ARTWORK")
+            chart.bars[i] = bar
+        end
+        value = tonumber(value) or 0
+        local height = 2
+        local color = t.backgroundAlt
+        if value ~= 0 and maxAbs > 0 then
+            height = math.max(2, math.floor(math.abs(value) / maxAbs * (PROFIT_CHART_HEIGHT - 2) + 0.5))
+            color = value > 0 and PROFIT_GAIN or PROFIT_LOSS
+        end
+        bar:ClearAllPoints()
+        bar:SetSize(barWidth, height)
+        bar:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", (i - 1) * (barWidth + gap), 1)
+        bar:SetColorTexture(color[1], color[2], color[3], 0.85)
+        bar:Show()
+    end
+    for i = #values + 1, #chart.bars do
+        chart.bars[i]:Hide()
+    end
+end
+
+local function SeriesValues(series)
+    local values = {}
+    for _, point in ipairs(series and series.points or {}) do
+        values[#values + 1] = point.value or 0
+    end
+    return values
+end
+
+local function EnsureModernCardParts(card)
+    if card.modernChart then return end
+    card.modernWho = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    card.modernWho:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
+    card.modernWho:SetJustifyH("RIGHT")
+    card.modernChart = CreateFrame("Frame", nil, card)
+    card.modernChart:SetSize(PROFIT_CHART_WIDTH, PROFIT_CHART_HEIGHT)
+    card.modernChart:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -62)
+    card.modernChart:EnableMouse(false)
+    card.modernChart.baseline = card.modernChart:CreateTexture(nil, "BORDER")
+    card.modernChart.baseline:SetPoint("BOTTOMLEFT", 0, 0)
+    card.modernChart.baseline:SetPoint("BOTTOMRIGHT", 0, 0)
+    card.modernChart.baseline:SetHeight(1)
+    card.modernSpan = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    card.modernSpan:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
+end
+
+local function SetModernCardPartsShown(card, shown)
+    if not card.modernChart then return end
+    card.modernWho:SetShown(shown)
+    card.modernChart:SetShown(shown)
+    card.modernSpan:SetShown(shown)
+    if card.modernLink then card.modernLink:SetShown(shown) end
+end
+
+local function SetPanelFlat(panel, color)
+    panel:SetBackdropColor(color[1], color[2], color[3], color[4] or 1)
+    panel:SetBackdropBorderColor(0, 0, 0, 0)
+end
+
+-- ---------------------------------------------------------------------------
+-- Modern Warband Breakdown: Gained / Spent / Net tiles, then a donut and a
+-- ranked source list for each side.
+-- ---------------------------------------------------------------------------
+local BD_SLIVERS = 180          -- thin slivers that together read as one ring
+local BD_RADIUS = 64            -- to the middle of the ring
+local BD_THICKNESS = 16
+local BD_THICKNESS_HOVER = 22
+local BD_DONUT_SIZE = 176
+local BD_ROW_HEIGHT = 26
+local BD_TILE_HEIGHT = 56
+local BD_GAP = 10
+local BD_PANEL_TOP = 72         -- below the tiles
+local BD_ROWS_TOP = 236         -- inside a panel, below the donut
+local BD_MIN_ROWS = 5
+local BD_WHITE = "Interface\\Buttons\\WHITE8X8"
+local BD_CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+-- One color per source in a chart. A source whose color is already used in the
+-- same chart (Auction House and AH Fees are both orange) gets a darker shade,
+-- so neighboring arcs stay apart.
+local function BreakdownChartColors(entries)
+    local colors, used = {}, {}
+    for i, entry in ipairs(entries) do
+        local r, g, b = GetProfitBreakdownSourceColor(entry.source)
+        local key = string.format("%.2f,%.2f,%.2f", r, g, b)
+        local seen = used[key] or 0
+        used[key] = seen + 1
+        local factor = math.max(0.4, 1 - 0.25 * seen)
+        colors[i] = { r * factor, g * factor, b * factor }
+    end
+    return colors
+end
+
+local ApplyBreakdownHighlight
+
+local function BreakdownFlatFrame(parent)
+    local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    frame:SetBackdrop({ bgFile = BD_WHITE })
+    return frame
+end
+
+-- The source under the cursor on a donut (or nil), from angle and distance.
+local function BreakdownSourceAtCursor(panel)
+    local donut = panel.donut
+    local cx, cy = donut:GetCenter()
+    if not cx or not panel.entries or #panel.entries == 0 then return nil end
+    local x, y = GetCursorPosition()
+    local scale = donut:GetEffectiveScale()
+    local dx, dy = x / scale - cx, y / scale - cy
+    local distance = math.sqrt(dx * dx + dy * dy)
+    if distance < BD_RADIUS - BD_THICKNESS_HOVER / 2 - 4 or distance > BD_RADIUS + BD_THICKNESS_HOVER / 2 + 4 then
+        return nil
+    end
+    local angle = math.atan2(dx, dy) -- clockwise from the top
+    if angle < 0 then angle = angle + math.pi * 2 end
+    local fraction = angle / (math.pi * 2)
+    local cumulative = 0
+    for index, entry in ipairs(panel.entries) do
+        cumulative = cumulative + (entry.share or 0)
+        if fraction <= cumulative then return index end
+    end
+    return #panel.entries
+end
+
+local function CreateBreakdownSidePanel(parent)
+    local panel = BreakdownFlatFrame(parent)
+    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    panel.title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -12)
+    panel.subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    panel.subtitle:SetPoint("TOPLEFT", panel.title, "BOTTOMLEFT", 0, -4)
+    panel.subtitle:SetPoint("RIGHT", panel, "RIGHT", -14, 0)
+    panel.subtitle:SetJustifyH("LEFT")
+
+    local donut = CreateFrame("Frame", nil, panel)
+    donut:SetSize(BD_DONUT_SIZE, BD_DONUT_SIZE)
+    donut:SetPoint("TOP", panel, "TOP", 0, -54)
+    donut:EnableMouse(true)
+    panel.donut = donut
+    -- Smooth edges: each sliver runs from the center out past the ring and is
+    -- clipped by a circle mask (the outer edge); a disc in the panel color
+    -- covers the middle (the inner edge). A hovered source swaps to a larger
+    -- mask, so its arc grows outward.
+    local function CircleMask(diameter)
+        local mask = donut:CreateMaskTexture()
+        mask:SetTexture(BD_CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetSize(diameter, diameter)
+        mask:SetPoint("CENTER", donut, "CENTER", 0, 0)
+        return mask
+    end
+    panel.outerMask = CircleMask(BD_RADIUS * 2 + BD_THICKNESS)
+    panel.hoverMask = CircleMask(BD_RADIUS * 2 + BD_THICKNESS + (BD_THICKNESS_HOVER - BD_THICKNESS) * 2)
+    local reach = BD_RADIUS + BD_THICKNESS_HOVER
+    panel.slivers = {}
+    for i = 1, BD_SLIVERS do
+        local sliver = donut:CreateTexture(nil, "ARTWORK", nil, 1)
+        local angle = ((i - 0.5) / BD_SLIVERS) * math.pi * 2
+        sliver.angle = angle
+        sliver:SetPoint("CENTER", donut, "CENTER", math.sin(angle) * reach / 2, math.cos(angle) * reach / 2)
+        sliver:SetSize(3, reach)
+        sliver:SetTexture(BD_WHITE)
+        if sliver.SetRotation then sliver:SetRotation(-angle) end
+        sliver:AddMaskTexture(panel.outerMask)
+        sliver.mask = panel.outerMask
+        panel.slivers[i] = sliver
+    end
+    local innerSize = BD_RADIUS * 2 - BD_THICKNESS
+    panel.hole = donut:CreateTexture(nil, "ARTWORK", nil, 5)
+    panel.hole:SetSize(innerSize, innerSize)
+    panel.hole:SetPoint("CENTER", donut, "CENTER", 0, 0)
+    panel.hole:SetTexture(BD_WHITE)
+    panel.holeMask = CircleMask(innerSize)
+    panel.hole:AddMaskTexture(panel.holeMask)
+    panel.centerValue = donut:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    panel.centerValue:SetPoint("CENTER", donut, "CENTER", 0, 7)
+    panel.centerLabel = donut:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    panel.centerLabel:SetPoint("TOP", panel.centerValue, "BOTTOM", 0, -4)
+    panel.centerLabel:SetWidth(BD_RADIUS * 2 - BD_THICKNESS * 2)
+    panel.centerLabel:SetJustifyH("CENTER")
+
+    donut:SetScript("OnEnter", function(self)
+        self:SetScript("OnUpdate", function()
+            local index = BreakdownSourceAtCursor(panel)
+            if index ~= panel.hoverIndex then
+                ApplyBreakdownHighlight(panel, index)
+                local entry = index and panel.entries[index]
+                if entry then
+                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                    GameTooltip:SetText(entry.label or entry.source or UIText("LABEL_UNKNOWN"), 1, 0.82, 0)
+                    GameTooltip:AddLine(ProfitGold(entry.amount or 0) .. GOLD_G, 1, 1, 1)
+                    GameTooltip:AddLine(string.format("%s %s", UIText("LABEL_SHARE"), FormatProfitBreakdownShare(entry)), 0.82, 0.82, 0.82)
+                    GameTooltip:Show()
+                else
+                    GameTooltip:Hide()
+                end
+            end
+        end)
+    end)
+    donut:SetScript("OnLeave", function(self)
+        self:SetScript("OnUpdate", nil)
+        GameTooltip:Hide()
+        ApplyBreakdownHighlight(panel, nil)
+    end)
+    panel.rows = {}
+    return panel
+end
+
+local function GetBreakdownRow(panel, index)
+    local row = panel.rows[index]
+    if row then return row end
+    row = CreateFrame("Frame", nil, panel)
+    row:SetHeight(BD_ROW_HEIGHT)
+    row:EnableMouse(true)
+    row.highlight = row:CreateTexture(nil, "BACKGROUND")
+    row.highlight:SetPoint("TOPLEFT", row, "TOPLEFT", -6, 0)
+    row.highlight:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 6, 0)
+    row.highlight:Hide()
+    row.dot = row:CreateTexture(nil, "ARTWORK")
+    row.dot:SetSize(8, 8)
+    row.dot:SetPoint("LEFT", row, "LEFT", 0, 0)
+    row.dot:SetTexture(BD_WHITE)
+    row.dotMask = row:CreateMaskTexture()
+    row.dotMask:SetAllPoints(row.dot)
+    row.dotMask:SetTexture(BD_CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    row.dot:AddMaskTexture(row.dotMask)
+    row.amount = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.amount:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.amount:SetWidth(86)
+    row.amount:SetJustifyH("RIGHT")
+    row.percent = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.percent:SetPoint("RIGHT", row.amount, "LEFT", -8, 0)
+    row.percent:SetWidth(36)
+    row.percent:SetJustifyH("RIGHT")
+    row.track = EnsureCapsuleFrame(row, "track")
+    row.track:SetPoint("RIGHT", row.percent, "LEFT", -10, 0)
+    row.track:SetSize(72, 4)
+    row.fill = EnsureCapsuleFrame(row, "fill")
+    row.fill:SetPoint("LEFT", row.track, "LEFT", 0, 0)
+    row.fill:SetHeight(4)
+    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.label:SetPoint("LEFT", row, "LEFT", 16, 0)
+    row.label:SetPoint("RIGHT", row.track, "LEFT", -10, 0)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(false)
+    row:SetScript("OnEnter", function(self) ApplyBreakdownHighlight(panel, self.index) end)
+    row:SetScript("OnLeave", function() ApplyBreakdownHighlight(panel, nil) end)
+    panel.rows[index] = row
+    return row
+end
+
+-- Draws the ring, center and rows for the hovered source (or none).
+ApplyBreakdownHighlight = function(panel, index)
+    panel.hoverIndex = index
+    local t = lv.GetTheme()
+    local entries = panel.entries or {}
+    local track = t.modernInset or t.backgroundSolid
+    local function UseMask(sliver, mask)
+        if sliver.mask ~= mask then
+            sliver:RemoveMaskTexture(sliver.mask)
+            sliver:AddMaskTexture(mask)
+            sliver.mask = mask
+        end
+    end
+    for _, sliver in ipairs(panel.slivers) do
+        local i = sliver.sourceIndex
+        if #entries == 0 then
+            sliver:SetVertexColor(track[1], track[2], track[3], 1)
+            UseMask(sliver, panel.outerMask)
+            sliver:Show()
+        elseif i then
+            local c = panel.colors[i]
+            local dim = index and index ~= i
+            sliver:SetVertexColor(c[1], c[2], c[3], dim and 0.3 or 1)
+            UseMask(sliver, index == i and panel.hoverMask or panel.outerMask)
+            sliver:Show()
+        else
+            sliver:Hide() -- the gap between two sources
+        end
+    end
+    for i, row in ipairs(panel.rows) do
+        row.highlight:SetShown(index == i and row:IsShown())
+    end
+    local entry = index and entries[index]
+    if entry then
+        local c = panel.colors[index]
+        panel.centerValue:SetText(ProfitGold(entry.amount or 0) .. GOLD_G)
+        panel.centerLabel:SetText(string.format("|cff%02x%02x%02x%s|r  %s", c[1] * 255, c[2] * 255, c[3] * 255,
+            entry.label or entry.source or "", FormatProfitBreakdownShare(entry)))
+    else
+        panel.centerValue:SetText(ProfitGold(panel.total or 0) .. GOLD_G)
+        panel.centerLabel:SetText(#entries == 0 and (panel.emptyLabel or "") or (panel.centerCaption or ""))
+    end
+end
+
+local function RenderBreakdownSide(panel, cfg, width, t)
+    local entries = cfg.entries or {}
+    panel.entries, panel.total, panel.emptyLabel = entries, cfg.total or 0, cfg.emptyLabel
+    panel.centerCaption = cfg.title
+    panel.colors = BreakdownChartColors(entries)
+    panel:SetBackdropColor(unpack(t.backgroundAlt))
+
+    panel.title:SetText(cfg.title or "")
+    SetProfitFont(panel.title, 13)
+    panel.title:SetTextColor(unpack(t.textPrimary))
+    panel.subtitle:SetText(cfg.subtitle or "")
+    SetProfitFont(panel.subtitle, 11)
+    panel.subtitle:SetTextColor(unpack(t.textMuted))
+    SetProfitFont(panel.centerValue, 18)
+    panel.centerValue:SetTextColor(unpack(t.textPrimary))
+    SetProfitFont(panel.centerLabel, 11)
+    panel.centerLabel:SetTextColor(unpack(t.textMuted))
+
+    local holeColor = t.backgroundAlt
+    panel.hole:SetVertexColor(holeColor[1], holeColor[2], holeColor[3], 1)
+
+    -- Which source each sliver shows. At each boundary between two sources
+    -- (including last-to-first at the top) two slivers are left out as a gap.
+    local bounds, cumulative = {}, 0
+    for i, entry in ipairs(entries) do
+        cumulative = cumulative + (entry.share or 0)
+        bounds[i] = cumulative
+    end
+    -- The gap is the sliver on each side of a boundary: boundary at sliver edge
+    -- k hides slivers k and k + 1 (the top, edge 0, hides the last and first).
+    local hidden = {}
+    if #entries > 1 then
+        hidden[BD_SLIVERS], hidden[1] = true, true
+        for i = 1, #entries - 1 do
+            local k = math.floor(bounds[i] * BD_SLIVERS + 0.5)
+            if k >= 1 and k < BD_SLIVERS then
+                hidden[k], hidden[k + 1] = true, true
+            end
+        end
+    end
+    for s, sliver in ipairs(panel.slivers) do
+        local middle = (s - 0.5) / BD_SLIVERS
+        local index = nil
+        for i = 1, #entries do
+            if middle <= bounds[i] + 1e-9 then index = i break end
+        end
+        if #entries > 0 and not index then index = #entries end
+        if hidden[s] then index = nil end
+        sliver.sourceIndex = index
+    end
+
+    local topAmount = entries[1] and entries[1].amount or 0
+    local rowWidth = width - 28
+    local inset = t.modernInset or t.backgroundSolid
+    for i, entry in ipairs(entries) do
+        local row = GetBreakdownRow(panel, i)
+        row.index = i
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -(BD_ROWS_TOP + (i - 1) * BD_ROW_HEIGHT))
+        row:SetWidth(rowWidth)
+        local c = panel.colors[i]
+        row.dot:SetVertexColor(c[1], c[2], c[3], 1)
+        row.label:SetText(entry.label or entry.source or UIText("LABEL_UNKNOWN"))
+        SetProfitFont(row.label, 12)
+        row.label:SetTextColor(unpack(t.textPrimary))
+        row.percent:SetText(FormatProfitBreakdownShare(entry))
+        SetProfitFont(row.percent, 11)
+        row.percent:SetTextColor(unpack(t.textMuted))
+        row.amount:SetText(ProfitGold(entry.amount or 0) .. GOLD_G)
+        SetProfitFont(row.amount, 12)
+        row.amount:SetTextColor(unpack(t.textPrimary))
+        lv.SetCapsule(row.track, inset)
+        local share = topAmount > 0 and (entry.amount or 0) / topAmount or 0
+        -- A fill narrower than its height draws as a stray tick, so very small
+        -- shares show the empty track.
+        local fillWidth = 72 * share
+        row.fill:SetWidth(math.max(6, fillWidth))
+        lv.SetCapsule(row.fill, { c[1], c[2], c[3], 1 })
+        row.fill:SetShown(fillWidth >= 3)
+        local hover = t.buttonBgHover or t.backgroundAlt
+        row.highlight:SetColorTexture(hover[1], hover[2], hover[3], 0.6)
+        row:Show()
+    end
+    for i = #entries + 1, #panel.rows do panel.rows[i]:Hide() end
+    ApplyBreakdownHighlight(panel, nil)
+end
+
+-- Shown in the Breakdown view in Modern; hidden with it by the other views.
+function lv.RenderModernProfitBreakdown(frame, breakdown, cfgs)
+    local container = frame.modernBreakdown
+    if not container then
+        container = BreakdownFlatFrame(frame.breakdownPanel)
+        container:EnableMouse(true)
+        container.tiles = {}
+        for i = 1, 3 do
+            local tile = BreakdownFlatFrame(container)
+            tile.label = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            tile.label:SetPoint("TOPLEFT", tile, "TOPLEFT", 12, -10)
+            tile.value = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+            tile.value:SetPoint("TOPLEFT", tile.label, "BOTTOMLEFT", 0, -5)
+            container.tiles[i] = tile
+        end
+        container.sides = { CreateBreakdownSidePanel(container), CreateBreakdownSidePanel(container) }
+        frame.modernBreakdown = container
+    end
+    local t = lv.GetTheme()
+    local rows = math.max(BD_MIN_ROWS, #(cfgs[1].entries or {}), #(cfgs[2].entries or {}))
+    local panelHeight = BD_ROWS_TOP + rows * BD_ROW_HEIGHT + 12
+    local width = 892 - 36
+    frame:SetSize(892, 62 + BD_PANEL_TOP + panelHeight + 18)
+
+    -- Covers the base graph panel and summary line, in the window's color.
+    container:ClearAllPoints()
+    container:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -62)
+    container:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 8)
+    container:SetFrameLevel((frame.summaryBox:GetFrameLevel() or 1) + 20)
+    local bg = t.background
+    container:SetBackdropColor(bg[1], bg[2], bg[3], 1)
+
+    local income, expense = breakdown.totalIncome or 0, breakdown.totalExpense or 0
+    local net = income - expense
+    local tileData = {
+        { UIText("LABEL_GAINED"), ProfitGold(income, true), PROFIT_GAIN },
+        { UIText("LABEL_SPENT"), ProfitGold(-expense), PROFIT_LOSS },
+        { UIText("LABEL_NET"), ProfitGold(net, true), net < 0 and PROFIT_LOSS or PROFIT_GAIN },
+    }
+    local tileWidth = (width - BD_GAP * 2) / 3
+    for i, tile in ipairs(container.tiles) do
+        tile:ClearAllPoints()
+        tile:SetPoint("TOPLEFT", container, "TOPLEFT", (i - 1) * (tileWidth + BD_GAP), 0)
+        tile:SetSize(tileWidth, BD_TILE_HEIGHT)
+        tile:SetBackdropColor(unpack(t.backgroundAlt))
+        SmallCapsLabel(tile.label, tileData[i][1])
+        tile.value:SetText(tileData[i][2] .. GOLD_G)
+        SetProfitFont(tile.value, 18)
+        local c = tileData[i][3]
+        tile.value:SetTextColor(c[1], c[2], c[3], 1)
+    end
+
+    local sideWidth = (width - BD_GAP) / 2
+    for i, side in ipairs(container.sides) do
+        side:ClearAllPoints()
+        side:SetPoint("TOPLEFT", container, "TOPLEFT", (i - 1) * (sideWidth + BD_GAP), -BD_PANEL_TOP)
+        side:SetSize(sideWidth, panelHeight)
+        RenderBreakdownSide(side, cfgs[i], sideWidth, t)
+    end
+    container:Show()
+end
+
+-- Modern: a thin rounded scroll bar at the right of an earner list, shown only
+-- when the list is longer than its panel. Mouse-wheel scrolling moves it.
+local function UpdateEarnerScrollThumb(scrollFrame, contentHeight)
+    local track, thumb = scrollFrame.modernTrack, scrollFrame.modernThumb
+    if not track then
+        track = scrollFrame:CreateTexture(nil, "OVERLAY")
+        thumb = scrollFrame:CreateTexture(nil, "OVERLAY", nil, 1)
+        scrollFrame.modernTrack, scrollFrame.modernThumb = track, thumb
+        scrollFrame:HookScript("OnVerticalScroll", function(self)
+            UpdateEarnerScrollThumb(self, self.modernContentHeight)
+        end)
+    end
+    if contentHeight then scrollFrame.modernContentHeight = contentHeight end
+    contentHeight = scrollFrame.modernContentHeight or 0
+    local visible = scrollFrame:GetHeight() or 0
+    local maxScroll = contentHeight - visible
+    if visible <= 0 or maxScroll <= 1 then
+        track:Hide()
+        thumb:Hide()
+        return
+    end
+    local t = lv.GetTheme()
+    local inset = t.modernInset or t.backgroundSolid
+    track:ClearAllPoints()
+    track:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 6, 0)
+    track:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 6, 0)
+    track:SetWidth(3)
+    track:SetColorTexture(inset[1], inset[2], inset[3], 1)
+    track:Show()
+    local thumbHeight = math.max(16, visible * visible / contentHeight)
+    local scroll = math.max(0, math.min(maxScroll, scrollFrame:GetVerticalScroll() or 0))
+    local offset = (visible - thumbHeight) * (scroll / maxScroll)
+    local c = t.borderSecondary or t.textMuted
+    thumb:ClearAllPoints()
+    thumb:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 6, -offset)
+    thumb:SetSize(3, thumbHeight)
+    thumb:SetColorTexture(c[1], c[2], c[3], 1)
+    thumb:Show()
+end
+
 local function PopulateTopEarnersList(pool, parent, scrollFrame, listContent, entries, period)
     for _, row in ipairs(pool) do
         row:Hide()
     end
 
-    local contentWidth = math.max(1, scrollFrame:GetWidth())
+    -- The lists hold only characters with a gain; say so when there are none.
+    if not scrollFrame.emptyText then
+        scrollFrame.emptyText = scrollFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        scrollFrame.emptyText:SetPoint("TOPLEFT", scrollFrame, "TOPLEFT", 0, -10)
+        scrollFrame.emptyText:SetJustifyH("LEFT")
+    end
+    scrollFrame.emptyText:SetText(UIText("MSG_PROFIT_NO_INCOME", "No income recorded yet."))
+    scrollFrame.emptyText:SetTextColor(unpack(lv.GetTheme().textMuted))
+    scrollFrame.emptyText:SetShown(#(entries or {}) == 0)
+
+    -- Mockup rows: rank, class stripe, name in class color with the realm in
+    -- gray, the amount, and a share bar against the top earner. No boxes.
+    local t = lv.GetTheme()
+    local top = 0
+    for _, entry in ipairs(entries or {}) do
+        top = math.max(top, tonumber(entry.amount) or 0)
+    end
+    local width = math.max(1, scrollFrame:GetWidth())
     local yOffset = 0
     for index, entry in ipairs(entries or {}) do
         local row = GetProfitListRow(pool, parent, index)
-        local nameText = string.format("%d. %s", index, GetCharacterDisplayName(entry.charKey))
-        local charData = GetCharacterRecord(entry.charKey)
-        if charData and charData.class then
-            local classColor = C_ClassColor.GetClassColor(charData.class)
-            if classColor then
-                nameText = string.format("%d. %s", index, classColor:WrapTextInColorCode(GetCharacterDisplayName(entry.charKey)))
-            end
+        row:SetHeight(PROFIT_EARNER_ROW_HEIGHT)
+        SetPanelFlat(row, { 0, 0, 0, 0 })
+        row.name:Hide()
+        row.gold:Hide()
+        if not row.modernRank then
+            row.modernRank = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            -- Wide enough for three-digit ranks (a 14px column cut "10" to "...").
+            row.modernRank:SetPoint("TOPLEFT", row, "TOPLEFT", -6, -10)
+            row.modernRank:SetWidth(26)
+            row.modernRank:SetJustifyH("RIGHT")
+            row.modernStripe = row:CreateTexture(nil, "ARTWORK")
+            row.modernStripe:SetSize(3, 16)
+            row.modernStripe:SetPoint("TOPLEFT", row, "TOPLEFT", 24, -8)
+            row.modernName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            row.modernName:SetPoint("TOPLEFT", row, "TOPLEFT", 37, -9)
+            row.modernName:SetJustifyH("LEFT")
+            row.modernAmount = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            row.modernAmount:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -9)
+            row.modernAmount:SetJustifyH("RIGHT")
+            row.modernTrack = EnsureCapsuleFrame(row, "modernTrack")
+            row.modernTrack:SetPoint("TOPLEFT", row, "TOPLEFT", 37, -29)
+            row.modernTrack:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+            row.modernTrack:SetHeight(4)
+            row.modernFill = EnsureCapsuleFrame(row, "modernFill")
+            row.modernFill:SetPoint("TOPLEFT", row.modernTrack, "TOPLEFT", 0, 0)
+            row.modernFill:SetHeight(4)
         end
-
-        row.name:SetText(nameText)
-        row.gold:SetText(FormatProfitGraphAmount(entry.amount or 0))
+        local charData = GetCharacterRecord(entry.charKey)
+        local color = { 1, 1, 1 }
+        if charData and charData.class and C_ClassColor and C_ClassColor.GetClassColor then
+            local classColor = C_ClassColor.GetClassColor(charData.class)
+            if classColor then color = { classColor.r, classColor.g, classColor.b } end
+        end
+        local name, realm = tostring(entry.charKey or ""):match("^([^-]+)%-(.+)$")
+        name = name or GetCharacterDisplayName(entry.charKey)
+        row.modernRank:SetText(tostring(index))
+        row.modernRank:SetTextColor(unpack(t.textMuted))
+        row.modernStripe:SetColorTexture(color[1], color[2], color[3], 1)
+        row.modernName:SetText(string.format("|cff%02x%02x%02x%s|r%s", color[1] * 255, color[2] * 255, color[3] * 255,
+            name, realm and (" |cff8c97a3" .. realm .. "|r") or ""))
+        local amount = tonumber(entry.amount) or 0
+        row.modernAmount:SetText(ProfitGold(amount) .. GOLD_G)
+        if amount < 0 then
+            row.modernAmount:SetTextColor(unpack(PROFIT_LOSS))
+        else
+            row.modernAmount:SetTextColor(unpack(t.textPrimary))
+        end
+        lv.SetCapsule(row.modernTrack, t.modernInset or t.backgroundSolid)
+        local share = (top > 0 and amount > 0) and (amount / top) or 0
+        local trackWidth = width - 37
+        if share > 0 then
+            row.modernFill:SetWidth(math.max(4, trackWidth * share))
+            lv.SetCapsule(row.modernFill, { color[1], color[2], color[3], 0.7 })
+            row.modernFill:Show()
+        else
+            row.modernFill:Hide()
+        end
+        for _, part in ipairs({ row.modernRank, row.modernStripe, row.modernName, row.modernAmount, row.modernTrack }) do
+            part:Show()
+        end
         row:EnableMouse(true)
         row:SetScript("OnMouseUp", function()
             ShowProfitDetail(period, entry.charKey)
         end)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", parent, "TOPLEFT", 6, -yOffset)
-        row:SetPoint("RIGHT", parent, "RIGHT", -6, 0)
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -yOffset)
+        row:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
         row:Show()
-        yOffset = yOffset + 58
+        yOffset = yOffset + PROFIT_EARNER_ROW_HEIGHT
+    end
+    listContent:SetHeight(math.max(1, yOffset))
+    listContent:SetWidth(width)
+    scrollFrame:SetVerticalScroll(0)
+    UpdateEarnerScrollThumb(scrollFrame, yOffset)
+end
+
+local function ApplyProfitLayout(snapshot)
+    local t = lv.GetTheme()
+    local cards = goldUI.summaryCards
+    local listPanels = { goldUI.weeklyListPanel, goldUI.monthlyListPanel }
+    local listTitles = { goldUI.earnersTitle, goldUI.monthlyEarnersTitle }
+    local listSubtitles = { goldUI.earnersSubtitle, goldUI.monthlyEarnersSubtitle }
+    local listScrolls = { goldUI.weeklyListScroll, goldUI.monthlyListScroll }
+    local listContents = { goldUI.weeklyListContent, goldUI.monthlyListContent }
+    local history, breakdown = goldUI.warbandHistoryBtn, goldUI.warbandBreakdownBtn
+
+    -- Keep the Profit area's own position in step while the Profit tab is open.
+    if GoldBox:IsShown() then
+        GoldBox:ClearAllPoints()
+        GoldBox:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 24, -68)
+        GoldBox:SetPoint("BOTTOMRIGHT", LVWindow, "BOTTOMRIGHT", -24, 20)
     end
 
-    listContent:SetHeight(math.max(1, yOffset))
-    listContent:SetWidth(contentWidth)
-    scrollFrame:SetVerticalScroll(0)
+    -- Content straight on the window, flat panels.
+    local panelColor = t.dataBoxBg
+    GoldBox:SetBackdropColor(0, 0, 0, 0)
+    GoldBox:SetBackdropBorderColor(0, 0, 0, 0)
+    if GoldBox.lvBorderStyleInner then GoldBox.lvBorderStyleInner:Hide() end
+
+    -- Title row: "Profit" with its one-line description, WoW Tokens at the right.
+    goldUI.pageTitle:ClearAllPoints()
+    goldUI.pageTitle:SetPoint("TOPLEFT", GoldBox, "TOPLEFT", 0, 0)
+    SetProfitFont(goldUI.pageTitle, 20)
+    goldUI.pageTitle:SetTextColor(unpack(t.textPrimary))
+    SetProfitFont(goldUI.pageSubtitle, 12)
+    goldUI.pageSubtitle:SetTextColor(unpack(t.textMuted))
+    local tokenCount = lv.GetCurrentMonthWowTokenPurchaseCount and lv.GetCurrentMonthWowTokenPurchaseCount() or 0
+    SmallCapsLabel(goldUI.tokenTitle, UIText("TITLE_PROFIT_WOW_TOKENS_THIS_MONTH", "WoW Tokens This Month"))
+    goldUI.tokenTitle:ClearAllPoints()
+    goldUI.tokenTitle:SetPoint("LEFT", goldUI.tokenCard, "LEFT", 14, 0)
+    goldUI.tokenValue:SetText(tostring(tokenCount))
+    SetProfitFont(goldUI.tokenValue, 18)
+    goldUI.tokenValue:SetTextColor(unpack(t.textPrimary))
+    goldUI.tokenValue:ClearAllPoints()
+    goldUI.tokenValue:SetPoint("RIGHT", goldUI.tokenCard, "RIGHT", -14, 0)
+    goldUI.tokenCard:ClearAllPoints()
+    goldUI.tokenCard:SetPoint("TOPRIGHT", GoldBox, "TOPRIGHT", 0, -2)
+    goldUI.tokenCard:SetSize(math.ceil((goldUI.tokenTitle:GetStringWidth() or 120) + (goldUI.tokenValue:GetStringWidth() or 10)) + 40, 34)
+    -- A pill, like the status pills: no box, a rounded capsule.
+    SetPanelFlat(goldUI.tokenCard, { 0, 0, 0, 0 })
+    lv.SetCapsule(goldUI.tokenCard, panelColor)
+
+    -- Three profit cards: label, whose profit, net value, daily bars, period, links.
+    local charKey = GetCurrentProfitCharKey()
+    local charName = GetCharacterDisplayName(charKey)
+    local cardData = {
+        weekly = { who = charName, series = BuildWeeklyProfitGraphSeries(charKey), slots = 7, gap = 6, span = UIText("LABEL_PROFIT_THIS_RESET", "This reset") },
+        monthly = { who = charName, series = BuildMonthlyProfitGraphSeries(charKey), slots = 31, gap = 2, span = UIText("LABEL_PROFIT_THIS_MONTH", "This month") },
+        warband = { who = UIText("LABEL_ALL_CHARACTERS", "All characters"), series = BuildWarbandProfitGraphSeries(), slots = 7, gap = 6, span = UIText("LABEL_PROFIT_THIS_RESET", "This reset") },
+    }
+    local summaries = {
+        weekly = snapshot and snapshot.currentWeekly,
+        monthly = snapshot and snapshot.currentMonthly,
+        warband = snapshot and snapshot.warbandWeekly,
+    }
+    for i, card in ipairs(cards) do
+        local key = card.cardKey
+        local data = cardData[key]
+        EnsureModernCardParts(card)
+        card:ClearAllPoints()
+        card:SetSize(PROFIT_CARD_WIDTH, PROFIT_CARD_HEIGHT)
+        if i == 1 then
+            card:SetPoint("TOPLEFT", GoldBox, "TOPLEFT", 0, PROFIT_CARDS_TOP)
+        else
+            card:SetPoint("LEFT", cards[i - 1], "RIGHT", 16, 0)
+        end
+        SetPanelFlat(card, panelColor)
+        SmallCapsLabel(card.title, UIText(card.titleKey, card.titleFallback))
+        card.title:ClearAllPoints()
+        card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+        SetProfitFont(card.modernWho, 11)
+        card.modernWho:SetText(data.who)
+        card.modernWho:SetTextColor(unpack(t.textMuted))
+        local net = summaries[key] and tonumber(summaries[key].net) or 0
+        card.value:SetFontObject("GameFontHighlightLarge")
+        SetProfitFont(card.value, 22)
+        card.value:ClearAllPoints()
+        card.value:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -28)
+        card.value:SetJustifyH("LEFT")
+        card.value:SetText(ProfitGold(net, true) .. GOLD_G)
+        if net > 0 then
+            card.value:SetTextColor(unpack(PROFIT_GAIN))
+        elseif net < 0 then
+            card.value:SetTextColor(unpack(PROFIT_LOSS))
+        else
+            card.value:SetTextColor(unpack(t.textPrimary))
+        end
+        local base = t.backgroundAlt
+        card.modernChart.baseline:SetColorTexture(base[1], base[2], base[3], 1)
+        DrawProfitChart(card.modernChart, SeriesValues(data.series), data.slots, data.gap)
+        SetProfitFont(card.modernSpan, 11)
+        card.modernSpan:SetText(data.span)
+        card.modernSpan:SetTextColor(unpack(t.textMuted))
+        SetModernCardPartsShown(card, true)
+
+        if key == "warband" then
+            -- History and Breakdown become links in the warband card's footer.
+            for _, button in ipairs({ history, breakdown }) do
+                button:SetFrameLevel(card:GetFrameLevel() + 5)
+                button.Text:SetFontObject("GameFontHighlightSmall")
+            end
+            breakdown:ClearAllPoints()
+            SizeLinkToText(breakdown, UIText("LINK_PROFIT_BREAKDOWN", "Breakdown"))
+            breakdown:SetHeight(16)
+            breakdown:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 10)
+            history:ClearAllPoints()
+            SizeLinkToText(history, UIText("LINK_PROFIT_HISTORY", "History"))
+            history:SetHeight(16)
+            history:SetPoint("RIGHT", breakdown, "LEFT", -14, 0)
+        else
+            if not card.modernLink then
+                card.modernLink = CreateProfitLink(card, function()
+                    ShowProfitDetail(card.cardKey, GetCurrentProfitCharKey())
+                end)
+                card.modernLink:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 10)
+            end
+            SizeLinkToText(card.modernLink, UIText("LINK_PROFIT_LEDGER", "Ledger"))
+            card.modernLink:SetFrameLevel(card:GetFrameLevel() + 5)
+            card.modernLink:Show()
+        end
+    end
+
+    -- Warband goals: title and description, then one row per goal with a wide
+    -- rounded progress track, the amounts, the percent and an outline button.
+    goldUI.goalPanel:ClearAllPoints()
+    goldUI.goalPanel:SetSize(PROFIT_CONTENT_WIDTH, PROFIT_GOALS_HEIGHT)
+    goldUI.goalPanel:SetPoint("TOPLEFT", GoldBox, "TOPLEFT", 0, PROFIT_GOALS_TOP)
+    SetPanelFlat(goldUI.goalPanel, panelColor)
+    goldUI.goalTitle:ClearAllPoints()
+    goldUI.goalTitle:SetPoint("TOPLEFT", goldUI.goalPanel, "TOPLEFT", 14, -12)
+    SetProfitFont(goldUI.goalTitle, 15)
+    goldUI.goalTitle:SetTextColor(unpack(t.textPrimary))
+    goldUI.goalSubtitle:ClearAllPoints()
+    goldUI.goalSubtitle:SetPoint("TOPRIGHT", goldUI.goalPanel, "TOPRIGHT", -14, -14)
+    goldUI.goalSubtitle:SetText(UIText("TEXT_PROFIT_GOALS_SUBTITLE"))
+    SetProfitFont(goldUI.goalSubtitle, 11)
+    goldUI.goalSubtitle:SetTextColor(unpack(t.textMuted))
+    goldUI.goalSubtitle:Show()
+    local rowWidth = PROFIT_CONTENT_WIDTH - 28
+    local trackLeft, amountWidth, percentWidth, buttonWidth = 124, 170, 40, 56
+    local trackWidth = rowWidth - trackLeft - 14 - amountWidth - 14 - percentWidth - 14 - buttonWidth - 14
+    local goalY = { week = -44, month = -74 }
+    for period, row in pairs(goldUI.goalRows) do
+        row:ClearAllPoints()
+        row:SetSize(rowWidth, 26)
+        row:SetPoint("TOPLEFT", goldUI.goalPanel, "TOPLEFT", 14, goalY[period])
+        SetProfitFont(row.label, 12)
+        row.label:SetWidth(110)
+        row.label:SetTextColor(unpack(t.textPrimary))
+        row.button:SetSize(buttonWidth, 24)
+        ApplyPillButton(row.button)
+        row.percent:ClearAllPoints()
+        row.percent:SetPoint("RIGHT", row, "RIGHT", -(buttonWidth + 14), 0)
+        row.percent:SetWidth(percentWidth)
+        row.percent:SetJustifyH("RIGHT")
+        row.status:ClearAllPoints()
+        row.status:SetPoint("RIGHT", row, "RIGHT", -(buttonWidth + 14 + percentWidth + 14), 0)
+        row.status:SetWidth(amountWidth)
+        row.status:SetJustifyH("RIGHT")
+        row.barBg:Hide()
+        row.barFill:Hide()
+        local track = EnsureCapsuleFrame(row, "modernTrack")
+        track:ClearAllPoints()
+        track:SetPoint("LEFT", row, "LEFT", trackLeft, 0)
+        track:SetSize(trackWidth, 8)
+        lv.SetCapsule(track, t.modernInset or t.backgroundSolid)
+        track:Show()
+        local fill = EnsureCapsuleFrame(row, "modernFill")
+        fill:ClearAllPoints()
+        fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+        fill:SetHeight(8)
+        local progress = row.modernProgress
+        local goal = progress and tonumber(progress.goal) or 0
+        local percent = progress and math.max(0, math.min(1, tonumber(progress.percent) or 0)) or 0
+        if goal > 0 then
+            row.status:SetText(string.format("%s / %s%s", ProfitGold(progress.current or 0), ProfitGold(goal), GOLD_G))
+            row.status:SetTextColor(unpack(t.textPrimary))
+            row.percent:SetText(string.format("%d%%", math.floor(percent * 100 + 0.5)))
+        else
+            row.status:SetText(UIText("MSG_PROFIT_GOAL_NOT_SET"))
+            row.status:SetTextColor(unpack(t.textMuted))
+            row.percent:SetText("–")
+        end
+        SetProfitFont(row.status, 12)
+        SetProfitFont(row.percent, 12)
+        row.percent:SetTextColor(unpack(t.textSecondary))
+        if goal > 0 and percent > 0 then
+            fill:SetWidth(math.max(8, trackWidth * percent))
+            local met = progress and progress.met
+            lv.SetCapsule(fill, met and PROFIT_GAIN or t.textGold)
+            fill:Show()
+        else
+            fill:Hide()
+        end
+    end
+
+    -- Top earners: two flat panels, title and total in the header line.
+    local totals = {
+        snapshot and snapshot.weeklyTopEarners or {},
+        snapshot and snapshot.monthlyTopEarners or {},
+    }
+    for i, panel in ipairs(listPanels) do
+        panel:ClearAllPoints()
+        panel:SetSize(PROFIT_LIST_WIDTH, PROFIT_LIST_HEIGHT)
+        if i == 1 then
+            panel:SetPoint("TOPLEFT", GoldBox, "TOPLEFT", 0, PROFIT_LISTS_TOP)
+        else
+            panel:SetPoint("TOPRIGHT", GoldBox, "TOPRIGHT", 0, PROFIT_LISTS_TOP)
+        end
+        SetPanelFlat(panel, panelColor)
+        listTitles[i]:ClearAllPoints()
+        listTitles[i]:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -12)
+        SetProfitFont(listTitles[i], 15)
+        listTitles[i]:SetTextColor(unpack(t.textPrimary))
+        listSubtitles[i]:Hide()
+        if not panel.modernTotal then
+            panel.modernTotal = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            panel.modernTotal:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -14, -14)
+            panel.modernTotal:SetJustifyH("RIGHT")
+        end
+        local sum = 0
+        for _, entry in ipairs(totals[i]) do sum = sum + (tonumber(entry.amount) or 0) end
+        SetProfitFont(panel.modernTotal, 11)
+        panel.modernTotal:SetText(string.format(UIText("TEXT_PROFIT_LIST_TOTAL_FMT", "%s total"), ProfitGold(sum) .. "g"))
+        panel.modernTotal:SetTextColor(unpack(t.textMuted))
+        panel.modernTotal:Show()
+        listScrolls[i]:ClearAllPoints()
+        listScrolls[i]:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -38)
+        listScrolls[i]:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -14, 8)
+        listContents[i]:SetWidth(PROFIT_LIST_WIDTH - 28)
+    end
 end
+lv.ApplyProfitLayout = ApplyProfitLayout
+
+-- Opening the Profit view draws it in the current style straight away.
+GoldBox:HookScript("OnShow", function()
+    if lv.UpdateProfitDisplays then lv.UpdateProfitDisplays() end
+end)
 
 function lv.UpdateProfitDisplays()
     if not (goldUI and lv.GetProfitDashboardSnapshot) then return end
@@ -2990,15 +3735,8 @@ function lv.UpdateProfitDisplays()
         end
     end
 
-    goldUI.weeklyCard:SetScript("OnMouseUp", function()
-        ShowProfitDetail("weekly", GetCurrentProfitCharKey())
-    end)
-    goldUI.monthlyCard:SetScript("OnMouseUp", function()
-        ShowProfitDetail("monthly", GetCurrentProfitCharKey())
-    end)
-    goldUI.warbandCard:SetScript("OnMouseUp", function()
-        ShowProfitDetail("warband")
-    end)
+    -- The cards have their own Ledger / History / Breakdown links, so the card
+    -- itself does nothing when clicked.
 
     goldUI.warbandBreakdownBtn:EnableMouse(true)
     goldUI.warbandBreakdownBtn:SetScript("OnClick", ShowWarbandProfitBreakdown)
@@ -3006,6 +3744,10 @@ function lv.UpdateProfitDisplays()
 
     UpdateProfitGoalRow(goldUI.goalRows.week, weeklyGoalProgress)
     UpdateProfitGoalRow(goldUI.goalRows.month, monthlyGoalProgress)
+
+    -- Lay out for the current style before filling the lists (they size their
+    -- rows from the list width).
+    ApplyProfitLayout(snapshot)
 
     PopulateTopEarnersList(lv.earnRows, goldUI.weeklyListContent, goldUI.weeklyListScroll, goldUI.weeklyListContent, weeklyTopEarners, "weekly")
     PopulateTopEarnersList(lv.monthlyEarnRows, goldUI.monthlyListContent, goldUI.monthlyListScroll, goldUI.monthlyListContent, monthlyTopEarners, "monthly")

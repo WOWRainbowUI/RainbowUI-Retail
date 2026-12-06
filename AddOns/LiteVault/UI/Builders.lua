@@ -1,4 +1,5 @@
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 
 local DEFAULT_CARD_BACKDROP = {
     bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -63,35 +64,6 @@ local function SafeSetPropagateMouseClicks(frame, propagate)
     end
 
     frame:SetPropagateMouseClicks(propagate)
-end
-
-function lv.CreateSectionHeader(parent, text, opts)
-    opts = opts or {}
-
-    local header = CreateFrame("Frame", nil, parent)
-    header:SetSize(opts.width or 1, opts.height or 18)
-    ApplyPoint(header, opts.point)
-
-    header.Text = header:CreateFontString(nil, "OVERLAY", opts.fontObject or "GameFontNormal")
-    header.Text:SetPoint(unpack(opts.textPoint or { "LEFT", 0, 0 }))
-    header.Text:SetText(text or "")
-
-    if opts.textColor then
-        header.Text:SetTextColor(unpack(opts.textColor))
-    end
-    if opts.localeFontSize and lv.ApplyLocaleFont then
-        lv.ApplyLocaleFont(header.Text, opts.localeFontSize)
-    end
-
-    if opts.line ~= false then
-        header.line = header:CreateTexture(nil, "BACKGROUND")
-        header.line:SetColorTexture(1, 1, 1, 0.12)
-        header.line:SetHeight(opts.lineHeight or 1)
-        header.line:SetPoint("LEFT", header.Text, "BOTTOMLEFT", 0, -2)
-        header.line:SetPoint("RIGHT", header, "RIGHT", 0, 0)
-    end
-
-    return header
 end
 
 function lv.CreateCardContainer(parent, opts)
@@ -167,14 +139,8 @@ function lv.CreateSmallActionButton(parent, opts)
 end
 
 function lv.StyleSmallActionButton(button, hovered, theme)
-    local t = theme or (lv.GetTheme and lv.GetTheme()) or nil
-    if not button or not t then return end
-    button:SetBackdropColor(unpack(hovered and t.buttonBgHover or t.buttonBgAlt))
-    button:SetBackdropBorderColor(unpack(hovered and t.borderHover or t.borderPrimary))
-    local text = button.Text or button.text
-    if text then
-        text:SetTextColor(unpack(t.textPrimary))
-    end
+    if not button then return end
+    lv.StyleGhostButton(button, hovered)
 end
 
 function lv.StyleInteriorNavigationButton(button, active, hovered, theme, bridgeColor)

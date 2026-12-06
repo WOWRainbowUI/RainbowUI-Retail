@@ -1,4 +1,5 @@
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 local panel
@@ -34,17 +35,7 @@ end
 -- resolves the same local helper.
 local function ApplyMPlusHistoryRowTheme(row, theme, hovered)
     if not (row and theme) then return end
-    local background = hovered and (theme.buttonBgHover or theme.buttonBg)
-        or (row.rowIndex % 2 == 0 and theme.rowStripeEven or theme.rowStripeOdd)
-        or theme.backgroundAlt or theme.background
-    row:SetBackdropColor(unpack(background))
-    local border = hovered and (theme.borderHover or theme.borderPrimary)
-        or (theme.borderSubdued or theme.borderPrimary)
-    if hovered then
-        row:SetBackdropBorderColor(border[1], border[2], border[3], 0.55)
-    else
-        row:SetBackdropBorderColor(border[1], border[2], border[3], 0.12)
-    end
+    lv.InstanceModern.StyleHistoryRow(row, theme, hovered)
 end
 
 local function GetPanelContentWidth()
@@ -124,6 +115,13 @@ local function LayoutPanel()
     for _, row in ipairs(widgets.mplusRecentRows or {}) do
         row:SetWidth(contentWidth - 26)
     end
+    if lv.DelvePanel and lv.DelvePanel.Layout then
+        -- Leaves room for the subtitle under the title.
+        lv.DelvePanel.Layout(contentWidth, panel:GetHeight() or 730, 58)
+    end
+    if lv.InstanceModern and widgets.modernCtx then
+        lv.InstanceModern.Layout(widgets, panel, contentWidth, widgets.modernCtx)
+    end
 end
 
 local function T(key, fallback)
@@ -141,18 +139,6 @@ local function FormatSlotTimer(seconds)
     local m = math.floor(s / 60)
     local r = s % 60
     return string.format(T("%dm %02ds", "%dm %02ds"), m, r)
-end
-
-local function StartOfCurrentResetDay()
-    local now = time()
-    if lv.GetSecondsUntilDailyReset then
-        local untilReset = tonumber(lv.GetSecondsUntilDailyReset()) or 0
-        return now - math.max(0, 86400 - untilReset)
-    end
-
-    local t = date("*t", now)
-    t.hour, t.min, t.sec = 0, 0, 0
-    return time(t)
 end
 
 local function GetRunCharacterName(run)
@@ -411,6 +397,97 @@ local function ShowSeasonBestTooltip(row)
     GameTooltip:Show()
 end
 
+-- ---------------------------------------------------------------------------
+-- Header: the title with a gray subtitle under it, and one pill-shaped
+-- switcher for the four tabs (the active one gold).
+-- ---------------------------------------------------------------------------
+local SEGMENT_TABS = {
+    { "instances", "BUTTON_INSTANCES", "Instances" },
+    { "mplus", "LABEL_MYTHIC_PLUS", "Mythic+" },
+    { "delves", "BUTTON_DELVES", "Delves" },
+    { "labyrinths", "BUTTON_LABYRINTHS", "Labyrinths" },
+}
+local SEGMENT_GOLD = { 1, 0.82, 0, 1 }
+
+local function StyleSegment(t)
+    local segment = widgets.segment
+    if not segment then return end
+    local x = 3
+    for _, item in ipairs(segment.items) do
+        item.Text:SetText(T(item.labelKey, item.labelFallback))
+        local width = math.ceil(item.Text:GetStringWidth() or 40) + 24
+        item:SetWidth(width)
+        item:ClearAllPoints()
+        item:SetPoint("LEFT", segment, "LEFT", x, 0)
+        x = x + width + 2
+        if item.tabKey == currentTab then
+            lv.SetCapsule(item, SEGMENT_GOLD)
+            item.Text:SetTextColor(0.23, 0.16, 0)
+        else
+            lv.SetCapsule(item, item.hovered and (t.buttonBg or t.backgroundAlt) or nil)
+            item.Text:SetTextColor(unpack(item.hovered and t.textPrimary or t.textSecondary))
+        end
+    end
+    segment:SetWidth(x + 1)
+    lv.SetCapsule(segment, t.backgroundSolid or t.background)
+end
+
+local function BuildSegment()
+    local segment = CreateFrame("Frame", nil, panel)
+    segment:SetPoint("TOPRIGHT", -12, -12)
+    segment:SetSize(300, 26)
+    segment.items = {}
+    for _, tab in ipairs(SEGMENT_TABS) do
+        local item = CreateFrame("Button", nil, segment)
+        item:SetHeight(20)
+        item.Text = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        item.Text:SetPoint("CENTER")
+        lv.ApplyLocaleFont(item.Text, 11)
+        item.tabKey, item.labelKey, item.labelFallback = tab[1], tab[2], tab[3]
+        item:SetScript("OnClick", function()
+            currentTab = tab[1]
+            if lv.UpdateInstancePanel then lv.UpdateInstancePanel() end
+        end)
+        item:SetScript("OnEnter", function(self) self.hovered = true; StyleSegment(lv.GetTheme()) end)
+        item:SetScript("OnLeave", function(self) self.hovered = false; StyleSegment(lv.GetTheme()) end)
+        segment.items[#segment.items + 1] = item
+    end
+    segment:Hide()
+    widgets.segment = segment
+
+    widgets.subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    widgets.subtitle:SetPoint("TOPLEFT", widgets.title, "BOTTOMLEFT", 0, -4)
+    widgets.subtitle:SetJustifyH("LEFT")
+    lv.ApplyLocaleFont(widgets.subtitle, 11)
+    widgets.subtitle:Hide()
+end
+
+-- Title, subtitle, switcher and window shade for the current tab.
+local function UpdateHeader(t)
+    if currentTab == "instances" then
+        widgets.title:SetText(T("BUTTON_INSTANCES", "Instances"))
+        widgets.subtitle:SetText(T("TEXT_INSTANCES_SUBTITLE", "Runs, the hourly cap and legacy raids across your warband"))
+    elseif currentTab == "mplus" then
+        widgets.title:SetText(T("LABEL_MYTHIC_PLUS", "Mythic+"))
+        widgets.subtitle:SetText(T("TEXT_MPLUS_SUBTITLE", "Your key, score, season bests and history"))
+    elseif currentTab == "delves" then
+        widgets.title:SetText(T("BUTTON_DELVES", "Delves"))
+        widgets.subtitle:SetText(T("TEXT_DELVES_SUBTITLE", "Keys, vault and runs across your warband"))
+    elseif currentTab == "labyrinths" then
+        widgets.title:SetText(T("BUTTON_LABYRINTHS", "Labyrinths"))
+        widgets.subtitle:SetText(T("TEXT_LABYRINTHS_SUBTITLE", "Chambers, runs and bests across your warband"))
+    else
+        widgets.title:SetText(T("TITLE_INSTANCE_TRACKER"))
+    end
+    widgets.title:SetTextColor(unpack(t.textPrimary))
+    widgets.subtitle:SetTextColor(unpack(t.textMuted or t.textSecondary))
+    widgets.subtitle:Show()
+    for _, button in ipairs(widgets.tabButtons) do button:Hide() end
+    widgets.segment:Show()
+    StyleSegment(t)
+    panel:SetBackdropColor(unpack(t.modernWindow or t.backgroundSolid))
+end
+
 local function EnsurePanel()
     if panel then return end
 
@@ -453,15 +530,39 @@ local function EnsurePanel()
     mplusBtn.Text:SetPoint("CENTER")
     mplusBtn.Text:SetText(T("LABEL_MYTHIC_PLUS"))
     lv.ApplyLocaleFont(mplusBtn.Text, 11)
-    mplusBtn:SetScript("OnClick", function()
-        if currentTab == "instances" then
-            currentTab = "mplus"
-        else
-            currentTab = "instances"
-        end
+    -- Each tab button opens its tab; clicking the open tab's button ("Back")
+    -- returns to the Instances view.
+    local function ToggleTab(tab)
+        currentTab = (currentTab == tab) and "instances" or tab
         if lv.UpdateInstancePanel then lv.UpdateInstancePanel() end
-    end)
+    end
+    mplusBtn.tabKey, mplusBtn.labelKey = "mplus", "LABEL_MYTHIC_PLUS"
+    mplusBtn:SetScript("OnClick", function() ToggleTab("mplus") end)
     widgets.mplusBtn = mplusBtn
+
+    -- Labyrinths and Delves sit to the left of Mythic+.
+    widgets.tabButtons = { mplusBtn }
+    local anchor = mplusBtn
+    for _, tab in ipairs({ { "labyrinths", "BUTTON_LABYRINTHS", "Labyrinths" }, { "delves", "BUTTON_DELVES", "Delves" } }) do
+        local button = CreateFrame("Button", nil, panel, "BackdropTemplate")
+        button:SetSize(lv.Layout.instancePanelTabWidth or 70, 22)
+        button:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -6, 0)
+        button:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        button.Text:SetPoint("CENTER")
+        lv.ApplyLocaleFont(button.Text, 11)
+        button.tabKey, button.labelKey, button.labelFallback = tab[1], tab[2], tab[3]
+        button:SetScript("OnClick", function() ToggleTab(tab[1]) end)
+        widgets.tabButtons[#widgets.tabButtons + 1] = button
+        widgets[tab[1] .. "Btn"] = button
+        anchor = button
+    end
+    BuildSegment()
 
     local function CreateSection(y, h, titleText)
         local box = CreateFrame("Frame", nil, panel, "BackdropTemplate")
@@ -502,7 +603,7 @@ local function EnsurePanel()
     widgets.currentMounts = widgets.currentMountsBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     widgets.currentMounts:SetPoint("RIGHT", 0, 0)
     widgets.currentMounts:SetJustifyH("RIGHT")
-    widgets.currentMounts:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
+    widgets.currentMounts:SetFont(lv.LocaleFont(STANDARD_TEXT_FONT), 14, "OUTLINE")
     widgets.currentMountIcon = widgets.currentMountsBtn:CreateTexture(nil, "ARTWORK")
     widgets.currentMountIcon:SetSize(20, 20)
     widgets.currentMountIcon:SetPoint("RIGHT", widgets.currentMounts, "LEFT", -5, 0)
@@ -807,6 +908,10 @@ local function EnsurePanel()
         RenderPlannerResult(result)
     end)
 
+    if lv.DelvePanel and lv.DelvePanel.Create then
+        lv.DelvePanel.Create(panel, CreateSection, T)
+    end
+
     panel:SetScript("OnUpdate", function(_, elapsed)
         elapsedTicker = elapsedTicker + elapsed
         if elapsedTicker < 1 then return end
@@ -818,13 +923,22 @@ local function EnsurePanel()
 
     local function ApplyTheme()
         local t = lv.GetTheme()
-        panel:SetBackdropColor(unpack(t.backgroundSolid or t.background))
+        UpdateHeader(t)
         lv.ApplyBorderStyle(panel, "panel", t)
-        widgets.mplusBtn:SetBackdropColor(unpack(t.buttonBg))
-        widgets.mplusBtn:SetBackdropBorderColor(unpack(t.borderPrimary))
-        widgets.mplusBtn.Text:SetTextColor(unpack(t.textSecondary))
+        for _, button in ipairs(widgets.tabButtons) do
+            local active = button.tabKey == currentTab
+            button:SetBackdropColor(unpack(active and t.buttonBgHover or t.buttonBg))
+            button:SetBackdropBorderColor(unpack(active and t.borderHover or t.borderPrimary))
+            button.Text:SetTextColor(unpack(active and t.textPrimary or t.textSecondary))
+        end
+        local boxes = {}
         for _, boxName in ipairs({ "capBox", "currentBox", "perfBox", "legacyBox", "recentBox", "mplusBox", "mplusSeasonBox", "mplusRecentBox", "mplusPlannerBox" }) do
-            local box = widgets[boxName]
+            boxes[#boxes + 1] = widgets[boxName]
+        end
+        for _, box in ipairs(lv.DelvePanel and lv.DelvePanel.GetBoxes and lv.DelvePanel.GetBoxes() or {}) do
+            boxes[#boxes + 1] = box
+        end
+        for _, box in ipairs(boxes) do
             box:SetBackdropColor(unpack(t.backgroundAlt or t.background))
             box:SetBackdropBorderColor(unpack(t.borderPrimary))
         end
@@ -844,6 +958,19 @@ local function EnsurePanel()
         end
     end
 
+    widgets.applyTheme = ApplyTheme
+    -- What the Modern look (UI/InstanceModern.lua) needs to draw a run row.
+    widgets.modernCtx = {
+        charName = GetRunCharacterName,
+        charClass = GetRunCharacterClass,
+        classHex = GetClassColorHex,
+        crest = BuildRunCrestGainText,
+        title = BuildRunTitleText,
+        duration = function(seconds) return lv.Stats.FormatDuration(seconds) end,
+        coins = function(copper) return C_CurrencyInfo.GetCoinTextureString(copper) end,
+        getFilter = function() return mplusHistoryFilter end,
+    }
+
     C_Timer.After(0, function()
         if lv.RegisterThemedElement then
             lv.RegisterThemedElement(panel, ApplyTheme)
@@ -857,18 +984,20 @@ function lv.UpdateInstancePanel()
     if not panel then return end
     LayoutPanel()
 
-    widgets.title:SetText(T("TITLE_INSTANCE_TRACKER"))
     local t = lv.GetTheme()
-    if currentTab == "instances" then
-        widgets.mplusBtn:SetBackdropBorderColor(unpack(t.borderPrimary))
-        widgets.mplusBtn:SetBackdropColor(unpack(t.buttonBg))
-        widgets.mplusBtn.Text:SetTextColor(unpack(t.textSecondary))
-        widgets.mplusBtn.Text:SetText(T("LABEL_MYTHIC_PLUS"))
-    else
-        widgets.mplusBtn:SetBackdropBorderColor(unpack(t.borderHover))
-        widgets.mplusBtn:SetBackdropColor(unpack(t.buttonBgHover))
-        widgets.mplusBtn.Text:SetTextColor(unpack(t.textPrimary))
-        widgets.mplusBtn.Text:SetText(T("BUTTON_BACK"))
+    UpdateHeader(t)
+    for _, button in ipairs(widgets.tabButtons) do
+        if button.tabKey == currentTab then
+            button:SetBackdropBorderColor(unpack(t.borderHover))
+            button:SetBackdropColor(unpack(t.buttonBgHover))
+            button.Text:SetTextColor(unpack(t.textPrimary))
+            button.Text:SetText(T("BUTTON_BACK"))
+        else
+            button:SetBackdropBorderColor(unpack(t.borderPrimary))
+            button:SetBackdropColor(unpack(t.buttonBg))
+            button.Text:SetTextColor(unpack(t.textSecondary))
+            button.Text:SetText(T(button.labelKey, button.labelFallback))
+        end
     end
 
     widgets.capTitle:SetText(T("SECTION_INSTANCE_CAP"))
@@ -994,9 +1123,11 @@ function lv.UpdateInstancePanel()
                 text = text .. "  " .. crestText
             end
             row.text:SetText(text)
+            row.run = run
             row:Show()
             shown = shown + 1
         else
+            row.run = nil
             if i == 1 then
                 row.text:SetText(T("LABEL_NO_RECENT_RUNS"))
                 row:Show()
@@ -1006,7 +1137,8 @@ function lv.UpdateInstancePanel()
             end
         end
     end
-    local contentHeight = math.max((shown * 16) + 4, widgets.recentScroll:GetHeight() or 1)
+    local recentRowHeight = 22
+    local contentHeight = math.max((shown * recentRowHeight) + 4, widgets.recentScroll:GetHeight() or 1)
     widgets.recentContent:SetHeight(contentHeight)
     local maxScroll = math.max(0, contentHeight - (widgets.recentScroll:GetHeight() or 0))
     if widgets.recentScroll:GetVerticalScroll() > maxScroll then
@@ -1181,6 +1313,7 @@ function lv.UpdateInstancePanel()
     end
 
     local showInstances = (currentTab == "instances")
+    local showMPlus = (currentTab == "mplus")
     if not InCombatLockdown() then
         widgets.capBox:SetShown(showInstances)
         widgets.currentBox:SetShown(showInstances)
@@ -1188,10 +1321,24 @@ function lv.UpdateInstancePanel()
         widgets.legacyBox:SetShown(showInstances)
         widgets.recentBox:SetShown(showInstances)
 
-        widgets.mplusBox:SetShown(not showInstances)
-        widgets.mplusSeasonBox:SetShown(not showInstances and not mplusPlannerMode)
-        widgets.mplusRecentBox:SetShown(not showInstances and not mplusPlannerMode)
-        widgets.mplusPlannerBox:SetShown(not showInstances and mplusPlannerMode)
+        widgets.mplusBox:SetShown(showMPlus)
+        widgets.mplusSeasonBox:SetShown(showMPlus and not mplusPlannerMode)
+        widgets.mplusRecentBox:SetShown(showMPlus and not mplusPlannerMode)
+        widgets.mplusPlannerBox:SetShown(showMPlus and mplusPlannerMode)
+    end
+    if lv.DelvePanel and lv.DelvePanel.Update then
+        lv.DelvePanel.Update(currentTab, t)
+    end
+
+    -- Modern look for the Instances and Mythic+ tabs.
+    local modernLook = lv.InstanceModern
+    if modernLook and widgets.modernCtx then
+        if not widgets.modernLaidOut then
+            widgets.modernLaidOut = true
+            LayoutPanel()
+        end
+        widgets.modernCtx.capCount, widgets.modernCtx.capStatus = capCount, capStatus
+        modernLook.Style(widgets, t, widgets.modernCtx)
     end
 end
 

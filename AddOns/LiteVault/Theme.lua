@@ -85,425 +85,378 @@ local LITEVAULT_PALETTE = {
 
         -- Portrait frame
         portraitBorder = {0.376, 0.424, 0.475, 1},
+
+        -- Modern style: the single 1px edge that replaces layered panel borders
+        modernBorder = {0.067, 0.086, 0.106, 0.85},
 }
 
 -- ============================================================
 -- THEME API FUNCTIONS
 -- ============================================================
 
--- Get the single canonical LiteVault palette.
+-- ============================================================
+-- MODERN PALETTE (LiteVault's only style)
+-- ============================================================
+
+-- A darker window, panels and cards one step lighter, and inset pieces (pills,
+-- calendar cells, quest rows) back on the window shade. Anything not listed
+-- falls back to the base palette above.
+local MODERN_WINDOW = { 0.149, 0.180, 0.212 } -- #262E36
+local MODERN_PANEL = { 0.184, 0.220, 0.259 }  -- #2F3842
+local MODERN_RAISED = { 0.227, 0.271, 0.314 } -- #3A4550
+local MODERN_HOVER = { 0.271, 0.318, 0.365 }
+local function C(rgb, a) return { rgb[1], rgb[2], rgb[3], a or 1 } end
+
+local MODERN_PALETTE = setmetatable({
+    name = "Steel Slate Modern",
+    background = C(MODERN_PANEL, 0.985),
+    backgroundSolid = C(MODERN_PANEL),
+    backgroundTransparent = C(MODERN_PANEL, 0.96),
+    backgroundAlt = C(MODERN_RAISED),
+    buttonBg = C(MODERN_RAISED),
+    buttonBgHover = C(MODERN_HOVER),
+    buttonBgAlt = C(MODERN_WINDOW),
+    buttonBgActive = C(MODERN_WINDOW),
+    dataBoxBg = C(MODERN_PANEL),
+    dataBoxBgAlt = C(MODERN_WINDOW),
+    dataBoxBgVault = C(MODERN_WINDOW),
+    textMuted = { 0.549, 0.592, 0.639, 1 },
+    calendarDayBg = C(MODERN_WINDOW),
+    calendarHeaderBg = C(MODERN_PANEL),
+    weeklyQuestRowBg = C(MODERN_WINDOW),
+    tabActive = C(MODERN_RAISED),
+    tabInactive = C(MODERN_PANEL),
+    modernWindow = C(MODERN_WINDOW, 0.985),
+    modernInset = C(MODERN_WINDOW),
+    modernHeader = { 0.122, 0.149, 0.176, 1 }, -- #1F262D
+}, { __index = LITEVAULT_PALETTE })
+
 function lv.GetTheme()
-    return LITEVAULT_PALETTE
+    return MODERN_PALETTE
 end
 
--- Get a specific color from the current theme (returns r, g, b, a)
-function lv.GetColor(colorKey)
-    local theme = lv.GetTheme()
-    local color = theme[colorKey]
-    if color then
-        return unpack(color)
+local function GetButtonText(button)
+    if not button then return nil end
+    for _, key in ipairs({ "Text", "text" }) do
+        local region = rawget(button, key)
+        if type(region) == "table" and region.SetTextColor then
+            return region
+        end
     end
-    return 1, 1, 1, 1
+    return nil
 end
 
--- Get a specific color as a table
-function lv.GetColorTable(colorKey)
-    local theme = lv.GetTheme()
-    return theme[colorKey] or {1, 1, 1, 1}
+-- Top navigation tab: plain text in the window's header bar with no box. The
+-- active tab has white text and a gold underline; hovering lightens a tab
+-- slightly.
+function lv.StyleTopTab(tab, active, hovered)
+    if not tab then return end
+    tab.lvTabActive = active and true or false
+    local t = lv.GetTheme()
+    if not tab.lvUnderline then
+        local line = tab:CreateTexture(nil, "OVERLAY")
+        line:SetHeight(2)
+        line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 10, 3)
+        line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -10, 3)
+        tab.lvUnderline = line
+    end
+    if tab.SetBackdropBorderColor then
+        tab:SetBackdropBorderColor(0, 0, 0, 0)
+    end
+    if tab.SetBackdropColor then
+        if hovered and not active then
+            local c = t.buttonBgHover
+            tab:SetBackdropColor(c[1], c[2], c[3], 0.5)
+        else
+            tab:SetBackdropColor(0, 0, 0, 0)
+        end
+    end
+    local text = GetButtonText(tab)
+    if text then
+        text:SetTextColor(unpack((active or hovered) and t.textPrimary or t.textSecondary))
+    end
+    local accent = t.textGold
+    tab.lvUnderline:SetColorTexture(accent[1], accent[2], accent[3], 1)
+    tab.lvUnderline:SetShown(active and true or false)
+end
+
+-- Modern label text, as in the mockup: no trailing colon, uppercase. Only
+-- Latin letters change case; other scripts are left as they are.
+function lv.ModernLabel(text)
+    text = tostring(text or ""):gsub("[%s:：]+$", "")
+    return text:upper()
+end
+
+-- Rounded capsule background (the mockup's pills), drawn from WoW's own circle
+-- texture for the two ends and a plain fill between them. It sits behind the
+-- frame's content and follows the frame's size.
+local CAPSULE_CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+function lv.SetCapsule(frame, color)
+    if not frame then return end
+    local capsule = frame.lvCapsule
+    if not capsule then
+        capsule = {}
+        capsule.left = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+        capsule.left:SetTexture(CAPSULE_CIRCLE)
+        capsule.right = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+        capsule.right:SetTexture(CAPSULE_CIRCLE)
+        capsule.middle = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+        capsule.middle:SetTexture("Interface\\Buttons\\WHITE8X8")
+        frame.lvCapsule = capsule
+    end
+    if not color then
+        capsule.left:Hide()
+        capsule.right:Hide()
+        capsule.middle:Hide()
+        return
+    end
+    -- Half circles at the ends, so translucent colors never overlap themselves.
+    local height = math.max(2, math.floor((frame:GetHeight() or 20) + 0.5))
+    local radius = height / 2
+    capsule.left:ClearAllPoints()
+    capsule.left:SetSize(radius, height)
+    capsule.left:SetTexCoord(0, 0.5, 0, 1)
+    capsule.left:SetPoint("LEFT", frame, "LEFT", 0, 0)
+    capsule.right:ClearAllPoints()
+    capsule.right:SetSize(radius, height)
+    capsule.right:SetTexCoord(0.5, 1, 0, 1)
+    capsule.right:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+    capsule.middle:ClearAllPoints()
+    capsule.middle:SetPoint("TOPLEFT", frame, "TOPLEFT", radius, 0)
+    capsule.middle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -radius, 0)
+    for _, part in pairs(capsule) do
+        part:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+        part:Show()
+    end
+end
+
+-- Capsule drawn on `owner` but placed by its right edge against `anchor` (for
+-- pills behind a text that belongs to the owner, such as a quest status).
+-- Pass nil as color to hide it.
+function lv.SetCapsuleBehind(owner, anchor, color, xOffset, width, height)
+    if not owner then return end
+    local capsule = owner.lvCapsuleBehind
+    if not capsule then
+        capsule = {}
+        capsule.left = owner:CreateTexture(nil, "BORDER")
+        capsule.left:SetTexture(CAPSULE_CIRCLE)
+        capsule.left:SetTexCoord(0, 0.5, 0, 1)
+        capsule.right = owner:CreateTexture(nil, "BORDER")
+        capsule.right:SetTexture(CAPSULE_CIRCLE)
+        capsule.right:SetTexCoord(0.5, 1, 0, 1)
+        capsule.middle = owner:CreateTexture(nil, "BORDER")
+        capsule.middle:SetTexture("Interface\\Buttons\\WHITE8X8")
+        owner.lvCapsuleBehind = capsule
+    end
+    if not (color and anchor) then
+        for _, part in pairs(capsule) do part:Hide() end
+        return
+    end
+    height = height or 20
+    width = math.max(height, width or height)
+    local radius = height / 2
+    local x = xOffset or 0
+    capsule.right:ClearAllPoints()
+    capsule.right:SetSize(radius, height)
+    capsule.right:SetPoint("RIGHT", anchor, "RIGHT", x, 0)
+    capsule.middle:ClearAllPoints()
+    capsule.middle:SetSize(width - height, height)
+    capsule.middle:SetPoint("RIGHT", anchor, "RIGHT", x - radius, 0)
+    capsule.left:ClearAllPoints()
+    capsule.left:SetSize(radius, height)
+    capsule.left:SetPoint("RIGHT", capsule.middle, "LEFT", 0, 0)
+    for _, part in pairs(capsule) do
+        part:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+        part:Show()
+    end
+end
+
+-- Ghost button, Modern look (the mockup's Manage and Actions): no fill, a thin
+-- subtle outline and gray text; hovering fills it lightly and brightens the text.
+function lv.StyleGhostButton(button, hovered)
+    if not button then return end
+    local t = lv.GetTheme()
+    if button.SetBackdropColor then
+        if hovered then
+            local c = t.buttonBgHover
+            button:SetBackdropColor(c[1], c[2], c[3], 0.6)
+        else
+            button:SetBackdropColor(0, 0, 0, 0)
+        end
+    end
+    if button.SetBackdropBorderColor then
+        button:SetBackdropBorderColor(unpack(hovered and t.borderSecondary or t.backgroundAlt))
+    end
+    local text = GetButtonText(button)
+    if text then
+        text:SetTextColor(unpack(hovered and t.textPrimary or t.textSecondary))
+    end
+end
+
+-- Keeps a button that has its own hover handlers in the ghost look. Safe to
+-- call repeatedly.
+function lv.ApplyGhostButton(button)
+    if not button then return end
+    if not button.lvGhostHooked and button.HookScript then
+        button.lvGhostHooked = true
+        button:HookScript("OnEnter", function(self) lv.StyleGhostButton(self, true) end)
+        button:HookScript("OnLeave", function(self) lv.StyleGhostButton(self, false) end)
+    end
+    lv.StyleGhostButton(button, false)
+end
+
+-- Text-link button, Modern look (the mockup's "Planner"): no fill or edge,
+-- gray text that turns gold on hover.
+function lv.StyleLinkButton(button, hovered)
+    if not button then return end
+    local t = lv.GetTheme()
+    if button.SetBackdropColor then button:SetBackdropColor(0, 0, 0, 0) end
+    if button.SetBackdropBorderColor then button:SetBackdropBorderColor(0, 0, 0, 0) end
+    local text = GetButtonText(button)
+    if text then
+        text:SetTextColor(unpack(hovered and t.textGold or t.textSecondary))
+    end
+end
+
+function lv.ApplyLinkButton(button)
+    if not button then return end
+    if not button.lvLinkHooked and button.HookScript then
+        button.lvLinkHooked = true
+        button:HookScript("OnEnter", function(self) lv.StyleLinkButton(self, true) end)
+        button:HookScript("OnLeave", function(self) lv.StyleLinkButton(self, false) end)
+    end
+    lv.StyleLinkButton(button, false)
+end
+
+-- One button of a segmented control, Modern look: no edges, the selected
+-- segment filled, the others transparent on the shared track.
+function lv.StyleSegment(button, active, hovered)
+    if not button then return end
+    local t = lv.GetTheme()
+    if button.SetBackdropBorderColor then
+        button:SetBackdropBorderColor(0, 0, 0, 0)
+    end
+    if button.SetBackdropColor then
+        if active then
+            button:SetBackdropColor(unpack(t.tabActive))
+        elseif hovered then
+            local c = t.buttonBgHover
+            button:SetBackdropColor(c[1], c[2], c[3], 0.6)
+        else
+            button:SetBackdropColor(0, 0, 0, 0)
+        end
+    end
+    local text = GetButtonText(button)
+    if text then
+        text:SetTextColor(unpack((active or hovered) and t.textPrimary or t.textSecondary))
+    end
 end
 
 -- ============================================================
 -- BORDER STYLES
--- Construction is kept separate from color application so theme
--- refreshes never rebuild backdrops or duplicate border layers.
+-- Every structural panel draws one 1px edge in the theme's modern border color,
+-- on a helper frame that fills the panel. The style name only sets how far above
+-- the panel that helper sits.
 -- ============================================================
 
-local PANEL_STRUCTURAL_STYLE = {
-    outerColor = "borderPrimary",
-    chassisColor = "borderPrimary",
-    chassisInset = -3,
-    chassisThickness = 2,
-    chassisFrameLevelOffset = 1,
-    helperOuter = true,
-    outerInset = 0,
-    outerThickness = 2,
-    innerColor = "borderSecondary",
-    innerInset = 3,
-    innerThickness = 1,
-    recessedColor = "borderPrimary",
-    recessedInset = 5,
-    recessedThickness = 1,
-    recessedAlpha = 0.52,
-    detailColor = "borderSecondary",
-    detailInset = -3,
-    cornerLength = 8,
-    cornerThickness = 1,
-    showTopRail = false,
-    showBottomRail = false,
-    cornerAlpha = 0.62,
-    frameLevelOffset = 2,
-}
-
 local BORDER_STYLES = {
-    window = {
-        outerColor = "borderPrimary",
-        innerColor = "borderSecondary",
-        innerInset = 6,
-        recessedColor = "borderPrimary",
-        recessedInset = 8,
-        recessedAlpha = 0.72,
-        detailColor = "borderSecondary",
-        detailInset = 8,
-        cornerLength = 12,
-        cornerThickness = 2,
-        railInset = 26,
-        railOffset = 10,
-        topRailAlpha = 0.42,
-        bottomRailAlpha = 0.28,
-        cornerAlpha = 0.68,
-    },
-    panel = {
-        outerColor = "borderPrimary",
-        innerColor = "borderSecondary",
-        innerInset = 5,
-        recessedColor = "borderPrimary",
-        recessedInset = 7,
-        recessedAlpha = 0.68,
-        detailColor = "borderSecondary",
-        detailInset = 8,
-        cornerLength = 12,
-        cornerThickness = 1,
-        railInset = 28,
-        railOffset = 7,
-        topRailAlpha = 0.38,
-        bottomRailAlpha = 0.25,
-        cornerAlpha = 0.72,
-    },
-    -- Controlled Level 2 chassis test: identical to panel, with the shared
-    -- exterior structural shell enabled.
-    panelChassis = {
-        outerColor = "borderPrimary",
-        chassisColor = "borderPrimary",
-        chassisInset = -3,
-        chassisThickness = 2,
-        chassisFrameLevelOffset = 1,
-        innerColor = "borderSecondary",
-        innerInset = 5,
-        recessedColor = "borderPrimary",
-        recessedInset = 7,
-        recessedAlpha = 0.68,
-        detailColor = "borderSecondary",
-        detailInset = -3,
-        cornerLength = 12,
-        cornerThickness = 1,
-        railInset = 28,
-        railOffset = 7,
-        topRailAlpha = 0.38,
-        bottomRailAlpha = 0.25,
-        cornerAlpha = 0.72,
-    },
-    panelMedium = {
-        outerColor = "borderPrimary",
-        innerColor = "borderSecondary",
-        innerInset = 5,
-        recessedColor = "borderPrimary",
-        recessedInset = 7,
-        recessedAlpha = 0.64,
-        detailColor = "borderSecondary",
-        detailInset = 8,
-        cornerLength = 10,
-        cornerThickness = 1,
-        railInset = 26,
-        railOffset = 7,
-        topRailAlpha = 0.32,
-        bottomRailAlpha = 0.22,
-        cornerAlpha = 0.66,
-    },
-    -- Canonical major structural-panel shell. Keep the former Calendar name as
-    -- a compatibility alias to this exact table during the migration period.
-    panelStructural = PANEL_STRUCTURAL_STYLE,
-    panelCalendar = PANEL_STRUCTURAL_STYLE,
-    panelCompact = {
-        outerColor = "borderPrimary",
-        innerColor = "borderSecondary",
-        innerInset = 4,
-        recessedColor = "borderPrimary",
-        recessedInset = 6,
-        recessedAlpha = 0.56,
-        detailColor = "borderSecondary",
-        detailInset = 7,
-        cornerLength = 8,
-        cornerThickness = 1,
-        showTopRail = false,
-        showBottomRail = false,
-        cornerAlpha = 0.60,
-    },
-    -- Controlled medium-panel chassis test: identical to panelCompact, with
-    -- only the shared exterior structural shell added.
-    panelCompactChassis = {
-        outerColor = "borderPrimary",
-        chassisColor = "borderPrimary",
-        chassisInset = -3,
-        chassisThickness = 2,
-        chassisFrameLevelOffset = 1,
-        innerColor = "borderSecondary",
-        innerInset = 4,
-        recessedColor = "borderPrimary",
-        recessedInset = 6,
-        recessedAlpha = 0.56,
-        detailColor = "borderSecondary",
-        detailInset = 7,
-        cornerLength = 8,
-        cornerThickness = 1,
-        showTopRail = false,
-        showBottomRail = false,
-        cornerAlpha = 0.60,
-    },
-    -- Dashboard Weekly Quests keeps compact geometry while seating its existing
-    -- corner brackets against the shared exterior chassis.
-    panelCompactChassisOutward = {
-        outerColor = "borderPrimary",
-        chassisColor = "borderPrimary",
-        chassisInset = -3,
-        chassisThickness = 2,
-        chassisFrameLevelOffset = 1,
-        innerColor = "borderSecondary",
-        innerInset = 4,
-        recessedColor = "borderPrimary",
-        recessedInset = 6,
-        recessedAlpha = 0.56,
-        detailColor = "borderSecondary",
-        detailInset = -3,
-        cornerLength = 8,
-        cornerThickness = 1,
-        showTopRail = false,
-        showBottomRail = false,
-        cornerAlpha = 0.60,
-    },
-    panelTabbed = {
-        outerColor = "borderPrimary",
-        innerColor = "borderSecondary",
-        innerInset = 5,
-        recessedColor = "borderPrimary",
-        recessedInset = 7,
-        recessedAlpha = 0.64,
-        detailColor = "borderSecondary",
-        detailInset = 8,
-        cornerLength = 10,
-        cornerThickness = 1,
-        railInset = 26,
-        railOffset = 7,
-        showTopRail = false,
-        bottomRailAlpha = 0.22,
-        cornerAlpha = 0.66,
-    },
+    window = { frameLevelOffset = 1 },
+    panel = { frameLevelOffset = 1 },
+    panelChassis = { frameLevelOffset = 1 },
+    panelMedium = { frameLevelOffset = 1 },
+    panelStructural = { frameLevelOffset = 2 },
+    panelCalendar = { frameLevelOffset = 2 }, -- former name of panelStructural
+    panelCompact = { frameLevelOffset = 1 },
+    panelCompactChassis = { frameLevelOffset = 1 },
+    panelCompactChassisOutward = { frameLevelOffset = 1 },
+    panelTabbed = { frameLevelOffset = 1 },
 }
-
-local function CreateBorderDetailTexture(parent)
-    local texture = parent:CreateTexture(nil, "BORDER")
-    texture:SetDrawLayer("BORDER", 0)
-    return texture
-end
-
-local function ResolveBorderGeometry(style)
-    return {
-        chassisInset = style.chassisInset or 0,
-        chassisThickness = style.chassisThickness or 1,
-        outerInset = style.outerInset or 0,
-        outerThickness = style.outerThickness or 1,
-        innerInset = style.innerInset or 5,
-        innerThickness = style.innerThickness or style.cornerThickness or 1,
-        recessedInset = style.recessedInset or 7,
-        recessedThickness = style.recessedThickness or style.cornerThickness or 1,
-        detailInset = style.detailInset or style.recessedInset or style.innerInset or 8,
-        cornerLength = style.cornerLength or 10,
-        cornerThickness = style.cornerThickness or 1,
-        railInset = style.railInset or 24,
-        railOffset = style.railOffset or ((style.detailInset or 8) + 2),
-    }
-end
-
-local function UpdateBorderStyleGeometry(frame, style)
-    local geometry = ResolveBorderGeometry(style)
-    frame.lvBorderResolvedGeometry = geometry
-
-    local chassis = frame.lvBorderStyleChassis
-    if chassis then
-        chassis:ClearAllPoints()
-        chassis:SetPoint("TOPLEFT", frame, "TOPLEFT", geometry.chassisInset, -geometry.chassisInset)
-        chassis:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -geometry.chassisInset, geometry.chassisInset)
-        chassis:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = geometry.chassisThickness })
-    end
-
-    local outerBorder = frame.lvBorderStyleOuter
-    if outerBorder then
-        outerBorder:ClearAllPoints()
-        outerBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", geometry.outerInset, -geometry.outerInset)
-        outerBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -geometry.outerInset, geometry.outerInset)
-        outerBorder:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = geometry.outerThickness })
-    end
-
-    local innerBorder = frame.lvBorderStyleInner
-    if innerBorder then
-        innerBorder:ClearAllPoints()
-        innerBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", geometry.innerInset, -geometry.innerInset)
-        innerBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -geometry.innerInset, geometry.innerInset)
-        innerBorder:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = geometry.innerThickness })
-    end
-
-    local recessed = frame.lvBorderStyleRecessed
-    if recessed then
-        recessed:ClearAllPoints()
-        recessed:SetPoint("TOPLEFT", frame, "TOPLEFT", geometry.recessedInset, -geometry.recessedInset)
-        recessed:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -geometry.recessedInset, geometry.recessedInset)
-        recessed:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = geometry.recessedThickness })
-    end
-
-    local details = frame.lvBorderStyleDetails
-    if details then
-        local cornerDefs = {
-            {"TOPLEFT", geometry.detailInset, -geometry.detailInset, geometry.cornerLength, geometry.cornerThickness},
-            {"TOPLEFT", geometry.detailInset, -geometry.detailInset, geometry.cornerThickness, geometry.cornerLength},
-            {"TOPRIGHT", -geometry.detailInset, -geometry.detailInset, geometry.cornerLength, geometry.cornerThickness},
-            {"TOPRIGHT", -geometry.detailInset, -geometry.detailInset, geometry.cornerThickness, geometry.cornerLength},
-            {"BOTTOMLEFT", geometry.detailInset, geometry.detailInset, geometry.cornerLength, geometry.cornerThickness},
-            {"BOTTOMLEFT", geometry.detailInset, geometry.detailInset, geometry.cornerThickness, geometry.cornerLength},
-            {"BOTTOMRIGHT", -geometry.detailInset, geometry.detailInset, geometry.cornerLength, geometry.cornerThickness},
-            {"BOTTOMRIGHT", -geometry.detailInset, geometry.detailInset, geometry.cornerThickness, geometry.cornerLength},
-        }
-        for index, def in ipairs(cornerDefs) do
-            local texture = details.corners[index]
-            texture:ClearAllPoints()
-            texture:SetSize(def[4], def[5])
-            texture:SetPoint(def[1], details.frame, def[1], def[2], def[3])
-        end
-
-        if details.topRail then
-            details.topRail:ClearAllPoints()
-            details.topRail:SetPoint("TOPLEFT", details.frame, "TOPLEFT", geometry.railInset, -geometry.railOffset)
-            details.topRail:SetPoint("TOPRIGHT", details.frame, "TOPRIGHT", -geometry.railInset, -geometry.railOffset)
-            details.topRail:SetHeight(geometry.cornerThickness)
-        end
-        if details.bottomRail then
-            details.bottomRail:ClearAllPoints()
-            details.bottomRail:SetPoint("BOTTOMLEFT", details.frame, "BOTTOMLEFT", geometry.railInset, geometry.railOffset)
-            details.bottomRail:SetPoint("BOTTOMRIGHT", details.frame, "BOTTOMRIGHT", -geometry.railInset, geometry.railOffset)
-            details.bottomRail:SetHeight(geometry.cornerThickness)
-        end
-    end
-end
+local FLAT_EDGE = "Interface\\Buttons\\WHITE8X8"
 
 function lv.EnsureBorderStyle(frame, styleName)
     local style = BORDER_STYLES[styleName]
     if not (frame and style) then return nil end
 
     frame.lvBorderStyle = styleName
-
-    if not style.innerInset then return nil end
-
-    local frameLevelOffset = style.frameLevelOffset or 1
-
-    if style.chassisColor and not frame.lvBorderStyleChassis then
-        local chassis = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        chassis:EnableMouse(false)
-        chassis:SetFrameLevel(frame:GetFrameLevel() + (style.chassisFrameLevelOffset or frameLevelOffset))
-        frame.lvBorderStyleChassis = chassis
+    local edge = frame.lvBorderStyleInner
+    if not edge then
+        edge = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+        edge:EnableMouse(false)
+        edge:SetFrameLevel(frame:GetFrameLevel() + style.frameLevelOffset)
+        edge:SetAllPoints(frame)
+        edge:SetBackdrop({ edgeFile = FLAT_EDGE, edgeSize = 1 })
+        frame.lvBorderStyleInner = edge
     end
-
-    if style.helperOuter and not frame.lvBorderStyleOuter then
-        local outerBorder = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        outerBorder:EnableMouse(false)
-        outerBorder:SetFrameLevel(frame:GetFrameLevel() + frameLevelOffset)
-        frame.lvBorderStyleOuter = outerBorder
-    end
-
-    if not frame.lvBorderStyleInner then
-        local innerBorder = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        innerBorder:EnableMouse(false)
-        innerBorder:SetFrameLevel(frame:GetFrameLevel() + frameLevelOffset)
-        frame.lvBorderStyleInner = innerBorder
-    end
-
-    if style.recessedInset and not frame.lvBorderStyleRecessed then
-        local recessed = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        recessed:EnableMouse(false)
-        recessed:SetFrameLevel(frame:GetFrameLevel() + frameLevelOffset)
-        frame.lvBorderStyleRecessed = recessed
-    end
-
-    if style.detailColor and not frame.lvBorderStyleDetails then
-        local detailFrame = CreateFrame("Frame", nil, frame)
-        detailFrame:SetAllPoints(frame)
-        detailFrame:EnableMouse(false)
-        detailFrame:SetFrameLevel(frame:GetFrameLevel() + frameLevelOffset)
-
-        local details = { frame = detailFrame, corners = {} }
-        for _ = 1, 8 do
-            local texture = CreateBorderDetailTexture(detailFrame)
-            details.corners[#details.corners + 1] = texture
-        end
-
-        if style.showTopRail ~= false then
-            details.topRail = CreateBorderDetailTexture(detailFrame)
-        end
-
-        if style.showBottomRail ~= false then
-            details.bottomRail = CreateBorderDetailTexture(detailFrame)
-        end
-
-        frame.lvBorderStyleDetails = details
-    end
-
-    UpdateBorderStyleGeometry(frame, style)
-    return frame.lvBorderStyleInner
+    edge:Show()
+    return edge
 end
 
 function lv.ApplyBorderStyle(frame, styleName, theme)
     styleName = (frame and frame.lvBorderStyle) or styleName
-    local style = BORDER_STYLES[styleName]
     theme = theme or lv.GetTheme()
-    if not (frame and style and theme) then return end
+    if not (frame and BORDER_STYLES[styleName] and theme) then return end
 
-    UpdateBorderStyleGeometry(frame, style)
+    local edge = theme.modernBorder or theme.borderPrimary
+    if frame.SetBackdropBorderColor then
+        frame:SetBackdropBorderColor(unpack(edge))
+    end
+    if frame.lvBorderStyleInner then
+        frame.lvBorderStyleInner:SetBackdropBorderColor(unpack(edge))
+    end
+end
 
-    local outerColor = theme[style.outerColor]
-    if outerColor and frame.SetBackdropBorderColor then
-        frame:SetBackdropBorderColor(unpack(outerColor))
-    end
-    if outerColor and frame.lvBorderStyleOuter then
-        frame.lvBorderStyleOuter:SetBackdropBorderColor(unpack(outerColor))
-    end
+-- ============================================================
+-- BACKDROP ADAPTER
+-- Every LiteVault file creates its backdrop frames through lv.CreateFrame.
+-- A beveled Blizzard edge asked for by those frames is drawn as a 1px flat
+-- edge instead. Border colors are never changed: the theme's colors are what
+-- keep each edge visible against its background.
+-- ============================================================
 
-    local chassisColor = theme[style.chassisColor]
-    if chassisColor and frame.lvBorderStyleChassis then
-        frame.lvBorderStyleChassis:SetBackdropBorderColor(unpack(chassisColor))
-    end
+local BaseCreateFrame = CreateFrame
+local BEVELED_EDGES = {
+    ["Interface\\Tooltips\\UI-Tooltip-Border"] = true,
+    ["Interface\\Buttons\\UI-SliderBar-Border"] = true,
+    ["Interface\\DialogFrame\\UI-DialogBox-Border"] = true,
+}
+local flatBackdropCache = setmetatable({}, { __mode = "k" })
 
-    local innerBorder = frame.lvBorderStyleInner
-    local innerColor = theme[style.innerColor]
-    if innerBorder and innerColor then
-        innerBorder:SetBackdropBorderColor(unpack(innerColor))
+local function ResolveBackdrop(info)
+    if not (type(info) == "table" and type(info.edgeFile) == "string" and BEVELED_EDGES[info.edgeFile]) then
+        return info
     end
+    local cached = flatBackdropCache[info]
+    if cached then return cached end
+    cached = {
+        bgFile = info.bgFile,
+        tile = info.tile,
+        tileSize = info.tileSize,
+        tileEdge = info.tileEdge,
+        edgeFile = FLAT_EDGE,
+        edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    }
+    flatBackdropCache[info] = cached
+    return cached
+end
 
-    local recessed = frame.lvBorderStyleRecessed
-    local recessedColor = theme[style.recessedColor]
-    if recessed and recessedColor then
-        recessed:SetBackdropBorderColor(recessedColor[1], recessedColor[2], recessedColor[3], style.recessedAlpha or 0.72)
-    end
+local function AdaptedSetBackdrop(self, info, ...)
+    return self.lvOrigSetBackdrop(self, ResolveBackdrop(info), ...)
+end
 
-    local details = frame.lvBorderStyleDetails
-    local detailColor = theme[style.detailColor]
-    if details and detailColor then
-        for _, texture in ipairs(details.corners) do
-            texture:SetColorTexture(detailColor[1], detailColor[2], detailColor[3], style.cornerAlpha or 0.68)
-        end
-        if details.topRail then
-            details.topRail:SetColorTexture(detailColor[1], detailColor[2], detailColor[3], style.topRailAlpha or 0.42)
-        end
-        if details.bottomRail then
-            details.bottomRail:SetColorTexture(detailColor[1], detailColor[2], detailColor[3], style.bottomRailAlpha or 0.28)
-        end
+-- Drop-in replacement for CreateFrame used by LiteVault's own files.
+-- Secure templates are never touched.
+function lv.CreateFrame(frameType, name, parent, template, id)
+    local frame = BaseCreateFrame(frameType, name, parent, template, id)
+    if type(template) == "string"
+        and template:find("BackdropTemplate", 1, true)
+        and not template:find("Secure", 1, true)
+        and frame.SetBackdrop and not frame.lvOrigSetBackdrop then
+        frame.lvOrigSetBackdrop = frame.SetBackdrop
+        frame.SetBackdrop = AdaptedSetBackdrop
     end
+    return frame
 end
 
 -- ============================================================
@@ -523,20 +476,20 @@ function lv.RegisterThemedElement(element, updateFunc)
     end
 end
 
--- Apply theme to all registered elements
-function lv.ApplyTheme()
+-- Recolor every registered element, without refreshing the whole UI.
+function lv.ApplyThemeToElements()
     local theme = lv.GetTheme()
-
-    -- Update all registered elements
     for _, entry in ipairs(lv.ThemedElements) do
         if entry.element and entry.updateFunc then
             pcall(entry.updateFunc, entry.element, theme)
         end
     end
+end
 
-    -- Refresh the main UI
+-- Recolor every registered element, then refresh the main UI.
+function lv.ApplyTheme()
+    lv.ApplyThemeToElements()
     if lv.UpdateUI then
         lv.UpdateUI()
     end
-
 end

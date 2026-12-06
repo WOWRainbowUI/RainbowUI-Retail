@@ -1,4 +1,5 @@
 local _, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 
 local ICON_SIZE = 36
 local COLS = 8

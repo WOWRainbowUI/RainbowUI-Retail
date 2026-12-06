@@ -3308,16 +3308,20 @@ local function AddTransactionToSummary(summary, amount)
     end
 end
 
+-- Every character with a net gain (even one copper), best first. limit is
+-- optional.
 local function BuildTopEarners(totals, limit)
     local results = {}
     for charKey, amount in pairs(totals) do
         local charData = LiteVaultDB and LiteVaultDB[charKey] or nil
+        if (tonumber(amount) or 0) > 0 then
         results[#results + 1] = {
             charKey = charKey,
             name = charKey:match("^([^-]+)") or charKey,
             class = charData and charData.class or nil,
             amount = amount,
         }
+        end
     end
     table_sort(results, function(a, b)
         if a.amount == b.amount then
@@ -3325,7 +3329,7 @@ local function BuildTopEarners(totals, limit)
         end
         return a.amount > b.amount
     end)
-    while #results > limit do
+    while limit and #results > limit do
         results[#results] = nil
     end
     return results
@@ -3383,8 +3387,8 @@ function lv.GetProfitDashboardSnapshot(charKey)
         end
     end
 
-    snapshot.weeklyTopEarners = BuildTopEarners(weeklyTotals, 5)
-    snapshot.monthlyTopEarners = BuildTopEarners(monthlyTotals, 5)
+    snapshot.weeklyTopEarners = BuildTopEarners(weeklyTotals)
+    snapshot.monthlyTopEarners = BuildTopEarners(monthlyTotals)
     return snapshot
 end
 end)()
@@ -3414,78 +3418,6 @@ function lv.SetProfitGoal(period, copper)
         updatedAt = time(),
     }
     return true
-end
-
-function lv.GetProfitGoalProgress(period, opts)
-    if not VALID_GOAL_PERIODS[period] then
-        return {
-            period = period,
-            goal = 0,
-            current = 0,
-            remaining = 0,
-            percent = 0,
-            met = false,
-        }
-    end
-
-    local goalEntry = GetNormalizedProfitGoal(period, true)
-    local goalAmount = goalEntry and tonumber(goalEntry.amount) or 0
-    local summary = lv.GetProfitSummary(period, opts) or {}
-    local current = tonumber(summary.net) or 0
-
-    return {
-        period = period,
-        goal = goalAmount,
-        current = current,
-        remaining = (goalAmount > 0) and math.max(0, goalAmount - current) or 0,
-        percent = (goalAmount > 0) and math.min(1, current / goalAmount) or 0,
-        met = (goalAmount > 0) and (current >= goalAmount) or false,
-        scope = goalEntry and goalEntry.scope or "warband",
-        updatedAt = goalEntry and goalEntry.updatedAt or nil,
-    }
-end
-
-function lv.GetProfitTopEarners(period, limit, opts)
-    local query = ShallowCopy(opts or {})
-    query.period = period
-    local transactions = lv.GetProfitTransactions(query)
-    local totals = {}
-
-    for _, tx in ipairs(transactions) do
-        local charKey = tx.charKey
-        if charKey then
-            local entry = totals[charKey]
-            if not entry then
-                local charData = LiteVaultDB and LiteVaultDB[charKey] or nil
-                entry = {
-                    charKey = charKey,
-                    name = charKey:match("^([^-]+)") or charKey,
-                    class = charData and charData.class or nil,
-                    amount = 0,
-                }
-                totals[charKey] = entry
-            end
-            entry.amount = entry.amount + (tx.amount or 0)
-        end
-    end
-
-    local results = {}
-    for _, entry in pairs(totals) do
-        results[#results + 1] = entry
-    end
-
-    table_sort(results, function(a, b)
-        if a.amount == b.amount then
-            return tostring(a.name or "") < tostring(b.name or "")
-        end
-        return (a.amount or 0) > (b.amount or 0)
-    end)
-
-    local maxItems = tonumber(limit) or #results
-    while #results > maxItems do
-        results[#results] = nil
-    end
-    return results
 end
 
 function lv.GetProfitSourceBreakdown(period, opts)

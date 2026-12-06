@@ -1,4 +1,5 @@
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 local function GetLocaleText(key, fallback)
@@ -466,6 +467,25 @@ local MIDNIGHT_DELVER_CRITERIA = {
         },
     },
 }
+-- Midnight: Leave No Treasure Unfound. Each Delve has its own "<Delve>
+-- Discoveries" achievement for three Sturdy Chests inside it. Keyed by that
+-- achievement; mapID is the inside-Delve map (wago.tools UiMap), coordinates
+-- are from method.gg's Delve guides.
+local DELVE_TREASURE_WAYPOINTS = {
+    [61863] = { delve = "Atal'Aman", mapID = 2535, chests = { { 48.33, 50.44 }, { 53.15, 57.99 }, { 52.98, 65.38 } } },
+    [61893] = { delve = "Parhelion Plaza", mapID = 2545, chests = { { 9.63, 50.36 }, { 40.91, 86.91 }, { 22.41, 61.01 } } },
+    [61895] = { delve = "The Darkway", mapID = 2525, chests = { { 45.84, 45.55 }, { 52.99, 43.07 }, { 41.62, 48.25 } } },
+    [61897] = { delve = "The Grudge Pit", mapID = 2510, chests = { { 67.33, 28.77 }, { 67.33, 59.30 }, { 70.00, 32.20 } } },
+    [61899] = { delve = "Sunkiller Sanctum", mapID = 2528, chests = { { 49.79, 50.50 }, { 60.14, 40.75 }, { 38.16, 48.99 } } },
+    [63170] = { delve = "Gnarldor Isle", mapID = 2635, chests = { { 61.36, 67.87 }, { 53.07, 41.08 }, { 28.05, 38.33 } } },
+    [61892] = { delve = "The Shadow Enclave", mapID = 2502, chests = { { 54.58, 48.93 }, { 56.07, 36.07 }, { 54.62, 84.87 } } },
+    [61894] = { delve = "Collegiate Calamity", mapID = 2547, chests = { { 30.96, 12.51 }, { 81.26, 32.11 }, { 29.53, 53.97 } } },
+    [61896] = { delve = "Twilight Crypts", mapID = 2503, chests = { { 57.23, 85.52 }, { 46.96, 49.84 }, { 21.72, 36.21 } } },
+    [61898] = { delve = "The Gulf of Memory", mapID = 2505, chests = { { 39.90, 26.65 }, { 55.24, 27.07 }, { 54.41, 25.09 } } },
+    [61900] = { delve = "Shadowguard Point", mapID = 2506, chests = { { 41.79, 53.72 }, { 58.26, 41.56 }, { 58.67, 60.53 } } },
+    [63171] = { delve = "The Ring of Glory", mapID = 2633, chests = { { 42.90, 23.11 }, { 48.09, 93.23 }, { 26.02, 73.18 } } },
+}
+lv.DELVE_TREASURE_WAYPOINTS = DELVE_TREASURE_WAYPOINTS
 local MIDNIGHT_HIGHEST_PEAKS_CRITERIA = {
     { id = 62288, name = "Eversong Woods: The Highest Peaks" },
     { id = 62289, name = "Zul'Aman: The Highest Peaks" },
@@ -578,9 +598,7 @@ local EXPLORE_VOIDSTORM_ENTRIES = {
     { mapID = 2405, x = 64.00, y = 61.77, name = "Nexus-Point Xenas" },
 }
 local EXPLORE_VOIDSTORM_REWARD = nil
-local THRILL_OF_THE_CHASE_ENTRIES = {}
 local THRILL_OF_THE_CHASE_REWARD = nil
-local A_SINGULAR_PROBLEM_ENTRIES = {}
 local A_SINGULAR_PROBLEM_REWARD = nil
 local EXPLORE_ZULAMAN_ENTRIES = {
     { mapID = 2536, x = 25.74, y = 47.30, name = "Atal'Aman" },
@@ -660,20 +678,6 @@ local THATS_ALN_FOLKS_CHILDREN = {
 }
 local THATS_ALN_FOLKS_REWARD = nil
 local LEGENDS_NEVER_DIE_REWARD = { type = "item", itemID = 264259 }
-local DUST_MOTH_QUEST_OFFSETS = {
-    [1] = 0, [2] = 60, [3] = 11, [4] = 99, [5] = 12, [6] = 34, [7] = 28, [8] = 46, [9] = 27, [10] = 45,
-    [11] = 40, [12] = 72, [13] = 36, [14] = 74, [15] = 31, [16] = 42, [17] = 3, [18] = 73, [19] = 87, [20] = 97,
-    [21] = 2, [22] = 88, [23] = 29, [24] = 82, [25] = 105, [26] = 63, [27] = 101, [28] = 89, [29] = 1, [30] = 104,
-    [31] = 90, [32] = 35, [33] = 47, [34] = 55, [35] = 18, [36] = 62, [37] = 81, [38] = 33, [39] = 113, [40] = 10,
-    [41] = 115, [42] = 56, [43] = 13, [44] = 57, [45] = 58, [46] = 109, [47] = 49, [48] = 20, [49] = 65, [50] = 76,
-    [51] = 119, [52] = 93, [53] = 66, [54] = 103, [55] = 59, [56] = 106, [57] = 48, [58] = 30, [59] = 21, [60] = 83,
-    [61] = 108, [62] = 85, [63] = 107, [64] = 61, [65] = 26, [66] = 86, [67] = 41, [68] = 37, [69] = 75, [70] = 64,
-    [71] = 84, [72] = 120, [73] = 114, [74] = 24, [75] = 25, [76] = 19, [77] = 44, [78] = 96, [79] = 4, [80] = 94,
-    [81] = 67, [82] = 68, [83] = 32, [84] = 95, [85] = 43, [86] = 110, [87] = 22, [88] = 23, [89] = 38, [90] = 98,
-    [91] = 80, [92] = 39, [93] = 54, [94] = 79, [95] = 9, [96] = 78, [97] = 71, [98] = 8, [99] = 50, [100] = 118,
-    [101] = 69, [102] = 100, [103] = 17, [104] = 116, [105] = 91, [106] = 15, [107] = 6, [108] = 51, [109] = 53, [110] = 7,
-    [111] = 16, [112] = 92, [113] = 52, [114] = 5, [115] = 112, [116] = 70, [117] = 117, [118] = 14, [119] = 77, [120] = 111,
-}
 local DUST_MOTH_COORD_DATA = {
     { questID = 92196, moth = 1, renown = 1, x = 36.35, y = 48.39 },
     { questID = 92256, moth = 2, renown = 4, x = 36.97, y = 48.30 },
@@ -1056,13 +1060,108 @@ local MIDNIGHT_HIGHEST_PEAKS_RENOWN_KEYS = {
     [62290] = "BUTTON_HARATI",
     [62291] = "BUTTON_SINGULARITY",
 }
-local MIDNIGHT_HIGHEST_PEAKS_RENOWN_ATLASES = {
-    [62288] = "majorfactions_icons_light512",
-    [62289] = "majorfactions_icons_origin512",
-    [62290] = "majorfactions_icons_root512",
-    [62291] = "majorfactions_icons_sky512",
-}
 
+-- Which telescopes are used. When the game lists one criterion per telescope,
+-- that is used directly. When it only reports a count, LiteVault records the
+-- telescope nearest the player each time the count goes up (per character).
+local TELESCOPE_RECORD_RADIUS = 0.03
+local peaksLastCount = {}
+
+local function ReadPeaksCriteria(achievementID)
+    local list = {}
+    if not (GetAchievementNumCriteria and GetAchievementCriteriaInfo) then return list end
+    for index = 1, (GetAchievementNumCriteria(achievementID) or 0) do
+        local _, _, completed, quantity, required = GetAchievementCriteriaInfo(achievementID, index)
+        list[#list + 1] = { done = completed and true or false, quantity = tonumber(quantity) or 0, required = tonumber(required) or 0 }
+    end
+    return list
+end
+
+-- Telescopes used so far: (count, true) from a counted criterion, or (nil, false)
+-- when the game lists each telescope as its own criterion.
+local function GetPeaksUsedCount(achievementID, criteria)
+    if #criteria == 1 and criteria[1].required > 1 then
+        return math.min(criteria[1].quantity, criteria[1].required), true
+    end
+    return nil, false
+end
+
+local function GetTelescopeRecords(achievementID, create)
+    local db = LiteVaultDB and lv.PLAYER_KEY and LiteVaultDB[lv.PLAYER_KEY]
+    if type(db) ~= "table" then return nil end
+    if not db.telescopesUsed then
+        if not create then return nil end
+        db.telescopesUsed = {}
+    end
+    if not db.telescopesUsed[achievementID] and create then db.telescopesUsed[achievementID] = {} end
+    return db.telescopesUsed[achievementID]
+end
+
+function lv.RecordUsedTelescopes()
+    for achievementID, points in pairs(MIDNIGHT_HIGHEST_PEAKS_WAYPOINTS) do
+        local count, counted = GetPeaksUsedCount(achievementID, ReadPeaksCriteria(achievementID))
+        if counted then
+            local previous = peaksLastCount[achievementID]
+            peaksLastCount[achievementID] = count
+            if previous and count > previous and C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition then
+                local mapID = C_Map.GetBestMapForUnit("player")
+                local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+                local px, py
+                if position then px, py = position:GetXY() end
+                local records = px and GetTelescopeRecords(achievementID, true)
+                if records then
+                    local nearest, nearestDistance
+                    for index, point in ipairs(points) do
+                        if point.mapID == mapID and not records[index] then
+                            local dx, dy = point.x / 100 - px, point.y / 100 - py
+                            local distance = math.sqrt(dx * dx + dy * dy)
+                            if distance <= TELESCOPE_RECORD_RADIUS and (not nearestDistance or distance < nearestDistance) then
+                                nearest, nearestDistance = index, distance
+                            end
+                        end
+                    end
+                    if nearest then records[nearest] = true end
+                end
+            end
+        end
+    end
+end
+
+-- One state per telescope: "done", "not_started", or "unknown" when the game's
+-- count is higher than the telescopes LiteVault saw being used.
+function lv.GetTelescopeStates(achievementID, achieved)
+    local points = MIDNIGHT_HIGHEST_PEAKS_WAYPOINTS[achievementID] or {}
+    local states = {}
+    if achieved then
+        for index = 1, #points do states[index] = "done" end
+        return states
+    end
+    local criteria = ReadPeaksCriteria(achievementID)
+    local count, counted = GetPeaksUsedCount(achievementID, criteria)
+    if not counted then
+        if #criteria == #points then
+            for index = 1, #points do states[index] = criteria[index].done and "done" or "not_started" end
+        else
+            for index = 1, #points do states[index] = "unknown" end
+        end
+        return states
+    end
+    local records = GetTelescopeRecords(achievementID, false) or {}
+    local recorded = 0
+    for index = 1, #points do
+        if records[index] then recorded = recorded + 1 end
+    end
+    for index = 1, #points do
+        if records[index] then
+            states[index] = "done"
+        elseif count <= recorded then
+            states[index] = "not_started"
+        else
+            states[index] = "unknown"
+        end
+    end
+    return states
+end
 
 
 local ACH = {
@@ -1286,6 +1385,14 @@ local function SetAchievementTreasureWaypoint(mapID, x, y, title)
         return
     end
 
+    -- Some maps (inside Delves, for one) do not take a map pin without TomTom:
+    -- say so, with the coordinates, instead of doing nothing.
+    if C_Map and C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(mapID) then
+        print("|cff9933ff" .. (L["MSG_PREFIX"] or "LiteVault:") .. "|r " .. (L["MSG_TOMTOM_NOT_DETECTED"] or "TomTom not detected.")
+            .. " " .. string.format("%s (%.1f, %.1f)", displayTitle, x, y))
+        return
+    end
+
     if C_Map and C_Map.SetUserWaypoint and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
         local point = UiMapPoint.CreateFromCoordinates(mapID, nx, ny)
         if point then
@@ -1304,31 +1411,13 @@ local function CreateMetaAchievementHomeOverlay(parent, btn, note)
     box:SetPoint("BOTTOMRIGHT", note, "BOTTOMRIGHT", 10, -22)
     local overlay = parent:CreateTexture(nil, "OVERLAY", nil, 3)
     overlay:SetTexture("Interface\\AddOns\\LiteVault\\MetaOverlay.png")
-    overlay:SetTexCoord(248 / 1536, 1288 / 1536, 40 / 1024, 904 / 1024)
+    overlay:SetTexCoord(0, 1, 0, 1) -- MetaOverlay.png is pre-cropped to the frame
     overlay:SetPoint("TOPLEFT", box, "TOPLEFT", -18, 32)
     overlay:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 18, -24)
     overlay:SetBlendMode("BLEND")
     overlay:SetAlpha(0.98)
     box.Overlay = overlay
     return box
-end
-
-local function GetAchievementCriteriaRows(achievementID)
-    local rows = {}
-    local count = GetAchievementNumCriteria and GetAchievementNumCriteria(achievementID) or 0
-    if not GetAchievementCriteriaInfo then return rows end
-    for index = 1, count do
-        local desc, _, completed, quantity, requiredQuantity = GetAchievementCriteriaInfo(achievementID, index)
-        if desc and desc ~= "" then
-            rows[#rows + 1] = {
-                text = desc,
-                done = completed and true or false,
-                quantity = quantity,
-                requiredQuantity = requiredQuantity,
-            }
-        end
-    end
-    return rows
 end
 
 local function NormalizeAchievementTreasureName(text)
@@ -1427,11 +1516,6 @@ end
 local function SetProfitContentVisible(visible)
     if env.setProfitContentVisible then
         env.setProfitContentVisible(visible)
-    end
-end
-local function SetFolioContentVisible(visible)
-    if env.setFolioContentVisible then
-        env.setFolioContentVisible(visible)
     end
 end
 local function SetFactionCardsVisible(visible)
@@ -4400,6 +4484,19 @@ local function RefreshAchievementsButton()
     instancesTab.Text:SetTextColor(unpack(instActive and t.textPrimary or t.textSecondary))
     instancesTab:ClearAllPoints()
     instancesTab:SetPoint("LEFT", achievementsBtn, "RIGHT", -4, 0)
+
+    -- Restyle the tabs as a flat strip in the header.
+    if lv.StyleTopTab then
+        lv.StyleTopTab(optionsTab, optActive)
+        lv.StyleTopTab(dashboardTab, dashActive)
+        lv.StyleTopTab(profitTab, profitActive)
+        lv.StyleTopTab(factionsTab, factionActive)
+        lv.StyleTopTab(achievementsBtn, achActive)
+        lv.StyleTopTab(instancesTab, instActive)
+    end
+    if lv.LayoutWindowHeader then
+        lv.LayoutWindowHeader()
+    end
   end
 lv.RefreshAchievementsButton = RefreshAchievementsButton
 
@@ -4599,2356 +4696,6 @@ do
     end
 end
 
-local function LayoutAchievementHomeBlocksWithinBounds()
-    local parentLeft, parentTop = achievementHome:GetLeft(), achievementHome:GetTop()
-    local parentWidth, parentHeight = achievementHome:GetWidth(), achievementHome:GetHeight()
-    if not parentLeft or not parentTop or parentWidth <= 0 or parentHeight <= 0 then return end
-
-    local trackerBlocks = {
-        { button = home.treasureLaunchBtn, bottom = home.treasureLaunchNote },
-        { button = home.glyphHunterLaunchBtn, bottom = home.glyphRewardNote },
-        { button = home.delverLaunchBtn, bottom = home.delverRewardNote },
-        { button = home.peaksLaunchBtn, bottom = home.peaksLaunchNote },
-        { button = home.raresLaunchBtn, bottom = home.raresLaunchNote },
-        { button = home.loreLaunchBtn, bottom = home.loreLaunchNote },
-        { button = home.assaultVaultLaunchBtn, bottom = home.assaultVaultLaunchNote },
-        { button = home.honoredDeadLaunchBtn, bottom = home.honoredDeadLaunchNote },
-    }
-    local metaBlocks = {
-        { button = home.lightUpTheNightLaunchBtn, bottom = home.lightUpTheNightLaunchNote, visual = home.lightUpTheNightMetaOverlay and home.lightUpTheNightMetaOverlay.Overlay },
-        { button = home.ulatekLaunchBtn, bottom = home.ulatekLaunchNote, visual = home.ulatekLaunchMetaOverlay and home.ulatekLaunchMetaOverlay.Overlay },
-    }
-    home.trackersContent:SetShown(achievementHomeSection == "trackers")
-    home.metaContent:SetShown(achievementHomeSection == "meta")
-    for _, block in ipairs(trackerBlocks) do
-        block.button:SetShown(achievementHomeSection == "trackers")
-        block.bottom:SetShown(achievementHomeSection == "trackers")
-    end
-    for _, block in ipairs(metaBlocks) do
-        block.button:SetShown(achievementHomeSection == "meta")
-        block.bottom:SetShown(achievementHomeSection == "meta")
-        if block.visual then block.visual:SetShown(achievementHomeSection == "meta") end
-    end
-
-    local blocks = achievementHomeSection == "meta" and metaBlocks or trackerBlocks
-    local blockGap, edgePadding = 22, 8
-    local startX, startY = 18, 118
-    local buttonWidth = home.treasureLaunchBtn:GetWidth()
-    local columnStep = buttonWidth + 78
-    local usableBottom, usableRight = parentHeight - edgePadding, parentWidth - edgePadding
-    local x, y = startX, startY
-
-    for _, block in ipairs(blocks) do
-        if block.button:IsShown() then
-            local blockTop, blockBottom = block.button:GetTop(), block.bottom:GetBottom()
-            local visualTop = block.visual and block.visual:GetTop()
-            local visualBottom = block.visual and block.visual:GetBottom()
-            local topOffset = (visualTop and blockTop) and (visualTop - blockTop) or 0
-            local leftOffset = (block.visual and block.visual:GetLeft() and block.button:GetLeft()) and (block.button:GetLeft() - block.visual:GetLeft()) or 0
-            local blockWidth = (block.visual and block.visual:GetWidth()) or block.button:GetWidth()
-            if visualTop and visualBottom then
-                blockTop, blockBottom = visualTop, visualBottom
-            end
-            local blockHeight = (blockTop and blockBottom) and (blockTop - blockBottom) or block.button:GetHeight()
-            if y + blockHeight > usableBottom then x, y = x + columnStep, startY end
-            if x + blockWidth <= usableRight then
-                block.button:ClearAllPoints()
-                local layoutParent = achievementHomeSection == "meta" and home.metaContent or home.trackersContent
-                block.button:SetPoint("TOPLEFT", layoutParent, "TOPLEFT", x + leftOffset, -(y + topOffset))
-                y = y + blockHeight + blockGap
-            end
-        end
-    end
-end
-
-local function RenderAchievementsHome()
-    achievementsTitle:SetText(UIText("TITLE_ACHIEVEMENTS"))
-    achievementsSubtitle:SetText(UIText("DESC_ACHIEVEMENTS"))
-    glyphHunterBackBtn.Text:SetText(UIText("BUTTON_BACK"))
-    local rewardName = lv.GetLocalizedItemNameByID(ACH.REWARD_ITEM.CRIMSON_DRAGONHAWK, UIText("LABEL_UNKNOWN"))
-    local hasReward = HasAchievement(ACH.MIDNIGHT_GLYPH_HUNTER) and HasMountRewardFromItem(ACH.REWARD_ITEM.CRIMSON_DRAGONHAWK)
-    local rewardColor = hasReward and "|cff00ff00" or "|cffff8040"
-    home.glyphRewardText:SetText(string.format("%s: %s%s|r", UIText("LABEL_REWARD"), rewardColor, rewardName))
-    local delverRewardName = lv.GetLocalizedItemNameByID(ACH.REWARD_ITEM.GIGANTO_MANIS, UIText("LABEL_UNKNOWN"))
-    local delverHasReward = HasAchievement(ACH.GLORY_OF_THE_MIDNIGHT_DELVER) and HasMountRewardFromItem(ACH.REWARD_ITEM.GIGANTO_MANIS)
-    local delverRewardColor = delverHasReward and "|cff00ff00" or "|cffff8040"
-    home.delverRewardText:SetText(string.format("%s: %s%s|r", UIText("LABEL_REWARD"), delverRewardColor, delverRewardName))
-    LayoutAchievementHomeBlocksWithinBounds()
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderAchievementSelectionButtons(buttons, entries, selectedID)
-    local doneCount = 0
-    for i, info in ipairs(entries) do
-        local complete = HasAchievement(info.id)
-        if info.variants then
-            complete = false
-            for _, variant in ipairs(info.variants) do
-                if HasAchievement(variant.id) then complete = true break end
-            end
-        end
-        if complete then
-            doneCount = doneCount + 1
-        end
-        local btn = buttons[i]
-        local label = GetAchievementName(info.id, info.name)
-        if btn then
-            btn.Text:SetText(string.format("%s%s|r", complete and "|cff00ff00" or "|cffff5555", label))
-            local t = lv.GetTheme()
-            local selected = (selectedID == info.id)
-            if t then
-                btn:SetBackdropColor(unpack(selected and (t.buttonBgHover or t.buttonBg) or (t.buttonBgAlt or t.buttonBg)))
-                btn:SetBackdropBorderColor(unpack(selected and (t.borderHover or t.borderPrimary) or t.borderPrimary))
-                btn.Text:SetTextColor(unpack(t.textPrimary))
-            end
-        end
-    end
-    return doneCount
-end
-
-local function ResolveSelectedAchievement(entries, selectedID)
-    local resolvedID = selectedID or (entries[1] and entries[1].id or nil)
-    local selectedName, criteriaRows = nil, {}
-    for _, info in ipairs(entries) do
-        if info.id == resolvedID then
-            selectedName = GetAchievementName(info.id, info.name)
-            criteriaRows = GetAchievementCriteriaRows(info.id)
-            break
-        end
-    end
-    return resolvedID, selectedName, criteriaRows
-end
-
-local function ResolveSelectedAchievementWithDescription(entries, selectedID)
-    local resolvedID, selectedName, criteriaRows = ResolveSelectedAchievement(entries, selectedID)
-    if #criteriaRows == 0 and resolvedID then
-        local description = GetAchievementDescription(resolvedID)
-        if description and description ~= "" then
-            criteriaRows = {
-                { text = description, done = HasAchievement(resolvedID) }
-            }
-        end
-    end
-    return resolvedID, selectedName, criteriaRows
-end
-
-local function SetItemRewardDisplay(icon, label, button, rewardInfo, emptyText, extraTooltipLine)
-    if rewardInfo and rewardInfo.type == "item" and rewardInfo.itemID then
-        local displayText = rewardInfo.label and lv.LocalizeDisplayText(rewardInfo.label, rewardInfo.label) or lv.GetLocalizedItemNameByID(rewardInfo.itemID, "Item")
-        icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(rewardInfo.itemID) or nil)
-        icon:Show()
-        label:Show()
-        label:SetText(displayText)
-        button:Show()
-        button:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if GameTooltip.SetItemByID then
-                GameTooltip:SetItemByID(rewardInfo.itemID)
-            else
-                GameTooltip:SetText(displayText or UIText("LABEL_REWARD"), 1, 0.82, 0)
-            end
-            if extraTooltipLine and extraTooltipLine ~= "" then
-                GameTooltip:AddLine(extraTooltipLine, 0.8, 0.8, 0.8, true)
-            end
-            GameTooltip:Show()
-        end)
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        return
-    end
-    if rewardInfo and rewardInfo.label and rewardInfo.label ~= "" then
-        local displayText = lv.LocalizeDisplayText(rewardInfo.label, rewardInfo.label)
-        icon:Hide()
-        label:Show()
-        label:SetText(displayText)
-        button:Show()
-        button:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(displayText, 1, 0.82, 0)
-            if extraTooltipLine and extraTooltipLine ~= "" then
-                GameTooltip:AddLine(extraTooltipLine, 0.8, 0.8, 0.8, true)
-            end
-            GameTooltip:Show()
-        end)
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        return
-    end
-    icon:Hide()
-    if emptyText and emptyText ~= "" then
-        label:Show()
-        label:SetText(emptyText)
-    else
-        label:SetText("")
-        label:Hide()
-    end
-    button:Hide()
-    button:SetScript("OnEnter", nil)
-    button:SetScript("OnLeave", nil)
-end
-
-local function GetAchievementRewardFallback(achievementID)
-    if not achievementID or not GetAchievementInfo then
-        return nil
-    end
-    local rewardText = select(11, GetAchievementInfo(achievementID))
-    if type(rewardText) == "string" and rewardText ~= "" then
-        return { label = rewardText }
-    end
-    return nil
-end
-
-local function SetSharedLootDisplay(titleLabel, slots, items)
-    if items and #items > 0 then
-        titleLabel:Show()
-        for i, slot in ipairs(slots) do
-            local info = items[i]
-            if info and info.itemID then
-                local displayText = info.label and lv.LocalizeDisplayText(info.label, info.label) or lv.GetLocalizedItemNameByID(info.itemID, "Item")
-                slot.icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(info.itemID) or nil)
-                slot.icon:Show()
-                slot.label:SetText(displayText)
-                slot.label:Show()
-                slot.button:Show()
-                slot.button:SetScript("OnEnter", function(self)
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    if GameTooltip.SetItemByID then
-                        GameTooltip:SetItemByID(info.itemID)
-                    else
-                        GameTooltip:SetText(displayText, 1, 0.82, 0)
-                    end
-                    if info.note and info.note ~= "" then
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine(UIText(info.note, info.note), 0.8, 0.8, 0.8, true)
-                    end
-                    GameTooltip:Show()
-                end)
-                slot.button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            else
-                slot.icon:Hide()
-                slot.label:SetText("")
-                slot.label:Hide()
-                slot.button:Hide()
-                slot.button:SetScript("OnEnter", nil)
-                slot.button:SetScript("OnLeave", nil)
-            end
-        end
-        return
-    end
-    titleLabel:Hide()
-    for _, slot in ipairs(slots) do
-        slot.icon:Hide()
-        slot.label:SetText("")
-        slot.label:Hide()
-        slot.button:Hide()
-        slot.button:SetScript("OnEnter", nil)
-        slot.button:SetScript("OnLeave", nil)
-    end
-end
-
-local function SetRareRewardIcons(btn, rewards)
-    local rewardSlots = {
-        { icon = btn.rewardIcon, button = btn.rewardButton },
-        { icon = btn.rewardIcon2, button = btn.rewardButton2 },
-        { icon = btn.rewardIcon3, button = btn.rewardButton3 },
-    }
-    for slotIndex, slot in ipairs(rewardSlots) do
-        local rewardInfo = rewards and rewards[slotIndex] or nil
-        if rewardInfo and rewardInfo.itemID then
-            slot.icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(rewardInfo.itemID) or nil)
-            slot.icon:Show()
-            slot.button:Show()
-            slot.button:SetScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                if GameTooltip.SetItemByID then
-                    GameTooltip:SetItemByID(rewardInfo.itemID)
-                else
-                    local tooltipText = rewardInfo.label and lv.LocalizeDisplayText(rewardInfo.label, rewardInfo.label) or lv.GetLocalizedItemNameByID(rewardInfo.itemID, "Item")
-                    GameTooltip:SetText(tooltipText, 1, 0.82, 0)
-                end
-                GameTooltip:Show()
-            end)
-            slot.button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        else
-            slot.icon:Hide()
-            slot.button:Hide()
-            slot.button:SetScript("OnEnter", nil)
-            slot.button:SetScript("OnLeave", nil)
-        end
-    end
-end
-
-local function SetRareDetailButton(btn, info, isRareDone, fallbackLabel)
-    btn.Text:SetText(string.format("%s%s|r", isRareDone and "|cff00ff00" or "|cffff5555", info.name or info.label or fallbackLabel))
-    SetRareRewardIcons(btn, info.rewards)
-    btn:SetScript("OnClick", function()
-        local target = info
-        if info.steps and IsShiftKeyDown and IsShiftKeyDown() then target = info.steps[1] or info end
-        if target.mapID and target.x and target.y then
-            SetAchievementTreasureWaypoint(target.mapID, target.x, target.y, target.name or info.name or info.label or fallbackLabel)
-        end
-    end)
-    btn:SetScript("OnEnter", function(self)
-        local t = lv.GetTheme()
-        self:SetBackdropBorderColor(unpack(t.borderHover))
-        self:SetBackdropColor(unpack(t.buttonBgHover))
-        self.Text:SetTextColor(unpack(t.textPrimary))
-        if info.mapID and info.x and info.y then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(info.name or info.label or fallbackLabel, 1, 0.82, 0)
-            GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-            if info.note and info.note ~= "" then
-                GameTooltip:AddLine(UIText(info.note, info.note), 0.8, 0.8, 0.8, true)
-            end
-            if info.steps and #info.steps > 1 then
-                local entrance, destination = info.steps[1], info.steps[#info.steps]
-                GameTooltip:AddLine(string.format(UIText("TOOLTIP_ENTRANCE_COORDINATES_FMT"), entrance.x, entrance.y, entrance.mapID), 0.85, 0.85, 0.85)
-                GameTooltip:AddLine(string.format(UIText("TOOLTIP_INSCRIPTION_COORDINATES_FMT"), destination.x, destination.y, destination.mapID), 0.85, 0.85, 0.85)
-                GameTooltip:AddLine(UIText("TOOLTIP_ENTRANCE_INSCRIPTION_CLICK_INSTRUCTIONS"), 0.8, 0.8, 0.8)
-            end
-            if info.rep and info.rep ~= "" then
-                GameTooltip:AddLine(info.rep, 0.85, 0.85, 0.85)
-            end
-            GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-            GameTooltip:Show()
-        end
-    end)
-    btn:SetScript("OnLeave", function(self)
-        local t = lv.GetTheme()
-        self:SetBackdropBorderColor(unpack(t.borderPrimary))
-        self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-        self.Text:SetTextColor(unpack(t.textPrimary))
-        GameTooltip:Hide()
-    end)
-    btn:Show()
-end
-
-local function HideRareDetailButton(btn)
-    btn.Text:SetText("")
-    btn.rewardIcon:Hide()
-    btn.rewardButton:Hide()
-    btn.rewardButton:SetScript("OnEnter", nil)
-    btn.rewardButton:SetScript("OnLeave", nil)
-    btn.rewardIcon2:Hide()
-    btn.rewardButton2:Hide()
-    btn.rewardButton2:SetScript("OnEnter", nil)
-    btn.rewardButton2:SetScript("OnLeave", nil)
-    btn.rewardIcon3:Hide()
-    btn.rewardButton3:Hide()
-    btn.rewardButton3:SetScript("OnEnter", nil)
-    btn.rewardButton3:SetScript("OnLeave", nil)
-    btn:SetScript("OnClick", nil)
-    btn:SetScript("OnEnter", nil)
-    btn:SetScript("OnLeave", nil)
-    btn:Hide()
-end
-
-local function SetPeaksWaypointRows(rows, waypointRows, renownLabel)
-    for i, row in ipairs(rows) do
-        row.Text:SetText("")
-        if row.RenownText then
-            row.RenownText:SetText("")
-        end
-        row:SetScript("OnClick", nil)
-        row:SetScript("OnEnter", nil)
-        row:SetScript("OnLeave", nil)
-        row:Hide()
-        local info = waypointRows and waypointRows[i]
-        if info then
-            row.Text:SetText(string.format("%.2f, %.2f - %s", info.x, info.y, info.name))
-            if row.RenownText then
-                row.RenownText:SetText(renownLabel and string.format(UIText("LABEL_100_RENOWN_FMT"), renownLabel) or "")
-            end
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                if self.Text then
-                    self.Text:SetTextColor(1, 0.82, 0)
-                end
-                if self.RenownText then
-                    self.RenownText:SetTextColor(0.85, 0.85, 0.85)
-                end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                if renownLabel then
-                    GameTooltip:AddLine(string.format(UIText("LABEL_100_RENOWN_FMT"), renownLabel), 1, 0.82, 0)
-                end
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme and lv.GetTheme() or nil
-                if self.Text and t then
-                    self.Text:SetTextColor(unpack(t.textPrimary))
-                end
-                if self.RenownText and t then
-                    self.RenownText:SetTextColor(unpack(t.textSecondary))
-                end
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        end
-    end
-end
-
-local function RenderRaresAchievementsView()
-    local doneCount = RenderAchievementSelectionButtons(rares.achievementButtons, MIDNIGHT_RARES_OF_MIDNIGHT, rares.selectedAchievementID)
-    local selectedName, criteriaRows
-    rares.selectedAchievementID, selectedName, criteriaRows = ResolveSelectedAchievement(MIDNIGHT_RARES_OF_MIDNIGHT, rares.selectedAchievementID)
-    local completedRareLookup = {}
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                completedRareLookup[normalizedName] = rowInfo.done and true or false
-            end
-        end
-    end
-    achievementsTitle:SetText(UIText("Rares of Midnight"))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_ACHIEVEMENT"), doneCount, #MIDNIGHT_RARES_OF_MIDNIGHT))
-    rares.summary:SetText(UIText("TEXT_MIDNIGHT_RARES_TRACKER_DESCRIPTION"))
-    rares.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), selectedName or UIText("LABEL_UNKNOWN")))
-    SetItemRewardDisplay(rares.rewardIcon, rares.rewardLabel, rares.rewardButton, MIDNIGHT_RARES_REWARDS[rares.selectedAchievementID], "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    SetSharedLootDisplay(rares.sharedLootTitle, rares.sharedLootSlots, MIDNIGHT_RARES_SHARED_LOOT[rares.selectedAchievementID])
-
-    local detailRows = MIDNIGHT_RARES_DETAILS[rares.selectedAchievementID] or {}
-    for i, btn in ipairs(rares.criteriaRows) do
-        local info = detailRows[i]
-        if info then
-            local isRareDone = completedRareLookup[NormalizeAchievementTreasureName(info.name or info.label or ("Rare " .. i))] and true or false
-            SetRareDetailButton(btn, info, isRareDone, string.format("Rare %d", i))
-        else
-            HideRareDetailButton(btn)
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderLoreObjectTracker(config)
-    local criteriaRows = GetAchievementCriteriaRows(config.id)
-    local completedLookup, completedCount = {}, 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        local normalizedName = rowInfo and rowInfo.text and NormalizeAchievementTreasureName(rowInfo.text)
-        if normalizedName then
-            completedLookup[normalizedName] = rowInfo.done and true or false
-            if rowInfo.done then completedCount = completedCount + 1 end
-        end
-    end
-    achievementsTitle:SetText(GetAchievementName(config.id, config.name))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_CRITERIA"), completedCount, #config.objects))
-    studentOfHissstory.summary:SetText(UIText(config.description or "Discover all of the lore objects found on the Coiled Isle."))
-    studentOfHissstory.criteriaTitle:SetText(UIText("LABEL_REWARD"))
-    SetItemRewardDisplay(studentOfHissstory.rewardIcon, studentOfHissstory.rewardLabel, studentOfHissstory.rewardButton, config.reward)
-    for i, btn in ipairs(studentOfHissstory.rows) do
-        local info = config.objects[i]
-        if info then
-            SetRareDetailButton(btn, info, completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false, string.format("Lore %d", i))
-        else
-            HideRareDetailButton(btn)
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do panel:Hide() end
-end
-
-local function RenderStudentOfHissstoryView()
-    RenderLoreObjectTracker(ACH.STUDENT_OF_HISSSTORY_CONFIG)
-end
-
-local function RenderDelverAchievementsView()
-    local doneCount = RenderAchievementSelectionButtons(delverAchievementButtons, MIDNIGHT_DELVER_CRITERIA, delverSelectedAchievementID)
-    local selectedName, criteriaRows
-    delverSelectedAchievementID, selectedName, criteriaRows = ResolveSelectedAchievementWithDescription(MIDNIGHT_DELVER_CRITERIA, delverSelectedAchievementID)
-    achievementsTitle:SetText(UIText("Glory of the Midnight Delver"))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_CRITERIA"), doneCount, #MIDNIGHT_DELVER_CRITERIA))
-    delverSummary:SetText(UIText("TEXT_MIDNIGHT_DELVER_META_INSTRUCTION"))
-    delverDetailTitle:SetText(string.format("%s: %s", UIText("LABEL_CRITERIA"), selectedName or UIText("LABEL_UNKNOWN")))
-    for i, row in ipairs(delverCriteriaRows) do
-        local info = criteriaRows[i]
-        if info then
-            row:SetText(string.format("%s%s|r", info.done and "|cff00ff00" or "|cffff5555", info.text))
-            row:Show()
-        else
-            row:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderPeaksAchievementsView()
-    local doneCount = RenderAchievementSelectionButtons(peaksAchievementButtons, MIDNIGHT_HIGHEST_PEAKS_CRITERIA, peaksSelectedAchievementID)
-    local selectedName, criteriaRows
-    peaksSelectedAchievementID, selectedName, criteriaRows = ResolveSelectedAchievementWithDescription(MIDNIGHT_HIGHEST_PEAKS_CRITERIA, peaksSelectedAchievementID)
-    achievementsTitle:SetText(GetAchievementName(ACH.MIDNIGHT_HIGHEST_PEAKS, UIText("Midnight, the Highest Peaks")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_CRITERIA"), doneCount, #MIDNIGHT_HIGHEST_PEAKS_CRITERIA))
-    peaksSummary:SetText(UIText("TEXT_TELESCOPE_ZONE_REQUIREMENT"))
-    peaksCriteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), selectedName or UIText("LABEL_UNKNOWN")))
-    SetItemRewardDisplay(peaksRewardIcon, peaksRewardLabel, peaksRewardButton, MIDNIGHT_HIGHEST_PEAKS_REWARDS[peaksSelectedAchievementID], "")
-    peaksDetailTitle:SetText(UIText("LABEL_DETAILS"))
-    local waypointRows = MIDNIGHT_HIGHEST_PEAKS_WAYPOINTS[peaksSelectedAchievementID]
-    if waypointRows and #waypointRows > 0 then
-        local renownKey = MIDNIGHT_HIGHEST_PEAKS_RENOWN_KEYS[peaksSelectedAchievementID]
-        local renownLabel = (renownKey and L[renownKey] and L[renownKey] ~= renownKey) and L[renownKey] or nil
-        SetPeaksWaypointRows(peaksCriteriaRows, waypointRows, renownLabel)
-    else
-        for i, row in ipairs(peaksCriteriaRows) do
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            local info = criteriaRows[i]
-            if info then
-                row.Text:SetText(string.format("%s%s|r", info.done and "|cff00ff00" or "|cffff5555", info.text))
-                if row.RenownText then
-                    row.RenownText:SetText("")
-                end
-                row:Show()
-            else
-                row.Text:SetText("")
-                if row.RenownText then
-                    row.RenownText:SetText("")
-                end
-                row:Hide()
-            end
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderGlyphHunterAchievementsView()
-    local zones = lv.GetMidnightGlyphZones and lv.GetMidnightGlyphZones() or nil
-    if not zones or #zones == 0 then
-        achievementsEmpty:Show()
-        achievementsSubtitle:SetText(UIText("MSG_NO_ACHIEVEMENT_DATA"))
-        for _, panel in ipairs(achievementPanels) do
-            panel:Hide()
-        end
-        achievementsContent:SetHeight(120)
-        return
-    end
-
-    achievementsEmpty:Hide()
-    local totalDone, totalCount = 0, 0
-    for idx, zoneData in ipairs(zones) do
-        local panel = achievementPanels[idx]
-        if panel then
-            local done, total = (lv.CountCompletedGlyphs and lv.CountCompletedGlyphs(zoneData)) or 0, (zoneData.glyphs and #zoneData.glyphs or 0)
-            totalDone = totalDone + done
-            totalCount = totalCount + total
-            panel.header:SetText(string.format("|cffffffcc%s: |cffffff00%d/%d|r", zoneData.zoneName, done, total))
-
-            for buttonIndex, btn in ipairs(panel.buttons) do
-                btn:Hide()
-                btn:SetScript("OnClick", nil)
-                btn:SetScript("OnEnter", nil)
-                btn:SetScript("OnLeave", nil)
-                local glyph = zoneData.glyphs and zoneData.glyphs[buttonIndex]
-                if glyph then
-                    local glyphDone = lv.IsGlyphCompleted and lv.IsGlyphCompleted(zoneData, glyph)
-                    local color = glyphDone and "|cff00ff00" or "|cffff5555"
-                    btn.text:SetText(string.format("%s%s|r", color, glyph.label or string.format("%.2f, %.2f", glyph.x or 0, glyph.y or 0)))
-                    btn:SetScript("OnClick", function()
-                        if lv.SetGlyphWaypoint then
-                            lv.SetGlyphWaypoint(glyph, zoneData)
-                        end
-                    end)
-                    btn:SetScript("OnEnter", function()
-                        if GameTooltip then
-                            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-                            GameTooltip:SetText(glyph.label or zoneData.zoneName, 1, 0.82, 0)
-                            if glyph.x and glyph.y then
-                                GameTooltip:AddLine(string.format("%.2f, %.2f", glyph.x, glyph.y), 0.8, 0.8, 0.8)
-                            end
-                            GameTooltip:Show()
-                        end
-                    end)
-                    btn:SetScript("OnLeave", function()
-                        if GameTooltip then GameTooltip:Hide() end
-                    end)
-                    btn:Show()
-                end
-            end
-            panel:Show()
-        end
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.MIDNIGHT_GLYPH_HUNTER, UIText("TITLE_MIDNIGHT_GLYPH_HUNTER")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_GLYPHS_COLLECTED"), totalDone, totalCount))
-    achievementsContent:SetHeight(#zones > 4 and 656 or 440)
-end
-
-local function RenderTreasureAchievementsView()
-    local doneCount = 0
-    for i, info in ipairs(TREASURES_OF_MIDNIGHT) do
-        local complete = HasAchievement(info.id)
-        if complete then
-            doneCount = doneCount + 1
-        end
-        local btn = treasureAchievementButtons[i]
-        local label = GetAchievementName(info.id, info.name)
-        if btn then
-            btn.Text:SetText(string.format("%s%s|r", complete and "|cff00ff00" or "|cffff5555", label))
-            local t = lv.GetTheme()
-            local selected = (treasureSelectedAchievementID == info.id)
-            if t then
-                btn:SetBackdropColor(unpack(selected and (t.buttonBgHover or t.buttonBg) or (t.buttonBgAlt or t.buttonBg)))
-                btn:SetBackdropBorderColor(unpack(selected and (t.borderHover or t.borderPrimary) or t.borderPrimary))
-                btn.Text:SetTextColor(unpack(t.textPrimary))
-            end
-        end
-    end
-    if not treasureSelectedAchievementID then
-        treasureSelectedAchievementID = TREASURES_OF_MIDNIGHT[1] and TREASURES_OF_MIDNIGHT[1].id or nil
-    end
-    local selectedName, rewardText, selectedTreasureInfo = nil, nil, nil
-    local criteriaRows = {}
-    local completedTreasureLookup = {}
-    for _, info in ipairs(TREASURES_OF_MIDNIGHT) do
-        if info.id == treasureSelectedAchievementID then
-            selectedName = GetAchievementName(info.id, info.name)
-            rewardText = GetAchievementRewardText(info.id)
-            selectedTreasureInfo = info
-            criteriaRows = GetAchievementCriteriaRows(info.id)
-            for _, rowInfo in ipairs(criteriaRows) do
-                if rowInfo and rowInfo.text then
-                    local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-                    if normalizedName then
-                        completedTreasureLookup[normalizedName] = rowInfo.done and true or false
-                    end
-                end
-            end
-            if #criteriaRows == 0 then
-                local description = GetAchievementDescription(info.id)
-                if description and description ~= "" then
-                    criteriaRows = {
-                        { text = description, done = HasAchievement(info.id) }
-                    }
-                end
-            end
-            break
-        end
-    end
-    achievementsTitle:SetText(UIText("Treasures of Midnight"))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_ACHIEVEMENT"), doneCount, #TREASURES_OF_MIDNIGHT))
-    treasureSummary:SetText(UIText("TEXT_MIDNIGHT_TREASURES_TRACKER_DESCRIPTION"))
-    treasureDetailTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), selectedName or UIText("LABEL_UNKNOWN")))
-    local achievementRewardInfo = GetAchievementRewardDisplayInfo(treasureSelectedAchievementID, rewardText)
-    if achievementRewardInfo and achievementRewardInfo.icon then
-        treasureRewardText:Hide()
-        treasureRewardIcon:SetTexture(achievementRewardInfo.icon)
-        treasureRewardIcon:Show()
-        treasureRewardLabel:SetText(lv.LocalizeDisplayText(achievementRewardInfo.label or "", achievementRewardInfo.label or ""))
-        treasureRewardLabel:Show()
-        treasureRewardButton:Show()
-        treasureRewardButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if achievementRewardInfo.tooltipType == "item" and achievementRewardInfo.tooltipValue and GameTooltip.SetItemByID then
-                GameTooltip:SetItemByID(achievementRewardInfo.tooltipValue)
-            elseif achievementRewardInfo.tooltipType == "mount" and achievementRewardInfo.tooltipValue and GameTooltip.SetSpellByID then
-                GameTooltip:SetSpellByID(achievementRewardInfo.tooltipValue)
-            else
-                local tooltipText = achievementRewardInfo.label or (selectedName or UIText("LABEL_UNKNOWN"))
-                GameTooltip:SetText(lv.LocalizeDisplayText(tooltipText, tooltipText), 1, 0.82, 0)
-            end
-            GameTooltip:Show()
-        end)
-        treasureRewardButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    elseif achievementRewardInfo and achievementRewardInfo.label and achievementRewardInfo.label ~= "" then
-        treasureRewardIcon:Hide()
-        treasureRewardLabel:Hide()
-        treasureRewardButton:Hide()
-        treasureRewardText:Show()
-        treasureRewardText:SetText(lv.LocalizeDisplayText(achievementRewardInfo.label, achievementRewardInfo.label))
-    elseif rewardText and rewardText ~= "" then
-        treasureRewardIcon:Hide()
-        treasureRewardLabel:Hide()
-        treasureRewardButton:Hide()
-        treasureRewardText:Show()
-        treasureRewardText:SetText(rewardText)
-    else
-        treasureRewardIcon:Hide()
-        treasureRewardLabel:Hide()
-        treasureRewardButton:Hide()
-        treasureRewardText:Show()
-        treasureRewardText:SetText("|cff999999" .. UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED") .. "|r")
-    end
-    for _, row in ipairs(treasureCriteriaRows) do
-        row:SetText("")
-        row:Hide()
-    end
-    local currentY = 0
-    local content = treasureCriteriaRows[1] and treasureCriteriaRows[1]:GetParent()
-    if selectedTreasureInfo and selectedTreasureInfo.note and treasureCriteriaRows[1] then
-        local noteRow = treasureCriteriaRows[1]
-        noteRow:ClearAllPoints()
-        noteRow:SetPoint("TOPLEFT", 0, -currentY)
-        noteRow:SetText("|cffffd100" .. UIText("LABEL_NOTE") .. ":|r " .. UIText(selectedTreasureInfo.note, selectedTreasureInfo.note))
-        noteRow:Show()
-        currentY = currentY + math.max(20, noteRow:GetStringHeight() + 8)
-    end
-
-    local activeTreasures = selectedTreasureInfo and selectedTreasureInfo.treasures or {}
-    if not treasureSelectedEntry or not activeTreasures[treasureSelectedEntry] then
-        treasureSelectedEntry = nil
-    end
-
-    for _, btnStep in ipairs(treasureStepButtons) do
-        btnStep:Hide()
-        btnStep:SetScript("OnClick", nil)
-        btnStep:SetScript("OnEnter", nil)
-        btnStep:SetScript("OnLeave", nil)
-    end
-
-    local stepIndex = 1
-    for i, btn in ipairs(treasureButtons) do
-        local treasure = activeTreasures[i]
-        if treasure then
-            local currentIndex = i
-            local currentTreasure = treasure
-            btn:ClearAllPoints()
-            btn:SetPoint("TOPLEFT", 0, -currentY)
-            btn:SetSize(740, 22)
-            local isTreasureDone = completedTreasureLookup[NormalizeAchievementTreasureName(currentTreasure.name)] and true or false
-            btn.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isTreasureDone and "|cff00ff00" or "|cffff5555", currentTreasure.x, currentTreasure.y, currentTreasure.name))
-            local rewardList = currentTreasure.rewards or (currentTreasure.reward and { currentTreasure.reward }) or nil
-            local rewardSlots = {
-                { icon = btn.rewardIcon, label = btn.rewardLabel, button = btn.rewardButton },
-                { icon = btn.rewardIcon2, label = btn.rewardLabel2, button = btn.rewardButton2 },
-            }
-            for slotIndex, slot in ipairs(rewardSlots) do
-                local rewardInfo = rewardList and rewardList[slotIndex] or nil
-                local iconTexture, tooltipType, tooltipValue, rewardLabelText = nil, nil, nil, nil
-                if rewardInfo and rewardInfo.type == "item" and rewardInfo.itemID then
-                    iconTexture = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(rewardInfo.itemID)
-                    tooltipType = "item"
-                    tooltipValue = rewardInfo.itemID
-                    rewardLabelText = rewardInfo.label and lv.LocalizeDisplayText(rewardInfo.label, rewardInfo.label) or lv.GetLocalizedItemNameByID(rewardInfo.itemID, "Item")
-                elseif rewardInfo and rewardInfo.type == "mount" and rewardInfo.name then
-                    local mountInfo = GetMountRewardInfoByName(rewardInfo.name)
-                    if mountInfo then
-                        iconTexture = mountInfo.icon
-                        tooltipType = "mount"
-                        tooltipValue = mountInfo.spellID
-                    end
-                    rewardLabelText = lv.LocalizeDisplayText(rewardInfo.label or ("Mount: " .. rewardInfo.name), rewardInfo.label or ("Mount: " .. rewardInfo.name))
-                end
-                if rewardInfo and iconTexture then
-                    slot.icon:SetTexture(iconTexture)
-                    slot.icon:Show()
-                    slot.label:SetText(rewardLabelText or "")
-                    slot.label:Show()
-                    slot.button:Show()
-                    slot.button:SetScript("OnEnter", function(self)
-                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                        if tooltipType == "item" and tooltipValue and GameTooltip.SetItemByID then
-                            GameTooltip:SetItemByID(tooltipValue)
-                        elseif tooltipType == "mount" and tooltipValue and GameTooltip.SetSpellByID then
-                            GameTooltip:SetSpellByID(tooltipValue)
-                        else
-                            GameTooltip:SetText(currentTreasure.name, 1, 0.82, 0)
-                        end
-                        GameTooltip:Show()
-                    end)
-                    slot.button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-                else
-                    slot.icon:Hide()
-                    slot.label:SetText("")
-                    slot.label:Hide()
-                    slot.button:Hide()
-                    slot.button:SetScript("OnEnter", nil)
-                    slot.button:SetScript("OnLeave", nil)
-                end
-            end
-            btn:Show()
-            btn:SetScript("OnClick", function()
-                local now = GetTime and GetTime() or 0
-                if treasureCollapseCooldownIndex == currentIndex and treasureCollapseCooldownUntil and now < treasureCollapseCooldownUntil then
-                    return
-                end
-                if currentTreasure.steps then
-                    if treasureSelectedEntry == currentIndex then
-                        treasureSelectedEntry = nil
-                        treasureCollapseCooldownIndex = currentIndex
-                        treasureCollapseCooldownUntil = now + 0.30
-                    else
-                        treasureSelectedEntry = currentIndex
-                        treasureCollapseCooldownIndex = nil
-                        treasureCollapseCooldownUntil = nil
-                    end
-                else
-                    SetAchievementTreasureWaypoint(currentTreasure.mapID, currentTreasure.x, currentTreasure.y, currentTreasure.name)
-                    treasureSelectedEntry = nil
-                    treasureCollapseCooldownIndex = nil
-                    treasureCollapseCooldownUntil = nil
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                if currentTreasure.note then
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:SetText(currentTreasure.name, 1, 0.82, 0)
-                    GameTooltip:AddLine(UIText(currentTreasure.note, currentTreasure.note), 1, 1, 1, true)
-                    GameTooltip:Show()
-                end
-            end)
-            btn:SetScript("OnLeave", function(self)
-                GameTooltip:Hide()
-                local t = lv.GetTheme()
-                local selected = (treasureSelectedEntry == currentIndex)
-                self:SetBackdropBorderColor(unpack(selected and (t.borderHover or t.borderPrimary) or t.borderPrimary))
-                self:SetBackdropColor(unpack(selected and (t.buttonBgHover or t.buttonBg) or (t.buttonBgAlt or t.buttonBg)))
-            end)
-            local t = lv.GetTheme()
-            if t then
-                local selected = (treasureSelectedEntry == currentIndex)
-                btn:SetBackdropBorderColor(unpack(selected and (t.borderHover or t.borderPrimary) or t.borderPrimary))
-                btn:SetBackdropColor(unpack(selected and (t.buttonBgHover or t.buttonBg) or (t.buttonBgAlt or t.buttonBg)))
-            end
-            currentY = currentY + 26
-            if treasureSelectedEntry == currentIndex and currentTreasure.steps then
-                currentY = currentY + 2
-                for _, step in ipairs(currentTreasure.steps) do
-                    local currentStep = step
-                    local btnStep = treasureStepButtons[stepIndex]
-                    if btnStep then
-                        btnStep:ClearAllPoints()
-                        btnStep:SetPoint("TOPLEFT", 20, -currentY)
-                        btnStep:SetSize(720, 20)
-                        btnStep.Text:SetText(string.format("%.2f, %.2f - %s", currentStep.x, currentStep.y, currentStep.text))
-                        btnStep:Show()
-                        btnStep:SetScript("OnClick", function()
-                            SetAchievementTreasureWaypoint(currentStep.mapID or currentTreasure.mapID, currentStep.x, currentStep.y, currentTreasure.name)
-                        end)
-                        btnStep:SetScript("OnEnter", function(self)
-                            local t = lv.GetTheme()
-                            self:SetBackdropBorderColor(unpack(t.borderHover))
-                            self:SetBackdropColor(unpack(t.buttonBgHover))
-                        end)
-                        btnStep:SetScript("OnLeave", function(self)
-                            local t = lv.GetTheme()
-                            self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                            self:SetBackdropColor(unpack(t.dataBoxBgAlt or t.dataBoxBg))
-                        end)
-                        local t = lv.GetTheme()
-                        if t then
-                            btnStep:SetBackdropBorderColor(unpack(t.borderPrimary))
-                            btnStep:SetBackdropColor(unpack(t.dataBoxBgAlt or t.dataBoxBg))
-                        end
-                        currentY = currentY + 24
-                        stepIndex = stepIndex + 1
-                    end
-                end
-                currentY = currentY + 4
-            end
-        else
-            btn:Hide()
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-        end
-    end
-    if content then
-        content:SetHeight(math.max(1, currentY + 8))
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderEverPaintingView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.EVER_PAINTING)
-    local completedLookup = {}
-    local seenCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    seenCount = seenCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.EVER_PAINTING) then
-        statusText = UIText("STATUS_DONE")
-    elseif seenCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.EVER_PAINTING, UIText("Ever-Painting")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    everPainting.summary:SetText(string.format(UIText("TEXT_EVER_PAINTING_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), seenCount, #EVER_PAINTING_ENTRIES))
-    everPainting.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.EVER_PAINTING, UIText("Ever-Painting"))))
-    SetItemRewardDisplay(everPainting.rewardIcon, everPainting.rewardLabel, everPainting.rewardButton, EVER_PAINTING_REWARD, "")
-    everPainting.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    everPainting.emptyText:SetShown(#EVER_PAINTING_ENTRIES == 0)
-    for i, row in ipairs(everPainting.rows or {}) do
-        local info = EVER_PAINTING_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderRunestoneRushView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.RUNESTONE_RUSH)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.RUNESTONE_RUSH) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.RUNESTONE_RUSH, UIText("Runestone Rush")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    runestoneRush.summary:SetText(string.format(UIText("TEXT_RUNESTONE_RUSH_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #RUNESTONE_RUSH_ENTRIES))
-    runestoneRush.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.RUNESTONE_RUSH, UIText("Runestone Rush"))))
-    SetItemRewardDisplay(runestoneRush.rewardIcon, runestoneRush.rewardLabel, runestoneRush.rewardButton, RUNESTONE_RUSH_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    runestoneRush.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    runestoneRush.emptyText:SetShown(#RUNESTONE_RUSH_ENTRIES == 0)
-    for i, row in ipairs(runestoneRush.rows or {}) do
-        local info = RUNESTONE_RUSH_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_CHARGE_INSTRUCTION"), 0.8, 0.8, 0.8, true)
-                if info.boss and info.boss ~= "" then
-                    GameTooltip:AddLine(string.format(UIText("TOOLTIP_ACHIEVEMENT_CREDIT_FROM_FMT"), info.boss), 1, 0.82, 0, true)
-                end
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderPartyMustGoOnView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.THE_PARTY_MUST_GO_ON)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.THE_PARTY_MUST_GO_ON) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.THE_PARTY_MUST_GO_ON, UIText("The Party Must Go On")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    partyMustGoOn.summary:SetText(string.format(UIText("TEXT_FACTION_INVITE_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #THE_PARTY_MUST_GO_ON_ENTRIES))
-    partyMustGoOn.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.THE_PARTY_MUST_GO_ON, UIText("The Party Must Go On"))))
-    SetItemRewardDisplay(partyMustGoOn.rewardIcon, partyMustGoOn.rewardLabel, partyMustGoOn.rewardButton, THE_PARTY_MUST_GO_ON_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    partyMustGoOn.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    partyMustGoOn.emptyText:SetShown(#THE_PARTY_MUST_GO_ON_ENTRIES == 0)
-    for i, row in ipairs(partyMustGoOn.rows or {}) do
-        local info = THE_PARTY_MUST_GO_ON_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            if info.x and info.y then
-                row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            else
-                row.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffff5555", info.name))
-            end
-            if info.mapID and info.x and info.y then
-                row:SetScript("OnClick", function()
-                    SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-                end)
-            else
-                row:SetScript("OnClick", nil)
-            end
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                if info.x and info.y then
-                    GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                    GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                end
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderExploreEversongView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.EXPLORE_EVERSONG_WOODS)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.EXPLORE_EVERSONG_WOODS) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.EXPLORE_EVERSONG_WOODS, UIText("Explore Eversong Woods")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    exploreEversong.summary:SetText(string.format(UIText("TEXT_EXPLORE_EVERSONG_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #EXPLORE_EVERSONG_WOODS_ENTRIES))
-    exploreEversong.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.EXPLORE_EVERSONG_WOODS, UIText("Explore Eversong Woods"))))
-    SetItemRewardDisplay(exploreEversong.rewardIcon, exploreEversong.rewardLabel, exploreEversong.rewardButton, EXPLORE_EVERSONG_WOODS_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    exploreEversong.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    exploreEversong.emptyText:SetShown(#EXPLORE_EVERSONG_WOODS_ENTRIES == 0)
-    for i, row in ipairs(exploreEversong.rows or {}) do
-        local info = EXPLORE_EVERSONG_WOODS_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderExploreVoidstormView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.EXPLORE_VOIDSTORM)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.EXPLORE_VOIDSTORM) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.EXPLORE_VOIDSTORM, UIText("Explore Voidstorm")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    exploreVoidstorm.summary:SetText(string.format(UIText("TEXT_EXPLORE_VOIDSTORM_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #EXPLORE_VOIDSTORM_ENTRIES))
-    exploreVoidstorm.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.EXPLORE_VOIDSTORM, UIText("Explore Voidstorm"))))
-    SetItemRewardDisplay(exploreVoidstorm.rewardIcon, exploreVoidstorm.rewardLabel, exploreVoidstorm.rewardButton, EXPLORE_VOIDSTORM_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    exploreVoidstorm.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    exploreVoidstorm.emptyText:SetShown(#EXPLORE_VOIDSTORM_ENTRIES == 0)
-    for i, row in ipairs(exploreVoidstorm.rows or {}) do
-        local info = EXPLORE_VOIDSTORM_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderThrillOfTheChaseView()
-    local statusText
-    if HasAchievement(ACH.THRILL_OF_THE_CHASE) then
-        statusText = UIText("STATUS_DONE")
-    elseif select(4, GetAchievementInfo(ACH.THRILL_OF_THE_CHASE)) then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.THRILL_OF_THE_CHASE, UIText("Thrill of the Chase")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    thrillOfTheChase.summary:SetText(UIText("TEXT_HUNGERING_PRESENCE_REQUIREMENT"))
-    thrillOfTheChase.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.THRILL_OF_THE_CHASE, UIText("Thrill of the Chase"))))
-    SetItemRewardDisplay(thrillOfTheChase.rewardIcon, thrillOfTheChase.rewardLabel, thrillOfTheChase.rewardButton, THRILL_OF_THE_CHASE_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    thrillOfTheChase.detailTitle:SetText(UIText("LABEL_INFO"))
-    thrillOfTheChase.emptyText:SetText("|cffb8b8b8" .. UIText("NOTE_HUNGERING_PRESENCE_NO_COORDINATES") .. "|r")
-    thrillOfTheChase.emptyText:SetShown(true)
-    for i, row in ipairs(thrillOfTheChase.rows or {}) do
-        row:SetScript("OnClick", nil)
-        row:SetScript("OnEnter", nil)
-        row:SetScript("OnLeave", nil)
-        row.Text:SetText("")
-        row:Hide()
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderASingularProblemView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.A_SINGULAR_PROBLEM)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.A_SINGULAR_PROBLEM) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.A_SINGULAR_PROBLEM, UIText("A Singular Problem")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    aSingularProblem.summary:SetText(string.format(UIText("TEXT_STORMARION_ASSAULT_PROGRESS_INSTRUCTION"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, 3))
-    aSingularProblem.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.A_SINGULAR_PROBLEM, UIText("A Singular Problem"))))
-    SetItemRewardDisplay(aSingularProblem.rewardIcon, aSingularProblem.rewardLabel, aSingularProblem.rewardButton, A_SINGULAR_PROBLEM_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    aSingularProblem.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    aSingularProblem.emptyText:SetShown(false)
-    aSingularProblem.eventButton:SetScript("OnClick", function()
-        SetAchievementTreasureWaypoint(2405, 27.40, 68.00, UIText("WORLD_EVENT_STORMARION"))
-    end)
-    aSingularProblem.eventButton:SetScript("OnEnter", function(self)
-        local t = lv.GetTheme()
-        self:SetBackdropBorderColor(unpack(t.borderHover))
-        self:SetBackdropColor(unpack(t.buttonBgHover))
-        self.Text:SetTextColor(unpack(t.textPrimary))
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(UIText("WORLD_EVENT_STORMARION"), 1, 0.82, 0)
-        GameTooltip:AddLine("27.40, 68.00", 1, 1, 1)
-        GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-        GameTooltip:Show()
-    end)
-    aSingularProblem.eventButton:SetScript("OnLeave", function(self)
-        local t = lv.GetTheme()
-        self:SetBackdropBorderColor(unpack(t.borderPrimary))
-        self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-        self.Text:SetTextColor(unpack(t.textPrimary))
-        GameTooltip:Hide()
-    end)
-    aSingularProblem.eventButton:Show()
-
-    local waveNames = {
-        UIText("STATUS_ASSAULT_WAVE_1_COMPLETE"),
-        UIText("STATUS_ASSAULT_WAVE_2_COMPLETE"),
-        UIText("STATUS_ASSAULT_WAVE_3_COMPLETE"),
-    }
-    for i, row in ipairs(aSingularProblem.rows or {}) do
-        local waveName = waveNames[i]
-        if waveName then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(waveName)] and true or false
-            row.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffffcc66", waveName))
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderNoTimeToPawsView()
-    local statusText
-    if HasAchievement(ACH.NO_TIME_TO_PAWS) then
-        statusText = UIText("STATUS_DONE")
-    elseif select(4, GetAchievementInfo(ACH.NO_TIME_TO_PAWS)) then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.NO_TIME_TO_PAWS, UIText("No Time to Paws")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    noTimeToPaws.summary:SetText(UIText("TEXT_CLAW_ENFORCEMENT_REQUIREMENT"))
-    noTimeToPaws.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.NO_TIME_TO_PAWS, UIText("No Time to Paws"))))
-    SetItemRewardDisplay(noTimeToPaws.rewardIcon, noTimeToPaws.rewardLabel, noTimeToPaws.rewardButton, nil, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    noTimeToPaws.detailTitle:SetText(UIText("LABEL_INFO"))
-    noTimeToPaws.emptyText:SetText("|cffb8b8b8" .. UIText("NOTE_CLAW_ENFORCEMENT_NO_COORDINATES") .. "|r")
-    noTimeToPaws.emptyText:SetShown(true)
-    for i, row in ipairs(noTimeToPaws.rows or {}) do
-        row:SetScript("OnClick", nil)
-        row:SetScript("OnEnter", nil)
-        row:SetScript("OnLeave", nil)
-        row.Text:SetText("")
-        row:Hide()
-    end
-end
-
-local function RenderFromTheCradleToTheGraveView()
-    local statusText
-    if HasAchievement(ACH.FROM_THE_CRADLE_TO_THE_GRAVE) then
-        statusText = UIText("STATUS_DONE")
-    elseif select(4, GetAchievementInfo(ACH.FROM_THE_CRADLE_TO_THE_GRAVE)) then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.FROM_THE_CRADLE_TO_THE_GRAVE, UIText("From The Cradle to the Grave")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    fromTheCradleToTheGrave.summary:SetText(UIText("TEXT_CRADLE_FLIGHT_ATTEMPT"))
-    fromTheCradleToTheGrave.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.FROM_THE_CRADLE_TO_THE_GRAVE, UIText("From The Cradle to the Grave"))))
-    SetItemRewardDisplay(fromTheCradleToTheGrave.rewardIcon, fromTheCradleToTheGrave.rewardLabel, fromTheCradleToTheGrave.rewardButton, nil, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    fromTheCradleToTheGrave.detailTitle:SetText(UIText("LABEL_INFO"))
-    fromTheCradleToTheGrave.emptyText:SetText("|cffb8b8b8" .. UIText("TEXT_CRADLE_FLIGHT_REQUIREMENT") .. "|r")
-    fromTheCradleToTheGrave.emptyText:SetShown(true)
-    for i, row in ipairs(fromTheCradleToTheGrave.rows or {}) do
-        row:SetScript("OnEnter", nil)
-        row:SetScript("OnLeave", nil)
-        row.Text:SetText("")
-        row:Hide()
-    end
-end
-
-local function RenderChroniclerOfTheHaranirView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.CHRONICLER_OF_THE_HARANIR)
-    local statusText
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.done then
-            completedCount = completedCount + 1
-        end
-    end
-    if HasAchievement(ACH.CHRONICLER_OF_THE_HARANIR) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.CHRONICLER_OF_THE_HARANIR, UIText("Chronicler of the Haranir")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    chroniclerOfTheHaranir.summary:SetText(string.format(UIText("TEXT_HARANIR_JOURNAL_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #criteriaRows))
-    chroniclerOfTheHaranir.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.CHRONICLER_OF_THE_HARANIR, UIText("Chronicler of the Haranir"))))
-    SetItemRewardDisplay(chroniclerOfTheHaranir.rewardIcon, chroniclerOfTheHaranir.rewardLabel, chroniclerOfTheHaranir.rewardButton, nil, "|cffb8b8b8" .. (GetAchievementRewardText(ACH.CHRONICLER_OF_THE_HARANIR) or UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED")) .. "|r")
-    chroniclerOfTheHaranir.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    chroniclerOfTheHaranir.emptyText:SetShown(#criteriaRows == 0)
-    for i, row in ipairs(chroniclerOfTheHaranir.rows or {}) do
-        local info = criteriaRows[i]
-        if info then
-            row.Text:SetText(string.format("%s%s|r", info.done and "|cff00ff00" or "|cffffcc66", info.text))
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-end
-
-local function RenderLegendsNeverDieView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.LEGENDS_NEVER_DIE)
-    local statusText
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.done then
-            completedCount = completedCount + 1
-        end
-    end
-    if HasAchievement(ACH.LEGENDS_NEVER_DIE) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.LEGENDS_NEVER_DIE, UIText("Legends Never Die")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    legendsNeverDie.summary:SetText(string.format(UIText("TEXT_HARANIR_LEGEND_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #criteriaRows))
-    legendsNeverDie.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.LEGENDS_NEVER_DIE, UIText("Legends Never Die"))))
-    SetItemRewardDisplay(legendsNeverDie.rewardIcon, legendsNeverDie.rewardLabel, legendsNeverDie.rewardButton, {
-        type = LEGENDS_NEVER_DIE_REWARD.type,
-        itemID = LEGENDS_NEVER_DIE_REWARD.itemID,
-        label = GetAchievementRewardText(ACH.LEGENDS_NEVER_DIE) or UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED"),
-    }, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    legendsNeverDie.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    legendsNeverDie.emptyText:SetShown(#criteriaRows == 0)
-    for i, row in ipairs(legendsNeverDie.rows or {}) do
-        local info = criteriaRows[i]
-        if info then
-            row.Text:SetText(string.format("%s%s|r", info.done and "|cff00ff00" or "|cffffcc66", info.text))
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-end
-
-local function RenderDustEmOffView()
-    local progressCount = 0
-    local progressTotal = 120
-    local isGroupPage = (achievementSubView == "dustemoffgroup")
-    for _, groupInfo in ipairs(DUST_EM_OFF_GROUPS or {}) do
-        for _, info in ipairs(groupInfo.entries or {}) do
-            if IsDustMothCollected(info) then
-                progressCount = progressCount + 1
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.DUST_EM_OFF) then
-        statusText = UIText("STATUS_DONE")
-    elseif progressCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.DUST_EM_OFF, UIText("Dust 'Em Off")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    dustEmOff.summary:SetText(string.format(UIText("TEXT_GLOWING_MOTH_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), progressCount, progressTotal))
-    dustEmOff.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.DUST_EM_OFF, UIText("Dust 'Em Off"))))
-    SetItemRewardDisplay(dustEmOff.rewardIcon, dustEmOff.rewardLabel, dustEmOff.rewardButton, nil, "|cffb8b8b8" .. (GetAchievementRewardText(ACH.DUST_EM_OFF) or UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED")) .. "|r")
-    local selectedGroup = DUST_EM_OFF_GROUPS[dustEmOffSelectedGroup] or DUST_EM_OFF_GROUPS[1]
-    if not DUST_EM_OFF_GROUPS[dustEmOffSelectedGroup] then
-        dustEmOffSelectedGroup = DUST_EM_OFF_GROUPS[1] and 1 or nil
-    end
-    dustEmOff.detailTitle:SetText(isGroupPage and (selectedGroup and selectedGroup.name or UIText("LABEL_GLOWING_MOTHS")) or UIText("LABEL_ACHIEVEMENT_GROUPS"))
-    dustEmOff.groupBackBtn:SetShown(isGroupPage)
-    dustEmOff.groupBackBtn:SetScript("OnClick", function()
-        achievementSubView = "dustemoff"
-        RefreshAchievementsView()
-    end)
-    dustEmOff.emptyText:SetShown(isGroupPage and ((not selectedGroup) or (not selectedGroup.entries) or (#selectedGroup.entries == 0)))
-    dustEmOff.entriesScroll:SetShown(isGroupPage and selectedGroup and selectedGroup.entries and #selectedGroup.entries > 0)
-    dustEmOff.entriesScroll:ClearAllPoints()
-    if isGroupPage then
-        dustEmOff.entriesScroll:SetPoint("TOPLEFT", 0, -170)
-        dustEmOff.entriesScroll:SetPoint("BOTTOMRIGHT", -4, 8)
-    else
-        dustEmOff.entriesScroll:SetPoint("TOPLEFT", 0, -238)
-        dustEmOff.entriesScroll:SetPoint("BOTTOMRIGHT", -4, 8)
-    end
-    for i, btn in ipairs(dustEmOff.groupButtons or {}) do
-        local info = DUST_EM_OFF_GROUPS[i]
-        if info then
-            local isSelected = (i == dustEmOffSelectedGroup)
-            local isComplete = true
-            for _, entry in ipairs(info.entries or {}) do
-                if not IsDustMothCollected(entry) then
-                    isComplete = false
-                    break
-                end
-            end
-            local color
-            if isSelected then
-                color = "|cffffcc66"
-            elseif isComplete then
-                color = "|cff00ff00"
-            else
-                color = "|cffff5555"
-            end
-            btn.Text:SetText(string.format("%s%s|r", color, info.name))
-            btn:SetScript("OnClick", function()
-                dustEmOffSelectedGroup = i
-                achievementSubView = "dustemoffgroup"
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(info.note or UIText("TEXT_COORDINATES_PENDING"), 0.8, 0.8, 0.8, true)
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            btn:SetShown(not isGroupPage)
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    if isGroupPage and selectedGroup then
-        dustEmOff.noteText:SetText(string.format("|cffb8b8b8%s|r", string.format(UIText("%s contains %d moth coordinates. Click a moth to place a waypoint."), selectedGroup.name, selectedGroup.entries and #selectedGroup.entries or 0)))
-    else
-        dustEmOff.noteText:SetText("|cffb8b8b8" .. UIText("NOTE_MOTH_GROUP_1_RENOWN") .. "\n" .. UIText("NOTE_MOTH_GROUP_2_RENOWN") .. "\n" .. UIText("NOTE_MOTH_GROUP_3_RENOWN") .. "\n" .. UIText("NOTE_MOTH_ROUTE_RENOWN_REQUIREMENT") .. "|r")
-    end
-    for i, btn in ipairs(dustEmOff.entryButtons or {}) do
-        local info = isGroupPage and selectedGroup and selectedGroup.entries and selectedGroup.entries[i]
-        if info then
-            local isVisited = IsDustMothCollected(info)
-            if btn.IndexText then
-                btn.IndexText:SetText(tostring(i))
-                btn.IndexText:Show()
-            end
-            btn.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isVisited and "|cff00ff00" or "|cffffcc66", info.x, info.y, info.name))
-            btn:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                local visited = IsDustMothCollected(info)
-                self.Text:SetText(string.format("%s%.2f, %.2f - %s|r", visited and "|cff00ff00" or "|cffffcc66", info.x, info.y, info.name))
-                GameTooltip:Hide()
-            end)
-            btn:Show()
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            if btn.IndexText then
-                btn.IndexText:SetText("")
-                btn.IndexText:Hide()
-            end
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    local entryCount = isGroupPage and selectedGroup and selectedGroup.entries and #selectedGroup.entries or 0
-    local rowsNeeded = math.max(1, math.ceil(entryCount / 4))
-    dustEmOff.entriesContent:SetHeight(rowsNeeded * 26)
-    dustEmOff.entriesScroll:SetVerticalScroll(0)
-end
-
-local function RenderExploreZulamanView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.EXPLORE_ZULAMAN)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.EXPLORE_ZULAMAN) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.EXPLORE_ZULAMAN, UIText("Explore Zul'Aman")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    exploreZulaman.summary:SetText(string.format(UIText("TEXT_EXPLORE_ZULAMAN_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #EXPLORE_ZULAMAN_ENTRIES))
-    exploreZulaman.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.EXPLORE_ZULAMAN, UIText("Explore Zul'Aman"))))
-    SetItemRewardDisplay(exploreZulaman.rewardIcon, exploreZulaman.rewardLabel, exploreZulaman.rewardButton, EXPLORE_ZULAMAN_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    exploreZulaman.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    exploreZulaman.emptyText:SetShown(#EXPLORE_ZULAMAN_ENTRIES == 0)
-    for i, row in ipairs(exploreZulaman.rows or {}) do
-        local info = EXPLORE_ZULAMAN_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderExploreHarandarView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.EXPLORE_HARANDAR)
-    local completedLookup = {}
-    local completedCount = 0
-    local trackedLookup = {}
-    for _, info in ipairs(EXPLORE_HARANDAR_ENTRIES) do
-        trackedLookup[NormalizeAchievementTreasureName(info.name)] = true
-    end
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName and trackedLookup[normalizedName] then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.EXPLORE_HARANDAR) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.EXPLORE_HARANDAR, UIText("Explore Harandar")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    exploreHarandar.summary:SetText(string.format(UIText("TEXT_EXPLORE_HARANDAR_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #EXPLORE_HARANDAR_ENTRIES))
-    exploreHarandar.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.EXPLORE_HARANDAR, UIText("Explore Harandar"))))
-    SetItemRewardDisplay(exploreHarandar.rewardIcon, exploreHarandar.rewardLabel, exploreHarandar.rewardButton, EXPLORE_HARANDAR_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    exploreHarandar.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    exploreHarandar.emptyText:SetShown(#EXPLORE_HARANDAR_ENTRIES == 0)
-    for i, row in ipairs(exploreHarandar.rows or {}) do
-        local info = EXPLORE_HARANDAR_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-            end)
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-end
-
-local function RenderAbundanceProsperousView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.ABUNDANCE_PROSPEROUS_PLENTITUDE)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.ABUNDANCE_PROSPEROUS_PLENTITUDE) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.ABUNDANCE_PROSPEROUS_PLENTITUDE, UIText("Abundance: Prosperous Plentitude!")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    abundanceProsperous.summary:SetText(string.format(UIText("TEXT_ABUNDANT_HARVEST_PROGRESS_INSTRUCTION"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #ABUNDANCE_PROSPEROUS_PLENTITUDE_ENTRIES))
-    abundanceProsperous.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.ABUNDANCE_PROSPEROUS_PLENTITUDE, UIText("Abundance: Prosperous Plentitude!"))))
-    SetItemRewardDisplay(
-        abundanceProsperous.rewardIcon,
-        abundanceProsperous.rewardLabel,
-        abundanceProsperous.rewardButton,
-        ABUNDANCE_PROSPEROUS_PLENTITUDE_REWARD or GetAchievementRewardFallback(ACH.ABUNDANCE_PROSPEROUS_PLENTITUDE),
-        "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r"
-    )
-    abundanceProsperous.detailTitle:SetText(UIText("LABEL_DETAILS"))
-    abundanceProsperous.emptyText:SetText("|cffb8b8b8" .. UIText("TOOLTIP_ABUNDANT_HARVEST_CREDIT_REQUIREMENT") .. "|r")
-    abundanceProsperous.emptyText:SetShown(true)
-    for i, row in ipairs(abundanceProsperous.rows or {}) do
-        local info = ABUNDANCE_PROSPEROUS_PLENTITUDE_ENTRIES[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            row.Text:SetText(string.format("%s%.2f, %.2f - %s|r", isDone and "|cff00ff00" or "|cffff5555", info.x, info.y, info.name))
-            row:SetScript("OnClick", function()
-                SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-            end)
-            row:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1)
-                GameTooltip:AddLine(UIText("TOOLTIP_CAVE_RUN_CREDIT_INSTRUCTION"), 0.8, 0.8, 0.8)
-                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            row:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            row:Show()
-        else
-            row:SetScript("OnClick", nil)
-            row:SetScript("OnEnter", nil)
-            row:SetScript("OnLeave", nil)
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderAltarOfBlessingsView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.ALTAR_OF_BLESSINGS)
-    local statusText
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.done then
-            completedCount = completedCount + 1
-        end
-    end
-    if HasAchievement(ACH.ALTAR_OF_BLESSINGS) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.ALTAR_OF_BLESSINGS, UIText("Altar of Blessings: Sacred Buffet Devotee")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    altarOfBlessings.summary:SetText(string.format(UIText("TEXT_BLESSING_EFFECT_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #criteriaRows))
-    altarOfBlessings.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.ALTAR_OF_BLESSINGS, UIText("Altar of Blessings: Sacred Buffet Devotee"))))
-    SetItemRewardDisplay(altarOfBlessings.rewardIcon, altarOfBlessings.rewardLabel, altarOfBlessings.rewardButton, ALTAR_OF_BLESSINGS_REWARD, "|cff999999" .. UIText("TEXT_ZONE_REWARD_NOT_AVAILABLE") .. "|r")
-    altarOfBlessings.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    altarOfBlessings.emptyText:SetShown(#criteriaRows == 0)
-    for i, row in ipairs(altarOfBlessings.rows or {}) do
-        local info = criteriaRows[i]
-        if info then
-            row.Text:SetText(string.format("%s%s|r", info.done and "|cff00ff00" or "|cffffcc66", info.text))
-            row:Show()
-        else
-            row.Text:SetText("")
-            row:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderForeverSongView()
-    local completedCount = 0
-    for _, info in ipairs(FOREVER_SONG_CHILDREN) do
-        if HasAchievement(info.id) then
-            completedCount = completedCount + 1
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.FOREVER_SONG) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.FOREVER_SONG, UIText("Forever Song")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    foreverSong.summary:SetText(string.format(UIText("TEXT_EVERSONG_META_PROGRESS_INSTRUCTION"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #FOREVER_SONG_CHILDREN))
-    foreverSong.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.FOREVER_SONG, UIText("Forever Song"))))
-    SetItemRewardDisplay(foreverSong.rewardIcon, foreverSong.rewardLabel, foreverSong.rewardButton, FOREVER_SONG_REWARD, "|cff999999" .. UIText("TEXT_META_REWARD_NOT_AVAILABLE") .. "|r")
-    foreverSong.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    foreverSong.emptyText:SetShown(#FOREVER_SONG_CHILDREN == 0)
-    for i, btn in ipairs(foreverSong.childButtons or {}) do
-        local info = FOREVER_SONG_CHILDREN[i]
-        if info then
-            local isDone = HasAchievement(info.id) and true or false
-            btn.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffffcc66", info.name))
-            btn:SetScript("OnClick", function()
-                if info.subView == "treasures" then
-                    achievementSubView = "treasures"
-                    treasureSelectedAchievementID = info.selectedID
-                elseif info.subView == "rares" then
-                    achievementSubView = "rares"
-                    rares.selectedAchievementID = info.selectedID
-                else
-                    achievementSubView = info.subView
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                GameTooltip:AddLine(UIText("TOOLTIP_CLICK_OPEN_TRACKER"), 0.8, 0.8, 0.8)
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            btn:Show()
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderLightUpTheNightView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.LIGHT_UP_THE_NIGHT)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.LIGHT_UP_THE_NIGHT) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.LIGHT_UP_THE_NIGHT, UIText("Light Up the Night")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    lightUpTheNight.summary:SetText(string.format(UIText("TEXT_XALATATH_META_PROGRESS"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #LIGHT_UP_THE_NIGHT_CHILDREN))
-    lightUpTheNight.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.LIGHT_UP_THE_NIGHT, UIText("Light Up the Night"))))
-    SetItemRewardDisplay(lightUpTheNight.rewardIcon, lightUpTheNight.rewardLabel, lightUpTheNight.rewardButton, {
-        type = LIGHT_UP_THE_NIGHT_REWARD.type,
-        itemID = LIGHT_UP_THE_NIGHT_REWARD.itemID,
-        label = GetAchievementRewardText(ACH.LIGHT_UP_THE_NIGHT) or UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED"),
-    }, "|cff999999" .. UIText("TEXT_META_REWARD_NOT_AVAILABLE") .. "|r")
-    lightUpTheNight.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    lightUpTheNight.emptyText:SetShown(#LIGHT_UP_THE_NIGHT_CHILDREN == 0)
-    for i, btn in ipairs(lightUpTheNight.childButtons or {}) do
-        local info = LIGHT_UP_THE_NIGHT_CHILDREN[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            btn.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffffcc66", info.name))
-            btn:SetScript("OnClick", function()
-                if info.subView == "treasures" then
-                    achievementSubView = "treasures"
-                    treasureSelectedAchievementID = info.selectedID
-                elseif info.subView == "rares" then
-                    achievementSubView = "rares"
-                    rares.selectedAchievementID = info.selectedID
-                elseif info.subView then
-                    achievementSubView = info.subView
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                if info.subView then
-                    GameTooltip:AddLine(UIText("TOOLTIP_CLICK_OPEN_TRACKER"), 0.8, 0.8, 0.8)
-                else
-                    GameTooltip:AddLine(UIText("TEXT_TRACKER_NOT_AVAILABLE"), 0.8, 0.8, 0.8)
-                end
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            btn:Show()
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderYellingIntoTheVoidstormView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.YELLING_INTO_THE_VOIDSTORM)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.YELLING_INTO_THE_VOIDSTORM) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.YELLING_INTO_THE_VOIDSTORM, UIText("Yelling into the Voidstorm")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    yellingIntoVoidstorm.summary:SetText(string.format(UIText("TEXT_VOIDSTORM_META_PROGRESS_INSTRUCTION"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #YELLING_INTO_THE_VOIDSTORM_CHILDREN))
-    yellingIntoVoidstorm.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.YELLING_INTO_THE_VOIDSTORM, UIText("Yelling into the Voidstorm"))))
-    SetItemRewardDisplay(yellingIntoVoidstorm.rewardIcon, yellingIntoVoidstorm.rewardLabel, yellingIntoVoidstorm.rewardButton, YELLING_INTO_THE_VOIDSTORM_REWARD, "|cff999999" .. UIText("TEXT_META_REWARD_NOT_AVAILABLE") .. "|r")
-    yellingIntoVoidstorm.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    yellingIntoVoidstorm.emptyText:SetShown(#YELLING_INTO_THE_VOIDSTORM_CHILDREN == 0)
-    for i, btn in ipairs(yellingIntoVoidstorm.childButtons or {}) do
-        local info = YELLING_INTO_THE_VOIDSTORM_CHILDREN[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            btn.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffffcc66", info.name))
-            btn:SetScript("OnClick", function()
-                if info.subView == "treasures" then
-                    achievementSubView = "treasures"
-                    treasureSelectedAchievementID = info.selectedID
-                elseif info.subView == "rares" then
-                    achievementSubView = "rares"
-                    rares.selectedAchievementID = info.selectedID
-                elseif info.subView then
-                    achievementSubView = info.subView
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                if info.subView then
-                    GameTooltip:AddLine(UIText("TOOLTIP_CLICK_OPEN_TRACKER"), 0.8, 0.8, 0.8)
-                else
-                    GameTooltip:AddLine(UIText("TEXT_TRACKER_NOT_AVAILABLE"), 0.8, 0.8, 0.8)
-                end
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            btn:Show()
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderMakingAnAmaniOutOfYouView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.MAKING_AN_AMANI_OUT_OF_YOU)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.MAKING_AN_AMANI_OUT_OF_YOU) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(ACH.MAKING_AN_AMANI_OUT_OF_YOU, UIText("Making an Amani Out of You")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    makingAnAmaniOutOfYou.summary:SetText(string.format(UIText("TEXT_ZULAMAN_META_PROGRESS_INSTRUCTION"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #MAKING_AN_AMANI_OUT_OF_YOU_CHILDREN))
-    makingAnAmaniOutOfYou.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.MAKING_AN_AMANI_OUT_OF_YOU, UIText("Making an Amani Out of You"))))
-    SetItemRewardDisplay(makingAnAmaniOutOfYou.rewardIcon, makingAnAmaniOutOfYou.rewardLabel, makingAnAmaniOutOfYou.rewardButton, MAKING_AN_AMANI_OUT_OF_YOU_REWARD, "|cff999999" .. UIText("TEXT_META_REWARD_NOT_AVAILABLE") .. "|r")
-    makingAnAmaniOutOfYou.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    makingAnAmaniOutOfYou.emptyText:SetShown(#MAKING_AN_AMANI_OUT_OF_YOU_CHILDREN == 0)
-    for i, btn in ipairs(makingAnAmaniOutOfYou.childButtons or {}) do
-        local info = MAKING_AN_AMANI_OUT_OF_YOU_CHILDREN[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            btn.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffffcc66", info.name))
-            btn:SetScript("OnClick", function()
-                if info.subView == "treasures" then
-                    achievementSubView = "treasures"
-                    treasureSelectedAchievementID = info.selectedID
-                elseif info.subView == "rares" then
-                    achievementSubView = "rares"
-                    rares.selectedAchievementID = info.selectedID
-                elseif info.subView then
-                    achievementSubView = info.subView
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                if info.subView then
-                    GameTooltip:AddLine(UIText("TOOLTIP_CLICK_OPEN_TRACKER"), 0.8, 0.8, 0.8)
-                else
-                    GameTooltip:AddLine(UIText("TEXT_TRACKER_NOT_AVAILABLE"), 0.8, 0.8, 0.8)
-                end
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            btn:Show()
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderThatsAlnFolksView()
-    local criteriaRows = GetAchievementCriteriaRows(ACH.THATS_ALN_FOLKS)
-    local completedLookup = {}
-    local completedCount = 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        if rowInfo and rowInfo.text then
-            local normalizedName = NormalizeAchievementTreasureName(rowInfo.text)
-            if normalizedName then
-                local isDone = rowInfo.done and true or false
-                completedLookup[normalizedName] = isDone
-                if isDone then
-                    completedCount = completedCount + 1
-                end
-            end
-        end
-    end
-    local statusText
-    if HasAchievement(ACH.THATS_ALN_FOLKS) then
-        statusText = UIText("STATUS_DONE")
-    elseif completedCount > 0 then
-        statusText = UIText("STATUS_IN_PROGRESS")
-    else
-        statusText = UIText("STATUS_NOT_STARTED")
-    end
-    achievementsTitle:SetText(GetAchievementName(62260, UIText("That's Aln, Folks!")))
-    achievementsSubtitle:SetText(string.format("%s: |cffffff00%s|r", UIText("LABEL_STATUS"), statusText))
-    thatsAlnFolks.summary:SetText(string.format(UIText("TEXT_HARATI_META_PROGRESS_INSTRUCTION"):gsub("x/y", "|cffffff00%d/%d|r"), completedCount, #THATS_ALN_FOLKS_CHILDREN))
-    thatsAlnFolks.criteriaTitle:SetText(string.format("%s: %s", UIText("LABEL_REWARD"), GetAchievementName(ACH.THATS_ALN_FOLKS, UIText("That's Aln, Folks!"))))
-    SetItemRewardDisplay(thatsAlnFolks.rewardIcon, thatsAlnFolks.rewardLabel, thatsAlnFolks.rewardButton, THATS_ALN_FOLKS_REWARD, "|cff999999" .. UIText("TEXT_META_REWARD_NOT_AVAILABLE") .. "|r")
-    thatsAlnFolks.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    thatsAlnFolks.emptyText:SetShown(#THATS_ALN_FOLKS_CHILDREN == 0)
-    for i, btn in ipairs(thatsAlnFolks.childButtons or {}) do
-        local info = THATS_ALN_FOLKS_CHILDREN[i]
-        if info then
-            local isDone = completedLookup[NormalizeAchievementTreasureName(info.name)] and true or false
-            btn.Text:SetText(string.format("%s%s|r", isDone and "|cff00ff00" or "|cffffcc66", info.name))
-            btn:SetScript("OnClick", function()
-                if info.subView == "treasures" then
-                    achievementSubView = "treasures"
-                    treasureSelectedAchievementID = info.selectedID
-                elseif info.subView == "rares" then
-                    achievementSubView = "rares"
-                    rares.selectedAchievementID = info.selectedID
-                elseif info.subView then
-                    achievementSubView = info.subView
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderHover))
-                self:SetBackdropColor(unpack(t.buttonBgHover))
-                self.Text:SetTextColor(unpack(t.textPrimary))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(info.name, 1, 0.82, 0)
-                if info.subView then
-                    GameTooltip:AddLine(UIText("TOOLTIP_CLICK_OPEN_TRACKER"), 0.8, 0.8, 0.8)
-                else
-                    GameTooltip:AddLine(UIText("TEXT_TRACKER_NOT_AVAILABLE"), 0.8, 0.8, 0.8)
-                end
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self)
-                local t = lv.GetTheme()
-                self:SetBackdropBorderColor(unpack(t.borderPrimary))
-                self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg))
-                GameTooltip:Hide()
-            end)
-            btn:Show()
-        else
-            btn:SetScript("OnClick", nil)
-            btn:SetScript("OnEnter", nil)
-            btn:SetScript("OnLeave", nil)
-            btn.Text:SetText("")
-            btn:Hide()
-        end
-    end
-    achievementsEmpty:Hide()
-    for _, panel in ipairs(achievementPanels) do
-        panel:Hide()
-    end
-end
-
-local function RenderMeta121View()
-    local parent = ACH.META_12_1.parents[meta121.parentIndex or 1]
-    if not parent then return end
-    local child = meta121.childIndex and parent.children[meta121.childIndex] or nil
-    local displayID = child and child.id or parent.id
-    local criteriaRows = GetAchievementCriteriaRows(displayID)
-    local completedLookup, completedCount = {}, 0
-    for _, rowInfo in ipairs(criteriaRows) do
-        local key = rowInfo.text and NormalizeAchievementTreasureName(rowInfo.text)
-        if key then completedLookup[key] = rowInfo; if rowInfo.done then completedCount = completedCount + 1 end end
-    end
-    local entries = child and (child.details or child.criteria) or parent.children
-    achievementsTitle:SetText(GetAchievementName(displayID, child and child.name or parent.name))
-    if child then
-        local total = child.requiredQuantity or #entries
-        if child.requiredQuantity and criteriaRows[1] and tonumber(criteriaRows[1].quantity) then completedCount = tonumber(criteriaRows[1].quantity) or 0 end
-        achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_CRITERIA"), completedCount, total))
-        meta121.summary:SetText(GetAchievementDescription(displayID) or child.name)
-        meta121.note:SetText(child.note or "")
-        meta121.rewardTitle:SetText(UIText("LABEL_REWARD"))
-        SetItemRewardDisplay(meta121.rewardIcon, meta121.rewardLabel, meta121.rewardButton, nil, child.rewardText and ("|cffb8b8b8" .. child.rewardText .. "|r") or ("|cff999999" .. UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED") .. "|r"))
-    else
-        completedCount = 0
-        for _, info in ipairs(parent.children) do if HasAchievement(info.id) then completedCount = completedCount + 1 end end
-        achievementsSubtitle:SetText(string.format("%s: |cffffff00%d/%d|r", UIText("LABEL_CRITERIA"), completedCount, #parent.children))
-        meta121.summary:SetText(GetAchievementDescription(parent.id) or parent.name)
-        meta121.note:SetText("")
-        meta121.rewardTitle:SetText(UIText("LABEL_REWARD"))
-        local runtimeReward = GetAchievementRewardText(parent.id)
-        SetItemRewardDisplay(meta121.rewardIcon, meta121.rewardLabel, meta121.rewardButton, parent.reward, runtimeReward or ("|cff999999" .. UIText("TEXT_ACHIEVEMENT_REWARD_NOT_LISTED") .. "|r"))
-    end
-    meta121.detailTitle:SetText(UIText("LABEL_CRITERIA"))
-    for i, btn in ipairs(meta121.rows) do
-        local info = entries[i]
-        if info then
-            local name = type(info) == "table" and info.name or info
-            local id = type(info) == "table" and info.id or nil
-            local rowInfo = completedLookup[NormalizeAchievementTreasureName(name)]
-            local done = child and rowInfo and rowInfo.done or (not child and id and HasAchievement(id))
-            local progress = ""
-            if not child and id then
-                local childRows, childDone = GetAchievementCriteriaRows(id), 0
-                for _, criterion in ipairs(childRows) do if criterion.done then childDone = childDone + 1 end end
-                if #childRows > 0 then progress = string.format("  %d/%d", childDone, #childRows) end
-            elseif child and child.requiredQuantity and rowInfo then progress = string.format("  %d/%d", tonumber(rowInfo.quantity) or 0, child.requiredQuantity) end
-            btn.Text:SetText(string.format("%s%s%s|r", done and "|cff00ff00" or "|cffffcc66", name, progress))
-            btn:SetScript("OnClick", function()
-                if not child and info.subView == "treasures" then achievementSubView = "treasures"; treasureSelectedAchievementID = info.selectedID
-                elseif not child and info.subView == "rares" then achievementSubView = "rares"; rares.selectedAchievementID = info.selectedID
-                elseif not child and info.subView == "honoreddead" then
-                    meta121.honoredDeadReturn = true
-                    achievementSubView = "honoreddead"
-                elseif not child then meta121.childIndex = i
-                elseif type(info) == "table" and info.mapID then SetAchievementTreasureWaypoint(info.mapID, info.x, info.y, info.name)
-                end
-                RefreshAchievementsView()
-            end)
-            btn:SetScript("OnEnter", function(self)
-                local t = lv.GetTheme(); self:SetBackdropBorderColor(unpack(t.borderHover)); self:SetBackdropColor(unpack(t.buttonBgHover))
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(name, 1, 0.82, 0)
-                if type(info) == "table" and info.mapID then GameTooltip:AddLine(string.format("%.2f, %.2f", info.x, info.y), 1, 1, 1) end
-                if type(info) == "table" and info.note then GameTooltip:AddLine(UIText(info.note, info.note), 0.8, 0.8, 0.8, true) end
-                GameTooltip:Show()
-            end)
-            btn:SetScript("OnLeave", function(self) local t = lv.GetTheme(); self:SetBackdropBorderColor(unpack(t.borderPrimary)); self:SetBackdropColor(unpack(t.buttonBgAlt or t.buttonBg)); GameTooltip:Hide() end)
-            btn:Show()
-        else btn:Hide(); btn:SetScript("OnClick", nil); btn:SetScript("OnEnter", nil); btn:SetScript("OnLeave", nil) end
-    end
-    achievementsEmpty:Hide(); for _, panel in ipairs(achievementPanels) do panel:Hide() end
-end
-
 local function SetAchievementSubviewVisibility(active)
     achievementHome:SetShown(active.home)
     home.sectionNav:SetShown(active.home)
@@ -6983,170 +4730,1272 @@ local function SetAchievementSubviewVisibility(active)
     makingAnAmaniOutOfYou.view:SetShown(active.makingAnAmani)
 end
 
+-- The Achievements tab's renderer (filled in below RefreshAchievementsView).
+local achievementsModern = {}
+
 RefreshAchievementsView = function()
     if not AchievementView:IsShown() then return end
     ApplyAchievementsTheme(lv.GetTheme and lv.GetTheme() or nil)
-
-    local onGlyphs = (achievementSubView == "glyphs")
-    local onDelver = (achievementSubView == "delver")
-    local onTreasures = (achievementSubView == "treasures")
-    local onPeaks = (achievementSubView == "peaks")
-    local onRares = (achievementSubView == "rares")
-    local onStudentOfHissstory = (achievementSubView == "studentofhissstory")
-    local onHonoredDead = (achievementSubView == "honoreddead")
-    local onMeta121 = (achievementSubView == "meta121")
-    local onEverPainting = (achievementSubView == "everpainting")
-    local onRunestoneRush = (achievementSubView == "runestonerush")
-    local onPartyMustGoOn = (achievementSubView == "partymustgoon")
-    local onExploreEversong = (achievementSubView == "exploreeversong")
-    local onExploreVoidstorm = (achievementSubView == "explorevoidstorm")
-    local onThrillOfTheChase = (achievementSubView == "thrillofthechase")
-    local onNoTimeToPaws = (achievementSubView == "notimetopaws")
-    local onFromTheCradleToTheGrave = (achievementSubView == "fromthecradletothegrave")
-    local onChroniclerOfTheHaranir = (achievementSubView == "chronicleroftheharanir")
-    local onLegendsNeverDie = (achievementSubView == "legendsneverdie")
-    local onDustEmOff = (achievementSubView == "dustemoff")
-    local onDustEmOffGroup = (achievementSubView == "dustemoffgroup")
-    local onASingularProblem = (achievementSubView == "asingularproblem")
-    local onExploreZulaman = (achievementSubView == "explorezulaman")
-    local onExploreHarandar = (achievementSubView == "exploreharandar")
-    local onAbundanceProsperous = (achievementSubView == "abundanceprosperous")
-    local onAltarOfBlessings = (achievementSubView == "altarofblessings")
-    local onForeverSong = (achievementSubView == "foreversong")
-    local onLightUpTheNight = (achievementSubView == "lightupthenight")
-    local onThatsAlnFolks = (achievementSubView == "thatsalnfolks")
-    local onYellingIntoVoidstorm = (achievementSubView == "yellingintovoidstorm")
-    local onMakingAnAmani = (achievementSubView == "makinganamani")
-    local onHome = not (onGlyphs or onDelver or onTreasures or onPeaks or onRares or onStudentOfHissstory or onHonoredDead or onMeta121 or onEverPainting or onRunestoneRush or onPartyMustGoOn or onExploreEversong or onExploreVoidstorm or onThrillOfTheChase or onNoTimeToPaws or onFromTheCradleToTheGrave or onChroniclerOfTheHaranir or onLegendsNeverDie or onDustEmOff or onDustEmOffGroup or onASingularProblem or onExploreZulaman or onExploreHarandar or onAbundanceProsperous or onAltarOfBlessings or onForeverSong or onLightUpTheNight or onThatsAlnFolks or onYellingIntoVoidstorm or onMakingAnAmani)
-    glyphHunterBackBtn.Text:SetText(UIText("BUTTON_BACK"))
-    SetAchievementSubviewVisibility({
-        home = onHome, glyphs = onGlyphs, treasures = onTreasures, delver = onDelver, peaks = onPeaks,
-        rares = onRares, student = onStudentOfHissstory, honoredDead = onHonoredDead, meta121 = onMeta121, everPainting = onEverPainting, runestoneRush = onRunestoneRush,
-        partyMustGoOn = onPartyMustGoOn, exploreEversong = onExploreEversong, exploreVoidstorm = onExploreVoidstorm,
-        thrillOfTheChase = onThrillOfTheChase, noTimeToPaws = onNoTimeToPaws, fromTheCradle = onFromTheCradleToTheGrave,
-        chronicler = onChroniclerOfTheHaranir, legends = onLegendsNeverDie, dustEmOff = onDustEmOff,
-        dustEmOffGroup = onDustEmOffGroup, singularProblem = onASingularProblem, exploreZulaman = onExploreZulaman,
-        exploreHarandar = onExploreHarandar, abundance = onAbundanceProsperous, altar = onAltarOfBlessings,
-        foreverSong = onForeverSong, lightUpTheNight = onLightUpTheNight, thatsAlnFolks = onThatsAlnFolks,
-        yellingIntoVoidstorm = onYellingIntoVoidstorm, makingAnAmani = onMakingAnAmani,
-    })
-
-    if onHome then
-        RenderAchievementsHome()
-        return
-    end
-    if onTreasures then
-        RenderTreasureAchievementsView()
-        return
-    end
-    if onDelver then
-        RenderDelverAchievementsView()
-        return
-    end
-    if onPeaks then
-        RenderPeaksAchievementsView()
-        return
-    end
-    if onRares then
-        RenderRaresAchievementsView()
-        return
-    end
-    if onStudentOfHissstory then
-        RenderStudentOfHissstoryView()
-        return
-    end
-    if onHonoredDead then
-        RenderLoreObjectTracker(ACH.HONORED_DEAD_CONFIG)
-        return
-    end
-    if onMeta121 then RenderMeta121View(); return end
-    if onEverPainting then
-        RenderEverPaintingView()
-        return
-    end
-    if onRunestoneRush then
-        RenderRunestoneRushView()
-        return
-    end
-    if onPartyMustGoOn then
-        RenderPartyMustGoOnView()
-        return
-    end
-    if onExploreEversong then
-        RenderExploreEversongView()
-        return
-    end
-    if onExploreVoidstorm then
-        RenderExploreVoidstormView()
-        return
-    end
-    if onThrillOfTheChase then
-        RenderThrillOfTheChaseView()
-        return
-    end
-    if onNoTimeToPaws then
-        RenderNoTimeToPawsView()
-        return
-    end
-    if onFromTheCradleToTheGrave then
-        RenderFromTheCradleToTheGraveView()
-        return
-    end
-    if onChroniclerOfTheHaranir then
-        RenderChroniclerOfTheHaranirView()
-        return
-    end
-    if onLegendsNeverDie then
-        RenderLegendsNeverDieView()
-        return
-    end
-    if onDustEmOff or onDustEmOffGroup then
-        RenderDustEmOffView()
-        return
-    end
-    if onASingularProblem then
-        RenderASingularProblemView()
-        return
-    end
-    if onExploreZulaman then
-        RenderExploreZulamanView()
-        return
-    end
-    if onExploreHarandar then
-        RenderExploreHarandarView()
-        return
-    end
-    if onAbundanceProsperous then
-        RenderAbundanceProsperousView()
-        return
-    end
-    if onAltarOfBlessings then
-        RenderAltarOfBlessingsView()
-        return
-    end
-    if onForeverSong then
-        RenderForeverSongView()
-        return
-    end
-    if onLightUpTheNight then
-        RenderLightUpTheNightView()
-        return
-    end
-    if onThatsAlnFolks then
-        RenderThatsAlnFolksView()
-        return
-    end
-    if onYellingIntoVoidstorm then
-        RenderYellingIntoTheVoidstormView()
-        return
-    end
-    if onMakingAnAmani then
-        RenderMakingAnAmaniOutOfYouView()
-        return
-    end
-    RenderGlyphHunterAchievementsView()
+    achievementsModern.Render()
 end
 lv.RefreshAchievementsView = RefreshAchievementsView
+
+-- ============================================================
+-- MODERN STYLE
+-- Home: "Achievements" with a Trackers / Meta Achievements switch, then the
+-- trackers as flat cards in two columns (emblem, name, percent, description,
+-- progress bar with the count, and the mount reward where there is one).
+-- Detail: the tracker's achievements as a list on the left and the selected
+-- one's reward and criteria (status pills) in a panel on the right. Progress
+-- comes from the game's achievement criteria; LiteVault's own data adds
+-- waypoints, rewards and notes to the rows it knows. Criteria that are
+-- achievements themselves open as the next level.
+-- ============================================================
+do
+    local M = achievementsModern
+    local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+    local WHITE = "Interface\\Buttons\\WHITE8X8"
+    local BODY_TOP, CARD_HEIGHT, CARD_GAP = -58, 112, 12
+    local LIST_WIDTH, LIST_ROW_HEIGHT, LIST_ROW_GAP = 300, 52, 6
+    local ROW_HEIGHT = 30
+    local REWARD_UNEARNED = { 1, 0.502, 0.251 }
+    local STATE_COLORS = {
+        done = { 0.310, 0.753, 0.553 },
+        in_progress = { 1, 0.82, 0 },
+    }
+
+
+    local function SetFontSize(fontString, size)
+        local font = fontString:GetFont()
+        if font then fontString:SetFont(lv.LocaleFont(font), size, "") end
+    end
+
+    local function StatusLabel(state)
+        local key = state == "done" and "STATUS_DONE"
+            or state == "in_progress" and "STATUS_IN_PROGRESS"
+            or state == "unknown" and "LABEL_UNKNOWN"
+            or "STATUS_NOT_STARTED"
+        return (tostring(UIText(key)):gsub("^%[", ""):gsub("%]$", ""):gsub("%-", " "))
+    end
+
+    local function ReadCriteria(achievementID)
+        local list = {}
+        if not (achievementID and GetAchievementNumCriteria and GetAchievementCriteriaInfo) then return list end
+        for index = 1, (GetAchievementNumCriteria(achievementID) or 0) do
+            local desc, criteriaType, completed, quantity, required, _, _, assetID = GetAchievementCriteriaInfo(achievementID, index)
+            if desc and desc ~= "" then
+                list[#list + 1] = {
+                    name = desc,
+                    done = completed and true or false,
+                    quantity = tonumber(quantity) or 0,
+                    required = tonumber(required) or 0,
+                    childID = (criteriaType == 8 and tonumber(assetID) and assetID > 0) and assetID or nil,
+                }
+            end
+        end
+        return list
+    end
+
+    -- Completed / total for one achievement: its criteria, or a single
+    -- counted criterion's quantity.
+    local function GetProgress(achievementID)
+        local criteria = ReadCriteria(achievementID)
+        local done, total = 0, #criteria
+        if total == 1 and criteria[1].required > 1 then
+            done, total = math.min(criteria[1].quantity, criteria[1].required), criteria[1].required
+        else
+            for _, criterion in ipairs(criteria) do
+                if criterion.done then done = done + 1 end
+            end
+        end
+        if total == 0 then total = 1 end
+        if HasAchievement(achievementID) then done = total end
+        return done, total
+    end
+
+    -- An achievement whose criteria are all achievements lists those instead.
+    local function GetChildAchievements(achievementID)
+        local criteria = ReadCriteria(achievementID)
+        if #criteria == 0 then return nil end
+        local children = {}
+        for _, criterion in ipairs(criteria) do
+            if not criterion.childID then return nil end
+            children[#children + 1] = criterion.childID
+        end
+        return children
+    end
+
+    local function IDsOf(list)
+        local ids = {}
+        for _, entry in ipairs(list or {}) do
+            if entry.id then ids[#ids + 1] = entry.id end
+        end
+        return ids
+    end
+
+    local function GetCardDefs(section)
+        if section == "meta" then
+            return {
+                { root = ACH.LIGHT_UP_THE_NIGHT, name = GetAchievementName(ACH.LIGHT_UP_THE_NIGHT, UIText("Light Up the Night")),
+                  desc = UIText("TEXT_MIDNIGHT_ZONE_META_REWARD_REQUIREMENT"), color = { 1, 0.82, 0 },
+                  rewardItem = LIGHT_UP_THE_NIGHT_REWARD and LIGHT_UP_THE_NIGHT_REWARD.itemID },
+                { root = 63639, name = GetAchievementName(63639, "Ula'tek Uncoiled"),
+                  desc = UIText("TEXT_COILED_ISLE_META_INSTRUCTION"), color = { 0.40, 0.70, 0.40 },
+                  available = ACH.META_12_1.available },
+            }
+        end
+        return {
+            { entries = IDsOf(TREASURES_OF_MIDNIGHT), name = UIText("Treasures of Midnight"),
+              desc = UIText("TEXT_MIDNIGHT_TREASURES_TRACKER_DESCRIPTION"), color = { 0.90, 0.64, 0.16 } },
+            { root = ACH.MIDNIGHT_GLYPH_HUNTER, name = GetAchievementName(ACH.MIDNIGHT_GLYPH_HUNTER, UIText("BUTTON_MIDNIGHT_GLYPH_HUNTER")),
+              desc = UIText("DESC_GLYPH_REWARD"), color = { 0.36, 0.62, 0.58 }, rewardItem = ACH.REWARD_ITEM.CRIMSON_DRAGONHAWK },
+            { root = ACH.GLORY_OF_THE_MIDNIGHT_DELVER, name = GetAchievementName(ACH.GLORY_OF_THE_MIDNIGHT_DELVER, UIText("Glory of the Midnight Delver")),
+              desc = UIText("TEXT_DELVER_MOUNT_REWARD_REQUIREMENT"), color = { 0.55, 0.45, 0.85 }, rewardItem = ACH.REWARD_ITEM.GIGANTO_MANIS },
+            { entries = IDsOf(MIDNIGHT_HIGHEST_PEAKS_CRITERIA), iconAchievement = ACH.MIDNIGHT_HIGHEST_PEAKS, name = GetAchievementName(ACH.MIDNIGHT_HIGHEST_PEAKS, UIText("Midnight, the Highest Peaks")),
+              desc = UIText("TEXT_MIDNIGHT_PEAKS_TRACKER_DESCRIPTION"), color = { 0.30, 0.55, 0.85 } },
+            { entries = IDsOf(MIDNIGHT_RARES_OF_MIDNIGHT), name = UIText("Rares of Midnight"),
+              desc = UIText("TEXT_MIDNIGHT_RARES_TRACKER_DESCRIPTION"), color = { 0.85, 0.35, 0.30 } },
+            { root = ACH.STUDENT_OF_HISSSTORY, name = GetAchievementName(ACH.STUDENT_OF_HISSSTORY, "Student of Hissstory"),
+              desc = UIText("TEXT_COILED_ISLE_LORE_INSTRUCTION"), color = { 0.40, 0.70, 0.40 },
+              available = ACH.STUDENT_OF_HISSSTORY_CONFIG.available },
+            { root = 63630, name = GetAchievementName(63630, "Assault the Vault"),
+              desc = UIText("TEXT_ATALUTEK_META_INSTRUCTION"), color = { 0.78, 0.55, 0.30 },
+              available = ACH.META_12_1.available },
+            { root = ACH.HONORED_DEAD_CONFIG.id, name = GetAchievementName(ACH.HONORED_DEAD_CONFIG.id, ACH.HONORED_DEAD_CONFIG.name),
+              desc = UIText(ACH.HONORED_DEAD_CONFIG.description), color = { 0.60, 0.60, 0.68 },
+              available = ACH.HONORED_DEAD_CONFIG.available },
+        }
+    end
+
+    local function GetDefEntries(def)
+        if def.entries then return def.entries end
+        return GetChildAchievements(def.root) or { def.root }
+    end
+
+    local function GetDefProgress(def)
+        if def.entries then
+            local done = 0
+            for _, id in ipairs(def.entries) do
+                if HasAchievement(id) then done = done + 1 end
+            end
+            return done, math.max(1, #def.entries)
+        end
+        return GetProgress(def.root)
+    end
+
+    -- Initials for the emblem, from the (localized) name.
+    local function Initials(name)
+        local letters = {}
+        for word in tostring(name or ""):gmatch("[%w\128-\255']+") do
+            local first = word:match("^[%z\1-\127\194-\244][\128-\191]*")
+            if first and first:match("%w") and #letters < 2 then
+                letters[#letters + 1] = first:upper()
+            elseif first and first:byte() >= 194 and #letters < 1 then
+                letters[#letters + 1] = first
+            end
+        end
+        return table.concat(letters)
+    end
+
+    -- LiteVault's own notes, waypoints and rewards, by criterion name.
+    local function BuildDetailIndex()
+        if M.index then return M.index end
+        local index, visited = {}, {}
+        local function Walk(node, depth)
+            if type(node) ~= "table" or visited[node] or depth > 7 then return end
+            visited[node] = true
+            if type(node.name) == "string" and (node.mapID or node.note or node.reward or node.rewards or node.steps) then
+                local key = NormalizeAchievementTreasureName(node.name)
+                if key and not index[key] then index[key] = node end
+            end
+            for _, child in pairs(node) do
+                if type(child) == "table" then Walk(child, depth + 1) end
+            end
+        end
+        for _, root in ipairs({
+            TREASURES_OF_MIDNIGHT, COILED_ISLE_TREASURES, MIDNIGHT_RARES_DETAILS, MIDNIGHT_HIGHEST_PEAKS_WAYPOINTS,
+            DUST_EM_OFF_GROUPS, EXPLORE_EVERSONG_WOODS_ENTRIES, EXPLORE_VOIDSTORM_ENTRIES, EXPLORE_ZULAMAN_ENTRIES,
+            EXPLORE_HARANDAR_ENTRIES, EVER_PAINTING_ENTRIES, RUNESTONE_RUSH_ENTRIES, THE_PARTY_MUST_GO_ON_ENTRIES,
+            ABUNDANCE_PROSPEROUS_PLENTITUDE_ENTRIES, ACH.HONORED_DEAD_CONFIG, ACH.STUDENT_OF_HISSSTORY_CONFIG, ACH.META_12_1,
+        }) do
+            Walk(root, 0)
+        end
+        M.index = index
+        return index
+    end
+
+    local function GetDetailInfo(name)
+        local key = NormalizeAchievementTreasureName(name)
+        return key and BuildDetailIndex()[key] or nil
+    end
+
+    local function GetDetailRewardText(info)
+        if not info then return nil end
+        local reward = info.reward
+        if type(reward) == "table" and reward.label then return lv.LocalizeDisplayText(reward.label, reward.label) end
+        if type(reward) == "string" then return lv.LocalizeDisplayText(reward, reward) end
+        if type(info.rewards) == "table" and info.rewards[1] and info.rewards[1].label then
+            local text = lv.LocalizeDisplayText(info.rewards[1].label, info.rewards[1].label)
+            if #info.rewards > 1 then text = text .. " +" .. (#info.rewards - 1) end
+            return text
+        end
+        return nil
+    end
+
+    -- Icon (and item, for the tooltip) of a criterion's LiteVault reward.
+    local function GetDetailRewardIcon(info)
+        if not info then return nil end
+        local reward = type(info.reward) == "table" and info.reward
+            or (type(info.rewards) == "table" and info.rewards[1]) or nil
+        if not reward then return nil end
+        if reward.itemID and C_Item and C_Item.GetItemIconByID then
+            local icon = C_Item.GetItemIconByID(reward.itemID)
+            if icon then return icon, reward.itemID end
+        end
+        if reward.type == "mount" and reward.name then
+            local mount = GetMountRewardInfoByName(reward.name)
+            if mount and mount.icon then return mount.icon, nil, mount.spellID end
+        end
+        return nil
+    end
+
+    -- Reward for an achievement: LiteVault's override, else Blizzard's text.
+    local function GetRewardDisplay(achievementID)
+        local info
+        -- LiteVault's own per-achievement rewards.
+        local ownReward = MIDNIGHT_HIGHEST_PEAKS_REWARDS[achievementID] or MIDNIGHT_RARES_REWARDS[achievementID]
+            or (achievementID == ACH.EVER_PAINTING and EVER_PAINTING_REWARD)
+            or (achievementID == ACH.THE_PARTY_MUST_GO_ON and THE_PARTY_MUST_GO_ON_REWARD) or nil
+        if ownReward and ownReward.itemID then
+            info = {
+                label = ownReward.label,
+                icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(ownReward.itemID) or nil,
+                tooltipType = "item",
+                tooltipValue = ownReward.itemID,
+            }
+        else
+            info = GetAchievementRewardDisplayInfo(achievementID, GetAchievementRewardText(achievementID))
+        end
+        if not info then
+            for _, parent in ipairs(ACH.META_12_1.parents or {}) do
+                if parent.id == achievementID and parent.reward then
+                    info = {
+                        label = parent.reward.label,
+                        icon = parent.reward.itemID and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(parent.reward.itemID) or nil,
+                        tooltipType = parent.reward.itemID and "item" or nil,
+                        tooltipValue = parent.reward.itemID,
+                    }
+                end
+            end
+        end
+        if info and info.label then info.label = lv.LocalizeDisplayText(info.label, info.label) end
+        return info
+    end
+
+    local function SetPill(row, state, theme)
+        if not state then
+            row.status:SetText("")
+            row.status:Hide()
+            lv.SetCapsuleBehind(row, nil, nil)
+            return
+        end
+        row.status:Show()
+        local color = STATE_COLORS[state]
+        row.status:SetText(StatusLabel(state))
+        SetFontSize(row.status, 11)
+        if color then
+            row.status:SetTextColor(color[1], color[2], color[3], 1)
+        else
+            row.status:SetTextColor(unpack(theme.textSecondary))
+        end
+        local pill = color and { color[1], color[2], color[3], 0.16 } or (theme.modernInset or theme.backgroundSolid)
+        lv.SetCapsuleBehind(row, row.status, pill, 10, math.ceil(row.status:GetStringWidth() or 40) + 20, 20)
+    end
+
+    local function FlatBackdrop(frame)
+        frame:SetBackdrop({ bgFile = WHITE })
+    end
+
+    -- ---------- Shared frames ----------
+    local function EnsureFrames()
+        if M.frames then return M.frames end
+        local f = {}
+        M.frames = f
+
+        f.switch = CreateFrame("Frame", nil, AchievementView, "BackdropTemplate")
+        FlatBackdrop(f.switch)
+        f.switch:SetHeight(30)
+        f.segments = {}
+        for i, info in ipairs({ { key = "trackers", label = "TAB_TRACKERS" }, { key = "meta", label = "TAB_META_ACHIEVEMENTS" } }) do
+            local button = CreateFrame("Button", nil, f.switch, "BackdropTemplate")
+            FlatBackdrop(button)
+            button:SetHeight(26)
+            button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            button.Text:SetPoint("CENTER")
+            button.sectionKey = info.key
+            button.labelKey = info.label
+            button:SetScript("OnClick", function(self)
+                achievementHomeSection = self.sectionKey
+                M.stack = nil
+                RefreshAchievementsView()
+            end)
+            button:SetScript("OnEnter", function(self) lv.StyleSegment(self, self.sectionKey == achievementHomeSection, true) end)
+            button:SetScript("OnLeave", function(self) lv.StyleSegment(self, self.sectionKey == achievementHomeSection, false) end)
+            f.segments[i] = button
+        end
+
+        f.cards = {}
+
+        -- Detail: left column and right panel.
+        f.left = CreateFrame("Frame", nil, AchievementView)
+        f.back = CreateFrame("Button", nil, f.left)
+        f.back:SetHeight(18)
+        f.back.Text = f.back:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.back.Text:SetPoint("LEFT")
+        f.back:SetScript("OnClick", function()
+            if M.stack then table.remove(M.stack) end
+            if M.stack and #M.stack == 0 then M.stack = nil end
+            RefreshAchievementsView()
+        end)
+        f.back:SetScript("OnEnter", function(self) self.Text:SetTextColor(1, 0.82, 0) end)
+        f.back:SetScript("OnLeave", function(self) self.Text:SetTextColor(unpack(lv.GetTheme().textSecondary)) end)
+        f.title = f.left:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        f.title:SetJustifyH("LEFT")
+        f.title:SetWordWrap(false)
+        f.summary = f.left:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.summary:SetJustifyH("LEFT")
+        f.listScroll = CreateFrame("ScrollFrame", nil, f.left)
+        f.listScroll:EnableMouseWheel(true)
+        f.listChild = CreateFrame("Frame", nil, f.listScroll)
+        f.listChild:SetSize(LIST_WIDTH, 1)
+        f.listScroll:SetScrollChild(f.listChild)
+        f.listRows = {}
+
+        f.panel = CreateFrame("Frame", nil, AchievementView, "BackdropTemplate")
+        FlatBackdrop(f.panel)
+        f.selName = f.panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        f.selName:SetJustifyH("LEFT")
+        f.selName:SetWordWrap(false)
+        f.selCount = f.panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.rewardIcon = f.panel:CreateTexture(nil, "ARTWORK")
+        f.rewardIcon:SetSize(20, 20)
+        f.rewardLabel = f.panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.rewardText = f.panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.rewardText:SetJustifyH("LEFT")
+        f.rewardText:SetWordWrap(false)
+        f.rewardButton = CreateFrame("Button", nil, f.panel)
+        f.rewardButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.lootLabel = f.panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.lootSlots = {}
+        f.detailsLabel = f.panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.rowScroll = CreateFrame("ScrollFrame", nil, f.panel)
+        f.rowScroll:EnableMouseWheel(true)
+        f.rowChild = CreateFrame("Frame", nil, f.rowScroll)
+        f.rowChild:SetSize(1, 1)
+        f.rowScroll:SetScrollChild(f.rowChild)
+        f.rows = {}
+        f.empty = f.panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.empty:SetJustifyH("CENTER")
+
+        for _, scroll in ipairs({ { f.listScroll, f.listChild }, { f.rowScroll, f.rowChild } }) do
+            scroll[1]:SetScript("OnMouseWheel", function(self, delta)
+                local maxScroll = math.max(0, scroll[2]:GetHeight() - self:GetHeight())
+                self:SetVerticalScroll(math.max(0, math.min(maxScroll, self:GetVerticalScroll() - delta * 40)))
+            end)
+        end
+        return f
+    end
+
+    -- ---------- Home cards ----------
+    local function GetCard(index)
+        local f = M.frames
+        local card = f.cards[index]
+        if card then return card end
+        card = CreateFrame("Button", nil, AchievementView, "BackdropTemplate")
+        FlatBackdrop(card)
+        card.ring = card:CreateTexture(nil, "ARTWORK", nil, 1)
+        card.ring:SetTexture(CIRCLE)
+        card.ring:SetSize(40, 40)
+        card.ring:SetPoint("LEFT", card, "LEFT", 16, 0)
+        card.disc = card:CreateTexture(nil, "ARTWORK", nil, 2)
+        card.disc:SetTexture(CIRCLE)
+        card.disc:SetSize(36, 36)
+        card.disc:SetPoint("CENTER", card.ring, "CENTER", 0, 0)
+        card.initials = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        card.initials:SetPoint("CENTER", card.ring, "CENTER", 0, 0)
+        -- The achievement's own icon, cut to a circle inside the colored ring.
+        card.icon = card:CreateTexture(nil, "ARTWORK", nil, 3)
+        card.icon:SetSize(34, 34)
+        card.icon:SetPoint("CENTER", card.ring, "CENTER", 0, 0)
+        card.iconMask = card:CreateMaskTexture()
+        card.iconMask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        card.iconMask:SetAllPoints(card.icon)
+        card.icon:AddMaskTexture(card.iconMask)
+        card.content = CreateFrame("Frame", nil, card)
+        card.content:EnableMouse(false)
+        card.content:SetPoint("LEFT", card.ring, "RIGHT", 14, 0)
+        card.content:SetPoint("RIGHT", card, "RIGHT", -16, 0)
+        card.name = card.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        card.name:SetPoint("TOPLEFT", card.content, "TOPLEFT", 0, 0)
+        card.name:SetJustifyH("LEFT")
+        card.name:SetWordWrap(false)
+        card.state = card.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        card.state:SetPoint("TOPRIGHT", card.content, "TOPRIGHT", 0, -1)
+        card.name:SetPoint("RIGHT", card.state, "LEFT", -10, 0)
+        card.desc = card.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        card.desc:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -6)
+        card.desc:SetJustifyH("LEFT")
+        card.desc:SetWordWrap(true)
+        card.track = CreateFrame("Frame", nil, card.content)
+        card.track:SetHeight(6)
+        card.track:SetPoint("TOPLEFT", card.desc, "BOTTOMLEFT", 0, -9)
+        card.track:SetPoint("RIGHT", card.content, "RIGHT", -74, 0)
+        card.fill = CreateFrame("Frame", nil, card.track)
+        card.fill:SetHeight(6)
+        card.fill:SetPoint("LEFT", card.track, "LEFT", 0, 0)
+        card.count = card.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        card.count:SetPoint("RIGHT", card.content, "RIGHT", 0, 0)
+        card.count:SetPoint("TOP", card.track, "TOP", 0, 4)
+        card.count:SetWidth(64)
+        card.count:SetJustifyH("RIGHT")
+        card.rewardIcon = card.content:CreateTexture(nil, "ARTWORK")
+        card.rewardIcon:SetSize(14, 14)
+        card.rewardIcon:SetPoint("TOPLEFT", card.track, "BOTTOMLEFT", 0, -9)
+        card.rewardLabel = card.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        card.rewardLabel:SetPoint("LEFT", card.rewardIcon, "RIGHT", 6, 0)
+        card.rewardText = card.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        card.rewardText:SetPoint("LEFT", card.rewardLabel, "RIGHT", 6, 0)
+        card:SetScript("OnClick", function(self)
+            local def = self.def
+            if not def or def.available == false then return end
+            M.stack = { { title = def.name, entries = GetDefEntries(def), selected = 1, color = def.color } }
+            RefreshAchievementsView()
+        end)
+        card:SetScript("OnEnter", function(self)
+            if self.def and self.def.available ~= false then
+                local c = lv.GetTheme().backgroundAlt
+                self:SetBackdropColor(c[1], c[2], c[3], 1)
+            end
+        end)
+        card:SetScript("OnLeave", function(self)
+            local c = lv.GetTheme().dataBoxBg
+            self:SetBackdropColor(c[1], c[2], c[3], 1)
+        end)
+        f.cards[index] = card
+        return card
+    end
+
+    local function RenderCard(card, def, width, theme)
+        card.def = def
+        card:SetSize(width, CARD_HEIGHT)
+        card:SetBackdropColor(theme.dataBoxBg[1], theme.dataBoxBg[2], theme.dataBoxBg[3], 1)
+        card:SetBackdropBorderColor(0, 0, 0, 0)
+        local color = def.color
+        local available = def.available ~= false
+        local inset = theme.modernInset or theme.backgroundSolid
+        card.ring:SetVertexColor(color[1], color[2], color[3], 1)
+        card.disc:SetVertexColor(inset[1], inset[2], inset[3], 1)
+        -- Icon of the tracker's achievement (or its first one); initials only
+        -- if the game has no icon for it.
+        local iconAchievement = def.iconAchievement or def.root or (def.entries and def.entries[1])
+        local iconTexture = iconAchievement and GetAchievementInfo and select(10, GetAchievementInfo(iconAchievement)) or nil
+        card.icon:SetTexture(iconTexture)
+        card.icon:SetShown(iconTexture ~= nil)
+        card.initials:SetText(Initials(def.name))
+        SetFontSize(card.initials, 13)
+        card.initials:SetTextColor(color[1], color[2], color[3])
+        card.initials:SetShown(iconTexture == nil)
+
+        local done, total = GetDefProgress(def)
+        local complete = done >= total
+        card.name:SetText(def.name)
+        SetFontSize(card.name, 14)
+        card.name:SetTextColor(unpack(theme.textPrimary))
+        if not available then
+            card.state:SetText(UIText("LABEL_ACHIEVEMENT_NOT_AVAILABLE", "Not available yet"))
+            card.state:SetTextColor(unpack(theme.textMuted))
+        elseif complete then
+            card.state:SetText(UIText("LABEL_ACHIEVEMENT_COMPLETE", "Complete"))
+            card.state:SetTextColor(unpack(theme.textGold))
+        else
+            card.state:SetText(math.floor(done / total * 100 + 0.5) .. "%")
+            card.state:SetTextColor(unpack(theme.textSecondary))
+        end
+        SetFontSize(card.state, 11)
+
+        local contentWidth = width - 16 - 40 - 14 - 16
+        card.desc:SetWidth(contentWidth)
+        card.desc:SetText(def.desc or "")
+        SetFontSize(card.desc, 11)
+        card.desc:SetTextColor(unpack(theme.textMuted))
+
+        lv.SetCapsule(card.track, inset)
+        local trackWidth = contentWidth - 74
+        if done > 0 then
+            card.fill:SetWidth(math.max(6, trackWidth * done / total))
+            lv.SetCapsule(card.fill, complete and STATE_COLORS.done or color)
+            card.fill:Show()
+        else
+            card.fill:Hide()
+        end
+        card.count:SetText(done .. " / " .. total)
+        SetFontSize(card.count, 11)
+        card.count:SetTextColor(unpack(theme.textMuted))
+
+        local hasReward = def.rewardItem ~= nil
+        if hasReward then
+            local earned = HasAchievement(def.root) and HasMountRewardFromItem(def.rewardItem)
+            local rewardColor = earned and STATE_COLORS.done or REWARD_UNEARNED
+            card.rewardIcon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(def.rewardItem) or nil)
+            card.rewardLabel:SetText(UIText("LABEL_REWARD"))
+            SetFontSize(card.rewardLabel, 11)
+            card.rewardLabel:SetTextColor(unpack(theme.textMuted))
+            local cachedName = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(def.rewardItem)
+            local rewardName = (cachedName and cachedName ~= "") and lv.GetLocalizedItemNameByID(def.rewardItem) or nil
+            if not rewardName then
+                -- Not in the item cache yet: ask for it and redraw when it arrives.
+                lv.pendingAchievementRewardItems = lv.pendingAchievementRewardItems or {}
+                local rewardItemID = def.rewardItem
+                if not lv.pendingAchievementRewardItems[rewardItemID] then
+                    lv.pendingAchievementRewardItems[rewardItemID] = true
+                    local item = Item and Item.CreateFromItemID and Item:CreateFromItemID(rewardItemID)
+                    if item and item.ContinueOnItemLoad and not (item.IsItemEmpty and item:IsItemEmpty()) then
+                        item:ContinueOnItemLoad(function()
+                            if lv.OnAchievementRewardItemLoaded then lv.OnAchievementRewardItemLoaded(rewardItemID) end
+                        end)
+                    elseif C_Item and C_Item.RequestLoadItemDataByID then
+                        C_Item.RequestLoadItemDataByID(rewardItemID)
+                    end
+                end
+                rewardName = UIText("LABEL_UNKNOWN")
+            end
+            card.rewardText:SetText(rewardName)
+            SetFontSize(card.rewardText, 11)
+            card.rewardText:SetTextColor(rewardColor[1], rewardColor[2], rewardColor[3])
+        end
+        card.rewardIcon:SetShown(hasReward)
+        card.rewardLabel:SetShown(hasReward)
+        card.rewardText:SetShown(hasReward)
+
+        local descHeight = math.ceil(card.desc:GetStringHeight() or 14)
+        card.content:SetHeight(16 + 6 + descHeight + 9 + 6 + (hasReward and (9 + 14) or 0))
+        card:SetAlpha(available and 1 or 0.6)
+        card:Show()
+    end
+
+    local function RenderHome(theme)
+        local f = M.frames
+        f.left:Hide()
+        f.panel:Hide()
+        local defs = GetCardDefs(achievementHomeSection == "meta" and "meta" or "trackers")
+        local viewWidth = AchievementView:GetWidth()
+        if not viewWidth or viewWidth < 100 then viewWidth = 932 end
+        local width = math.floor((viewWidth - CARD_GAP) / 2)
+        for index, def in ipairs(defs) do
+            local card = GetCard(index)
+            local col = (index - 1) % 2
+            local row = math.floor((index - 1) / 2)
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", AchievementView, "TOPLEFT", col * (width + CARD_GAP), BODY_TOP - row * (CARD_HEIGHT + CARD_GAP))
+            RenderCard(card, def, width, theme)
+        end
+        for index = #defs + 1, #f.cards do f.cards[index]:Hide() end
+    end
+
+    -- ---------- Detail ----------
+    local function GetListRow(index)
+        local f = M.frames
+        local row = f.listRows[index]
+        if row then return row end
+        row = CreateFrame("Button", nil, f.listChild, "BackdropTemplate")
+        FlatBackdrop(row)
+        row:SetHeight(LIST_ROW_HEIGHT)
+        row.stripe = row:CreateTexture(nil, "OVERLAY")
+        row.stripe:SetPoint("TOPLEFT")
+        row.stripe:SetPoint("BOTTOMLEFT")
+        row.stripe:SetWidth(3)
+        row.stripe:SetColorTexture(1, 0.82, 0, 1)
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 16, -13)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        row.count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", -14, -14)
+        row.name:SetPoint("RIGHT", row.count, "LEFT", -8, 0)
+        row.track = CreateFrame("Frame", nil, row)
+        row.track:SetHeight(4)
+        row.track:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 16, 13)
+        row.track:SetPoint("RIGHT", row, "RIGHT", -14, 0)
+        row.track:EnableMouse(false)
+        row.fill = CreateFrame("Frame", nil, row.track)
+        row.fill:SetHeight(4)
+        row.fill:SetPoint("LEFT", row.track, "LEFT", 0, 0)
+        row:SetScript("OnClick", function(self)
+            local level = M.stack and M.stack[#M.stack]
+            if level then
+                level.selected = self.entryIndex
+                RefreshAchievementsView()
+            end
+        end)
+        row:SetScript("OnEnter", function(self)
+            if not self.selected then
+                local c = lv.GetTheme().backgroundAlt
+                self:SetBackdropColor(c[1], c[2], c[3], 1)
+            end
+        end)
+        row:SetScript("OnLeave", function(self)
+            local c = self.selected and lv.GetTheme().backgroundAlt or lv.GetTheme().dataBoxBg
+            self:SetBackdropColor(c[1], c[2], c[3], 1)
+        end)
+        f.listRows[index] = row
+        return row
+    end
+
+    local function GetDetailRow(index)
+        local f = M.frames
+        local row = f.rows[index]
+        if row then return row end
+        row = CreateFrame("Button", nil, f.rowChild)
+        row:SetHeight(ROW_HEIGHT)
+        row.status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.status:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        row.extra = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.extra:SetPoint("RIGHT", row.status, "LEFT", -20, 0)
+        row.extra:SetJustifyH("RIGHT")
+        row.extra:SetWordWrap(false)
+        -- Reward item icon before the reward text; hovering it shows the item.
+        row.rewardIcon = row:CreateTexture(nil, "ARTWORK")
+        row.rewardIcon:SetSize(16, 16)
+        row.rewardIcon:SetPoint("RIGHT", row.extra, "LEFT", -6, 0)
+        row.rewardHit = CreateFrame("Button", nil, row)
+        row.rewardHit:SetPoint("TOPLEFT", row.rewardIcon, "TOPLEFT", -2, 2)
+        row.rewardHit:SetPoint("BOTTOMRIGHT", row.extra, "BOTTOMRIGHT", 2, -4)
+        row.rewardHit:SetScript("OnEnter", function(self)
+            local owner = self:GetParent()
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if owner.rewardItemID and GameTooltip.SetItemByID then
+                GameTooltip:SetItemByID(owner.rewardItemID)
+            elseif owner.rewardSpellID and GameTooltip.SetMountBySpellID then
+                GameTooltip:SetMountBySpellID(owner.rewardSpellID)
+            else
+                GameTooltip:SetText(owner.extra:GetText() or "", 1, 0.82, 0)
+            end
+            GameTooltip:Show()
+        end)
+        row.rewardHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.rewardHit:SetScript("OnClick", function(self)
+            local owner = self:GetParent()
+            local onClick = owner:GetScript("OnClick")
+            if onClick then onClick(owner, "LeftButton") end
+        end)
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("LEFT", row, "LEFT", 0, 0)
+        row.name:SetPoint("RIGHT", row.rewardIcon, "LEFT", -10, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        row:SetScript("OnClick", function(self)
+            local criterion = self.criterion
+            if not criterion or self.kind == "header" then return end
+            if self.stepKey then
+                -- Multi-step treasure: show or hide its steps under the row.
+                M.expanded = M.expanded or {}
+                M.expanded[self.stepKey] = not M.expanded[self.stepKey]
+                M.keepScroll = M.frames.rowScroll:GetVerticalScroll()
+                RefreshAchievementsView()
+                return
+            end
+            if criterion.childID then
+                local level = M.stack and M.stack[#M.stack]
+                local entries, selected = {}, 1
+                for _, other in ipairs(self.siblings or {}) do
+                    if other.childID then
+                        entries[#entries + 1] = other.childID
+                        if other == criterion then selected = #entries end
+                    end
+                end
+                M.stack[#M.stack + 1] = {
+                    title = self.parentName, entries = entries, selected = selected,
+                    color = level and level.color,
+                }
+                RefreshAchievementsView()
+            elseif criterion.glyph and lv.SetGlyphWaypoint then
+                lv.SetGlyphWaypoint(criterion.glyph, criterion.glyphZone)
+            elseif self.info and self.info.mapID and self.info.x and self.info.y then
+                SetAchievementTreasureWaypoint(self.info.mapID, self.info.x, self.info.y, self.waypointTitle or criterion.name)
+            end
+        end)
+        row:SetScript("OnEnter", function(self)
+            local criterion = self.criterion
+            if not criterion then return end
+            local info = self.info
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(criterion.name, 1, 0.82, 0)
+            if self.state then GameTooltip:AddLine(StatusLabel(self.state), 1, 1, 1) end
+            if criterion.waypoint then
+                GameTooltip:AddLine(string.format("%.2f, %.2f", criterion.waypoint.x, criterion.waypoint.y), 1, 1, 1)
+            end
+            if self.renownText then GameTooltip:AddLine(self.renownText, 1, 0.82, 0) end
+            if info then
+                if info.note then GameTooltip:AddLine(lv.LocalizeDisplayText(info.note, info.note), 0.8, 0.8, 0.8, true) end
+                if info.rep then GameTooltip:AddLine(lv.LocalizeDisplayText(info.rep, info.rep), 0.8, 0.8, 0.8, true) end
+                for _, step in ipairs(info.steps or {}) do
+                    if step.text then GameTooltip:AddLine("- " .. lv.LocalizeDisplayText(step.text, step.text), 0.8, 0.8, 0.8, true) end
+                end
+                for _, reward in ipairs(info.rewards or {}) do
+                    if reward.label then GameTooltip:AddLine(lv.LocalizeDisplayText(reward.label, reward.label), 1, 0.502, 0.251) end
+                end
+            end
+            if criterion.childID or self.stepKey then
+                GameTooltip:AddLine(UIText("TEXT_ACHIEVEMENT_CLICK_OPEN", "Click to open."), 0.6, 0.8, 1)
+            elseif info and info.mapID and info.x and info.y then
+                GameTooltip:AddLine(UIText("TOOLTIP_RUNESTONE_SET_WAYPOINT"), 0.6, 0.8, 1)
+            end
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.rows[index] = row
+        return row
+    end
+
+    -- Up to three reward icons for a row (rares can drop several items).
+    local function GetDetailRewardIcons(info)
+        local list = {}
+        if info and type(info.rewards) == "table" and #info.rewards > 1 and C_Item and C_Item.GetItemIconByID then
+            for _, reward in ipairs(info.rewards) do
+                if #list >= 3 then break end
+                local icon = reward.itemID and C_Item.GetItemIconByID(reward.itemID)
+                if icon then list[#list + 1] = { icon = icon, itemID = reward.itemID, label = reward.label } end
+            end
+        end
+        if #list == 0 then
+            local icon, itemID, spellID = GetDetailRewardIcon(info)
+            if icon then list[1] = { icon = icon, itemID = itemID, spellID = spellID } end
+        end
+        return list
+    end
+
+    -- Second and third reward icons on a detail row, left of the first.
+    local function GetRowIcon(row, index)
+        row.moreIcons = row.moreIcons or {}
+        local button = row.moreIcons[index]
+        if button then return button end
+        button = CreateFrame("Button", nil, row)
+        button:SetSize(16, 16)
+        button.icon = button:CreateTexture(nil, "ARTWORK")
+        button.icon:SetAllPoints()
+        button:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.itemID and GameTooltip.SetItemByID then
+                GameTooltip:SetItemByID(self.itemID)
+            else
+                GameTooltip:SetText(self.label and lv.LocalizeDisplayText(self.label, self.label) or "", 1, 0.82, 0)
+            end
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.moreIcons[index] = button
+        return button
+    end
+
+    -- One item of a rare achievement's shared loot: icon and name, item tooltip.
+    local function GetLootSlot(index)
+        local f = M.frames
+        local slot = f.lootSlots[index]
+        if slot then return slot end
+        slot = CreateFrame("Button", nil, f.panel)
+        slot.icon = slot:CreateTexture(nil, "ARTWORK")
+        slot.icon:SetSize(20, 20)
+        slot.icon:SetPoint("LEFT", slot, "LEFT", 0, 0)
+        slot.label = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        slot.label:SetPoint("LEFT", slot.icon, "RIGHT", 6, 0)
+        slot.label:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
+        slot.label:SetJustifyH("LEFT")
+        slot.label:SetWordWrap(false)
+        slot:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.itemID and GameTooltip.SetItemByID then
+                GameTooltip:SetItemByID(self.itemID)
+            else
+                GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
+            end
+            if self.note and self.note ~= "" then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(UIText(self.note, self.note), 0.8, 0.8, 0.8, true)
+            end
+            GameTooltip:Show()
+        end)
+        slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.lootSlots[index] = slot
+        return slot
+    end
+
+    -- Shared loot strip under the reward line; returns the new list top.
+    local function RenderSharedLoot(theme, achievementID, listTop, width)
+        local f = M.frames
+        local loot = MIDNIGHT_RARES_SHARED_LOOT[achievementID]
+        local count = 0
+        if loot and #loot > 0 then
+            f.lootLabel:ClearAllPoints()
+            f.lootLabel:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 14, listTop)
+            f.lootLabel:SetText(lv.ModernLabel(UIText("LABEL_SHARED_LOOT")))
+            SetFontSize(f.lootLabel, 10)
+            f.lootLabel:SetTextColor(unpack(theme.textMuted))
+            f.lootLabel:Show()
+            local slotWidth = math.floor(width / #loot)
+            for _, item in ipairs(loot) do
+                if item.itemID then
+                    count = count + 1
+                    local slot = GetLootSlot(count)
+                    slot:ClearAllPoints()
+                    slot:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 14 + (count - 1) * slotWidth, listTop - 16)
+                    slot:SetSize(math.max(24, slotWidth - 8), 20)
+                    slot.icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item.itemID) or nil)
+                    slot.label:SetText(item.label and lv.LocalizeDisplayText(item.label, item.label) or lv.GetLocalizedItemNameByID(item.itemID, "Item"))
+                    SetFontSize(slot.label, 11)
+                    slot.label:SetTextColor(unpack(theme.textSecondary))
+                    slot.itemID, slot.note = item.itemID, item.note
+                    slot:Show()
+                end
+            end
+            listTop = listTop - 46
+        else
+            f.lootLabel:Hide()
+        end
+        for i = count + 1, #f.lootSlots do f.lootSlots[i]:Hide() end
+        return listTop
+    end
+
+    -- Dust 'Em Off: LiteVault's moth groups (with waypoints) replace the game's
+    -- single counted criterion.
+    local function GetMothCriteria()
+        local list = {}
+        for _, group in ipairs(DUST_EM_OFF_GROUPS or {}) do
+            local got, total = 0, #(group.entries or {})
+            for _, moth in ipairs(group.entries or {}) do
+                if IsDustMothCollected(moth) then got = got + 1 end
+            end
+            list[#list + 1] = { kind = "header", name = lv.LocalizeDisplayText(group.name, group.name), note = group.note, got = got, total = total }
+            for _, moth in ipairs(group.entries or {}) do
+                list[#list + 1] = { kind = "moth", name = moth.name, waypoint = moth, done = IsDustMothCollected(moth), quantity = 0, required = 0 }
+            end
+        end
+        return list
+    end
+
+    local function RenderDetail(theme)
+        local f = M.frames
+        for _, card in ipairs(f.cards) do card:Hide() end
+        local level = M.stack[#M.stack]
+        local entries = level.entries or {}
+        if #entries == 0 then
+            M.stack = nil
+            return false
+        end
+        level.selected = math.max(1, math.min(level.selected or 1, #entries))
+        local selectedID = entries[level.selected]
+        local color = level.color or theme.textGold
+
+        -- Left column.
+        f.left:ClearAllPoints()
+        f.left:SetPoint("TOPLEFT", AchievementView, "TOPLEFT", 0, BODY_TOP)
+        f.left:SetPoint("BOTTOMLEFT", AchievementView, "BOTTOMLEFT", 0, 0)
+        f.left:SetWidth(LIST_WIDTH)
+        f.left:Show()
+        local previous = M.stack[#M.stack - 1]
+        local backLabel = previous and previous.title
+            or UIText(achievementHomeSection == "meta" and "TAB_META_ACHIEVEMENTS" or "TAB_TRACKERS")
+        f.back:ClearAllPoints()
+        f.back:SetPoint("TOPLEFT", f.left, "TOPLEFT", 0, 0)
+        f.back.Text:SetText("< " .. backLabel)
+        SetFontSize(f.back.Text, 12)
+        f.back.Text:SetTextColor(unpack(theme.textSecondary))
+        f.back:SetWidth(math.ceil(f.back.Text:GetStringWidth() or 60) + 4)
+        f.back:Show()
+        f.title:ClearAllPoints()
+        f.title:SetPoint("TOPLEFT", f.back, "BOTTOMLEFT", 0, -6)
+        f.title:SetPoint("RIGHT", f.left, "RIGHT", 0, 0)
+        f.title:SetText(level.title or "")
+        SetFontSize(f.title, 16)
+        f.title:SetTextColor(unpack(theme.textPrimary))
+        local doneCount = 0
+        for _, id in ipairs(entries) do
+            if HasAchievement(id) then doneCount = doneCount + 1 end
+        end
+        f.summary:ClearAllPoints()
+        f.summary:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+        f.summary:SetText(string.format(UIText("TEXT_ACHIEVEMENT_PROGRESS_FMT", "%d of %d complete"), doneCount, #entries))
+        SetFontSize(f.summary, 11)
+        f.summary:SetTextColor(unpack(theme.textMuted))
+        f.listScroll:ClearAllPoints()
+        f.listScroll:SetPoint("TOPLEFT", f.summary, "BOTTOMLEFT", 0, -12)
+        f.listScroll:SetPoint("BOTTOMRIGHT", f.left, "BOTTOMRIGHT", 0, 0)
+        local inset = theme.modernInset or theme.backgroundSolid
+        for index, id in ipairs(entries) do
+            local row = GetListRow(index)
+            local done, total = GetProgress(id)
+            local complete = done >= total
+            local selected = index == level.selected
+            row.entryIndex = index
+            row.selected = selected
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", f.listChild, "TOPLEFT", 0, -(index - 1) * (LIST_ROW_HEIGHT + LIST_ROW_GAP))
+            row:SetWidth(LIST_WIDTH)
+            local bg = selected and theme.backgroundAlt or theme.dataBoxBg
+            row:SetBackdropColor(bg[1], bg[2], bg[3], 1)
+            row:SetBackdropBorderColor(0, 0, 0, 0)
+            row.stripe:SetShown(selected)
+            row.name:SetText(GetAchievementName(id))
+            SetFontSize(row.name, 12)
+            row.name:SetTextColor(unpack(theme.textPrimary))
+            row.count:SetText(done .. " / " .. total)
+            SetFontSize(row.count, 11)
+            if complete then
+                row.count:SetTextColor(unpack(STATE_COLORS.done))
+            else
+                row.count:SetTextColor(unpack(theme.textMuted))
+            end
+            lv.SetCapsule(row.track, inset)
+            if done > 0 then
+                row.fill:SetWidth(math.max(4, (LIST_WIDTH - 30) * done / total))
+                lv.SetCapsule(row.fill, complete and STATE_COLORS.done or color)
+                row.fill:Show()
+            else
+                row.fill:Hide()
+            end
+            row:Show()
+        end
+        for index = #entries + 1, #f.listRows do f.listRows[index]:Hide() end
+        f.listChild:SetHeight(#entries * (LIST_ROW_HEIGHT + LIST_ROW_GAP))
+
+        -- Right panel: selected achievement.
+        f.panel:ClearAllPoints()
+        f.panel:SetPoint("TOPLEFT", AchievementView, "TOPLEFT", LIST_WIDTH + 20, BODY_TOP)
+        f.panel:SetPoint("BOTTOMRIGHT", AchievementView, "BOTTOMRIGHT", 0, 0)
+        f.panel:SetBackdropColor(theme.dataBoxBg[1], theme.dataBoxBg[2], theme.dataBoxBg[3], 1)
+        f.panel:SetBackdropBorderColor(0, 0, 0, 0)
+        f.panel:Show()
+        local selName = GetAchievementName(selectedID)
+        local selDone, selTotal = GetProgress(selectedID)
+        f.selCount:ClearAllPoints()
+        f.selCount:SetPoint("TOPRIGHT", f.panel, "TOPRIGHT", -14, -14)
+        f.selCount:SetText(selDone .. " / " .. selTotal)
+        SetFontSize(f.selCount, 12)
+        f.selCount:SetTextColor(unpack(theme.textMuted))
+        f.selName:ClearAllPoints()
+        f.selName:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 14, -12)
+        f.selName:SetPoint("RIGHT", f.selCount, "LEFT", -10, 0)
+        f.selName:SetText(selName)
+        SetFontSize(f.selName, 15)
+        f.selName:SetTextColor(unpack(theme.textPrimary))
+
+        local reward = GetRewardDisplay(selectedID)
+        local listTop = -40
+        if reward and reward.label then
+            local earned = HasAchievement(selectedID)
+            local rewardColor = earned and STATE_COLORS.done or REWARD_UNEARNED
+            f.rewardIcon:ClearAllPoints()
+            f.rewardIcon:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 14, -40)
+            f.rewardIcon:SetTexture(reward.icon)
+            f.rewardIcon:SetShown(reward.icon ~= nil)
+            f.rewardLabel:ClearAllPoints()
+            if reward.icon then
+                f.rewardLabel:SetPoint("LEFT", f.rewardIcon, "RIGHT", 8, 0)
+            else
+                f.rewardLabel:SetPoint("LEFT", f.panel, "TOPLEFT", 14, -50)
+            end
+            f.rewardLabel:SetText(UIText("LABEL_REWARD"))
+            SetFontSize(f.rewardLabel, 11)
+            f.rewardLabel:SetTextColor(unpack(theme.textMuted))
+            f.rewardLabel:Show()
+            f.rewardText:ClearAllPoints()
+            f.rewardText:SetPoint("LEFT", f.rewardLabel, "RIGHT", 8, 0)
+            f.rewardText:SetPoint("RIGHT", f.panel, "RIGHT", -14, 0)
+            f.rewardText:SetText(reward.label)
+            SetFontSize(f.rewardText, 11)
+            f.rewardText:SetTextColor(rewardColor[1], rewardColor[2], rewardColor[3])
+            f.rewardText:Show()
+            f.rewardButton:ClearAllPoints()
+            f.rewardButton:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 12, -38)
+            f.rewardButton:SetPoint("RIGHT", f.panel, "RIGHT", -12, 0)
+            f.rewardButton:SetHeight(24)
+            f.rewardButton:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if reward.tooltipType == "item" and reward.tooltipValue and GameTooltip.SetItemByID then
+                    GameTooltip:SetItemByID(reward.tooltipValue)
+                elseif reward.tooltipType == "mount" and reward.tooltipValue and GameTooltip.SetMountBySpellID then
+                    GameTooltip:SetMountBySpellID(reward.tooltipValue)
+                else
+                    GameTooltip:SetText(reward.label, 1, 0.82, 0)
+                end
+                GameTooltip:Show()
+            end)
+            f.rewardButton:Show()
+            listTop = -76
+        else
+            f.rewardIcon:Hide()
+            f.rewardLabel:Hide()
+            f.rewardText:Hide()
+            f.rewardButton:Hide()
+        end
+
+        local rowWidth = math.max(1, (f.panel:GetWidth() or 612) - 28)
+        if rowWidth < 50 then rowWidth = (AchievementView:GetWidth() or 932) - LIST_WIDTH - 20 - 28 end
+        listTop = RenderSharedLoot(theme, selectedID, listTop, rowWidth)
+
+        f.detailsLabel:ClearAllPoints()
+        f.detailsLabel:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 14, listTop)
+        f.detailsLabel:SetText(lv.ModernLabel(UIText("LABEL_DETAILS")))
+        SetFontSize(f.detailsLabel, 10)
+        f.detailsLabel:SetTextColor(unpack(theme.textMuted))
+        f.detailsLabel:Show()
+        f.rowScroll:ClearAllPoints()
+        f.rowScroll:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 14, listTop - 16)
+        f.rowScroll:SetPoint("BOTTOMRIGHT", f.panel, "BOTTOMRIGHT", -14, 12)
+
+        local criteria = ReadCriteria(selectedID)
+        if selectedID == ACH.DUST_EM_OFF then criteria = GetMothCriteria() end
+        -- Highest Peaks: LiteVault's telescope list (keyed by achievement, not by
+        -- criterion name) replaces the criteria.
+        local waypointList = MIDNIGHT_HIGHEST_PEAKS_WAYPOINTS[selectedID]
+        local renownText
+        if waypointList and #waypointList > 0 then
+            local telescopeStates = lv.GetTelescopeStates(selectedID, HasAchievement(selectedID))
+            criteria = {}
+            for i, point in ipairs(waypointList) do
+                local telescopeState = telescopeStates[i] or "unknown"
+                criteria[i] = { name = point.name, done = telescopeState == "done", quantity = 0, required = 0, waypoint = point, fixedState = telescopeState }
+            end
+            local renownKey = MIDNIGHT_HIGHEST_PEAKS_RENOWN_KEYS[selectedID]
+            local renownLabel = (renownKey and L[renownKey] and L[renownKey] ~= renownKey) and L[renownKey] or nil
+            renownText = renownLabel and string.format(UIText("LABEL_100_RENOWN_FMT"), renownLabel) or nil
+        end
+        -- A Delve's Discoveries achievement: its three Sturdy Chests, each with
+        -- its spot inside the Delve. The game only reports the chests found as
+        -- a count, so a chest shows done once the whole achievement is.
+        local delveTreasure = DELVE_TREASURE_WAYPOINTS[selectedID]
+        if delveTreasure then
+            local complete = HasAchievement(selectedID)
+            criteria = {}
+            for i, chest in ipairs(delveTreasure.chests) do
+                local label = string.format(UIText("LABEL_STURDY_CHEST_FMT", "Sturdy Chest %d"), i)
+                criteria[i] = {
+                    name = label, done = complete, quantity = 0, required = 0,
+                    waypoint = { mapID = delveTreasure.mapID, x = chest[1], y = chest[2], name = label },
+                }
+            end
+        end
+        -- Glyph Hunter zones: one row per glyph, with its map waypoint.
+        for _, zone in ipairs((lv.GetMidnightGlyphZones and lv.GetMidnightGlyphZones()) or {}) do
+            if zone.achievementID == selectedID and type(zone.glyphs) == "table" and #zone.glyphs > 0 then
+                criteria = {}
+                for i, glyph in ipairs(zone.glyphs) do
+                    criteria[i] = {
+                        name = glyph.label, quantity = 0, required = 0,
+                        done = (lv.IsGlyphCompleted and lv.IsGlyphCompleted(zone, glyph)) or HasAchievement(selectedID),
+                        waypoint = { mapID = zone.map, x = glyph.x * 100, y = glyph.y * 100 },
+                        glyph = glyph, glyphZone = zone,
+                    }
+                end
+                break
+            end
+        end
+        -- Rows to draw: each criterion, a moth group's header, and the steps of
+        -- an opened multi-step treasure.
+        local display = {}
+        for _, criterion in ipairs(criteria) do
+          if criterion.kind == "header" then
+            display[#display + 1] = {
+                kind = "header", criterion = criterion, info = { note = criterion.note },
+                state = (criterion.got >= criterion.total and "done") or (criterion.got > 0 and "in_progress") or "not_started",
+                extra = criterion.got .. " / " .. criterion.total,
+            }
+          else
+            local info = criterion.waypoint or GetDetailInfo(criterion.name)
+            local state, extra = "not_started", nil
+            if criterion.childID then
+                local childDone, childTotal = GetProgress(criterion.childID)
+                extra = childDone .. " / " .. childTotal
+                if criterion.done or childDone >= childTotal then
+                    state = "done"
+                elseif childDone > 0 then
+                    state = "in_progress"
+                end
+            elseif criterion.done then
+                state = "done"
+            elseif criterion.required > 1 and criterion.quantity > 0 then
+                state = "in_progress"
+            end
+            if criterion.waypoint then
+                extra = string.format("%.2f, %.2f", criterion.waypoint.x, criterion.waypoint.y)
+            elseif not criterion.childID then
+                if criterion.required > 1 then
+                    extra = math.min(criterion.quantity, criterion.required) .. " / " .. criterion.required
+                else
+                    extra = GetDetailRewardText(info)
+                end
+            end
+            if criterion.done then state = "done" end
+            if criterion.fixedState then state = criterion.fixedState end
+            local entry = {
+                kind = criterion.kind, criterion = criterion, info = info, state = state, extra = extra,
+                renownText = renownText, indent = criterion.kind == "moth" and 14 or 0,
+            }
+            if not criterion.childID and criterion.required <= 1 then entry.icons = GetDetailRewardIcons(info) end
+            local steps = (not criterion.childID and not criterion.waypoint and info and type(info.steps) == "table" and #info.steps > 0) and info.steps or nil
+            if steps then entry.stepKey = selectedID .. ":" .. criterion.name end
+            display[#display + 1] = entry
+            if steps and M.expanded and M.expanded[entry.stepKey] then
+                for _, step in ipairs(steps) do
+                    if step.x and step.y then
+                        local text = step.text and lv.LocalizeDisplayText(step.text, step.text) or ""
+                        display[#display + 1] = {
+                            kind = "step", indent = 14,
+                            criterion = { name = text, waypoint = step },
+                            info = { mapID = step.mapID or info.mapID, x = step.x, y = step.y },
+                            waypointTitle = criterion.name,
+                            extra = string.format("%.2f, %.2f", step.x, step.y),
+                        }
+                    end
+                end
+            end
+          end
+        end
+
+        for index, entry in ipairs(display) do
+            local row = GetDetailRow(index)
+            local criterion = entry.criterion
+            row.kind = entry.kind
+            row.stepKey = entry.stepKey
+            row.waypointTitle = entry.waypointTitle
+            row.renownText = entry.renownText
+            row.criterion = criterion
+            row.siblings = criteria
+            row.parentName = selName
+            row.info = entry.info
+            row.state = entry.state
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", f.rowChild, "TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+            row:SetWidth(rowWidth)
+            SetPill(row, entry.state, theme)
+            row.extra:SetText(entry.extra or "")
+            SetFontSize(row.extra, 11)
+            row.extra:SetTextColor(unpack(theme.textMuted))
+            row.extra:SetWidth(math.min(220, math.ceil(row.extra:GetStringWidth() or 0) + 2))
+            local icons = entry.icons or {}
+            local first = icons[1]
+            row.rewardItemID = first and first.itemID or nil
+            row.rewardSpellID = first and first.spellID or nil
+            row.rewardIcon:SetTexture(first and first.icon or nil)
+            row.rewardIcon:SetShown(first ~= nil)
+            row.rewardIcon:SetWidth(first and 16 or 1)
+            row.rewardHit:SetShown(first ~= nil)
+            local leftmost = row.rewardIcon
+            for i = 2, 3 do
+                local data = icons[i]
+                if data then
+                    local button = GetRowIcon(row, i)
+                    button:ClearAllPoints()
+                    button:SetPoint("RIGHT", leftmost, "LEFT", -4, 0)
+                    button.icon:SetTexture(data.icon)
+                    button.itemID, button.label = data.itemID, data.label
+                    button:Show()
+                    leftmost = button
+                elseif row.moreIcons and row.moreIcons[i] then
+                    row.moreIcons[i]:Hide()
+                end
+            end
+            row.name:ClearAllPoints()
+            row.name:SetPoint("LEFT", row, "LEFT", entry.indent or 0, 0)
+            row.name:SetPoint("RIGHT", leftmost, "LEFT", -10, 0)
+            row.name:SetText(criterion.name)
+            SetFontSize(row.name, entry.kind == "step" and 11 or 12)
+            if entry.kind == "header" then
+                row.name:SetTextColor(unpack(theme.textGold or theme.textPrimary))
+            elseif entry.kind == "step" then
+                row.name:SetTextColor(unpack(theme.textSecondary))
+            else
+                row.name:SetTextColor(unpack(theme.textPrimary))
+            end
+            row:Show()
+        end
+        for index = #display + 1, #f.rows do f.rows[index]:Hide() end
+        f.rowChild:SetSize(rowWidth, math.max(1, #display * ROW_HEIGHT))
+        f.rowScroll:SetVerticalScroll(M.keepScroll or 0)
+        M.keepScroll = nil
+        if #display == 0 then
+            f.empty:ClearAllPoints()
+            f.empty:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 24, listTop - 40)
+            f.empty:SetPoint("RIGHT", f.panel, "RIGHT", -24, 0)
+            f.empty:SetText(GetAchievementDescription(selectedID) or UIText("TEXT_ACHIEVEMENT_NO_DETAILS", "No details for this achievement."))
+            SetFontSize(f.empty, 12)
+            f.empty:SetTextColor(unpack(theme.textMuted))
+            f.empty:Show()
+        else
+            f.empty:Hide()
+        end
+        return true
+    end
+
+    -- ---------- Page frame, title and switch ----------
+    local function LayoutPage(theme)
+        local f = M.frames
+        AchievementView:ClearAllPoints()
+        AchievementView:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 24, -68)
+        AchievementView:SetPoint("BOTTOMRIGHT", LVWindow, "BOTTOMRIGHT", -24, 20)
+        AchievementView:SetBackdropColor(0, 0, 0, 0)
+        AchievementView:SetBackdropBorderColor(0, 0, 0, 0)
+        if AchievementView.lvBorderStyleInner then AchievementView.lvBorderStyleInner:Hide() end
+        achievementsTitle:ClearAllPoints()
+        achievementsTitle:SetPoint("TOPLEFT", AchievementView, "TOPLEFT", 0, 0)
+        achievementsTitle:SetText(UIText("TITLE_ACHIEVEMENTS"))
+        SetFontSize(achievementsTitle, 20)
+        achievementsTitle:SetTextColor(unpack(theme.textPrimary))
+        achievementsSubtitle:ClearAllPoints()
+        achievementsSubtitle:SetPoint("TOPLEFT", achievementsTitle, "BOTTOMLEFT", 0, -4)
+        achievementsSubtitle:SetText(UIText("DESC_ACHIEVEMENTS"))
+        SetFontSize(achievementsSubtitle, 12)
+        achievementsSubtitle:SetTextColor(unpack(theme.textMuted))
+
+        local track = theme.modernInset or theme.backgroundSolid
+        f.switch:SetBackdropColor(track[1], track[2], track[3], 1)
+        f.switch:SetBackdropBorderColor(0, 0, 0, 0)
+        local x = 2
+        for _, button in ipairs(f.segments) do
+            button.Text:SetText(UIText(button.labelKey))
+            SetFontSize(button.Text, 12)
+            local width = math.ceil(button.Text:GetStringWidth() or 60) + 28
+            button:SetWidth(width)
+            button:ClearAllPoints()
+            button:SetPoint("LEFT", f.switch, "LEFT", x, 0)
+            x = x + width
+            lv.StyleSegment(button, button.sectionKey == achievementHomeSection, false)
+        end
+        f.switch:SetWidth(x + 2)
+        f.switch:ClearAllPoints()
+        f.switch:SetPoint("TOPRIGHT", AchievementView, "TOPRIGHT", 0, -6)
+        f.switch:Show()
+    end
+
+    -- Draws the tab.
+    function M.Render()
+        local theme = lv.GetTheme()
+        EnsureFrames()
+        -- Hide every base page; this view draws its own.
+        SetAchievementSubviewVisibility({})
+        glyphHunterBackBtn:Hide()
+        achievementsEmpty:Hide()
+        for _, panel in ipairs(achievementPanels) do panel:Hide() end
+        LayoutPage(theme)
+        if M.stack and RenderDetail(theme) then return true end
+        RenderHome(theme)
+        return true
+    end
+
+    -- A theme refresh while the tab is open redraws it right away.
+    lv.RegisterThemedElement(AchievementView, function()
+        if AchievementView:IsShown() then RefreshAchievementsView() end
+    end)
+end
 
 function lv.SetMainView(view)
     currentMainView = ((view == "achievements") or (view == "instances") or (view == "options") or (view == "factions") or (view == "profit")) and view or "dashboard"
@@ -7164,10 +6013,10 @@ function lv.SetMainView(view)
         achievementSubView = "home"
         achievementHomeSection = "trackers"
         achievementReturnSection = "trackers"
+        achievementsModern.stack = nil
         if lv.CloseAuxPanels then lv.CloseAuxPanels(nil) end
         SetDashboardContentVisible(false)
         SetProfitContentVisible(false)
-        SetFolioContentVisible(false)
         SetFactionCardsVisible(false)
         AchievementView:Show()
         if lv.OptionsPanel then lv.OptionsPanel:Hide() end
@@ -7182,7 +6031,6 @@ function lv.SetMainView(view)
         if _G["LiteVaultInstancePanel"] then _G["LiteVaultInstancePanel"]:Hide() end
         SetDashboardContentVisible(false)
         SetProfitContentVisible(false)
-        SetFolioContentVisible(false)
         if lv.ShowFactionSection then
             lv.ShowFactionSection()
         else
@@ -7197,7 +6045,6 @@ function lv.SetMainView(view)
         if factionWeeklyWindow then factionWeeklyWindow:Hide() end
         SetDashboardContentVisible(false)
         SetProfitContentVisible(false)
-        SetFolioContentVisible(false)
         SetFactionCardsVisible(false)
         if lv.OptionsPanel then
             if LiteVaultDB then
@@ -7237,7 +6084,6 @@ function lv.SetMainView(view)
         if lv.CloseAuxPanels then lv.CloseAuxPanels(nil) end
         SetDashboardContentVisible(false)
         SetFactionCardsVisible(false)
-        SetFolioContentVisible(false)
         SetProfitContentVisible(true)
         if lv.UpdateProfitDisplays then
             lv.UpdateProfitDisplays()
@@ -7250,7 +6096,6 @@ function lv.SetMainView(view)
         if lv.CloseAuxPanels then lv.CloseAuxPanels("instances") end
         SetDashboardContentVisible(false)
         SetProfitContentVisible(false)
-        SetFolioContentVisible(false)
         SetFactionCardsVisible(false)
         if lv.ShowInstancePanel then
             lv.ShowInstancePanel()
@@ -7263,7 +6108,6 @@ function lv.SetMainView(view)
         if factionWeeklyWindow then factionWeeklyWindow:Hide() end
         SetDashboardContentVisible(true)
         SetProfitContentVisible(false)
-        SetFolioContentVisible(false)
         SetFactionCardsVisible(false)
     end
     RefreshAchievementsButton()
@@ -7424,7 +6268,25 @@ local achievementEventFrame = CreateFrame("Frame")
 achievementEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 achievementEventFrame:RegisterEvent("CRITERIA_UPDATE")
 achievementEventFrame:RegisterEvent("ACHIEVEMENT_EARNED")
-achievementEventFrame:SetScript("OnEvent", function()
+achievementEventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+achievementEventFrame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+-- A reward item a card was waiting on has loaded: redraw so its name shows.
+function lv.OnAchievementRewardItemLoaded(itemID)
+    local pending = lv.pendingAchievementRewardItems
+    if not (pending and itemID and pending[itemID]) then return end
+    pending[itemID] = nil
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+    if name and name ~= "" and AchievementView:IsShown() then
+        RefreshAchievementsView()
+    end
+end
+achievementEventFrame:SetScript("OnEvent", function(_, event, itemID)
+    if event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
+        lv.OnAchievementRewardItemLoaded(itemID)
+        return
+    else
+        lv.RecordUsedTelescopes()
+    end
     if AchievementView:IsShown() then
         RefreshAchievementsView()
     end

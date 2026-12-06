@@ -845,18 +845,6 @@ function lv.IsHaratiFirstQuestID(questID)
     return questID and HARATI_FIRST_QUESTS[questID] == true or false
 end
 
-function lv.IsHaratiRepeatQuestID(questID)
-    return questID and HARATI_REPEAT_QUESTS[questID] == true or false
-end
-
-function lv.GetHaratiRelicHistoricalStatus(relic)
-    if not (relic and C_QuestLog) then return false, false end
-    local characterCompleted = C_QuestLog.IsQuestFlaggedCompleted(relic.firstQuestID) and true or false
-    local accountCompleted = C_QuestLog.IsQuestFlaggedCompletedOnAccount
-        and C_QuestLog.IsQuestFlaggedCompletedOnAccount(relic.firstQuestID) and true or false
-    return characterCompleted, accountCompleted
-end
-
 local function GetCurrentHaratiReset()
     return lv.GetLastWeeklyReset and lv.GetLastWeeklyReset() or nil
 end
@@ -1209,6 +1197,7 @@ end
 lv.EVENT_CONFIG = {
     -- English keywords
     ["Timewalking"] =   { r=0, g=0.7, b=1, order=1, key="timewalking" },
+    ["Timeways"] =      { r=0, g=0.7, b=1, order=1, key="timewalking" }, -- Turbulent Timeways (12.1.7)
     ["Darkmoon"] =      { r=0.6, g=0, b=0.8, order=2, key="darkmoon" },
     ["Dungeon"] =       { r=0, g=1, b=0, order=3, key="dungeon" },
     ["Emissary"] =      { r=0, g=1, b=0, order=3, key="dungeon" },
@@ -2151,14 +2140,18 @@ function lv.SuppressTimePlayedChat(silent)
 
     -- Also unregister event from chat frames as backup
     playedWindowsRegistered = playedWindowsRegistered or {}
+    -- Returns true while a chat window still has the /played event after trying.
     local function attemptUnregister()
+        local stillRegistered = false
         for i = 1, NUM_CHAT_WINDOWS do
             local chatFrame = _G['ChatFrame' .. i]
             if chatFrame and chatFrame:IsEventRegistered("TIME_PLAYED_MSG") then
                 chatFrame:UnregisterEvent("TIME_PLAYED_MSG")
                 playedWindowsRegistered[i] = true
+                if chatFrame:IsEventRegistered("TIME_PLAYED_MSG") then stillRegistered = true end
             end
         end
+        return stillRegistered
     end
 
     -- Run immediate unregister and schedule retries to cover clients/addons
@@ -2170,7 +2163,15 @@ function lv.SuppressTimePlayedChat(silent)
     local attempts = 0
     lv.timePlayedSuppressTicker = C_Timer.NewTicker(0.5, function()
         attempts = attempts + 1
-        attemptUnregister()
+        local stillRegistered = attemptUnregister()
+        -- Done as soon as every chat window let go of the event.
+        if not stillRegistered then
+            if lv.timePlayedSuppressTicker then
+                lv.timePlayedSuppressTicker:Cancel()
+                lv.timePlayedSuppressTicker = nil
+            end
+            return
+        end
         -- After several attempts, give up and prompt for reload if still failing
         if attempts >= 6 then
             if lv.timePlayedSuppressTicker then
@@ -2180,9 +2181,23 @@ function lv.SuppressTimePlayedChat(silent)
             -- If after retries some clients still show the message, suggest reload
             if not silent then
                 print("|cff9933ff" .. L["MSG_PREFIX"] .. "|r " .. L["MSG_RELOAD_TIMEPLAYED"])
-                -- Show the standard reload UI popup once
-                if StaticPopup_Show then
-                    StaticPopup_Show("RELOAD_UI")
+                -- The game has no built-in "RELOAD_UI" dialog; use LiteVault's own.
+                if StaticPopup_Show and StaticPopupDialogs then
+                    if not StaticPopupDialogs["LITEVAULT_RELOAD_UI"] then
+                        StaticPopupDialogs["LITEVAULT_RELOAD_UI"] = {
+                            text = L["MSG_RELOAD_TIMEPLAYED"],
+                            button1 = RELOADUI or "Reload UI",
+                            button2 = CANCEL or "Cancel",
+                            OnAccept = function() ReloadUI() end,
+                            timeout = 0,
+                            whileDead = true,
+                            hideOnEscape = true,
+                            preferredIndex = 3,
+                        }
+                    end
+                    -- Current language, even after a language change.
+                    StaticPopupDialogs["LITEVAULT_RELOAD_UI"].text = L["MSG_RELOAD_TIMEPLAYED"]
+                    StaticPopup_Show("LITEVAULT_RELOAD_UI")
                 end
             end
         end
@@ -2454,7 +2469,7 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2)
             OnClick = function() if LiteVaultWindow:IsShown() then LiteVaultWindow:Hide() else LiteVaultWindow:Show() end end,
             OnTooltipShow = function(tooltip)
                 tooltip:AddLine("LiteVault")
-                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.5.1") .. "|r")
+                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.1") .. "|r")
                 tooltip:Show()
             end,
         })
@@ -2464,6 +2479,10 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2)
         lv.VIEW_MONTH, lv.VIEW_YEAR = t.month, t.year
         if not LiteVaultDB then LiteVaultDB = {} end
         if not LiteVaultOrder then LiteVaultOrder = {} end
+        -- Modern is the only style; a Classic choice saved by an older version is dropped.
+        LiteVaultDB.uiStyle = nil
+        -- Recolor every themed element once; the cards are drawn by the next UI update.
+        if lv.ApplyThemeToElements then lv.ApplyThemeToElements() end
         if not LiteVaultDB.filters then LiteVaultDB.filters = { timewalking=true, darkmoon=true, dungeon=true, pvp=true, bonus=true } end
         -- Re-apply saved 24h/12h preference in case Blizzard reset it on login.
         ApplySavedClockPreference()
@@ -2838,6 +2857,183 @@ SlashCmdList["LVS2DEBUG"] = function()
     local atlas = faction and faction.textureKit and ("majorfactions_icons_" .. faction.textureKit .. "512") or nil
     local atlasInfo = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
     print(string.format("ZUL'JARRA faction=2772 name=%s textureKit=%s atlas=%s atlasValid=%s", tostring(faction and faction.name), tostring(faction and faction.textureKit), tostring(atlas), tostring(atlasInfo ~= nil)))
+end
+
+-- ============================================================
+-- SLASH COMMAND: /lvdelvedebug - read-only Delve / Labyrinth research dump
+-- ============================================================
+-- Prints what the game reports about Delves and Labyrinths ("Lairs" in the
+-- API) and keeps the last few dumps in LiteVaultDB.delveDebugDumps so they can
+-- be read from SavedVariables after a /reload. Run it outside, inside a Delve
+-- and inside a Labyrinth. Nothing else reads this data.
+function lv.DelveDebugDump()
+    local lines = {}
+    local function Emit(text)
+        lines[#lines + 1] = text
+        print("|cff9933ffLV Delve Debug|r " .. text)
+    end
+    local function Safe(value)
+        if value == nil then return "nil" end
+        if issecretvalue and issecretvalue(value) then return "<secret>" end
+        local kind = type(value)
+        if kind == "string" or kind == "number" or kind == "boolean" then return tostring(value) end
+        return "<" .. kind .. ">"
+    end
+    -- Calls owner[name](...) safely; returns pcall's results without the status.
+    local function Call(owner, name, ...)
+        local fn = owner and owner[name]
+        if type(fn) ~= "function" then return "missing" end
+        local results = { pcall(fn, ...) }
+        if not results[1] then return "error: " .. Safe(results[2]) end
+        return unpack(results, 2, table.maxn(results))
+    end
+    local function Fields(value, depth)
+        if type(value) ~= "table" then return Safe(value) end
+        depth = depth or 0
+        local parts = {}
+        local ok = pcall(function()
+            for key, entry in pairs(value) do
+                if type(entry) == "table" and depth < 1 then
+                    parts[#parts + 1] = Safe(key) .. "={" .. Fields(entry, depth + 1) .. "}"
+                else
+                    parts[#parts + 1] = Safe(key) .. "=" .. Safe(entry)
+                end
+            end
+        end)
+        table.sort(parts)
+        return ok and table.concat(parts, " ") or "<unreadable>"
+    end
+    local function Report(owner, ownerName, name, ...)
+        local results = { Call(owner, name, ...) }
+        local shown = {}
+        for i = 1, math.max(1, table.maxn(results)) do shown[i] = Fields(results[i]) end
+        Emit(ownerName .. "." .. name .. " -> " .. table.concat(shown, " | "))
+    end
+
+    local version, build = GetBuildInfo()
+    Emit(string.format("CLIENT %s build=%s time=%s", Safe(version), Safe(build), date("%Y-%m-%d %H:%M:%S")))
+
+    -- Where am I?
+    local instance = { Call(_G, "GetInstanceInfo") }
+    Emit(string.format("INSTANCE name=%s type=%s difficultyID=%s difficultyName=%s maxPlayers=%s instanceID=%s lfgDungeonID=%s",
+        Safe(instance[1]), Safe(instance[2]), Safe(instance[3]), Safe(instance[4]), Safe(instance[5]), Safe(instance[8]), Safe(instance[10])))
+    local mapID = Call(C_Map, "GetBestMapForUnit", "player")
+    local mapInfo = type(mapID) == "number" and Call(C_Map, "GetMapInfo", mapID) or nil
+    Emit("MAP id=" .. Safe(mapID) .. " " .. Fields(mapInfo))
+
+    -- Delve / Lair / Tale state.
+    Emit("DELVES UI")
+    for _, name in ipairs({ "HasActiveDelve", "HasActiveLair", "HasActiveLFGLair", "IsInLair", "HasActiveTale",
+        "IsPartyLeaderInTaleInstance", "GetActiveDelveTier", "GetActiveTieredEntranceProgress", "GetTieredEntranceType",
+        "GetTieredEntrancePDEID", "GetCurrentDelvesSeasonNumber", "GetDelvesFactionForSeason", "GetDelvesMinRequiredLevel",
+        "GetWorldTierDifficultyForActivePlayer", "GetDelveEntranceMapID", "GetPlayerCompanionPDEID" }) do
+        Report(C_DelvesUI, "C_DelvesUI", name)
+    end
+    Report(C_DelvesUI, "C_DelvesUI", "IsEligibleForActiveDelveRewards", "player")
+
+    -- Scenario progress (Delves and Labyrinths run as scenarios; chambers may show up as steps or criteria).
+    Emit("SCENARIO")
+    Report(C_ScenarioInfo, "C_ScenarioInfo", "GetScenarioInfo")
+    local step = Call(C_ScenarioInfo, "GetScenarioStepInfo")
+    Emit("C_ScenarioInfo.GetScenarioStepInfo -> " .. Fields(step))
+    local criteriaCount = type(step) == "table" and tonumber(step.numCriteria) or 0
+    for index = 1, math.min(criteriaCount or 0, 20) do
+        Report(C_ScenarioInfo, "C_ScenarioInfo", "GetCriteriaInfo", index)
+    end
+
+    -- UI widgets: the Delve tier is not in GetActiveDelveTier while inside, so look
+    -- for it in the scenario header and the step's widget sets.
+    Emit("WIDGETS")
+    local widgetSets = {}
+    local function AddSet(label, setID)
+        if type(setID) == "number" and setID > 0 then widgetSets[#widgetSets + 1] = { label = label, id = setID } end
+    end
+    AddSet("step", type(step) == "table" and step.widgetSetID)
+    AddSet("objectiveTracker", (Call(C_UIWidgetManager, "GetObjectiveTrackerWidgetSetID")))
+    AddSet("topCenter", (Call(C_UIWidgetManager, "GetTopCenterWidgetSetID")))
+    AddSet("belowMinimap", (Call(C_UIWidgetManager, "GetBelowMinimapWidgetSetID")))
+    local visualizers = { "GetScenarioHeaderDelvesWidgetVisualizationInfo", "GetScenarioHeaderCurrenciesAndBackgroundWidgetVisualizationInfo",
+        "GetTextWithStateWidgetVisualizationInfo", "GetIconAndTextWidgetVisualizationInfo", "GetStatusBarWidgetVisualizationInfo",
+        "GetTextWithSubtextWidgetVisualizationInfo", "GetSpellDisplayVisualizationInfo" }
+    for _, set in ipairs(widgetSets) do
+        local widgets = Call(C_UIWidgetManager, "GetAllWidgetsBySetID", set.id)
+        if type(widgets) == "table" then
+            Emit(string.format("set %s id=%d widgets=%d", set.label, set.id, #widgets))
+            for index, widget in ipairs(widgets) do
+                if index > 12 then break end
+                Emit(string.format("  widget id=%s type=%s", Safe(widget.widgetID), Safe(widget.widgetType)))
+                for _, visualizer in ipairs(visualizers) do
+                    local info = Call(C_UIWidgetManager, visualizer, widget.widgetID)
+                    if type(info) == "table" then
+                        local text = Fields(info)
+                        if #text > 400 then text = text:sub(1, 400) .. "..." end
+                        Emit("    " .. visualizer .. " -> " .. text)
+                    end
+                end
+            end
+        else
+            Emit(string.format("set %s id=%d -> %s", set.label, set.id, Safe(widgets)))
+        end
+    end
+
+    -- Keys and shards (already tracked by LiteVault as currencies).
+    Emit("CURRENCIES")
+    for _, currencyID in ipairs({ 3028, 3310 }) do
+        local info = Call(C_CurrencyInfo, "GetCurrencyInfo", currencyID)
+        Emit(string.format("currency %d name=%s quantity=%s weekly=%s/%s max=%s", currencyID,
+            Safe(type(info) == "table" and info.name), Safe(type(info) == "table" and info.quantity),
+            Safe(type(info) == "table" and info.quantityEarnedThisWeek), Safe(type(info) == "table" and info.maxWeeklyQuantity),
+            Safe(type(info) == "table" and info.maxQuantity)))
+    end
+
+    -- Great Vault "World" row (Delves; Labyrinth chambers may count here too).
+    Emit("GREAT VAULT")
+    local worldType = Enum and Enum.WeeklyRewardChestThresholdType and Enum.WeeklyRewardChestThresholdType.World
+    local activities = worldType and Call(C_WeeklyRewards, "GetActivities", worldType)
+    if type(activities) == "table" then
+        for index, activity in ipairs(activities) do
+            Emit(string.format("world slot %d progress=%s/%s level=%s id=%s", index, Safe(activity.progress),
+                Safe(activity.threshold), Safe(activity.level), Safe(activity.id)))
+        end
+    else
+        Emit("world row -> " .. Safe(activities) .. " worldType=" .. Safe(worldType))
+    end
+    -- Any threshold types the game has that LiteVault does not know about yet (a Labyrinth row?).
+    if Enum and type(Enum.WeeklyRewardChestThresholdType) == "table" then
+        Emit("vault types " .. Fields(Enum.WeeklyRewardChestThresholdType))
+    end
+
+    -- Delve entrances (and bountiful state) on this zone and its parent.
+    Emit("DELVE ENTRANCES")
+    local seen = {}
+    local zoneID = mapID
+    for _ = 1, 2 do
+        if type(zoneID) ~= "number" or seen[zoneID] then break end
+        seen[zoneID] = true
+        local poiIDs = Call(C_AreaPoiInfo, "GetDelvesForMap", zoneID)
+        if type(poiIDs) == "table" then
+            for _, poiID in ipairs(poiIDs) do
+                local poi = Call(C_AreaPoiInfo, "GetAreaPOIInfo", zoneID, poiID)
+                Emit(string.format("map %d poi %s name=%s atlas=%s", zoneID, Safe(poiID),
+                    Safe(type(poi) == "table" and poi.name), Safe(type(poi) == "table" and poi.atlasName)))
+            end
+        else
+            Emit("map " .. zoneID .. " GetDelvesForMap -> " .. Safe(poiIDs))
+        end
+        local info = Call(C_Map, "GetMapInfo", zoneID)
+        zoneID = type(info) == "table" and info.parentMapID or nil
+    end
+
+    LiteVaultDB = LiteVaultDB or {}
+    LiteVaultDB.delveDebugDumps = LiteVaultDB.delveDebugDumps or {}
+    table.insert(LiteVaultDB.delveDebugDumps, 1, lines)
+    while #LiteVaultDB.delveDebugDumps > 5 do table.remove(LiteVaultDB.delveDebugDumps) end
+    print("|cff9933ffLV Delve Debug|r saved (" .. #lines .. " lines). /reload to write it to SavedVariables.")
+end
+
+SLASH_LVDELVEDEBUG1 = "/lvdelvedebug"
+SlashCmdList["LVDELVEDEBUG"] = function()
+    lv.DelveDebugDump()
 end
 
 -- ============================================================

@@ -1,6 +1,7 @@
 -- Raid identity and progression. Numeric Blizzard identifiers are authoritative
 -- when known; localized names are display/fallback data only.
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 local RAID_SCHEMA_VERSION = 5
@@ -306,10 +307,6 @@ function lv.GetCurrentRaidBossCount()
     return lv.GetRaidBossCount(CURRENT_RAID_SEASON, raidKey)
 end
 
-function lv.GetSelectedRaidKey()
-    return selectedSeasonKey, selectedRaidTab or raidTabs[1]
-end
-
 function lv.GetRaidBossCount(seasonKey, raidKey)
     local raid = GetRaidConfig(seasonKey, raidKey)
     return raid and (raid.bossCount or #(raid.bosses or {})) or 0
@@ -418,7 +415,6 @@ local function IsTrackedRaidDifficulty(difficultyID)
         or difficultyID == 233 or difficultyID == 250
 end
 
-local DIFF_ORDER = {17, 14, 15, 16} -- LFR, Normal, Heroic, Mythic
 local function GetRaidDifficultyOrder(seasonKey, raidKey)
     local raidInfo = GetRaidConfig(seasonKey, raidKey)
     if raidInfo and raidInfo.difficulties then return raidInfo.difficulties end
@@ -1192,10 +1188,6 @@ function lv.ScanRaidInfoPanel()
 end
 
 -- Helper function to count progression kills for a character
-function lv.GetProgressionKills(charKey, difficultyId)
-    return lv.GetCurrentRaidProgressionKills(charKey, difficultyId)
-end
-
 -- Create the Raid Lockout Window
 RaidLockoutWindow = CreateFrame("Frame", "LiteVaultRaidFrame", UIParent, "BackdropTemplate")
 RaidLockoutWindow:SetSize(900, 500)

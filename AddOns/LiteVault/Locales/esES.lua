@@ -5,7 +5,6 @@ local L = {
     -- ==========================================================================
     -- ADDON INFO
     -- ==========================================================================
-    ADDON_NAME = "LiteVault",
 
     -- ==========================================================================
     -- COMMON UI ELEMENTS
@@ -33,7 +32,6 @@ local L = {
     TAB_OVERVIEW = "Resumen",
     DIALOG_DELETE_CHAR = "¿Eliminar %s de LiteVault?",
     LABEL_MYTHIC_PLUS = "M+",
-    BUTTON_LANGUAGE = "Idioma",
 
     -- ==========================================================================
     -- MAIN WINDOW
@@ -46,14 +44,10 @@ local L = {
 
     TOOLTIP_RAID_LOCKOUTS_TITLE = "Salvaciones de banda",
     TOOLTIP_RAID_LOCKOUTS_DESC = "Ver jefes derrotados de todos los personajes",
-    TOOLTIP_THEME_TITLE = "Cambiar tema",
-    TOOLTIP_THEME_DESC = "Cambiar entre modo claro y oscuro",
     TOOLTIP_FILTER_TITLE = "Filtros de mapa",
     TOOLTIP_FILTER_DESC = "Clic para ver la lista completa",
     TOOLTIP_WORLD_EVENTS_TITLE = "Eventos del mundo",
     TOOLTIP_WORLD_EVENTS_DESC = "Mostrar eventos mundiales",
-    TOOLTIP_LANGUAGE_TITLE = "Idioma",
-    TOOLTIP_LANGUAGE_DESC = "Cambiar el idioma de la interfaz",
 
     -- Sort controls
     LABEL_SORT_BY = "Ordenar:",
@@ -68,21 +62,17 @@ local L = {
     LABEL_WEEKLY_QUESTS = "Misiones semanales de %s",
     LABEL_WEEKLY_COMPLETION_SUMMARY = "%d / %d completadas",
     BUTTON_WEEKLIES = "Semanales",
-    BUTTON_EVENTS = "Eventos",
     BUTTON_FACTIONS = "Facciones",
     BUTTON_AMANI_TRIBE = "Tribu Amani",
     BUTTON_HARATI = "Hara'ti",
     BUTTON_SINGULARITY = "La Singularidad",
     BUTTON_SILVERMOON_COURT = "Corte de Lunargenta",
     TITLE_FACTION_WEEKLIES = "Semanales de facción de %s",
-    WARNING_EVENT_QUESTS = "Algunos de estos eventos están bugueados o bloqueados en el juego.",
 
-    WARNING_WEEKLY_HARATI_CHOICE = "¡Advertencia! Una vez elegida la misión de Leyendas de los Haranir, queda bloqueada para tu cuenta.",
     WARNING_WEEKLY_RUNESTONES = "¡Advertencia! Elige con cuidado la misión de piedras rúnicas. Cuando elijas una para la semana, esa elección quedará fijada para toda tu cuenta.",
     LABEL_WEEKLY_PROFIT = "Beneficio semanal:",
     LABEL_WARBAND_PROFIT = "Beneficio de banda guerrera:",
     LABEL_WARBAND_BANK = "Banco de banda guerrera:",
-    LABEL_TOP_EARNERS = "Mayores ingresos (Semanal):",
     LABEL_TOTAL_GOLD = "Oro total: %s",
     LABEL_TOTAL_TIME = "Tiempo total: %s",
     LABEL_COMBINED_TIME = "Tiempo combinado: %dd %dh",
@@ -108,10 +98,6 @@ local L = {
     TOOLTIP_VOIDSHARDS_TITLE = "Fragmentos del Vacío ascendentes",
     TOOLTIP_VOIDCORES_TITLE = "Núcleos del Vacío ascendentes",
 
-    TOOLTIP_VAULT_TITLE = "La Gran Bóveda",
-    TOOLTIP_VAULT_DESC = "Pulsa para abrir la Gran Bóveda",
-    TOOLTIP_VAULT_ACTIVE_ONLY = "Abrir la Gran Bóveda.",
-    TOOLTIP_VAULT_ALT_ONLY = "La Gran Bóveda solo puede abrirse para el personaje activo.",
 
     TOOLTIP_CURRENCY_TITLE = "Monedas del personaje",
     TOOLTIP_CURRENCY_DESC = "Clic para ver la lista completa.",
@@ -119,39 +105,21 @@ local L = {
     TOOLTIP_BAGS_TITLE = "Ver bolsas",
     TOOLTIP_BAGS_DESC = "Ver contenido guardado de bolsas y bolsa de reagentes.",
 
-    TOOLTIP_LEDGER_DESC = "Rastrear ingresos y gastos de oro por fuente.",
 
-    TOOLTIP_WARBAND_BANK_TITLE = "Registro del banco de banda",
-    TOOLTIP_WARBAND_BANK_DESC = "Clic para ver transacciones.",
 
-    TOOLTIP_RESTORE_TITLE = "Restaurar",
-    TOOLTIP_RESTORE_DESC = "Restaurar personaje a la página principal",
 
-    TOOLTIP_IGNORE_TITLE = "Ignorar",
-    TOOLTIP_IGNORE_DESC = "Eliminar personaje de la página principal",
 
-    TOOLTIP_DELETE_TITLE = "Borrar",
-    TOOLTIP_DELETE_DESC = "Borrar permanentemente los datos del personaje",
-    TOOLTIP_DELETE_WARNING = "Advertencia: ¡Esto no se puede deshacer!",
 
-    TOOLTIP_FAVORITE_TITLE = "Favorito",
-    TOOLTIP_FAVORITE_DESC = "Fijar personaje al principio de la lista",
 
     -- Character data displays
-    LABEL_ILVL = "Nivel: %d",
     LABEL_MPLUS_SCORE = "Punt. M+: %d",
     LABEL_NO_KEY = "Sin piedra angular",
     LABEL_NO_PROFESSIONS = "Sin profesiones",
     LABEL_UNKNOWN = "Desconocido",
     LABEL_SKILL_LEVEL = "Habilidad: %d/%d",
     LABEL_CONCENTRATION = "Concentración: %d/%d",
-    LABEL_CONC_DAILY_RESET = "Diario: %dh %dm",
-    LABEL_CONC_WEEKLY_RESET = "Reset completo: %dd %dh",
-    LABEL_CONC_FULL = "(Lleno)",
     LABEL_KNOWLEDGE_AVAILABLE = "%d Conocimiento disponible",
     LABEL_NO_KNOWLEDGE = "Sin conocimiento disponible",
-    LABEL_VAULT_PROGRESS = "B: %d/3    M+: %d/3    M: %d/3",
-    BUTTON_PROFS = "Oficios",
 
     TOOLTIP_PROFS_TITLE = "Profesiones",
     TOOLTIP_PROFS_DESC = "Ver concentración y conocimiento",
@@ -160,8 +128,6 @@ local L = {
     TAB_TREASURES = "Tesoros",
     LABEL_UNIQUE_TREASURES = "Tesoros únicos",
     LABEL_WEEKLY_TREASURES = "Tesoros semanales",
-    LABEL_HOVER_TREASURE_CHECKLIST = "Pasa el cursor para ver la lista de tesoros",
-    TITLE_PROF_TREASURES_FMT = "Tesoros de %s",
     LABEL_PROFESSION = "Profesión",
     LABEL_UNIQUE_TREASURE_FMT = "Tesoro único de %s %d",
     LABEL_WEEKLY_TREASURE_FMT = "Tesoro semanal de %s %d",
@@ -213,18 +179,13 @@ local L = {
     -- ==========================================================================
     -- RAID LOCKOUTS WINDOW
     -- ==========================================================================
-    TITLE_RAID_FORMAT = "%s - %s %s",
 
     DIFFICULTY_NORMAL = "Normal",
     DIFFICULTY_HEROIC = "Heroico",
     DIFFICULTY_MYTHIC = "Mítico",
 
     MSG_NO_CHAR_DATA = "No se han encontrado datos del personaje",
-    MSG_NO_PROGRESSION = "No hay progresión de %s registrada",
-    MSG_NO_LOCKOUT = "No hay salvación de %s esta semana",
 
-    LABEL_BOSS = "Jefe %d",
-    LABEL_PROGRESS_COUNT = "%d/8",
 
     -- ==========================================================================
     -- WARBAND BANK LEDGER
@@ -233,40 +194,21 @@ local L = {
     LABEL_CURRENT_BALANCE = "Saldo actual:",
     LABEL_RECENT_TRANSACTIONS = "Transacciones recientes:",
     MSG_NO_TRANSACTIONS = "(Aún no hay transacciones registradas)",
-    TIP_RELOAD_SAVE = "Consejo: /reload antes de cambiar de personaje para guardar",
     ACTION_DEPOSITED = "depositado",
     ACTION_WITHDREW = "retirado",
 
     -- ==========================================================================
     -- CHARACTER LEDGER
     -- ==========================================================================
-    LABEL_RESETS_IN = "Reinicio en %dd %dh",
 
-    TAB_SUMMARY = "Resumen",
-    TAB_HISTORY = "Historial",
-    TAB_WARBAND = "Warband",
-    HEADER_SOURCE = "Fuente",
-    HEADER_INCOME = "Ingresos",
-    HEADER_EXPENSE = "Gastos",
 
-    LABEL_TOTAL = "Total",
-    LABEL_NET_PROFIT = "Beneficio neto",
-    MSG_NO_GOLD_ACTIVITY = "Sin actividad de oro esta semana",
-    MSG_NO_TRANSACTIONS_WEEK = "Sin transacciones esta semana",
 
     -- Ledger source categories
-    LEDGER_QUESTS = "Misiones",
     LEDGER_AUCTION = "Casa de subastas",
     LEDGER_TRADE = "Comercio",
     LEDGER_VENDOR = "Vendedor",
-    LEDGER_REPAIRS = "Reparaciones",
     LEDGER_TRANSMOG = "Transfiguración",
-    LEDGER_FLIGHT = "Maestro de vuelo",
-    LEDGER_CRAFTING = "Profesiones",
-    LEDGER_CACHE = "Cofre/Contenedor",
     LEDGER_MAIL = "Correo",
-    LEDGER_LOOT = "Botín",
-    LEDGER_WARBAND_BANK = "Banco de banda guerrera",
     LEDGER_OTHER = "Otros",
 
     -- ==========================================================================
@@ -295,16 +237,9 @@ local L = {
     MSG_WEEKLY_RESET = "¡Reinicio semanal detectado! Salvaciones de banda borradas.",
     MSG_ALREADY_TRACKED = "Este personaje ya está siendo rastreado.",
     MSG_CHAR_ADDED = "%s ha sido añadido al rastreo.",
-    MSG_RAID_RESET_SEASON = "¡La progresión de banda ha sido reiniciada para Midnight Temporada 1!",
-    MSG_CLEARED_PROGRESSION = "Datos de progresión borrados para %d personajes.",
-    MSG_WEEKLY_PROFIT_RESET = "Rastreo de ganancias semanal reiniciado para %d personajes.",
-    MSG_WARBAND_BALANCE = "Banda guerrera: %s",
     MSG_WARBAND_BANK_BALANCE = "Banco de banda guerrera: %s",
     MSG_WEEKLY_DATA_RESET = "Datos semanales reiniciados para %d personajes.",
-    MSG_RAID_MANUAL_RESET = "¡Progresión de banda reiniciada manualmente!",
-    MSG_CLEARED_DATA = "Datos borrados para %d personajes.",
     MSG_TIMEPLAYED_INITIAL_UNSUPPRESSABLE = "El mensaje inicial de tiempo jugado de Blizzard no se puede suprimir.",
-    MSG_LANGUAGE_CHANGED = "Idioma cambiado. Recarga la interfaz para aplicar todos los cambios.",
 
     -- Slash command help
     HELP_RESET_TITLE = "Comandos de reinicio de LiteVault",
@@ -324,8 +259,6 @@ local L = {
     -- OPTIONS
     -- ==========================================================================
     BUTTON_OPTIONS = "Opciones",
-    TOOLTIP_OPTIONS_TITLE = "Opciones",
-    TOOLTIP_OPTIONS_DESC = "Configurar los ajustes de LiteVault",
     TITLE_OPTIONS = "Opciones de LiteVault",
     OPTION_DISABLE_TIMEPLAYED = "Desactivar seguimiento de tiempo jugado",
     OPTION_DISABLE_TIMEPLAYED_DESC = "Evita que mensajes de /played aparezcan en el chat",
@@ -414,7 +347,6 @@ local L = {
     ["Surplus Bag of Party Favors"] = "Bolsa sobrante de regalos de fiesta",
     TELEPORT_PANEL_TITLE = "Teletransportes M+",
     TELEPORT_CAST_BTN = "Teletransporte",
-    TELEPORT_ERR_COMBAT = "No puedes teletransportarte durante el combate.",
     BUTTON_VAULT = "Bóveda",
     BUTTON_ACTIONS = "Acciones",
     BUTTON_RAIDS = "Bandas",
@@ -434,16 +366,8 @@ local L = {
     LABEL_RENOWN_LEVEL = "Nivel",
     LABEL_RENOWN_UNAVAILABLE = "Renombre no disponible",
     MSG_NO_WEEKLY_QUESTS_CONFIGURED = "Aún no hay misiones de facción configuradas.",
-    BUTTON_KNOWLEDGE = "Conocimiento",
-    WORLD_EVENT_SALTHERIL = "Velada de Saltheril",
-    WORLD_EVENT_ABUNDANCE = "Abundancia",
-    WORLD_EVENT_HARANIR = "Leyendas de los Haranir",
     WORLD_EVENT_STORMARION = "Asalto de Stormarion",
-    TITLE_KNOWLEDGE_TRACKER = "Seguimiento de conocimiento",
-    TOOLTIP_KNOWLEDGE_DESC = "Ver conocimiento gastado, disponible y máximo",
     LABEL_SPENT = "Gastado",
-    LABEL_UNSPENT = "Sin gastar",
-    LABEL_MAX = "Máximo",
     LABEL_EARNED = "Obtenido",
     LABEL_TREATISE = "Tratado",
     LABEL_ARTISAN_QUEST = "Artesano",
@@ -451,8 +375,6 @@ local L = {
     LABEL_WEEKLY = "Semanal",
     LABEL_UNLOCKED = "Desbloqueado",
     LABEL_UNLOCK_REQUIREMENTS = "Requisitos de desbloqueo",
-    LABEL_SOURCE_NOTE = "Fuentes semanales y resumen de recuperación",
-    LABEL_TREASURE_CLICK_HINT = "Haz clic en un tesoro único para colocar un punto de ruta",
     LABEL_ZONE = "Zona",
     LABEL_QUEST = "Misión",
     LABEL_COORDINATES = "Coordenadas",
@@ -466,36 +388,9 @@ local L = {
     STATUS_DONE_WORD = "Hecho",
     STATUS_MISSING_WORD = "Falta",
     LABEL_MIDNIGHT_SEASON_1 = "Temporada 1 de Midnight",
-    TAB_SOURCES = "Fuentes",
-    TIME_TODAY = "Hoy %H:%M",
     MSG_CAP_WARNING = "¡Aviso de límite de instancias! %d/10 instancias esta hora.",
     MSG_CAP_SLOT_OPEN = "¡Ahora hay un hueco de instancia libre! (%d/10 usadas)",
     MSG_RELOAD_TIMEPLAYED = "Recarga la interfaz para que surta efecto la supresión del tiempo jugado.",
-    MSG_RAID_DEBUG_ON = "Depuración de bandas de LiteVault: ACTIVADA",
-    MSG_RAID_DEBUG_OFF = "Depuración de bandas de LiteVault: DESACTIVADA",
-    MSG_RAID_DEBUG_TIP = "Usa /lvraiddbg otra vez para desactivar la salida de depuración",
-    MSG_TRACKED_KILL = "Muerte registrada de %s: %s (%s)",
-    LOCALE_DEBUG_ON = "Modo de depuración de idioma ACTIVADO - se muestran las claves",
-    LOCALE_DEBUG_OFF = "Modo de depuración de idioma DESACTIVADO - se muestran las traducciones",
-    LOCALE_BORDERS_ON = "Modo bordes ACTIVADO - se muestran los límites del texto",
-    LOCALE_BORDERS_HINT = "Verde = cabe, Rojo = puede desbordarse",
-    LOCALE_BORDERS_OFF = "Modo bordes DESACTIVADO",
-    LOCALE_FORCED = "Idioma forzado a %s",
-    LOCALE_RESET_TIP = "Usa /lvlocale reset para volver a la detección automática",
-    LOCALE_INVALID = "Idioma no válido. Opciones válidas:",
-    LOCALE_RESET = "Idioma restablecido a detección automática: %s",
-    LOCALE_TITLE = "Localización de LiteVault",
-    LOCALE_DETECTED = "Idioma detectado: %s",
-    LOCALE_FORCED_TO = "Idioma forzado: %s",
-    LOCALE_DEBUG_KEYS = "Claves de depuración:",
-    LOCALE_DEBUG_BORDERS = "Bordes de depuración:",
-    LOCALE_ON = "ACTIVADO",
-    LOCALE_OFF = "DESACTIVADO",
-    LOCALE_COMMANDS = "Comandos:",
-    LOCALE_CMD_DEBUG = "/lvlocale debug - Alternar modo de visualización de claves",
-    LOCALE_CMD_BORDERS = "/lvlocale borders - Alternar visualización de bordes del texto",
-    LOCALE_CMD_LANG = "/lvlocale lang XX - Forzar idioma (por ejemplo, deDE, zhCN)",
-    LOCALE_CMD_RESET = "/lvlocale reset - Volver a la detección automática",
     TITLE_INSTANCE_TRACKER = "Seguimiento de instancias",
     SECTION_INSTANCE_CAP = "Límite de instancias (10/hora)",
     LABEL_CAP_CURRENT = "Actual: %d/10",
@@ -518,10 +413,6 @@ local L = {
     LABEL_NO_RECENT_RUNS = "Sin recorridos recientes",
     SECTION_MPLUS = "Mítica+",
     LABEL_MPLUS_CURRENT_KEY = "Clave actual:",
-    LABEL_RUNS_TODAY = "Recorridos hoy: %d",
-    LABEL_RUNS_THIS_WEEK = "Recorridos esta semana: %d",
-    SECTION_RECENT_MPLUS_RUNS = "Recorridos M+ recientes",
-    LABEL_NO_RECENT_MPLUS_RUNS = "Sin recorridos M+ recientes",
     BUTTON_DASHBOARD = "Panel",
     BUTTON_PROFIT = "Beneficio",
     LABEL_PROFIT_GOALS = "Objetivos de banda guerrera",
@@ -571,7 +462,6 @@ local L = {
     MSG_VAULT_SAVED = "Instantánea guardada de la Gran Cámara del último inicio de sesión de este personaje.",
     SECTION_DELVE_CURRENCY = "Moneda de Profundidades",
     SECTION_UPGRADE_CRESTS = "Blasones de mejora",
-    LABEL_CAP_SHORT = "límite %s",
     ["Completa «Gloria del Abisante de Midnight» para obtener esta montura."] = "Completa «Gloria del Abisante de Midnight» para obtener esta montura.",
     ["Halcón dragón carmesí"] = "Halcón dragón carmesí",
     ["Giganto-Manis"] = "Giganto-Manis",
@@ -685,8 +575,6 @@ L["De dónde obtuvo más oro tu banda guerrera esta semana."] = "De dónde obtuv
 L["Dónde gastó más oro tu banda guerrera esta semana."] = "Dónde gastó más oro tu banda guerrera esta semana."
 L["Aún no hay ingresos registrados."] = "Aún no hay ingresos registrados."
 L["Aún no hay gastos registrados."] = "Aún no hay gastos registrados."
-L["MSG_NO_GOLD_WORLD_QUESTS"] = "No se encontraron misiones del mundo de oro activas."
-L["LEDGER_WORLD_QUESTS"] = "Misiones del mundo"
 L["LEDGER_UPGRADE"] = "Mejora"
 L["Desactivar marcadores de piedra rúnica en el mapa"] = "Desactivar marcadores de piedra rúnica en el mapa"
 L["Oculta los marcadores de piedra rúnica de LiteVault en el mapa del Bosque Canción Eterna."] = "Oculta los marcadores de piedra rúnica de LiteVault en el mapa del Bosque Canción Eterna."
@@ -709,8 +597,8 @@ L["BUTTON_WARBAND_BANK_HISTORY"] = "Warband Bank History"
 L["BUTTON_WARBAND_PROFIT_EXPORT"] = "Warband Weekly Profit CSV"
 L["BUTTON_WEEKLY_PROFIT_EXPORT"] = "Weekly Profit CSV"
 L["LABEL_CHARACTER_TIME"] = "Character / Time"
-L["LABEL_CURRENT"] = "Current"
-L["LABEL_DEFENSE_FMT"] = "Defense: %s"
+L["LABEL_CURRENT"] = "Actual"
+L["LABEL_DEFENSE_FMT"] = "Defensa: %s"
 L["LABEL_DETAIL"] = "Detail"
 L["LABEL_DETAILS"] = "Details"
 L["LABEL_GOLD"] = "Gold"
@@ -720,16 +608,14 @@ L["LABEL_LAST_UPDATED"] = "Last Updated"
 L["LABEL_NET"] = "Net"
 L["LABEL_PREVIOUS"] = "Previous"
 L["LABEL_RECENT_HISTORY"] = "Recent History"
-L["LABEL_RUNESTONE"] = "Runestone"
+L["LABEL_RUNESTONE"] = "Piedra rúnica"
 L["LABEL_SHARE"] = "Share"
 L["LABEL_SOURCE"] = "Source"
 L["LABEL_STATUS"] = "Status"
 L["LABEL_TOKEN_AFFORDABLE"] = "Asequible"
 L["LABEL_TOKEN_DELTA"] = "Diferencia"
-L["LABEL_TOKEN_NOT_AFFORDABLE"] = "Cannot Afford"
-L["LABEL_TOKEN_STALE"] = "Stale"
 L["LABEL_WARBAND_WEEKLY_PROFIT"] = "Warband Weekly Profit"
-L["LABEL_WOW_TOKEN"] = "WoW Token:"
+L["LABEL_WOW_TOKEN"] = "Ficha de WoW:"
 L["MSG_NIT_TIMEPLAYED_WARNING"] = "NovaInstanceTracker detected. The /played message may be suppressed by NIT even when LiteVault's option is disabled."
 L["MSG_PROFIT_GOAL_INVALID"] = "Enter a valid gold amount."
 L["MSG_PROFIT_GOAL_NOT_SET"] = "No goal set"
@@ -741,7 +627,6 @@ L["MSG_TIMEPLAYED_SUPPRESSED"] = "Time played messages will be suppressed."
 L["MSG_WOW_TOKEN_API_UNAVAILABLE"] = "WoW Token API is unavailable in this client."
 L["MSG_WOW_TOKEN_DATA_UNAVAILABLE"] = "WoW Token data unavailable."
 L["MSG_WOW_TOKEN_VISIT_AH"] = "Visit the Auction House to update WoW Token price."
-L["MSG_WOW_TOKEN_VISIT_AH_SHORT"] = "Visit AH"
 L["TAB_GLYPHS"] = "Glyphs"
 L["TEXT_PROFIT_EXPORT_HINT"] = "Click in the box and press Ctrl+C to copy."
 L["TEXT_PROFIT_EXPORT_SUBTITLE"] = "Copy the CSV text below."
@@ -813,14 +698,12 @@ L["TOOLTIP_LOCK_MINI_FOLIO"] = "Lock Mini Folio"
 L["TOOLTIP_UNLOCK_MINI_FOLIO"] = "Unlock Mini Folio"
 L["TEXT_PROFIT_TOKENS_THIS_MONTH_FMT"] = "Fichas este mes: %d"
 L["TITLE_PROFIT_WOW_TOKENS_THIS_MONTH"] = "Fichas de WoW este mes"
-L["TITLE_WOW_TOKEN_HISTORY"] = "WoW Token History"
+L["TITLE_WOW_TOKEN_HISTORY"] = "Historial de la ficha de WoW"
 L["TOOLTIP_PROFIT_WOW_TOKENS_THIS_MONTH"] = "Cuenta las fichas de WoW compradas durante el mes natural actual. Las compras de fichas se excluyen de los beneficios totales."
 L["TOOLTIP_RUNESTONE_EVENT"] = "Fortify the Runestones"
 L["TOOLTIP_RUNESTONE_SET_WAYPOINT"] = "Click to set waypoint."
-L["TOOLTIP_WOW_TOKEN_DESC"] = "Last known WoW Token market price."
-L["TOOLTIP_WOW_TOKEN_TITLE"] = "WoW Token"
 
-L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Mount: %s"
+L["TEXT_ACHIEVEMENT_MOUNT_FMT"] = "Montura: %s"
 L["LABEL_INFO"] = "Info"
 L["Achievements"] = "Achievements"
 L["Criteria"] = "Criteria"
@@ -846,18 +729,50 @@ L["Abundance: Prosperous Plentitude!"] = "Abundance: Prosperous Plentitude!"
 
 L["DIFFICULTY_LFR"] = "LFR"
 L["LABEL_VAULT_TIER_FMT"] = "Tier %d"
-L["LABEL_CRESTS"] = "Crests:"
-L["TITLE_MOUNT_DROPS"] = "Mount Drops"
-L["STATUS_COLLECTED_PARENS"] = "(Collected)"
-L["STATUS_UNCOLLECTED_PARENS"] = "(Uncollected)"
+L["LABEL_CRESTS"] = "Blasones:"
+L["TITLE_MOUNT_DROPS"] = "Botín de monturas"
+L["STATUS_COLLECTED_PARENS"] = "(Conseguida)"
+L["STATUS_UNCOLLECTED_PARENS"] = "(No conseguida)"
 
 L["LABEL_MAX_RENOWN"] = "Renombre máximo"
 L["LABEL_PARAGON"] = "Dechado"
-L["TOOLTIP_FACTION_CARD_HINT"] = "Click to switch this faction."
 L["TEXT_PROFIT_WARBAND_BREAKDOWN_GAINS"] = "Dónde obtuvo más oro tu banda guerrera esta semana."
 L["TEXT_PROFIT_WARBAND_BREAKDOWN_SPEND"] = "Dónde gastó más oro tu banda guerrera esta semana."
 L["MSG_PROFIT_NO_INCOME"] = "Todavía no hay ingresos registrados."
 L["MSG_PROFIT_NO_SPENDING"] = "Todavía no hay gastos registrados."
+L["BUTTON_DELVES"] = "Simas"
+L["BUTTON_LABYRINTHS"] = "Laberintos"
+L["SECTION_COFFER_KEYS"] = "Llaves de cofre"
+L["LABEL_DELVE_KEYS_FMT"] = "%d llaves · %d fragmentos"
+L["LABEL_SHARDS_THIS_WEEK"] = "Fragmentos esta semana"
+L["SECTION_VAULT_WORLD"] = "Gran Cámara · Mundo"
+L["LABEL_TIER_FMT"] = "Nivel %d"
+L["TEXT_VAULT_NEXT_SLOT_FMT"] = "%d más para desbloquear la siguiente ranura"
+L["TEXT_VAULT_ALL_SLOTS"] = "Todas las ranuras desbloqueadas"
+L["SECTION_BOUNTIFUL_TODAY"] = "Pródigas hoy"
+L["TEXT_BOUNTIFUL_NONE"] = "Hoy no hay simas pródigas."
+L["TEXT_BOUNTIFUL_UNKNOWN"] = "Aún no se ha comprobado hoy."
+L["SECTION_RECENT_DELVES"] = "Simas recientes"
+L["TEXT_NO_DELVES"] = "Todavía no hay simas registradas."
+L["SECTION_WARBAND_WORLD_VAULT"] = "Banda guerrera · Cámara de mundo"
+L["LABEL_VAULT_KEYS_FMT"] = "%d / %d · %d llaves"
+L["TEXT_NOT_IN_LABYRINTH"] = "No estás en un laberinto"
+L["LABEL_CHAMBERS_CLEARED_FMT"] = "%d cámaras superadas"
+L["SECTION_BEST_RUN"] = "Mejor carrera"
+L["LABEL_CHAMBERS_FMT"] = "%d cámaras"
+L["TEXT_NO_LABYRINTH_RUNS"] = "Todavía no hay carreras de laberinto registradas."
+L["SECTION_THIS_WEEK"] = "Esta semana"
+L["LABEL_CHAMBERS"] = "Cámaras"
+L["SECTION_WARBAND_BEST_RUN"] = "Banda guerrera · Mejor carrera"
+L["TEXT_NO_RUNS_YET"] = "Aún sin carreras"
+L["TEXT_DELVES_SUBTITLE"] = "Llaves, cámara y carreras de tu banda guerrera"
+L["TEXT_LABYRINTHS_SUBTITLE"] = "Cámaras, carreras y récords de tu banda guerrera"
+L["TEXT_INSTANCES_SUBTITLE"] = "Carreras, límite por hora y bandas antiguas de tu banda guerrera"
+L["TEXT_MPLUS_SUBTITLE"] = "Tu piedra, puntuación, récords de temporada e historial"
+L["TEXT_OPTIONS_SUBTITLE"] = "Idioma, apariencia y funciones"
+L["SECTION_OPTIONS_APPEARANCE"] = "Apariencia"
+L["SECTION_OPTIONS_FEATURES"] = "Funciones"
+L["SECTION_OPTIONS_GAME"] = "Juego"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] = "Desactivar los marcadores de piedras rúnicas"
 L["OPTION_DISABLE_RUNESTONE_MAP_PINS_DESC"] = "Oculta los marcadores de piedras rúnicas de LiteVault en el mapa del Bosque Canción Eterna."
 L["OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS_DESC"] = "Show green and red profit-day highlights on the calendar."
@@ -914,7 +829,7 @@ L["BUTTON_CAPTAIN_TOKKA"] = "Capitana Tokka"
 L["LABEL_VALEERA_SANGUINAR"] = "Valeera Sanguinar"
 L["LABEL_SLAYERS_DUELLUM"] = "Slayer's Duellum"
 L["LABEL_MAXIMUM"] = "Maximum"
-L["BUTTON_FACTION_WEEKLIES"] = "Faction Weeklies"
+L["BUTTON_FACTION_WEEKLIES"] = "Semanales de facción"
 L["TITLE_TREASURES_OF_THE_DAMNED"] = "Treasures of the Damned"
 L["LABEL_COMPLETED"] = "Completed"
 L["LABEL_NOT_COMPLETED"] = "Not Completed"
@@ -1015,6 +930,30 @@ L.TEXT_ALL_TRACKED_CHARACTERS_COMPLETED = "Todos los personajes registrados lo h
 L.TEXT_NO_TRACKED_CHARACTERS = "No hay personajes registrados"
 L.OPTION_DISABLE_VOLUME_FOG = "Desactivar la niebla volumétrica"
 L.OPTION_DISABLE_VOLUME_FOG_DESC = "Elimina la niebla volumétrica y la bruma atmosférica. Desactivar esta opción restaura la niebla."
+
+L["LABEL_GREAT_VAULT"] = "Gran Cámara"
+L["LABEL_PROFIT_THIS_RESET"] = "Desde el reinicio"
+L["LABEL_PROFIT_THIS_MONTH"] = "Este mes"
+L["LABEL_ALL_CHARACTERS"] = "Todos los personajes"
+L["LINK_PROFIT_LEDGER"] = "Registro"
+L["LINK_PROFIT_HISTORY"] = "Historial"
+L["LINK_PROFIT_BREAKDOWN"] = "Desglose"
+L["TEXT_PROFIT_LIST_TOTAL_FMT"] = "%s en total"
+L["TEXT_FACTIONS_SUBTITLE"] = "Renombre de cada facción de Midnight y quién necesita aún cada misión semanal."
+L["TEXT_FACTION_NO_WEEKLIES_FMT"] = "%s no tiene misiones semanales que seguir. Su renombre se muestra a la izquierda."
+L["LABEL_RENOWN_MAX"] = "Máx."
+L["LABEL_RENOWN_MAXIMUM"] = "Máximo"
+L["LABEL_ACHIEVEMENT_COMPLETE"] = "Completado"
+L["LABEL_ACHIEVEMENT_NOT_AVAILABLE"] = "Aún no disponible"
+L["TEXT_ACHIEVEMENT_PROGRESS_FMT"] = "%d de %d completados"
+L["TEXT_ACHIEVEMENT_CLICK_OPEN"] = "Haz clic para abrir."
+L["TEXT_ACHIEVEMENT_NO_DETAILS"] = "No hay detalles para este logro."
+L["TEXT_FACTION_CHOOSE_ONE_FMT"] = "Elige una esta semana: %s"
+L["TEXT_PROFIT_SOURCE_WOW_TOKEN"] = "Ficha de WoW"
+L.LABEL_STURDY_CHEST_FMT = "Cofre robusto %d"
+L.LABEL_KNOWLEDGE_TITLE = "Conocimiento"
+L.LABEL_CONCENTRATION_TITLE = "Concentración"
+L.LABEL_SECONDARY_PROFESSIONS = "Profesiones secundarias"
 lv.RegisterLocale("esES", L)
 
 -- Store for reload functionality

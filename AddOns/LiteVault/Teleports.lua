@@ -1,4 +1,5 @@
 local addonName, lv = ...
+local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
 
 local function LT(text)
@@ -113,20 +114,6 @@ function lv.ScanTeleports()
 end
 
 -- Returns count of known teleports for a given char DB entry (for List.lua badge).
-function lv.GetTeleportCount(charData)
-    if not charData or not charData.teleports then return 0 end
-    local count = 0
-    for _, dungeon in ipairs(lv.TELEPORT_DUNGEONS) do
-        for _, spellID in ipairs(GetDungeonSpellIDs(dungeon)) do
-            if charData.teleports[spellID] then
-                count = count + 1
-                break
-            end
-        end
-    end
-    return count
-end
-
 local panel = nil
 local rows = {}
 local combatFrame = CreateFrame("Frame")
