@@ -3,13 +3,12 @@
 ## Author: Kemayo
 ## Notes: Show the item your mouse is over on your character in a tooltip
 ## IconAtlas: poi-transmogrifier
-## Version: v85
+## Version: v86
 ## LoadOnDemand: 0
 ## OptionalDeps: tekDebug, LibStub, LibArmorToken-1.0, LibAppropriateItems-1.0
 ## X-Embeds: LibStub, LibArmorToken-1.0, LibAppropriateItems-1.0
 ## X-Curse-Project-ID: 101155
 ## X-Wago-ID: JZKbYO61
-
 ## Category-enUS: Collections
 ## Category-deDE: Kriegsmeutesammlungen
 ## Category-esES: Colecciones de banda guerrera
@@ -20,17 +19,15 @@
 ## Category-ptBR: Coleções do Bando de Guerra
 ## Category-ruRU: Коллекции отряда
 ## Category-zhCN: 战团藏品
-## Category-zhTW: 戰隊收藏
-
 ## SavedVariables: AppearanceTooltipDB
 ## SavedVariablesPerCharacter: AppearanceTooltipDBPC
+#@no-lib-strip@
 
 ## Title-zhTW: |cffFFFF66[塑形]|r 外觀預覽
 ## Notes-zhTW: AppearanceTooltip |n|n滑鼠指向裝備圖示時，會顯示你的角色穿上時的外觀預覽。|n|n|cffffd200使用方法: |r滾動滑鼠滾輪旋轉預覽，從Esc>選項>插件>塑形預覽，可以設定縮放、自動旋轉和其他相關設定。
 ## Category-zhTW: 收藏
 ## IconTexture: Interface\Icons\inv_raidpriestmythic_q_01chest
 
-#@no-lib-strip@
 embeds.xml
 #@end-no-lib-strip@
 

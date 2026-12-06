@@ -1,6 +1,6 @@
 # AppearanceTooltip
 
-## [v85](https://github.com/kemayo/wow-appearancetooltip/tree/v85) (2026-11-16)
-[Full Changelog](https://github.com/kemayo/wow-appearancetooltip/compare/v84...v85) [Previous Releases](https://github.com/kemayo/wow-appearancetooltip/releases)
+## [v86](https://github.com/kemayo/wow-appearancetooltip/tree/v86) (2026-12-06)
+[Full Changelog](https://github.com/kemayo/wow-appearancetooltip/compare/v85...v86) [Previous Releases](https://github.com/kemayo/wow-appearancetooltip/releases)
 
-- TOC for 12.1.6, Forever  
+- TOC for 12.1.7  
