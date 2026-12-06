@@ -1,17 +1,8 @@
 # Myslot
 
-## [v6.3.2](https://github.com/tg123/myslot/tree/v6.3.2) (2026-11-23)
-[Full Changelog](https://github.com/tg123/myslot/commits/v6.3.2) 
+## [v6.3.3](https://github.com/tg123/myslot/tree/v6.3.3) (2026-12-06)
+[Full Changelog](https://github.com/tg123/myslot/commits/v6.3.3) 
 
-- Add CLEAR before Import to default settings (#156)  
-    * Add CLEAR before Import to default settings  
-    The options panel's Default Import menu now offers CLEAR before Import defaults (when CLEAR before Import is allowed), seeding the Import dropdown's clear options. Import only clears when CLEAR before Import is allowed. The GUI test harness moves to ci/gui\_harness.lua and GUI tests to tests/cases/gui.lua.  
-    Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>  
-    * Address review: back up cleared categories, apply only changed defaults, rebuild import menu  
-    Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>  
-    * Back up macros referenced by action bars and click bindings selected for CLEAR  
-    Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>  
-    * Test that import skips CLEAR when CLEAR before Import is disallowed  
-    Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>  
-    ---------  
+- Merge TOC interface versions into one line and update to 12.1.7 (#160)  
+    Replace the per-flavor ## Interface-<Type> lines with a single comma-separated ## Interface list, add 12.1.7 (120107) and 12.2.0 PTR (120200), and drop older retail patches.  
     Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>  

@@ -48,7 +48,9 @@ L["By class"] = true
 L["By date"] = true
 L["By name"] = true
 L["CLEAR"] = true
+L["Clear is not allowed when you are in combat"] = true
 L["Click Cast Bindings"] = true
+L["Close the talent window first"] = true
 L["Cooldown Manager"] = true
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = true
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = true
@@ -71,6 +73,7 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = true
 L["Deleting %d 'Myslot' talent loadout(s)..."] = true
 L["Duplicate CVar entry"] = true
 L["Export"] = true
+L["Export is not allowed when you are in combat"] = true
 L["Failed to apply talents"] = true
 L["Failed to send profile '%s' to %s."] = true
 L["Feedback"] = true
@@ -87,6 +90,7 @@ L["Ignore unlearned skill [id=%s], %s"] = true
 L["Import"] = true
 L["Import failed"] = true
 L["Import is not allowed when you are in combat"] = true
+L["Import stopped: you entered combat. Import again once out of combat."] = true
 L["Importing..."] = true
 L["Invalid CVar value"] = true
 L["Kept your text, discarded the received profile '%s'."] = true
@@ -121,6 +125,7 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = true
 L["Save the profile before sharing it."] = true
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = true
+L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = true
 L["Save your changes before sharing, only saved profiles can be shared."] = true
 L["Select a profile"] = true
 L["Select a saved profile to share it."] = true
@@ -134,6 +139,7 @@ L["Stance Action Bar"] = true
 L["Starting backup..."] = true
 L["Stopped sending a shared profile."] = true
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = true
+L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = true
 L["Talent loadouts are not supported by this game version"] = true
 L["Talents are already being applied"] = true
 L["Talents cannot be changed in combat"] = true
@@ -142,6 +148,7 @@ L["Talents for another spec"] = true
 L["Talents match"] = true
 L["Talents out of date"] = true
 L["That Battle.net friend is not online in World of Warcraft."] = true
+L["The link to profile '%s' is ready: open chat and it will be added."] = true
 L["The profile has no Cooldown Manager layout for your class"] = true
 L["The talents of this profile are different from your current talents."] = true
 L["These talents are for %s, switch to that specialization first"] = true
@@ -189,7 +196,11 @@ L["By class"] = "Nach Klasse"
 L["By date"] = "Nach Datum"
 L["By name"] = "Nach Name"
 L["CLEAR"] = "LÖSCHEN"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Klickzauber-Belegungen"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Abklingzeitmanager"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "Änderungen am Abklingzeitmanager werden nach dem Neuladen der Benutzeroberfläche wirksam. Jetzt neu laden?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "Das Layout des Abklingzeitmanagers wurde gespeichert. Es wird bei der nächsten Anmeldung oder nach /reload wirksam."
@@ -212,6 +223,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "%d 'Myslot'-Talentkonfiguration(en
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Lösche %d 'Myslot'-Talentkonfiguration(en)..."
 L["Duplicate CVar entry"] = "Doppelter CVar-Eintrag"
 L["Export"] = "Exportieren"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Anwenden der Talente fehlgeschlagen"
 L["Failed to send profile '%s' to %s."] = "Profil '%s' konnte nicht an %s gesendet werden."
 L["Feedback"] = "Feedback"
@@ -228,6 +241,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Ungelernte Fertigkeit ignorieren [id=
 L["Import"] = "Importieren"
 L["Import failed"] = "Import fehlgeschlagen"
 L["Import is not allowed when you are in combat"] = "Importieren ist im Kampf nicht erlaubt"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Importiere..."
 L["Invalid CVar value"] = "Ungültiger CVar-Wert"
 L["Kept your text, discarded the received profile '%s'."] = "Ihr Text wurde beibehalten, das empfangene Profil '%s' wurde verworfen."
@@ -262,6 +277,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Profil '%s' wird von %s angefordert..."
 L["Save the profile before sharing it."] = "Speichern Sie das Profil, bevor Sie es teilen."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Speichert die Talente dieses Profils als Talentkonfiguration 'Myslot' (ersetzt die vorherige) und öffnet sie im Talentfenster. Klicken Sie dort auf 'Änderungen anwenden', um sie zu verwenden."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Speichern Sie Ihre Änderungen vor dem Teilen, nur gespeicherte Profile können geteilt werden."
 L["Select a profile"] = "Profil auswählen"
 L["Select a saved profile to share it."] = "Wählen Sie ein gespeichertes Profil aus, um es zu teilen."
@@ -275,6 +292,8 @@ L["Stance Action Bar"] = "Haltungs-Aktionsleiste"
 L["Starting backup..."] = "Backup wird gestartet..."
 L["Stopped sending a shared profile."] = "Senden eines geteilten Profils abgebrochen."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "Talentkonfiguration 'Myslot' ist bereit, klicken Sie im Talentfenster auf 'Änderungen anwenden', um sie zu verwenden"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Talentkonfigurationen werden von dieser Spielversion nicht unterstützt"
 L["Talents are already being applied"] = "Talente werden bereits angewendet"
 L["Talents cannot be changed in combat"] = "Talente können im Kampf nicht geändert werden"
@@ -283,6 +302,8 @@ L["Talents for another spec"] = "Talente einer anderen Spezialisierung"
 L["Talents match"] = "Talente stimmen überein"
 L["Talents out of date"] = "Talente veraltet"
 L["That Battle.net friend is not online in World of Warcraft."] = "Dieser Battle.net-Freund ist nicht in World of Warcraft online."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "Das Profil enthält kein Layout des Abklingzeitmanagers für deine Klasse"
 L["The talents of this profile are different from your current talents."] = "Die Talente dieses Profils unterscheiden sich von Ihren aktuellen Talenten."
 L["These talents are for %s, switch to that specialization first"] = "Diese Talente sind für %s, wechseln Sie zuerst zu dieser Spezialisierung"
@@ -330,7 +351,11 @@ L["By class"] = "Por clase"
 L["By date"] = "Por fecha"
 L["By name"] = "Por nombre"
 L["CLEAR"] = "LIMPIAR"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Asignaciones de lanzamiento con clic"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Gestor de tiempos de reutilización"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "Los cambios del gestor de tiempos de reutilización se aplican al recargar la interfaz. ¿Recargar ahora?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "Se ha guardado el diseño del gestor de tiempos de reutilización. Se aplicará la próxima vez que inicies sesión o ejecutes /reload."
@@ -353,6 +378,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "Se eliminaron %d configuraciones d
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Eliminando %d configuraciones de talentos 'Myslot'..."
 L["Duplicate CVar entry"] = "Entrada de CVar duplicada"
 L["Export"] = "Exportar"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Error al aplicar los talentos"
 L["Failed to send profile '%s' to %s."] = "No se pudo enviar el perfil '%s' a %s."
 L["Feedback"] = "Comentarios"
@@ -369,6 +396,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Ignorar habilidad no aprendida [id=%s
 L["Import"] = "Importar"
 L["Import failed"] = "Error al importar"
 L["Import is not allowed when you are in combat"] = "No se permite importar mientras estás en combate"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Importando..."
 L["Invalid CVar value"] = "Valor de CVar no válido"
 L["Kept your text, discarded the received profile '%s'."] = "Se ha conservado tu texto y se ha descartado el perfil recibido '%s'."
@@ -403,6 +432,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Solicitando el perfil '%s' a %s..."
 L["Save the profile before sharing it."] = "Guarda el perfil antes de compartirlo."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Guarda los talentos de este perfil como la configuración de talentos 'Myslot', reemplazando la anterior, y la abre en la ventana de talentos. Pulsa 'Aplicar cambios' allí para usarla."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Guarda tus cambios antes de compartir, solo se pueden compartir perfiles guardados."
 L["Select a profile"] = "Selecciona un perfil"
 L["Select a saved profile to share it."] = "Selecciona un perfil guardado para compartirlo."
@@ -416,6 +447,8 @@ L["Stance Action Bar"] = "Barra de acción de postura"
 L["Starting backup..."] = "Iniciando copia de seguridad..."
 L["Stopped sending a shared profile."] = "Se detuvo el envío de un perfil compartido."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "La configuración de talentos 'Myslot' está lista, pulsa 'Aplicar cambios' en la ventana de talentos para usarla"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Esta versión del juego no admite configuraciones de talentos"
 L["Talents are already being applied"] = "Ya se están aplicando los talentos"
 L["Talents cannot be changed in combat"] = "No se pueden cambiar los talentos en combate"
@@ -424,6 +457,8 @@ L["Talents for another spec"] = "Talentos de otra especialización"
 L["Talents match"] = "Talentos coinciden"
 L["Talents out of date"] = "Talentos desactualizados"
 L["That Battle.net friend is not online in World of Warcraft."] = "Ese amigo de Battle.net no está conectado en World of Warcraft."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "El perfil no contiene un diseño del gestor de tiempos de reutilización para tu clase"
 L["The talents of this profile are different from your current talents."] = "Los talentos de este perfil son distintos de tus talentos actuales."
 L["These talents are for %s, switch to that specialization first"] = "Estos talentos son para %s, cambia primero a esa especialización"
@@ -471,7 +506,11 @@ L["By class"] = "Por clase"
 L["By date"] = "Por fecha"
 L["By name"] = "Por nombre"
 L["CLEAR"] = "LIMPIAR"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Asignaciones de lanzamiento con clic"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Administrador de habilidades"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "Los cambios del administrador de tiempos de reutilización se aplican al recargar la interfaz. ¿Recargar ahora?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "Se guardó el diseño del administrador de tiempos de reutilización. Se aplicará la próxima vez que inicies sesión o ejecutes /reload."
@@ -494,6 +533,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "Se eliminaron %d selecciones de ta
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Eliminando %d selecciones de talentos 'Myslot'..."
 L["Duplicate CVar entry"] = "Entrada de CVar duplicada"
 L["Export"] = "Exportar"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Error al aplicar los talentos"
 L["Failed to send profile '%s' to %s."] = "No se pudo enviar el perfil '%s' a %s."
 L["Feedback"] = "Comentarios"
@@ -510,6 +551,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Ignorar habilidad no aprendida [id=%s
 L["Import"] = "Importar"
 L["Import failed"] = "Error al importar"
 L["Import is not allowed when you are in combat"] = "No se permite importar mientras estás en combate"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Importando..."
 L["Invalid CVar value"] = "Valor de CVar inválido"
 L["Kept your text, discarded the received profile '%s'."] = "Se ha conservado tu texto y se ha descartado el perfil recibido '%s'."
@@ -544,6 +587,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Solicitando el perfil '%s' a %s..."
 L["Save the profile before sharing it."] = "Guarda el perfil antes de compartirlo."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Guarda los talentos de este perfil como la selección de talentos 'Myslot', reemplazando la anterior, y la abre en la ventana de talentos. Haz clic en 'Aplicar cambios' allí para usarla."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Guarda tus cambios antes de compartir, solo se pueden compartir perfiles guardados."
 L["Select a profile"] = "Selecciona un perfil"
 L["Select a saved profile to share it."] = "Selecciona un perfil guardado para compartirlo."
@@ -557,6 +602,8 @@ L["Stance Action Bar"] = "Barra de acción de postura"
 L["Starting backup..."] = "Iniciando copia de seguridad..."
 L["Stopped sending a shared profile."] = "Se detuvo el envío de un perfil compartido."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "La selección de talentos 'Myslot' está lista, haz clic en 'Aplicar cambios' en la ventana de talentos para usarla"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Esta versión del juego no admite selecciones de talentos"
 L["Talents are already being applied"] = "Ya se están aplicando los talentos"
 L["Talents cannot be changed in combat"] = "No se pueden cambiar los talentos en combate"
@@ -565,6 +612,8 @@ L["Talents for another spec"] = "Talentos de otra especialización"
 L["Talents match"] = "Talentos coinciden"
 L["Talents out of date"] = "Talentos desactualizados"
 L["That Battle.net friend is not online in World of Warcraft."] = "Ese amigo de Battle.net no está conectado en World of Warcraft."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "El perfil no contiene un diseño del administrador de tiempos de reutilización para tu clase"
 L["The talents of this profile are different from your current talents."] = "Los talentos de este perfil son distintos de tus talentos actuales."
 L["These talents are for %s, switch to that specialization first"] = "Estos talentos son para %s, cambia primero a esa especialización"
@@ -612,7 +661,11 @@ L["By class"] = "Par classe"
 L["By date"] = "Par date"
 L["By name"] = "Par nom"
 L["CLEAR"] = "EFFACER"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Raccourcis des sorts à la souris"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Gestionnaire de temps de recharge"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "Les modifications du gestionnaire de temps de recharge prennent effet après le rechargement de l'interface. Recharger maintenant ?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "La configuration du gestionnaire de temps de recharge a été enregistrée. Elle prendra effet à la prochaine connexion ou après /reload."
@@ -635,6 +688,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "%d configuration(s) de talents 'My
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Suppression de %d configuration(s) de talents 'Myslot'..."
 L["Duplicate CVar entry"] = "Entrée de CVar en double"
 L["Export"] = "Exporter"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Échec de l'application des talents"
 L["Failed to send profile '%s' to %s."] = "Échec de l'envoi du profil '%s' à %s."
 L["Feedback"] = "Retour"
@@ -651,6 +706,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Ignorer la compétence non apprise [i
 L["Import"] = "Importer"
 L["Import failed"] = "Échec de l'importation"
 L["Import is not allowed when you are in combat"] = "L'importation n'est pas autorisée en combat"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Importation..."
 L["Invalid CVar value"] = "Valeur de CVar invalide"
 L["Kept your text, discarded the received profile '%s'."] = "Votre texte a été conservé, le profil reçu '%s' a été ignoré."
@@ -685,6 +742,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Demande du profil '%s' à %s..."
 L["Save the profile before sharing it."] = "Enregistrez le profil avant de le partager."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Enregistre les talents de ce profil comme configuration de talents 'Myslot', en remplaçant la précédente, puis l'ouvre dans la fenêtre des talents. Cliquez ensuite sur 'Appliquer changements' pour l'utiliser."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Enregistrez vos modifications avant de partager, seuls les profils enregistrés peuvent être partagés."
 L["Select a profile"] = "Sélectionnez un profil"
 L["Select a saved profile to share it."] = "Sélectionnez un profil enregistré pour le partager."
@@ -698,6 +757,8 @@ L["Stance Action Bar"] = "Barre d'action de posture"
 L["Starting backup..."] = "Début de la sauvegarde..."
 L["Stopped sending a shared profile."] = "Envoi d'un profil partagé interrompu."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "La configuration de talents 'Myslot' est prête, cliquez sur 'Appliquer changements' dans la fenêtre des talents pour l'utiliser"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Les configurations de talents ne sont pas prises en charge par cette version du jeu"
 L["Talents are already being applied"] = "Les talents sont déjà en cours d'application"
 L["Talents cannot be changed in combat"] = "Impossible de changer les talents en combat"
@@ -706,6 +767,8 @@ L["Talents for another spec"] = "Talents d'une autre spécialisation"
 L["Talents match"] = "Talents identiques"
 L["Talents out of date"] = "Talents obsolètes"
 L["That Battle.net friend is not online in World of Warcraft."] = "Cet ami Battle.net n'est pas connecté à World of Warcraft."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "Le profil ne contient aucune configuration du gestionnaire de temps de recharge pour votre classe"
 L["The talents of this profile are different from your current talents."] = "Les talents de ce profil sont différents de vos talents actuels."
 L["These talents are for %s, switch to that specialization first"] = "Ces talents sont pour %s, passez d'abord à cette spécialisation"
@@ -753,7 +816,11 @@ L["By class"] = "Per classe"
 L["By date"] = "Per data"
 L["By name"] = "Per nome"
 L["CLEAR"] = "CANCELLA"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Assegnazioni lancio al clic"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Gestore tempi di recupero"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "Le modifiche al gestore dei tempi di recupero diventano effettive dopo aver ricaricato l'interfaccia. Ricaricare ora?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "La disposizione del gestore dei tempi di recupero è stata salvata. Diventerà effettiva al prossimo accesso o dopo /reload."
@@ -776,6 +843,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "Eliminate %d configurazioni dei ta
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Eliminazione di %d configurazioni dei talenti 'Myslot'..."
 L["Duplicate CVar entry"] = "Voce CVar duplicata"
 L["Export"] = "Esporta"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Applicazione dei talenti non riuscita"
 L["Failed to send profile '%s' to %s."] = "Invio del profilo '%s' a %s non riuscito."
 L["Feedback"] = "Feedback"
@@ -792,6 +861,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Ignora abilità non appresa [id=%s], 
 L["Import"] = "Importa"
 L["Import failed"] = "Importazione non riuscita"
 L["Import is not allowed when you are in combat"] = "L'importazione non è consentita durante il combattimento"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Importazione..."
 L["Invalid CVar value"] = "Valore CVar non valido"
 L["Kept your text, discarded the received profile '%s'."] = "Il tuo testo è stato mantenuto, il profilo ricevuto '%s' è stato scartato."
@@ -826,6 +897,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Richiesta del profilo '%s' a %s..."
 L["Save the profile before sharing it."] = "Salva il profilo prima di condividerlo."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Salva i talenti di questo profilo come configurazione dei talenti 'Myslot', sostituendo la precedente, e la apre nella finestra dei talenti. Fai clic su 'Applica modifiche' per usarla."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Salva le modifiche prima di condividere, solo i profili salvati possono essere condivisi."
 L["Select a profile"] = "Seleziona un profilo"
 L["Select a saved profile to share it."] = "Seleziona un profilo salvato per condividerlo."
@@ -839,6 +912,8 @@ L["Stance Action Bar"] = "Barra azioni postura"
 L["Starting backup..."] = "Inizio backup..."
 L["Stopped sending a shared profile."] = "Invio di un profilo condiviso interrotto."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "La configurazione dei talenti 'Myslot' è pronta, fai clic su 'Applica modifiche' nella finestra dei talenti per usarla"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Le configurazioni dei talenti non sono supportate da questa versione del gioco"
 L["Talents are already being applied"] = "I talenti sono già in fase di applicazione"
 L["Talents cannot be changed in combat"] = "Non puoi cambiare i talenti in combattimento"
@@ -847,6 +922,8 @@ L["Talents for another spec"] = "Talenti di un'altra specializzazione"
 L["Talents match"] = "Talenti corrispondenti"
 L["Talents out of date"] = "Talenti obsoleti"
 L["That Battle.net friend is not online in World of Warcraft."] = "Quell'amico Battle.net non è online in World of Warcraft."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "Il profilo non contiene una disposizione del gestore dei tempi di recupero per la tua classe"
 L["The talents of this profile are different from your current talents."] = "I talenti di questo profilo sono diversi dai tuoi talenti attuali."
 L["These talents are for %s, switch to that specialization first"] = "Questi talenti sono per %s, passa prima a quella specializzazione"
@@ -894,7 +971,11 @@ L["By class"] = "직업별"
 L["By date"] = "날짜별"
 L["By name"] = "이름별"
 L["CLEAR"] = "지우기"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "클릭 시전 설정"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "재사용 대기시간 관리자"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "재사용 대기시간 관리자의 변경 사항은 UI를 다시 불러온 후 적용됩니다. 지금 다시 불러오시겠습니까?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "재사용 대기시간 관리자 레이아웃이 저장되었습니다. 다음 로그인 또는 /reload 후 적용됩니다."
@@ -917,6 +998,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "'Myslot' 특성 구성 %d개를 �
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "'Myslot' 특성 구성 %d개 삭제 중..."
 L["Duplicate CVar entry"] = "중복된 CVar 항목"
 L["Export"] = "내보내기"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "특성 적용 실패"
 L["Failed to send profile '%s' to %s."] = "'%s' 프로필을 %s 님에게 보내지 못했습니다."
 L["Feedback"] = "피드백"
@@ -933,6 +1016,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "배우지 않은 스킬 무시 [id=%s
 L["Import"] = "가져오기"
 L["Import failed"] = "가져오기 실패"
 L["Import is not allowed when you are in combat"] = "전투 중에는 가져오기가 허용되지 않습니다."
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "가져오는 중..."
 L["Invalid CVar value"] = "잘못된 CVar 값"
 L["Kept your text, discarded the received profile '%s'."] = "입력한 텍스트를 유지하고 받은 프로필 '%s'을(를) 버렸습니다."
@@ -967,6 +1052,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "'%s' 프로필을 %s 님에게 요청하는 중..."
 L["Save the profile before sharing it."] = "공유하기 전에 프로필을 저장하세요."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "이 프로필의 특성을 'Myslot' 특성 구성으로 저장하고(이전 구성을 대체), 특성 창에서 엽니다. 거기서 '변경 사항 적용'을 눌러 사용하세요."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "공유하기 전에 변경 사항을 저장하세요. 저장된 프로필만 공유할 수 있습니다."
 L["Select a profile"] = "프로필 선택"
 L["Select a saved profile to share it."] = "공유할 저장된 프로필을 선택하세요."
@@ -980,6 +1067,8 @@ L["Stance Action Bar"] = "태세 행동바"
 L["Starting backup..."] = "백업 시작 중..."
 L["Stopped sending a shared profile."] = "공유 프로필 전송을 중단했습니다."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "'Myslot' 특성 구성이 준비되었습니다. 특성 창에서 '변경 사항 적용'을 눌러 사용하세요"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "이 게임 버전에서는 특성 구성을 지원하지 않습니다"
 L["Talents are already being applied"] = "이미 특성을 적용하는 중입니다"
 L["Talents cannot be changed in combat"] = "전투 중에는 특성을 변경할 수 없습니다"
@@ -988,6 +1077,8 @@ L["Talents for another spec"] = "다른 전문화의 특성"
 L["Talents match"] = "특성 일치"
 L["Talents out of date"] = "오래된 특성"
 L["That Battle.net friend is not online in World of Warcraft."] = "해당 Battle.net 친구는 World of Warcraft에 접속 중이 아닙니다."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "프로필에 현재 직업에 맞는 재사용 대기시간 관리자 레이아웃이 없습니다"
 L["The talents of this profile are different from your current talents."] = "이 프로필의 특성이 현재 특성과 다릅니다."
 L["These talents are for %s, switch to that specialization first"] = "이 특성은 %s 전문화용입니다. 먼저 해당 전문화로 변경하세요"
@@ -1035,7 +1126,11 @@ L["By class"] = "Por classe"
 L["By date"] = "Por data"
 L["By name"] = "Por nome"
 L["CLEAR"] = "LIMPAR"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Atalhos de lançar com clique"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Gerenciador de recarga"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "As alterações do Gerenciador de Recarga entram em vigor após recarregar a interface. Recarregar agora?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "O layout do Gerenciador de Recarga foi salvo. Ele entrará em vigor na próxima vez que você entrar no jogo ou executar /reload."
@@ -1058,6 +1153,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "%d equipamento(s) de talentos 'Mys
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Excluindo %d equipamento(s) de talentos 'Myslot'..."
 L["Duplicate CVar entry"] = "Entrada de CVar duplicada"
 L["Export"] = "Exportar"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Falha ao aplicar os talentos"
 L["Failed to send profile '%s' to %s."] = "Falha ao enviar o perfil '%s' para %s."
 L["Feedback"] = "Feedback"
@@ -1074,6 +1171,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Ignorar habilidade não aprendida [id
 L["Import"] = "Importar"
 L["Import failed"] = "Falha na importação"
 L["Import is not allowed when you are in combat"] = "A importação não é permitida durante o combate"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Importando..."
 L["Invalid CVar value"] = "Valor de CVar inválido"
 L["Kept your text, discarded the received profile '%s'."] = "Seu texto foi mantido e o perfil recebido '%s' foi descartado."
@@ -1108,6 +1207,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Solicitando o perfil '%s' de %s..."
 L["Save the profile before sharing it."] = "Salve o perfil antes de compartilhá-lo."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Salva os talentos deste perfil como o equipamento de talentos 'Myslot', substituindo o anterior, e o abre na janela de talentos. Clique em 'Aplicar mudanças' lá para usá-lo."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Salve suas alterações antes de compartilhar, apenas perfis salvos podem ser compartilhados."
 L["Select a profile"] = "Selecione um perfil"
 L["Select a saved profile to share it."] = "Selecione um perfil salvo para compartilhá-lo."
@@ -1121,6 +1222,8 @@ L["Stance Action Bar"] = "Barra de Ações de Postura"
 L["Starting backup..."] = "Iniciando backup..."
 L["Stopped sending a shared profile."] = "O envio de um perfil compartilhado foi interrompido."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "O equipamento de talentos 'Myslot' está pronto, clique em 'Aplicar mudanças' na janela de talentos para usá-lo"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Equipamentos de talentos não são suportados nesta versão do jogo"
 L["Talents are already being applied"] = "Os talentos já estão sendo aplicados"
 L["Talents cannot be changed in combat"] = "Não é possível mudar os talentos em combate"
@@ -1129,6 +1232,8 @@ L["Talents for another spec"] = "Talentos de outra especialização"
 L["Talents match"] = "Talentos correspondem"
 L["Talents out of date"] = "Talentos desatualizados"
 L["That Battle.net friend is not online in World of Warcraft."] = "Esse amigo da Battle.net não está on-line no World of Warcraft."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "O perfil não contém um layout do Gerenciador de Recarga para sua classe"
 L["The talents of this profile are different from your current talents."] = "Os talentos deste perfil são diferentes dos seus talentos atuais."
 L["These talents are for %s, switch to that specialization first"] = "Estes talentos são para %s, mude para essa especialização primeiro"
@@ -1176,7 +1281,11 @@ L["By class"] = "По классу"
 L["By date"] = "По дате"
 L["By name"] = "По имени"
 L["CLEAR"] = "ОЧИСТИТЬ"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "Привязки заклинаний к кнопкам мыши"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "Трекер восстановления"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "Изменения менеджера восстановления способностей вступят в силу после перезагрузки интерфейса. Перезагрузить сейчас?"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "Макет менеджера восстановления способностей сохранён. Он вступит в силу при следующем входе в игру или после /reload."
@@ -1199,6 +1308,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "Удалено макетов та
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "Удаление макетов талантов 'Myslot': %d..."
 L["Duplicate CVar entry"] = "Повторяющаяся запись CVar"
 L["Export"] = "Экспорт"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "Не удалось применить таланты"
 L["Failed to send profile '%s' to %s."] = "Не удалось отправить профиль '%s' игроку %s."
 L["Feedback"] = "Обратная связь"
@@ -1215,6 +1326,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "Пропустить невыучен
 L["Import"] = "Импорт"
 L["Import failed"] = "Ошибка импорта"
 L["Import is not allowed when you are in combat"] = "Импорт запрещен во время боя"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "Импорт..."
 L["Invalid CVar value"] = "Недопустимое значение CVar"
 L["Kept your text, discarded the received profile '%s'."] = "Ваш текст сохранён, полученный профиль '%s' отброшен."
@@ -1249,6 +1362,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "Запрос профиля '%s' у %s..."
 L["Save the profile before sharing it."] = "Сохраните профиль, прежде чем делиться им."
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "Сохранить таланты этого профиля как макет талантов 'Myslot', заменив предыдущий, и открыть его в окне талантов. Нажмите там 'Применить изменения', чтобы использовать его."
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "Сохраните изменения перед отправкой, делиться можно только сохранёнными профилями."
 L["Select a profile"] = "Выберите профиль"
 L["Select a saved profile to share it."] = "Выберите сохранённый профиль, чтобы поделиться им."
@@ -1262,6 +1377,8 @@ L["Stance Action Bar"] = "Панель действий стоек"
 L["Starting backup..."] = "Начинается резервное копирование..."
 L["Stopped sending a shared profile."] = "Отправка общего профиля остановлена."
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "Макет талантов 'Myslot' готов, нажмите 'Применить изменения' в окне талантов, чтобы использовать его"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "Макеты талантов не поддерживаются в этой версии игры"
 L["Talents are already being applied"] = "Таланты уже применяются"
 L["Talents cannot be changed in combat"] = "Нельзя менять таланты во время боя"
@@ -1270,6 +1387,8 @@ L["Talents for another spec"] = "Таланты другой специализ�
 L["Talents match"] = "Таланты совпадают"
 L["Talents out of date"] = "Таланты устарели"
 L["That Battle.net friend is not online in World of Warcraft."] = "Этот друг из Battle.net не в сети в World of Warcraft."
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "В профиле нет макета менеджера восстановления способностей для вашего класса"
 L["The talents of this profile are different from your current talents."] = "Таланты этого профиля отличаются от ваших текущих талантов."
 L["These talents are for %s, switch to that specialization first"] = "Эти таланты для %s, сначала переключитесь на эту специализацию"
@@ -1317,7 +1436,11 @@ L["By class"] = "按职业"
 L["By date"] = "按日期"
 L["By name"] = "按名称"
 L["CLEAR"] = "清除"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "点击施法绑定"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "冷却管理器"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "冷却管理器的更改将在重载界面后生效。现在重载吗？"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "冷却管理器布局已保存，将在下次登录或执行 /reload 后生效。"
@@ -1340,6 +1463,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "已删除 %d 个'Myslot'天赋配�
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "正在删除 %d 个'Myslot'天赋配置..."
 L["Duplicate CVar entry"] = "重复的 CVar 条目"
 L["Export"] = "导出"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "应用天赋失败"
 L["Failed to send profile '%s' to %s."] = "发送配置文件'%s'给 %s 失败。"
 L["Feedback"] = "反馈"
@@ -1356,6 +1481,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "忽略未学会的技能 [id=%s], %s"
 L["Import"] = "导入"
 L["Import failed"] = "导入失败"
 L["Import is not allowed when you are in combat"] = "战斗中无法导入"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "正在导入..."
 L["Invalid CVar value"] = "无效的 CVar 值"
 L["Kept your text, discarded the received profile '%s'."] = "已保留你的文本，丢弃收到的配置文件'%s'。"
@@ -1390,6 +1517,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "正在请求配置文件'%s'（来自 %s）..."
 L["Save the profile before sharing it."] = "分享前请先保存配置文件。"
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "将此配置文件的天赋保存为天赋配置'Myslot'（替换之前的配置），并在天赋窗口中打开。在那里点击'应用改动'即可使用。"
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "分享前请保存更改，只能分享已保存的配置文件。"
 L["Select a profile"] = "选择配置文件"
 L["Select a saved profile to share it."] = "选择一个已保存的配置文件进行分享。"
@@ -1403,6 +1532,8 @@ L["Stance Action Bar"] = "姿态动作条"
 L["Starting backup..."] = "正在开始备份..."
 L["Stopped sending a shared profile."] = "已停止发送分享的配置文件。"
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "天赋配置'Myslot'已就绪，在天赋窗口中点击'应用改动'即可使用"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "此游戏版本不支持天赋配置"
 L["Talents are already being applied"] = "天赋正在应用中"
 L["Talents cannot be changed in combat"] = "战斗中无法更改天赋"
@@ -1411,6 +1542,8 @@ L["Talents for another spec"] = "其他专精的天赋"
 L["Talents match"] = "天赋一致"
 L["Talents out of date"] = "天赋已过时"
 L["That Battle.net friend is not online in World of Warcraft."] = "该战网好友未在魔兽世界中在线。"
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "此配置中没有适用于你当前职业的冷却管理器布局"
 L["The talents of this profile are different from your current talents."] = "此配置文件的天赋与你当前的天赋不同。"
 L["These talents are for %s, switch to that specialization first"] = "这些天赋属于%s，请先切换到该专精"
@@ -1458,7 +1591,11 @@ L["By class"] = "依職業"
 L["By date"] = "依日期"
 L["By name"] = "依名稱"
 L["CLEAR"] = "清除"
+--[[Translation missing --]]
+--[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
 L["Click Cast Bindings"] = "點擊施放綁定"
+--[[Translation missing --]]
+--[[ L["Close the talent window first"] = "Close the talent window first"--]] 
 L["Cooldown Manager"] = "技能監控"
 L["Cooldown Manager changes take effect after you reload the UI. Reload now?"] = "冷卻管理器的變更將在重新載入介面後生效。現在重新載入嗎？"
 L["Cooldown Manager layout saved. It takes effect the next time you log in or /reload."] = "冷卻管理器配置已儲存，將在下次登入或執行 /reload 後生效。"
@@ -1481,6 +1618,8 @@ L["Deleted %d 'Myslot' talent loadout(s)"] = "已刪除 %d 個'Myslot'天賦配�
 L["Deleting %d 'Myslot' talent loadout(s)..."] = "正在刪除 %d 個'Myslot'天賦配置..."
 L["Duplicate CVar entry"] = "重複的 CVar 項目"
 L["Export"] = "匯出"
+--[[Translation missing --]]
+--[[ L["Export is not allowed when you are in combat"] = "Export is not allowed when you are in combat"--]] 
 L["Failed to apply talents"] = "套用天賦失敗"
 L["Failed to send profile '%s' to %s."] = "傳送設定檔'%s'給 %s 失敗。"
 L["Feedback"] = "反饋"
@@ -1497,6 +1636,8 @@ L["Ignore unlearned skill [id=%s], %s"] = "忽略未學會的技能 [id=%s], %s"
 L["Import"] = "匯入"
 L["Import failed"] = "匯入失敗"
 L["Import is not allowed when you are in combat"] = "戰鬥中無法匯入"
+--[[Translation missing --]]
+--[[ L["Import stopped: you entered combat. Import again once out of combat."] = "Import stopped: you entered combat. Import again once out of combat."--]] 
 L["Importing..."] = "正在匯入..."
 L["Invalid CVar value"] = "無效的 CVar 值"
 L["Kept your text, discarded the received profile '%s'."] = "已保留你的文本，捨棄收到的設定檔'%s'。"
@@ -1531,6 +1672,8 @@ L["Replace the unsaved text with the received profile '%s'? Your unsaved changes
 L["Requesting profile '%s' from %s..."] = "正在請求設定檔'%s'（來自 %s）..."
 L["Save the profile before sharing it."] = "分享前請先儲存設定檔。"
 L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one, and open it in the talent window. Click 'Apply Changes' there to use it."] = "將此設定檔的天賦儲存為天賦配置'Myslot'（取代先前的配置），並在天賦視窗中開啟。在那裡點擊'套用變更'即可使用。"
+--[[Translation missing --]]
+--[[ L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."] = "Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."--]] 
 L["Save your changes before sharing, only saved profiles can be shared."] = "分享前請儲存變更，只能分享已儲存的設定檔。"
 L["Select a profile"] = "選擇設定檔"
 L["Select a saved profile to share it."] = "選擇一個已儲存的設定檔進行分享。"
@@ -1544,6 +1687,8 @@ L["Stance Action Bar"] = "姿態動作條"
 L["Starting backup..."] = "正在開始備份..."
 L["Stopped sending a shared profile."] = "已停止傳送分享的設定檔。"
 L["Talent loadout 'Myslot' is ready, click 'Apply Changes' in the talent window to use it"] = "天賦配置'Myslot'已就緒，在天賦視窗中點擊'套用變更'即可使用"
+--[[Translation missing --]]
+--[[ L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"] = "Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"--]] 
 L["Talent loadouts are not supported by this game version"] = "此遊戲版本不支援天賦配置"
 L["Talents are already being applied"] = "天賦正在套用中"
 L["Talents cannot be changed in combat"] = "戰鬥中無法變更天賦"
@@ -1552,6 +1697,8 @@ L["Talents for another spec"] = "其他專精的天賦"
 L["Talents match"] = "天賦一致"
 L["Talents out of date"] = "天賦已過時"
 L["That Battle.net friend is not online in World of Warcraft."] = "該Battle.net好友未在魔獸世界中上線。"
+--[[Translation missing --]]
+--[[ L["The link to profile '%s' is ready: open chat and it will be added."] = "The link to profile '%s' is ready: open chat and it will be added."--]] 
 L["The profile has no Cooldown Manager layout for your class"] = "此設定檔中沒有適用於你目前職業的冷卻管理器配置"
 L["The talents of this profile are different from your current talents."] = "此設定檔的天賦與你目前的天賦不同。"
 L["These talents are for %s, switch to that specialization first"] = "這些天賦屬於%s，請先切換到該專精"
