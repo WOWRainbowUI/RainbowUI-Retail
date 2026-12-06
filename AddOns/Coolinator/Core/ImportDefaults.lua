@@ -258,47 +258,49 @@ function addonTable.Core.GenerateDefaultActionBarAuras()
 
   for _, id in ipairs(allAbilities) do
     local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(id)
-    local seenIDs = {}
-    local applicableAuras = {}
-    if info.linkedSpellIDs then
-      for _, spellID in ipairs(info.linkedSpellIDs) do
-        if auraCheck[spellID] and not seenIDs[auraCheck[spellID]] then
-          seenIDs[auraCheck[spellID]] = true
-          table.insert(applicableAuras, spellID)
-          break
-        end
-      end
-    end
-
-    local originalSpell = addonTable.Core.GetSpellFromCDMInfo(info)
-    local baseSpellID = C_Spell.GetBaseSpell(originalSpell)
-
-    if auraCheck[baseSpellID] and tIndexOf(applicableAuras, baseSpellID) == nil then
-      table.insert(applicableAuras, baseSpellID)
-    end
-    if auraCheck[originalSpell] and tIndexOf(applicableAuras, originalSpell) == nil then
-      table.insert(applicableAuras, originalSpell)
-    end
-
-    if #applicableAuras > 1 then
-      local seen = {}
-      local details = CopyTable(stack)
-      for _, spellID in ipairs(applicableAuras) do
-        if not seen[spellID] then
-          local auraDetails = CopyTable(default)
-          auraDetails.resource.spellID = spellID
-          table.insert(details.entries, auraDetails)
-          seen[spellID] = true
-          for _, auraID in ipairs(addonTable.Utilities.GetAltAuras(spellID) or {}) do
-            seen[auraID] = true
+    if info.selfAura then
+      local seenIDs = {}
+      local applicableAuras = {}
+      if info.linkedSpellIDs then
+        for _, spellID in ipairs(info.linkedSpellIDs) do
+          if auraCheck[spellID] and not seenIDs[auraCheck[spellID]] then
+            seenIDs[auraCheck[spellID]] = true
+            table.insert(applicableAuras, spellID)
+            break
           end
         end
       end
-      result.mapping.ability[baseSpellID] = details
-    elseif #applicableAuras == 1 then
-      local details = CopyTable(default)
-      details.resource.spellID = applicableAuras[1]
-      result.mapping.ability[baseSpellID] = details
+
+      local originalSpell = addonTable.Core.GetSpellFromCDMInfo(info)
+      local baseSpellID = C_Spell.GetBaseSpell(originalSpell)
+
+      if auraCheck[baseSpellID] and tIndexOf(applicableAuras, baseSpellID) == nil then
+        table.insert(applicableAuras, baseSpellID)
+      end
+      if auraCheck[originalSpell] and tIndexOf(applicableAuras, originalSpell) == nil then
+        table.insert(applicableAuras, originalSpell)
+      end
+
+      if #applicableAuras > 1 then
+        local seen = {}
+        local details = CopyTable(stack)
+        for _, spellID in ipairs(applicableAuras) do
+          if not seen[spellID] then
+            local auraDetails = CopyTable(default)
+            auraDetails.resource.spellID = spellID
+            table.insert(details.entries, auraDetails)
+            seen[spellID] = true
+            for _, auraID in ipairs(addonTable.Utilities.GetAltAuras(spellID) or {}) do
+              seen[auraID] = true
+            end
+          end
+        end
+        result.mapping.ability[baseSpellID] = details
+      elseif #applicableAuras == 1 then
+        local details = CopyTable(default)
+        details.resource.spellID = applicableAuras[1]
+        result.mapping.ability[baseSpellID] = details
+      end
     end
   end
 

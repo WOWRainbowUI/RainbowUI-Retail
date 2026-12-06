@@ -512,7 +512,7 @@ local function ClassCostOverlayv34(group)
   end
 end
 
-local function ClassCostOverlayv35(group)
+local function ClassTicksOverlayv35(group)
   local compatible = {
     ["rage"] = true,
     ["energy"] = true,
@@ -528,7 +528,7 @@ local function ClassCostOverlayv35(group)
   for i = #group.entries, 1, -1 do
     local entry = group.entries[i]
     if entry.kind == "group" or entry.kind == "stack" then
-      ClassCostOverlayv35(entry)
+      ClassTicksOverlayv35(entry)
     elseif entry.kind == "bar" and entry.resource.kind == "class" and compatible[entry.resource.resource] then
       local borderColor = CopyTable(entry.border.color)
       borderColor.a = 0.8
@@ -595,6 +595,21 @@ local function MissingVisibilityv37(group)
   end
 end
 
+local function FixScalev38(group)
+  if not group.actionBars and group.kind ~= "stack" then
+    return
+  end
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "icon" or entry.kind == "stack" then
+      entry.scale = 1
+    end
+    if entry.kind == "stack" then
+      FixScalev38(entry)
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -638,9 +653,12 @@ local steps = {
   Iconsv33,
   IndexMissingv32,
   ClassCostOverlayv34,
-  ClassCostOverlayv35,
+  ClassTicksOverlayv35,
   ClassThresholdsMorev36,
   MissingVisibilityv37,
+  ClassCostOverlayv34,
+  FixScalev38,
+  FixScalev38,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 
@@ -666,6 +684,22 @@ function addonTable.Core.MigrateSettings()
     end
   end
 
+  for specID, specDetails in pairs(addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)) do
+    for label, design in pairs(specDetails) do
+      local group = CopyTable(addonTable.Designer.Defaults.Group)
+      group.version = design.version
+      group.actionBars = true
+      for _, details in pairs(design.mapping.ability) do
+        table.insert(group.entries, details)
+      end
+      for _, details in pairs(design.mapping.item) do
+        table.insert(group.entries, details)
+      end
+      addonTable.Core.UpgradeDesign(group)
+      design.version = group.version
+    end
+  end
+
   local presets = addonTable.Config.Get(addonTable.Config.Options.PRESETS)
   if presets.migrated == nil or presets.migrated < 2 then
     addonTable.Config.Set(addonTable.Config.Options.PRESETS, {})
@@ -678,6 +712,9 @@ function addonTable.Core.MigrateSettings()
     presets.migrated = 2
   end
   local presetsGrouped = addonTable.Core.GetPresetsGrouped(presets)
+  if presetsGrouped.version < 48 then
+    presets["icon"]["aura"]["ACTION_BAR"].scale = 1
+  end
   addonTable.Core.UpgradeDesign(presetsGrouped)
   presets.version = presetsGrouped.version
 end

@@ -37,7 +37,8 @@ function addonTable.Designer.ActionBarsMixin:OnLoad()
       b:SetAlpha(0.8)
       b:SetScale(0.7)
       f.button = b
-    end)
+    end),
+    wrappers = CreateFramePool("Frame", UIParent),
   }
 
   self.auraFrame = addonTable.Designer.GetAuraDialog()
@@ -105,12 +106,20 @@ function addonTable.Designer.ActionBarsMixin:Layout()
         local width = buttonWidget:GetWidth()
         local scale = width * buttonWidget:GetEffectiveScale() / UIParent:GetEffectiveScale() / (addonTable.Constants.nativeSize - 4)
         if details then
-          details.scale = scale
           if details.kind == "icon" then
             widget = self:GetIcon(details)
           elseif details.kind == "stack" then
             widget = self:GetStack(details)
           end
+
+          local wrapper = self.pools.wrappers:Acquire()
+          wrapper:Show()
+          wrapper:SetSize(10, 10)
+          wrapper:SetPoint("CENTER")
+          widget:SetParent(wrapper)
+          wrapper:SetFrameLevel(300)
+          wrapper:SetScale(scale)
+
           widget:SetPoint("CENTER", buttonWidget)
           if widget.ApplySize then
             widget:ApplySize()
@@ -124,14 +133,14 @@ function addonTable.Designer.ActionBarsMixin:Layout()
         end
         widget:SetHitRectInsets(width * 0.25, width * 0.25, width * 0.25, width * 0.25)
         widget:SetFrameLevel(300)
-        local target = widget.button or widget
+        local target = widget.button or widget.details.kind == "icon" and widget or widget.details.kind == "stack" and widget.children[#widget.children] or widget
         target:SetScript("OnEnter", function()
           self.hoverMarker:SetAllPoints(widget)
           self.hoverMarker:Show()
 
           if details then
             GameTooltip_SetDefaultAnchor(GameTooltip, widget)
-            GameTooltip:SetSpellByID(details.resource.spellID)
+            GameTooltip:SetSpellByID(details.resource and details.resource.spellID or details.entries[2].resource.spellID)
             GameTooltip:AddLine(GREEN_FONT_COLOR:WrapTextInColorCode(addonTable.Locales.CURRENTLY_ASSIGNED_AURA))
             GameTooltip:Show()
           end

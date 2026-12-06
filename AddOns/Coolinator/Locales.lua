@@ -14,7 +14,7 @@ local Locales = {
   itIT = {},
 }
 
-COOLINATOR_LOCALES = Locales
+addonTable.AllLocales = Locales
 
 local L = Locales.enUS
 

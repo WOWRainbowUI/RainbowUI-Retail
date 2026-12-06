@@ -179,6 +179,11 @@ local function GenerateBarForResource(primaryResource, label)
     self:Import(Enum.StatusBarInterpolation.ExponentialEaseOut)
   end
 
+  function mixin:Disable()
+    self:UnregisterAllEvents()
+    addonTable.CallbackRegistry:UnregisterCallback("Update.SpellQueued", self)
+  end
+
   function mixin:Setup(details)
     self:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
     self:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
@@ -298,10 +303,6 @@ local function GenerateBarForResource(primaryResource, label)
         tex:SetPoint("LEFT", self.statusBar, "LEFT", step + tickWidth / 2, 0)
       end
     end
-  end
-
-  function mixin:Disable()
-    self:UnregisterAllEvents()
   end
 
   function mixin:Import(animate)
