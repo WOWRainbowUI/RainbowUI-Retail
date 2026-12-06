@@ -9,6 +9,7 @@ function addonTable.Display.HealthFillTextBarMixin:PostInit()
   end
 
   self.animate = self.details.animate and Enum.StatusBarInterpolation.ExponentialEaseOut or Enum.StatusBarInterpolation.Immediate
+  self.showAbsorbs = self.details.absorb.applyColor
 end
 
 function addonTable.Display.HealthFillTextBarMixin:SetUnit(unit)
@@ -75,7 +76,7 @@ function addonTable.Display.HealthFillTextBarMixin:SetColor(...)
 end
 
 function addonTable.Display.HealthFillTextBarMixin:UpdateHealth(state)
-  self.statusBar:SetMinMaxValues(0, state.maxWithAbsorbs)
+  self.statusBar:SetMinMaxValues(0, self.showAbsorbs and state.maxWithAbsorbs or state.maxHealth)
 
   self.statusBarAbsorb:SetMinMaxValues(0, state.maxWithAbsorbs)
 
