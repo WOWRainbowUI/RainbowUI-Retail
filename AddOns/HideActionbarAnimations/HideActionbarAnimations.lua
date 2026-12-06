@@ -26,8 +26,6 @@
 			end
 		end)
 
-	if not (WOW_PROJECT_ID == WOW_PROJECT_CAMELOT) then return end -- Forever specific fix for mousing over an active cast, might come to Retail later
-
 		local function HideActionButtonCast(self)
 			if not (self.SpellCastAnimFrame and self.SpellCastAnimFrame.Fill and self.SpellCastAnimFrame.Fill.CastingAnim) then 
 				return 
