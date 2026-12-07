@@ -221,6 +221,7 @@ english["Label.Voidwalker"] = "Voidwalker"
 english["Label.Felhunter"] = "Felhunter"
 english["Label.Sayaad"] = "Sayaad"
 english["Label.Succubus"] = "Succubus"
+english["Label.Incubus"] = "Incubus"
 english["Label.Ghoul"] = "Ghoul"
 english["Label.WaterElemental"] = "Water Elemental"
 english["Badge.Hearty"] = "H"
@@ -620,7 +621,8 @@ english["Options.Glow.YOffset"] = "Y Offset"
 -- ============================================================================
 english["Options.HidePvPMatchStart"] = "Hide when PvP match starts"
 english["Options.HidePvPMatchStart.Title"] = "Hide When PvP Match Starts"
-english["Options.HidePvPMatchStart.Desc"] = "Hide this category once a PvP match begins (after prep phase ends)."
+english["Options.HidePvPMatchStart.Desc"] =
+    "Hide this category once a PvP match begins (after prep phase ends).\n\nMost buffs that the game hides from addons in PvP do not show, whatever this setting."
 english["Options.ReadyCheckOnly"] = "Show only on ready check"
 english["Options.ReadyCheckOnly.Desc"] = "Only show this category's buffs for 15 seconds after a ready check starts"
 english["Options.Visibility"] = "Visibility"
@@ -818,11 +820,10 @@ english["Options.FelDomination.Desc"] =
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
 english["Options.PetDisplay"] = "Pet display"
-english["Options.PetDisplay.Generic"] = "Generic icon"
-english["Options.PetDisplay.GenericDesc"] = "A single generic 'NO PET' icon"
-english["Options.PetDisplay.Summon"] = "Summon spells"
-english["Options.PetDisplay.SummonDesc"] = "Each pet summon spell as its own icon"
-english["Options.PetDisplay.Mode"] = "Pet display mode"
+english["Options.PetDisplay.IconOnlyDesc"] = "Shows the pet to summon"
+english["Options.PetDisplay.SubIconsDesc"] =
+    "The other pets show as small icons next to the main icon. \"Show alternatives\" on the Defaults page sets when they show."
+english["Options.PetDisplay.ExpandedDesc"] = "Each pet summon spell as its own icon"
 english["Options.PetDisplay.Mode.Desc"] = "How missing pet reminders are displayed."
 english["Options.PetLabels"] = "Pet labels"
 english["Options.PetLabels.Classes"] = "Labels for"
@@ -840,14 +841,13 @@ english["Options.ConsumableBadgeOnSubIcons.Title"] = "Quality badge on alternati
 english["Options.ConsumableBadgeOnSubIcons.Desc"] =
     'Show the food quality letter (e.g. "H" for Hearty, "F" for Fleeting) on each alternative icon, not only on the main icon.'
 english["Options.ItemDisplay"] = "Item display"
-english["Options.ItemDisplay.IconOnly"] = "Icon only"
+english["Options.DisplayMode.IconOnly"] = "Icon only"
 english["Options.ItemDisplay.IconOnlyDesc"] = "Shows the item with the highest count"
-english["Options.ItemDisplay.SubIcons"] = "Alternative icons"
+english["Options.DisplayMode.SubIcons"] = "Alternative icons"
 english["Options.ItemDisplay.SubIconsDesc"] =
     "The other items show as small icons next to the main icon. \"Show alternatives\" on the Defaults page sets when they show."
-english["Options.ItemDisplay.Expanded"] = "Expanded"
+english["Options.DisplayMode.Expanded"] = "Expanded"
 english["Options.ItemDisplay.ExpandedDesc"] = "Each item variant as a full-sized icon"
-english["Options.ItemDisplay.Mode"] = "Consumable item display"
 english["Options.ItemDisplay.Mode.Desc"] =
     "How consumable items with multiple variants (e.g. different flask types) are displayed."
 english["Options.SubIconSide"] = "Alternatives side"
@@ -952,6 +952,11 @@ english["Options.SearchCount"] = "%d found"
 english["Options.SearchEmpty"] = "No reminder matches this search."
 -- %s is the option name
 english["BuffPanel.EditOption"] = "Edit %s"
+english["BuffPanel.TrackedItems"] = "Tracked items"
+english["BuffPanel.TrackedItems.Ignored"] = "Tracked items (%d ignored)"
+english["ConsumableItems.Search"] = "Search"
+english["ConsumableItems.Note"] = "The addon never suggests, uses or counts an unchecked item."
+english["ConsumableItems.NoMatch"] = "No item matches the search."
 english["BuffPanel.Show"] = "Show"
 english["BuffPanel.MageFoodContent"] = "Where"
 english["BuffPanel.MageFoodContent.All"] = "All instances"
@@ -1181,7 +1186,7 @@ english["Options.BuffTracking.Override.OutsideInstances.Desc"] =
     "Tracking mode to use in the open world. The mode selected above is still used inside dungeons, raids, scenarios, and PvP."
 english["Options.BuffTracking.Override.Combat"] = "In combat"
 english["Options.BuffTracking.Override.Combat.Desc"] =
-    "Tracking mode for combat. Default keeps the mode above."
+    "Tracking mode for combat. Default keeps the mode above.\n\nIn combat, the addon can only track buffs that the game does not hide from addons."
 english["Options.BuffTracking.Override.Leveling"] = "While leveling"
 english["Options.BuffTracking.Override.Leveling.Desc"] =
     "Tracking mode to use below max level. Once you reach max level, the mode selected above is used."

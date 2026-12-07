@@ -172,7 +172,7 @@ end
 ---The specializations of a class, in spec index order. Empty on WoW Forever.
 ---@param classID number
 ---@return { specID: number, name: string }[]
-function BR.Client.ListClassSpecs(classID)
+local function ListClassSpecs(classID)
     local specs = {}
     if BR.CLIENT == BR.ClientType.Forever then
         return specs
@@ -423,7 +423,7 @@ local CategorySettingKeys = {
     -- Toggles
     useCustomAppearance = "VisualsRefresh",
     useCustomGlow = "VisualsRefresh",
-    useCustomInteraction = "VisualsRefresh", -- The options call UpdateActionButtons for the click overlays
+    useCustomInteraction = "VisualsRefresh",
     -- Per-category glow style overrides (expiring)
     glowType = "VisualsRefresh",
     glowColor = "VisualsRefresh",
@@ -459,8 +459,8 @@ local CategorySettingKeys = {
     missingGlowYOffset = "VisualsRefresh",
     split = "FramesReparent",
     position = false, -- No auto-refresh, saved directly by movers
-    clickable = false, -- No auto-refresh, handled manually via UpdateClickOverlays
-    clickableHighlight = false, -- No auto-refresh, handled manually via UpdateClickOverlays
+    clickable = false,
+    clickableHighlight = false,
     showOnlyOnReadyCheck = "DisplayRefresh",
 }
 
@@ -488,8 +488,8 @@ local DefaultSettingKeys = {
     countdownStyle = "VisualsRefresh",
     roundMinutesUp = "VisualsRefresh",
     showDescriptionTooltips = "VisualsRefresh", -- Toggles hover capture vs click-through
-    clickable = false, -- The options call UpdateActionButtons for the click overlays
-    clickableHighlight = false, -- The options call UpdateActionButtons for the click overlays
+    clickable = false,
+    clickableHighlight = false,
     preKeyThreshold = "DisplayRefresh",
     glowType = "VisualsRefresh",
     glowColor = "VisualsRefresh",
@@ -562,6 +562,7 @@ local DefaultSettingKeys = {
     subIconSide = "LayoutRefresh",
     hideLegacyConsumables = "DisplayRefresh",
     preferReusableRunes = "DisplayRefresh",
+    ignoredConsumableItems = "DisplayRefresh",
     placeAtPlayer = "DisplayRefresh",
     -- Pet display mode
     petDisplayMode = "DisplayRefresh",
@@ -644,6 +645,7 @@ local DynamicRoots = {
     loadoutReminders = "LoadoutRulesChanged",
     customBuffs = "CustomBuffsChanged",
     groupCast = false,
+    chatRequestMessages = false,
     -- One event for the whole subtree: AuraButton styling is creation-window-only,
     -- so every tracker change takes the same reconfigure-or-defer path.
     externals = "AuraTrackersRefresh",
@@ -1036,7 +1038,7 @@ local CLASS_IDS = {
 BR.CLASS_SPEC_OPTIONS = {}
 for token, classID in pairs(CLASS_IDS) do
     local specs = {}
-    for _, spec in ipairs(BR.Client.ListClassSpecs(classID)) do
+    for _, spec in ipairs(ListClassSpecs(classID)) do
         table.insert(specs, { value = spec.specID, label = spec.name })
     end
     table.sort(specs, function(a, b)

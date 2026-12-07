@@ -113,7 +113,8 @@ end
 ---@field buffSounds? table<string, string>
 ---@field readyCheckOnlyOverrides? table<string, boolean>
 ---@field groupCast? table<string, boolean> Buff key -> cast the group rank that uses a reagent
----@field rememberedConsumables? table<number, table<string, number>> Spec ID -> category -> spell ID
+---@field rememberedConsumables? table<number, table<string, number>> Memory key -> category -> spell ID
+---@field rememberedPets? table<number, number> Memory key -> summon spell of the last pet out
 ---@field customAnchorFrames? string[]
 ---@field position? CategoryPosition
 
@@ -247,8 +248,9 @@ BR.defaults = {
         subIconSide = "BOTTOM",
         hideLegacyConsumables = true,
         preferReusableRunes = false,
+        ignoredConsumableItems = {},
         placeAtPlayer = true,
-        petDisplayMode = "generic", -- "generic" or "expanded"
+        petDisplayMode = "sub_icons",
         petLabels = true,
         petLabelSize = 11,
         petSpecIconOnHover = true,
@@ -270,10 +272,10 @@ BR.defaults = {
                 pvp = { felhunter = true },
             },
             forever = {
-                world = { imp = true, voidwalker = true, succubus = true, felhunter = true },
+                world = { imp = true, voidwalker = true, succubus = true, incubus = true, felhunter = true },
                 dungeon = { imp = true, felhunter = true },
-                raid = { imp = true, succubus = true },
-                pvp = { succubus = true, felhunter = true },
+                raid = { imp = true, succubus = true, incubus = true },
+                pvp = { succubus = true, incubus = true, felhunter = true },
             },
         }),
         -- The demon to sacrifice in each talent group (WoW Forever), at most one.

@@ -7,6 +7,7 @@ local BR = ns
 local Plain = BR.Secret.Plain
 local HasInBags = BR.GameContext.Items.HasInBags
 local REPAIR_SOURCES = BR.BuffData.repairSources
+local HandSlot = BR.HandSlot
 
 local Equipment = {}
 
@@ -27,12 +28,12 @@ local function ResolveOffHandType()
     if cachedOffHandType ~= nil then
         return
     end
-    local offhandItemID = GetInventoryItemID("player", INVSLOT_OFFHAND)
+    local offhandItemID = GetInventoryItemID("player", HandSlot.OffHand)
     if not offhandItemID then
         -- Right after a loading screen or a swap, the off hand can read nil for a dual-wielder,
         -- and a cached "none" stays wrong for the session. A readable main hand proves
         -- that the inventory is loaded.
-        if GetInventoryItemID("player", INVSLOT_MAINHAND) then
+        if GetInventoryItemID("player", HandSlot.MainHand) then
             cachedOffHandType = "none"
         end
         return
@@ -66,7 +67,7 @@ function Equipment.HasShield()
 end
 
 ---Weapon subclass (Enum.ItemWeaponSubclass) of the item in a weapon slot (cached).
----@param slot number INVSLOT_MAINHAND, INVSLOT_OFFHAND or INVSLOT_RANGED
+---@param slot HandSlot|integer a hand, or BR.RANGED_SLOT
 ---@return number? subclassID nil when the slot holds no weapon or the item data is not loaded
 function Equipment.GetWeaponSubclass(slot)
     local cached = cachedWeaponSubclass[slot]
@@ -83,6 +84,19 @@ function Equipment.GetWeaponSubclass(slot)
     end
     cachedWeaponSubclass[slot] = itemClassID == 2 and itemSubClassID or false
     return cachedWeaponSubclass[slot] or nil
+end
+
+local FISHING_POLE = Enum.ItemWeaponSubclass.Fishingpole
+
+---Whether a hand holds a weapon that takes an imbue or an enchant. A fishing pole does not.
+---@param slot HandSlot
+---@return boolean
+function Equipment.HoldsWeapon(slot)
+    if slot == HandSlot.OffHand then
+        return Equipment.HasOffHandWeapon()
+    end
+    local subclass = Equipment.GetWeaponSubclass(HandSlot.MainHand)
+    return subclass ~= nil and subclass ~= FISHING_POLE
 end
 
 local function InvalidateOffHandCache()

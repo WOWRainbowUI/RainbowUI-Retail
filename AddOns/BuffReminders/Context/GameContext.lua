@@ -142,6 +142,19 @@ local function GetPlayerRole()
     return cachedPlayerRole
 end
 
+local KEY_BY_TALENT_GROUP = BR.ByClient({ retail = false, forever = true })
+
+---Key of a spec in a per-spec memory: the spec ID, or the talent group on WoW Forever.
+---nil while the spec is unknown.
+---@param specId number?
+---@return number?
+local function GetMemoryKey(specId)
+    if KEY_BY_TALENT_GROUP then
+        return GetPlayerSpecGroup()
+    end
+    return specId
+end
+
 local function InvalidateSpecCache()
     cachedSpecId = nil
     cachedSpecGroup = nil
@@ -149,6 +162,7 @@ local function InvalidateSpecCache()
 end
 
 GameContext.GetPlayerSpecId = GetPlayerSpecId
+GameContext.GetMemoryKey = GetMemoryKey
 GameContext.GetPlayerSpecGroup = GetPlayerSpecGroup
 GameContext.GetPlayerRole = GetPlayerRole
 
@@ -491,8 +505,9 @@ local CACHE_EVENTS = {
     },
     healer = { "GROUP_ROSTER_UPDATE", "GROUP_FORMED", "PLAYER_ROLES_ASSIGNED" },
     item = { "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED" },
-    -- BAG_UPDATE_COOLDOWN can fire on each spell cast, so a clear of an empty cache requests no render.
-    itemCooldown = { "PLAYER_ENTERING_WORLD", "BAG_UPDATE_COOLDOWN" },
+    -- Both cooldown events can fire on each spell cast. An item cooldown that loads after a
+    -- loading screen fires no BAG_UPDATE_COOLDOWN.
+    itemCooldown = { "PLAYER_ENTERING_WORLD", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN" },
     loadout = {
         "PLAYER_ENTERING_WORLD",
         "PLAYER_SPECIALIZATION_CHANGED",
@@ -519,6 +534,7 @@ local CACHE_EVENTS = {
         "SPELLS_CHANGED",
     },
     petHappiness = { "PLAYER_ENTERING_WORLD", "UNIT_PET", "UNIT_HAPPINESS" },
+    petMemory = { "PLAYER_ENTERING_WORLD", "UNIT_PET", "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" },
     repairSource = { "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "NEW_MOUNT_ADDED" },
     spec = {
         "PLAYER_ENTERING_WORLD",
@@ -528,10 +544,11 @@ local CACHE_EVENTS = {
         "SPELLS_CHANGED",
     },
     spell = { "PLAYER_ENTERING_WORLD", "PLAYER_SPECIALIZATION_CHANGED", "TRAIT_CONFIG_UPDATED", "SPELLS_CHANGED" },
+    -- SPELL_UPDATE_COOLDOWN fires on each cast.
+    spellCooldown = { "PLAYER_ENTERING_WORLD", "SPELL_UPDATE_COOLDOWN" },
     spellNameMisses = { "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" },
     spellTextureMisses = { "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" },
-    -- SPELL_UPDATE_USABLE fires on each power change that crosses a spell cost, so a clear of an
-    -- empty cache requests no render.
+    -- SPELL_UPDATE_USABLE fires on each power change that crosses a spell cost.
     spellUsable = {
         "PLAYER_ENTERING_WORLD",
         "PLAYER_REGEN_DISABLED",
@@ -698,7 +715,8 @@ end
 local invalidators = {}
 
 ---Bind a cache id to the function that clears the cache. The function returns true when a
----reminder can change, and an event that clears the cache then requests a render.
+---reminder can change, and an event that clears the cache then requests a render. A cache
+---of a frequent event returns false when it was empty, so the event requests no render.
 ---@param id CacheId
 ---@param fn fun(): boolean?
 function GameContext.RegisterCache(id, fn)
@@ -809,20 +827,14 @@ function GameContext.IsInReadyCheck()
     return readyCheckTimer ~= nil
 end
 
----@return boolean inDungeonEntry True for ENTRY_WINDOW_SECONDS after a grouped dungeon entry, until a soulwell cast
-function GameContext.IsInDungeonEntry()
-    return dungeonEntryTimer ~= nil
-end
-
----@return boolean inDelveEntry True for ENTRY_WINDOW_SECONDS after a delve entry, until combat starts
-function GameContext.IsInDelveEntry()
-    return delveEntryTimer ~= nil
-end
-
 ---@type table<EntryWindow, fun(): boolean>
 local ENTRY_WINDOW_CHECKS = {
-    dungeon = GameContext.IsInDungeonEntry,
-    delve = GameContext.IsInDelveEntry,
+    dungeon = function()
+        return dungeonEntryTimer ~= nil
+    end,
+    delve = function()
+        return delveEntryTimer ~= nil
+    end,
 }
 
 ---@param window EntryWindow?

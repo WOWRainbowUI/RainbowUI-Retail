@@ -30,8 +30,6 @@ local COL_PADDING = BR.Options.Constants.COL_PADDING
 local DEPENDENT_INDENT = BR.Options.Constants.DEPENDENT_INDENT
 local PAGE_TOP_PADDING = BR.Options.Constants.PAGE_TOP_PADDING
 
-local tinsert = table.insert
-
 local TEXT_DD_W = 200
 
 local function BuildFontOptions()
@@ -510,7 +508,6 @@ local function Build(content)
         get = isClickable,
         onChange = function(checked)
             BR.Config.Set("defaults.clickable", checked)
-            BR.SecureButtons.UpdateAllActionButtons()
             Components.RefreshAll()
         end,
     })
@@ -525,7 +522,6 @@ local function Build(content)
         disabledReason = L["DisabledReason.ClickToCast"],
         onChange = function(checked)
             BR.Config.Set("defaults.clickableHighlight", checked)
-            BR.SecureButtons.UpdateAllActionButtons()
         end,
     })
     layout:Add(highlightHolder, nil, COMPONENT_GAP)

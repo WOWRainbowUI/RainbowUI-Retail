@@ -19,8 +19,6 @@ local ListEditor = BR.Options.Helpers.ListEditor
 
 local TEXCOORD_INSET = BR.TEXCOORD_INSET
 
-local C_ClassColor = C_ClassColor
-
 local ROW_HEIGHT = 28
 local ICON_SIZE = 20
 local ACTION_BUTTON_WIDTH = 60
@@ -72,7 +70,7 @@ local function FormatBinding(rule)
     if not binding then
         return nil
     end
-    local color = classToken and C_ClassColor and C_ClassColor.GetClassColor(classToken)
+    local color = classToken and BR.Classes.Color(classToken)
     if color then
         binding = color:WrapTextInColorCode(binding)
     end

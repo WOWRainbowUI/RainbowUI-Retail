@@ -25,13 +25,10 @@ local GetPlayerSpecId = BR.GameContext.GetPlayerSpecId
 local IsSpellInSpellBook = C_SpellBook.IsSpellInSpellBook
 local IsSpellKnown = C_SpellBook.IsSpellKnown
 local GetSpecializationInfoByID = GetSpecializationInfoByID
-local UnitName = UnitName
-local GetRealmName = GetRealmName
-local LOCALIZED_CLASS_NAMES_MALE = LOCALIZED_CLASS_NAMES_MALE
+local ClassName = BR.Classes.Name
 local C_ClassTalents = C_ClassTalents
 local C_Traits = C_Traits
 local C_EquipmentSet = C_EquipmentSet
-local C_ChallengeMode = C_ChallengeMode
 
 local DEFAULT_TALENT_ICON = 133741 -- inv_misc_book_09: generic talent/loadout book icon, last resort
 local DEFAULT_GEAR_ICON = 7539422 -- ui-transmog-showequippedgear: fallback for sets with no icon
@@ -110,7 +107,7 @@ end
 
 ---@param spellID number?
 ---@return boolean
-function Loadouts.IsTalentKnown(spellID)
+local function IsTalentKnown(spellID)
     if not spellID then
         return true
     end
@@ -155,7 +152,7 @@ Loadouts.IsTLXRule = IsTLXRule
 ---that asks an external addon a question: the load it needs is a client-wide one,
 ---so an unrelated profile must not pay for it.
 ---@param rules LoadoutRule[]
-function Loadouts.EnsureAddonsReady(rules)
+local function EnsureAddonsReady(rules)
     for _, rule in ipairs(rules) do
         if IsTLXRule(rule) then
             TalentLoadoutEx.EnsureReady()
@@ -172,7 +169,7 @@ end
 
 ---@param setID number?
 ---@return boolean
-function Loadouts.IsSetEquipped(setID)
+local function IsSetEquipped(setID)
     if not setID or not C_EquipmentSet then
         return setID == nil
     end
@@ -199,7 +196,7 @@ end
 ---@param rule LoadoutRule.Gear
 ---@return boolean, boolean
 local function GearIsSatisfied(rule)
-    return Loadouts.IsSetEquipped(rule.gear and rule.gear.setID), true
+    return IsSetEquipped(rule.gear and rule.gear.setID), true
 end
 
 ---@param rule LoadoutRule.Gear
@@ -223,7 +220,7 @@ local function TalentBindingLabel(rule)
     if not specName then
         return nil
     end
-    local className = rule.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[rule.class]
+    local className = rule.class and ClassName(rule.class)
     if className then
         return BR.L["Loadout.SpecClass"]:format(specName, className)
     end
@@ -233,7 +230,7 @@ end
 ---@param rule LoadoutRule.Talent
 ---@return boolean, boolean
 local function TalentIsSatisfied(rule)
-    return Loadouts.IsTalentKnown(rule.spellID), true
+    return IsTalentKnown(rule.spellID), true
 end
 
 ---@param rule LoadoutRule.Talent
@@ -488,5 +485,5 @@ BR.Loadouts = Loadouts
 local readyFrame = CreateFrame("Frame")
 BR.Client.RegisterEvent(readyFrame, "PLAYER_ENTERING_WORLD")
 readyFrame:SetScript("OnEvent", function()
-    Loadouts.EnsureAddonsReady(BR.BuffData.buffTables.loadout)
+    EnsureAddonsReady(BR.BuffData.buffTables.loadout)
 end)

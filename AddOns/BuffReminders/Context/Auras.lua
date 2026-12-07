@@ -153,6 +153,16 @@ end
 -- SINGLE-AURA READS
 -- ============================================================================
 
+---Whether the player cast the aura. A nil or secret source reads false.
+---@param sourceUnit string?
+---@return boolean
+local function IsPlayerSource(sourceUnit)
+    if not sourceUnit then
+        return false
+    end
+    return Plain(UnitIsUnit(sourceUnit, "player")) == true
+end
+
 ---Check if unit has a specific buff (handles single spellID or table of spellIDs)
 ---@param unit string
 ---@param spellIDs SpellID
@@ -359,7 +369,7 @@ local function ForeignCopy(unit, spellIDs)
     local aura = AuraByIndex(unit, index, "HELPFUL")
     while aura do
         local source = AuraField(aura, "sourceUnit")
-        if MatchesSpellIDs(aura, nil, spellIDs) and not (source and Plain(UnitIsUnit(source, "player")) == true) then
+        if MatchesSpellIDs(aura, nil, spellIDs) and not IsPlayerSource(source) then
             return aura
         end
         index = index + 1
@@ -476,7 +486,7 @@ local function HasPresenceBuff(spellIDs, playerOnly, playerCastOnly, partyOnly, 
         if (data.isPlayer or countNPCs) and (data.inPlayerParty or not partyOnly) then
             local hasBuff, remaining, sourceUnit, duration = Has(data.unit, spellIDs)
             -- The copy of another caster can hide the copy of the player.
-            if playerCastOnly and hasBuff and not (sourceUnit and Plain(UnitIsUnit(sourceUnit, "player"))) then
+            if playerCastOnly and hasBuff and not IsPlayerSource(sourceUnit) then
                 hasBuff, remaining, duration = HasFromPlayer(data.unit, spellIDs)
             end
             if hasBuff then
@@ -521,7 +531,7 @@ local function IsPlayerBuffActive(spellID, role, threshold, floor, share)
                 hasBeneficiary = true
                 local hasBuff, remaining, sourceUnit, duration = Has(data.unit, spellID)
                 if hasBuff then
-                    local isFromPlayer = sourceUnit and Plain(UnitIsUnit(sourceUnit, "player"))
+                    local isFromPlayer = IsPlayerSource(sourceUnit)
                     if not isFromPlayer then
                         -- The copy of another caster can hide the copy of the player.
                         isFromPlayer, remaining, duration = HasFromPlayer(data.unit, spellID)
@@ -620,6 +630,14 @@ local function IsTrackable(buff)
     return result
 end
 
+local SLEEPING_BAG_REST_AURA = BR.ByClient({ retail = BR.NONE, forever = 1331671 }) -- Resting, in a Cozy Sleeping Bag
+
+---The aura of the player while the player lies in a sleeping bag.
+---@return table? auraData
+local function SleepingBagRest()
+    return SLEEPING_BAG_REST_AURA and Find("player", SLEEPING_BAG_REST_AURA)
+end
+
 ---A hotfix can reclassify a spell mid-session.
 local function InvalidateTrackableCache()
     auraTrackableCache = setmetatable({}, { __mode = "k" })
@@ -627,6 +645,7 @@ local function InvalidateTrackableCache()
 end
 
 Auras.Has = Has
+Auras.IsPlayerSource = IsPlayerSource
 Auras.Find = Find
 Auras.FindPlayer = FindPlayer
 Auras.Each = Each
@@ -638,6 +657,7 @@ Auras.PlayerAuraByIcon = PlayerAuraByIcon
 Auras.RecordInstance = RecordInstance
 Auras.QueryIDs = QueryIDs
 Auras.IsTrackable = IsTrackable
+Auras.SleepingBagRest = SleepingBagRest
 
 BR.Auras = Auras
 
