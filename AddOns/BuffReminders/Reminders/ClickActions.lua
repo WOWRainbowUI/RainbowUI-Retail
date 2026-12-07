@@ -7,6 +7,7 @@ local BR = ns
 local AsSpellList = BR.GameContext.Spells.AsList
 local FirstOwnedItem = BR.GameContext.Items.FirstOwned
 local RaidCategory = BR.RaidCategory
+local HandSlot = BR.HandSlot
 local GetMissingUnits = RaidCategory.GetMissingUnits
 local GetRenewTargets = RaidCategory.GetRenewTargets
 local GetChoiceState = RaidCategory.GetChoiceState
@@ -27,8 +28,6 @@ local GetPlayerSpecId = BR.GameContext.GetPlayerSpecId
 local GetBagItems = BR.ConsumableMemory.GetBagItems
 local GetRemembered = BR.ConsumableMemory.GetRemembered
 local BUFF_KEY_TO_CATEGORY = BR.BUFF_KEY_TO_CATEGORY
-local INVSLOT_MAINHAND = INVSLOT_MAINHAND
-local INVSLOT_OFFHAND = INVSLOT_OFFHAND
 local tsort = table.sort
 local pairs = pairs
 local wipe = wipe
@@ -167,7 +166,6 @@ function ClickActions.GetCastUnit(buff, category)
     if unit then
         return unit
     end
-    -- The memory of a tankOrSelf buff holds the tank that lacks it. With none, the player.
     if target == "tankOrSelf" then
         return "player"
     end
@@ -370,7 +368,9 @@ function ClickActions.GetCustomItem(buff)
     return FirstOwnedItem(items, CustomItemMode(buff)) or AsSpellList(items)[1]
 end
 
-ClickActions.GetConsumableSpell = BR.ConsumableCategory.GetActiveSpell
+local GetConsumableSpell = BR.ConsumableCategory.GetActiveSpell
+local GetCoveredSlots = BR.ConsumableCategory.GetCoveredSlots
+local IsStackBlocked = BR.ConsumableCategory.IsStackBlocked
 
 -- Bag items in click order per consumable category, built from the bag scan in clickOrderSource.
 ---@type table<string, BagItem[]>
@@ -419,7 +419,7 @@ local function BuildClickOrder(buckets)
         end
         if #items > 0 then
             local rememberedSpell = GetRemembered(specId, category)
-            local activeSpell = ClickActions.GetConsumableSpell(category)
+            local activeSpell = GetConsumableSpell(category)
             -- The stat label spans the regular and fleeting forms of one consumable. An
             -- unlabeled category, such as runes, keeps its priority order: every rune
             -- grants the same effect, so no item is "the same" one to refresh.
@@ -488,12 +488,12 @@ local WEAPON_CLASS_SUBCLASSES = {
 
 -- Filtered weapon item list per hand slot. It is rebuilt when the click order makes a
 -- new list or the weapon in the hand changes.
----@type table<number, { source: BagItem[], subclass: number|false, list: BagItem[] }>
+---@type table<HandSlot, { source: BagItem[], subclass: number|false, list: BagItem[] }>
 local weaponFitCache = {}
 
 ---Drop the items that do not fit the weapon in the hand. The order of the sorted list stays.
 ---@param items BagItem[] Weapon category items in click order
----@param slot number INVSLOT_MAINHAND or INVSLOT_OFFHAND
+---@param slot HandSlot
 ---@return BagItem[]
 local function FilterForWeapon(items, slot)
     local subclass = GetWeaponSubclass(slot) or false
@@ -509,6 +509,38 @@ local function FilterForWeapon(items, slot)
         end
     end
     weaponFitCache[slot] = { source = items, subclass = subclass, list = list }
+    return list
+end
+
+-- Unblocked item list of a stacking buff, rebuilt when the click order changes or a compute runs.
+---@type table<string, { source: BagItem[], covered: table, list: BagItem[] }>
+local stackFitCache = {}
+
+---Drop the items that an active aura blocks. With every item blocked, the whole list stays, so
+---that a click on an expiring reminder still drinks.
+---@param buffKey string
+---@param stackSlots table<number, ConsumableStackSlot[]>
+---@param items BagItem[]
+---@return BagItem[]
+local function FilterStackBlocked(buffKey, stackSlots, items)
+    local covered = GetCoveredSlots(buffKey)
+    if not covered then
+        return items
+    end
+    local cached = stackFitCache[buffKey]
+    if cached and cached.source == items and cached.covered == covered then
+        return cached.list
+    end
+    local list = {}
+    for _, item in ipairs(items) do
+        if not IsStackBlocked(buffKey, stackSlots, item) then
+            list[#list + 1] = item
+        end
+    end
+    if #list == 0 then
+        list = items
+    end
+    stackFitCache[buffKey] = { source = items, covered = covered, list = list }
     return list
 end
 
@@ -528,9 +560,13 @@ function ClickActions.GetConsumableItems(buff)
         BuildClickOrder(buckets)
     end
     local items = clickOrder[category]
-    local slot = buff.checkWeaponEnchant and INVSLOT_MAINHAND or buff.checkWeaponEnchantOH and INVSLOT_OFFHAND or nil
+    local slot = buff.checkWeaponEnchant and HandSlot.MainHand or buff.checkWeaponEnchantOH and HandSlot.OffHand or nil
     if items and slot then
         items = FilterForWeapon(items, slot)
+    end
+    local stackSlots = buff.stackSlots
+    if items and stackSlots then
+        items = FilterStackBlocked(buff.key, stackSlots, items)
     end
     return items and #items > 0 and items or nil
 end

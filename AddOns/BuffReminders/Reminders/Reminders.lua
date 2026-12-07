@@ -33,7 +33,6 @@ local BR = ns
 ---@field noClick boolean?                    -- The click casts nothing
 
 local tinsert = table.insert
-local tostring = tostring
 local GetTime = GetTime
 
 local TargetMemory = BR.TargetMemory
@@ -62,11 +61,9 @@ local IsBuffEnabled = BR.Config.IsBuffEnabled
 
 ---@class Reminders
 ---@field entries table<string, ReminderEntry>
----@field lastUpdate number
 ---@field hideReason HideAllReason? Why the last Compute hid every frame
 local Reminders = {
     entries = {},
-    lastUpdate = 0,
 }
 
 local playerClass = GameContext.PLAYER_CLASS
@@ -281,13 +278,6 @@ end
 -- ============================================================================
 -- BUFF STATE API
 -- ============================================================================
-
----Get a single entry by key
----@param key string
----@return ReminderEntry?
-function Reminders.GetEntry(key)
-    return Reminders.entries[key]
-end
 
 ---@class VisibleEntryList: { [integer]: ReminderEntry }
 ---@field _sorted? boolean True when the entries are already in sortOrder
@@ -705,7 +695,7 @@ local function Refresh(refreshMode)
     local ctx = refreshCtx
     ctx.db = db
     ctx.restricted = isAuraRestricted
-    ctx.hideExpiring = isAuraRestricted and db.hideExpiringInCombat
+    ctx.hideExpiring = GameContext.IsInCombat() and db.hideExpiringInCombat
     ctx.competitivePvP = IsInCompetitivePvP()
     ctx.trackingMode = TrackingMode.Effective(db)
 
@@ -762,8 +752,6 @@ local function Refresh(refreshMode)
         ---@diagnostic disable-next-line: inject-field
         list._sorted = sorted
     end
-
-    Reminders.lastUpdate = GetTime()
 end
 
 ---Start a snooze. A new snooze replaces the snooze of the same scope and id.
@@ -791,7 +779,7 @@ Reminders.IsRestricted = BR.Restrictions.AurasRestricted
 ---The reason to hide every display frame, or nil to show them. Safe to call every render pass.
 ---@param db BRProfile
 ---@return HideAllReason?
-function Reminders.GetHideAllReason(db)
+local function GetHideAllReason(db)
     if GameContext.IsDeadOrGhost() then
         return "dead"
     end
@@ -802,7 +790,7 @@ function Reminders.GetHideAllReason(db)
         return "solo"
     end
     -- A sleeping bag makes the player rest, but its countdown must stay visible.
-    if db.hideWhileResting and GameContext.IsResting() and not BR.BuffData.isRestingInBag() then
+    if db.hideWhileResting and GameContext.IsResting() and not Auras.SleepingBagRest() then
         return "resting"
     end
     if db.hideInCombat and GameContext.IsInCombat() then
@@ -826,7 +814,7 @@ end
 ---@param refreshMode? RefreshMode
 function Reminders.Compute(refreshMode)
     refreshMode = refreshMode or "full"
-    Reminders.hideReason = Reminders.GetHideAllReason(BR.profile)
+    Reminders.hideReason = GetHideAllReason(BR.profile)
     if not Reminders.hideReason then
         Refresh(refreshMode)
     end

@@ -11,14 +11,11 @@ end
 -- ============================================================================
 -- One count stepper per reagent, grouped by class in two columns. A reagent that
 -- two classes use shows in both groups and stores one count.
---
--- BuildInline(parent, opts) draws the editor into `parent` at (opts.x, opts.y)
--- within opts.width and returns the vertical space it consumed. Holders go to
--- opts.registerHolder, so the panel can unregister them on teardown.
 
 local L = BR.L
 local Components = BR.Components
 local CreateButton = BR.CreateButton
+local Items = BR.GameContext.Items
 
 local DEPENDENT_INDENT = BR.Options.Constants.DEPENDENT_INDENT
 
@@ -41,8 +38,7 @@ end
 ---@param rank ForeverReagentRank
 ---@return string
 local function ReagentLabel(rank)
-    local name = C_Item.GetItemNameByID(rank.item) or ("item:" .. rank.item)
-    return "|T" .. rank.icon .. ":14|t " .. name
+    return "|T" .. rank.icon .. ":14|t " .. Items.Name(rank.item)
 end
 
 ---@return {class: ClassName, reagents: ForeverReagent[]}[]
@@ -64,11 +60,11 @@ end
 
 ---Render the reagent editor into `parent`. Returns the height consumed (px).
 ---@param parent table Frame to parent the editor into
----@param opts table { x, y, width, registerHolder? }
+---@param opts InlineEditorOpts
 ---@return number height
 local function BuildInline(parent, opts)
     local x, y, width = opts.x, opts.y, opts.width
-    local register = opts.registerHolder or function(_) end
+    local register = opts.registerHolder
 
     local restedHolder = Components.Checkbox(parent, {
         label = L["Options.Reagent.RestedOnly"],
@@ -124,8 +120,8 @@ local function BuildInline(parent, opts)
         local cx = x + (col - 1) * (colWidth + COLUMN_GAP)
         local cy = columnY[col]
 
-        local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[group.class]
-        local className = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[group.class]) or group.class
+        local color = BR.Classes.Color(group.class)
+        local className = BR.Classes.Name(group.class)
         local header = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         header:SetPoint("TOPLEFT", cx, cy)
         header:SetText(color and color:WrapTextInColorCode(className) or className)
@@ -156,11 +152,9 @@ local function BuildInline(parent, opts)
             })
             holder:SetPoint("TOPLEFT", cx, cy)
             register(holder)
-            if not C_Item.GetItemNameByID(rank.item) then
-                Item:CreateFromItemID(rank.item):ContinueOnItemLoad(function()
-                    holder.label:SetText(ReagentLabel(rank))
-                end)
-            end
+            Items.OnNameLoad(rank.item, function()
+                holder.label:SetText(ReagentLabel(rank))
+            end)
             cy = cy - ROW_HEIGHT
         end
         columnY[col] = cy - GROUP_GAP

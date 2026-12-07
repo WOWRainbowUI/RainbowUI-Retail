@@ -413,7 +413,7 @@ L["Options.Glow.YOffset"] = "Y轴偏移"
 -- ============================================================================
 L["Options.HidePvPMatchStart"] = "PvP比赛开始时隐藏"
 L["Options.HidePvPMatchStart.Title"] = "PvP比赛开始时隐藏"
-L["Options.HidePvPMatchStart.Desc"] = "PvP比赛开始后（准备阶段结束）隐藏此类别。"
+L["Options.HidePvPMatchStart.Desc"] = "PvP 对战开始后隐藏此类别（准备阶段结束后）。\n\n无论此设置如何，游戏在 PvP 中对插件隐藏的大多数增益都不会显示。"
 L["Options.ReadyCheckOnly"] = "仅在就位确认时显示"
 L["Options.ReadyCheckOnly.Desc"] = "仅在就位确认发起后的15秒内显示此类别中的增益。"
 L["Options.Visibility"] = "显示条件"
@@ -524,11 +524,7 @@ L["Options.FelDomination.Desc"] = "通过点击施法召唤恶魔前自动施放
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
 L["Options.PetDisplay"] = "宠物显示"
-L["Options.PetDisplay.Generic"] = "通用图标"
-L["Options.PetDisplay.GenericDesc"] = "单一的默认“无宠物”图标"
-L["Options.PetDisplay.Summon"] = "召唤法术"
-L["Options.PetDisplay.SummonDesc"] = "将每个召唤宠物法术显示为单独的图标"
-L["Options.PetDisplay.Mode"] = "宠物显示模式"
+L["Options.PetDisplay.ExpandedDesc"] = "每个宠物召唤法术各自显示为图标"
 L["Options.PetDisplay.Mode.Desc"] = "设置缺失宠物提示的显示方式。"
 L["Options.PetLabels"] = "宠物标签"
 L["Options.PetLabels.SizePct"] = "尺寸占比 %"
@@ -542,12 +538,12 @@ L["Options.HideConsumableLabels.Title"] = "隐藏消耗品属性标签"
 L["Options.HideConsumableLabels.Desc"] =
     "隐藏消耗品图标左上角显示的小型属性标签（例如“高主”、“低副”）。"
 L["Options.ItemDisplay"] = "物品显示"
-L["Options.ItemDisplay.IconOnly"] = "仅图标"
+L["Options.DisplayMode.IconOnly"] = "仅图标"
 L["Options.ItemDisplay.IconOnlyDesc"] = "显示数量最多的物品"
-L["Options.ItemDisplay.Expanded"] = "展开"
+L["Options.DisplayMode.Expanded"] = "展开"
 L["Options.ItemDisplay.ExpandedDesc"] = "将每个物品变体显示为全尺寸图标"
-L["Options.ItemDisplay.Mode"] = "消耗品物品显示"
-L["Options.ItemDisplay.Mode.Desc"] = "设置具有多个变体的消耗品物品（例如各种合剂类型）的显示方式。"
+L["Options.ItemDisplay.Mode.Desc"] =
+    "设置具有多个变体的消耗品物品（例如各种合剂类型）的显示方式。"
 L["Options.SubIconSide.Bottom"] = "底部"
 L["Options.SubIconSide.Top"] = "顶部"
 L["Options.SubIconSide.Left"] = "左侧"
@@ -698,7 +694,7 @@ L["Options.BuffTracking.Override.Default"] = "默认（使用上方的模式）"
 L["Options.BuffTracking.Override.OutsideInstances"] = "地下城与团队副本外"
 L["Options.BuffTracking.Override.OutsideInstances.Desc"] = "在野外使用的追踪模式。在地下城、团队副本、场景战役和PvP中仍将使用上方选定的模式。"
 L["Options.BuffTracking.Override.Combat"] = "战斗中"
-L["Options.BuffTracking.Override.Combat.Desc"] = "在战斗中使用的追踪模式。例如，切换为“仅我的增益”可在脱战时保留其他职业增益提示以便喊话补BUFF，但在开打后自动隐藏。"
+L["Options.BuffTracking.Override.Combat.Desc"] = "战斗中的追踪模式。“默认”使用上方设置的模式。\n\n战斗中，插件只能追踪游戏未对插件隐藏的增益。"
 L["Options.BuffTracking.Override.Leveling"] = "练级期间"
 L["Options.BuffTracking.Override.Leveling.Desc"] = "未满级时使用的追踪模式。达到满级后，将自动恢复使用上方选定的模式。"
 
@@ -1760,3 +1756,21 @@ L["Tracker.Custom.GrabEmpty"] = "你身上没有新的增益。游戏在战斗�
 L["Tracker.Custom.GrabMore"] = "还有 %d 个"
 L["WhatsNew.Tag"] = "新增"
 L["Options.Override.Tracker.Desc"] = "覆盖这些图标的全局外观默认值。\n关闭时，下方的图标控件显示从默认值页面继承的值。方向、文字与鼠标提示始终单独设置。"
+
+L["Label.Incubus"] = "梦魇"
+
+L["Options.PetDisplay.IconOnlyDesc"] = "显示要召唤的宠物"
+
+L["Options.PetDisplay.SubIconsDesc"] = "其他宠物以小图标显示于主图标旁。“默认值”页面的“显示替代选项”决定显示时机。"
+
+L["Options.DisplayMode.SubIcons"] = "替代图标"
+
+L["BuffPanel.TrackedItems"] = "追踪的物品"
+
+L["BuffPanel.TrackedItems.Ignored"] = "追踪的物品（已忽略 %d 个）"
+
+L["ConsumableItems.Search"] = "搜索"
+
+L["ConsumableItems.Note"] = "插件绝不建议、使用或计算未勾选的物品。"
+
+L["ConsumableItems.NoMatch"] = "没有符合搜索条件的物品。"

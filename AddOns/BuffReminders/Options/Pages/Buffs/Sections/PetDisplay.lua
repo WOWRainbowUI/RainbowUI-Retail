@@ -5,7 +5,7 @@ local BR = ns
 -- ============================================================================
 -- BUFF PAGE SECTION: Pet Display (pet category only)
 -- ============================================================================
--- Display mode (generic vs expanded) with a live preview. The file also exports
+-- Display mode with a live preview. The file also exports
 -- the pet label rows for Text & overlays.
 
 local L = BR.L
@@ -25,30 +25,16 @@ local function Build(ctx, layout)
     layout:Space(COMPONENT_GAP)
 
     local updatePetDisplayModePreview
-    local petDisplayModeHolder = Components.Dropdown(parent, {
+    local petDisplayModeHolder = Helpers.IconDisplayModeDropdown(parent, {
         label = L["Options.PetDisplay"],
-        width = 120,
-        get = function()
-            return BR.Config.Get("defaults.petDisplayMode")
-        end,
-        options = {
-            {
-                value = "generic",
-                label = L["Options.PetDisplay.Generic"],
-                desc = L["Options.PetDisplay.GenericDesc"],
-            },
-            {
-                value = "expanded",
-                label = L["Options.PetDisplay.Summon"],
-                desc = L["Options.PetDisplay.SummonDesc"],
-            },
-        },
-        tooltip = {
-            title = L["Options.PetDisplay.Mode"],
-            desc = L["Options.PetDisplay.Mode.Desc"],
+        tooltipDesc = L["Options.PetDisplay.Mode.Desc"],
+        setting = "defaults.petDisplayMode",
+        descs = {
+            icon_only = L["Options.PetDisplay.IconOnlyDesc"],
+            sub_icons = L["Options.PetDisplay.SubIconsDesc"],
+            expanded = L["Options.PetDisplay.ExpandedDesc"],
         },
         onChange = function(val)
-            BR.Config.Set("defaults.petDisplayMode", val)
             if updatePetDisplayModePreview then
                 updatePetDisplayModePreview(val)
             end
@@ -57,15 +43,17 @@ local function Build(ctx, layout)
     layout:Add(petDisplayModeHolder, nil, COMPONENT_GAP)
 
     local PP_ICON = 24
+    local PP_SUB = 12
     local PP_BORDER = 2
     local PP_GAP = 3
     local PP_STEP = PP_ICON + PP_GAP + PP_BORDER * 2
+    local PP_SUB_STEP = PP_SUB + PP_BORDER * 2
 
     local TEX_PET_GENERIC = 136082
     local TEX_PETS = { 136218, 136221, 136217 }
 
-    local petPreviewHeight = PP_ICON + PP_BORDER * 2
-    local PET_MODE_ICON_COUNT = { generic = 1, expanded = 3 }
+    local petPreviewHeight = PP_ICON + PP_SUB + PP_GAP + PP_BORDER * 2
+    local PET_MODE_ICON_COUNT = { icon_only = 1, sub_icons = 1, expanded = 3 }
 
     local petPreviewHolder = CreateFrame("Frame", nil, parent)
     petPreviewHolder:SetSize(PP_STEP, petPreviewHeight)
@@ -107,8 +95,24 @@ local function Build(ctx, layout)
         allPetPreviewFrames[#allPetPreviewFrames + 1] = f
     end
 
+    local subIconPetFrames = {}
+    local subMain = CreatePetPreviewIcon(petPreviewContainer, TEX_PETS[1], PP_ICON)
+    subMain:SetPoint("TOPLEFT", petPreviewContainer, "TOPLEFT", 0, 0)
+    subMain:Hide()
+    subIconPetFrames[1] = subMain
+    allPetPreviewFrames[#allPetPreviewFrames + 1] = subMain
+    local subRowWidth = PP_SUB_STEP + PP_SUB
+    for j = 2, 3 do
+        local sub = CreatePetPreviewIcon(petPreviewContainer, TEX_PETS[j], PP_SUB)
+        sub:SetPoint("TOPLEFT", subMain, "BOTTOMLEFT", (PP_ICON - subRowWidth) / 2 + (j - 2) * PP_SUB_STEP, -PP_GAP)
+        sub:Hide()
+        subIconPetFrames[j] = sub
+        allPetPreviewFrames[#allPetPreviewFrames + 1] = sub
+    end
+
     local PET_MODE_FRAMES = {
-        generic = { genericFrame },
+        icon_only = { genericFrame },
+        sub_icons = subIconPetFrames,
         expanded = expandedPetFrames,
     }
     updatePetDisplayModePreview = function(mode)
@@ -227,7 +231,7 @@ local function BuildOverlays(ctx, layout)
 
     local previous
     for _, class in ipairs(PET_CLASSES) do
-        local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class.key]
+        local color = BR.Classes.Color(class.key)
         local text = color and color:WrapTextInColorCode(class.label) or class.label
         local holder = Components.Checkbox(classRow, {
             label = text,

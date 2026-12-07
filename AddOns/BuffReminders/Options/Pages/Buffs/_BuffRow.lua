@@ -22,8 +22,6 @@ local IsIconDetached = BR.Helpers.IsIconDetached
 
 local ITEM_HEIGHT = BR.Options.Constants.ITEM_HEIGHT
 
-local tinsert = table.insert
-
 -- Plain ASCII, because the bundled CJK and Cyrillic fonts lack the U+203A chevron. The
 -- marker stays out of the locale strings, so translators never carry it.
 local CHEVRON = " >"
@@ -266,7 +264,7 @@ local function AddBuffSearchTerms(terms, seen, buff)
         end
     end
     if buff.class then
-        AddSearchTerm(terms, seen, LOCALIZED_CLASS_NAMES_MALE[buff.class])
+        AddSearchTerm(terms, seen, BR.Classes.Name(buff.class))
     end
 end
 

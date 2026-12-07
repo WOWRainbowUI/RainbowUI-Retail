@@ -106,8 +106,6 @@ BR.Options.Groups = {
     },
 }
 
-BR.Options.StaticCategories = BR.STATIC_CATEGORIES
-
 -- ============================================================================
 -- SHARED HELPERS
 -- ============================================================================
@@ -604,6 +602,43 @@ function Helpers.LayoutTextRow(layout, parent, opts)
     return row, position, last
 end
 
+---@class IconDisplayModeDropdownOpts
+---@field label string Also the tooltip title
+---@field tooltipDesc string
+---@field setting string Path of the IconDisplayMode setting under BR.Config
+---@field descs table<IconDisplayMode, string>
+---@field onChange fun(mode: IconDisplayMode)
+
+local DISPLAY_MODE_LABELS = {
+    { value = "icon_only", key = "Options.DisplayMode.IconOnly" },
+    { value = "sub_icons", key = "Options.DisplayMode.SubIcons" },
+    { value = "expanded", key = "Options.DisplayMode.Expanded" },
+}
+
+---A dropdown of the icon display modes.
+---@param parent table
+---@param opts IconDisplayModeDropdownOpts
+---@return table holder
+function Helpers.IconDisplayModeDropdown(parent, opts)
+    local options = {}
+    for i, mode in ipairs(DISPLAY_MODE_LABELS) do
+        options[i] = { value = mode.value, label = L[mode.key], desc = opts.descs[mode.value] }
+    end
+    return Components.Dropdown(parent, {
+        label = opts.label,
+        fitOptions = true,
+        get = function()
+            return BR.Config.Get(opts.setting)
+        end,
+        options = options,
+        tooltip = { title = opts.label, desc = opts.tooltipDesc },
+        onChange = function(val)
+            BR.Config.Set(opts.setting, val)
+            opts.onChange(val)
+        end,
+    })
+end
+
 ---A small speaker button that plays the current sound.
 ---@param parent table
 ---@param getValue fun(): string? Stored sound value
@@ -664,23 +699,29 @@ local function DefaultListRow(parent)
     return row
 end
 
+---@class ListEditorSecondaryButton
+---@field label string
+---@field width? number
+---@field onClick fun(render: fun())
+
+---@class ListEditorConfig
+---@field header? string
+---@field note? string
+---@field warning? string Amber note under the note
+---@field addLabel string
+---@field addWidth? number
+---@field onAdd fun(render: fun()) Opens the editor dialog, with render as its refresh callback
+---@field secondaryButton? ListEditorSecondaryButton Sits right of the Add button
+---@field rowHeight number
+---@field emptyText string
+---@field createRow? fun(parent: table): table For rows with persistent child widgets
+---@field getItems fun(): table[] Sorted, opaque to the editor
+---@field fillRow fun(row: table, item: table, render: fun()) Fills a pooled row
+
 ---Builds a list-editor page body. The returned render has run one time and reruns when the page shows.
 ---@param content table Page content frame (scroll child)
 ---@param scrollFrame table Page ScrollableContainer (for GetContentWidth)
----@param config table {
----  header?     string   - section header text (omit for no header)
----  note?       string   - section note text (omit for none)
----  warning?    string   - caution note (amber) under the note (omit for none)
----  addLabel    string   - Add button label
----  addWidth?   number   - Add button width (default 160)
----  onAdd       function(render) - opens the editor dialog, with render as its refresh callback
----  secondaryButton? table {label, width?, onClick(render)} - button right of Add
----  rowHeight   number   - fixed row height in px
----  emptyText   string   - placeholder shown when the list is empty
----  createRow?  function(parent)->row - row frame factory (default: plain hover strip)
----  getItems    function()->array - sorted list of opaque item objects
----  fillRow     function(row, item, render) - populate a pooled row for one item
---- }
+---@param config ListEditorConfig
 ---@return function render
 function Helpers.ListEditor(content, scrollFrame, config)
     local contentWidth = scrollFrame:GetContentWidth()
@@ -837,7 +878,7 @@ end
 -- write an explicit closure, so the call site shows them.
 
 ---Read a root profile key (BR.profile[key]) with a fallback default.
-function Helpers.GetProfileSetting(key, default)
+local function GetProfileSetting(key, default)
     local v = BR.profile and BR.profile[key]
     if v == nil then
         return default
@@ -847,7 +888,7 @@ end
 
 function Helpers.MakeProfileGetter(key, default)
     return function()
-        return Helpers.GetProfileSetting(key, default)
+        return GetProfileSetting(key, default)
     end
 end
 
@@ -894,21 +935,21 @@ end
 ---@field dialog table? panel frame, nil until the first Open
 ---@field Open fun(self: table, titleText?: string): table, table body, dialog
 ---@field Track fun(self: table, holder: table): table
----@field SetIcon fun(self: table, texture: string|number|nil)
+---@field SetIcon fun(self: table, texture: string|number)
 ---@field Close fun(self: table)
 
----@param config table {
----  name       string  - global frame name
----  width      number  - panel width
----  height?    number  - initial panel height (a caller that sizes per open can omit it)
----  level?     number  - frame level (default DIALOG_LEVEL)
----  strata?    string
----  titleY?    number  - title offset from TOP (default DIALOG_TITLE_TOP)
----  icon?      boolean - reserve a header icon, set per open with :SetIcon
----  bodyInset? table   - {x, y} TOPLEFT inset for the body (default: fills the panel)
----  onTearDown? function - runs before the body is released, for a caller that
----                         keeps its own per-open state instead of :Track
---- }
+---@class DialogConfig
+---@field name string Global frame name
+---@field width number
+---@field height? number A caller that sizes per open can omit it
+---@field level? number
+---@field strata? string
+---@field titleY? number Title offset from TOP
+---@field icon? boolean Reserves a header icon, set per open with :SetIcon
+---@field bodyInset? {x: number, y: number} TOPLEFT inset of the body, which otherwise fills the panel
+---@field onTearDown? fun() Runs before the body is released, for per-open state that :Track does not cover
+
+---@param config DialogConfig
 ---@return DialogController
 function Helpers.CreateDialog(config)
     local C = BR.Options.Constants
@@ -998,10 +1039,7 @@ function Helpers.CreateDialog(config)
         if not iconTex then
             return
         end
-        iconTex:SetShown(texture ~= nil)
-        if texture then
-            iconTex:SetTexture(texture)
-        end
+        iconTex:SetTexture(texture)
     end
 
     function controller:Close()

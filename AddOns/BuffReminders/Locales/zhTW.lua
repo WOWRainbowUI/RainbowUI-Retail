@@ -544,7 +544,7 @@ L["Options.Glow.YOffset"] = "Y軸偏移"
 -- ============================================================================
 L["Options.HidePvPMatchStart"] = "PvP比賽開始時隱藏"
 L["Options.HidePvPMatchStart.Title"] = "PvP比賽開始時隱藏"
-L["Options.HidePvPMatchStart.Desc"] = "PvP比賽開始後（準備階段結束）隱藏此類別。"
+L["Options.HidePvPMatchStart.Desc"] = "PvP 對戰開始後隱藏此類別（準備階段結束後）。\n\n無論此設定為何，遊戲在 PvP 中對插件隱藏的大多數增益都不會顯示。"
 L["Options.ReadyCheckOnly"] = "僅在準備確認時顯示"
 L["Options.ReadyCheckOnly.Desc"] = "僅在準備確認後的15秒內顯示此類別中的增益。"
 L["Options.Visibility"] = "顯示條件"
@@ -739,11 +739,7 @@ L["Options.FelDomination.Desc"] =
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
 L["Options.PetDisplay"] = "寵物顯示"
-L["Options.PetDisplay.Generic"] = "通用圖示"
-L["Options.PetDisplay.GenericDesc"] = "單一的預設“無寵物”圖示"
-L["Options.PetDisplay.Summon"] = "召喚法術"
-L["Options.PetDisplay.SummonDesc"] = "將每個召喚寵物法術顯示為單獨的圖示"
-L["Options.PetDisplay.Mode"] = "寵物顯示模式"
+L["Options.PetDisplay.ExpandedDesc"] = "每個寵物召喚法術各自顯示為圖示"
 L["Options.PetDisplay.Mode.Desc"] = "設置缺失寵物提示的顯示方式。"
 L["Options.PetLabels"] = "寵物標簽"
 L["Options.PetLabels.Classes"] = "顯示標籤的職業"
@@ -762,14 +758,13 @@ L["Options.ConsumableBadgeOnSubIcons.Title"] = "品質標記在子圖示上"
 L["Options.ConsumableBadgeOnSubIcons.Desc"] =
     '在每個子圖示顯示食物品質字母 (例如 "澎"為澎湃，"普"為普通的)，而非只在主圖示。'
 L["Options.ItemDisplay"] = "物品顯示"
-L["Options.ItemDisplay.IconOnly"] = "僅圖示"
+L["Options.DisplayMode.IconOnly"] = "僅圖示"
 L["Options.ItemDisplay.IconOnlyDesc"] = "顯示數量最多的物品"
-L["Options.ItemDisplay.SubIcons"] = "子圖示"
+L["Options.DisplayMode.SubIcons"] = "替代圖示"
 L["Options.ItemDisplay.SubIconsDesc"] =
     "其他項目以小圖示的形式顯示在主圖示旁。\"顯示替代的\" 在「預設值」頁面上設定它們何時顯示。"
-L["Options.ItemDisplay.Expanded"] = "展開"
+L["Options.DisplayMode.Expanded"] = "展開"
 L["Options.ItemDisplay.ExpandedDesc"] = "將每個物品變體顯示為全尺寸圖示"
-L["Options.ItemDisplay.Mode"] = "消耗品物品顯示"
 L["Options.ItemDisplay.Mode.Desc"] =
     "設置具有多個變體的消耗品物品（例如各種精鍊類型）的顯示方式。"
 L["Options.SubIconSide"] = "替代方向"
@@ -1081,8 +1076,7 @@ L["Options.BuffTracking.Override.OutsideInstances"] = "地城與團隊副本外"
 L["Options.BuffTracking.Override.OutsideInstances.Desc"] =
     "在開放世界中使用的追蹤模式。在地城、團隊副本、事件與 PvP 中仍會使用上方所選的模式。"
 L["Options.BuffTracking.Override.Combat"] = "戰鬥中"
-L["Options.BuffTracking.Override.Combat.Desc"] =
-    "戰鬥時使用的追蹤模式。例如，縮小為「僅我的增益」可在戰鬥外保留其他職業增益的提醒以便喊話，進入戰鬥後則隱藏。"
+L["Options.BuffTracking.Override.Combat.Desc"] = "戰鬥中的追蹤模式。「預設」使用上方設定的模式。\n\n戰鬥中，插件只能追蹤遊戲未對插件隱藏的增益。"
 L["Options.BuffTracking.Override.Leveling"] = "升級過程中"
 L["Options.BuffTracking.Override.Leveling.Desc"] =
     "未達等級上限時使用的追蹤模式。達到等級上限後，將改用上方所選的模式。"
@@ -1517,3 +1511,19 @@ L["Tracker.Custom.GrabEmpty"] = "你身上沒有新的增益。遊戲在戰鬥�
 L["Tracker.Custom.GrabMore"] = "還有 %d 個"
 L["WhatsNew.Tag"] = "新增"
 L["Options.Override.Tracker.Desc"] = "覆寫這些圖示的全域外觀預設值。\n關閉時，下方的圖示控制項顯示從預設值頁面繼承的值。方向、文字與滑鼠提示一律分開設定。"
+
+L["Label.Incubus"] = "夢魘"
+
+L["Options.PetDisplay.IconOnlyDesc"] = "顯示要召喚的寵物"
+
+L["Options.PetDisplay.SubIconsDesc"] = "其他寵物以小圖示顯示於主圖示旁。「預設值」頁面的「顯示替代選項」決定顯示時機。"
+
+L["BuffPanel.TrackedItems"] = "追蹤的物品"
+
+L["BuffPanel.TrackedItems.Ignored"] = "追蹤的物品（已忽略 %d 個）"
+
+L["ConsumableItems.Search"] = "搜尋"
+
+L["ConsumableItems.Note"] = "插件絕不建議、使用或計算未勾選的物品。"
+
+L["ConsumableItems.NoMatch"] = "沒有符合搜尋條件的物品。"

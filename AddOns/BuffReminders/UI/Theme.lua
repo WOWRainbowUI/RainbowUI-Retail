@@ -290,6 +290,7 @@ local function BuildRetail()
             text = TEXT,
             textHover = ACCENT,
             check = MUTED,
+            divider = BORDER,
         },
         segmentBar = Flat({ 0.1, 0.1, 0.1, 0.8 }, BORDER),
         segmentDivider = Alpha(BORDER, 0.8),
@@ -620,6 +621,7 @@ local function BuildForever()
             text = P.text,
             textHover = TITLE,
             check = P.accent,
+            divider = P.edge,
         },
         segmentBar = Well(P.edge),
         segmentDivider = P.edge,
@@ -760,12 +762,10 @@ function BR.ApplyNoteColor(fontString)
     SetTextColor(fontString, BR.Theme.note)
 end
 
-local GetAtlasInfo = C_Texture.GetAtlasInfo
-
 ---@param atlas string?
 ---@return boolean
 function BR.HasThemeAtlas(atlas)
-    return atlas ~= nil and GetAtlasInfo(atlas) ~= nil
+    return atlas ~= nil and C_Texture.GetAtlasInfo(atlas) ~= nil
 end
 
 -- One color object per color table and alpha. Callers must not change a returned color.

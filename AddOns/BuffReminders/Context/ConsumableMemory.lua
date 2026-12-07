@@ -11,15 +11,6 @@ local BR = ns
 
 local GetItemSpell = C_Item.GetItemSpell
 
--- WoW Forever has no specializations, so its memory uses one fixed key in place of the spec ID.
-local NO_SPEC_KEY = BR.ByClient({ retail = BR.NONE, forever = 0 })
-
----@param specId number?
----@return number?
-local function MemoryKey(specId)
-    return specId or NO_SPEC_KEY
-end
-
 -- Categories whose memory comes from item count deltas. The remembered spell is the
 -- use spell of the item.
 local COUNT_TRACKED = { food = true, weapon = true }
@@ -71,7 +62,7 @@ end
 ---@param spellID number
 ---@param updateOnly? boolean When true, only update an existing entry of the spec and category
 local function Remember(specId, category, spellID, updateOnly)
-    specId = MemoryKey(specId)
+    specId = BR.GameContext.GetMemoryKey(specId)
     if not specId or not category or not spellID then
         return
     end
@@ -99,7 +90,7 @@ end
 ---@param category string
 ---@return number? spellID
 local function GetRemembered(specId, category)
-    specId = MemoryKey(specId)
+    specId = BR.GameContext.GetMemoryKey(specId)
     if not specId then
         return nil
     end
@@ -127,7 +118,7 @@ local function RememberChoice(itemID, buffFrame)
     end
     local resolvedFrame = buffFrame.mainFrame or buffFrame
     local cat = BR.BUFF_KEY_TO_CATEGORY[resolvedFrame.key]
-    local specId = MemoryKey(BR.GameContext.GetPlayerSpecId())
+    local specId = BR.GameContext.GetMemoryKey(BR.GameContext.GetPlayerSpecId())
     if not cat or not specId then
         return
     end
@@ -145,7 +136,7 @@ local previousCounts = {}
 ---@param buckets BagBuckets
 ---@param specId number?
 local function DetectConsumedItems(buckets, specId)
-    specId = MemoryKey(specId)
+    specId = BR.GameContext.GetMemoryKey(specId)
     if not specId then
         return
     end
@@ -222,6 +213,25 @@ local function InvalidateBagScan()
     bagScanDirty = true
 end
 
+---@param itemID number
+---@return boolean
+local function IsItemIgnored(itemID)
+    return BR.profile.defaults.ignoredConsumableItems[itemID] == true
+end
+
+-- An ignored item leaves the scan. Without the snapshot reset, the count tracker reads
+-- the drop to zero as a use of the item.
+local function OnIgnoredItemsChanged()
+    wipe(previousCounts)
+    InvalidateBagScan()
+end
+BR.CallbackRegistry:RegisterCallback("SettingChanged", function(_, path)
+    if path == "defaults.ignoredConsumableItems" then
+        OnIgnoredItemsChanged()
+    end
+end)
+BR.CallbackRegistry:RegisterCallback("ProfileChanged", OnIgnoredItemsChanged)
+
 local function ScanBags()
     if not C_Container or not C_Container.GetContainerNumSlots then
         bagBuckets = {}
@@ -234,7 +244,7 @@ local function ScanBags()
     for bag = 0, (NUM_BAG_SLOTS or 4) do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local itemID = C_Container.GetContainerItemID(bag, slot)
-            if itemID then
+            if itemID and not IsItemIgnored(itemID) then
                 for category, allowedSet in pairs(itemSets) do
                     local allowedEntry = allowedSet[itemID]
                     if allowedEntry and not (buckets[category] and buckets[category][itemID]) then
@@ -286,7 +296,7 @@ local function ScanBags()
     bagBuckets = buckets
 end
 
----The consumable items in the bags, unfiltered. The bags are scanned on the first read after an invalidation.
+---The consumable items in the bags, without the ignored items. The bags are scanned on the first read after an invalidation.
 ---@return BagBuckets
 local function GetBagItems()
     if bagScanDirty then

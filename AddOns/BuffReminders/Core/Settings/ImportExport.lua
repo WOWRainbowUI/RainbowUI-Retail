@@ -18,7 +18,7 @@ local TAG_PATTERN = "^!BR_(%a+)_(.*)$"
 local DEFLATE_CONFIG = { level = 9 }
 
 -- Shareable profile keys with no entry in BR.defaults. An import replaces them too.
--- rememberedConsumables is runtime memory and stays local.
+-- rememberedConsumables and rememberedPets are runtime memory and stay local.
 local EXTRA_PROFILE_KEYS = {
     "customBuffs",
     "detachedIcons",
@@ -37,17 +37,11 @@ local TAGS = {
     CB = { encoding = "deflate", kind = "custombuff" },
 }
 
-local function DeepCopy(orig)
-    local copy
-    if type(orig) == "table" then
-        copy = {}
-        for k, v in pairs(orig) do
-            copy[k] = DeepCopy(v)
-        end
-    else
-        copy = orig
+local function DeepCopy(value)
+    if type(value) == "table" then
+        return CopyTable(value)
     end
-    return copy
+    return value
 end
 
 -- Returns (payload, tag), or nil if the prefix is missing. The tag "" is the legacy untagged form.
@@ -192,9 +186,6 @@ end
 -- profile, each one checked against the values that its editor writes. A click
 -- action runs castMacro as the string gives it.
 
-local floor = math.floor
-local strtrim = strtrim
-
 local NAME_LIMIT = 100
 local OVERLAY_LIMIT = 100
 local MACRO_LIMIT = 1024
@@ -233,7 +224,7 @@ local function PositiveInt(value)
     if type(value) ~= "number" or value ~= value or value < 1 or value == math.huge then
         return nil
     end
-    return floor(value)
+    return math.floor(value)
 end
 
 local function BoundedString(value, limit)
@@ -584,7 +575,6 @@ end
 BuffRemindersAPI = BuffReminders
 
 BR.ImportExport = {
-    DeepCopy = DeepCopy,
     Export = ExportSettings,
     ExportCustomBuff = ExportCustomBuff,
     ImportCustomBuff = ImportCustomBuff,

@@ -62,7 +62,6 @@ end
 ---@field tooltip? TooltipText
 
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
-local tinsert = table.insert
 
 local L = BR.L
 local Components = BR.Components
@@ -265,14 +264,6 @@ local function SetupTooltip(widget, tooltipTitle, tooltipDesc, anchor)
     widget:SetScript("OnLeave", HideTooltip)
 end
 
----Keeps the OnEnter and OnLeave scripts of the widget.
-local function HookTooltip(widget, tooltipTitle, tooltipDesc, anchor)
-    widget:HookScript("OnEnter", function(self)
-        ShowTooltip(self, tooltipTitle, tooltipDesc, anchor)
-    end)
-    widget:HookScript("OnLeave", HideTooltip)
-end
-
 BR.ShowTooltip = ShowTooltip
 BR.HideTooltip = HideTooltip
 
@@ -286,7 +277,6 @@ function BR.HideOptionsTooltip()
     end
 end
 BR.SetupTooltip = SetupTooltip
-BR.HookTooltip = HookTooltip
 
 ---@param reason string|fun(): string
 ---@return string
@@ -301,7 +291,7 @@ end
 ---@param holder table
 ---@param isEnabledFn fun(): boolean The same predicate that drives the enabled state of the control
 ---@param reason string|fun(): string Why the control is disabled and where to change that
-function Components.AttachDisabledReason(holder, isEnabledFn, reason)
+local function AttachDisabledReason(holder, isEnabledFn, reason)
     -- The tooltip anchors to the holder, so it stays still while the cursor crosses the parts.
     local reasonShown = false
     local function showReason()
@@ -954,7 +944,7 @@ function Components.Slider(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -1203,7 +1193,7 @@ function Components.Checkbox(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -1225,7 +1215,7 @@ local UNLINK_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\unlink.tga"
 ---@param parent Frame
 ---@param config DimensionLinkConfig
 ---@return Frame
-function Components.DimensionLink(parent, config)
+local function DimensionLink(parent, config)
     local colors = Theme.link
     local ICON_SIZE = 16
 
@@ -1422,7 +1412,7 @@ function Components.Toggle(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     UpdateVisual()
@@ -1464,6 +1454,104 @@ local function DecorateDropdownField(button, arrow, buttonText)
     end
 end
 
+local MENU_ITEM = { height = 22, padding = 4, checkSize = 14, checkLeft = 6, labelRight = 8 }
+MENU_ITEM.labelLeft = MENU_ITEM.checkLeft + MENU_ITEM.checkSize + 4
+
+---@class MenuItem : Button
+---@field bg Texture
+---@field bar Texture
+---@field label FontString
+---@field check Texture
+---@field idleColor RGBA The label color when the row is not hovered
+---@field opt? table The dropdown option of the row
+---@field value? any
+---@field onClick? fun() The action of a context menu row
+---@field PaintIdle fun(self: MenuItem) Clear the hover paint and color the label with idleColor
+
+---@param self MenuItem
+local function PaintMenuItemIdle(self)
+    self.bg:SetColorTexture(0, 0, 0, 0)
+    self.bar:Hide()
+    SetTextColor(self.label, self.idleColor)
+end
+
+---Create a row of a popup list. The row paints its hover state, and shows a tooltip if item.opt has a desc.
+---@param parent Frame
+---@return MenuItem
+local function CreateMenuItem(parent)
+    local colors = Theme.menuItem
+    local item = CreateFrame("Button", nil, parent) --[[@as MenuItem]]
+    item:SetHeight(MENU_ITEM.height)
+
+    local itemBg = item:CreateTexture(nil, "BACKGROUND")
+    itemBg:SetAllPoints()
+    item.bg = itemBg
+    local bar = item:CreateTexture(nil, "BORDER")
+    bar:SetPoint("TOPLEFT", 0, 0)
+    bar:SetPoint("BOTTOMLEFT", 0, 0)
+    bar:SetWidth(2)
+    SetColorTexture(bar, colors.bar)
+    bar:Hide()
+    item.bar = bar
+
+    local check = item:CreateTexture(nil, "ARTWORK")
+    check:SetSize(MENU_ITEM.checkSize, MENU_ITEM.checkSize)
+    check:SetPoint("LEFT", MENU_ITEM.checkLeft, 0)
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:SetVertexColor(unpack(colors.check))
+    item.check = check
+
+    local label = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", MENU_ITEM.labelLeft, 0)
+    label:SetPoint("RIGHT", -MENU_ITEM.labelRight, 0)
+    label:SetWordWrap(false)
+    label:SetJustifyH("LEFT")
+    item.label = label
+    item.idleColor = colors.text
+    item.PaintIdle = PaintMenuItemIdle
+
+    item:SetScript("OnEnter", function()
+        if not item:IsEnabled() then
+            return
+        end
+        PaintGradient(item.bg, "HORIZONTAL", colors.hoverLeft, colors.hoverRight)
+        item.bar:Show()
+        SetTextColor(item.label, colors.textHover)
+        if item.opt and item.opt.desc then
+            ShowTooltip(item, item.opt.label, item.opt.desc, "ANCHOR_RIGHT")
+        end
+    end)
+    item:SetScript("OnLeave", function()
+        item:PaintIdle()
+        HideTooltip()
+    end)
+    return item
+end
+
+---Call onClose at a mouse press outside the frame. A press that is down when the frame shows does not count.
+---@param frame Frame
+---@param isInside fun(): boolean
+---@param onClose fun()
+local function CloseOnOutsideClick(frame, isInside, onClose)
+    local wasMouseDown = false
+    local function IsMouseDown()
+        return IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
+    end
+    frame:HookScript("OnShow", function()
+        wasMouseDown = IsMouseDown()
+    end)
+    frame:SetScript("OnUpdate", function()
+        local isMouseDown = IsMouseDown()
+        if isMouseDown and not wasMouseDown and not isInside() then
+            onClose()
+        end
+        wasMouseDown = isMouseDown
+    end)
+end
+
+-- Insets of the selected label in the dropdown field. The right one leaves room for the arrow.
+local DROPDOWN_FIELD = { textLeft = 8, textRight = 20 }
+
 ---@param parent table
 ---@param width number
 ---@param options table[] {label, value} entries
@@ -1473,14 +1561,7 @@ end
 ---@param itemInit? fun(item: table, label: FontString, opt: table) Runs at each render of a menu item
 ---@return table dropdown With .button, .menu, .SetValue(), .GetValue(), .SetEnabled()
 local function CreateDropdownCore(parent, width, options, initialValue, onChange, maxItems, itemInit)
-    local itemColors = Theme.menuItem
     local BUTTON_HEIGHT = 22
-    local ITEM_HEIGHT = 22
-    local MENU_PADDING_V = 4
-    local CHECK_SIZE = 14
-    local CHECK_LEFT = 6
-    local LABEL_LEFT = CHECK_LEFT + CHECK_SIZE + 4
-    local LABEL_RIGHT_PAD = 8
 
     local currentValue = initialValue
     local currentLabel = ""
@@ -1498,7 +1579,7 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
             longestItemW = w
         end
     end
-    local menuWidth = max(width, longestItemW + LABEL_LEFT + LABEL_RIGHT_PAD + 2)
+    local menuWidth = max(width, longestItemW + MENU_ITEM.labelLeft + MENU_ITEM.labelRight + 2)
 
     local isEnabled = true
     local isOpen = false
@@ -1509,8 +1590,8 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
     button:SetSize(width, BUTTON_HEIGHT)
 
     local buttonText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    buttonText:SetPoint("LEFT", 8, 0)
-    buttonText:SetPoint("RIGHT", -20, 0)
+    buttonText:SetPoint("LEFT", DROPDOWN_FIELD.textLeft, 0)
+    buttonText:SetPoint("RIGHT", -DROPDOWN_FIELD.textRight, 0)
     buttonText:SetWordWrap(false)
     buttonText:SetJustifyH("LEFT")
     buttonText:SetText(currentLabel)
@@ -1528,7 +1609,7 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
     -- With maxItems, the scroll frame exists even when the options fit, because :SetOptions can add more.
     local hasScroll = maxItems ~= nil
     local visibleCount = hasScroll and min(#options, maxItems) or #options
-    local menuHeight = visibleCount * ITEM_HEIGHT + MENU_PADDING_V * 2
+    local menuHeight = visibleCount * MENU_ITEM.height + MENU_ITEM.padding * 2
     local menu = CreateFrame("Frame", nil, parent)
     menu:SetSize(menuWidth, menuHeight)
     PaintSurface(CreateSurface(menu), Theme.menu)
@@ -1539,18 +1620,18 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
     local scrollFrame, scrollChild
     if hasScroll then
         scrollFrame = CreateFrame("ScrollFrame", nil, menu)
-        scrollFrame:SetPoint("TOPLEFT", 1, -MENU_PADDING_V)
-        scrollFrame:SetPoint("BOTTOMRIGHT", -1, MENU_PADDING_V)
+        scrollFrame:SetPoint("TOPLEFT", 1, -MENU_ITEM.padding)
+        scrollFrame:SetPoint("BOTTOMRIGHT", -1, MENU_ITEM.padding)
 
         scrollChild = CreateFrame("Frame", nil, scrollFrame)
-        scrollChild:SetSize(menuWidth - 2, #options * ITEM_HEIGHT)
+        scrollChild:SetSize(menuWidth - 2, #options * MENU_ITEM.height)
         scrollFrame:SetScrollChild(scrollChild)
 
         scrollFrame:EnableMouseWheel(true)
         scrollFrame:SetScript("OnMouseWheel", function(_, delta)
             local current = scrollFrame:GetVerticalScroll()
-            local maxScroll = max(0, #options * ITEM_HEIGHT - visibleCount * ITEM_HEIGHT)
-            local newScroll = max(0, min(maxScroll, current - delta * ITEM_HEIGHT * 3))
+            local maxScroll = max(0, #options * MENU_ITEM.height - visibleCount * MENU_ITEM.height)
+            local newScroll = max(0, min(maxScroll, current - delta * MENU_ITEM.height * 3))
             scrollFrame:SetVerticalScroll(newScroll)
         end)
     end
@@ -1573,12 +1654,9 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
         paintField(state)
     end
 
-    local wasMouseDown = false
-
     local function CloseMenu()
         isOpen = false
         menu:Hide()
-        wasMouseDown = false
         UpdateButtonVisual()
     end
 
@@ -1592,23 +1670,12 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
         if scrollFrame then
             scrollFrame:SetVerticalScroll(0)
         end
-        -- The opening click must not count as a click outside the menu.
-        wasMouseDown = IsMouseButtonDown("LeftButton")
         UpdateButtonVisual()
     end
 
-    -- Closes the menu on a click outside it.
-    menu:SetScript("OnUpdate", function()
-        local isMouseDown = IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
-
-        if isMouseDown and not wasMouseDown then
-            if not menu:IsMouseOver() and not button:IsMouseOver() then
-                CloseMenu()
-            end
-        end
-
-        wasMouseDown = isMouseDown
-    end)
+    CloseOnOutsideClick(menu, function()
+        return menu:IsMouseOver() or button:IsMouseOver()
+    end, CloseMenu)
 
     -- ==================== MENU ITEMS ====================
     local itemParent = scrollChild or menu
@@ -1624,12 +1691,12 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
                 longest = w
             end
         end
-        menuWidth = max(width, longest + LABEL_LEFT + LABEL_RIGHT_PAD + 2)
+        menuWidth = max(width, longest + MENU_ITEM.labelLeft + MENU_ITEM.labelRight + 2)
 
         visibleCount = hasScroll and min(#options, maxItems) or #options
-        menu:SetSize(menuWidth, visibleCount * ITEM_HEIGHT + MENU_PADDING_V * 2)
+        menu:SetSize(menuWidth, visibleCount * MENU_ITEM.height + MENU_ITEM.padding * 2)
         if scrollChild then
-            scrollChild:SetSize(menuWidth - 2, #options * ITEM_HEIGHT)
+            scrollChild:SetSize(menuWidth - 2, #options * MENU_ITEM.height)
         end
 
         for i = #options + 1, #items do
@@ -1639,48 +1706,7 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
         for i, opt in ipairs(options) do
             local item = items[i]
             if not item then
-                item = CreateFrame("Button", nil, itemParent)
-                item:SetSize(menuWidth - 2, ITEM_HEIGHT)
-
-                local itemBg = item:CreateTexture(nil, "BACKGROUND")
-                itemBg:SetAllPoints()
-                item._bg = itemBg
-                local bar = item:CreateTexture(nil, "BORDER")
-                bar:SetPoint("TOPLEFT", 0, 0)
-                bar:SetPoint("BOTTOMLEFT", 0, 0)
-                bar:SetWidth(2)
-                SetColorTexture(bar, itemColors.bar)
-                bar:Hide()
-                item._bar = bar
-
-                local check = item:CreateTexture(nil, "ARTWORK")
-                check:SetSize(CHECK_SIZE, CHECK_SIZE)
-                check:SetPoint("LEFT", CHECK_LEFT, 0)
-                check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-                check:SetVertexColor(unpack(itemColors.check))
-                item.check = check
-
-                local label = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                label:SetPoint("LEFT", LABEL_LEFT, 0)
-                label:SetPoint("RIGHT", -LABEL_RIGHT_PAD, 0)
-                label:SetWordWrap(false)
-                label:SetJustifyH("LEFT")
-                item._label = label
-
-                item:SetScript("OnEnter", function()
-                    PaintGradient(item._bg, "HORIZONTAL", itemColors.hoverLeft, itemColors.hoverRight)
-                    item._bar:Show()
-                    SetTextColor(item._label, itemColors.textHover)
-                    if item.opt and item.opt.desc then
-                        ShowTooltip(item, item.opt.label, item.opt.desc, "ANCHOR_RIGHT")
-                    end
-                end)
-                item:SetScript("OnLeave", function()
-                    item._bg:SetColorTexture(0, 0, 0, 0)
-                    item._bar:Hide()
-                    SetTextColor(item._label, itemColors.text)
-                    HideTooltip()
-                end)
+                item = CreateMenuItem(itemParent)
                 item:SetScript("OnClick", function()
                     currentValue = item.opt.value
                     currentLabel = item.opt.label
@@ -1698,8 +1724,8 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
                     item:EnableMouseWheel(true)
                     item:SetScript("OnMouseWheel", function(_, delta)
                         local current = scrollFrame:GetVerticalScroll()
-                        local maxScroll = max(0, #options * ITEM_HEIGHT - visibleCount * ITEM_HEIGHT)
-                        local newScroll = max(0, min(maxScroll, current - delta * ITEM_HEIGHT * 3))
+                        local maxScroll = max(0, #options * MENU_ITEM.height - visibleCount * MENU_ITEM.height)
+                        local newScroll = max(0, min(maxScroll, current - delta * MENU_ITEM.height * 3))
                         scrollFrame:SetVerticalScroll(newScroll)
                     end)
                 end
@@ -1709,16 +1735,14 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
 
             item:ClearAllPoints()
             item:SetWidth(menuWidth - 2)
-            item:SetPoint("TOPLEFT", 0, -(hasScroll and 0 or MENU_PADDING_V) - (i - 1) * ITEM_HEIGHT)
+            item:SetPoint("TOPLEFT", 0, -(hasScroll and 0 or MENU_ITEM.padding) - (i - 1) * MENU_ITEM.height)
             item.opt = opt
             item.value = opt.value
-            item._bg:SetColorTexture(0, 0, 0, 0)
-            item._bar:Hide()
-            item._label:SetText(opt.label)
-            SetTextColor(item._label, itemColors.text)
+            item.label:SetText(opt.label)
+            item:PaintIdle()
             item.check:SetShown(opt.value == currentValue)
             if itemInit then
-                itemInit(item, item._label, opt)
+                itemInit(item, item.label, opt)
             end
             item:Show()
         end
@@ -1809,6 +1833,107 @@ local function CreateDropdownCore(parent, width, options, initialValue, onChange
     return dropdown
 end
 
+---@class ContextMenuButton
+---@field label string
+---@field onClick fun()
+---@field disabled? boolean
+
+---@alias ContextMenuEntry ContextMenuButton|"divider"
+
+local contextMenu ---@type Frame?
+local contextItems = {}
+local contextDividers = {}
+
+---Open a menu of buttons at the cursor. A click outside, Escape, or a button click closes it.
+---A menu that addon code opens through MenuUtil taints the shared menu state of the game,
+---and later game menus then fail on secret values.
+---@param entries ContextMenuEntry[]
+function Components.OpenContextMenu(entries)
+    local DIVIDER_HEIGHT = 9
+    local LABEL_LEFT = 10
+    local menu = contextMenu
+    if not menu then
+        menu = CreateFrame("Frame", nil, UIParent)
+        PaintSurface(CreateSurface(menu), Theme.menu)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        menu:Hide()
+        CloseOnOutsideClick(menu, function()
+            return menu:IsMouseOver()
+        end, function()
+            menu:Hide()
+        end)
+        BR.CloseOnEscape(menu)
+        contextMenu = menu
+    end
+
+    local labelWidth = 0
+    for _, entry in ipairs(entries) do
+        if entry ~= "divider" then
+            labelWidth = max(labelWidth, MeasureTextWidth(entry.label, "GameFontHighlightSmall"))
+        end
+    end
+    local width = labelWidth + LABEL_LEFT + MENU_ITEM.labelRight + 2
+
+    local colors = Theme.menuItem
+    local y = -MENU_ITEM.padding
+    local itemCount, dividerCount = 0, 0
+    for _, entry in ipairs(entries) do
+        if entry == "divider" then
+            dividerCount = dividerCount + 1
+            local line = contextDividers[dividerCount]
+            if not line then
+                line = menu:CreateTexture(nil, "ARTWORK")
+                line:SetHeight(1)
+                SetColorTexture(line, colors.divider)
+                contextDividers[dividerCount] = line
+            end
+            line:ClearAllPoints()
+            line:SetPoint("TOPLEFT", LABEL_LEFT, y - floor(DIVIDER_HEIGHT / 2))
+            line:SetPoint("TOPRIGHT", -LABEL_LEFT, y - floor(DIVIDER_HEIGHT / 2))
+            line:Show()
+            y = y - DIVIDER_HEIGHT
+        else
+            itemCount = itemCount + 1
+            local item = contextItems[itemCount]
+            if not item then
+                item = CreateMenuItem(menu)
+                item.check:Hide()
+                item.label:SetPoint("LEFT", LABEL_LEFT, 0)
+                item:SetScript("OnClick", function()
+                    menu:Hide()
+                    item.onClick()
+                end)
+                contextItems[itemCount] = item
+            end
+            item.onClick = entry.onClick
+            item:SetEnabled(not entry.disabled)
+            item:ClearAllPoints()
+            item:SetPoint("TOPLEFT", 1, y)
+            item:SetWidth(width - 2)
+            item.label:SetText(entry.label)
+            item.idleColor = entry.disabled and Theme.textDisabled or colors.text
+            item:PaintIdle()
+            item:Show()
+            y = y - MENU_ITEM.height
+        end
+    end
+    for i = itemCount + 1, #contextItems do
+        contextItems[i]:Hide()
+    end
+    for i = dividerCount + 1, #contextDividers do
+        contextDividers[i]:Hide()
+    end
+
+    local scale = menu:GetEffectiveScale()
+    local cursorX, cursorY = GetCursorPosition()
+    menu:SetSize(width, -y + MENU_ITEM.padding)
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cursorX / scale, cursorY / scale)
+    menu:Show()
+end
+
 ---@param parent table
 ---@param config DirectionButtonsConfig
 ---@return table holder With .SetDirection(dir)
@@ -1873,7 +1998,7 @@ function Components.DirectionButtons(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -2022,7 +2147,7 @@ function Components.ZonePicker(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     holder:Refresh()
@@ -2290,8 +2415,6 @@ local function CreateSegmentedBar(parent, barConfig)
 
     return container, toggleButtons
 end
-
-Components.CreateSegmentedBar = CreateSegmentedBar
 
 ---@class VisibilityTogglesConfig : ComponentConfig
 ---@field category? CategoryName Reads and writes the visibility of this category in the profile
@@ -2585,6 +2708,7 @@ end
 ---@field enabled? fun(): boolean Read on Refresh()
 ---@field tooltip? TooltipText Shown on hover over the label
 ---@field width? number
+---@field fitOptions? boolean Widens the field until the longest option label fits
 ---@field labelWidth? number
 ---@field maxItems? number Visible items before the menu scrolls, nil for no limit
 ---@field itemInit? fun(item: table, label: FontString, opt: table) Runs at each render of a menu item
@@ -2596,6 +2720,14 @@ end
 ---@return table holder With .SetValue(v), .GetValue(), .SetEnabled(bool)
 function Components.Dropdown(parent, config, _)
     local width = config.width or 100
+    if config.fitOptions then
+        local labels = {}
+        for i, opt in ipairs(config.options) do
+            labels[i] = opt.label or ""
+        end
+        local textWidth = Components.MeasureSharedLabelWidth(labels, "GameFontHighlightSmall", 0)
+        width = max(width, ceil(textWidth) + DROPDOWN_FIELD.textLeft + DROPDOWN_FIELD.textRight)
+    end
     local labelWidth = ResolveLabelWidth(config.labelWidth, config.label, 70, 70)
 
     local holder = CreateFrame("Frame", nil, parent)
@@ -2656,7 +2788,7 @@ function Components.Dropdown(parent, config, _)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -2899,7 +3031,7 @@ function Components.TextInput(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -3157,7 +3289,7 @@ function Components.NumericStepper(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -3357,7 +3489,7 @@ function Components.ColorSwatch(parent, config)
     end
 
     if config.disabledReason and config.enabled then
-        Components.AttachDisabledReason(holder, config.enabled, config.disabledReason)
+        AttachDisabledReason(holder, config.enabled, config.disabledReason)
     end
 
     return holder
@@ -3794,7 +3926,7 @@ function Components.AppearanceGrid(parent, config)
     })
     widthHolder:SetPoint("TOPLEFT", 0, 0)
 
-    local linkBtn = Components.DimensionLink(frame, {
+    local linkBtn = DimensionLink(frame, {
         isLinked = config.isLinked,
         enabled = enabled and baseEnabled or nil,
         onLink = config.onLink,
@@ -4325,3 +4457,6 @@ function Components.Banner(parent, config)
 
     return holder
 end
+
+BR.CreateMenuItem = CreateMenuItem
+BR.CloseOnOutsideClick = CloseOnOutsideClick
