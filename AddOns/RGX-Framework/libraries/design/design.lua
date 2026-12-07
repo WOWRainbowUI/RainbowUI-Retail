@@ -424,11 +424,19 @@ local function ApplyLabelFont(fs, size)
     return fs
 end
 
+local function PixelSize(frame)
+    local scale = frame.GetEffectiveScale and frame:GetEffectiveScale()
+    local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
+    return type(scale) == "number" and scale > 0 and factor / scale or nil
+end
+
 local function BuildNineSlice(frame, layer, slice, inset, color, alpha, texture)
     local function t()
         local tx = frame:CreateTexture(nil, layer)
         tx:SetTexture(texture or Design.PANEL_TEX)
         tx:SetVertexColor(color[1], color[2], color[3], alpha or 1)
+        if tx.SetSnapToPixelGrid then tx:SetSnapToPixelGrid(false) end
+        if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
         return tx
     end
     local i = inset
@@ -443,6 +451,30 @@ local function BuildNineSlice(frame, layer, slice, inset, color, alpha, texture)
     ml:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); ml:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT"); ml:SetTexCoord(0, PANEL_TC, PANEL_TC, 1 - PANEL_TC)
     mr:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); mr:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT"); mr:SetTexCoord(1 - PANEL_TC, 1, PANEL_TC, 1 - PANEL_TC)
     c:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); c:SetPoint("BOTTOMRIGHT", br, "TOPLEFT"); c:SetTexCoord(PANEL_TC, 1 - PANEL_TC, PANEL_TC, 1 - PANEL_TC)
+    local function AlignCorners()
+        local pixel = PixelSize(frame)
+        if not pixel or not frame.GetRect then return end
+        local l, b, w, h = frame:GetRect()
+        if type(l) ~= "number" or type(b) ~= "number"
+            or type(w) ~= "number" or type(h) ~= "number" then return end
+        local function delta(value)
+            return math.floor(value / pixel + 0.5) * pixel - value
+        end
+        local edgeInset = inset * pixel
+        tl:ClearAllPoints()
+        tr:ClearAllPoints()
+        bl:ClearAllPoints()
+        br:ClearAllPoints()
+        tl:SetPoint("TOPLEFT", delta(l) + edgeInset, delta(b + h) - edgeInset)
+        tr:SetPoint("TOPRIGHT", delta(l + w) - edgeInset, delta(b + h) - edgeInset)
+        bl:SetPoint("BOTTOMLEFT", delta(l) + edgeInset, delta(b) + edgeInset)
+        br:SetPoint("BOTTOMRIGHT", delta(l + w) - edgeInset, delta(b) + edgeInset)
+    end
+    if frame.HookScript then
+        frame:HookScript("OnSizeChanged", AlignCorners)
+        frame:HookScript("OnShow", AlignCorners)
+    end
+    AlignCorners()
     return { tl, tr, bl, br, tm, bm, ml, mr, c }
 end
 
@@ -915,12 +947,6 @@ local squarePieces = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "B
 local activePixelBackdrops = {}
 local pixelBackdropTimer
 
-local function PixelSize(frame)
-    local scale = frame.GetEffectiveScale and frame:GetEffectiveScale()
-    local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
-    return type(scale) == "number" and scale > 0 and factor / scale or nil
-end
-
 local function SnapSquareBackdrop(frame)
     local state = frame._rgxPixelBackdrop
     if not state or not state.enabled then return end
@@ -1193,7 +1219,8 @@ function Design:CreateButton(parent, text, width, height, tooltipTitle, tooltipB
 
         local border = CreateFrame("Frame", nil, btn, "BackdropTemplate")
         border:SetAllPoints()
-        border:SetBackdrop(BACKDROPS.border)
+        -- Keep all four square edges on the physical-pixel grid at fractional scales.
+        self:SetPixelBackdrop(border, BACKDROPS.border)
         border:SetBackdropBorderColor(self:Unpack("border"))
         btn.border = border
     end

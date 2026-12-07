@@ -323,6 +323,7 @@ function UI:CreatePillTabs(parent, opts)
     local height = opts.height or 22
     local gap = opts.gap or 6
     local padX = opts.padX or 12
+    local align = opts.align or "left"
     local onSelect = opts.onSelect
     local D = RGX:GetDesign()
     local selected = opts.selected or 1
@@ -389,7 +390,6 @@ function UI:CreatePillTabs(parent, opts)
             button:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
         end
         previous = button
-
         button:SetScript("OnEnter", function()
             button._hover = true
             Paint()
@@ -407,6 +407,28 @@ function UI:CreatePillTabs(parent, opts)
         buttons[index] = button
     end
 
+    -- Centering only moves the first chip: the rest are anchored to it, so the
+    -- whole row slides as one. Recomputed when the bar is resized.
+    local function Layout()
+        local first = buttons[1]
+        if not first then return end
+        local x = 0
+        if align == "center" then
+            local total = -gap
+            for _, button in ipairs(buttons) do
+                total = total + (button:GetWidth() or 0) + gap
+            end
+            local width = bar:GetWidth() or 0
+            if width > total then
+                x = math.floor((width - total) / 2)
+            end
+        end
+        first:ClearAllPoints()
+        first:SetPoint("TOPLEFT", bar, "TOPLEFT", x, 0)
+    end
+    bar:HookScript("OnSizeChanged", Layout)
+    bar.Layout = Layout
+
     bar.buttons = buttons
     function bar:SetSelected(index)
         selected = math.min(math.max(1, index or 1), math.max(1, #buttons))
@@ -421,6 +443,7 @@ function UI:CreatePillTabs(parent, opts)
         D:OnThemeChanged(Paint)
     end
 
+    Layout()
     Paint()
     return bar
 end
@@ -447,9 +470,12 @@ function UI:CreatePager(parent, opts)
     local buttonHeight = opts.buttonHeight or 20
     local D = RGX:GetDesign()
     local useTabs = type(opts.tabs) == "table" and pageCount > 1
+    -- An external tab host owns the chip row's position in the consumer's own
+    -- layout, so the pager reserves no vertical space for navigation.
+    local externalTabs = useTabs and opts.tabHost ~= nil
 
     local navHeight = useTabs and ((opts.tabHeight or 22) + 8) or (buttonHeight + 8)
-    local topOffset = pageCount > 1 and -navHeight or 0
+    local topOffset = (pageCount > 1 and not externalTabs) and -navHeight or 0
 
     local frames = {}
     for i = 1, pageCount do
@@ -481,13 +507,19 @@ function UI:CreatePager(parent, opts)
     -- drive the same SetPage path, so page callbacks behave identically.
     local pillTabs
     if useTabs then
-        pillTabs = UI:CreatePillTabs(parent, {
+        pillTabs = UI:CreatePillTabs(externalTabs and opts.tabHost or parent, {
             items = opts.tabs,
             height = opts.tabHeight or 22,
+            align = opts.tabAlign,
             onSelect = function(index) pager:SetPage(index) end,
         })
-        pillTabs:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -4)
-        pillTabs:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, -4)
+        if externalTabs then
+            pillTabs:SetPoint("TOPLEFT", opts.tabHost, "TOPLEFT", 0, 0)
+            pillTabs:SetPoint("TOPRIGHT", opts.tabHost, "TOPRIGHT", 0, 0)
+        else
+            pillTabs:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -4)
+            pillTabs:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, -4)
+        end
         nav:Hide()
     end
 
