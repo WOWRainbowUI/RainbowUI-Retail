@@ -52,8 +52,6 @@ function addonTable.Display.AuraStatusBarNextMixin:OnLoad()
     sizeAssistant:SetSize(0.001, 0.001)
     sizeAssistant:SetPoint("TOPLEFT", auraButton, "BOTTOMRIGHT")
     table.insert(self.sizeAssistants, sizeAssistant)
-
-    PixelUtil.SetRoundLayoutToNearestPixelRecursively(auraButton, true)
   end
 
   self.StyleButton = function(auraButton, details, durationFormat)
@@ -227,12 +225,7 @@ function addonTable.Display.AuraStatusBarNextMixin:ApplyPadding(horizontal, vert
     self.harmfulButton:SetSize(self.harmfulButton.sizingWidth + horizontal, self.harmfulButton.sizingHeight + vertical)
     self.harmfulButton:SetScale(self:GetEffectiveScale() / UIParent:GetScale())
     self.harmfulButton:SetFrameLevel(self:GetFrameLevel() + 1)
-
-    for _, sa in ipairs(self.sizeAssistants) do
-      sa:SetRoundLayoutToNearestPixel(false)
-    end
   end
-  self:SetRoundLayoutToNearestPixel(false)
 end
 
 function addonTable.Display.AuraStatusBarNextMixin:ApplySize(width, height)

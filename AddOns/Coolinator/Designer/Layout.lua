@@ -37,7 +37,7 @@ local function Degroup(groupDetails)
       if entry.kind == "group" and (
         entry.layout == groupDetails.layout and entry.padding == groupDetails.padding and entry.alignment == groupDetails.alignment
         or #entry.entries == 1
-      ) and entry.alpha == 1 and entry.scale == 1
+      ) and entry.alpha == 1 and entry.scale == 1 and entry.targetWidth == nil and entry.targetHeight == nil
       then
         tAppendAll(final, entry.entries)
       elseif (entry.kind ~= "group" or #entry.entries > 0) then
@@ -55,6 +55,8 @@ local function Degroup(groupDetails)
       groupDetails.alignment = entry.alignment
       groupDetails.entries = entry.entries
       groupDetails.preset = entry.preset
+      groupDetails.targetWidth = entry.targetWidth
+      groupDetails.targetHeight = entry.targetHeight
       tAppendAll(groupDetails.visibility, entry.visibility)
       if groupDetails.anchor then
         SavePresetAnchor(groupDetails)
@@ -124,7 +126,7 @@ local function GroupSimilar(groupDetails)
   if #groupDetails.entries == 1 then
     if groupDetails.entries[1].kind == "group" and (
       groupDetails.entries[1].alignment == groupDetails.alignment or groupDetails.entries[1].layout ~= groupDetails.layout
-    ) then
+    ) and groupDetails.entries[1].targetWidth == nil and groupDetails.entries[1].targetHeight == nil then
       groupDetails.scale = groupDetails.entries[1].scale * groupDetails.scale
       groupDetails.alpha = groupDetails.entries[1].alpha * groupDetails.alpha
       groupDetails.layout = groupDetails.entries[1].layout

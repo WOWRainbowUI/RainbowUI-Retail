@@ -144,6 +144,8 @@ function addonTable.Display.AuraInvertedIconMixin:Setup(details)
     local color = details.tintColor
     self.Icon.Tint:SetVertexColor(color.r, color.g, color.b, color.a)
   end
+
+  PixelUtil.SetRoundLayoutToNearestPixelRecursively(self, true)
 end
 
 function addonTable.Display.AuraInvertedIconMixin:ApplySize()

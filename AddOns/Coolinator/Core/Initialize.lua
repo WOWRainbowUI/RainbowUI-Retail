@@ -114,6 +114,7 @@ frame:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED")
 frame:RegisterEvent("TRAIT_CONFIG_UPDATED")
 frame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 frame:RegisterEvent("LOADING_SCREEN_ENABLED")
+frame:RegisterEvent("UI_SCALE_CHANGED")
 frame:RegisterEvent("PVP_MATCH_STATE_CHANGED") -- Cooldowns sometimes reset on this event (PvP Shuffle rounds)
 frame:RegisterUnitEvent("UNIT_PET", "player")
 if C_EventUtils.IsEventValid("ACTIVE_TALENT_GROUP_CHANGED") then
@@ -155,6 +156,10 @@ frame:SetScript("OnEvent", function(_, eventName, data1, data2)
     end)
   elseif eventName == "LOADING_SCREEN_ENABLED" then
     frame:UnregisterEvent("UNIT_INVENTORY_CHANGED")
+  elseif eventName == "UI_SCALE_CHANGED" then
+    C_Timer.After(0, function()
+      addonTable.CallbackRegistry:TriggerEvent("Layout")
+    end)
   end
 end)
 

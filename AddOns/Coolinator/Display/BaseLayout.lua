@@ -128,16 +128,18 @@ end
 
 function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details)
   local offsetSize = addonTable.Constants.nativeSize - 4
+  local step = PixelUtil.GetPixelToUIUnitFactor() / wrapper:GetEffectiveScale()
 
   if details.layout == "horizontal" then
     local point = "LEFT"
     if details.alignment ~= "CENTER" then
       point = details.alignment .. point
     end
-    local padding = details.padding * offsetSize
+    local padding = addonTable.Display.ModPadding(details.padding * offsetSize, step)
     local maxHeight = 0
     local width = 0
     local lastChild
+    local pixelAccumulator = 0
     for _, child in ipairs(wrapper.children) do
       if child.details.kind == "group" then
         self:ArrangeGroup(child, child.details)
@@ -168,8 +170,9 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
         else
           childWidth, childHeight = child:GetWidth(), child:GetHeight()
         end
+        pixelAccumulator = pixelAccumulator + Round((childWidth * child:GetScale() + padding) / step)
         maxHeight = math.max(childHeight * child:GetScale(), maxHeight)
-        width = width + (childWidth + padding / child:GetScale()) * child:GetScale()
+        width = width + childWidth * child:GetScale() + padding
       end
       lastChild = child
     end
@@ -178,17 +181,18 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
     end
     local finalWidth, finalHeight = width, maxHeight
     wrapper:SetSize(finalWidth, finalHeight)
-    wrapper:SetDefaultSize(finalWidth, finalHeight)
+    wrapper:SetDefaultSize(pixelAccumulator * step - padding, finalHeight)
 
   elseif details.layout == "vertical" then
     local point = "BOTTOM"
     if details.alignment ~= "CENTER" then
       point = point .. details.alignment
     end
-    local padding = details.padding * offsetSize
+    local padding = addonTable.Display.ModPadding(details.padding * offsetSize, step)
     local height = 0
     local maxWidth = 0
     local lastChild
+    local pixelAccumulator = 0
     for _, child in ipairs(wrapper.children) do
       if child.details.kind == "group" then
         self:ArrangeGroup(child, child.details)
@@ -219,8 +223,9 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
         else
           childWidth, childHeight = child:GetWidth(), child:GetHeight()
         end
+        pixelAccumulator = pixelAccumulator + Round((childHeight * child:GetScale() + padding) / step)
         maxWidth = math.max(childWidth * child:GetScale(), maxWidth)
-        height = height + (childHeight + padding / child:GetScale()) * child:GetScale()
+        height = height + childHeight * child:GetScale() + padding
       end
       lastChild = child
     end
@@ -229,13 +234,9 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
     end
     local finalWidth, finalHeight = maxWidth, height
     wrapper:SetSize(finalWidth, finalHeight)
-    wrapper:SetDefaultSize(finalWidth, finalHeight)
+    wrapper:SetDefaultSize(finalWidth, pixelAccumulator * step - padding)
 
   else -- standalone
-    if not addonTable.Utilities.IsAurasRestricted() then
-      PixelUtil.SetRoundLayoutToNearestPixelRecursively(wrapper, true)
-    end
-
     for _, child in ipairs(wrapper.children) do
       if child.details.kind == "group" then
         self:ArrangeGroup(child, child.details)

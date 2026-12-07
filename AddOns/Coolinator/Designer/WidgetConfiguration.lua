@@ -1788,6 +1788,41 @@ addonTable.Designer.WidgetConfiguration = {
               end,
             },
             {
+              label = addonTable.Locales.TARGET_WIDTH,
+              kind = "slider",
+              min = 0, max = 800,
+              formatter = function(value)
+                return value ~= 0 and ("%d%%"):format(value) or addonTable.Locales.AUTO_SIZE
+              end,
+              setter = function(details, value)
+                details.targetWidth = value / 100
+                if details.targetWidth == 0 then
+                  details.targetWidth = nil
+                end
+              end,
+              getter = function(details)
+                return details.targetWidth and details.targetWidth * 100 or 0
+              end,
+            },
+            {
+              label = addonTable.Locales.TARGET_HEIGHT,
+              kind = "slider",
+              min = 0, max = 800,
+              formatter = function(value)
+                return value ~= 0 and "%d%%" or addonTable.Locales.AUTO_SIZE
+              end,
+              setter = function(details, value)
+                details.targetHeight = value / 100
+                if details.targetHeight == 0 then
+                  details.targetHeight = nil
+                end
+              end,
+              getter = function(details)
+                return details.targetHeight and details.targetHeight * 100 or 0
+              end,
+            },
+            { kind = "spacer" },
+            {
               label = addonTable.Locales.GROW_FROM,
               kind = "dropdown",
               getInitData = function(details)

@@ -245,6 +245,8 @@ L["SELECT"] = "Select"
 L["TICKS"] = "Ticks"
 L["SPELL_COST_X"] = "Spell cost %d"
 L["STACK_COSTS"] = "Stack costs"
+L["TARGET_WIDTH"] = "Target width"
+L["TARGET_HEIGHT"] = "Target height"
 
 L["SETTING_CHANGED_THAT_REQUIRES_A_RELOAD"] = "Setting changed that requires a reload."
 
