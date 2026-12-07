@@ -13,7 +13,7 @@ addonTable.Constants = {
   IsEra = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC,
   IsClassic = WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE,
 
-  IsMidnightNext = build >= 120200 or (build >= 16002 and build < 20000),
+  IsMidnightNext = build >= 120200 or build < 20000 and build >= 16002,
   IsCVarsBack = C_CVar.GetCVarInfo("nameplateMotionSpeed") ~= nil,
   IsSecretsActive = C_Secrets and C_Secrets.HasSecretRestrictions() or false,
   IsPixelPerfectPlus = PixelUtil.SetRoundLayoutToNearestPixelRecursively,

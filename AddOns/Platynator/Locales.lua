@@ -6,7 +6,7 @@ local Locales = {
   zhCN = {},
 }
 
-PLATYNATOR_LOCALES = Locales
+addonTable.AllLocales = Locales
 
 local L = Locales.enUS
 
