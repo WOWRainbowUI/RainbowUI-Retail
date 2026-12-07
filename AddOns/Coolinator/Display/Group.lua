@@ -1,6 +1,13 @@
 ---@class addonTableCoolinator
 local addonTable = select(2, ...)
 
+local offsetSize = addonTable.Constants.nativeSize - 4
+
+local function Sanitise(dim, step)
+  local root = math.sqrt(step)
+  return math.floor(dim / step / root) * step * root
+end
+
 addonTable.Display.GroupMixin = {}
 
 function addonTable.Display.GroupMixin:OnLoad()
@@ -24,7 +31,8 @@ function addonTable.Display.GroupMixin:ApplySize(width, height)
   self:UpdateVisibility()
 
   if self.details.layout == "horizontal" then
-    local padding = (addonTable.Constants.nativeSize - 4) * self.details.padding
+    local step = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+    local padding = addonTable.Display.ModPadding(self.details.padding * offsetSize, step)
     local activeCount = 0
     for _, w in ipairs(self.children) do
       if not self.autoSize or (w:IsShown() or not w.ShouldCollapse or not w.ShouldCollapse()) then
@@ -32,21 +40,42 @@ function addonTable.Display.GroupMixin:ApplySize(width, height)
       end
     end
     if activeCount > 0 then
-      if width == 0 then
+      if self.details.targetWidth then
+        width = self.details.targetWidth * addonTable.Assets.BarBordersSize.width
+      elseif width == 0 then
         width = self.width
       end
-      width = (width - padding * (activeCount - 1)) / activeCount
+      width = Sanitise(width, step)
+      local elementWidth = (width - padding * (activeCount - 1)) / activeCount
+      if self.details.targetHeight then
+        height = self.details.targetHeight * addonTable.Assets.BarBordersSize.height
+      end
       height = height and math.max(self.height, height) or self.height
+      height = Sanitise(height, step)
 
-      for _, w in ipairs(self.children) do
+      local elementSteps = Round(elementWidth / step)
+      local stepsLeft = math.ceil(width / step - elementSteps * activeCount - padding / step * (activeCount - 1))
+      local bonusStep = stepsLeft / activeCount
+      bonusStep = bonusStep > 0 and math.ceil(bonusStep) or math.floor(bonusStep)
+      for index, w in ipairs(self.children) do
         if w.ApplySize then
-          w:ApplySize(width / w:GetScale(), height / w:GetScale())
+          local bonus = 0
+          -- Spread the extra out
+          if stepsLeft < 0 then
+            bonus = math.max(stepsLeft, bonusStep)
+            stepsLeft = math.min(0, stepsLeft - bonusStep)
+          elseif stepsLeft > 0 then
+            bonus = math.min(stepsLeft, bonusStep)
+            stepsLeft = math.max(0, stepsLeft - bonusStep)
+          end
+          w:ApplySize((elementSteps + bonus) * step / w:GetScale(), height / w:GetScale())
         end
       end
     end
 
   elseif self.details.layout == "vertical" then
-    local padding = (addonTable.Constants.nativeSize - 4) * self.details.padding
+    local step = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+    local padding = addonTable.Display.ModPadding(self.details.padding * offsetSize, step)
     local activeCount = 0
     for _, w in ipairs(self.children) do
       if not self.autoSize or (w:IsShown() or not w.ShouldCollapse or not w.ShouldCollapse()) then
@@ -54,15 +83,35 @@ function addonTable.Display.GroupMixin:ApplySize(width, height)
       end
     end
     if activeCount > 0 then
-      if height == 0 then
+      if self.details.targetHeight then
+        height = self.details.targetHeight * addonTable.Assets.BarBordersSize.height
+      elseif height == 0 then
         height = self.height
       end
-      height = (height - padding * (activeCount - 1)) / activeCount
+      height = Sanitise(height, step)
+      local elementHeight = (height - padding * (activeCount - 1)) / activeCount
       width = width and math.max(self.width, width) or self.width
+      if self.details.targetWidth then
+        width = self.details.targetWidth * addonTable.Assets.BarBordersSize.width
+      end
+      width = Sanitise(width, step)
 
-      for _, w in ipairs(self.children) do
+      local elementSteps = Round(elementHeight / step)
+      local stepsLeft = height / step - elementSteps * activeCount - padding / step * (activeCount - 1)
+      local bonusStep = math.ceil(stepsLeft / activeCount)
+      for index, w in ipairs(self.children) do
         if w.ApplySize then
-          w:ApplySize(width / w:GetScale(), height / w:GetScale())
+          local bonus = 0
+          -- Spread the extra out
+          if stepsLeft < 0 then
+            bonus = math.max(stepsLeft, bonusStep)
+            stepsLeft = math.min(0, stepsLeft + bonusStep)
+          elseif stepsLeft > 0 then
+            bonus = math.min(stepsLeft, bonusStep)
+            stepsLeft = math.max(0, stepsLeft + bonusStep)
+          end
+          w:ApplySize(width / w:GetScale(), (elementSteps + bonus) * step / w:GetScale())
+          stepsLeft = stepsLeft - elementSteps - bonus
         end
       end
     end
@@ -85,12 +134,14 @@ function addonTable.Display.GroupMixin:ApplyPadding(horizontal, vertical)
       w:ApplyPadding(0, 0)
     end
   elseif self.details.layout == "horizontal" then
-    local padding = (addonTable.Constants.nativeSize - 4) * self.details.padding
+    local step = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+    local padding = addonTable.Display.ModPadding(self.details.padding * offsetSize, step)
     for _, w in ipairs(self.children) do
       w:ApplyPadding(padding/w:GetScale(), vertical/w:GetScale())
     end
   elseif self.details.layout == "vertical" then
-    local padding = (addonTable.Constants.nativeSize - 4) * self.details.padding
+    local step = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+    local padding = addonTable.Display.ModPadding(self.details.padding * offsetSize, step)
     for _, w in ipairs(self.children) do
       w:ApplyPadding(horizontal/w:GetScale(), padding/w:GetScale())
     end
@@ -160,7 +211,6 @@ function addonTable.Display.GroupMixin:ReanchorForSize()
     end
   end
 
-  local offsetSize = addonTable.Constants.nativeSize - 4
   local details = self.details
   if details.layout == "horizontal" then
     local point = "LEFT"
@@ -169,7 +219,8 @@ function addonTable.Display.GroupMixin:ReanchorForSize()
     end
     local maxHeight = 0
     local width = 0
-    local padding = details.padding * offsetSize
+    local step = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+    local padding = addonTable.Display.ModPadding(details.padding * offsetSize, step)
     for _, child in ipairs(self.children) do
       child:ClearAllPoints()
       child:SetPoint(point, self, point, width / child:GetScale(), 0)
@@ -193,7 +244,8 @@ function addonTable.Display.GroupMixin:ReanchorForSize()
     if details.alignment ~= "CENTER" then
       point = point .. details.alignment
     end
-    local padding = details.padding * offsetSize
+    local step = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+    local padding = addonTable.Display.ModPadding(details.padding * offsetSize, step)
     local height = 0
     local maxWidth = 0
     local lastChild

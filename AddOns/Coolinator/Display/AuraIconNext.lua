@@ -214,9 +214,6 @@ function addonTable.Display.AuraIconNextMixin:TriggerLayout()
   end
 end
 
-function addonTable.Display.AuraIconNextMixin:ApplySize()
-end
-
 function addonTable.Display.AuraIconNextMixin:OnShow()
   if self.index then
     addonTable.Display.SetAuraSlotsEnabled(self.index, true)

@@ -74,7 +74,9 @@ end
 
 function addonTable.Display.CooldownMixin:ApplyPadding(horizontal, vertical)
   self.paddingH, self.paddingV = horizontal, vertical
-  local width, height = offsetSize + horizontal, offsetSize + vertical
+  local step = PixelUtil.GetPixelToUIUnitFactor()/self:GetEffectiveScale()
+  local size = Round(offsetSize / step) * step
+  local width, height = size + horizontal, size + vertical
   self:SetSize(width, height)
   self.SpellActivationAlert:SetSize(width * 1.4, height * 1.4);
 end

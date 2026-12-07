@@ -188,19 +188,18 @@ function addonTable.Display.AbilityTrackingMixin:OnEvent(eventName, ...)
       end
     end
   elseif eventName == "SPELL_UPDATE_COOLDOWN" then
-    local _, _, cooldownCategory = ...
-    if cooldownCategory == nil then
-      return
-    end
-    for spellID in pairs(self.abilities) do
-      local wasActive = self.active[spellID]
-      self:ApplyCooldownToState(spellID)
-      local newActive = self.active[spellID]
-      if newActive or wasActive ~= newActive then
-        for _, callback in pairs(self.callbacks[spellID]) do
-          callback("cooldown")
+    self:SetScript("OnUpdate", function()
+      self:SetScript("OnUpdate", nil)
+      for spellID in pairs(self.abilities) do
+        local wasActive = self.active[spellID]
+        self:ApplyCooldownToState(spellID)
+        local newActive = self.active[spellID]
+        if newActive or wasActive ~= newActive then
+          for _, callback in pairs(self.callbacks[spellID]) do
+            callback("cooldown")
+          end
         end
       end
-    end
+    end)
   end
 end

@@ -241,9 +241,10 @@ function addonTable.Display.GetSizingForStatusBar(frame, width, height)
   local borderWidth, borderHeight = frame.borderWidth, frame.borderHeight
   local iconSize = 0
   if frame.details.icon and frame.details.icon.show then
+    local step = PixelUtil.GetPixelToUIUnitFactor() / frame:GetEffectiveScale()
     if frame.details.layout == "vertical" then
-      iconSize = frame.rawWidth * frame.details.scale
-      local offset = (frame.borderHeight - frame.rawHeight) / 2 + 1 + iconSize
+      iconSize = Round(frame.rawWidth * frame.details.scale / step) * step
+      local offset = (frame.borderHeight - frame.rawHeight) / 2 + Round(1 / step) * step + iconSize
       local new = rawHeight - offset
       if new >= addonTable.Assets.BarBordersSize.width * 0.1 then
         statusHeight = new / frame.details.scale
@@ -252,8 +253,8 @@ function addonTable.Display.GetSizingForStatusBar(frame, width, height)
         iconSize = 0
       end
     else
-      iconSize = frame.rawHeight * frame.details.scale
-      local offset = (frame.borderWidth - frame.rawWidth) / 2 + 1 + iconSize
+      iconSize = Round(frame.rawHeight * frame.details.scale / step) * step
+      local offset = (frame.borderWidth - frame.rawWidth) / 2 + Round(1 / step) * step + iconSize
       local new = rawWidth - offset
       if new >= addonTable.Assets.BarBordersSize.width * 0.1 then
         statusWidth = new / frame.details.scale
@@ -629,4 +630,12 @@ do
       end
     end
   end)
+end
+
+function addonTable.Display.ModPadding(padding, step)
+  if padding == 0 then
+    return 0
+  end
+
+  return math.max(1, Round(padding / step)) * step
 end

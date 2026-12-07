@@ -237,6 +237,8 @@ L["SELECT"] = "Select"
 L["TICKS"] = "Ticks"
 L["SPELL_COST_X"] = "Spell cost %d"
 L["STACK_COSTS"] = "Stack costs"
+L["TARGET_WIDTH"] = "Target width"
+L["TARGET_HEIGHT"] = "Target height"
 
 L["SETTING_CHANGED_THAT_REQUIRES_A_RELOAD"] = "Setting changed that requires a reload."
 
@@ -955,3 +957,8 @@ Locales.zhTW["CURRENTLY_ASSIGNED_AURA"] = "<目前指派的光環>"
 Locales.zhCN["CURRENTLY_ASSIGNED_AURA"] = "<当前分配的光环>"
 Locales.zhTW["COOLINATOR_AURA_CHANGES_DIDNT_APPLY"] = "Coolinator 光環變更未能套用（戰鬥中）"
 Locales.zhCN["COOLINATOR_AURA_CHANGES_DIDNT_APPLY"] = "Coolinator 光环更改未能应用（战斗中）"
+
+Locales.zhTW["TARGET_WIDTH"] = "目標寬度"
+Locales.zhTW["TARGET_HEIGHT"] = "目標高度"
+Locales.zhCN["TARGET_WIDTH"] = "目标宽度"
+Locales.zhCN["TARGET_HEIGHT"] = "目标高度"
