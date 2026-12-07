@@ -22,7 +22,7 @@ L.FrameStrata = "框体层级"
 L.FrameStrata_MEDIUM = "中"
 L.FrameLevel = "框体级别"
 L.Layout = '布局'
-L.LinkedOpacity = '粘附动作条继承透明度'
+L.LinkedOpacity = "停靠的动作条继承显示状态"
 L.Modifiers = '功能键翻页'
 L.Padding = '边距'
 L.Paging = "翻页"
@@ -44,6 +44,7 @@ L.ShowInOverrideUI = '载具界面'
 L.ShowInPetBattleUI = '宠物战斗界面'
 L.ShowMacroText = '显示宏名称'
 L.ShowMinimapButton = '显示小地图按钮'
+L.StickyBars = '粘附动作条'
 L.ShowOverrideUI = '使用默认载具界面'
 L.ShowOverrideUIDesc = "当驾驶载具等情况下显示暴雪覆盖UI"
 L.ShowSpellAnimations = "显示技能动画"
@@ -55,7 +56,6 @@ L.State_HARM = '敌对目标'
 L.State_HELP = '友方目标'
 L.State_NOTARGET = '无目标'
 L.State_SHIELD = "持盾"
-L.StickyBars = '粘附动作条'
 L.ThemeActionButtons = '启用动作条主题 (需要重载界面)'
 L.ThemeActionButtonsDesc = "启用时，对动作按钮应用一些自定义样式，未启用时，保持不变"
 L.Visibility = '可见性' --NOUSE
@@ -201,3 +201,28 @@ L.Header_Bar = "动作条"
 L.Header_Text = "文字"
 
 L.ColorResetTip = "<右键或Shift+左键> 重置"
+-- config mode
+L.ConfigMode = '设置模式'
+L.ConfigModeHelp = "拖曳任意动作条以移动位置。\n右键或 Shift+左键打开动作条设置菜单。"
+L.HideBar = '<中键或者Shift+右键> 隐藏'
+L.KeyboardMovementTip = "拖曳或使用方向键移动"
+L.SetAlpha = "滚动鼠标滚轮调整透明度 (|cffffffff%d%%|r)"
+L.ShowBar = '<中键或者Shift+右键> 显示'
+L.ShowConfig = "右键或 Shift+左键进行设置"
+L.Shown = "显示"
+
+L.LinkedOpacityTooltip = "启用时，停靠的动作条会继承所连接动作条的显示状态与透明度设置。"
+
+L.StickyBarsTooltip = "将动作条吸附至其他动作条、屏幕边缘，以及显示中的网格。"
+
+L.ShortNameSkippedWords = "Bar Bars"
+
+L.AlignmentGridSpacing = "网格间距"
+
+L.AlignmentGridSpacingTooltip = "网格之间的距离，以像素为单位。"
+
+L.SkipSnapTip = "按住 %s 跳过吸附"
+
+L.CycleBarsTip = "Shift+滚轮切换动作条"
+
+L.Undocked = "未停靠"

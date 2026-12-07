@@ -28,10 +28,10 @@ L.FrameStrata = "框架層級"
 L.FrameStrata_MEDIUM = "中"
 L.FrameLevel = "框架層數"
 L.Layout = "外觀"
-L.LinkedOpacity = "吸附的快捷列繼承相同的透明度"
+L.LinkedOpacity = "停靠的快捷列繼承顯示狀態"
 L.Modifiers = "輔助鍵"
--- L.None = _G.NONE
--- L.Opacity = _G.OPACITY
+-- L.None = NONE
+-- L.Opacity = OPACITY
 L.Padding = "內距"
 L.Paging = "切換"
 L.PossessBar = "載具/操控列使用"
@@ -41,7 +41,7 @@ L.QuickPaging = "快速切換"
 L.RCUPlayer = "自己"
 L.ResetProfile = "重置設定檔..."
 L.RightClickUnit = "右鍵點擊的目標是"
--- L.Save = _G.SAVE
+-- L.Save = SAVE
 L.Scale = "縮放大小"
 L.Set = "設定"
 L.ShowBindingText = "顯示快捷鍵文字"
@@ -51,6 +51,7 @@ L.ShowInOverrideUI = "在載具上時要顯示"
 L.ShowInPetBattleUI = "寵物戰鬥時要顯示"
 L.ShowMacroText = "顯示巨集文字"
 L.ShowMinimapButton = "顯示小地圖按鈕"
+L.StickyBars = "磁吸式對齊"
 L.ShowOverrideUI = "使用遊戲內建的載具介面"
 L.ShowOverrideUIDesc = "駕駛車輛或其他相關情況時，顯示暴雪預設的載具介面。"
 L.ShowStates = "顯示條件 - 可輸入巨集指令，例如:\n [combat][harm,nodead]show;hide"
@@ -61,7 +62,6 @@ L.State_HARM = "敵方"
 L.State_HELP = "友方"
 L.State_NOTARGET = "沒有目標"
 L.State_SHIELD = "已裝備盾牌"
-L.StickyBars = "磁吸式對齊"
 L.ThemeActionButtons = "套用達美樂的按鈕外觀主題 (需要重新載入)"
 L.ThemeActionButtonsDesc = "啟用時，會對快捷列按鈕套用一些自訂的樣式調整。停用時則保持原樣。"
 L.Visibility = "顯示/隱藏"
@@ -218,3 +218,28 @@ L.Header_Bar = "快捷列"
 L.Header_Text = "文字"
 
 L.ColorResetTip = "<右鍵 或 Shift+左鍵> 重設"
+-- config mode
+L.ConfigMode = '快捷列配置模式'
+L.ConfigModeHelp = "拖曳任何快捷列以移動位置。\n右鍵或 Shift+左鍵開啟快捷列設定選單。"
+L.HideBar = '<中鍵 或 Shift+右鍵> 隱藏'
+L.KeyboardMovementTip = "拖曳或使用方向鍵移動"
+L.SetAlpha = "滾動滑鼠滾輪調整透明度 (|cffffffff%d%%|r)"
+L.ShowBar = '<中鍵 或 Shift+右鍵> 顯示'
+L.ShowConfig = "右鍵或 Shift+左鍵進行設定"
+L.Shown = "已顯示"
+
+L.LinkedOpacityTooltip = "啟用時，停靠的快捷列會繼承所連接快捷列的顯示狀態與透明度設定。"
+
+L.StickyBarsTooltip = "將快捷列吸附至其他快捷列、螢幕邊緣，以及顯示中的格線。"
+
+L.ShortNameSkippedWords = "Bar Bars"
+
+L.AlignmentGridSpacing = "格線間距"
+
+L.AlignmentGridSpacingTooltip = "格線之間的距離，以像素為單位。"
+
+L.SkipSnapTip = "按住 %s 略過吸附"
+
+L.CycleBarsTip = "Shift+滾輪切換快捷列"
+
+L.Undocked = "未停靠"
