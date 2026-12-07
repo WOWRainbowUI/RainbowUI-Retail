@@ -5,17 +5,16 @@
 ## Notes-ruRU: Дополнение для Details!, которое показывает таблицу результатов в конце подземелья M+ и позволяет отслеживать Ваши прохождения
 ## SavedVariables: Details_MythicPlusDB
 ## SavedVariablesPerCharacter: Details_MythicPlus_CharacterDB
-## Version: #DMP.20261015.027
+## Version: #DMP.20261206.028
 ## IconTexture: Interface\AddOns\Details\images\minimap
-
 ## X-Wago-ID: 4N2m7QGL
 ## X-Curse-Project-ID: 1220909
+#@no-lib-strip@
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r Details! 戰鬥統計-M+計分板
 ## Notes-zhTW: Details!: Mythic Plus Extension |n|nM+ 打完時顯示各種統計資料的面板。
 ## Category-zhTW: 戰鬥
 ## DefaultState: disabled
-## RequiredDeps: Details
 
 locales\enUS.lua
 locales\zhCN.lua
