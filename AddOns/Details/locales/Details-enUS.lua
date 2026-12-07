@@ -4397,3 +4397,5 @@ L["No options found"] = "No options found"
 L["Unknown Spell"] = "Unknown Spell"
 
 L["Default"] = "Default"
+
+L["the breakdown can't be opened while in combat."] = "the breakdown can't be opened while in combat."

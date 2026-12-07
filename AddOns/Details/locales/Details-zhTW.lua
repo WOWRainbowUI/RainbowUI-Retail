@@ -2759,3 +2759,5 @@ L["STRING_OPTIONS_PROFILE_KEEPSIZES"] = "保留群組視窗大小"
 L["STRING_OPTIONS_PROFILE_KEEPSIZES_DESC"] = "群組中的視窗各自保留寬度與高度，不跟隨相連視窗的大小。不同大小的視窗會沿相連邊置中對齊，因此可能略微移動。必須啟用「儲存大小與位置」。"
 
 L["Default"] = "預設"
+
+L["the breakdown can't be opened while in combat."] = "戰鬥中無法開啟詳細分析視窗。"

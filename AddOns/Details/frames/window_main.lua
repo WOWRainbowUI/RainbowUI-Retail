@@ -1168,7 +1168,6 @@ local lineScript_Onmouseup = function(self, button)
 					return Details:ReportSingleLine(instanceObject, self)
 				end
 			end
-
 			if (instanceObject:GetApocalypseSourceType() == Details222.Apocalypse.TypeGame) then
 				if Details:IsUsingBlizzardAPI(instanceObject) then
 					local instanceLine = self
@@ -4662,6 +4661,9 @@ function Details:SetWindowAlphaForCombat(enteringInCombat, trueHide, alphaAmount
 		if not Details:IsUsingBlizzardAPI() then
 			Details.FadeHandler.Fader(self.rowframe, "ALPHAANIM", parseRowFrameAlpha(rowsamount))
 			Details.FadeHandler.Fader(self.baseframe, "ALPHAANIM", rowsamount)
+		else
+			self.rowframe:SetFrameAlpha(rowsamount)
+			self.baseframe:SetAlpha(rowsamount)
 		end
 	end
 
@@ -7836,12 +7838,16 @@ function Details:AttributeMenu(enabled, pos_x, pos_y, font, size, color, side, s
 	--font face
 	local fontPath = SharedMedia:Fetch("font", font)
 	Details:SetFontFace(titleBarFontString, fontPath)
-	if fontPath:find("FRIZQT__.TTF") then
-		C_Timer.After(1, function()
-			fontPath = SharedMedia:Fetch("font", font)
-			Details:SetFontFace(titleBarFontString, fontPath)
-		end)
-	end
+	--the game can refuse a font file it has not loaded yet, and keeps the old font without an error, so picking a
+	--font only worked some of the time. the font is applied again a moment later, by then the file is loaded.
+	--this also covers a font from another addon not registered yet, the font library hands back friz quadrata then.
+	--the font stored at that moment is used, so a quick second pick is not undone by the first one
+	C_Timer.After(1, function()
+		local currentFontString = self:GetTitleBarFontString()
+		if (currentFontString) then
+			Details:SetFontFace(currentFontString, SharedMedia:Fetch("font", self.attribute_text.text_face))
+		end
+	end)
 
 	--font size
 	Details:SetFontSize(titleBarFontString, size)
