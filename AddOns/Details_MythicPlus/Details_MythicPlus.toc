@@ -9,6 +9,7 @@
 ## IconTexture: Interface\AddOns\Details\images\minimap
 ## X-Wago-ID: 4N2m7QGL
 ## X-Curse-Project-ID: 1220909
+## RequiredDeps: Details
 #@no-lib-strip@
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r Details! 戰鬥統計-M+計分板
