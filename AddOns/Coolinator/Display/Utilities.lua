@@ -445,6 +445,8 @@ do
     end
   end
 
+  local petTotemQueued = CreateFrame("Frame")
+
   totemMonitor:SetScript("OnEvent", function(_, eventName, ...)
     if eventName == "UNIT_SPELLCAST_SUCCEEDED" then
       local _, _, spellID = ...
@@ -453,9 +455,13 @@ do
         petTotems[spellID] = {start = GetTime(), duration = override.duration, spellID = override.visual}
         C_Timer.After(override.duration, function()
           petTotems[spellID] = nil
+          petTotemQueued:SetScript("OnUpdate", function()
+            addonTable.CallbackRegistry:TriggerEvent("Update.Totems")
+          end)
+        end)
+        petTotemQueued:SetScript("OnUpdate", function()
           addonTable.CallbackRegistry:TriggerEvent("Update.Totems")
         end)
-        addonTable.CallbackRegistry:TriggerEvent("Update.Totems")
       elseif addonTable.Constants.TotemSpells[spellID] then
         queued = spellID
       end
@@ -617,16 +623,25 @@ do
       local costs = C_Spell.GetSpellPowerCost(spellID)
       if costs and #costs > 0 then
         sentSpellID = spellID
-        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID, costs)
+        frame:SetScript("OnUpdate", function()
+          addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID, costs)
+          frame:SetScript("OnUpdate", nil)
+        end)
       end
     elseif eventName == "UNIT_SPELLCAST_SUCCEEDED" then
       local _, _, spellID = ...
-      addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID)
+      frame:SetScript("OnUpdate", function()
+        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID)
+        frame:SetScript("OnUpdate", nil)
+      end)
     else
       local _, _, spellID = ...
       if spellID == sentSpellID then
         sentSpellID = nil
-        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", nil)
+        frame:SetScript("OnUpdate", function()
+          addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", nil)
+          frame:SetScript("OnUpdate", nil)
+        end)
       end
     end
   end)

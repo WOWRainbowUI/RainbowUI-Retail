@@ -146,6 +146,16 @@ function addonTable.Core.DeletePreset(label, details)
     end
   end
 
+  for specID, designs in pairs(addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)) do
+    for _, associations in pairs(designs) do
+      for key, kindMapping in pairs(associations.mapping) do
+        for _, d in pairs(kindMapping) do
+          RemovePresetFromDesign(label, details, {entries = {d}})
+        end
+      end
+    end
+  end
+
   local presets = addonTable.Config.Get(addonTable.Config.Options.PRESETS)
   if details.kind == "group" or details.kind == "spacer" then
     presets[details.kind][label] = nil

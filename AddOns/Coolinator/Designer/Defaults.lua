@@ -339,7 +339,7 @@ addonTable.Designer.Defaults = {
     height = 1, scale = 1, alpha = 1,
     texts = actionBarTexts,
     showSwipe = true,
-    swipeColor = GetColor("00FFFF", 0.5),
+    swipeColor = {r = 1, g = 0.95, b = 0.57, a = 0.7},
     reverse = true,
     showIcon = false,
     whenActive = "none",

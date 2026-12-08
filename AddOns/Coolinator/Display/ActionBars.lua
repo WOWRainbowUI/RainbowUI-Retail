@@ -45,6 +45,10 @@ function addonTable.Display.ActionBarsMixin:OnLoad()
   end)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Close", function()
     self.disabled.designer = nil
+    if not addonTable.Utilities.IsAurasRestricted() then
+      self:UpdateSlots()
+    end
+    self:Layout()
   end)
 
   self.firstStart = true
@@ -147,6 +151,8 @@ function addonTable.Display.ActionBarsMixin:GetIcon(details)
 end
 
 function addonTable.Display.ActionBarsMixin:UpdateSlots()
+  assert(not addonTable.Utilities.IsAurasRestricted(), "Shouldn't have got here")
+
   for _, pool in pairs(self.pools) do
     pool:ReleaseAll()
   end
@@ -166,12 +172,12 @@ function addonTable.Display.ActionBarsMixin:UpdateSlots()
       local buttonWidget = info.widgetPrefix and _G[(mapping[info.widgetPrefix] or info.widgetPrefix) .. (index + (useActionsAsIndex and info.start - 1 or 0))]
       if buttonWidget and buttonWidget:IsVisible() then
         local action = info.start + index - 1
-        local actionType, id, _subType = GetActionInfo(action)
+        local actionType, id, subType = GetActionInfo(action)
 
         local details
-        if actionType == "spell" then
+        if actionType == "spell" or actionType == "macro" and subType == "spell"then
           details = associations.mapping.ability[C_Spell.GetBaseSpell(id)]
-        elseif actionType == "item" then
+        elseif actionType == "item" or actionType == "macro" and subType == "item"then
           details = associations.mapping.item[id]
         end
 

@@ -26,13 +26,6 @@ function addonTable.Display.LayoutManagerNextMixin:OnLoad()
   end
 
   addonTable.CallbackRegistry:RegisterCallback("Layout", function()
-    if not addonTable.Utilities.IsAurasRestricted() then
-      for _, pool in pairs(self.specialistPools) do
-        pool:ReleaseAll()
-      end
-      self.prelaidWidgets = {}
-    end
-
     self:Layout()
   end)
 
@@ -99,6 +92,13 @@ function addonTable.Display.LayoutManagerNextMixin:GetBar(details)
 end
 
 function addonTable.Display.LayoutManagerNextMixin:Layout()
+  if not addonTable.Utilities.IsAurasRestricted() then
+    for _, pool in pairs(self.specialistPools) do
+      pool:ReleaseAll()
+    end
+    self.prelaidWidgets = {}
+  end
+
   for _, w in pairs(self.prelaidWidgets) do
     w:Disable()
     w:ClearAllPoints()
