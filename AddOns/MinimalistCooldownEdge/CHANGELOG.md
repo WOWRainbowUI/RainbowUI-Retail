@@ -1,3 +1,9 @@
+## 4.7.8 - Action Bar Cooldowns in Combat Fix
+
+- Fixed action bar cooldowns staying blank in combat with Bartender4, ElvUI, Dominos and BetterBlizzFrames on WoW 12.1.7.
+- Fixed cooldown errors from other addons when MiniCE is enabled.
+- Cooldown timer text now refits on the next style update instead of on resize.
+
 ## 4.7.7 - Cooldown Timer and Swipe Fixes
 
 - Fixed cooldown numbers and swipe shading staying out of sync after a failed update.
