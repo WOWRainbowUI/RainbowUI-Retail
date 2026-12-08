@@ -19,13 +19,22 @@ end
 -- Specialised check for guild bank open because the C_PlayerInteractionManager API doesn't update until a frame later
 local isGuildBankOpen = false
 
+local sendMailShowing = false
+
 local playerInteractionManagerChecking = CreateFrame("Frame")
 playerInteractionManagerChecking:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 playerInteractionManagerChecking:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 playerInteractionManagerChecking:SetScript("OnEvent", function(_, eventName, kind)
   if kind == Enum.PlayerInteractionType.GuildBanker then
     isGuildBankOpen = eventName == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW"
+  elseif kind == Enum.PlayerInteractionType.MailInfo then
+    sendMailShowing = sendMailShowing and eventName ~= "PLAYER_INTERACTION_MANAGER_FRAME_HIDE"
   end
+  CallActivationCallbacks()
+end)
+
+hooksecurefunc("SetSendMailShowing", function(state)
+  sendMailShowing = state
   CallActivationCallbacks()
 end)
 
@@ -121,12 +130,6 @@ local function TransferToMail(matches, _, callback)
   local status = addonTable.Transfers.AddToMail(matches)
   callback(status)
 end
-
-local sendMailShowing = false
-hooksecurefunc("SetSendMailShowing", function(state)
-  sendMailShowing = state
-  CallActivationCallbacks()
-end)
 
 RegisterBagTransfer(
   function() return C_PlayerInteractionManager.IsInteractingWithNpcOfType(Enum.PlayerInteractionType.MailInfo) and sendMailShowing end,

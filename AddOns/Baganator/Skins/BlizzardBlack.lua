@@ -33,7 +33,7 @@ local skinners = {
     frame.Bg:SetPoint("TOPLEFT", 2, -3)
     frame.Bg:SetPoint("BOTTOMRIGHT", -2, addonTable.Constants.IsForever and -3 or 3)
     if addonTable.Constants.IsForever then
-      frame.NineSlice:SetPoint("BOTTOMRIGHT", 0, -5)
+      frame.NineSlice:SetPoint("BOTTOMRIGHT", -2, -5)
     end
 		NineSliceUtil.ApplyLayout(frame.NineSlice, layout, frame.NineSlice:GetFrameLayoutTextureKit());
   end,

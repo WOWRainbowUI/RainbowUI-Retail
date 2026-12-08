@@ -153,10 +153,19 @@ if not addonTable.Constants.IsEra and not addonTable.Constants.IsBC and Syndicat
           end
         end
         if self.bankScan then
-          for bankIndex, bag in ipairs(characterData.bank) do
-            for slotIndex, slot in ipairs(bag) do
-              local location = {bagID = Syndicator.Constants.AllBankIndexes[bankIndex], slotIndex = slotIndex}
-              ProcessSlot(slot, location)
+          if Syndicator.Constants.CharacterBankTabsActive then
+            for bankIndex, tab in ipairs(characterData.bankTabs) do
+              for slotIndex, slot in ipairs(tab.slots) do
+                local location = {bagID = Syndicator.Constants.AllBankIndexes[bankIndex], slotIndex = slotIndex}
+                ProcessSlot(slot, location)
+              end
+            end
+          else
+            for bankIndex, bag in ipairs(characterData.bank) do
+              for slotIndex, slot in ipairs(bag) do
+                local location = {bagID = Syndicator.Constants.AllBankIndexes[bankIndex], slotIndex = slotIndex}
+                ProcessSlot(slot, location)
+              end
             end
           end
         end

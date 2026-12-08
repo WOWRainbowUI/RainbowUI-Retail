@@ -32,7 +32,7 @@
       <Button parentKey="ManageCharactersButton" inherits="UIPanelDynamicResizeButtonTemplate" text="BAGANATOR_L_MANAGE_CHARACTERS">
         <Scripts>
           <OnClick>
-            Settings.OpenToCategory(Syndicator.OptionsCategory and Syndicator.OptionsCategory:GetID() or SYNDICATOR_L_SYNDICATOR)
+            Settings.OpenToCategory(Syndicator.OptionsCategory:GetID())
           </OnClick>
         </Scripts>
         <Anchors>
