@@ -102,7 +102,21 @@ addonTable.CallbackRegistry:RegisterCallback("RefreshStateChange", function(_, r
   end
 end)
 
+local queue = {}
+
 local frame = CreateFrame("Frame")
+frame.OnUpdate = function()
+  frame:SetScript("OnUpdate", nil)
+  for _, func in pairs(queue) do
+    func()
+  end
+  queue = {}
+end
+
+local actionSlots = {}
+local previousPetGUID
+local firstRenderComplete = false
+
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("SPELLS_CHANGED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -124,9 +138,13 @@ frame:SetScript("OnEvent", function(_, eventName, data1, data2)
   if eventName == "ADDON_LOADED" and data1 == "Coolinator" then
     addonTable.Core.Initialize()
   elseif eventName == "TRAIT_CONFIG_UPDATED" or eventName == "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" or eventName == "GROUP_FORMED" or eventName == "ACTIVE_TALENT_GROUP_CHANGED" then
-    TriggerUpdate()
+    queue["spec"] = function()
+      TriggerUpdate()
+    end
   elseif eventName == "SPELL_UPDATE_ICON" then
-    addonTable.CallbackRegistry:TriggerEvent("Update.SpellIcons", data1)
+    queue["spell icon"] = function()
+      addonTable.CallbackRegistry:TriggerEvent("Update.SpellIcons", data1)
+    end
   elseif eventName == "PLAYER_ENTERING_WORLD"  then
     C_Timer.After(0, function()
       frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
@@ -137,34 +155,68 @@ frame:SetScript("OnEvent", function(_, eventName, data1, data2)
     end)
   elseif eventName == "PVP_MATCH_STATE_CHANGED" then
     addonTable.CallbackRegistry:TriggerEvent("Layout")
-  elseif eventName == "UPDATE_BINDINGS" or eventName == "ACTIONBAR_SLOT_CHANGED" or eventName == "UPDATE_MACROS" or eventName == "UPDATE_SHAPESHIFT_FORM" then
-    addonTable.State.Bindings = addonTable.Core.StoreKeyBindings()
-    addonTable.CallbackRegistry:TriggerEvent("Update.KeyBindings")
+  elseif (eventName == "UPDATE_BINDINGS" and firstRenderComplete) or eventName == "UPDATE_SHAPESHIFT_FORM" or eventName == "UPDATE_MACROS" then
+    queue["keybindings"] = function()
+      addonTable.State.Bindings = addonTable.Core.StoreKeyBindings()
+      addonTable.CallbackRegistry:TriggerEvent("Update.KeyBindings")
+    end
+  elseif eventName == "ACTIONBAR_SLOT_CHANGED" then
+    local actionType, actionID, subType= GetActionInfo(data1)
+    local key
+    if actionType then
+      key = actionType .. tostring(actionID) .. tostring(subType)
+    end
+    if actionSlots[data1] ~= key then
+      actionSlots[data1] = key
+      queue["keybindings"] = function()
+        addonTable.State.Bindings = addonTable.Core.StoreKeyBindings()
+        addonTable.CallbackRegistry:TriggerEvent("Update.KeyBindings")
+      end
+    end
   elseif eventName == "SPELLS_CHANGED" then
-    local layout = addonTable.Core.GetCurrentDesign()
-    addonTable.State.CDM = addonTable.Core.GetCDMOrderAurasOnly()
-    if layout then
-      addonTable.CallbackRegistry:TriggerEvent("Update.SpellsDisplay")
+    queue["spells changed"] = function()
+      local layout = addonTable.Core.GetCurrentDesign()
+      addonTable.State.CDM = addonTable.Core.GetCDMOrderAurasOnly()
+      if layout then
+        addonTable.CallbackRegistry:TriggerEvent("Update.SpellsDisplay")
+      end
     end
   elseif eventName == "UNIT_PET" then
-    addonTable.CallbackRegistry:TriggerEvent("Layout")
+    local guid = UnitGUID("pet")
+    if guid ~= previousPetGUID then
+      previousPetGUID = guid
+      queue["pet"] = function()
+        addonTable.CallbackRegistry:TriggerEvent("Layout")
+      end
+    end
   elseif eventName == "UNIT_INVENTORY_CHANGED" then
-    frame:SetScript("OnUpdate", function()
-      frame:SetScript("OnUpdate", nil)
+    queue["inventory"] = function()
       addonTable.CallbackRegistry:TriggerEvent("Layout")
       addonTable.CallbackRegistry:TriggerEvent("Designer.Layout")
-    end)
+    end
   elseif eventName == "LOADING_SCREEN_ENABLED" then
     frame:UnregisterEvent("UNIT_INVENTORY_CHANGED")
   elseif eventName == "UI_SCALE_CHANGED" then
-    C_Timer.After(0, function()
+    queue["scale"] = function()
       addonTable.CallbackRegistry:TriggerEvent("Layout")
-    end)
+    end
   end
+
+  if next(queue) then
+    frame:SetScript("OnUpdate", frame.OnUpdate)
+  end
+end)
+
+EventRegistry:RegisterCallback("EditMode.Exit", function()
+  queue["scale"] = function()
+    addonTable.CallbackRegistry:TriggerEvent("Layout")
+  end
+  frame:SetScript("OnUpdate", frame.OnUpdate)
 end)
 
 EventUtil.ContinueOnPlayerLogin(function()
   addonTable.CurrentNumberFont = addonTable.Core.GetFont()
+  addonTable.State.Bindings = addonTable.Core.StoreKeyBindings()
 
   addonTable.Core.AutoGenerateLayout()
   local layout = addonTable.Core.GetCurrentDesign()
@@ -195,7 +247,8 @@ startupFrame:RegisterEvent("VARIABLES_LOADED")
 startupFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 startupFrame:RegisterEvent("COOLDOWN_VIEWER_DATA_LOADED")
 startupFrame:RegisterEvent("SPELLS_CHANGED")
-local seen = 4
+startupFrame:RegisterEvent("UPDATE_MACROS")
+local seen = 5
 startupFrame:SetScript("OnEvent", function(_, eventName)
   startupFrame:UnregisterEvent(eventName)
   seen = seen - 1
@@ -204,6 +257,8 @@ startupFrame:SetScript("OnEvent", function(_, eventName)
       local layout = addonTable.Core.GetCurrentDesign()
       addonTable.Core.ApplyPresets(layout)
     end
+    firstRenderComplete = true
+    addonTable.State.Bindings = addonTable.Core.StoreKeyBindings()
 
     addonTable.Utilities.SetCVar("cooldownViewerEnabled", "0")
 

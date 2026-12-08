@@ -93,12 +93,12 @@ function addonTable.Designer.ActionBarsMixin:Layout()
       local buttonWidget = info.widgetPrefix and _G[(mapping[info.widgetPrefix] or info.widgetPrefix) .. (index + (useActionsAsIndex and info.start - 1 or 0))]
       if buttonWidget and buttonWidget:IsVisible() then
         local action = buttonWidget:CalculateAction()
-        local actionType, id, _subType = GetActionInfo(action)
+        local actionType, id, subType = GetActionInfo(action)
 
         local details
-        if actionType == "spell" then
+        if actionType == "spell" or actionType == "macro" and subType == "spell"then
           details = associations.mapping.ability[C_Spell.GetBaseSpell(id)]
-        elseif actionType == "item" then
+        elseif actionType == "item" or actionType == "macro" and subType == "item"then
           details = associations.mapping.item[id]
         end
 
@@ -124,49 +124,51 @@ function addonTable.Designer.ActionBarsMixin:Layout()
           if widget.ApplySize then
             widget:ApplySize()
           end
-        else
+        elseif actionType == "spell" or actionType == "item" or actionType == "macro" and (subType == "spell" or subType == "item") then
           widget = self.pools.addButtons:Acquire()
           widget:Show()
           widget:SetAllPoints(buttonWidget)
           widget:SetScale(scale)
           widget.action = action
         end
-        widget:SetHitRectInsets(width * 0.25, width * 0.25, width * 0.25, width * 0.25)
-        widget:SetFrameLevel(300)
-        local target = widget.button or widget.details.kind == "icon" and widget or widget.details.kind == "stack" and widget.children[#widget.children] or widget
-        target:SetScript("OnEnter", function()
-          self.hoverMarker:SetAllPoints(widget)
-          self.hoverMarker:Show()
+        if widget then
+          widget:SetHitRectInsets(width * 0.25, width * 0.25, width * 0.25, width * 0.25)
+          widget:SetFrameLevel(300)
+          local target = widget.button or widget.details.kind == "icon" and widget or widget.details.kind == "stack" and widget.children[#widget.children] or widget
+          target:SetScript("OnEnter", function()
+            self.hoverMarker:SetAllPoints(widget)
+            self.hoverMarker:Show()
 
-          if details then
-            GameTooltip_SetDefaultAnchor(GameTooltip, widget)
-            GameTooltip:SetSpellByID(details.resource and details.resource.spellID or details.entries[2].resource.spellID)
-            GameTooltip:AddLine(GREEN_FONT_COLOR:WrapTextInColorCode(addonTable.Locales.CURRENTLY_ASSIGNED_AURA))
-            GameTooltip:Show()
-          end
-        end)
-        target:SetScript("OnLeave", function()
-          self.hoverMarker:SetAllPoints(widget)
-          self.hoverMarker:Hide()
-        end)
-        target:SetScript("OnMouseDown", function()
-          MenuUtil.CreateContextMenu(widget, function(_, rootDescription)
-            self:AddEntryToInsert(rootDescription, details, function(new)
-              assignments = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)
-              specID = addonTable.Utilities.GetSpecID()
-              associations = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID][assignments[specID]]
+            if details then
+              GameTooltip_SetDefaultAnchor(GameTooltip, widget)
+              GameTooltip:SetSpellByID(details.resource and details.resource.spellID or details.entries[2].resource.spellID)
+              GameTooltip:AddLine(GREEN_FONT_COLOR:WrapTextInColorCode(addonTable.Locales.CURRENTLY_ASSIGNED_AURA))
+              GameTooltip:Show()
+            end
+          end)
+          target:SetScript("OnLeave", function()
+            self.hoverMarker:SetAllPoints(widget)
+            self.hoverMarker:Hide()
+          end)
+          target:SetScript("OnMouseDown", function()
+            MenuUtil.CreateContextMenu(widget, function(_, rootDescription)
+              self:AddEntryToInsert(rootDescription, details, function(new)
+                assignments = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)
+                specID = addonTable.Utilities.GetSpecID()
+                associations = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID][assignments[specID]]
 
-              actionType, id, _subType = GetActionInfo(action)
+                actionType, id, _subType = GetActionInfo(action)
 
-              if actionType == "spell" then
-                associations.mapping.ability[C_Spell.GetBaseSpell(id)] = new
-              elseif actionType == "item" then
-                associations.mapping.item[id] = new
-              end
-              Announce()
+                if actionType == "spell" or actionType == "macro" and subType == "spell"then
+                  associations.mapping.ability[C_Spell.GetBaseSpell(id)] = new
+                elseif actionType == "item" or actionType == "macro" and subType == "item"then
+                  associations.mapping.item[id] = new
+                end
+                Announce()
+              end)
             end)
           end)
-        end)
+        end
       end
     end
   end

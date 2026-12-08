@@ -7,8 +7,6 @@ local function GetColor(rgb, a)
 end
 
 function addonTable.Core.GenerateStackOfAurasFromCDMInfo(info)
-  local auraSwipeColor = CooldownViewerConstants.ITEM_AURA_COLOR
-
   local cdmIDs = {}
   local ids = {}
   if info.linkedSpellID then
@@ -37,9 +35,9 @@ function addonTable.Core.GenerateStackOfAurasFromCDMInfo(info)
 
   local tmp = {}
   for _, spellID in ipairs(ids) do
-    local entry = CopyTable(addonTable.Designer.Defaults.AuraIcon)
+    local entry = CopyTable(addonTable.Designer.Defaults.AuraIconActionBar)
     entry.resource.spellID = spellID
-    entry.swipeColor = {r = auraSwipeColor.r, g = auraSwipeColor.g, b = auraSwipeColor.b, a = auraSwipeColor.a}
+    entry.showIcon = true
     entry.preset = "AURA_STACKS"
 
     table.insert(tmp, entry)

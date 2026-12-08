@@ -49,7 +49,7 @@ elseif addonTable.Constants.IsForever then
       if cdmInfo.linkedSpellIDs then
         for _, spellID in ipairs(cdmInfo.linkedSpellIDs) do
           if seen[spellID] then
-            return tru
+            return true
           end
         end
       end

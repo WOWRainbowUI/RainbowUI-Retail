@@ -19,7 +19,7 @@ function addonTable.Display.LayoutManagerSharedMixin:OnLoad()
   end)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Close", function()
     self.disabled.designer = nil
-    addonTable.CallbackRegistry:TriggerEvent("Layout")
+    self:Layout()
   end)
 
   self.pools = {
