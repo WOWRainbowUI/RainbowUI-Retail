@@ -220,6 +220,9 @@ local skinners = {
         if frame.ButtonsManager.active.topLeft[1] then
           frame.ButtonsManager.active.topLeft[1]:SetPoint("TOPLEFT", 1.5, -1)
         end
+        if frame.ButtonsManager.active.topRight[1] then
+          frame.ButtonsManager.active.topRight[1]:SetPoint("TOPRIGHT", -29.5, -1)
+        end
       end)
     elseif tags.guild then
       frame.ToggleTabTextButton:SetPoint("TOPLEFT", 1.5, -1)

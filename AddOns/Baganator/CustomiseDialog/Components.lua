@@ -1,7 +1,7 @@
 ---@class addonTableBaganator
 local addonTable = select(2, ...)
 
-function addonTable.CustomiseDialog.Components.GetCheckbox(parent, label, spacing, callback)
+function addonTable.CustomiseDialog.Components.GetCheckbox(parent, label, spacing, callback, rightLabel)
   spacing = spacing or 0
   local holder = CreateFrame("Frame", nil, parent)
   holder:SetHeight(40)
@@ -16,6 +16,12 @@ function addonTable.CustomiseDialog.Components.GetCheckbox(parent, label, spacin
   checkBox:GetFontString():SetPoint("RIGHT", holder, "CENTER", -30 - spacing, 0)
   checkBox:GetFontString():SetPoint("LEFT", holder)
   checkBox:GetFontString():SetJustifyH("RIGHT")
+
+  if rightLabel then
+    local rightLabelFontString = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    rightLabelFontString:SetPoint("LEFT", checkBox, "RIGHT", 15, 0)
+    rightLabelFontString:SetText(rightLabel)
+  end
 
   addonTable.Skins.AddFrame("CheckBox", checkBox)
 
