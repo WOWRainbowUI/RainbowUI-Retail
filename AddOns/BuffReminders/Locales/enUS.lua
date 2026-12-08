@@ -959,6 +959,9 @@ english["ConsumableItems.Note"] = "The addon never suggests, uses or counts an u
 english["ConsumableItems.NoMatch"] = "No item matches the search."
 english["BuffPanel.Show"] = "Show"
 english["BuffPanel.MageFoodContent"] = "Where"
+english["BuffPanel.FoodMacro"] = "Macro"
+english["BuffPanel.FoodMacro.Hint"] =
+    "Runs before a click eats the food, for example /cast Shadowmeld. Separate lines with \\n."
 english["BuffPanel.MageFoodContent.All"] = "All instances"
 english["BuffPanel.MageFoodContent.Dungeon"] = "Dungeons only"
 english["BuffPanel.MageFoodContent.Raid"] = "Raids only"
@@ -1148,6 +1151,9 @@ english["Options.HideWhen.Mounted"] = "Mounted"
 english["Options.HideWhen.Mounted.Title"] = "Hide while mounted"
 english["Options.HideWhen.Mounted.Desc"] =
     "Hide all buff reminders while mounted. Overrides the per-category pet mount hiding setting"
+english["Options.HideWhen.Taxi"] = "On flight path"
+english["Options.HideWhen.Taxi.Title"] = "Hide on flight path"
+english["Options.HideWhen.Taxi.Desc"] = "Hide all buff reminders while flying on a flight path"
 english["Options.HideWhen.Legacy"] = "In legacy instances"
 english["Options.HideWhen.Legacy.Title"] = "Hide in legacy instances"
 english["Options.HideWhen.Legacy.Desc"] =

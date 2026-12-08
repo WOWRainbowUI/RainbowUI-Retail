@@ -1774,3 +1774,13 @@ L["ConsumableItems.Search"] = "搜索"
 L["ConsumableItems.Note"] = "插件绝不建议、使用或计算未勾选的物品。"
 
 L["ConsumableItems.NoMatch"] = "没有符合搜索条件的物品。"
+
+L["BuffPanel.FoodMacro"] = "宏"
+
+L["BuffPanel.FoodMacro.Hint"] = "点击食用食物前执行，例如 /cast 影遁。多行内容请以 \\n 分隔。"
+
+L["Options.HideWhen.Taxi"] = "搭乘飞行路线时"
+
+L["Options.HideWhen.Taxi.Title"] = "搭乘飞行路线时隐藏"
+
+L["Options.HideWhen.Taxi.Desc"] = "搭乘飞行路线时隐藏所有增益提醒"

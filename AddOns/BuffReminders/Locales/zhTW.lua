@@ -145,6 +145,9 @@ L["Overlay.NoAspect"] = "沒有\n型態"
 L["Overlay.NoArmor"] = "沒有\n護甲"
 L["Overlay.NoRighteousFury"] = "沒有\n怒氣"
 L["Overlay.NoInnerFire"] = "沒有\n心靈\n之火"
+L["Overlay.NoShadowguard"] = "沒有\n暗影\n守衛"
+L["Overlay.NoDetectInvisibility"] = "無\n偵測\n隱形"
+L["Overlay.NoTouchOfWeakness"] = "沒有\n虛弱\n之觸"
 L["Overlay.NoThorns"] = "沒有\n荊棘術"
 L["Overlay.NoOath"] = "沒有\n誓言"
 L["Overlay.NoFearWard"] = "沒有\n防恐"
@@ -152,6 +155,7 @@ L["Overlay.NoRune"] = "沒有\n符文"
 L["Overlay.DKWrongRune"] = "符文\n錯誤"
 L["Overlay.DKWrongRuneOH"] = "副手\n符文\n錯誤"
 L["Overlay.NoFlask"] = "沒有\n精鍊"
+L["Overlay.NoElixir"] = "沒有\n藥劑"
 L["Overlay.NoFood"] = "沒有\n食物"
 L["Overlay.NoMageFood"] = "法師\n餐點桌"
 L["Overlay.NoWeaponBuff"] = "沒有\n武器增益"
@@ -197,6 +201,7 @@ L["Label.Voidwalker"] = "虛無行者"
 L["Label.Felhunter"] = "惡魔獵犬"
 L["Label.Sayaad"] = "薩亞德"
 L["Label.Succubus"] = "魅魔"
+L["Label.Incubus"] = "夢魔"
 L["Label.Ghoul"] = "食屍鬼"
 L["Label.WaterElemental"] = "水元素"
 L["Badge.Hearty"] = "澎"
@@ -281,12 +286,14 @@ L["Buff.InnerFire"] = "心靈之火"
 L["Buff.ShamanImbue"] = "薩滿武器附魔"
 L["Buff.SkyborneAttunement"] = "調諧／充能 (Skyborne)"
 L["Buff.WarlockArmor"] = "惡魔皮膚/護甲"
+L["Buff.DetectInvisibility"] = "偵測隱形"
 L["Buff.Thorns"] = "荊棘術"
 L["Buff.OathOfLight"] = "誓言之光"
 L["Buff.FearWard"] = "防護恐懼結界"
 -- Consumable
 L["Buff.AugmentRune"] = "增強符文"
 L["Buff.Flask"] = "精鍊"
+L["Buff.Elixir"] = "藥劑"
 L["Buff.DelveFood"] = "探究食物"
 L["Buff.Food"] = "食物"
 L["Buff.MageFood"] = "法師餐點"
@@ -411,6 +418,10 @@ L["Sidebar.Display"] = "顯示"
 L["Sidebar.Alerts"] = "警告"
 -- Externals (present-based display)
 L["Externals.Title"] = "外來增益"
+L["CombatBuffs.Title"] = "戰鬥增益"
+L["CombatBuffs.Note"] =
+    "這些增益效果僅在戰鬥中顯示。若您希望在戰鬥中看到某個增益效果，或是必須避免在戰鬥中持有某個效果，請將其設定在該列中。"
+L["CombatBuffs.NoneTracked"] = "請先在「增益 > 戰鬥增益」頁面中，追蹤至少一個增益。"
 L["Externals.NoneTracked"] = "首先在「增益」>「外來增益」頁面上追蹤至少一個增益。"
 L["Externals.Sound"] = "聲音警報"
 L["Externals.Sound.Tooltip"] =
@@ -739,12 +750,15 @@ L["Options.FelDomination.Desc"] =
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
 L["Options.PetDisplay"] = "寵物顯示"
-L["Options.PetDisplay.ExpandedDesc"] = "每個寵物召喚法術各自顯示為圖示"
+L["Options.PetDisplay.Generic"] = "通用圖示"
+L["Options.PetDisplay.GenericDesc"] = "單一的預設“無寵物”圖示"
+L["Options.PetDisplay.Summon"] = "召喚法術"
+L["Options.PetDisplay.SummonDesc"] = "將每個召喚寵物法術顯示為單獨的圖示"
+L["Options.PetDisplay.Mode"] = "寵物顯示模式"
 L["Options.PetDisplay.Mode.Desc"] = "設置缺失寵物提示的顯示方式。"
 L["Options.PetLabels"] = "寵物標簽"
-L["Options.PetLabels.Classes"] = "顯示標籤的職業"
-L["Options.PetLabels.Classes.Desc"] = "只在勾選職業的寵物上顯示寵物標籤。"
-L["Options.PetLabels.Desc"] = "在每個圖示下方顯示寵物名稱和專精。"
+L["Options.PetLabels.Classes"] = "標籤用於"
+L["Options.PetLabels.Classes.Desc"] = "寵物標籤僅顯示在已勾選類別的寵物身上。"
 
 -- ============================================================================
 -- OPTIONS: CONSUMABLE DISPLAY
@@ -765,6 +779,7 @@ L["Options.ItemDisplay.SubIconsDesc"] =
     "其他項目以小圖示的形式顯示在主圖示旁。\"顯示替代的\" 在「預設值」頁面上設定它們何時顯示。"
 L["Options.DisplayMode.Expanded"] = "展開"
 L["Options.ItemDisplay.ExpandedDesc"] = "將每個物品變體顯示為全尺寸圖示"
+L["Options.ItemDisplay.Mode"] = "消耗品物品顯示"
 L["Options.ItemDisplay.Mode.Desc"] =
     "設置具有多個變體的消耗品物品（例如各種精鍊類型）的顯示方式。"
 L["Options.SubIconSide"] = "替代方向"
@@ -830,6 +845,11 @@ L["Options.DelveFoodTimer.Desc"] =
     "進入探究後30秒，探究食物的提醒將隱藏。"
 
 -- ============================================================================
+-- OPTIONS: WHAT'S NEW
+-- ============================================================================
+L["WhatsNew.Tag"] = "新"
+
+-- ============================================================================
 -- OPTIONS: LAYOUT
 -- ============================================================================
 L["Options.Layout"] = "佈局"
@@ -863,6 +883,11 @@ L["Options.SearchCount"] = "%d 找到"
 L["Options.SearchEmpty"] = "沒有找到與此搜尋相符的提醒。"
 -- %s is the option name
 L["BuffPanel.EditOption"] = "編輯 %s"
+L["BuffPanel.TrackedItems"] = "追蹤的物品"
+L["BuffPanel.TrackedItems.Ignored"] = "追蹤的物品 (%d 忽略)"
+L["ConsumableItems.Search"] = "搜尋"
+L["ConsumableItems.Note"] = "此插件絕不會建議、使用或計算未勾選的物品。"
+L["ConsumableItems.NoMatch"] = "沒有符合搜尋條件的物品。"
 L["BuffPanel.Show"] = "顯示"
 L["BuffPanel.MageFoodContent"] = "何處"
 L["BuffPanel.MageFoodContent.All"] = "所有副本"
@@ -1527,3 +1552,19 @@ L["ConsumableItems.Search"] = "搜尋"
 L["ConsumableItems.Note"] = "插件絕不建議、使用或計算未勾選的物品。"
 
 L["ConsumableItems.NoMatch"] = "沒有符合搜尋條件的物品。"
+
+L["Options.PetLabels.Classes.Desc"] = "只在勾選職業的寵物上顯示寵物標籤。"
+
+L["Options.PetDisplay.ExpandedDesc"] = "每個寵物召喚法術各自顯示為圖示"
+
+L["Options.PetLabels.Classes"] = "顯示標籤的職業"
+
+L["BuffPanel.FoodMacro"] = "巨集"
+
+L["BuffPanel.FoodMacro.Hint"] = "點擊食用食物前執行，例如 /cast 影遁。多行內容請以 \\n 分隔。"
+
+L["Options.HideWhen.Taxi"] = "搭乘飛行路線時"
+
+L["Options.HideWhen.Taxi.Title"] = "搭乘飛行路線時隱藏"
+
+L["Options.HideWhen.Taxi.Desc"] = "搭乘飛行路線時隱藏所有增益提醒"

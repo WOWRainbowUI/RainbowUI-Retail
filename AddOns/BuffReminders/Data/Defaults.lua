@@ -90,6 +90,7 @@ end
 ---@field levelingMode BuffTrackingMode|"default"
 ---@field hideAllInVehicle boolean
 ---@field hideWhileMounted boolean
+---@field hideOnTaxi boolean
 ---@field hideInLegacyInstances boolean
 ---@field hideWhileLeveling boolean
 ---@field showMissingCountOnly boolean
@@ -135,6 +136,7 @@ BR.defaults = {
     levelingMode = BR.ByClient({ retail = "my_buffs", forever = "default" }),
     hideAllInVehicle = false,
     hideWhileMounted = false,
+    hideOnTaxi = true,
     hideInLegacyInstances = true,
     hideWhileLeveling = false,
     showMissingCountOnly = false,
@@ -250,6 +252,7 @@ BR.defaults = {
         preferReusableRunes = false,
         ignoredConsumableItems = {},
         placeAtPlayer = true,
+        foodMacroPrefix = "",
         petDisplayMode = "sub_icons",
         petLabels = true,
         petLabelSize = 11,
@@ -304,13 +307,13 @@ BR.defaults = {
             forever = {
                 WARRIOR = { "might", "kings", false },
                 ROGUE = { "might", "kings", false },
-                HUNTER = { "kings", "wisdom", false },
+                HUNTER = { "kings", "wisdom", "might" },
                 MAGE = { "wisdom", "kings", false },
                 WARLOCK = { "wisdom", "kings", false },
                 PRIEST = { "wisdom", "kings", false },
-                DRUID = { "wisdom", "kings", false },
-                SHAMAN = { "wisdom", "kings", false },
-                PALADIN = { "wisdom", "kings", false },
+                DRUID = { "wisdom", "kings", "might" },
+                SHAMAN = { "wisdom", "kings", "might" },
+                PALADIN = { "wisdom", "kings", "might" },
             },
         }),
         -- WoW Forever: "self" checks and blesses only the player.
