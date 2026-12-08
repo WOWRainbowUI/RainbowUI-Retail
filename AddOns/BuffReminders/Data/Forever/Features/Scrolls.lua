@@ -14,10 +14,14 @@ local ARCANE_INTELLECT = Lib.ARCANE_INTELLECT
 local POWER_WORD_FORTITUDE = Lib.POWER_WORD_FORTITUDE
 local DIVINE_SPIRIT = Lib.DIVINE_SPIRIT
 local Define = BR.BuffCatalog.Define
+---@class ScrollBlock
+---@field buff RankedBuff The class buff that replaces the scroll aura, and that a scroll at least as strong blocks
+---@field points number[] Base points of the stat effect of each rank
+
 ---@class ScrollStat
 ---@field items number[] Highest rank first
 ---@field auras number[] The aura of each rank
----@field conflicts number[] Class buff auras that replace the scroll aura
+---@field blocks? ScrollBlock
 ---@field beneficiaries? string Key in BR.BuffBeneficiaries. Absent: every class benefits
 
 local PickScroll
@@ -27,38 +31,43 @@ do
         { -- Agility
             items = { 10309, 4425, 1477, 3012 },
             auras = { 12174, 8117, 8116, 8115 },
-            conflicts = {},
             beneficiaries = "attackPower",
         },
         { -- Strength
             items = { 10310, 4426, 2289, 954 },
             auras = { 12179, 8120, 8119, 8118 },
-            conflicts = {},
             beneficiaries = "attackPower",
         },
         { -- Protection
             items = { 10305, 4421, 1478, 3013 },
             auras = { 12175, 8095, 8094, 8091 },
-            conflicts = {},
         },
         { -- Stamina
             items = { 10307, 4422, 1711, 1180 },
             auras = { 12178, 8101, 8100, 8099 },
-            conflicts = POWER_WORD_FORTITUDE.auraIDs,
+            blocks = { buff = POWER_WORD_FORTITUDE, points = { 16, 12, 8, 4 } },
         },
         { -- Intellect
             items = { 10308, 4419, 2290, 955 },
             auras = { 12176, 8098, 8097, 8096 },
-            conflicts = ARCANE_INTELLECT.auraIDs,
+            blocks = { buff = ARCANE_INTELLECT, points = { 16, 12, 8, 4 } },
             beneficiaries = "intellect",
         },
         { -- Spirit
             items = { 10306, 4424, 1712, 1181 },
             auras = { 12177, 8114, 8113, 8112 },
-            conflicts = DIVINE_SPIRIT.auraIDs,
+            blocks = { buff = DIVINE_SPIRIT, points = { 15, 11, 7, 3 } },
             beneficiaries = "spirit",
         },
     }
+    for _, stat in ipairs(SCROLLS) do
+        local blocks = stat.blocks
+        if blocks then
+            for i, auraID in ipairs(stat.auras) do
+                Lib.AddBlocker(blocks.buff, auraID, blocks.points[i])
+            end
+        end
+    end
 
     ---The highest usable scroll of the first stat that the player lacks and benefits from.
     ---@return number? itemID
@@ -69,7 +78,11 @@ do
             if not classes or classes[BR.GameContext.PLAYER_CLASS] then
                 for _, itemID in ipairs(stat.items) do
                     if getCount(itemID) > 0 and C_Item.IsUsableItem(itemID) then
-                        if not BR.Auras.Has("player", stat.auras) and not BR.Auras.Has("player", stat.conflicts) then
+                        local blocks = stat.blocks
+                        if
+                            not BR.Auras.Has("player", stat.auras)
+                            and not (blocks and BR.Auras.Has("player", blocks.buff.auraIDs))
+                        then
                             return itemID
                         end
                         break

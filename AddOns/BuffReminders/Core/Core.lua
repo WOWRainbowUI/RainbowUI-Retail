@@ -385,6 +385,7 @@ local RootSettings = {
     showOnlyInGroup = "VisibilityRefresh",
     hideAllInVehicle = "VisibilityRefresh",
     hideWhileMounted = "VisibilityRefresh",
+    hideOnTaxi = "VisibilityRefresh",
     hideWhileResting = "VisibilityRefresh",
     hideInLegacyInstances = "VisibilityRefresh",
     hideWhileLeveling = "VisibilityRefresh",
@@ -564,6 +565,7 @@ local DefaultSettingKeys = {
     preferReusableRunes = "DisplayRefresh",
     ignoredConsumableItems = "DisplayRefresh",
     placeAtPlayer = "DisplayRefresh",
+    foodMacroPrefix = "DisplayRefresh",
     -- Pet display mode
     petDisplayMode = "DisplayRefresh",
     petLabels = "DisplayRefresh",
