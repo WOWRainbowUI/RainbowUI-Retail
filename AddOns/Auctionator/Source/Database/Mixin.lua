@@ -56,7 +56,6 @@ function Auctionator.DatabaseMixin:SetPrice(dbKey, buyoutPrice, available)
 
   local cutoffDay = self.cutoffDay
 
-  local daysToRemove = {}
   -- Prune old days
   for day, _ in pairs(priceData.h) do
     if tonumber(day) <= cutoffDay then
@@ -161,19 +160,23 @@ function Auctionator.DatabaseMixin:GetPriceHistory(dbKey)
 
   local results = {}
 
-  local sortedDays = Auctionator.Utilities.TableKeys(itemData.h)
+  local sortedDays = GetKeysArray(itemData.h)
+  for index, day in ipairs(sortedDays) do
+    sortedDays[index] = tonumber(day)
+  end
   table.sort(sortedDays, function(a, b) return b < a end)
 
   for _, day in ipairs(sortedDays) do
+    local key = tostring(day)
     table.insert(results, {
      date = Auctionator.Utilities.PrettyDate(
-        tonumber(day) * 86400 + Auctionator.Constants.SCAN_DAY_0
+        day * 86400 + Auctionator.Constants.SCAN_DAY_0
      ),
      rawDay = day,
-     minSeen = itemData.l[day] or itemData.h[day],
-     maxSeen = itemData.h[day],
+     minSeen = itemData.l[key] or itemData.h[key],
+     maxSeen = itemData.h[key],
      -- Compatibility for when the a[vailable] field is unavailable
-     available = itemData.a and itemData.a[day],
+     available = itemData.a and itemData.a[key],
    })
  end
 

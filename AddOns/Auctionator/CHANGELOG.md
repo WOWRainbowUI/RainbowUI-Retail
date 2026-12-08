@@ -1,7 +1,7 @@
 # Auctionator
 
-## [358](https://github.com/TheMouseNest/Auctionator/tree/358) (2026-12-01)
-[Full Changelog](https://github.com/TheMouseNest/Auctionator/compare/357...358) 
+## [359](https://github.com/TheMouseNest/Auctionator/tree/359) (2026-12-06)
+[Full Changelog](https://github.com/TheMouseNest/Auctionator/compare/358...359) 
 
-- Update toc for 12.1.7  
-- Increase parts size to 10k  
+- Fix for number keys in database as day key  
+- Finally fix that off by one error for professions recipe AH searches  
