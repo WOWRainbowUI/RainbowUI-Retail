@@ -41,7 +41,6 @@ end
 
 local durationColoredFrames = setmetatable({}, weakMeta)
 local activeDurationFrames  = setmetatable({}, weakMeta)
-local hookedCooldowns       = setmetatable({}, weakMeta)
 local activeDurationFrameCount = 0
 local durationCacheSweepCounter = 0
 local durationColorTicker = nil
@@ -155,49 +154,18 @@ local function RemoveActiveDurationFrame(cdFrame)
 end
 
 -- =========================================================================
--- LIFECYCLE HOOKS (per-cooldown show/hide/done)
+-- LIFECYCLE (no script handlers)
 -- =========================================================================
+-- WoW 12.1.7 refuses a secret duration on a Cooldown that carries addon script
+-- handlers when addon code sets it ("Cannot be called with secrets due to
+-- existing script handlers"), which left LibActionButton bars and other addons'
+-- cooldowns blank in combat. Tracking therefore uses no scripts at all:
+-- * start: the Cooldown method hooks in HookBridge restyle the frame, and
+--   RefreshTrackedDurationColor activates it while it is visible;
+-- * clear: HookBridge's Clear hook drops the tracking;
+-- * finish or hide: the ticker finds the frame invisible and drops it.
 
 local StartTicker  -- forward ref
-
-local function OnTrackedCooldownShow(cooldown)
-    if not cooldown or StyleEngine.IsSecretValue(cooldown) or MCE:IsForbiddenCached(cooldown) then return end
-    if durationColoredFrames[cooldown] then
-        AddActiveDurationFrame(cooldown)
-        StartTicker()
-    end
-end
-
-local function OnTrackedCooldownHide(cooldown)
-    if not cooldown or StyleEngine.IsSecretValue(cooldown) then return end
-    RemoveActiveDurationFrame(cooldown)
-    if activeDurationFrameCount == 0 then StopTicker() end
-end
-
-local function OnTrackedCooldownDone(cooldown)
-    if not cooldown or StyleEngine.IsSecretValue(cooldown) then return end
-    DurationColor:ClearTrackedDurationColor(cooldown)
-end
-
-function DurationColor:EnsureCooldownLifecycleHooks(cooldown)
-    if not cooldown or hookedCooldowns[cooldown] or type(cooldown.HookScript) ~= "function" then
-        return
-    end
-
-    local state = frameState[cooldown]
-    if state and state.unitFrameCustomAura == true then
-        -- SetDurationCooldown owns the cooldown's secret Shown aspect. Its
-        -- Duration updates and Clear calls already arrive through HookBridge;
-        -- do not attach tainted visibility scripts to that secret aspect.
-        hookedCooldowns[cooldown] = true
-        return
-    end
-
-    cooldown:HookScript(STYLER_CONSTANTS.CooldownLifecycleEvents.OnShow, OnTrackedCooldownShow)
-    cooldown:HookScript(STYLER_CONSTANTS.CooldownLifecycleEvents.OnHide, OnTrackedCooldownHide)
-    cooldown:HookScript(STYLER_CONSTANTS.CooldownLifecycleEvents.OnDone, OnTrackedCooldownDone)
-    hookedCooldowns[cooldown] = true
-end
 
 -- =========================================================================
 -- DURATION OBJECT MANAGEMENT
@@ -263,8 +231,9 @@ local function IsCooldownVisibleSafe(cdFrame)
     end
 
     -- SetDurationCooldown gives the public cooldown a secret Shown aspect.
-    -- Visibility cannot be read in restricted contexts, but OnShow/OnHide and
-    -- OnCooldownDone still maintain the active set without declassifying it.
+    -- Visibility cannot be read in restricted contexts, but HookBridge's
+    -- duration and Clear hooks still maintain the active set without
+    -- declassifying it.
     local state = cdFrame and frameState[cdFrame] or nil
     return state and state.unitFrameCustomAura == true or false
 end
@@ -933,7 +902,6 @@ function DurationColor:RefreshTrackedDurationColor(cdFrame, sourceKey, config)
 
     local curve = GetColorCurve()
     if curve and ApplyCooldownDurationColor(cdFrame, sourceKey, config, curve) then
-        self:EnsureCooldownLifecycleHooks(cdFrame)
         durationColoredFrames[cdFrame] = sourceKey
         if IsCooldownVisibleSafe(cdFrame) then
             AddActiveDurationFrame(cdFrame)

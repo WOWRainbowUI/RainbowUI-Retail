@@ -66,22 +66,33 @@ function addon.GetFittedFontSize(frame, font, size, flags, enabled)
         size * (height - 2 * insetY) / metric.height))
 end
 
+local function OnWatchedSizeChanged(self)
+    local current = watched[self]
+    if not current or not current.enabled or pending[self] then return end
+    pending[self] = true
+    addon.RunNextFrame(function()
+        pending[self] = nil
+        current = watched[self]
+        if current and current.enabled then current.callback(self) end
+    end)
+end
+
+local function GetObjectTypeSafe(frame)
+    local ok, objectType = pcall(frame.GetObjectType, frame)
+    return ok and objectType or nil
+end
+
 function addon.WatchTextFit(frame, enabled, callback)
     if not frame or addon.IsSecretValue(frame) or not addon.CanAccessAllValues(frame) then return end
     local state = watched[frame]
     if not state then
         if not enabled or type(frame.HookScript) ~= "function" then return end
+        -- WoW 12.1.7 refuses secret durations on a Cooldown that carries addon
+        -- script handlers. Cooldowns are refitted on their next style pass
+        -- instead of on resize.
+        if GetObjectTypeSafe(frame) == "Cooldown" then return end
         state = {}
-        local ok = pcall(frame.HookScript, frame, "OnSizeChanged", function(self)
-            local current = watched[self]
-            if not current or not current.enabled or pending[self] then return end
-            pending[self] = true
-            addon.RunNextFrame(function()
-                pending[self] = nil
-                current = watched[self]
-                if current and current.enabled then current.callback(self) end
-            end)
-        end)
+        local ok = pcall(frame.HookScript, frame, "OnSizeChanged", OnWatchedSizeChanged)
         if not ok then return end
         watched[frame] = state
     end

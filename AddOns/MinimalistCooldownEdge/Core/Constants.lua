@@ -594,11 +594,6 @@ C.Adapter = {
 }
 
 C.Styler = {
-    CooldownLifecycleEvents = {
-        OnShow = "OnShow",
-        OnHide = "OnHide",
-        OnDone = "OnCooldownDone",
-    },
     CooldownMemberKeys = { "cooldown", "Cooldown", "chargeCooldown", "ChargeCooldown" },
     MaxCooldownOwnerScanDepth = 10,
     DefaultSwipeAlpha = 80,
