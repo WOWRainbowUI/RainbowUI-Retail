@@ -34,13 +34,14 @@ function Auctionator.CraftingInfo.DoTradeSkillReagentsSearch(schematicForm, quan
 
   local outputLink = C_TradeSkillUI.GetRecipeOutputItemData(recipeID, transaction:CreateOptionalCraftingReagentInfoTbl(), transaction:GetAllocationItemGUID()).hyperlink
 
-  table.insert(quantities, 0)
   if outputLink then
+    table.insert(quantities, 0)
     table.insert(possibleItems, outputLink)
     continuableContainer:AddContinuable(Item:CreateFromItemLink(outputLink))
   -- Special case, enchants don't include an output in the API, so we use a
   -- precomputed table to get the output
   elseif Auctionator.CraftingInfo.EnchantSpellsToItems[recipeID] then
+    table.insert(quantities, 0)
     local itemID = Auctionator.CraftingInfo.EnchantSpellsToItems[recipeID][1]
     table.insert(possibleItems, itemID)
     continuableContainer:AddContinuable(Item:CreateFromItemID(itemID))
