@@ -42,6 +42,9 @@ local function GetPrimaryClassResource(resource, fgColor, bgColor, t1, t2, t3)
       {limit = 0.7, color = t1 or fgColor},
       {limit = 0.9, color = t2 or fgColor},
       {limit = 1, color = t3 or fgColor},
+      {limit = 1, color = GetColor("FFFFFF")},
+      {limit = 1, color = GetColor("FFFFFF")},
+      {limit = 1, color = GetColor("FFFFFF")},
     },
     costOverlay = {
       color = {r = 0.2, g = 0.2, b = 0.2, a = 0.6},
@@ -84,7 +87,7 @@ local iconTexts = {
   },
   cooldown = {
     anchor = {},
-    scale = 1.40,
+    scale = 1.4,
     color = GetColor("FFFFFF"),
     visible = true,
     showFractions = false,
@@ -170,6 +173,7 @@ local Group = {
   layout = "horizontal",
   padding = 0.2,
   alpha = 1,
+  fadeAlpha = 0.5,
   scale = 1,
   alignment = "CENTER",
   entries = {},
@@ -594,10 +598,12 @@ addonTable.Designer.Defaults = {
       color = {r = 1, g = 1, b = 1},
     },
     texts = castBarTexts,
+    showDelayedFlash = true,
     colors = {
       casting = GetColor("fcf400"),
       channeling = GetColor("3EC637"),
       interrupted = GetColor("FC36E0"),
+      delayed = GetColor("a80f12"),
       uninterruptable = GetColor("83C0C3"),
       complete = GetColor("a3ff7b"),
 

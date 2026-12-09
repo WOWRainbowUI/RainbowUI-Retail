@@ -1,12 +1,14 @@
 # Coolinator
 
-## [191](https://github.com/TheMouseNest/Coolinator/tree/191) (2026-12-07)
-[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/190...191) 
+## [192](https://github.com/TheMouseNest/Coolinator/tree/192) (2026-12-08)
+[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/191...192) 
 
-- Action bar widgets: Fix aura not showing after exiting designer  
-- Action bar widgets: Hide + on empty slots  
-- Minor fixes and change default action bar aura swipe color  
-- Wait for macros before init  
-- Properly accommodate macros for action bar auras  
-- Fix initialisation order breaking macro based aura displays  
-- Cleanup  
+- Rerun migration and add it to the defaults  
+- Revert that formatter change, there was a good reason for doing it the old way  
+- Show durations above 10 minutes in the format 15m  
+- Fix migration for fade alpha setting on groups  
+- Tweak rounding on cooldowns  
+- Add group fade transparency customisation (#43)  
+- Tweak smoothing  
+- Show delayed casts (caused by being hit) better  
+- 12.2 PTR: Use private SVs  

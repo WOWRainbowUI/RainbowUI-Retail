@@ -37,11 +37,13 @@ do
     {
       threshold = 0,
       step = 0.1,
+      rounding = Enum.NumericRuleFormatRounding.Down,
       format = "%.1f",
     },
     {
       threshold = 3,
       step = 1,
+      rounding = Enum.NumericRuleFormatRounding.Down,
       format = "%d",
     },
     {
@@ -59,6 +61,17 @@ do
           step = 1,
         }
       }
+    },
+    {
+      threshold = 600,
+      format = MINUTE_ONELETTER_ABBR:gsub(" ", ""),
+      components = {
+        {
+          div = 60,
+          rounding = Enum.NumericRuleFormatRounding.Nearest,
+          step = 1,
+        },
+      }
     }
   })
 
@@ -67,6 +80,7 @@ do
     {
       threshold = 0,
       step = 1,
+      rounding = Enum.NumericRuleFormatRounding.Down,
       format = "%d",
     },
     {
@@ -83,6 +97,17 @@ do
           rounding = Enum.NumericRuleFormatRounding.Down,
           step = 1,
         }
+      }
+    },
+    {
+      threshold = 600,
+      format = MINUTE_ONELETTER_ABBR:gsub(" ", ""),
+      components = {
+        {
+          div = 60,
+          rounding = Enum.NumericRuleFormatRounding.Nearest,
+          step = 1,
+        },
       }
     }
   })
@@ -122,6 +147,17 @@ do
           step = 1,
         }
       }
+    },
+    {
+      threshold = 600,
+      format = MINUTE_ONELETTER_ABBR:gsub(" ", ""),
+      components = {
+        {
+          div = 60,
+          rounding = Enum.NumericRuleFormatRounding.Up,
+          step = 1,
+        },
+      }
     }
   })
 
@@ -147,6 +183,17 @@ do
           rounding = Enum.NumericRuleFormatRounding.Down,
           step = 1,
         }
+      }
+    },
+    {
+      threshold = 600,
+      format = MINUTE_ONELETTER_ABBR:gsub(" ", ""),
+      components = {
+        {
+          div = 60,
+          rounding = Enum.NumericRuleFormatRounding.Up,
+          step = 1,
+        },
       }
     }
   })

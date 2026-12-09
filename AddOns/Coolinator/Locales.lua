@@ -148,6 +148,7 @@ L["OIL"] = "Oil"
 
 L["LAYOUT"] = "Layout"
 L["TRANSPARENCY"] = "Transparency"
+L["FADE_TRANSPARENCY"] = "Fade transparency"
 L["PADDING"] = "Padding"
 L["VERTICAL"] = "Vertical"
 L["HORIZONTAL"] = "Horizontal"
@@ -196,6 +197,7 @@ L["CASTING"] = "Casting"
 L["CHANNELING"] = "Channeling"
 L["INTERRUPTED"] = "Interrupted"
 L["UNINTERRUPTABLE"] = "Uninterruptable"
+L["HIT_DELAY"] = "Hit delay"
 L["COMPLETED"] = "Completed"
 L["EMPOWERED_STAGE_1"] = "Empowered stage 1"
 L["EMPOWERED_STAGE_2"] = "Empowered stage 2"
@@ -613,6 +615,9 @@ L["THANKS_FOR_USING_COOLINATOR_DONATE"] = "感謝使用 Coolinator。請考慮�
 
 
 L["WHEN_MISSING_RESOURCES"] = "資源不足時"
+
+L["FADE_TRANSPARENCY"] = "淡出透明度"
+L["HIT_DELAY"] = "受擊延遲"
 local L = Locales.zhCN
 L["SHOW_HARMFUL_TYPE_BORDER"] = "显示减益类型边框"
 
@@ -962,3 +967,6 @@ Locales.zhTW["TARGET_WIDTH"] = "目標寬度"
 Locales.zhTW["TARGET_HEIGHT"] = "目標高度"
 Locales.zhCN["TARGET_WIDTH"] = "目标宽度"
 Locales.zhCN["TARGET_HEIGHT"] = "目标高度"
+
+L["FADE_TRANSPARENCY"] = "淡出透明度"
+L["HIT_DELAY"] = "受击延迟"

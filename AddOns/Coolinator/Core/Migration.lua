@@ -610,6 +610,31 @@ local function FixScalev38(group)
   end
 end
 
+local function CastDelayedv39(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "bar" and entry.resource.kind == "cast" then
+      entry.colors.delayed = GetColor("a80f12")
+      entry.showDelayedFlash = true
+    end
+    if entry.kind == "group" or entry.kind == "stack" then
+      CastDelayedv39(entry)
+    end
+  end
+end
+
+local function GroupFadeAlphav40(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "group" then
+      entry.fadeAlpha = entry.fadeAlpha or 0.5
+    end
+    if entry.kind == "group" or entry.kind == "stack" then
+      GroupFadeAlphav40(entry)
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -659,6 +684,10 @@ local steps = {
   ClassCostOverlayv34,
   FixScalev38,
   FixScalev38,
+  CastDelayedv39,
+  GroupFadeAlphav40,
+  GroupFadeAlphav40,
+  ClassThresholdsMorev36,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 
