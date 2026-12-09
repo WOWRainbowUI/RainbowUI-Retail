@@ -1,9 +1,9 @@
-## Interface: 120105, 120107
+## Interface: 120107
 
 ## Title: Leatrix Plus
 ## Notes: curseforge.com/wow/addons/leatrix-plus
 
-## Version: 12.1.22
+## Version: 12.1.23
 ## Author: Leatrix
 ## SavedVariables: LeaPlusDB
 ## LoadSavedVariablesFirst: true
