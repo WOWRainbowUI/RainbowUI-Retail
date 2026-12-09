@@ -1084,6 +1084,7 @@ end
 -- `build(layout)` appends this buff's extra controls to the panel body. A
 -- section too big for the drawer names an `editor` module instead: the drawer
 -- shows a door to the focused editor, which renders that module inline.
+-- `drawer(layout)` adds controls above that door.
 local SPECIAL_SECTIONS = {
     healthstone = {
         build = function(layout)
@@ -1187,6 +1188,32 @@ local SPECIAL_SECTIONS = {
                     BR.Config.Set("defaults.campLightFire", checked)
                 end,
             })
+        end,
+    },
+
+    sleepingBag = {
+        build = function(layout)
+            local minutesHolder = Components.Slider(body, {
+                label = L["BuffPanel.SleepingBagMinutes"],
+                labelWidth = 110,
+                sliderWidth = 90,
+                min = 0,
+                max = 10,
+                step = 1,
+                formatValue = function(val)
+                    return val == 0 and L["BuffPanel.SleepingBagMinutes.Inherited"] or (val .. " " .. L["Options.Min"])
+                end,
+                get = function()
+                    local seconds = BR.Config.Get("defaults.sleepingBagSeconds")
+                    return seconds and math.floor(seconds / 60) or 0
+                end,
+                tooltip = { title = L["BuffPanel.SleepingBagMinutes"], desc = L["BuffPanel.SleepingBagMinutes.Desc"] },
+                onChange = function(val)
+                    BR.Config.Set("defaults.sleepingBagSeconds", val > 0 and val * 60 or nil)
+                end,
+            })
+            tinsert(bodyHolders, minutesHolder)
+            layout:Add(minutesHolder, nil, COMPONENT_GAP)
         end,
     },
 
@@ -1455,24 +1482,8 @@ local SPECIAL_SECTIONS = {
     },
 
     food = {
-        build = function(layout)
-            AddPlaceAtPlayerCheckbox(layout)
-            AddDrawerHint(layout, L["BuffPanel.FoodMacro.Hint"])
-            local macro = Components.TextInput(body, {
-                label = L["BuffPanel.FoodMacro"],
-                labelWidth = DRAWER_LABEL_W,
-                width = DRAWER_FIELD_W,
-                get = function()
-                    return BR.Config.Get("defaults.foodMacroPrefix")
-                end,
-                onChange = function(text)
-                    BR.Config.Set("defaults.foodMacroPrefix", strtrim(text or ""))
-                end,
-            })
-            macro.editBox:SetMaxLetters(200)
-            tinsert(bodyHolders, macro)
-            layout:Add(macro, 26, COMPONENT_GAP)
-        end,
+        drawer = AddPlaceAtPlayerCheckbox,
+        editor = "FoodMacro",
     },
 
     flask = {
@@ -2302,6 +2313,9 @@ local function Show(info, anchor)
         local special = SPECIAL_SECTIONS[key]
         if special then
             local module = EditorModule(special)
+            if special.drawer then
+                special.drawer(layout)
+            end
             if module then
                 local editBtn = CreateButton(
                     drawerBody,

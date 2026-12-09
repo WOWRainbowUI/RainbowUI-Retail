@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.2.4
+## Version: v7.2.5
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -154,6 +154,7 @@ Options\Dialogs\LoadoutReminder.lua
 Options\Dialogs\RoguePoison.lua
 Options\Dialogs\Runeforge.lua
 Options\Dialogs\Reagents.lua
+Options\Dialogs\FoodMacro.lua
 Options\Dialogs\ConsumableItems.lua
 Options\Dialogs\BuffPanel.lua
 Options\Pages\Defaults.lua
