@@ -5,7 +5,9 @@
 local _, ns = ...
 
 ns.Events = {}
-ns.Metro = {}
+-- 共用層的 Libs/MiliUIWidgets/Metro.lua 先載入、已經放了 ns.Metro.New；這裡往同一張表
+-- 加 Add／Remove／Bind，不整張換掉（換掉會讓共用層那支變成死碼）
+ns.Metro = ns.Metro or {}
 
 local eventFrame = CreateFrame("Frame")
 
@@ -117,7 +119,19 @@ local function FlushNoRoute(tracker, event)
     end
 end
 
+local RefreshFrame
+
+-- unitToken 是**單位**（事件帶來的 token）。同一個 token 可能有兩個框在畫：隊伍裡的自己那格
+-- （partyplayer）畫 player、它的目標條畫 target（見 Core/Init.lua 的 ns.SELF_TWIN）⇒ 兩個框都刷。
+-- 自己那格沒生出來時 ns.frames 查不到，多一次查表而已
 local function RefreshUnit(unitToken, bucket, force, src)
+    RefreshFrame(unitToken, bucket, force, src)
+    local twin = ns.SELF_TWIN[unitToken]
+    if twin then RefreshFrame(twin, bucket, force, src) end
+end
+
+-- 刷一個框鍵（ns.frames 的鍵）
+function RefreshFrame(unitToken, bucket, force, src)
     local uf = ns.frames[unitToken]
     if not uf then return end
     if uf:IsVisible() then
@@ -144,7 +158,8 @@ end
 -- 副 token 在**註冊期**就一起收：玩家框同時收 player 與 vehicle、
 -- 寵物框同時收 pet 與 player。這樣進出載具時 uf.unit 換掉就好，事件完全不用重註冊。
 ------------------------------------------------------------
-local SECONDARY_TOKEN = { player = "vehicle", pet = "player" }
+-- 鍵是**框鍵**：隊伍裡的自己那格（partyplayer）跟真正的玩家框一樣跟載具，也收 vehicle
+local SECONDARY_TOKEN = { player = "vehicle", partyplayer = "vehicle", pet = "player" }
 local trackers = {}
 
 -- ⚠ 副 token 的事件要**擋掉**。上面那段讓一顆 tracker 同時收兩個 token，好處是
@@ -198,15 +213,22 @@ local function TrackerOnEvent(self, event, unit)
 end
 
 -- 單位框生出來時呼叫（SpawnUnitFrame）
+-- ⚠ tracker 用**框鍵**（uf.frameKey）當索引、註冊的是 token（uf.baseUnit）。隊伍裡的自己那格與真正的
+--   玩家框都畫 player：各自一顆 tracker、各自 RegisterUnitEvent("player")，C 端照樣兩顆都送 ⇒
+--   「player 的單位事件同時刷新兩個框」不必另外分派。用 token 當索引的話後生的那個會把 t.uf 搶走，
+--   真正的玩家框從此收不到任何單位事件。
+-- 副 token（載具）也照框鍵查：真正的玩家框與隊伍裡的自己那格收 vehicle（兩者都開 toggleForVehicle，見
+-- SpawnUnitFrame）；自己的目標條（target）不收。
 function ns.Events.AttachUnit(uf)
     local token = uf.baseUnit
-    local t = trackers[token]
+    local key = uf.frameKey or token
+    local t = trackers[key]
     if t then t.uf = uf; return end
     t = CreateFrame("Frame")
     t.uf = uf
     t:SetScript("OnEvent", TrackerOnEvent)
-    trackers[token] = t
-    local secondary = SECONDARY_TOKEN[token]
+    trackers[key] = t
+    local secondary = SECONDARY_TOKEN[key]
     for event in pairs(UNIT_EVENT_BUCKET) do
         -- 麵包屑同 Reg()：ADDON_ACTION_FORBIDDEN 不會說是哪個事件
         ns.trace = "RegisterUnitEvent(" .. event .. ")"
@@ -475,6 +497,13 @@ for event in pairs(SCOPED) do unitScoped[event] = true end
 local qA, qB = {}, {}
 local queue, queueN, queueQueued = qA, 0, false
 
+-- 延後派送的筆數（`/muf debug` 印每秒幾筆）。每筆配置一張小表：這兩條路刻意不做物件池——
+-- 高頻的單位事件（血量、能量、光環）走各框自己的 tracker 或綁 token，根本不經過這裡；
+-- 會進來的是換目標、施法、顯示隱藏這類低頻事件，回收表省不到東西，卻要在 taint 隔離這段最敏感的
+-- 程式裡多一種「表被重用」的出錯方式。哪天這裡的數字真的衝到每秒上百筆，再回頭看是誰沒綁 token。
+local stats = { global = 0, deferred = 0, since = GetTime(), byEvent = {} }
+ns.Events.stats = stats
+
 -- 這幾個是「換單位」的來源，進時間線（ns.LogRefresh）。收到與 flush 各記一行，
 -- 中間隔了幾幀、flush 當下目標框可不可見，全部看得到。其餘全域事件不記。
 local JOURNAL_EVENT = {
@@ -516,6 +545,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     local a = { n = select("#", ...), ... }
     a.event = event
     a.t = GetTime()
+    stats.global = stats.global + 1
+    stats.byEvent[event] = (stats.byEvent[event] or 0) + 1
     if JOURNAL_EVENT[event] then
         ns.LogRefresh("evt %s 收到", JOURNAL_EVENT[event])
     end
@@ -560,6 +591,7 @@ end
 function ns.Defer(fn, ...)
     local a = { n = select("#", ...), ... }
     a.fn = fn
+    stats.deferred = stats.deferred + 1
     dqN = dqN + 1
     dq[dqN] = a
     if not dqQueued then

@@ -414,16 +414,42 @@ end
 ------------------------------------------------------------
 
 -- 這個框現在要貼的宿主框（真實框找真實框、預覽孿生找孿生）；不錨定或找不到回 nil
-function ns.AnchorHost(uf, a)
+-- 配對用的是 uf.tokenIndex（token 裡的數字：party3target → 3），**不是** stackIndex（排第幾格）：
+-- 隊伍包含自己、自己排第一時 party1 在第 2 格，但 party1target 還是要貼 party1。
+-- 自己那格的目標條（selfSlot、沒有 tokenIndex）貼自己那格。
+-- 單格貼多格＝貼「畫面上的第 1 格」：自己排第一時是自己那格，不然是第 1 個 token
+-- （ns.UnitScreenRect 量的就是 frame.x/y 那一格，兩邊要對得上）。
+local SELF_FRAME_OF = { party = "partyplayer", partytarget = "partyplayertarget" }
+local function SelfHost(key, preview)
+    if preview then
+        return ns.Preview and ns.Preview.SelfTwinOf and ns.Preview.SelfTwinOf(key) or nil
+    end
+    local fk = SELF_FRAME_OF[key]
+    return fk and ns.frames[fk] or nil
+end
+
+-- stackIdx（可省）：照「排在第幾格」配對時改用這個數字，不讀 uf.stackIndex。只有自己那格會用到（它沒有 token 編號）——
+-- 戰鬥中歸位的座標表要預先算「隊友 n 人時自己排第 n＋1 格」各自貼誰（Core/PartySelf.lua 的 PS.SlotTable）
+function ns.AnchorHost(uf, a, stackIdx)
     if type(a) ~= "table" or not a.on or type(a.to) ~= "string" then return nil end
     if not uf or a.to == uf.unitKey then return nil end
-    local idx = uf.stackIndex or 1
     local host
-    if uf.isPreview then
-        host = ns.Preview and ns.Preview.TwinOf and ns.Preview.TwinOf(a.to, idx)
+    if uf.selfSlot and SELF_FRAME_OF[a.to] then
+        host = SelfHost(a.to, uf.isPreview)
     else
-        local tokens = ns.KEY_TOKENS[a.to]
-        host = tokens and ns.frames[tokens[idx]]
+        -- 自己那格貼到隊伍以外的多格單位（少見）：沒有 token 編號，照它排在第幾格配對
+        local idx = uf.tokenIndex or stackIdx or uf.stackIndex or 1
+        if uf.isPreview then
+            host = ns.Preview and ns.Preview.TwinOf and ns.Preview.TwinOf(a.to, idx)
+        else
+            local tokens = ns.KEY_TOKENS[a.to]
+            host = tokens and ns.frames[tokens[idx]]
+        end
+        -- 單格（沒有 tokenIndex）貼多格：自己那格排在第 1 格時改貼它
+        if not uf.tokenIndex and not uf.selfSlot and idx == 1 then
+            local me = SelfHost(a.to, uf.isPreview)
+            if me and me.stackIndex == 1 and not (host and host.stackIndex == 1) then host = me end
+        end
     end
     if host and host ~= uf then return host end
     return nil
@@ -438,14 +464,20 @@ function ns.DragDB(uf, fdb)
     return fdb
 end
 
--- 貼到宿主上；成功回 true。nx／ny 是畫面單位，SetPoint 的位移是框自己的單位 ⇒ 除回 scale
-function ns.SetAnchoredPoint(uf, a, host, nx, ny)
-    local point, relPoint = ns.DB.AnchorPoints(a)
+-- 錨定的位移：nx／ny 是畫面單位，SetPoint 的位移是框自己的單位 ⇒ 除回框現在的 scale（GetScale）
+local function AnchoredOffsets(uf, nx, ny)
     local s = uf:GetScale()
     if not s or s <= 0 then s = 1 end
+    return ns.P.Scale(nx or 0) / s, ns.P.Scale(ny or 0) / s
+end
+
+-- 貼到宿主上；成功回 true
+function ns.SetAnchoredPoint(uf, a, host, nx, ny)
+    local point, relPoint = ns.DB.AnchorPoints(a)
+    local ox, oy = AnchoredOffsets(uf, nx, ny)
     uf:ClearAllPoints()
     -- pcall：錨成一圈（宿主反過來依賴這個框）時 SetPoint 會拋錯，退回畫面座標
-    local ok = pcall(uf.SetPoint, uf, point, host, relPoint, ns.P.Scale(nx or 0) / s, ns.P.Scale(ny or 0) / s)
+    local ok = pcall(uf.SetPoint, uf, point, host, relPoint, ox, oy)
     if not ok then uf:ClearAllPoints() end
     return ok
 end
@@ -775,13 +807,32 @@ end)
 -- 小圖示（隊長、團標）不算：它們跨在框頂上是刻意的，本來就蓋在光環列上。
 -- 頭像的頭頂凸出框頂（六角頭像 ＋ 3D ＋ popout，鬥陣特攻 2，Elements/Portrait.lua）算：3D 模型框的上緣 ＝ 頭像頂往上 popout，
 --   減益列關掉的時候它就是這一格往上占到的最高處（不算的話下一格的頭會疊到上一格的框底）。其餘頭像不算（都在框裡）。
+-- 貼在每一格上方或下方的「隊伍的目標」（啟用、錨在隊伍框上、跟格子同一欄）連同它自己的光環列也算（CompanionSpan）；
+--   貼在左右側的不算。
 -- 全部是未縮放的框內單位，呼叫端再乘縮放。
 --
 -- 光環塊的範圍照 Elements/Auras.lua 的錨點語意：往上長（growth 帶 BT）時 y 是塊的**底**，
 -- 否則 y 是塊的頂；先直後橫（T／B 開頭）時排數與每排顆數對調。
 ------------------------------------------------------------
-local function AuraSpan(e)
+-- 一排式的光環（重要減益、減傷，ns.AURA_ROW）只算一排：顆數讀不到，多出來的換行是少見情況，
+-- 不為它撐大每一格的步距。往左長（RL）的 x 是右緣，但這裡只管上下，不影響
+local function RowSpan(e)
+    local g = e.growth or "LRTB"
+    local first = g:sub(1, 1)
+    local h = tonumber(e.h) or 0
+    if first == "T" or first == "B" then       -- 直排：一排 num 顆往上／往下
+        local n = math.max(1, tonumber(e.num) or 1)
+        local sp = tonumber(e.spacing) or 0
+        h = n * (h + sp) - sp
+    end
+    local y = tonumber(e.y) or 0
+    if g:find("BT", 1, true) then return y + h, y end
+    return y, y - h
+end
+
+local function AuraSpan(e, name)
     if type(e) ~= "table" or e.enabled == false then return nil end
+    if ns.AURA_ROW and ns.AURA_ROW[name] then return RowSpan(e) end
     local n = math.max(1, math.min(tonumber(e.maxCount) or 1, 40))
     local per = math.max(1, tonumber(e.perRow) or n)
     local g = e.growth or "LRTB"
@@ -794,8 +845,9 @@ local function AuraSpan(e)
     return y, y - height
 end
 
-function ns.AutoStackStep(udb)
-    local fdb, els = udb.frame, udb.elements or {}
+-- 一格往上、往下占到哪裡（框內單位、框頂 0、往下為負）：框本身、條、浮在框頂上的施法條、有開的光環列、頭頂凸出
+local function BodySpan(udb)
+    local fdb, els = udb.frame or {}, udb.elements or {}
     local top, bottom = 0, -(tonumber(fdb.h) or 30)     -- 框本身：頂 0、底 -h
     for _, name in ipairs({ "hpbar", "mpbar" }) do
         local e = els[name]
@@ -805,15 +857,16 @@ function ns.AutoStackStep(udb)
             bottom = math.min(bottom, y - (tonumber(e.h) or 0))
         end
     end
-    -- 有開的施法條浮在框頂上方（套用樣式時選「浮在框上方」，Core/Styles.lua 的 FloatCastbar）：條頂（含粗外框）也算。
+    -- 有開的施法條浮在框頂上方（套用樣式時選「浮在框上方」，Core/Styles/Assemble.lua 的 FloatCastbar）：條頂（含粗外框）也算。
     -- 減益列開著的時候它已經搬到條的上面、這段不起作用；關掉減益列時靠這段，條才不會伸進上一格。
     -- 只看框頂上方：蓋在框上的施法條（y ≤ 0，原本的排法）照舊不算
     local cb = els.castbar
     if type(cb) == "table" and cb.enabled ~= false and (tonumber(cb.y) or 0) > 0 then
         top = math.max(top, (tonumber(cb.y) or 0) + math.max(0, tonumber(cb.outline) or 0))
     end
-    for _, name in ipairs({ "buffs", "debuffs" }) do
-        local t, b = AuraSpan(els[name])
+    -- 光環列一律照 ns.AURA_ELEMENTS（Core/DB.lua）：框內的列 max／min 不會撐開，只有凸出框外的才算
+    for _, name in ipairs(ns.AURA_ELEMENTS or { "buffs", "debuffs" }) do
+        local t, b = AuraSpan(els[name], name)
         if t then
             top = math.max(top, t)
             bottom = math.min(bottom, b)
@@ -824,20 +877,83 @@ function ns.AutoStackStep(udb)
         local pop = tonumber(p.popout) or 0
         if pop > 0 then top = math.max(top, (tonumber(p.y) or 0) + pop) end
     end
+    return top, bottom
+end
+
+-- 貼在這一格上方或下方的「某某的目標」（隊伍的目標，frame.anchor 錨在隊伍框上）：它也占這一欄，
+-- 不算的話直排時它會壓到下一格（團隊風格、頭像方塊的目標條貼每一格正下方）。
+-- 照錨定幾何實算（同 ns.SetAnchoredPoint：point 貼宿主的 relPoint 再位移 x/y），換成宿主的框內單位：
+--   * x/y 是畫面單位 ⇒ ÷ 宿主的縮放；它自己的長度是它自己的單位 ⇒ × (它的縮放 ÷ 宿主的縮放)
+--   * 跟宿主左右錯開（貼在側邊、斜角）⇒ 不在這一欄裡、撞不到下一格 ⇒ 不算
+--   * 算的是它整個占的範圍：框、條、它自己開著的光環列（同 BodySpan）
+-- 只在它啟用而且錨在這個宿主上時才算；cdb 是 nil（呼叫端拿不到）＝ 照舊。回傳宿主框內單位的頂、底
+local function CompanionSpan(udb, cdb, hostKey)
+    if type(cdb) ~= "table" or not cdb.enabled or type(cdb.frame) ~= "table" then return nil end
+    local a = cdb.frame.anchor
+    if type(a) ~= "table" or not a.on or a.to ~= hostKey then return nil end
+    local hf, cf = udb.frame or {}, cdb.frame
+    local W, H = tonumber(hf.w) or 100, tonumber(hf.h) or 30
+    local sp, sc = ns.FrameScale(hf), ns.FrameScale(cf)
+    local k = sc / sp
+    local point, relPoint = ns.DB.AnchorPoints(a)
+    local FX, FY = ns.DB.PointFX, ns.DB.PointFY
+    local cw, ch = (tonumber(cf.w) or 100) * k, (tonumber(cf.h) or 30) * k
+    -- 宿主上的那一點（左緣 0、框頂 0、往下為負）＋ 位移
+    local ax = W * FX(relPoint) + (tonumber(a.x) or 0) / sp
+    local ay = -H * (1 - FY(relPoint)) + (tonumber(a.y) or 0) / sp
+    local left = ax - cw * FX(point)
+    if left >= W or left + cw <= 0 then return nil end
+    local ctop = ay + ch * (1 - FY(point))         -- 它的框頂（宿主單位）
+    local t, b = BodySpan(cdb)
+    return ctop + t * k, ctop + b * k
+end
+ns.StackCompanionSpan = CompanionSpan
+
+-- 多格單位 → 可能貼在每一格上下的那個單位（「隊伍的目標」）
+local STACK_COMPANION = { party = "partytarget" }
+ns.STACK_COMPANION = STACK_COMPANION
+
+-- cdb：貼在每一格旁邊的那個單位（STACK_COMPANION）的設定表。呼叫端給：真實框給存檔、預覽孿生給它正在用的那份（試穿中＝試穿的）。
+-- 不給（nil）＝ 不算它，跟以前一樣
+function ns.AutoStackStep(udb, cdb)
+    local fdb = udb.frame
+    local top, bottom = BodySpan(udb)
+    local ct, cb = CompanionSpan(udb, cdb, "party")
+    if ct then
+        top = math.max(top, ct)
+        bottom = math.min(bottom, cb)
+    end
     return (top - bottom) + (tonumber(fdb.stackGap) or 4)
 end
 
-function ns.ApplyFramePosition(uf)
-    if InCombatLockdown() then return end   -- uf 是 protected frame（SetScale 也受保護）
-    local fdb = uf.db.frame
+-- 這個框算自動步距時該拿哪一份「貼在旁邊的單位」設定：真實框 ＝ 存檔；預覽孿生 ＝ 預覽那份（試穿中是試穿的臨時表）
+function ns.StackCompanionDB(uf)
+    local key = uf and STACK_COMPANION[uf.unitKey]
+    if not key then return nil end
+    if uf.isPreview then
+        local P = ns.Preview
+        return P and P.TwinDBOf and P.TwinDBOf(key) or nil
+    end
+    return ns.GetUnitDB and ns.GetUnitDB(key) or nil
+end
+
+------------------------------------------------------------
+-- 這個框排在第 idx 格時要怎麼貼（純計算，不動框）。ns.ApplyFramePosition 照它貼；
+-- 隊伍裡的自己那格戰鬥中歸位的座標表（Core/PartySelf.lua 的 PS.SlotTable）也照它算 ⇒ 兩條路算式只有這一份。
+-- 回 { s, w, h, sx, sy, host, point, relPoint, hx, hy }：
+--   s／w／h   縮放與（框自己單位的）寬高，跟第幾格無關
+--   sx／sy    不錨定：框的 BOTTOMLEFT 貼 UIParent 的 BOTTOMLEFT 的位移（框自己的單位）
+--   host…     錨定且宿主找得到時才有：SetPoint(point, host, relPoint, hx, hy)；錨不上（一圈）時呼叫端退回 sx／sy
+-- ⚠ 錨定的位移照框**現在的** GetScale 除（同 ns.SetAnchoredPoint）⇒ 要在 SetScale(s) 之後呼叫
+------------------------------------------------------------
+-- 直線排法（growth／spacing）第 idx 格的畫面座標（跟 frame.x/y 同一套語意）。cdb 見 ns.AutoStackStep
+local function LineXY(udb, cdb, idx, s)
+    local fdb = udb.frame
     local x, y = fdb.x or 0, fdb.y or 0
-    -- 整框縮放：設定值是百分比（全域 × 個別，見 ns.FrameScale），w/h/元件座標全部維持
-    -- 「未縮放」的語意，放大縮小交給 SetScale ⇒ 調縮放不會動到任何一個既有數字。
-    local s = ns.FrameScale(fdb)
-    if uf.stackIndex and uf.stackIndex > 1 then
+    if idx and idx > 1 then
         -- 間距也跟著縮放：不跟的話放大後整疊首領框會互相重疊，
         -- 縮小後又散開一大片 —— 使用者要的是「整組一起變大」而不是「每格變大」。
-        local n = uf.stackIndex - 1
+        local n = idx - 1
         local growth = fdb.growth
         if growth == "RIGHT" or growth == "LEFT" then
             -- 橫排：間距是「格與格之間的空隙」，步距＝框寬＋空隙。不沿用直排的 spacing
@@ -847,7 +963,8 @@ function ns.ApplyFramePosition(uf)
             x = x + (growth == "RIGHT" and n or -n) * step
         else
             -- autoSpacing：步距照框與有開的光環列自動算，設定的只是剩下的空隙（見 ns.AutoStackStep）
-            local spacing = (fdb.autoSpacing and ns.AutoStackStep(uf.db) or fdb.spacing or 47) * s
+            -- 貼在每一格上下的隊伍的目標也算進去（ns.StackCompanionDB：真實框拿存檔、預覽拿試穿的那份）
+            local spacing = (fdb.autoSpacing and ns.AutoStackStep(udb, cdb) or fdb.spacing or 47) * s
             if growth == "UP" then
                 y = y + n * spacing
             else
@@ -855,6 +972,73 @@ function ns.ApplyFramePosition(uf)
             end
         end
     end
+    return x, y
+end
+
+------------------------------------------------------------
+-- 自由排列（frame.freeLayout，目前只有隊伍框有這個鍵）：每一格各自擺，不照 growth／spacing 排
+--
+--   frame.slots[n] = { x, y } ＝ **第 n＋1 格**的畫面座標，語意跟 frame.x/y 完全一樣（同一組 point／relPoint）。
+--   第 1 格就是 frame.x/y 本身（別的單位貼「隊伍框」貼的是它，ns.UnitScreenRect 量的也是它）。
+--   ⚠ 索引差 1 是故意的：表從 1 連續到 4，存檔與匯出字串（CBOR）都當一般陣列，不會出現缺 [1] 的稀疏表。
+--   讀寫一律走 ns.FreeSlot，別處不要自己算索引。
+--   * 「第幾格」是 uf.stackIndex（畫面上排第幾），不是 token：包含自己、誰排第一的規則照舊（Core/PartySelf.lua）。
+--   * 各格互相獨立：拖第 1 格不會帶著其他格走。所以拖之前要先把四格都寫成現在直線排法的位置（ns.SeedFreeSlots）——
+--     沒寫過的格子是照 frame.x/y 現算的，第 1 格一動它們就跟著跑。
+--   * 整組錨定在別的多格單位上時（第 n 格貼第 n 格）錨定優先，自由排列不作用。
+--   * 沒寫過的格子退回直線排法的位置 ⇒ 剛打開時畫面不會跳。
+------------------------------------------------------------
+function ns.FreeSlot(fdb, idx)
+    if not (fdb and fdb.freeLayout and idx and idx > 1) then return nil end
+    local sl = type(fdb.slots) == "table" and fdb.slots[idx - 1]
+    return type(sl) == "table" and sl or nil
+end
+
+-- 最多幾格（隊伍四個隊友＋自己）
+local FREE_SLOTS = 5
+
+-- 把還沒寫過的格子寫成直線排法現在的位置。uf：算直線位置用它正在用的那份設定（預覽孿生試穿中＝試穿的）；
+-- fdb：要寫進去的那份 frame 表（存檔），不給就是 uf.db.frame
+function ns.SeedFreeSlots(uf, fdb)
+    fdb = fdb or uf.db.frame
+    if type(fdb.slots) ~= "table" then fdb.slots = {} end
+    local s = ns.FrameScale(uf.db.frame)
+    local cdb = ns.StackCompanionDB(uf)
+    for idx = 2, FREE_SLOTS do
+        if type(fdb.slots[idx - 1]) ~= "table" then
+            local x, y = LineXY(uf.db, cdb, idx, s)
+            -- 不取整數：步距乘過縮放可以是半格（61 × 50%），取整數的話打開的當下那幾格會跳一下。拖過之後才是整數
+            fdb.slots[idx - 1] = { x = x, y = y }
+        end
+    end
+end
+
+-- 多格單位的這一格拖曳要寫回哪張表（nil ＝ 這一格不能拖）。fdb ＝ 要寫的那份 frame 表（存檔）
+--   第 1 格              照 ns.DragDB（錨定中寫 anchor、不然寫 frame）；拖了整組跟著走
+--   第 2 格起            只有自由排列（而且沒有整組錨定在別人身上）才能拖，寫那一格自己的 { x, y }
+-- 自由排列時先補齊四格（理由見上）。那一格的表沒有 point／relPoint ⇒ 記在 ns.SlotOwner，ns.AttachDrag 貼畫面時查它
+ns.SlotOwner = setmetatable({}, { __mode = "k" })
+function ns.StackDragDB(uf, fdb)
+    if not fdb then return nil end
+    local idx = uf.stackIndex or 1
+    local free = fdb.freeLayout and not ns.AnchorHost(uf, fdb.anchor)
+    if free then ns.SeedFreeSlots(uf, fdb) end
+    if idx <= 1 then return ns.DragDB(uf, fdb) end
+    if not free then return nil end
+    local sl = fdb.slots[idx - 1]
+    ns.SlotOwner[sl] = fdb
+    return sl
+end
+
+function ns.FramePlacement(uf, idx)
+    local fdb = uf.db.frame
+    -- 整框縮放：設定值是百分比（全域 × 個別，見 ns.FrameScale），w/h/元件座標全部維持
+    -- 「未縮放」的語意，放大縮小交給 SetScale ⇒ 調縮放不會動到任何一個既有數字。
+    local s = ns.FrameScale(fdb)
+    local x, y = LineXY(uf.db, ns.StackCompanionDB(uf), idx, s)
+    -- 自由排列：這一格有自己的座標就用它（沒寫過的退回上面的直線位置）
+    local sl = ns.FreeSlot(fdb, idx)
+    if sl then x, y = tonumber(sl.x) or x, tonumber(sl.y) or y end
     -- 單位框自己也要對齊實體像素：它沒對齊的話，底下所有元件再怎麼對齊都白搭。
     --
     -- ⚠ 不能直接 CENTER 對 CENTER 再 P.Scale 偏移量：P.Scale 只會把「長度」湊成整數
@@ -868,29 +1052,51 @@ function ns.ApplyFramePosition(uf)
     --   * 尺寸是框自己的單位，要用**框自己的** effective scale 湊整數像素（見 SnapAt）
     --   * SetPoint 的位移量也是框自己的單位，會被 scale 乘一次 ⇒ 算好畫面上的
     --     位移之後要再除回去，否則 150% 的框會連位置一起被推到 1.5 倍遠。
-    uf:SetScale(s)
     local eff = UIParent:GetEffectiveScale() * s
     local w, h = SnapAt(fdb.w or 100, eff), SnapAt(fdb.h or 30, eff)
-    uf:SetSize(w, h)
+    local pl = { s = s, w = w, h = h }
+    -- 不錨定：框的 point 貼畫面的 relPoint 再位移 x/y（預設兩個 CENTER＝框中心相對畫面中心）。
+    -- 照樣換算成左下角相對 UIParent 左下角（理由見上面那段），只是要算的那一點一般化了：
+    --   左下 x ＝ 畫面寬 × FX(relPoint) ＋ x − 框寬 × FX(point)，y 同理
+    local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
+    local vw, vh = w * s, h * s          -- 畫面上（UIParent 單位）的實際大小
+    local point, relPoint = ns.DB.ScreenPoints(fdb)
+    local FX, FY = ns.DB.PointFX, ns.DB.PointFY
+    pl.sx = ns.P.Scale(pw * FX(relPoint) + x - vw * FX(point)) / s
+    pl.sy = ns.P.Scale(ph * FY(relPoint) + y - vh * FY(point)) / s
     -- 錨定在別的單位框上（見上面 frame.anchor 的說明）：貼得上去就不走畫面座標
     local a = fdb.anchor
-    local host = ns.AnchorHost(uf, a)
-    if not (host and ns.SetAnchoredPoint(uf, a, host, a.x, a.y)) then
-        -- 不錨定：框的 point 貼畫面的 relPoint 再位移 x/y（預設兩個 CENTER＝框中心相對畫面中心）。
-        -- 照樣換算成左下角相對 UIParent 左下角（理由見上面那段），只是要算的那一點一般化了：
-        --   左下 x ＝ 畫面寬 × FX(relPoint) ＋ x − 框寬 × FX(point)，y 同理
+    local host = ns.AnchorHost(uf, a, idx)
+    if host then
+        pl.host = host
+        pl.point, pl.relPoint = ns.DB.AnchorPoints(a)
+        pl.hx, pl.hy = AnchoredOffsets(uf, a.x, a.y)
+    end
+    return pl
+end
+
+function ns.ApplyFramePosition(uf)
+    if InCombatLockdown() then return end   -- uf 是 protected frame（SetScale 也受保護）
+    uf:SetScale(ns.FrameScale(uf.db.frame))
+    local pl = ns.FramePlacement(uf, uf.stackIndex)
+    uf:SetSize(pl.w, pl.h)
+    local placed = false
+    if pl.host then
         uf:ClearAllPoints()
-        local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
-        local vw, vh = w * s, h * s          -- 畫面上（UIParent 單位）的實際大小
-        local point, relPoint = ns.DB.ScreenPoints(fdb)
-        local FX, FY = ns.DB.PointFX, ns.DB.PointFY
-        uf:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
-                    ns.P.Scale(pw * FX(relPoint) + x - vw * FX(point)) / s,
-                    ns.P.Scale(ph * FY(relPoint) + y - vh * FY(point)) / s)
+        -- pcall：錨成一圈（宿主反過來依賴這個框）時 SetPoint 會拋錯，退回畫面座標（同 ns.SetAnchoredPoint）
+        placed = pcall(uf.SetPoint, uf, pl.point, pl.host, pl.relPoint, pl.hx, pl.hy)
+    end
+    if not placed then
+        uf:ClearAllPoints()
+        uf:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pl.sx, pl.sy)
     end
     uf:SetFrameStrata(ns.db.global.strata or "LOW")
     -- 「隱藏時仍可點擊」的墊底按鈕照抄這裡算出來的位置（沒開過選項就沒有這顆）
     if uf.visCatcher then ns.Visibility.PlaceCatcher(uf) end
+    -- 隊伍裡的自己那格（與它的目標條）：位置的算式／設定可能變了 ⇒ 戰鬥中歸位的座標表下一幀重寫（Core/PartySelf.lua）
+    if uf.selfSlot and not uf.isPreview and ns.PartySelf and ns.PartySelf.QueueSlotSync then
+        ns.PartySelf.QueueSlotSync()
+    end
 end
 
 ------------------------------------------------------------
@@ -906,7 +1112,9 @@ function ns.ApplyFrameFade(uf)
     -- ⚠ key 用 baseUnit：進載具後 uf.unit 變 "vehicle"，這時若重跑 ApplySettings
     -- 會註冊 range_vehicle，而舊的 range_player 沒人 Unbind（Unbind 只認新 key）
     -- ⇒ 留一個孤兒項目在 metroEntries 裡繼續每 0.2 秒跑
-    local key = "range_" .. (uf.baseUnit or uf.unit)
+    -- ⚠ 再用框鍵（frameKey）不用 token：隊伍裡自己那格的目標條畫的也是 target，用 token 會跟真正的目標框
+    --   搶同一個 Metro 項目（後綁的蓋掉先綁的，另一個框的淡出就停了）。一般框的 frameKey 就是 token，鍵不變
+    local key = "range_" .. (uf.frameKey or uf.baseUnit or uf.unit)
     -- 玩家框永遠在距離內（設定頁也不給這個選項），舊存檔勾過的 true 在這裡失效，免得白輪詢
     if uf.isPreview or not uf.db.frame.fadeOutOfRange or (uf.baseUnit or uf.unit) == "player" then
         ns.Metro.Unbind(uf, key)
@@ -1167,7 +1375,7 @@ function ns.AccentColor()
 end
 
 -- 框的底板（frame.panel，預設關）：整個框矩形鋪半透明黑底＋1px 自己職業色的邊，就是套組的 HUD 皮。
--- 層級 0：在所有元件底下（元件層級從 0 起，開底板的樣式要把能量條墊到 2，見 Core/Styles.lua 的面板）
+-- 層級 0：在所有元件底下（元件層級從 0 起，開底板的樣式要把能量條墊到 2，見 Core/Styles/Layout.lua 的面板）
 -- frame.panelStyle（預設 "hud"＝上面那種）："pixel" ＝ 像素面板（Core/Shapes.lua 的 PixelFrame：缺角黑框＋深紫內填＋斜面，
 --   粗細 frame.panelPixel 版面單位，內填的 alpha 照 panelAlpha）；"neon" ＝ 霓虹面板（Core/Shapes.lua 的 NeonPanel：
 --   兩個角切角（frame.panelChamfer，panelFlip ＝ 右上＋左下）的深色內填＋掃描線＋單位色外框＋框外光暈）。
@@ -1371,7 +1579,7 @@ function ns.BuildElements(uf)
             end
         elseif uf.elements[def.name] then
             -- 設定表裡整個沒有這個元件、框上卻已經建過：設定表被整張換掉了（套用／復原樣式，
-            -- Core/Styles.lua —— 專注目標的頭像卡借了一個頭像元件，換回經典時那一欄消失）。
+            -- Core/Styles/Assemble.lua 的 Styles.Build —— 專注目標的頭像卡借了一個頭像元件，換回經典時那一欄消失）。
             -- 跟停用同一條路收掉；Refresh 的派發看不到 edb 也不會再更新它
             if def.disable then xpcall(def.disable, ns.ReportError, uf) end
             uf.elements[def.name]:Hide()
@@ -1580,23 +1788,60 @@ local function InstallMenuClassifierFix()
     end)
 end
 
+------------------------------------------------------------
+-- 這個框鍵現在該不該有框：那個單位啟用；隊伍裡的自己那格（與它的目標條）另外要隊伍框啟用、
+-- 勾了「包含自己」（Core/PartySelf.lua）。spawn、套用設定、關預覽放回真實框共用這一支
+------------------------------------------------------------
+function ns.FrameWanted(frameKey)
+    local udb = ns.GetUnitDB(ns.UNIT_KEYS[frameKey])
+    if not (udb and udb.enabled) then return false end
+    if ns.SELF_TOKEN[frameKey] then return ns.PartySelf.On() end
+    return true
+end
+
+-- 讓真實框接手顯示：真正的玩家框一直顯示，其餘交給 unit watch（單位存在才顯示）。
+-- 隊伍裡的自己那格畫的也是 player，但它要跟著隊伍框的顯示條件與停用走，一樣交給 unit watch
+-- （player 永遠存在 ⇒ 實際效果是一直顯示，藏它的是外層閘框）
+function ns.ShowRealFrame(uf)
+    if uf.frameKey == "player" then
+        uf:Show()
+    else
+        RegisterUnitWatch(uf, false)
+    end
+end
+
+-- unit 是**框鍵**（ns.FRAME_KEYS 裡的一個）；一般框就是 token，隊伍裡的自己那格是 partyplayer／partyplayertarget
 function ns.SpawnUnitFrame(unit)
     if ns.frames[unit] then return ns.frames[unit] end
     local unitKey = ns.UNIT_KEYS[unit]
     local udb = ns.GetUnitDB(unitKey)
-    if not udb or not udb.enabled then return end
+    if not udb or not ns.FrameWanted(unit) then return end
+    local selfToken = ns.SELF_TOKEN[unit]
+    local token = selfToken or unit
+    -- 載具切換（toggleForVehicle）：除了隊伍裡自己的目標條（單位 target，沒有載具可換）全部開。
+    -- 隊伍裡的自己那格（partyplayer）跟真正的玩家框一樣跟載具：點擊對調、副 token 的事件（Core/Events.lua）、
+    -- vehicleWatch（Units.lua）都照顧它，顯示面同樣由 ns.EvalActiveUnit 跟上
+    local vehicleSwap = (selfToken == nil) or (selfToken == "player")
 
     local uf = CreateFrame("Button", ns.GLOBAL_NAMES[unit], UIParent,
                            "SecureUnitButtonTemplate,BackdropTemplate")
-    uf.unit = unit
-    uf.baseUnit = unit          -- 載具切換會改 uf.unit，這個永遠是原始 token
+    uf.unit = token
+    uf.baseUnit = token         -- 載具切換會改 uf.unit，這個永遠是原始 token
+    uf.frameKey = unit          -- ns.frames 的鍵（見 Core/Init.lua 的 ns.SELF_TOKEN）
+    uf.selfSlot = selfToken and true or nil
     uf.unitKey = unitKey
     uf.db = udb
-    uf.cache = { unit = unit }
+    uf.cache = { unit = token }
     uf.elements = {}
     if ns.MULTI_UNIT_KEYS[unitKey] then
-        -- 排在第幾格（版面用）："boss3"、"boss3target"、"party3" 都取得到 3
-        uf.stackIndex = tonumber(unit:match("(%d)"))
+        -- 配對用的 token 編號："boss3"、"boss3target"、"party3" 都取得到 3（錨定時第 n 格貼第 n 格，ns.AnchorHost）
+        uf.tokenIndex = tonumber(unit:match("(%d)"))
+        -- 排在第幾格（版面用）：首領照 token；隊伍看「包含自己」怎麼排（Core/PartySelf.lua）
+        if unitKey == "party" or unitKey == "partytarget" then
+            uf.stackIndex = ns.PartySelf.IndexFor(unit)
+        else
+            uf.stackIndex = uf.tokenIndex
+        end
     end
     -- 「第幾隻首領」只給 bossN 本身（頭像拿它對地城手冊的 displayID）。
     -- bossNtarget 指的是首領在打的人、partyN 是隊友，都不能帶這個欄位
@@ -1634,18 +1879,21 @@ function ns.SpawnUnitFrame(unit)
     proxy:SetAttribute("type", "togglemenu")
     for i = 1, 5 do proxy:SetAttribute("type" .. i, "togglemenu") end
     proxy:SetAttribute("useparent-unit", true)     -- 單位跟著父框，載具切換也跟
-    proxy:SetAttribute("toggleForVehicle", true)
+    -- 跟 uf 一致（見上面 vehicleSwap）：右鍵選單在載具上開的是載具的
+    if vehicleSwap then proxy:SetAttribute("toggleForVehicle", true) end
     -- 不管「按鍵按下時施放」CVar 設哪邊都在放開那一下執行（/click 送的是放開邊緣）
     proxy:SetAttribute("useOnKeyDown", false)
     uf:SetAttribute("*type2", "macro")
     uf:SetAttribute("*macrotext2", "/click " .. proxyName)
     InstallMenuClassifierFix()                 -- 只裝一次，第一個框生成時順便
-    uf:SetAttribute("unit", unit)
+    uf:SetAttribute("unit", token)
     -- Ping：uf 本體不掛 mixin 也不設 ping-receiver，接收器全是模板原樣的子框，見 ns.ArmPingReceiver
     ns.ArmPingReceiver(uf, uf, unitKey == "player" and "player-resource" or "unit")
     -- 載具：讓 secure 端在點擊時自己把 player ↔ pet 對調（讀取時計算，不寫屬性，
     -- 所以戰鬥中也有效）。顯示面由 ns.EvalActiveUnit 跟上，見那裡的說明。
-    uf:SetAttribute("toggleForVehicle", true)
+    -- ⚠ 三件事要一起：toggleForVehicle（點擊）、副 token 的事件（Core/Events.lua 的 SECONDARY_TOKEN）、
+    --   vehicleWatch 的 EvalActiveUnit（Units.lua）。只開這個的話點下去選的是載具、畫面卻還是自己
+    if vehicleSwap then uf:SetAttribute("toggleForVehicle", true) end
     -- secure 端搬動 unit 屬性時同步顯示面
     -- ⚠ 這個掛勾也會被 RegisterUnitWatch 的 SetAttribute("statehidden") 從安全端
     --   叫到，工作一律丟到下一幀（同 OnShow 的 QueueShowRefresh）
@@ -1710,6 +1958,7 @@ function ns.SpawnUnitFrame(unit)
     xpcall(ns.DispelHighlight.Apply, ns.ReportError, uf)
     ns.ApplyFrameFade(uf)
 
+    -- 真正的玩家框（框鍵 player）一直顯示；隊伍裡的自己那格也是 player，但走 unit watch（見 ns.ShowRealFrame）
     if unit == "player" then
         uf:Show()
         ns.Refresh(uf, "unitchanged", nil, "spawn")
@@ -1777,62 +2026,66 @@ end)
 local BLIZZ_CASTBAR_UNITS = { player = true, pet = true }
 local castbarHandled = {}
 
+-- 一個框鍵的套用（ApplySettings 的迴圈本體）。wanted ＝ 這個框鍵現在該不該有框（ns.FrameWanted）
+local function ApplyFrameKey(unit, previewOpen)
+    local uf = ns.frames[unit]
+    if ns.FrameWanted(unit) then
+        if not uf then
+            uf = ns.SpawnUnitFrame(unit)
+            -- 登入後才啟用的單位：HideBlizzard 只在登入跑過，那時這格還沒生出來
+            -- （閘看 Spawned），不補跑就是暴雪原生框跟我們的框疊在一起直到 /reload
+            if uf then ns.HideBlizzardFrames() end
+            -- 預覽開著時真實框由 Preview 管：剛生出來的先藏，關窗 RestoreReal 再放出
+            if uf and previewOpen then
+                UnregisterUnitWatch(uf)
+                uf:Hide()
+            end
+        elseif uf then
+            ns.ApplyFramePosition(uf)
+            ns.BuildElements(uf)
+            -- 施法條剛建出來（設定頁「施法條 ⇒ 顯示」打開、或套用樣式時在彈窗選了重疊／不重疊）⇒ 補藏暴雪原生的那條。
+            -- 以前 HideBlizzardFrames 只在登入（與單位框中途生出來）時跑：登入時施法條是關的，那時暴雪的施法條沒被藏，
+            -- 之後再打開我們的，兩條疊在一起直到 /reload。它是冪等的、戰鬥中會自己排到脫戰（不過 ApplySettings 本身
+            -- 戰鬥中就延後了）。反過來（關掉我們的）暴雪的不會回來，照舊要 /reload（單向，見 Core/HideBlizzard.lua）
+            if BLIZZ_CASTBAR_UNITS[unit] and uf.elements.castbar and not castbarHandled[unit] then
+                castbarHandled[unit] = true
+                ns.HideBlizzardFrames()
+            end
+            ns.ApplyHighlight(uf)
+            ns.ApplyTargetHighlight(uf)
+            ns.ApplyHitArea(uf)
+            xpcall(ns.DispelHighlight.Apply, ns.ReportError, uf)
+            ns.ApplyFrameFade(uf)
+            -- 預覽開啟時真實框由 Preview 管顯示，這裡不搶（關窗時 RestoreReal 還原）
+            if not previewOpen then ns.ShowRealFrame(uf) end
+            -- 一律重畫（不再只在可見時）：顏色、文字內容這些是在 update 才套用的，
+            -- 只 build 不 refresh 會出現「改了下拉選單沒反應、動別的設定才一起生效」
+            -- force：設定套用必須畫下去，不能被同幀稍早的刷新去重掉
+            ns.Refresh(uf, "unitchanged", true, "settings")
+        end
+    elseif uf then
+        -- 停用（或隊伍裡的自己那格關掉了）：不再註冊 unit watch、藏起來。框刪不掉，留著等下次勾回來
+        UnregisterUnitWatch(uf)
+        uf:Hide()
+    end
+end
+
 function ns.ApplySettings(unitKey)
     if InCombatLockdown() then
         pendingApply[unitKey] = true
         return
     end
-    local udb = ns.GetUnitDB(unitKey)
     local previewOpen = ns.Preview and ns.Preview.IsOpen and ns.Preview.IsOpen()
-    for _, unit in ipairs(ns.UNITS) do
+    for _, unit in ipairs(ns.FRAME_KEYS) do
         if ns.UNIT_KEYS[unit] == unitKey then
-            local uf = ns.frames[unit]
-            if udb.enabled then
-                if not uf then
-                    uf = ns.SpawnUnitFrame(unit)
-                    -- 登入後才啟用的單位：HideBlizzard 只在登入跑過，那時這格還沒生出來
-                    -- （閘看 Spawned），不補跑就是暴雪原生框跟我們的框疊在一起直到 /reload
-                    if uf then ns.HideBlizzardFrames() end
-                    -- 預覽開著時真實框由 Preview 管：剛生出來的先藏，關窗 RestoreReal 再放出
-                    if uf and previewOpen then
-                        UnregisterUnitWatch(uf)
-                        uf:Hide()
-                    end
-                elseif uf then
-                    ns.ApplyFramePosition(uf)
-                    ns.BuildElements(uf)
-                    -- 施法條剛建出來（設定頁「施法條 ⇒ 顯示」打開、或套用樣式時在彈窗選了重疊／不重疊）⇒ 補藏暴雪原生的那條。
-                    -- 以前 HideBlizzardFrames 只在登入（與單位框中途生出來）時跑：登入時施法條是關的，那時暴雪的施法條沒被藏，
-                    -- 之後再打開我們的，兩條疊在一起直到 /reload。它是冪等的、戰鬥中會自己排到脫戰（不過 ApplySettings 本身
-                    -- 戰鬥中就延後了）。反過來（關掉我們的）暴雪的不會回來，照舊要 /reload（單向，見 Core/HideBlizzard.lua）
-                    if BLIZZ_CASTBAR_UNITS[unit] and uf.elements.castbar and not castbarHandled[unit] then
-                        castbarHandled[unit] = true
-                        ns.HideBlizzardFrames()
-                    end
-                    ns.ApplyHighlight(uf)
-                    ns.ApplyTargetHighlight(uf)
-                    ns.ApplyHitArea(uf)
-                    xpcall(ns.DispelHighlight.Apply, ns.ReportError, uf)
-                    ns.ApplyFrameFade(uf)
-                    -- 預覽開啟時真實框由 Preview 管顯示，這裡不搶（關窗時 RestoreReal 還原）
-                    if not previewOpen then
-                        if unit == "player" then
-                            uf:Show()
-                        else
-                            RegisterUnitWatch(uf, false)
-                        end
-                    end
-                    -- 一律重畫（不再只在可見時）：顏色、文字內容這些是在 update 才套用的，
-                    -- 只 build 不 refresh 會出現「改了下拉選單沒反應、動別的設定才一起生效」
-                    -- force：設定套用必須畫下去，不能被同幀稍早的刷新去重掉
-                    ns.Refresh(uf, "unitchanged", true, "settings")
-                end
-            elseif uf then
-                UnregisterUnitWatch(uf)
-                uf:Hide()
-            end
+            ApplyFrameKey(unit, previewOpen)
         end
     end
+    -- 自己那格的目標條在隊伍的目標底下，但有沒有它看的是**隊伍框**的「包含自己」⇒ 隊伍框套用時也要跟上
+    if unitKey == "party" then ApplyFrameKey("partyplayertarget", previewOpen) end
+    -- 隊伍框的排列（包含自己、自己排第幾）：每一格排第幾重算一次、全部重新定位
+    -- （隊伍的目標不錨定時跟著宿主那一格的位移，所以兩邊任一邊套用都整組重排）
+    if unitKey == "party" or unitKey == "partytarget" then ns.PartySelf.Restack(true) end
     -- 這個單位的框可能剛生出來（登入後才啟用）：貼著它的框原本退回了畫面座標，重貼一次
     ns.ReanchorDependents(unitKey)
     -- 玩家框的條寬／位置變了：底下那一疊（資源條、召喚物）照新的目標重排

@@ -52,6 +52,9 @@ local ELEMENT_LIST = {
     { key = "castbar",    label = L["Cast bar"] },
     { key = "buffs",      label = L["Buffs"] },
     { key = "debuffs",    label = L["Debuffs"] },
+    -- 重要減益與減傷：只有隊伍框的預設值有這兩個鍵（其他單位不出現）
+    { key = "important",  label = L["Important debuffs"] },
+    { key = "defensives", label = L["Defensives"] },
     { key = "icons",      label = L["Icons"] },
     { key = "inspect",    label = L["Inspect"] },
     { key = "texts",      label = L["Text"] },
@@ -115,6 +118,40 @@ end
 ------------------------------------------------------------
 -- 各元件的表單 spec
 ------------------------------------------------------------
+-- 自由排列的「排回一直線」鈕：把每一格的座標丟掉、照方向與間距從第一格重新排（Core/UnitFrame.lua 的 ns.SeedFreeSlots）。
+-- ⚠ 同下面的測試鈕：要宣告在 FrameSpecs 之前（寫在後面的話 FrameSpecs 抓到的是同名全域 nil）
+-- 沒開自由排列時沒有東西可重排 ⇒ 變暗點不動。custom 列的 refresh 只在開面板時跑，所以另外聽 SettingsApplied
+-- （開關被點之後會來）；面板重建時同一個鍵蓋掉上一顆按鈕的處理器
+local function FreeLayoutSeed(unitKey, reset)
+    local udb = ns.GetUnitDB(unitKey)
+    if not (udb and udb.frame) then return end
+    if reset then udb.frame.slots = {} end
+    ns.SeedFreeSlots({ db = udb, unitKey = unitKey })
+end
+local function FreeLayoutResetRow(unitKey)
+    return function(parent, x, y)
+        local btn = W.CreateButton(parent, L["Line up again"], "normal", 200, 22)
+        btn:SetPoint("LEFT", parent, "TOPLEFT", x, y - 15)
+        btn:SetScript("OnClick", function()
+            local udb = ns.GetUnitDB(unitKey)
+            if not (udb and udb.frame and udb.frame.freeLayout) then return end
+            FreeLayoutSeed(unitKey, true)
+            ns.ApplySettings(unitKey)
+        end)
+        local function Update()
+            local udb = ns.GetUnitDB(unitKey)
+            local on = udb and udb.frame and udb.frame.freeLayout and true or false
+            btn:SetEnabled(on)
+            btn:SetAlpha(on and 1 or 0.4)
+        end
+        Update()
+        ns.RegisterCallback("SettingsApplied", "freeLayoutReset_" .. unitKey, function(key)
+            if key == unitKey then Update() end
+        end)
+        return 30, Update
+    end
+end
+
 -- 驅散類型高亮的「測試」鈕：真的去中減益才看得到太麻煩，而且設定面板開著時真實框
 -- 是藏著的 ⇒ 在預覽孿生上把六種顏色輪播一遍（Elements/DispelHighlight.lua 的 DH.Test）。
 -- ⚠ 要宣告在 FrameSpecs 之前：local 寫在後面的話，FrameSpecs 裡抓到的是同名全域 nil
@@ -388,7 +425,7 @@ local function FrameSpecs(unitKey)
     local at = 3
     -- 隊伍框預設關，而且一開就會藏掉暴雪的隊伍框：啟用開關底下接著講清楚它是什麼、什麼時候出現
     if unitKey == "party" then
-        tinsert(list, at, { type = "text", label = L["Off by default. Shows the other four members of a 5-player party; hidden in raids. Turning it on hides the default party frames."] })
+        tinsert(list, at, { type = "text", label = L["Off by default. Shows the other members of a 5-player party, plus yourself when Include yourself is on; hidden in raids. Turning it on hides the default party frames."] })
         at = at + 1
     end
     -- 樣式快速選擇（Options/StylePicker.lua）：啟用開關（與隊伍那行說明）之後，每個單位框都有
@@ -401,18 +438,49 @@ local function FrameSpecs(unitKey)
     if ns.MULTI_UNIT_KEYS[unitKey] then
         -- 同一節（方向／間距）首領與隊伍共用，只有標題換
         tinsert(list, { type = "header", label = (unitKey == "party" or unitKey == "partytarget") and L["Party member layout"] or L["Multiple boss layout"] })
-        tinsert(list, { type = "dropdown", root = "frame", key = "growth", label = L["Grow direction"],
+        -- 隊伍框包含自己（Core/PartySelf.lua）：三個開關都存在隊伍框這一份，隊伍的目標照它（自己那格也有目標條）
+        if unitKey == "party" then
+            local INCLUDE_SELF = { root = "frame", key = "includeSelf" }
+            tinsert(list, { type = "toggle", root = "frame", key = "includeSelf", label = L["Include yourself"] })
+            tinsert(list, { type = "text", label = L["Adds a slot for you. With Party Target on, your slot gets a target bar too."] })
+            tinsert(list, { type = "toggle", root = "frame", key = "selfFirst", requires = INCLUDE_SELF,
+                            label = L["Put yourself first"] })
+            tinsert(list, { type = "text", label = L["Off: your slot follows the last party member and moves as people join or leave (out of combat)."] })
+            tinsert(list, { type = "toggle", root = "frame", key = "selfWhenSolo", requires = INCLUDE_SELF,
+                            label = L["Show yourself when not in a group"] })
+            tinsert(list, { type = "text", label = L["Your slot (and its target bar) stays up while solo; still hidden in raids."] })
+        end
+        -- 依職責排格（只有隊伍框有這個鍵，Core/PartySelf.lua 的 PS.RoleSlots）
+        if unitKey == "party" then
+            tinsert(list, { type = "toggle", root = "frame", key = "roleSlots", label = L["Arrange by role"] })
+            tinsert(list, { type = "text", label = L["Tank first, then healer, then damage dealers. With Free layout on, the slots are fixed instead: slot 1 is the tank, slot 2 the healer, slots 3 to 5 damage dealers, and a slot stays empty when nobody fills it. Frames move when you are out of combat."] })
+        end
+        -- 自由排列（只有隊伍框有這個鍵，Core/UnitFrame.lua 的 ns.FreeSlot）：開了之後方向與間距不作用 ⇒ 那三列變暗。
+        -- 打開的當下把每一格寫成現在直線排法的位置（畫面不跳，之後各拖各的）；關掉不丟座標，再打開就回到上次擺的
+        local LINE_ONLY
+        if unitKey == "party" then
+            LINE_ONLY = { root = "frame", key = "freeLayout", invert = true }
+            tinsert(list, { type = "toggle", root = "frame", key = "freeLayout", label = L["Free layout"],
+                            set = function(v)
+                                local u = ns.GetUnitDB(unitKey)
+                                u.frame.freeLayout = v and true or false
+                                if v then FreeLayoutSeed(unitKey, false) end
+                            end })
+            tinsert(list, { type = "text", label = L["Each slot is placed on its own: drag any slot in Edit Mode or with this window open. Slots start where the line layout put them; direction and spacing below stop applying."] })
+            tinsert(list, { type = "custom", label = "", build = FreeLayoutResetRow(unitKey), h = 30 })
+        end
+        tinsert(list, { type = "dropdown", root = "frame", key = "growth", label = L["Grow direction"], requires = LINE_ONLY,
                         items = { { text = L["Downward"], value = "DOWN" }, { text = L["Upward"], value = "UP" },
                                   { text = L["Rightward"], value = "RIGHT" }, { text = L["Leftward"], value = "LEFT" } } })
         local auto = udb and udb.frame and udb.frame.autoSpacing
         if auto then
             -- 自動步距（隊伍框）：框高與有開的光環列自動算，這裡調的只是剩下的空隙（ns.AutoStackStep）
-            tinsert(list, { type = "slider", root = "frame", key = "stackGap", label = L["Spacing"], min = 0, max = 60 })
+            tinsert(list, { type = "slider", root = "frame", key = "stackGap", label = L["Spacing"], min = 0, max = 60, requires = LINE_ONLY })
         else
-            tinsert(list, { type = "slider", root = "frame", key = "spacing", label = L["Spacing"], min = 20, max = 120 })
+            tinsert(list, { type = "slider", root = "frame", key = "spacing", label = L["Spacing"], min = 20, max = 120, requires = LINE_ONLY })
         end
         -- 橫排的間距另存一份（hSpacing＝格與格之間的空隙），理由見 ns.ApplyFramePosition
-        tinsert(list, { type = "slider", root = "frame", key = "hSpacing", label = L["Horizontal gap"], min = 0, max = 100 })
+        tinsert(list, { type = "slider", root = "frame", key = "hSpacing", label = L["Horizontal gap"], min = 0, max = 100, requires = LINE_ONLY })
         if auto then
             tinsert(list, { type = "text", label = L["When stacking up or down, room for the frame and for whichever buff and debuff rows are turned on is added automatically; Spacing is the empty space left between them. Horizontal gap is the empty space between frames when laid out left or right."] })
         else
@@ -616,6 +684,9 @@ local function TextListSpecs(list, unitKey, listName)
         tinsert(list, { type = "dropdown", sub = sub, sub2 = sub2, index = i, key = "flags", label = L["Outline"], items = Specs.FLAGS_ITEMS })
         tinsert(list, { type = "dropdown", sub = sub, sub2 = sub2, index = i, key = "justifyH", label = L["Horizontal align"], items = Specs.JUSTIFY_H_ITEMS })
         tinsert(list, { type = "dropdown", sub = sub, sub2 = sub2, index = i, key = "justifyV", label = L["Vertical align"], items = Specs.JUSTIFY_V_ITEMS })
+        -- 過長直接裁掉（Elements/Texts.lua 的 entry.clip；長相，不進保留清單）
+        tinsert(list, { type = "toggle", sub = sub, sub2 = sub2, index = i, key = "clip", label = L["Cut off long text"] })
+        tinsert(list, { type = "text", label = L["Text that doesn't fit is cut off at the edge, without shrinking the font or adding an ellipsis. Keeps a row of frames side by side at the same font size."] })
         tinsert(list, { type = "color", sub = sub, sub2 = sub2, index = i, key = "color", label = L["Color"] })
         tinsert(list, { type = "toggle", sub = sub, sub2 = sub2, index = i, key = "box", label = L["Backing box"] })
         tinsert(list, { type = "toggle", sub = sub, sub2 = sub2, index = i, key = "boxAccent", label = L["Class-colored box border"] })
@@ -1174,9 +1245,45 @@ end
 local FRIENDLY_ONLY_UNITS = { player = true, pet = true, party = true }
 ns.AURA_FRIENDLY_ONLY_UNITS = FRIENDLY_ONLY_UNITS
 
+local EXCLUDE_MARKER = {}       -- 佔位，有重要減益的單位（隊伍框）的減益列換成「不重複顯示重要減益」，其餘拿掉
 local BLACKLIST_MARKER = {}     -- 佔位，下面換成黑名單那一列（減益另加說明）
 local CANCEL_MARKER = {}        -- 佔位，玩家／目標框的增益換成右鍵取消，其餘單位拿掉
 local CANCEL_UNITS = { player = true, target = true }
+
+-- 「文字」那一節：層數與倒數。四個光環元件共用這一份（增益／減益列多一行層數錨點的說明：
+-- 那兩排的層數位置是玩家常調的，一排式的元件預設貼角落）
+-- 倒數上色：顏色表的形狀跟色塊控件一致（{ r, g, b }，警告／緊急兩段同一張表另帶 enabled、seconds），
+-- 路徑是 elements[name].durationColors[段名]，第三層用 index（SafeResolve 只是逐層查表，字串鍵也成立）。
+-- 點列表與邊界規則在 Core/AuraRecords.lua 的 DurationColorPoints
+local function AuraTextRows(list, name, anchorNote)
+    local COLOR_ON = { sub = name, key = "durationColor" }
+    tinsert(list, { type = "header", label = L["Text"] })
+    tinsert(list, { type = "toggle", sub = name, key = "showStack", label = L["Show stacks"] })
+    tinsert(list, { type = "slider", sub = name, key = "stackSize", label = L["Stack font size"], min = 6, max = 20 })
+    tinsert(list, { type = "dropdown", sub = name, key = "stackAnchor", label = L["Stack anchor"], items = Specs.ANCHOR_ITEMS })
+    tinsert(list, { type = "numbers", sub = name, label = L["Stack offset"],
+                    fields = { { key = "stackX", label = "X" }, { key = "stackY", label = "Y" } } })
+    if anchorNote then
+        tinsert(list, { type = "text", label = L["The anchor is which corner of the number sits on the same corner of the icon, so which way the offset pushes depends on it: from the top left, positive X goes right and negative Y goes down."] })
+    end
+    tinsert(list, { type = "toggle", sub = name, key = "durationText", label = L["Show countdown"] })
+    tinsert(list, { type = "slider", sub = name, key = "durationThreshold", label = L["Show within seconds"], min = 5, max = 600, step = 5 })
+    tinsert(list, { type = "text", label = L["The countdown is drawn by the game (12.1 addons can't read the remaining seconds); changing this rebuilds the icons."] })
+    tinsert(list, { type = "toggle", sub = name, key = "durationColor", label = L["Color by time left"],
+                    requires = { sub = name, key = "durationText" } })
+    tinsert(list, { type = "color", sub = name, sub2 = "durationColors", key = "normal", label = L["Normal"], hasAlpha = false })
+    tinsert(list, { type = "toggle", sub = name, sub2 = "durationColors", index = "warn", key = "enabled",
+                    label = L["Warning"], requires = COLOR_ON })
+    tinsert(list, { type = "slider", sub = name, sub2 = "durationColors", index = "warn", key = "seconds",
+                    label = L["Time left below (seconds)"], min = 1, max = 60 })
+    tinsert(list, { type = "color", sub = name, sub2 = "durationColors", key = "warn", label = L["Warning color"], hasAlpha = false })
+    tinsert(list, { type = "toggle", sub = name, sub2 = "durationColors", index = "crit", key = "enabled",
+                    label = L["Urgent"], requires = COLOR_ON })
+    tinsert(list, { type = "slider", sub = name, sub2 = "durationColors", index = "crit", key = "seconds",
+                    label = L["Time left below (seconds)"], min = 1, max = 60 })
+    tinsert(list, { type = "color", sub = name, sub2 = "durationColors", key = "crit", label = L["Urgent color"], hasAlpha = false })
+    tinsert(list, { type = "text", label = L["The game colors the countdown by the time left: the normal color, then the warning color, then the urgent color as it runs out. With both on, the one with fewer seconds wins near the end. Changing these rebuilds the icons."] })
+end
 
 local function AuraSpecs(name, unitKey)
     local list = {
@@ -1194,18 +1301,9 @@ local function AuraSpecs(name, unitKey)
           items = function() return ns.AuraFilterItems(name) end },
         { type = "toggle", sub = name, key = "onlyMine", label = L["Only show my own"] },
         { type = "text", label = L["Filtering is done by the game, not by a spell list — 12.1 addons can't read aura contents. The two settings stack: \"dispellable by me\" plus \"only my own\" shows only what you applied and can remove. Changing either rebuilds the icons."] },
+        EXCLUDE_MARKER,
         BLACKLIST_MARKER,
         CANCEL_MARKER,
-        { type = "header", label = L["Text"] },
-        { type = "toggle", sub = name, key = "showStack", label = L["Show stacks"] },
-        { type = "slider", sub = name, key = "stackSize", label = L["Stack font size"], min = 6, max = 20 },
-        { type = "dropdown", sub = name, key = "stackAnchor", label = L["Stack anchor"], items = Specs.ANCHOR_ITEMS },
-        { type = "numbers", sub = name, label = L["Stack offset"],
-          fields = { { key = "stackX", label = "X" }, { key = "stackY", label = "Y" } } },
-        { type = "text", label = L["The anchor is which corner of the number sits on the same corner of the icon, so which way the offset pushes depends on it: from the top left, positive X goes right and negative Y goes down."] },
-        { type = "toggle", sub = name, key = "durationText", label = L["Show countdown"] },
-        { type = "slider", sub = name, key = "durationThreshold", label = L["Show within seconds"], min = 5, max = 600, step = 5 },
-        { type = "text", label = L["The countdown is drawn by the game (12.1 addons can't read the remaining seconds); changing this rebuilds the icons."] },
     }
 
     for i = #list, 1, -1 do
@@ -1219,6 +1317,15 @@ local function AuraSpecs(name, unitKey)
             end
             tremove(list, i)
             for j = #rows, 1, -1 do tinsert(list, i, rows[j]) end
+        elseif list[i] == EXCLUDE_MARKER then
+            tremove(list, i)
+            -- 只有設定表裡有重要減益元件的單位（隊伍框，Core/DB.lua）才有這個鍵（Core/AuraRecords.lua 的 ExcludeImportant）
+            local udb = ns.GetUnitDB(unitKey)
+            if name == "debuffs" and type(udb) == "table" and type(udb.elements) == "table"
+                    and type(udb.elements.important) == "table" then
+                tinsert(list, i, { type = "text", label = L["While Important Debuffs is on, this row leaves out the kinds that row already shows, so the same debuff is never drawn twice. If this row is set to show only one of those kinds, it stays empty."] })
+                tinsert(list, i, { type = "toggle", sub = name, key = "excludeImportant", label = L["Don't repeat important debuffs"] })
+            end
         elseif list[i] == CANCEL_MARKER then
             tremove(list, i)
             -- 別人身上的增益取消不了，只有玩家框與目標框有這個鍵（Core/DB.lua）
@@ -1231,6 +1338,80 @@ local function AuraSpecs(name, unitKey)
             end
         end
     end
+    AuraTextRows(list, name, true)
+    return list
+end
+
+------------------------------------------------------------
+-- 重要減益（隊伍框）：一排小圖示、五類各一組（Core/AuraRecords.lua）
+-- 層數與倒數那幾列跟增益／減益列同一套（AuraTextRows，Elements/Auras.lua 的 BuildStyle 共用）
+------------------------------------------------------------
+
+local function ImportantSpecs()
+    local list = {
+        { type = "toggle", sub = "important", key = "enabled", label = L["Show"] },
+        { type = "text", label = L["The debuffs that matter most on this party member, one row: boss mechanics, priority debuffs, crowd control, raid debuffs and debuffs you can dispel. The game decides what belongs where; addons can't read aura contents in 12.1."] },
+        { type = "header", label = L["Position and layout"] },
+        Pos("important"),
+        { type = "numbers", sub = "important", label = L["Icon size"], fields = { { key = "w", label = L["Width"] }, { key = "h", label = L["Height"] } } },
+        { type = "dropdown", sub = "important", key = "growth", label = L["Grow direction"], items = {
+            { text = L["Left to right, downward"], value = "LRTB" },
+            { text = L["Left to right, upward"], value = "LRBT" },
+        } },
+        { type = "slider", sub = "important", key = "num", label = L["Icon count"], min = 1, max = 6 },
+        { type = "slider", sub = "important", key = "spacing", label = L["Spacing"], min = 0, max = 10 },
+        { type = "slider", sub = "important", key = "border", label = L["Border width"], min = 1, max = 3 },
+        { type = "slider", sub = "important", key = "centerOn", label = L["Center on the first"], min = 0, max = 6 },
+        { type = "text", label = L["0 keeps X as the left edge of the row. 1 puts the first icon's center on X and the rest grow to the right; 2 centers the first two, and so on. The game doesn't tell addons how many icons are showing, so the row can't re-center itself."] },
+        { type = "header", label = L["Categories"] },
+        { type = "toggle", sub = "important", sub2 = "cats", key = "bossRole", label = L["Boss and role debuffs"] },
+        { type = "text", label = L["Debuffs the game marks as boss mechanics or as aimed at a role (tank, healer)."] },
+        { type = "toggle", sub = "important", sub2 = "cats", key = "priority", label = L["Priority debuffs"] },
+        { type = "text", label = L["Debuffs the game marks as high priority."] },
+        { type = "toggle", sub = "important", sub2 = "cats", key = "cc", label = L["Crowd control"] },
+        { type = "text", label = L["Stuns, fears, silences and other effects that stop the player from acting."] },
+        { type = "toggle", sub = "important", sub2 = "cats", key = "raid", label = L["Raid debuffs"] },
+        { type = "text", label = L["Debuffs the game's own raid frames would show."] },
+        { type = "toggle", sub = "important", sub2 = "cats", key = "dispel", label = L["Dispellable by me"] },
+        { type = "text", label = L["Debuffs your current specialization can remove."] },
+        { type = "text", label = L["The order above is the priority: a debuff that fits several categories shows once, in the first one."] },
+        { type = "header", label = L["Duration"] },
+        { type = "toggle", sub = "important", key = "short", label = L["Short unmarked debuffs"] },
+        { type = "slider", sub = "important", key = "shortSeconds", label = L["At most (seconds)"], min = 2, max = 30 },
+        { type = "text", label = L["Debuffs from NPCs that the game doesn't mark at all but run out within this many seconds (bomb markers and the like). Always one icon, shown first."] },
+        { type = "toggle", sub = "important", key = "limit", label = L["Hide long boss and priority debuffs"] },
+        { type = "slider", sub = "important", key = "limitSeconds", label = L["Longer than (seconds)"], min = 10, max = 600, step = 5 },
+        { type = "text", label = L["Only affects boss/role and priority debuffs. Debuffs without a duration are hidden too while this is on; crowd control and dispellable debuffs always show."] },
+        { type = "header", label = L["Badges"] },
+        { type = "toggle", sub = "important", key = "bossBadge", label = L["Boss badge (!)"] },
+        { type = "text", label = L["A yellow ! in the top-left corner of boss and role debuffs."] },
+        { type = "toggle", sub = "important", key = "dispelBadge", label = L["Dispel badge (+)"] },
+        { type = "text", label = L["A white + in the top-right corner of debuffs your current specialization can remove. Follows spec and talent changes (out of combat)."] },
+    }
+    -- 兩個秒數滑桿不閘：表單的 requires 只支援勾選，滑桿下面的灰字講清楚它跟哪個勾選走
+    AuraTextRows(list, "important")
+    tinsert(list, { type = "text", label = L["The icon count is the limit for the first category that has something; every other category adds at most one more, so with all five showing the row holds up to the icon count + 4."] })
+    tinsert(list, { type = "text", label = L["If the regular Debuffs row is also on, it leaves out the kinds shown here (Don't repeat important debuffs, on its page)."] })
+    return list
+end
+
+-- 減傷（隊伍框）：重大減傷、外部減傷兩組
+local function DefensiveSpecs()
+    local list = {
+        { type = "toggle", sub = "defensives", key = "enabled", label = L["Show"] },
+        { type = "text", label = L["Defensive cooldowns on this party member, as the game marks them. The two lists don't overlap."] },
+        { type = "header", label = L["Position and layout"] },
+        Pos("defensives"),
+        { type = "numbers", sub = "defensives", label = L["Icon size"], fields = { { key = "w", label = L["Width"] }, { key = "h", label = L["Height"] } } },
+        { type = "dropdown", sub = "defensives", key = "growth", label = L["Grow direction"], items = Specs.GROWTH_ITEMS },
+        { type = "slider", sub = "defensives", key = "num", label = L["Icon count"], min = 1, max = 6 },
+        { type = "slider", sub = "defensives", key = "spacing", label = L["Spacing"], min = 0, max = 10 },
+        { type = "header", label = L["Categories"] },
+        { type = "toggle", sub = "defensives", key = "big", label = L["Major defensives"] },
+        { type = "toggle", sub = "defensives", key = "ext", label = L["External defensives"] },
+    }
+    AuraTextRows(list, "defensives")
+    tinsert(list, { type = "text", label = L["The icon count is the limit for the first list that has something; the other adds at most one more."] })
     return list
 end
 
@@ -1321,6 +1502,8 @@ local function SpecsFor(unitKey, elementKey)
     if elementKey == "castbar" then return CastbarSpecs() end
     if elementKey == "buffs" then return AuraSpecs("buffs", unitKey) end
     if elementKey == "debuffs" then return AuraSpecs("debuffs", unitKey) end
+    if elementKey == "important" then return ImportantSpecs() end
+    if elementKey == "defensives" then return DefensiveSpecs() end
     if elementKey == "icons" then return IconSpecs(els) end
     if elementKey == "inspect" then return InspectSpecs() end
     -- 資源條的控件清單跟著專精走、每次現算（Options/Tab_Resource.lua）
@@ -1602,7 +1785,20 @@ local function Init()
     -- 整個 elementChips，這時還沒有任何一顆被 RefreshChips 藏起來）。
     -- 高度改跟著目前單位算的話，切單位時 chipLine 與底下整張表單會上下彈；
     -- chip 少的單位底下空一排，穩定比緊湊重要。單排時 20+2＝22，與原本相同。
-    local chipRows = W.FlowRows(elementChips, ChipRowWidth(), CHIP_GAP_X)
+    -- 例外：只有玩家框才有的三顆（魔力條、資源條、召喚物）跟只有隊伍框才有的兩顆（重要減益、減傷）
+    -- 永遠不會同時出現 ⇒ 兩組各扣掉另一組算一次、取大的。全部一起算的話，繁中原本剛好一排的玩家框
+    -- 會被那兩顆擠成兩排，每個單位的表單都往下多空一排
+    local PLAYER_ONLY = { manabar = true, classpower = true, totem = true }
+    local PARTY_ONLY = { important = true, defensives = true }
+    local function Without(skip)
+        local out = {}
+        for _, chip in ipairs(elementChips) do
+            if not skip[chip.id] then out[#out + 1] = chip end
+        end
+        return out
+    end
+    local chipRows = math.max(W.FlowRows(Without(PARTY_ONLY), ChipRowWidth(), CHIP_GAP_X),
+                              W.FlowRows(Without(PLAYER_ONLY), ChipRowWidth(), CHIP_GAP_X))
     chipRow:SetHeight(chipRows * CHIP_H + (chipRows - 1) * CHIP_GAP_Y + CHIP_ROW_PAD)
 
     -- 切換列下方一條淡線
@@ -1773,7 +1969,7 @@ function ns.Options.RebuildUnitPanel(unitKey, elementKey, keepScroll)
 end
 
 ------------------------------------------------------------
--- 套用／復原樣式之後（Core/Styles.lua 的 Finish）
+-- 套用／復原樣式之後（Core/Styles/Assemble.lua 的 Finish）
 --
 -- 一次換掉的是整個單位的設定：尺寸、文字條數、元件開關全部可能變。走同一套失效機制：
 --   * 這幾個單位**其他**的快取面板直接丟（下次點進去重建；範圍是全部單位時全部都丟）

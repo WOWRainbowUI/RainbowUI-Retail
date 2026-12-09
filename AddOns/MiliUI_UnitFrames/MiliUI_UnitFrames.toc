@@ -6,7 +6,7 @@
 ## Category: UnitFrame
 ## Category-zhCN: 头像
 ## Author: Mili
-## Version: 1.6.7
+## Version: 2.1.4
 ## X-Website: https://github.com/MiliUIPackage/MiliUI
 ## IconTexture: Interface\Icons\inv_pet_riverotter_red
 ## SavedVariables: MiliUI_UnitFrames_DB
@@ -33,7 +33,17 @@ Core\Init.lua
 Core\Secret.lua
 Core\Media.lua
 Core\DB.lua
+Core\Migrations.lua
 Core\Styles.lua
+Core\Styles\Basic.lua
+Core\Styles\Layout.lua
+Core\Styles\Ink.lua
+Core\Styles\Shape.lua
+Core\Styles\Craft.lua
+Core\Styles\Ow.lua
+Core\Styles\Raid.lua
+Core\Styles\Assemble.lua
+Core\Styles\Rebase.lua
 Core\Colors.lua
 Core\Cache.lua
 Core\Events.lua
@@ -42,7 +52,9 @@ Core\Visibility.lua
 Core\Interrupt.lua
 Core\Tags.lua
 Core\Registry.lua
+Core\AuraRecords.lua
 Core\UnitFrame.lua
+Core\PartySelf.lua
 Core\Ink.lua
 Core\Shapes.lua
 Core\PingMark.lua
@@ -84,4 +96,5 @@ Libs\MiliUIWidgets\BlizzOptions.lua
 Options\Blizzard.lua
 Options\Minimap.lua
 EditMode.lua
+Debug.lua
 Api.lua

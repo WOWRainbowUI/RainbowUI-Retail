@@ -53,7 +53,7 @@ ns.Options.StylePicker = Picker
 -- 套用範圍（只活在這次登入：每次開設定頁預設「只套用這個單位」比較不會手滑）
 local scope = "unit"
 
--- 套用時的選項（Core/Styles.lua 的 Styles.OPTIONS）：[樣式 id] = 這次登入在彈窗裡挑過的（只活在記憶體）。
+-- 套用時的選項（Core/Styles/Assemble.lua 的 Styles.OPTIONS）：[樣式 id] = 這次登入在彈窗裡挑過的（只活在記憶體）。
 -- 試穿與彈窗的預選依序看：這次挑過的 → 這個單位存檔裡套用中的（udb.styleOpts，樣式要對得上）→ 預設。
 -- 施法條的「不顯示」不記（Styles.StoredChoices 的 noStore）：事實是開關本身，預選另外看開關（Styles.CastbarPreselect）
 local lastChoices = {}
@@ -61,7 +61,8 @@ local function InitialChoices(unitKey, id)
     if lastChoices[id] then return lastChoices[id] end
     local udb = ns.GetUnitDB(unitKey)
     if udb and udb.style == id then return udb.styleOpts end
-    return nil
+    -- 沒挑過、也不是套用中的那一款 ⇒ 施法條從不重疊開始（Styles.CASTBAR_DEFAULT）；不能用的單位照原本的排法
+    return Styles.DefaultChoices()
 end
 
 local LABELS            -- [樣式 id] = 顯示名
@@ -75,8 +76,8 @@ end
 
 -- 會改長相的選項（沒有 apply 的）選了哪一個，接成一串顯示名（表單那一列的灰字）；沒有要列的 ⇒ nil
 -- 施法條（Styles.CASTBAR_OPTION）：這個單位的施法條關著 ⇒ 列「不顯示」（看開關，不看存檔：不顯示不存進 styleOpts）；
--- 開著 ⇒ 存的不重疊／重疊跟這個單位原本的樣子不一樣才列（不然每款後面都掛著「重疊」）；
--- 這個單位不能用那個選擇（照原本的排法）或沒有施法條 ⇒ 不列
+-- 開著 ⇒ 實際的排法（存的不重疊／重疊；沒存、這個單位不能用 ⇒ 這款原本的樣子）不是沒挑過時的那個（不重疊）才列，
+-- 不然每款後面都掛著「不重疊」；沒有施法條 ⇒ 不列
 local function ChoiceSummary(id, raw, unitKey)
     local ch, parts = Styles.ResolveChoices(id, raw), {}
     for _, opt in ipairs(Styles.OptionList(id)) do
@@ -91,8 +92,8 @@ local function ChoiceSummary(id, raw, unitKey)
                 local dcb = def and def.elements and def.elements.castbar
                 v, show = "hidden", not (type(dcb) == "table" and dcb.enabled == false)
             else
-                local mode = Styles.CastbarChoice(id, unitKey, v)
-                show = (mode == "separate" or mode == "overlap") and mode ~= Styles.CastbarNaturalFor(id, unitKey)
+                v = Styles.CastbarChoice(id, unitKey, v) or Styles.CastbarNaturalFor(id, unitKey)
+                show = (v == "separate" or v == "overlap") and v ~= Styles.CASTBAR_DEFAULT
             end
         end
         if show then
@@ -137,7 +138,9 @@ local FILL_HOVER = { 0.23, 0.23, 0.23, 1 }      -- 同 normal 按鈕的滑過
 -- 水墨樣式另外帶墨跡的矩形（ink，Core/Ink.lua 的 Geometry，跟畫面上貼的同一支）與頭像的圓形／圓相：
 -- 四款的條排法一樣，不畫墨跡的話四張卡長得一模一樣。墨跡與圓相**不算進** l/t/r/b
 -- （縮放照舊只看條與頭像，墨跡伸出去的部分裁掉，見 DrawSkeleton）
-local function Skeleton(u)
+-- styleId 在 Styles.CARD_AURAS 裡（團隊風格）：收在框裡的光環列也畫成小方塊（auras；不算進 l/t/r/b，都在框裡）——
+-- 那款的長相就是格子裡的三排光環，只畫兩條的話跟精簡條分不出來
+local function Skeleton(u, styleId)
     local els = u and u.elements or {}
     local items = {}
     local function add(kind, e, level)
@@ -218,8 +221,29 @@ local function Skeleton(u)
             end
         end
     end
+    -- 光環列的小方塊：照實際的錨點語意（growth 前兩字 ＝ 水平方向、x 是起點那一側；BT ＝ y 是底）與 centerOn 擺，
+    -- 一排最多三顆（重要減益 num、增益 min(每排, 上限)）。開關不看：卡片畫的是這款的長相（減傷預設關也畫）
+    local auras
+    local spec = Styles.CARD_AURAS and Styles.CARD_AURAS[styleId]
+    if spec then
+        auras = {}
+        for _, a in ipairs(spec) do
+            local e = els[a.name]
+            if type(e) == "table" then
+                local w, h, sp = tonumber(e.w) or 0, tonumber(e.h) or 0, tonumber(e.spacing) or 0
+                local n = math.min(3, tonumber(e.num) or math.min(tonumber(e.perRow) or 3, tonumber(e.maxCount) or 3))
+                local g = e.growth or "LRTB"
+                local x0 = (tonumber(e.x) or 0) - (ns.AuraRecords and ns.AuraRecords.CenterShift(e) or 0)
+                local top = (tonumber(e.y) or 0) + (g:find("BT", 1, true) and h or 0)
+                for i = 0, n - 1 do
+                    local x = g:sub(1, 2) == "RL" and ((tonumber(e.x) or 0) - (i + 1) * w - i * sp) or (x0 + i * (w + sp))
+                    auras[#auras + 1] = { x = x, y = top, w = w, h = h, c = a.color }
+                end
+            end
+        end
+    end
     return { items = items, l = l or 0, t = t or 0, r = r or 1, b = b or -1, sandwich = sandwich, ink = ink,
-             decor = decor, panel = panel, papers = papers }
+             decor = decor, panel = panel, papers = papers, auras = auras }
 end
 
 local function Rect(parent, sub, x, y, w, h, r, g, b)
@@ -476,6 +500,17 @@ local function DrawSkeleton(sch, sk, s, schW, schH)
                        rw, rh, false, schW, schH, ar, ag, ab)
         end
     end
+    -- 收在框裡的光環列（Skeleton 的 auras）：畫在比示意圖區高一層的子框上 ⇒ 壓在兩條上（同畫面上光環蓋過血條）
+    if sk.auras and #sk.auras > 0 then
+        local af = CreateFrame("Frame", nil, sch)
+        af:SetAllPoints(sch)
+        af:SetFrameLevel(sch:GetFrameLevel() + 2)
+        for _, a in ipairs(sk.auras) do
+            local X, Y = ox + (a.x - sk.l) * s, oy - (sk.t - a.y) * s
+            Rect(af, 0, X, Y, a.w * s, a.h * s, 0, 0, 0)
+            Rect(af, 1, X + px, Y - px, a.w * s - 2 * px, a.h * s - 2 * px, a.c[1], a.c[2], a.c[3])
+        end
+    end
 end
 
 ------------------------------------------------------------
@@ -504,7 +539,7 @@ local function BuildCards(parent, unitKey)
     -- 各樣式的骨架與共用縮放
     local skels, maxW, maxH = {}, 1, 1
     for i, def in ipairs(Styles.LIST) do
-        local sk = Skeleton(Styles.Build(unitKey, def.id))
+        local sk = Skeleton(Styles.Build(Styles.CardUnit(unitKey, def.id), def.id), def.id)
         skels[i] = sk
         maxW = math.max(maxW, sk.r - sk.l)
         maxH = math.max(maxH, sk.t - sk.b)
@@ -653,7 +688,7 @@ end
 ------------------------------------------------------------
 -- 套用選項的彈窗（2026-12-01 使用者要求；取代對戰原本「搬過去／留在原位」那個兩鈕彈窗）
 --
--- 樣式有要玩家挑的東西（Core/Styles.lua 的 Styles.OptionList：對戰搬不搬位置、一個入口底下的幾種變體、每款共用的施法條…）
+-- 樣式有要玩家挑的東西（Core/Styles/Assemble.lua 的 Styles.OptionList：對戰搬不搬位置、一個入口底下的幾種變體、每款共用的施法條…）
 -- 時，樣式庫的「套用樣式」先跳這個，挑完按彈窗裡的「套用樣式」才真的套；沒有選項的樣式照舊直接套。
 --   版面由上往下：標題＝樣式名（區段標題）→ 每個選項一節：白字小標、一排選項按鈕（選中的 primary、其餘 normal——
 --   開關型的「開」＝ primary，.claude/notes/project-miliui-button-variants.md；放不下換排）、底下灰字（選項的說明，
@@ -986,7 +1021,7 @@ local function CurrentRow(unitKey)
         local function Mini(id, opts, sig)
             local k = id .. "|" .. (sig or "")
             if minis[k] == nil then
-                local sk = Skeleton(Styles.Build(unitKey, id, opts))
+                local sk = Skeleton(Styles.Build(Styles.CardUnit(unitKey, id), id, opts), id)
                 local sw, sh = sk.r - sk.l, sk.t - sk.b
                 if sw <= 0 or sh <= 0 then
                     minis[k] = false
