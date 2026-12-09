@@ -1,15 +1,12 @@
 ## Interface: 120107, 120007, 16001
 ## Title: MiliUI Aura Enhance
-## Title-zhTW: |cff33A3FF[光環]|r 光環時間美化
 ## Title-zhCN: |cff4488FF[MiliUI]|r 米利的光环美化
 ## Notes: Restyles the duration and stack text on Blizzard's buff and debuff icons: font, size, outline and position. The text itself is never touched.|n|n|cffffd200Usage: |r/maura opens settings.
-## Notes-zhTW: MiliUI Aura Enhance|n|n米利的光環美化。|n|n調整增益／減益圖示的時間文字與堆疊層數：字型、大小、描邊與位置，不修改文字內容。|n|n|cffffd200使用方法: |r/maura 開啟設定。
 ## Notes-zhCN: MiliUI Aura Enhance|n|n米利的光环美化。|n|n调整增益／减益图标的时间文字与堆叠层数：字体、大小、描边与位置，不修改文字内容。|n|n|cffffd200使用方法: |r/maura 打开设置。
 ## Category: Interface
-## Category-zhTW: 介面
 ## Category-zhCN: 界面
 ## Author: Mili
-## Version: 1.3.10
+## Version: 1.3.11
 ## X-Website: https://github.com/MiliUIPackage/MiliUI
 ## IconTexture: Interface\Icons\Spell_Holy_WordFortitude
 ## SavedVariables: MiliUI_AuraEnhance_DB, MiliUI_AuraEnhanceDB
@@ -17,6 +14,11 @@
 ## OptionalDeps: LibSharedMedia-3.0
 
 # 像素工具單獨排最前面：其他模組也吃 ns.P
+
+## Title-zhTW: |cff33A3FF[光環]|r 光環時間美化
+## Notes-zhTW: MiliUI Aura Enhance|n|n米利的光環美化。|n|n調整增益／減益圖示的時間文字與堆疊層數：字型、大小、描邊與位置，不修改文字內容。|n|n|cffffd200使用方法: |r/maura 開啟設定。
+## Category-zhTW: 介面
+
 Libs\MiliUIWidgets\PixelPerfect.lua
 Libs\MiliUIWidgets\Secret.lua
 Libs\MiliUIWidgets\Errors.lua
