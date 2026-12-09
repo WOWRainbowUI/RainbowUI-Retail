@@ -1,20 +1,21 @@
-## DefaultState: disabled
 ## Interface: 120107, 120007, 16001
 ## Title: Cell
-## Version: r321_MiliUI
+## Version: r323_MiliUI
 ## Author: enderneko
 ## X-Flavor: Mainline
 ## SavedVariables: CellDB, CellDBBackup, CellDebugLog
 ## AddonCompartmentFunc: Cell_OnAddonCompartmentClick
 ## IconTexture: Interface\AddOns\Cell\Media\icon.tga
-## Title-zhTW: |cffFF7F00[團隊]|r 框架 (Cell)
-## Notes-zhTW: Cell |n|n簡單好用的團隊框架，可自訂外觀，並且提供滑鼠點擊快速施法和其他功能。|n|n|cffffd200使用方法: |r點團隊框架左上方的小方塊，進行設定。
 ## Category: Interface
-## Category-zhTW: 單位框架
 
 ## X-Curse-Project-ID: 409666
 ## X-Wago-ID: qv63LLKb
 ## X-WoWI-ID: 26244
+
+## Title-zhTW: |cffFF7F00[團隊]|r 框架 (Cell)
+## Notes-zhTW: Cell |n|n簡單好用的團隊框架，可自訂外觀，並且提供滑鼠點擊快速施法和其他功能。|n|n|cffffd200使用方法: |r點團隊框架左上方的小方塊，進行設定。
+## Category-zhTW: 單位框架
+## DefaultState: disabled
 
 Locales\LoadLocales.xml
 
