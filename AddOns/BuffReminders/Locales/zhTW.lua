@@ -1559,9 +1559,7 @@ L["Options.PetDisplay.ExpandedDesc"] = "每個寵物召喚法術各自顯示為�
 
 L["Options.PetLabels.Classes"] = "顯示標籤的職業"
 
-L["BuffPanel.FoodMacro"] = "巨集"
 
-L["BuffPanel.FoodMacro.Hint"] = "點擊食用食物前執行，例如 /cast 影遁。多行內容請以 \\n 分隔。"
 
 L["Options.HideWhen.Taxi"] = "搭乘飛行路線時"
 
