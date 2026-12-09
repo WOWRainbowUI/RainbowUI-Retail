@@ -1,4 +1,13 @@
-﻿12.1.22 - 2nd December 2026
+﻿12.1.23 - 9th December 2026
+- Added a new option 'Hide bag bar' ('Frames').  If checked, you can hide the bag bar or set which bags you want to show.
+- For 'Enhance tooltip' ('Interface'), the configuration panel now has tabs.  Added 'Show item level' and 'Show talent spec' for player tooltips.  Item level is color coded depending on the quality of the character's gear.  Added 'Apply to all tooltips' for cursor anchor so tooltips such as action bar buttons can now use your chosen anchor.
+- For 'Remove transforms' ('System'), there is a new custom tab where you can enter any spell ID and that spell will be removed when it's applied to your character.  There is a new button to list your recent buffs so you can add any of them to your list simply by clicking them.  This makes adding new spells to the list very easy and you don't need to know the spell ID to do it.
+- For 'Mute game sounds' ('System'), 'Remove transforms' ('System') and 'Sell junk automatically' ('Automation'), you can now import and export the custom lists.  This has many uses including adding multiple entries at a time, backing up your lists or transferring your lists to other addons (such as Leatrix Sounds).  Importing adds to your list and removes nothing so you can use it to add many items to your list in one go.
+- For 'Class colored frames' ('Frames'), you can now show the pet frame in class color.  The target and focus settings now also apply to player pets too.
+- For 'Show info card' ('Interface'), fixed an issue which caused player item levels to be shown higher than they should be.  The card will now show the game's official average item level and it will be color coded.
+- Fixed an issue with 'Set keybindings' ('Settings') which caused the keybinds to not be set on login if you were in combat at the time.
+
+12.1.22 - 2nd December 2026
 - For 'Easy item destroy' ('System'), you can now set the yes button delay and the rarity that the delay is for (from no delay to 3 seconds).  The default is to have no delay.  That minor glitch showing a flicker of the insertion point is fixed.  Thank you for the feedback.
 - Minor fixes to the search options feature.
 
