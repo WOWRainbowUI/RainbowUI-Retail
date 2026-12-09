@@ -1568,3 +1568,23 @@ L["Options.HideWhen.Taxi"] = "搭乘飛行路線時"
 L["Options.HideWhen.Taxi.Title"] = "搭乘飛行路線時隱藏"
 
 L["Options.HideWhen.Taxi.Desc"] = "搭乘飛行路線時隱藏所有增益提醒"
+
+L["FoodMacro.Name"] = "食物巨集"
+
+L["FoodMacro.Note"] = "點擊食物圖示時，會在使用食物前後執行這些指令。"
+
+L["FoodMacro.Before"] = "進食前"
+
+L["FoodMacro.After"] = "進食後"
+
+L["FoodMacro.Preview"] = "點擊時執行的巨集"
+
+L["FoodMacro.FoodLine"] = "/use <你的食物>"
+
+L["BuffPanel.SleepingBagMinutes"] = "剩餘幾分鐘時提醒"
+
+L["BuffPanel.SleepingBagMinutes.Inherited"] = "沿用設定"
+
+L["BuffPanel.SleepingBagMinutes.Desc"] = "設定睡袋增益剩餘多少分鐘時提醒。選擇沿用設定時，使用到期提醒設定。"
+
+L["CustomBuff.Action.MacroHint"] = "例如 /use item:12345\n/use 13"
