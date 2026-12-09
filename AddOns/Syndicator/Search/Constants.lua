@@ -183,6 +183,7 @@ addonTable.Search.Constants.KeywordGroupOrder = {
   addonTable.Locales.GROUP_WEAPON_TYPE,
   addonTable.Locales.GROUP_ARMOR_TYPE,
   addonTable.Locales.GROUP_STAT,
+  addonTable.Locales.GROUP_DAMAGE_TYPE,
   addonTable.Locales.GROUP_SOCKET,
 
   addonTable.Locales.GROUP_TRADE_GOODS,
@@ -408,4 +409,4 @@ if addonTable.Constants.IsEra then
   end
 end
 
-Syndicator.Search.Constants = {KeywordGroupOrder = addonTable.Search.KeywordGroupOrder}
+Syndicator.Search.Constants = {KeywordGroupOrder = addonTable.Search.Constants.KeywordGroupOrder}

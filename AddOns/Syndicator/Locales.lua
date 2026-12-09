@@ -1,10 +1,12 @@
+---@class addonTableBaganator
+local addonTable = select(2, ...)
 local Locales = {
   enUS = {},
   zhTW = {},
   zhCN = {},
 }
 
-SYNDICATOR_LOCALES = Locales
+addonTable.AllLocales = Locales
 
 local L = Locales.enUS
 
@@ -161,6 +163,7 @@ L["GROUP_RECIPE"] = "Recipe"
 L["GROUP_CONSUMABLE"] = "Consumable"
 L["GROUP_BINDING_TYPE"] = "Binding Type"
 L["GROUP_PROFESSION_TOOL"] = "Profession Tool"
+L["GROUP_DAMAGE_TYPE"] = "Damage Type"
 
 L["SEARCHED_EVERYWHERE_COLON"] = "Searched Everywhere:"
 L["CANNOT_SEARCH_BY_ITEM_LINK"] = "Cannot search by item link"
@@ -564,3 +567,6 @@ L["X_CHARACTERS_SHOWN"] = "显示 %s 个角色"
 Locales.zhTW["KEYWORD_SPELL_REAGENT"] = "施法材料"
 
 Locales.zhCN["KEYWORD_SPELL_REAGENT"] = "施法材料"
+
+Locales.zhTW["GROUP_DAMAGE_TYPE"] = "傷害類型"
+Locales.zhCN["GROUP_DAMAGE_TYPE"] = "伤害类型"

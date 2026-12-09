@@ -1,11 +1,10 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## ExcludeLoadGameType: wowhack
 ## Title: Syndicator
-## Version: 294
+## Version: 295
 ## Author: plusmouse
 ## SavedVariables: SYNDICATOR_CONFIG, SYNDICATOR_DATA, SYNDICATOR_SUMMARIES
 ## IconTexture: Interface\AddOns\Syndicator\Assets\logo.tga
-
 ## Category-enUS: Inventory
 ## Category-deDE: Inventar
 ## Category-esES: Inventario
@@ -16,7 +15,6 @@
 ## Category-ptBR: Inventário
 ## Category-ruRU: Предметы
 ## Category-zhCN: 物品栏
-## Category-zhTW: 物品欄
 
 ## Title-zhTW: |cffB973CC[物品]|r 多角色物品統計
 ## Notes-zhTW: Syndicator |n|n在物品的浮動提示資訊中顯示所有角色擁有此物品的數量。|n|n|cffffd200使用方法: |r從Esc>選項>插件>物品統計，進行設定。
