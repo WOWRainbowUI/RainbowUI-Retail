@@ -17,7 +17,7 @@ setfenv(1, WIM);
 
 -- Core information
 addonTocName = "WIM";
-version = "3.20.1";
+version = "3.20.2";
 beta = false; -- flags current version as beta.
 
 -- The version as shown to players. A copy run straight from the repository still
