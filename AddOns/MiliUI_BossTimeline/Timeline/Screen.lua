@@ -31,10 +31,15 @@ local function PreviewWanted()
     return EM.IsActive() or (optionsOpen and ns.db.previewOnScreen)
 end
 
+-- 只管暴雪時間軸上的三種（blizzard／mine／other）。外部來源（DBM／BigWigs／EXBoss／MRT）不走這裡：
+-- 它們畫不畫看「這筆所屬的那一格解析出來是不是它的來源」（Sources.lua 的 RecordCell／Resolve），
+-- 而且舊存檔的 sources 可能還留著 dbm 之類的鍵，拿來問會誤判
 local function Filter(kind)
     local src = DB().sources
     return src[kind] ~= false
 end
+-- 一般分頁的清單要問「合併後畫不畫」，跟畫面用同一個 filter
+Screen.Filter = Filter
 
 -- 每幀決定資料來源：有真的就畫真的
 local function Collect(out, filter)

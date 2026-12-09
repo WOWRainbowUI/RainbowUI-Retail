@@ -61,6 +61,33 @@ local function Report()
         .. "   DBM: " .. (ns.Identify.DBMHooked() and L["yes"] or L["no"])
         .. "   MRT: " .. (ns.MRTData.Available() and L["yes"] or L["no"]))
 
+    -- 外部來源：目前場景、這裡每一格的設定與實際使用的來源、各來源裝了沒、轉接器掛上沒、幾筆（幾筆被合併掉）、藏原條
+    local SRC = ns.Sources
+    print("  " .. L["Where you are: %s"]:format(SRC.SceneLabel()))
+    for _, cell in ipairs(SRC.SceneCells()) do
+        print("  " .. L["%s — setting: %s. %s"]:format(SRC.CellLabel(cell),
+            SRC.PickLabel(SRC.Pick(cell)), SRC.Describe(cell)))
+    end
+    SRC.Evaluate(ns.Screen.Filter)
+    local total, merged = {}, {}
+    for _, rec in SRC.Iterate() do
+        total[rec.source] = (total[rec.source] or 0) + 1
+        if rec.alive and not rec.drawn then merged[rec.source] = (merged[rec.source] or 0) + 1 end
+    end
+    for _, src in ipairs(SRC.ORDER) do
+        local installed, active, here = SRC.Status(src)
+        print("  " .. L["%s — used here: %s, installed: %s, hooked: %s, entries: %d (merged: %d)"]:format(
+            SRC.LABEL[src], here and L["yes"] or L["no"], installed and L["yes"] or L["no"],
+            active and L["yes"] or L["no"], total[src] or 0, merged[src] or 0))
+    end
+    for _, src in ipairs(SRC.HIDE_ORDER) do
+        local on, state = SRC.HideStatus(src)
+        print("  " .. L["Hide %s's bars: option %s, hidden now: %s"]:format(
+            SRC.LABEL[src], on and L["on"] or L["off"], SRC.HideStateLabel(state)))
+    end
+    print("  " .. L["Spell names for other addons: %s"]:format(
+        ns.db.display.originalNames == true and L["on"] or L["off"]))
+
     if ns.errors and #ns.errors > 0 then
         print("  " .. L["Errors:"])
         for i, err in ipairs(ns.errors) do
