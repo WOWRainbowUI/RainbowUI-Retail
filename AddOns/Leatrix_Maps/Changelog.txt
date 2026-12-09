@@ -1,4 +1,10 @@
-﻿12.1.21 - 1st December 2026
+﻿12.1.23 - 9th December 2026
+- For 'Show discovery button', added a new setting 'Remember button state' which remembers whether the discovery button is on or off between sessions.
+- For 'Enhance player icons' ('Elements'), minimum player arrow size is now 50%.
+- Added 'Show Gemfall button' option ('Elements') which adds a Gemfall button to the top of the map so you can play without having to use the Gamer simple map theme.
+- Minor fixes to the search options feature.
+
+12.1.21 - 1st December 2026
 - The configuration panel has been redesigned.
 - Many options no longer require a reload.  The code for those options will be skipped over when you login if the option is unchecked.
 - Added a search box to the top right of the options panel.  Type to find any option or configuration panel setting and click a result to go to it.
