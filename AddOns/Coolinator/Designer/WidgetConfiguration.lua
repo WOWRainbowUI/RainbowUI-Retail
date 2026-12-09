@@ -1693,6 +1693,17 @@ addonTable.Designer.WidgetConfiguration = {
             },
             { kind = "spacer" },
             {
+              label = addonTable.Locales.HIT_DELAY,
+              kind = "colorPickerWithCheckbox",
+              setter = function(details, value)
+                details.colors.delayed = value.color
+                details.showDelayedFlash = value.enabled
+              end,
+              getter = function(details)
+                return {color = details.colors.delayed, enabled = details.showDelayedFlash}
+              end,
+            },
+            {
               label = addonTable.Locales.INTERRUPTED,
               kind = "colorPicker",
               setter = function(details, value)
@@ -1940,6 +1951,19 @@ addonTable.Designer.WidgetConfiguration = {
               end,
               getter = function(details)
                 return details.padding * 100
+              end,
+            },
+            { kind = "spacer" },
+            {
+              label = addonTable.Locales.FADE_TRANSPARENCY,
+              kind = "slider",
+              min = 0, max = 100,
+              valuePattern = "%d%%",
+              setter = function(details, value)
+                details.fadeAlpha = 1 - value / 100
+              end,
+              getter = function(details)
+                return (1 - details.fadeAlpha) * 100
               end,
             },
           }

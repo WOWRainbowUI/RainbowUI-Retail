@@ -2,6 +2,8 @@
 local addonTable = select(2, ...)
 addonTable.Config = {}
 
+local SetSV, GetSV
+
 local settings = {
   DESIGNS = {key = "designs", default = {}, refresh = {addonTable.Constants.RefreshReason.Design}},
   DESIGN_ASSIGNMENTS = {key = "design_assignments", default = {}, refresh = {addonTable.Constants.RefreshReason.Design}},
@@ -122,7 +124,7 @@ local addedInstalledNestedToList = {}
 local installedNested = {}
 
 function addonTable.Config.Install(name, defaultValue)
-  if COOLINATOR_CONFIG == nil then
+  if GetSV("COOLINATOR_CONFIG") == nil then
     error("COOLINATOR_CONFIG not initialized")
   elseif name:find("%.") == nil then
     if addonTable.Config.CurrentProfile[name] == nil then
@@ -160,13 +162,13 @@ function addonTable.Config.ResetOne(name)
 end
 
 function addonTable.Config.Reset()
-  COOLINATOR_CONFIG = {
+  SetSV("COOLINATOR_CONFIG",  {
     Profiles = {
       DEFAULT = {},
     },
     CharacterSpecific = {},
     Version = 1,
-  }
+  })
   addonTable.Config.InitializeData()
 end
 
@@ -183,54 +185,56 @@ local function ImportDefaultsToProfile()
 end
 
 function addonTable.Config.InitializeData()
-  if COOLINATOR_CONFIG == nil then
+  SetSV, GetSV = addonTable.Utilities.SetSV, addonTable.Utilities.GetSV
+
+  if GetSV("COOLINATOR_CONFIG") == nil then
     addonTable.Config.Reset()
     return
   end
 
-  if COOLINATOR_CONFIG.Profiles == nil then
-    COOLINATOR_CONFIG = {
+  if GetSV("COOLINATOR_CONFIG").Profiles == nil then
+    SetSV("COOLINATOR_CONFIG",  {
       Profiles = {
-        DEFAULT = COOLINATOR_CONFIG,
+        DEFAULT = GetSV("COOLINATOR_CONFIG"),
       },
       CharacterSpecific = {},
       Version = 1,
-    }
+    })
   end
 
-  if COOLINATOR_CONFIG.Profiles.DEFAULT == nil then
-    COOLINATOR_CONFIG.Profiles.DEFAULT = {}
+  if GetSV("COOLINATOR_CONFIG").Profiles.DEFAULT == nil then
+    GetSV("COOLINATOR_CONFIG").Profiles.DEFAULT = {}
   end
-  if COOLINATOR_CONFIG.Profiles[COOLINATOR_CURRENT_PROFILE] == nil then
-    COOLINATOR_CURRENT_PROFILE = "DEFAULT"
+  if GetSV("COOLINATOR_CONFIG").Profiles[GetSV("COOLINATOR_CURRENT_PROFILE")] == nil then
+    SetSV("COOLINATOR_CURRENT_PROFILE", "DEFAULT")
   end
 
-  addonTable.Config.CurrentProfile = COOLINATOR_CONFIG.Profiles[COOLINATOR_CURRENT_PROFILE]
+  addonTable.Config.CurrentProfile = GetSV("COOLINATOR_CONFIG").Profiles[GetSV("COOLINATOR_CURRENT_PROFILE")]
   ImportDefaultsToProfile()
 end
 
 function addonTable.Config.GetProfileNames()
-  return GetKeysArray(COOLINATOR_CONFIG.Profiles)
+  return GetKeysArray(GetSV("COOLINATOR_CONFIG").Profiles)
 end
 
 function addonTable.Config.MakeProfile(newProfileName, clone)
   assert(tIndexOf(addonTable.Config.GetProfileNames(), newProfileName) == nil, "Existing Profile")
   if clone then
-    COOLINATOR_CONFIG.Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
+    GetSV("COOLINATOR_CONFIG").Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
   else
-    COOLINATOR_CONFIG.Profiles[newProfileName] = {}
+    GetSV("COOLINATOR_CONFIG").Profiles[newProfileName] = {}
   end
   addonTable.Config.ChangeProfile(newProfileName)
 end
 
 function addonTable.Config.DeleteProfile(profileName)
-  assert(profileName ~= "DEFAULT" and profileName ~= COOLINATOR_CURRENT_PROFILE)
+  assert(profileName ~= "DEFAULT" and profileName ~= GetSV("COOLINATOR_CURRENT_PROFILE"))
 
-  COOLINATOR_CONFIG.Profiles[profileName] = nil
+  GetSV("COOLINATOR_CONFIG").Profiles[profileName] = nil
 end
 
 function addonTable.Config.DumpCurrentProfile()
-  return CopyTable(COOLINATOR_CONFIG.Profiles[COOLINATOR_CURRENT_PROFILE])
+  return CopyTable(GetSV("COOLINATOR_CONFIG").Profiles[GetSV("COOLINATOR_CURRENT_PROFILE")])
 end
 
 function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
@@ -238,7 +242,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
 
   local changedOptions = {}
   local refreshState = {}
-  local newProfile = COOLINATOR_CONFIG.Profiles[newProfileName]
+  local newProfile = GetSV("COOLINATOR_CONFIG").Profiles[newProfileName]
   local oldProfile = comparisonData or addonTable.Config.CurrentProfile
 
   for name, value in pairs(oldProfile) do
@@ -251,7 +255,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
   tAppendAll(changedOptions, installedNested)
 
   addonTable.Config.CurrentProfile = newProfile
-  COOLINATOR_CURRENT_PROFILE = newProfileName
+  SetSV("COOLINATOR_CURRENT_PROFILE", newProfileName)
 
   ImportDefaultsToProfile()
 

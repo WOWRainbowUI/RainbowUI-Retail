@@ -13,6 +13,21 @@ function addonTable.Display.CastBarMixin:OnLoad()
 
   self.statusBar = CreateFrame("StatusBar", nil, self)
   self.statusBar:SetPoint("CENTER")
+  self.statusBar:SetStatusBarTexture("Interface/AddOns/Coolinator/Assets/Special/transparent.png")
+
+  self.flash = self.statusBar:CreateTexture(nil, "OVERLAY")
+  self.flash:SetAllPoints(self.statusBar:GetStatusBarTexture())
+  self.flash:SetAlpha(0)
+
+  self.flashAnimation = self:CreateAnimationGroup()
+  self.flashAnimation:SetToFinalAlpha(true)
+  local finish = self.flashAnimation:CreateAnimation("Alpha")
+  finish:SetFromAlpha(1)
+  finish:SetToAlpha(0)
+  finish:SetDuration(0.5)
+  finish:SetOrder(1)
+  finish:SetSmoothing("IN_OUT")
+  finish:SetTarget(self.flash)
 
   self.background = self.statusBar:CreateTexture(nil, "BACKGROUND")
   self.background:SetAllPoints()
@@ -22,6 +37,8 @@ function addonTable.Display.CastBarMixin:OnLoad()
   self.border:SetPoint("CENTER", self.statusBar)
   self.borderMask = self.statusBar:CreateMaskTexture()
   self.borderMask:SetAllPoints(self.statusBar)
+
+  self.flash:AddMaskTexture(self.borderMask)
 
   self.icon = self:CreateTexture(nil, "OVERLAY")
   self.icon:SetSize(addonTable.Constants.nativeSize, addonTable.Constants.nativeSize)
@@ -100,7 +117,7 @@ function addonTable.Display.CastBarMixin:OnEvent(eventName, ...)
   elseif eventName == "UNIT_SPELLCAST_DELAYED" or eventName == "UNIT_SPELLCAST_CHANNEL_UPDATE" or eventName == "UNIT_SPELLCAST_EMPOWER_UPDATE" then
     local _unitTarget, _castGUID, _spellID, castID = ...
     if self.castID == castID then
-      self:UpdateForCast()
+      self:UpdateForCast(true)
     end
   elseif eventName == "UNIT_SPELLCAST_INTERRUPTIBLE" or eventName == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
     if self.castID then
@@ -114,17 +131,19 @@ function addonTable.Display.CastBarMixin:Setup(details)
 
   self.rawWidth, self.rawHeight, self.borderWidth, self.borderHeight, self.lowerScale = addonTable.Display.ApplyStatusBar(details, self.statusBar, self.border, self.borderMask, self.background)
 
+  self.flash:SetTexture(self.statusBar:GetStatusBarTexture():GetTexture())
+
   self.borderWrapper:SetFrameLevel(self.statusBar:GetFrameLevel() + 1)
   self.TextsContainer:SetFrameLevel(self.statusBar:GetFrameLevel() + 4)
 
   self.icon:SetShown(details.icon.show)
 
-  local format = "{}"
-  local components = {}
+  self.format = "{}"
+  self.components = {}
   local display = self.details.texts.duration.display
   if #display == 2 then
-    format = "{}/{}"
-    components = {
+    self.format = "{}/{}"
+    self.components = {
       {
         property = addonTable.Display.ConvertDurationDisplayToComponent(display[1]),
         formatter = addonTable.Display.GetDurationFormatter(self.details.texts.duration.showFractions),
@@ -135,19 +154,19 @@ function addonTable.Display.CastBarMixin:Setup(details)
       }
     }
   else
-    components = {{
+    self.components = {{
       property = addonTable.Display.ConvertDurationDisplayToComponent(display[1]),
       formatter = addonTable.Display.GetDurationFormatter(self.details.texts.duration.showFractions),
     }}
   end
-  self.DurationBinding:SetTextFormat(format, components)
+  self.DurationBinding:SetTextFormat(self.format, self.components)
 
   addonTable.Display.ApplyTexts(self, details, textsByKey, details.scale)
 
   self:UpdateForCast()
 end
 
-function addonTable.Display.CastBarMixin:UpdateForCast()
+function addonTable.Display.CastBarMixin:UpdateForCast(delayed)
   if self.timer then
     self.timer:Cancel()
   end
@@ -182,6 +201,26 @@ function addonTable.Display.CastBarMixin:UpdateForCast()
   else
     duration = UnitCastingDuration(self.unit)
     color = self.details.colors.casting
+  end
+
+  if delayed and self.details.showDelayedFlash then
+    local c2 = self.details.colors.delayed
+    self.flash:SetVertexColor(c2.r, c2.g, c2.b)
+    self.flashAnimation:Play()
+
+    self.delayAmount = self.delayAmount + delayTimeMs / 1000
+  end
+
+  if self.details.texts.duration.display[#self.details.texts.duration.display] == "total" then
+    local delayText = ""
+    if self.delayAmount > 0 then
+      if self.details.texts.duration.showFractions then
+        delayText = "+" .. Round(self.delayAmount * 10) / 10
+      else
+        delayText = "+" .. Round(self.delayAmount)
+      end
+    end
+    self.DurationBinding:SetTextFormat(self.format .. delayText, self.components)
   end
 
   self.statusBar:SetTimerDuration(
@@ -229,6 +268,9 @@ function addonTable.Display.CastBarMixin:UpdateForCastEnd(complete)
 end
 
 function addonTable.Display.CastBarMixin:ClearCast()
+  self.delayAmount = 0
+  self.flashAnimation:Stop()
+  self.flash:SetAlpha(0)
   self:Hide()
 end
 

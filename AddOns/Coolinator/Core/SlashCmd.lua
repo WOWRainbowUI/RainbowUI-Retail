@@ -51,7 +51,7 @@ function addonTable.SlashCmd.Config(optionName, value1, ...)
 end
 
 function addonTable.SlashCmd.Reset()
-  COOLINATOR_CONFIG = nil
+  addonTable.Utilities.SetSV("COOLINATOR_CONFIG", nil)
   ReloadUI()
 end
 

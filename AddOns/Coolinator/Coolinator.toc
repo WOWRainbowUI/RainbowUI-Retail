@@ -1,8 +1,9 @@
 ## Interface: 120107, 120105, 16001
 ## Title: Coolinator
-## Version: 191
+## Version: 192
 ## Author: plusmouse
 ## OptionalDeps: Masque
+## PrivateSavedVariables: 1
 ## SavedVariables: COOLINATOR_CONFIG
 ## SavedVariablesPerCharacter: COOLINATOR_CURRENT_PROFILE, COOLINATOR_LAST_INSTANCE
 ## IconTexture: Interface\AddOns\Coolinator\Assets\logo.tga

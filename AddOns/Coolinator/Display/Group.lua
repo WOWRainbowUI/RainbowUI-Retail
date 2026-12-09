@@ -454,7 +454,7 @@ function addonTable.Display.GroupMixin:UpdateVisibility(eventName)
 
     if all and not missing then
       if state.action == "fade" then
-        self:SetAlpha(self.details.alpha * 0.5)
+        self:SetAlpha(self.details.alpha * self.details.fadeAlpha)
 
         if not self:IsShown() then
           self:Show()
