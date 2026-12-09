@@ -1,6 +1,6 @@
 
 	----------------------------------------------------------------------
-	-- 	Leatrix Maps 12.1.21 (1st December 2026)
+	-- 	Leatrix Maps 12.1.23 (9th December 2026)
 	----------------------------------------------------------------------
 
 	-- 10:Func, 20:Comm, 30:Evnt, 40:Panl
@@ -16,7 +16,7 @@
 	local LeaMapsLC, LeaMapsCB, LeaConfigList, LeaLockList = {}, {}, {}, {}
 
 	-- Version
-	LeaMapsLC["AddonVer"] = "12.1.21"
+	LeaMapsLC["AddonVer"] = "12.1.23"
 
 	-- Get locale table
 	local void, Leatrix_Maps = ...
@@ -206,12 +206,60 @@
 		end
 		list:Hide()
 
+		-- Animation (only for a list with popup.animate set, the animations are made the first time it opens): it fades in
+		-- and slides down a little when it opens, and fades out quickly when it closes (animation groups, no OnUpdate).
+		-- The slide starts with the list a little higher up and moves it down to where it goes, then it's anchored there.
+		local animIn, animOut, finalPoint
+		local function MakeAnimations()
+			animIn = list:CreateAnimationGroup()
+			local fadeIn = animIn:CreateAnimation("Alpha")
+			fadeIn:SetFromAlpha(0)
+			fadeIn:SetToAlpha(1)
+			fadeIn:SetDuration(0.15)
+			fadeIn:SetSmoothing("OUT")
+			local slide = animIn:CreateAnimation("Translation")
+			slide:SetOffset(0, -6)
+			slide:SetDuration(0.15)
+			slide:SetSmoothing("OUT")
+			animIn:SetScript("OnFinished", function()
+				list:ClearAllPoints()
+				list:SetPoint(finalPoint[1], finalPoint[2], finalPoint[3], finalPoint[4], finalPoint[5])
+			end)
+			animOut = list:CreateAnimationGroup()
+			animOut:SetToFinalAlpha(true)
+			local fadeOut = animOut:CreateAnimation("Alpha")
+			fadeOut:SetFromAlpha(1)
+			fadeOut:SetToAlpha(0)
+			fadeOut:SetDuration(0.1)
+			fadeOut:SetSmoothing("IN")
+			animOut:SetScript("OnFinished", function() list:Hide() end)
+		end
+
+		-- Function to close the list (fades out first if it's animated)
+		local function HideList()
+			if not list:IsShown() then return end
+			if animOut then
+				if animOut:IsPlaying() then return end
+				if animIn:IsPlaying() then
+					animIn:Stop()
+					animIn:GetScript("OnFinished")() -- (anchored where it goes)
+				end
+				animOut:Play()
+			else
+				list:Hide()
+			end
+		end
+
 		-- Close the list when clicking anywhere else (only watched while the list is showing)
 		list:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
-		list:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
+		list:SetScript("OnHide", function(self)
+			self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+			if animIn then animIn:Stop(); animOut:Stop() end
+			self:SetAlpha(1)
+		end)
 		list:SetScript("OnEvent", function(self)
 			if not self:IsMouseOver() and not (owner and owner:IsMouseOver()) then
-				self:Hide()
+				HideList()
 			end
 		end)
 
@@ -248,7 +296,7 @@
 					if onClick(self.entry) then
 						for i = 1, #entries do SetRowCheck(rows[i]) end
 					else
-						list:Hide()
+						HideList()
 					end
 				end)
 				rows[index] = row
@@ -260,7 +308,7 @@
 
 		-- Close the list
 		function popup:Close()
-			list:Hide()
+			HideList()
 		end
 
 		-- Set the list colors (background, border and row highlight, used by the map theme)
@@ -312,16 +360,28 @@
 			end
 			list:SetSize(columns * columnWidth + 16, perColumn * rowHeight + 16)
 			list:ClearAllPoints()
-			list:SetPoint(point, button, relativePoint, x, y)
 			list:SetFrameLevel(button:GetFrameLevel() + 20)
+			if self.animate then
+				if not animIn then MakeAnimations() end
+				animOut:Stop()
+				list:SetAlpha(1)
+				finalPoint = {point, button, relativePoint, x, y}
+				list:SetPoint(point, button, relativePoint, x, y + 6) -- (it slides down 6 to here, see MakeAnimations)
+			else
+				list:SetPoint(point, button, relativePoint, x, y)
+			end
 			SetBorderPixels()
 			list:Show()
+			if self.animate then
+				animIn:Stop()
+				animIn:Play()
+			end
 		end
 
 		-- Open the list for a button or close it if it's already open for that button
 		function popup:Toggle(button, ...)
-			if list:IsShown() and owner == button then
-				list:Hide()
+			if list:IsShown() and owner == button and not (animOut and animOut:IsPlaying()) then
+				HideList()
 			else
 				self:Open(button, ...)
 			end
@@ -383,6 +443,2771 @@
 		-- Hide the world map tutorial button
 		WorldMapFrame.BorderFrame.Tutorial:HookScript("OnShow", WorldMapFrame.BorderFrame.Tutorial.Hide)
 		SetCVarBitfield("closedInfoFrames", LE_FRAME_TUTORIAL_WORLD_MAP_FRAME, true)
+
+		----------------------------------------------------------------------
+		-- Gemfall
+		----------------------------------------------------------------------
+
+		-- The gem game.  It's played on the Gamer map theme's console (simple map frame only) and from the Gemfall map button
+		-- (Show Gemfall button) with any map frame, so it's here rather than in the simple map frame code.  Only functions
+		-- and tables are made at login: the board is made the first time the game is shown.  gemApi is how the console
+		-- works the game: the console keeps the power state in it (powerOn, powerAnim), gives it the power screen (screen)
+		-- and its hint label (hintLabel), and calls the game's functions in it.
+		local gemApi = {powerOn = true}
+		do
+
+			local hhWhite = "Interface\\Buttons\\WHITE8X8"
+			local frameLevel = WorldMapFrame:GetFrameLevel() -- (the map's frame level can be secret in the new patch)
+			if issecretvalue and issecretvalue(frameLevel) then frameLevel = 1 end
+			frameLevel = math.min(frameLevel + 2000, 9000) -- (the same as the simple map frame's)
+			local GemMusic -- Defined below (the console's power switch turns it off and on, through gemApi.Music)
+
+			-- Function to play a sound (fades it out after stopAfter seconds if it's a long one, the console uses it too)
+			local function PlayPowerSound(fileID, stopAfter)
+				local willPlay, handle = PlaySoundFile(fileID, "Master")
+				if willPlay and handle and stopAfter then
+					C_Timer.After(stopAfter, function() StopSound(handle, 250) end)
+				end
+			end
+			gemApi.PlaySound = PlayPowerSound
+
+			-- Gem match (a match 3 game over the map: gemfall deals a new board, swap two gems next to each other to make a
+			-- line of 3 or more of the same gem, matched gems clear, the gems above fall down, new gems drop in from the top
+			-- and chain reactions score more). Drag a gem towards a gem next to it, or click a gem and then a gem next to
+			-- it, to swap them, or move the highlight with the D-pad, press A to pick up a gem and press a direction to swap
+			-- it that way (A again puts it down). A swap that makes no line swaps back. If no swap can make a line, the gems
+			-- are shuffled (the game never ends, New game starts again). Gemfall hides the game and shows it again where it
+			-- was left (closing the map hides it too), reset starts a new game, and the best score is saved with the addon
+			-- settings. The game can also be played with any other map theme from the Gemfall map button on the map (Show
+			-- Gemfall button): it's the same game, with the same progress and best score. Two round buttons in the top right
+			-- corner of the map show the game full screen and open the game menu (hint, how to play, new game and close
+			-- game), so it can be played without the console. The gems are the game's gem icons on colored tiles. The board
+			-- is a frame of our own over the map which takes the mouse while it's showing, so the map underneath isn't
+			-- clicked by mistake. The animations run in an OnUpdate that is only set while gems are moving.
+			local gems -- Board frame
+
+			-- Function to check if the map is covered by the gem board or the handheld's power screen (the points of
+			-- interest use it so their tooltips and clicks don't come through the board)
+			LeaMapsLC.IsMapCovered = function()
+				return (gems and gems:IsVisible()) or (gemApi.screen and gemApi.screen:IsVisible()) or false
+			end
+			local gemSize = 8 -- Squares across and down
+			local gemIcons = { -- Icon and tile color of each kind of gem
+				{"Interface\\Icons\\INV_Misc_Gem_Ruby_02", 0.85, 0.15, 0.18},
+				{"Interface\\Icons\\INV_Misc_Gem_Sapphire_02", 0.15, 0.35, 0.90},
+				{"Interface\\Icons\\INV_Misc_Gem_Emerald_02", 0.15, 0.70, 0.25},
+				{"Interface\\Icons\\INV_Misc_Gem_Topaz_02", 0.95, 0.65, 0.10},
+				{"Interface\\Icons\\INV_Misc_Gem_Amethyst_02", 0.60, 0.25, 0.85},
+				{"Interface\\Icons\\INV_Misc_Gem_Diamond_02", 0.85, 0.88, 0.95},
+			}
+			-- Match sound: every match shatters like crystal (fx_uni_crystal_shatter_01, it fades out after 0.35 seconds so it
+			-- doesn't go on too long). Chains and lines of 4 or more also get a word with its own bigger sound (see gemWords).
+			local gemShatter = 568269
+			local gemBoard, gemTiles = {}, {} -- Kind of gem on each square, tile for each square ([column][row], row 1 at the top)
+			local gemCell = 40 -- Size of a square
+			local gemState -- nil (no game), "play" (waiting for a move) or "busy" (gems are moving)
+			local gemScore, gemCombo = 0, 0
+			local gemBestAtStart, gemNewBest, gemRecordDone = 0, false, false -- Best score when the game started, new best to celebrate, new best celebrated
+			local gemCursorC, gemCursorR, gemPickC, gemPickR = 1, 1, nil, nil -- D-pad highlight, gem picked up
+			local gemAnim, gemAnimTime, gemAnimLength, gemAnimDone -- Animation playing ("move" or "clear"), time, length, function to run after it
+			local gemMatched = {} -- Squares in matched lines (column * 100 + row)
+			-- Special gems ([column][row]: "flame", "star" or "cube", a hypercube's kind on the board is 0 so it never makes a
+			-- line) and special gem state (runs: the lines found, swapA and swapB: the two squares of the move, forced: a
+			-- hypercube set the squares to clear, preBlasts: its effect, newBoard: a fresh board after the chain ends, snapshot:
+			-- the game as it was before the move being played, saved instead while gems are moving)
+			local gemSpecial, gemX = {}, {runs = {}}
+			local gemDirs = {U = {0, -1}, D = {0, 1}, L = {-1, 0}, R = {1, 0}}
+			local gemNext = {{1, 0}, {0, 1}} -- The squares to the right and below (each pair of neighbours is checked once)
+			local GemResolve -- Defined below
+
+			-- Function to check if the gem on a square is in a line of 3 or more
+			local function GemLineAt(c, r)
+				local k = gemBoard[c][r]
+				if k == 0 then return false end -- A hypercube never makes a line
+				local n, i = 1, c - 1
+				while i >= 1 and gemBoard[i][r] == k do n = n + 1; i = i - 1 end
+				i = c + 1
+				while i <= gemSize and gemBoard[i][r] == k do n = n + 1; i = i + 1 end
+				if n >= 3 then return true end
+				n, i = 1, r - 1
+				while i >= 1 and gemBoard[c][i] == k do n = n + 1; i = i - 1 end
+				i = r + 1
+				while i <= gemSize and gemBoard[c][i] == k do n = n + 1; i = i + 1 end
+				return n >= 3
+			end
+
+			-- Function to swap two gems on the board (data only)
+			local function GemSwapData(c1, r1, c2, r2)
+				gemBoard[c1][r1], gemBoard[c2][r2] = gemBoard[c2][r2], gemBoard[c1][r1]
+			end
+
+			-- Function to check if any swap can make a line
+			local function GemHasMove()
+				-- A hypercube can always be swapped
+				for c = 1, gemSize do
+					for r = 1, gemSize do
+						if gemSpecial[c] and gemSpecial[c][r] == "cube" then return true end
+					end
+				end
+				for c = 1, gemSize do
+					for r = 1, gemSize do
+						for void, d in ipairs(gemNext) do
+							local c2, r2 = c + d[1], r + d[2]
+							if c2 <= gemSize and r2 <= gemSize then
+								GemSwapData(c, r, c2, r2)
+								local found = GemLineAt(c, r) or GemLineAt(c2, r2)
+								GemSwapData(c, r, c2, r2)
+								if found then return true end
+							end
+						end
+					end
+				end
+				return false
+			end
+
+			-- Function to find every square in a line of 3 or more (returns how many)
+			local function GemFindMatches()
+				wipe(gemMatched)
+				wipe(gemX.runs)
+				local count = 0
+				for pass = 1, 2 do -- Rows, then columns
+					for a = 1, gemSize do
+						local b = 1
+						while b <= gemSize do
+							local c, r = pass == 1 and b or a, pass == 1 and a or b
+							local k, e = gemBoard[c][r], b
+							while e + 1 <= gemSize and gemBoard[pass == 1 and e + 1 or a][pass == 1 and a or e + 1] == k do e = e + 1 end
+							if e - b + 1 >= 3 and k ~= 0 then
+								-- Each line is kept (its squares and whether it's a row) to make special gems from
+								local run = {horiz = pass == 1}
+								gemX.runs[#gemX.runs + 1] = run
+								for s = b, e do run[#run + 1] = pass == 1 and s * 100 + a or a * 100 + s end
+								for s = b, e do
+									local key = pass == 1 and s * 100 + a or a * 100 + s
+									if not gemMatched[key] then
+										gemMatched[key] = true
+										count = count + 1
+									end
+								end
+							end
+							b = e + 1
+						end
+					end
+				end
+				return count
+			end
+
+			-- Function to make special gems from the lines just found (5 in a line makes a hypercube, an L or T shape makes a
+			-- star gem, 4 in a line makes a flame gem). The special gem goes on the square that was moved if it's in the
+			-- line, otherwise in the middle of the line, and that square isn't cleared. Returns what was made.
+			gemX.Make = function()
+				local made, used, inRow, inCol = {}, {}, {}, {}
+				local function Pick(run)
+					for void, key in ipairs({gemX.swapA or 0, gemX.swapB or 0}) do
+						for i = 1, #run do
+							if run[i] == key and not gemSpecial[math.floor(key / 100)][key % 100] then return key end
+						end
+					end
+					local mid = run[math.ceil(#run / 2)]
+					for i = 0, #run - 1 do
+						local key = run[(math.ceil(#run / 2) - 1 + i) % #run + 1]
+						if not gemSpecial[math.floor(key / 100)][key % 100] then return key end
+					end
+					return mid
+				end
+				for void, run in ipairs(gemX.runs) do
+					for i = 1, #run do
+						if run.horiz then inRow[run[i]] = run else inCol[run[i]] = run end
+					end
+				end
+				for void, run in ipairs(gemX.runs) do
+					if #run >= 5 then made[#made + 1] = {Pick(run), "cube"}; used[run] = true end
+				end
+				for key, rowRun in pairs(inRow) do
+					local colRun = inCol[key]
+					if colRun and not used[rowRun] and not used[colRun] and not gemSpecial[math.floor(key / 100)][key % 100] then
+						made[#made + 1] = {key, "star"}
+						used[rowRun], used[colRun] = true, true
+					end
+				end
+				for void, run in ipairs(gemX.runs) do
+					if #run == 4 and not used[run] then made[#made + 1] = {Pick(run), "flame"}; used[run] = true end
+				end
+				for void, m in ipairs(made) do
+					local c, r = math.floor(m[1] / 100), m[1] % 100
+					gemMatched[m[1]] = nil
+					gemSpecial[c][r] = m[2]
+					if m[2] == "cube" then gemBoard[c][r] = 0 end
+				end
+				return made
+			end
+
+			-- Function to set off the special gems in the squares being cleared (a flame gem clears the 3 x 3 round it, a star
+			-- gem clears its row and column, a hypercube caught in one clears every gem of a random kind). Special gems
+			-- caught in a blast go off too. Returns the blasts (for the effects).
+			gemX.Detonate = function()
+				local blasts, queue, done = {}, {}, {}
+				for key in pairs(gemMatched) do
+					if gemSpecial[math.floor(key / 100)][key % 100] then queue[#queue + 1] = key end
+				end
+				local function Hit(c, r)
+					if c < 1 or c > gemSize or r < 1 or r > gemSize then return end
+					local key = c * 100 + r
+					if not gemMatched[key] then
+						gemMatched[key] = true
+						if gemSpecial[c][r] then queue[#queue + 1] = key end
+					end
+				end
+				local i = 1
+				while i <= #queue do
+					local key = queue[i]
+					i = i + 1
+					if not done[key] then
+						done[key] = true
+						local c, r = math.floor(key / 100), key % 100
+						local kind = gemSpecial[c][r]
+						local blast = {kind = kind, c = c, r = r}
+						if kind == "flame" then
+							for dc = -1, 1 do for dr = -1, 1 do Hit(c + dc, r + dr) end end
+						elseif kind == "star" then
+							for s = 1, gemSize do Hit(s, r); Hit(c, s) end
+						elseif kind == "cube" then
+							blast.color = math.random(#gemIcons)
+							for cc = 1, gemSize do
+								for rr = 1, gemSize do
+									if gemBoard[cc][rr] == blast.color then Hit(cc, rr) end
+								end
+							end
+						end
+						blasts[#blasts + 1] = blast
+					end
+				end
+				return blasts
+			end
+
+			-- Function to fill the board with no lines and at least one swap that makes a line
+			local function GemFill()
+				for c = 1, gemSize do gemSpecial[c] = {} end -- No special gems on a new board
+				repeat
+					for c = 1, gemSize do
+						gemBoard[c] = gemBoard[c] or {}
+						for r = 1, gemSize do
+							local k
+							repeat
+								k = math.random(#gemIcons)
+							until not ((c > 2 and gemBoard[c - 1][r] == k and gemBoard[c - 2][r] == k) or (r > 2 and gemBoard[c][r - 1] == k and gemBoard[c][r - 2] == k))
+							gemBoard[c][r] = k
+						end
+					end
+				until GemHasMove()
+			end
+
+			-- Function to shuffle the gems on the board (each gem keeps its special, they're put in a random order with no
+			-- lines and at least one swap that makes a line, a new board is dealt if no order is found after 100 tries)
+			local function GemShuffle()
+				local pool = {}
+				for c = 1, gemSize do
+					for r = 1, gemSize do pool[#pool + 1] = {gemBoard[c][r], gemSpecial[c][r]} end
+				end
+				for try = 1, 100 do
+					for i = #pool, 2, -1 do
+						local j = math.random(i)
+						pool[i], pool[j] = pool[j], pool[i]
+					end
+					local n = 0
+					for c = 1, gemSize do
+						for r = 1, gemSize do
+							n = n + 1
+							gemBoard[c][r], gemSpecial[c][r] = pool[n][1], pool[n][2]
+						end
+					end
+					if GemFindMatches() == 0 and GemHasMove() then return end
+				end
+				GemFill()
+			end
+
+			-- Function to show how many hints are left on the hint button's label (just HINT when there's no game) (the game
+			-- menu shows it too, worked out when the menu opens)
+			LeaMapsLC.GemHintLabel = function()
+				local left = gems and gemState and gems.hints
+				if gemApi.hintLabel then
+					gemApi.hintLabel:SetText(left and (L["HINT"] .. " " .. left) or L["HINT"])
+				end
+			end
+
+			-- Function to show the score
+			local function GemScoreText()
+				local best = LeaMapsLC["GemBest"] or 0
+				if gemScore > best then
+					LeaMapsLC["GemBest"], best = gemScore, gemScore
+					-- Beating a best score from before this game is celebrated once
+					if gemBestAtStart > 0 and not gemRecordDone then gemRecordDone, gemNewBest = true, true end
+				end
+				gems.score:SetFormattedText("%s: %d     %s: %d", L["Score"], gemScore, L["Best"], best) -- The level is on the level bar
+				-- Level bar (fills up with the gems cleared on this level, with the level and how far along it is on it)
+				local need = 24 + 12 * (gems.level or 1)
+				local have = math.min(need, gems.levelGems or 0)
+				local fillWidth = math.max(1, (gemSize * gemCell - 2 * (gems.insetPx or 1)) * have / need)
+				gems.bar.fill:SetWidth(fillWidth)
+				-- The light sweeps the whole fill at the same speed whatever its width (restarted when the fill changes)
+				if gems.bar.sweepWidth ~= math.floor(fillWidth) then
+					gems.bar.sweepWidth = math.floor(fillWidth)
+					gems.bar.sweep:Stop()
+					if fillWidth > 20 then
+						gems.bar.sweepMove:SetOffset(fillWidth + 70, 0)
+						gems.bar.sweepMove:SetDuration(0.8 + (fillWidth + 70) / 220)
+						gems.bar.sweep:Play()
+					end
+				end
+				gems.bar.text:SetFormattedText("%s %d     %d / %d", L["Level"], gems.level or 1, have, need)
+				LeaMapsLC.GemHintLabel()
+			end
+
+			-- Function to show a message in the middle of the board (nothing hides it)
+			local function GemMessage(message, hint)
+				gems.message:SetText(message or "")
+				gems.hint:SetText(hint or "")
+			end
+
+			-- Function to place a tile's gem (it can be moved away from its square, made smaller and faded)
+			local function GemPlaceArt(tile)
+				tile.art:ClearAllPoints()
+				tile.art:SetPoint("CENTER", tile, "CENTER", tile.ox, tile.oy)
+				local s = math.max(1, (gemCell - 4) * tile.scale)
+				tile.art:SetSize(s, s)
+				tile.art:SetAlpha(tile.alpha)
+			end
+
+			-- Function to show the gem on a tile's square
+			local function GemShow(tile)
+				local kind = gemBoard[tile.c][tile.r]
+				if kind == 0 then
+					-- Hypercube (a brilliant shard on a white tile)
+					tile.icon:SetTexture("Interface\\Icons\\INV_Enchant_ShardBrilliantLarge")
+					tile.icon:SetDesaturated(false)
+					tile.icon:SetVertexColor(1, 1, 1)
+					tile.bg:SetColorTexture(0.90, 0.90, 1, 0.45)
+				else
+					-- (a flame gem is a fireball and a star gem a burst of holy light, both turned completely into the gem's
+					-- color, so the shape shows what it is and the color shows what it matches)
+					local g = gemIcons[kind]
+					local special = gemSpecial[tile.c] and gemSpecial[tile.c][tile.r]
+					if special == "flame" or special == "star" then
+						tile.icon:SetTexture(special == "flame" and "Interface\\Icons\\Spell_Fire_Fireball02" or "Interface\\Icons\\Spell_Holy_HolyBolt")
+						tile.icon:SetDesaturated(true)
+						local boost = 1 / math.max(g[2], g[3], g[4], 0.01)
+						tile.icon:SetVertexColor(math.min(1, g[2] * boost * 1.1), math.min(1, g[3] * boost * 1.1), math.min(1, g[4] * boost * 1.1))
+						tile.bg:SetColorTexture(g[2], g[3], g[4], 0.55)
+					else
+						tile.icon:SetTexture(g[1])
+						tile.icon:SetDesaturated(false)
+						tile.icon:SetVertexColor(1, 1, 1)
+						tile.bg:SetColorTexture(g[2], g[3], g[4], 0.40)
+					end
+				end
+				if gems.SpecialLook then gems.SpecialLook(tile, gemSpecial[tile.c] and gemSpecial[tile.c][tile.r], kind) end
+				tile.ox, tile.oy, tile.scale, tile.alpha = 0, 0, 1, 1
+				GemPlaceArt(tile)
+			end
+
+			-- Function to show every gem
+			local function GemShowAll()
+				for c = 1, gemSize do
+					for r = 1, gemSize do GemShow(gemTiles[c][r]) end
+				end
+			end
+
+			-- Function to set the tile edges (gold for the gem picked up, white for the D-pad highlight)
+			local function GemEdges()
+				for c = 1, gemSize do
+					for r = 1, gemSize do
+						local edge = gemTiles[c][r].edge
+						if gemPickC == c and gemPickR == r then
+							edge:SetColorTexture(1, 0.82, 0, 1)
+						elseif gemState == "play" and gems.dpadActive and gemCursorC == c and gemCursorR == r then
+							edge:SetColorTexture(1, 1, 1, 0.85)
+						else
+							edge:SetColorTexture(0, 0, 0, 0)
+						end
+					end
+				end
+			end
+
+			-- Function to fit the board to the map (runs for a new game and when the map changes size)
+			local function GemLayout()
+				gems:Fit()
+				local w, h = gems:GetWidth(), gems:GetHeight()
+				if not w or not h or (issecretvalue and (issecretvalue(w) or issecretvalue(h))) then return false end
+				gemCell = math.floor(math.min((w - 30) / gemSize, (h - 104) / gemSize)) -- Room above for the score and level bar, below for the coordinates
+				if gemCell < 16 then return false end
+				gems.grid:SetSize(gemSize * gemCell, gemSize * gemCell)
+				for c = 1, gemSize do
+					for r = 1, gemSize do
+						local tile = gemTiles[c][r]
+						tile:SetSize(gemCell, gemCell)
+						tile:ClearAllPoints()
+						tile:SetPoint("TOPLEFT", gems.grid, "TOPLEFT", (c - 1) * gemCell, -(r - 1) * gemCell)
+						GemPlaceArt(tile)
+					end
+				end
+				-- Background glow and stars fit the board and the screen
+				-- (the rings are ovals that fit inside the screen, so nothing spills over the console)
+				for i = 1, #gems.glows do
+					local dx, dy = w / 2 * gems.glows[i].size, h / 2 * gems.glows[i].size
+					gems.glows[i]:ClearAllPoints()
+					gems.glows[i]:SetPoint("TOPLEFT", gems, "CENTER", -dx, dy)
+					gems.glows[i]:SetPoint("BOTTOMRIGHT", gems, "CENTER", dx, -dy)
+				end
+				for i = 1, #gems.stars do
+					local s = gems.stars[i]
+					s:ClearAllPoints()
+					s:SetPoint("CENTER", gems, "TOPLEFT", w * s.fx, -h * s.fy)
+				end
+				if gems.level then GemScoreText() end
+				gems:SetPixelInsets()
+				return true
+			end
+
+			-- Function to run the animation (runs every frame while gems are moving)
+			local function GemUpdate(self, elapsed)
+				gemAnimTime = gemAnimTime + elapsed
+				local f = math.min(gemAnimTime / gemAnimLength, 1)
+				if gemAnim == "move" then
+					-- Gems slide from where they started to their squares
+					local e = f * f * (3 - 2 * f)
+					for c = 1, gemSize do
+						for r = 1, gemSize do
+							local tile = gemTiles[c][r]
+							if tile.sx then
+								tile.ox, tile.oy = tile.sx * (1 - e), tile.sy * (1 - e)
+								GemPlaceArt(tile)
+								if f >= 1 then tile.sx, tile.sy = nil, nil end
+							end
+						end
+					end
+				elseif gemAnim == "clear" then
+					-- Matched gems shrink and fade away
+					for key in pairs(gemMatched) do
+						local tile = gemTiles[math.floor(key / 100)][key % 100]
+						tile.scale, tile.alpha = 1 - 0.6 * f, 1 - f
+						GemPlaceArt(tile)
+					end
+				end
+				if f < 1 then return end
+				self:SetScript("OnUpdate", nil)
+				local done = gemAnimDone
+				gemAnim, gemAnimDone = nil, nil
+				if done then done() end
+			end
+
+			-- Function to start an animation (done runs when it ends)
+			local function GemPlay(kind, length, done)
+				gemAnim, gemAnimTime, gemAnimLength, gemAnimDone = kind, 0, length, done
+				gems:SetScript("OnUpdate", GemUpdate)
+				GemUpdate(gems, 0)
+			end
+
+			-- Function to drop every gem in from above the board (for a new board or a shuffle)
+			local function GemDropAll(done)
+				GemShowAll()
+				for c = 1, gemSize do
+					for r = 1, gemSize do
+						local tile = gemTiles[c][r]
+						tile.sx, tile.sy = 0, gemSize * gemCell
+					end
+				end
+				GemPlay("move", 0.45, done)
+			end
+
+			-- Function to let gems fall into the gaps left by matched gems, with new gems dropping in from the top
+			local function GemCollapse()
+				for c = 1, gemSize do
+					local write = gemSize
+					for r = gemSize, 1, -1 do
+						if not gemMatched[c * 100 + r] then
+							if write ~= r then
+								gemBoard[c][write] = gemBoard[c][r]
+								gemSpecial[c][write] = gemSpecial[c][r]
+								gemTiles[c][write].fall = (write - r) * gemCell
+							end
+							write = write - 1
+						end
+					end
+					-- New gems for the squares left at the top, they start above the board
+					for r = write, 1, -1 do
+						gemBoard[c][r] = math.random(#gemIcons)
+						gemSpecial[c][r] = nil
+						gemTiles[c][r].fall = write * gemCell
+					end
+				end
+				for c = 1, gemSize do
+					for r = 1, gemSize do
+						local tile = gemTiles[c][r]
+						GemShow(tile)
+						if tile.fall then
+							tile.sx, tile.sy, tile.fall = 0, tile.fall, nil
+						end
+					end
+				end
+				GemPlay("move", 0.25, GemResolve)
+			end
+
+			-- Celebrations (the better the move, the bigger the show: sparkles in the gem's color fly out of every cleared gem
+			-- and the points float up from the line, a chain or a line of 4 or more slams a word into the middle with its own
+			-- sound, a starburst and a ring of sparkles, and flashes and shakes the board). They're drawn on a frame
+			-- of our own over the board which takes no mouse clicks, and run in an OnUpdate that is only set while they play.
+			local gemFxParts, gemSparkSpare, gemTextSpare = {}, {}, {} -- Sparkles and points playing, spare sparkles, spare points
+			local gemShake, gemShakeRate, gemFlash, gemBannerTime = 0, 0, 0, nil
+			local gemWords = { -- Word, color and sound for each level of move (each sound is bigger than the last)
+				{L["Nice!"], 0.60, 0.85, 1, 1138111}, -- ui_loot_toast_lesser_item_won_01
+				{L["Great!"], 0.45, 1, 0.45, 2174248}, -- ui_80_azeriteloot_toast
+				{L["Awesome!"], 1, 0.85, 0.20, 642829}, -- ui_epicloot_toast_01
+				{L["Amazing!"], 1, 0.55, 0.15, 1130983}, -- ui_raid_loot_banner_01
+				{L["Incredible!"], 1, 0.35, 0.85, 4906957}, -- ui_tradingpost_purchasecelebration_01
+			}
+
+			-- Function to put the board back in its place (after it has been shaking)
+			local function GemGridHome(x, y)
+				gems.grid:ClearAllPoints()
+				gems.grid:SetPoint("CENTER", gems, "CENTER", x or 0, (y or 0) - 6)
+			end
+
+			-- Function to run the celebrations (runs every frame while they play)
+			local function GemFxUpdate(self, elapsed)
+				-- Sparkles fly out and fall, points float up, both fade away
+				local i = 1
+				while i <= #gemFxParts do
+					local p = gemFxParts[i]
+					p.age = p.age + elapsed
+					if p.age >= p.life then
+						p.region:Hide()
+						p.spare[#p.spare + 1] = p
+						gemFxParts[i] = gemFxParts[#gemFxParts]
+						gemFxParts[#gemFxParts] = nil
+					else
+						local f = p.age / p.life
+						p.x, p.y = p.x + p.vx * elapsed, p.y + p.vy * elapsed
+						if p.isText then
+							p.region:SetAlpha(f < 0.6 and 1 or (1 - f) / 0.4)
+						else
+							p.vy = p.vy - 260 * elapsed
+							local s = p.size * (1 - 0.5 * f)
+							p.region:SetSize(s, s)
+							p.region:SetAlpha(1 - f)
+						end
+						p.region:ClearAllPoints()
+						p.region:SetPoint("CENTER", gems.grid, "TOPLEFT", p.x, p.y)
+						i = i + 1
+					end
+				end
+				-- Flash fades away
+				if gemFlash > 0 then
+					gemFlash = math.max(0, gemFlash - elapsed * 2)
+					self.flash:SetAlpha(gemFlash)
+				end
+				-- Shake dies down
+				if gemShake > 0 then
+					gemShake = math.max(0, gemShake - gemShakeRate * elapsed)
+					if gemShake > 0 then
+						GemGridHome((math.random() * 2 - 1) * gemShake, (math.random() * 2 - 1) * gemShake)
+					else
+						GemGridHome()
+					end
+				end
+				-- Word slams in from big, overshoots, bounces back and settles, a starburst flares out behind it, then it floats
+				-- up and fades away
+				if gemBannerTime then
+					gemBannerTime = gemBannerTime + elapsed
+					local t = gemBannerTime
+					if t >= 1.15 then
+						gemBannerTime = nil
+						self.banner:Hide()
+						self.burst:Hide()
+					else
+						local s
+						if t < 0.12 then s = 2.4 - 1.55 * (t / 0.12)
+						elseif t < 0.22 then s = 0.85 + 0.27 * ((t - 0.12) / 0.10)
+						elseif t < 0.30 then s = 1.12 - 0.12 * ((t - 0.22) / 0.08)
+						else s = 1 end
+						self.banner:SetScale(s)
+						self.banner:SetAlpha(t < 0.08 and t / 0.08 or (t > 0.8 and 1 - (t - 0.8) / 0.35 or 1))
+						local rise = t > 0.8 and (t - 0.8) / 0.35 * 18 or 0
+						self.banner:ClearAllPoints()
+						self.banner:SetPoint("CENTER", gems.grid, "CENTER", 0, rise / s) -- Offsets are scaled with the word
+						if t < 0.45 then
+							local f = t / 0.45
+							local size = 40 + 260 * f
+							self.burst:SetSize(size, size)
+							self.burst:SetAlpha(0.9 * (1 - f))
+							self.burst:Show()
+						else
+							self.burst:Hide()
+						end
+					end
+				end
+				-- Hint glows pulse and fade (they go as soon as a move is made)
+				if gems.fx.hintTime then
+					gems.fx.hintTime = gems.fx.hintTime + elapsed
+					if gems.fx.hintTime >= 1.5 or gemState ~= "play" then
+						gems.fx.hintTime = nil
+						gems.fx.hint[1]:Hide()
+						gems.fx.hint[2]:Hide()
+					else
+						local a = (0.35 + 0.35 * math.sin(gems.fx.hintTime * 10)) * (1 - gems.fx.hintTime / 3)
+						gems.fx.hint[1]:SetAlpha(a)
+						gems.fx.hint[2]:SetAlpha(a)
+					end
+				end
+				if #gemFxParts == 0 and gemFlash <= 0 and gemShake <= 0 and not gemBannerTime and not gems.fx.hintTime then
+					self:SetScript("OnUpdate", nil)
+				end
+			end
+
+			-- Function to add a sparkle flying out from a point on the board (spare sparkles are reused)
+			local function GemSpark(x, y, r, g, b)
+				local p = table.remove(gemSparkSpare)
+				if not p then
+					p = {spare = gemSparkSpare}
+					p.region = gems.fx:CreateTexture(nil, "OVERLAY")
+					p.region:SetTexture("Interface\\Cooldown\\star4")
+					p.region:SetBlendMode("ADD")
+				end
+				local angle, speed = math.random() * 2 * math.pi, 60 + math.random() * 110
+				p.x, p.y, p.vx, p.vy = x, y, math.cos(angle) * speed, math.sin(angle) * speed + 40
+				p.age, p.life, p.size = 0, 0.5 + math.random() * 0.3, 10 + math.random(8)
+				p.region:SetVertexColor(r, g, b, 1)
+				p.region:SetSize(p.size, p.size)
+				p.region:Show()
+				gemFxParts[#gemFxParts + 1] = p
+			end
+
+			-- Function to add text floating up from a point on the board, such as points (spare ones are reused)
+			local function GemText(x, y, text, r, g, b, speed, life)
+				local p = table.remove(gemTextSpare)
+				if not p then
+					p = {spare = gemTextSpare, isText = true}
+					p.region = gems.fx:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+					local font = p.region:GetFont()
+					if font then p.region:SetFont(font, 18, "OUTLINE") end
+				end
+				p.region:SetText(text)
+				p.region:SetTextColor(r, g, b)
+				p.x, p.y, p.vx, p.vy, p.age, p.life = x, y, 0, speed, 0, life
+				p.region:SetAlpha(1)
+				p.region:Show()
+				gemFxParts[#gemFxParts + 1] = p
+				gems.fx:SetScript("OnUpdate", GemFxUpdate)
+			end
+
+			-- Function to show a word in the middle of the board with its starburst and a ring of sparkles (sound is played
+			-- separately)
+			local function GemBanner(word, r, g, b, sparks)
+				gems.fx.levelWord = nil
+				gems.fx.bannerText:SetText(word)
+				gems.fx.bannerText:SetTextColor(r, g, b)
+				gems.fx.burst:SetVertexColor(r, g, b, 1)
+				gems.fx.banner:SetScale(2.4)
+				gems.fx.banner:SetAlpha(0)
+				gems.fx.banner:Show()
+				gemBannerTime = 0
+				local cx, cy = gemSize * gemCell / 2, -gemSize * gemCell / 2
+				for s = 1, sparks do GemSpark(cx, cy, r, g, b) end
+				gems.fx:SetScript("OnUpdate", GemFxUpdate)
+			end
+
+			-- Function to celebrate a match (count is how many gems cleared, combo is how far into a chain it is)
+			local function GemCelebrate(count, combo)
+				local big = combo >= 3 or count >= 5
+				local sumX, sumY, n = 0, 0, 0
+				for key in pairs(gemMatched) do
+					local c, r = math.floor(key / 100), key % 100
+					local x, y = (c - 0.5) * gemCell, -(r - 0.5) * gemCell
+					local g = gemIcons[gemBoard[c][r]] or {nil, 1, 1, 1} -- (a hypercube's sparkles are white)
+					for s = 1, big and 7 or 4 do GemSpark(x, y, g[2], g[3], g[4]) end
+					sumX, sumY, n = sumX + x, sumY + y, n + 1
+				end
+				-- Points (gold for a chain, white otherwise)
+				if combo >= 2 then
+					GemText(sumX / n, sumY / n, "+" .. count * 10 * combo * (gems.level or 1), 1, 0.85, 0.2, 45, 0.9)
+				else
+					GemText(sumX / n, sumY / n, "+" .. count * 10 * combo * (gems.level or 1), 1, 1, 1, 45, 0.9)
+				end
+				-- Combo counter for a chain (under the middle of the board, it grows with the chain)
+				if combo >= 2 then
+					GemText(gemSize * gemCell / 2, -gemSize * gemCell / 2 - 46, string.format(L["Combo x%d!"], combo), 1, 0.75 + math.min(combo, 6) * 0.04, 0.2, 14, 1.2)
+				end
+				-- Word, flash and shake for a chain or a line of 4 or more (bigger for better moves)
+				local level = combo >= 2 and math.min(combo - 1, #gemWords) or 0
+				if count >= 5 then level = math.max(level, 3) elseif count >= 4 then level = math.max(level, 1) end
+				if level > 0 then
+					local w = gemWords[level]
+					-- (a level up word stays until it's finished)
+					if not gems.levelUp:IsShown() then GemBanner(w[1], w[2], w[3], w[4], 8 + 3 * level) end
+					PlayPowerSound(w[5], 1.6) -- The word's own sound
+					gemFlash = math.max(gemFlash, 0.12 + 0.06 * level)
+					gemShake = math.max(gemShake, 2 + 1.5 * level)
+					gemShakeRate = gemShake / 0.35
+				end
+				gems.fx:SetScript("OnUpdate", GemFxUpdate)
+			end
+
+			-- Function to stop the celebrations straight away (when the game ends)
+			local function GemFxStop()
+				if not gems or not gems.fx then return end
+				gems.fx:SetScript("OnUpdate", nil)
+				for i = #gemFxParts, 1, -1 do
+					local p = gemFxParts[i]
+					p.region:Hide()
+					p.spare[#p.spare + 1] = p
+					gemFxParts[i] = nil
+				end
+				gemShake, gemFlash, gemBannerTime = 0, 0, nil
+				gems.fx.flash:SetAlpha(0)
+				gems.fx.banner:Hide()
+				gems.fx.burst:Hide()
+				gems.fx.hintTime = nil
+				gems.fx.hint[1]:Hide()
+				gems.fx.hint[2]:Hide()
+				gems.levelUp:Hide()
+				GemGridHome()
+			end
+
+			-- Function to clear any lines (chain reactions score more), shuffle if no swap can make a line, or wait for a move
+			GemResolve = function()
+				local count, made, blasts
+				if gemX.forced then
+					-- A hypercube chose the squares to clear
+					gemX.forced = nil
+					wipe(gemX.runs)
+					count = 1
+				else
+					count = GemFindMatches()
+				end
+				if count > 0 then
+					-- New special gems from the lines, then special gems being cleared go off
+					made = gemX.Make()
+					blasts = gemX.Detonate()
+					if gemX.preBlasts then
+						for i = #gemX.preBlasts, 1, -1 do table.insert(blasts, 1, gemX.preBlasts[i]) end
+						gemX.preBlasts = nil
+					end
+					count = 0
+					for key in pairs(gemMatched) do count = count + 1 end
+					gemCombo = gemCombo + 1
+					gemScore = gemScore + count * 10 * gemCombo * gems.level
+					-- Clearing gems fills the level bar, a full bar is the next level (each level needs 12 more gems than
+					-- the last, and points are multiplied by the level)
+					gems.levelGems = gems.levelGems + count
+					local levelUp
+					if gems.levelGems >= 24 + 12 * gems.level then
+						gems.levelGems = gems.levelGems - (24 + 12 * gems.level)
+						gems.level = gems.level + 1
+						gems.hints = math.min(3, (gems.hints or 0) + 1) -- Each level up gives a hint back (up to 3)
+						gemX.newBoard = true -- A fresh board rains in when the chain ends
+						levelUp = true
+					end
+					GemScoreText()
+					GemCelebrate(count, gemCombo)
+					gems.SpecialFx(made, blasts)
+					if gemNewBest then
+						-- New best score (ui_challengemode_newrecord)
+						gemNewBest = false
+						PlayPowerSound(774376)
+						GemBanner(L["New best!"], 1, 0.82, 0, 20)
+					end
+					if levelUp then
+						-- Level up (the biggest show: a big LEVEL UP logo pops in over spinning golden rays with a burst of
+						-- light, a ring of sparkles, a bright flash and a shake, with the artifact forge final trait unlocked
+						-- sound, ui_72_artifact_forge_final_trait_unlocked)
+						PlayPowerSound(1600378, 2.5)
+						gems.levelUp:Play(gems.level)
+						local cx, cy = gemSize * gemCell / 2, -gemSize * gemCell / 2
+						for s = 1, 36 do GemSpark(cx, cy, 1, 0.85, 0.3) end
+						gems.fx:SetScript("OnUpdate", GemFxUpdate)
+						gems.bar.flash:Play()
+						GemMusic() -- The new level's ambience
+						gems:SetLevelColors(gems.level) -- And its colors
+						gemFlash = math.max(gemFlash, 0.5)
+						gemShake = math.max(gemShake, 7)
+						gemShakeRate = gemShake / 0.45
+					end
+					PlayPowerSound(gemShatter, 0.35) -- Cut short with a quick fade
+					GemPlay("clear", 0.22, GemCollapse)
+					return
+				end
+				gemCombo = 0
+				gemX.swapA, gemX.swapB = nil, nil
+				if gemX.newBoard then
+					-- Level up: the old board shatters away and a fresh one rains in
+					gemX.newBoard = nil
+					gems.NewBoard()
+					return
+				end
+				if not GemHasMove() then
+					-- No swap can make a line, so the gems are shuffled (the game never ends: the score, level, hints and
+					-- special gems are kept). A sign is sprayed on over the board and stays for 2 seconds, then it's wiped off
+					-- as the gems fade away, and they rain back in a new order. (The wait is a timer that does nothing if a new
+					-- game was started meanwhile.)
+					gemState = "busy"
+					gemPickC, gemPickR = nil, nil
+					GemEdges()
+					gems.shuffleBox:Pop()
+					local token = {}
+					gemX.shuffleToken = token
+					C_Timer.After(2, function()
+						if gemX.shuffleToken ~= token then return end
+						gemX.shuffleToken = nil
+						gems.shuffleBox:Wipe()
+						if gems:IsVisible() then PlayPowerSound(568678, 1.2) end -- arcaneexplosion (not while it's hidden)
+						wipe(gemMatched)
+						for c = 1, gemSize do
+							for r = 1, gemSize do gemMatched[c * 100 + r] = true end
+						end
+						GemPlay("clear", 0.6, function()
+							GemShuffle()
+							GemDropAll(function()
+								gemState = "play"
+								GemEdges()
+							end)
+						end)
+					end)
+					return
+				end
+				gemState = "play"
+				GemEdges()
+			end
+
+			-- Function to swap two gems next to each other (it swaps back if it makes no line). A hypercube swapped with a
+			-- gem clears every gem of that kind, two hypercubes swapped together clear the whole board.
+			local function GemSwap(c1, r1, c2, r2)
+				gemX.snapshot = LeaMapsLC.GemSaveText() -- (taken while it's still waiting for a move)
+				gemState = "busy"
+				gemX.swapA, gemX.swapB = c2 * 100 + r2, c1 * 100 + r1
+				gemPickC, gemPickR = nil, nil
+				GemEdges()
+				PlayPowerSound(567407) -- uchatscrollbutton
+				local function Slide()
+					GemSwapData(c1, r1, c2, r2)
+					gemSpecial[c1][r1], gemSpecial[c2][r2] = gemSpecial[c2][r2], gemSpecial[c1][r1]
+					local t1, t2 = gemTiles[c1][r1], gemTiles[c2][r2]
+					GemShow(t1); GemShow(t2)
+					t1.sx, t1.sy = (c2 - c1) * gemCell, -(r2 - r1) * gemCell
+					t2.sx, t2.sy = (c1 - c2) * gemCell, -(r1 - r2) * gemCell
+				end
+				Slide()
+				GemPlay("move", 0.15, function()
+					local a, b = gemSpecial[c1][r1], gemSpecial[c2][r2]
+					if a == "cube" or b == "cube" then
+						gemCombo = 0
+						wipe(gemMatched)
+						local blast
+						if a == "cube" and b == "cube" then
+							for c = 1, gemSize do for r = 1, gemSize do gemMatched[c * 100 + r] = true end end
+							blast = {kind = "cube", c = c2, r = r2, all = true}
+						else
+							local cc, cr, oc, orow = c1, r1, c2, r2
+							if b == "cube" then cc, cr, oc, orow = c2, r2, c1, r1 end
+							local color = gemBoard[oc][orow]
+							gemMatched[cc * 100 + cr] = true
+							for c = 1, gemSize do
+								for r = 1, gemSize do
+									if gemBoard[c][r] == color then gemMatched[c * 100 + r] = true end
+								end
+							end
+							blast = {kind = "cube", c = cc, r = cr, color = color}
+						end
+						if a == "cube" then gemSpecial[c1][r1] = nil end -- Used up
+						if b == "cube" then gemSpecial[c2][r2] = nil end
+						gemX.forced, gemX.preBlasts = true, {blast}
+						GemResolve()
+					elseif GemLineAt(c1, r1) or GemLineAt(c2, r2) then
+						gemCombo = 0
+						GemResolve()
+					else
+						Slide()
+						gemX.swapA, gemX.swapB = nil, nil
+						GemPlay("move", 0.15, function()
+							gemState = "play"
+							GemEdges()
+						end)
+					end
+				end)
+			end
+
+			-- Function for clicking a gem or pressing A on it (pick it up, put it down, or swap it with the gem picked up)
+			local function GemClick(c, r)
+				if gemState ~= "play" then return end
+				gemCursorC, gemCursorR = c, r
+				if gemPickC == c and gemPickR == r then
+					gemPickC, gemPickR = nil, nil
+				elseif gemPickC and math.abs(gemPickC - c) + math.abs(gemPickR - r) == 1 then
+					GemSwap(gemPickC, gemPickR, c, r)
+					return
+				else
+					gemPickC, gemPickR = c, r
+				end
+				GemEdges()
+			end
+
+			-- Function to swap a gem by dragging it (the gem swaps with the one next to it in the direction it was dragged)
+			local function GemDrag(c, r, key)
+				if gemState ~= "play" then return end
+				local d = gemDirs[key]
+				local c2, r2 = c + d[1], r + d[2]
+				if c2 < 1 or c2 > gemSize or r2 < 1 or r2 > gemSize then return end
+				gemCursorC, gemCursorR = c2, r2
+				GemSwap(c, r, c2, r2)
+			end
+
+			-- Function to check if the D-pad and A button can play the game (the game is on the screen, the power is on and
+			-- the help and the reset box aren't over the board)
+			gemX.CanPlay = function()
+				return gems and gems:IsVisible() and gemApi.powerOn and not gemApi.powerAnim and not gems.help:IsShown() and not gems.confirm:IsShown()
+			end
+
+			-- Function for the D-pad (moves the highlight, or swaps the gem picked up that way)
+			local function GemDpad(key)
+				if gemState ~= "play" or not gemX.CanPlay() then return end
+				gems.dpadActive = true
+				local d = gemDirs[key]
+				if gemPickC then
+					local c2, r2 = gemPickC + d[1], gemPickR + d[2]
+					if c2 >= 1 and c2 <= gemSize and r2 >= 1 and r2 <= gemSize then
+						gemCursorC, gemCursorR = c2, r2
+						GemSwap(gemPickC, gemPickR, c2, r2)
+					end
+					return
+				end
+				gemCursorC = math.max(1, math.min(gemSize, gemCursorC + d[1]))
+				gemCursorR = math.max(1, math.min(gemSize, gemCursorR + d[2]))
+				GemEdges()
+			end
+
+			-- Function to show a hint: the two gems of a random possible move pulse with a gold glow for a moment (mapping),
+			-- there are 3 hints in each game and each level up gives one back (up to 3), with none left the button just clicks
+			-- (used by the A button and by Hint in the game menu)
+			gemX.Hint = function()
+				if not gemX.CanPlay() then return end
+				if gemState == "play" and (gems.hints or 0) > 0 then
+					if gems.ShowHint() then
+						gems.hints = gems.hints - 1
+						LeaMapsLC.GemHintLabel()
+						PlayPowerSound(567416)
+					end
+				end
+			end
+
+			-- Function for the A button (shows a hint, or while playing with the D-pad picks up, puts down or swaps the
+			-- highlighted gem)
+			local function GemButtonA()
+				if not gemX.CanPlay() then return end
+				if gems.dpadActive or gemPickC then
+					GemClick(gemCursorC, gemCursorR)
+				else
+					gemX.Hint()
+				end
+			end
+
+			-- Ambience while the gem game is on the screen (Crystalsong Forest's soft crystal hum from the game,
+			-- crystalsongforestdaynight, no music). It plays on the sound effects channel, so it uses the effects volume and the
+			-- zone music carries on as normal, and it repeats with no gap: the first time it plays, a ticker watches for it to
+			-- end (if the game can say whether a sound is still playing) to learn how long it is, then each copy starts just
+			-- before the last one ends and the last one fades out under it. The ticker only runs until the length is known,
+			-- after that a timer starts each copy. It fades out when the game is hidden, the map is closed or the power is
+			-- turned off.
+			-- Each level has its own ambience, always the same one for that level: level 1 to 50 go through the list below
+			-- (calm forests and glades first, then coasts, jungles and marshes, then snow, cities and stranger places, and
+			-- the darkest and most dramatic last), levels 51 to 100 go back through it from 50 to 1, then it starts again
+			-- (101 is level 1's ambience, and so on). Moving up a level fades the old ambience out under the new one.
+			local gemAmbiences = {
+				594384, 594486, 538990, 539058, 594528, 594456, 539131, 539108, 539056, 539128,
+				594345, 594540, 539047, 538994, 594546, 594513, 539048, 539125, 594561, 594570,
+				539001, 538999, 594471, 594381, 539097, 539092, 539084, 539103, 594396, 594447,
+				594351, 594342, 594573, 594408, 539013, 539023, 594504, 594465, 594489, 594366,
+				594450, 594480, 594360, 594423, 594333, 594552, 594510, 539073, 594372, 539011,
+				lengths = {}, -- How long each ambience is (learned the first time it plays)
+			}
+			gemAmbiences.For = function(level)
+				local count = #gemAmbiences
+				local i = (level - 1) % (count * 2)
+				if i < count then return gemAmbiences[i + 1] end
+				return gemAmbiences[count * 2 - i]
+			end
+			local gemAmbHandle, gemAmbStart, gemAmbTicker, gemAmbTimer
+			local GemAmbPlay
+			local function GemAmbWatch()
+				if gemAmbHandle and not C_Sound.IsPlaying(gemAmbHandle) then
+					-- It has ended, so now its length is known
+					gemAmbiences.lengths[gemAmbiences.playing] = GetTime() - gemAmbStart
+					gemAmbTicker:Cancel()
+					gemAmbTicker, gemAmbHandle = nil, nil
+					GemAmbPlay()
+				end
+			end
+			GemAmbPlay = function()
+				local id = gemAmbiences.For(gems and gems.level or 1)
+				local changed = gemAmbHandle and id ~= gemAmbiences.playing -- A new level's ambience
+				local willPlay, handle = PlaySoundFile(id, "SFX")
+				if not willPlay then return end
+				local last = gemAmbHandle
+				gemAmbHandle, gemAmbStart, gemAmbiences.playing = handle, GetTime(), id
+				if last then StopSound(last, changed and 1500 or 600) end -- The last copy fades out under the new one
+				local length = gemAmbiences.lengths[id]
+				if length and length > 2 then
+					gemAmbTimer = C_Timer.NewTimer(length - 0.6, GemAmbPlay)
+				elseif not length and C_Sound and C_Sound.IsPlaying then
+					gemAmbTicker = C_Timer.NewTicker(0.05, GemAmbWatch)
+				end
+			end
+			local gemAmbOn = false
+			GemMusic = function()
+				-- Turning the power off hides the game (it's kept, gemfall carries on where you were once the power is back
+				-- on). The board stays under the screen while it fades to black so the map doesn't show through, then it's
+				-- hidden.
+				if not gemApi.powerOn and gems and gems:IsShown() and not gems.powerHide then
+					gems.powerHide = true
+					C_Timer.After(1, function()
+						gems.powerHide = nil
+						if not gemApi.powerOn then gems:Hide() end
+					end)
+				end
+				-- The menu and full screen buttons go with the power (they're drawn above the power screen, so they're hidden
+				-- while it's off and while it boots, the end of the boot hides the power screen, which calls this again), and
+				-- the menu, how to play and the new game question close (the question is the same as no)
+				if gems and gems.menu then
+					local on = gemApi.powerOn and not gemApi.powerAnim
+					if not on then
+						gems.menu:Close()
+						gems.help:Hide()
+						gems.confirm:Hide()
+					end
+					gems.menuButton:SetShown(on)
+					gems.fullButton:SetShown(on)
+				end
+				LeaMapsLC.GemHintLabel()
+				local want = gems and gems:IsVisible() and gemApi.powerOn and gemState ~= nil
+				if want and gemAmbOn and gemAmbiences.For(gems.level or 1) ~= gemAmbiences.playing then
+					-- Level changed (or a new game), so the ambience changes to the new level's
+					if gemAmbTicker then gemAmbTicker:Cancel() end
+					if gemAmbTimer then gemAmbTimer:Cancel() end
+					gemAmbTicker, gemAmbTimer = nil, nil
+					GemAmbPlay()
+				elseif want and not gemAmbOn then
+					gemAmbOn = true
+					GemAmbPlay()
+				elseif not want and gemAmbOn then
+					gemAmbOn = false
+					if gemAmbTicker then gemAmbTicker:Cancel() end
+					if gemAmbTimer then gemAmbTimer:Cancel() end
+					if gemAmbHandle then StopSound(gemAmbHandle, 800) end
+					gemAmbTicker, gemAmbTimer, gemAmbHandle = nil, nil, nil
+				end
+			end
+
+			-- Function to start a new game (a new board and the score back to 0, the best score is kept)
+			local function GemNew()
+				gems:SetScript("OnUpdate", nil)
+				gemAnim, gemAnimDone = nil, nil
+				GemFxStop()
+				gems:Show() -- Shown first so its size can be read
+				if not GemLayout() then
+					gemState = nil
+					gems:Hide()
+					return
+				end
+				GemFill()
+				gemX.snapshot = nil -- (a new game that's still dropping in isn't saved)
+				gemScore, gemCombo, gemCursorC, gemCursorR, gemPickC, gemPickR = 0, 0, 1, 1, nil, nil
+				gems.dpadActive = false
+				gems.level, gems.levelGems, gems.hints = 1, 0, 3
+				gems:SetLevelColors(1)
+				gemBestAtStart, gemNewBest, gemRecordDone = LeaMapsLC["GemBest"] or 0, false, false
+				GemScoreText()
+				GemMessage()
+				gems.shuffleBox:Clear() -- (a new game started in the middle of a shuffle)
+				gemX.shuffleToken = nil
+				gemState = "busy"
+				GemMusic()
+				GemDropAll(function()
+					gemState = "play"
+					GemEdges()
+				end)
+			end
+
+			-- Function for the gemfall button and the Gemfall map button (hides the game, or shows it again where it was left, or
+			-- starts a new game if there isn't one, not while the power is off or turning on or off). A
+			-- hidden game is paused, gems that were moving carry on when it's shown again.
+			local function GemStart()
+				PlayPowerSound(567481) -- iuiinterfacebuttona
+				if not gemApi.powerOn or gemApi.powerAnim then return end
+				if gems and gems.fadeOut:IsPlaying() then
+					-- Pressed again while it's fading out, so it fades back in
+					gems.fadeOut:Stop()
+					gems:SetAlpha(1)
+					gems.fadeIn:Play()
+				elseif not gemState then
+					GemNew()
+				elseif gems:IsShown() then
+					gems.fadeOut:Play() -- Fades out, then it's hidden
+				else
+					gems:Show()
+					GemLayout()
+					GemScoreText()
+					GemEdges()
+				end
+			end
+
+			-- Function for the reset button (starts a new game, not while the power is off or turning on or off)
+			-- (a game being played asks first: a box on the board asks to start a new game, yes or no, only yes starts it,
+			-- the game is shown if it was hidden so the box can be seen)
+			local function GemReset()
+				PlayPowerSound(567407) -- uchatscrollbutton
+				if not gemApi.powerOn or gemApi.powerAnim then return end
+				if gems and gemState then
+					if gems.confirm:IsShown() then return end -- Already asking (yes has to be clicked)
+					if not gems:IsShown() then
+						gems:Show()
+						GemLayout()
+						GemScoreText()
+						GemEdges()
+					end
+					gems.help:Hide()
+					gems.confirm:Show()
+					return
+				end
+				GemNew()
+			end
+
+			-- Function to create the board
+			local function CreateGems()
+				gems = CreateFrame("Frame", nil, WorldMapFrame)
+				gems:SetFrameStrata("HIGH")
+				gems:SetFrameLevel(math.min(frameLevel + 17, 10000))
+				gems:SetAllPoints(WorldMapFrame.ScrollContainer)
+				-- The game screen leaves the bottom right corner open so the quest log toggle button there can be seen and
+				-- clicked: the screen stops short of the button's column, and a strip of our own (the cap) covers that
+				-- column above the button with the background colors it would have there. The button is only looked at.
+				gems.cap = CreateFrame("Frame", nil, gems)
+				gems.cap:EnableMouse(true)
+				gems.cap:Hide()
+				gems.cap.back = gems.cap:CreateTexture(nil, "BACKGROUND")
+				gems.cap.back:SetTexture(hhWhite)
+				gems.cap.back:SetAllPoints()
+				function gems:Fit()
+					if self.full then -- (full screen covers the whole screen, see gems:SetFull)
+						self.cap:Hide()
+						if self.helpSide then self.helpSide:Hide() end
+						return
+					end
+					local container = WorldMapFrame.ScrollContainer
+					local toggle = WorldMapFrame.SidePanelToggle
+					if not toggle then
+						for void, frame in ipairs(WorldMapFrame.overlayFrames or {}) do
+							if frame.OpenButton and frame.CloseButton then toggle = frame break end
+						end
+					end
+					local gap, tall = 0, 0
+					if toggle and toggle:IsShown() then
+						local w, h = toggle:GetSize()
+						if w and h and not (issecretvalue and (issecretvalue(w) or issecretvalue(h))) then
+							gap, tall = w + 2, h + 2
+						else
+							gap, tall = 34, 34
+						end
+					end
+					if gap ~= self.fitGap then
+						self.fitGap = gap
+						self:ClearAllPoints()
+						self:SetPoint("TOPLEFT", container, "TOPLEFT")
+						self:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -gap, 0)
+					end
+					if gap > 0 then
+						self.cap:ClearAllPoints()
+						self.cap:SetPoint("TOPLEFT", self, "TOPRIGHT")
+						self.cap:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", 0, tall)
+						-- Background colors at the top and bottom of the cap (it ends above the button)
+						local full = container:GetHeight()
+						local f = 1
+						if full and not (issecretvalue and issecretvalue(full)) and full > tall then f = (full - tall) / full end
+						local top, bottom = self.palette and self.palette.top or {0.09, 0.06, 0.17}, self.palette and self.palette.bottom or {0.02, 0.02, 0.05}
+						local tr, tg, tb, br, bg, bb = top[1], top[2], top[3], bottom[1], bottom[2], bottom[3]
+						self.cap.back:SetGradient("VERTICAL", CreateColor(tr + (br - tr) * f, tg + (bg - tg) * f, tb + (bb - tb) * f, 1), CreateColor(tr, tg, tb, 1))
+						self.cap:Show()
+						-- The help's piece over the cap (the help's colors, ending at the same point as the cap)
+						if self.helpSide then
+							self.helpSide:SetGradient("VERTICAL", CreateColor(0.08 - 0.05 * f, 0.06 - 0.035 * f, 0.15 - 0.09 * f, 0.97), CreateColor(0.08, 0.06, 0.15, 0.97))
+							self.helpSide:Show()
+						end
+					else
+						self.cap:Hide()
+						if self.helpSide then self.helpSide:Hide() end
+					end
+				end
+				gems:EnableMouse(true)
+				gems:Hide()
+				-- Game screen background (covers the map: deep indigo fading to near black, a soft violet glow behind the
+				-- board made of faint rings that light up one after another from the outside in, slowly and over and over,
+				-- and a scatter of faint stars that twinkle). The movement uses animation groups, which the game runs itself,
+				-- so there's no OnUpdate.
+				local back = gems:CreateTexture(nil, "BACKGROUND", nil, 0)
+				back:SetTexture(hhWhite)
+				back:SetGradient("VERTICAL", CreateColor(0.02, 0.02, 0.05, 1), CreateColor(0.09, 0.06, 0.17, 1))
+				back:SetAllPoints()
+				-- Board (in the middle, a little below the score, gems dropping in from above are clipped to it)
+				gems.grid = CreateFrame("Frame", nil, gems)
+				gems.grid:SetPoint("CENTER", 0, -6)
+				gems.grid:SetSize(1, 1)
+				gems.grid:SetClipsChildren(true)
+				for i, size in ipairs({1.0, 0.86, 0.72, 0.58, 0.44}) do -- Size of each ring as a fraction of the screen
+					local glow = gems:CreateTexture(nil, "BACKGROUND", nil, i)
+					glow:SetTexture(hhWhite)
+					glow:SetBlendMode("ADD") -- Adds a little light (a dark color added is a faint glow)
+					glow:SetVertexColor(0.07, 0.04, 0.13, 1)
+					glow:SetAlpha(0.3)
+					-- Each ring brightens and fades over 3 seconds, a little after the ring outside it, every 7 seconds
+					local ripple = glow:CreateAnimationGroup()
+					ripple:SetLooping("REPEAT")
+					local up = ripple:CreateAnimation("Alpha")
+					up:SetFromAlpha(0.3)
+					up:SetToAlpha(1)
+					up:SetDuration(1.5)
+					up:SetStartDelay((i - 1) * 0.55)
+					up:SetSmoothing("IN_OUT")
+					up:SetOrder(1)
+					local down = ripple:CreateAnimation("Alpha")
+					down:SetFromAlpha(1)
+					down:SetToAlpha(0.3)
+					down:SetDuration(1.5)
+					down:SetEndDelay(4 - (i - 1) * 0.55)
+					down:SetSmoothing("IN_OUT")
+					down:SetOrder(2)
+					ripple:Play()
+					glow:SetPoint("TOPLEFT", gems.grid, "CENTER", 0, 0)
+					glow:SetPoint("BOTTOMRIGHT", gems.grid, "CENTER", 0, 0)
+					glow.size = size
+					if gems.CreateMaskTexture then -- Round (the mask is made on the same frame as the glow)
+						local mask = gems:CreateMaskTexture()
+						mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+						mask:SetAllPoints(glow)
+						glow:AddMaskTexture(mask)
+					end
+					gems.glows = gems.glows or {}
+					gems.glows[i] = glow
+				end
+				for void, star in ipairs({{0.06, 0.12, 9}, {0.14, 0.78, 7}, {0.09, 0.46, 6}, {0.92, 0.18, 8}, {0.86, 0.64, 6}, {0.95, 0.88, 9}, {0.22, 0.93, 5}, {0.78, 0.07, 5}, {0.04, 0.95, 7}, {0.97, 0.42, 5}, {0.18, 0.26, 5}, {0.12, 0.62, 8}, {0.83, 0.34, 6}, {0.90, 0.76, 5}, {0.30, 0.05, 6}, {0.70, 0.95, 6}}) do
+					local s = gems:CreateTexture(nil, "BACKGROUND", nil, 4)
+					s:SetTexture("Interface\\Cooldown\\star4")
+					s:SetBlendMode("ADD")
+					s:SetVertexColor(0.75, 0.70, 1, 0.35)
+					s:SetSize(star[3] * 2, star[3] * 2)
+					s.fx, s.fy = star[1], star[2]
+					-- Twinkle (each star dims and shrinks then brightens and grows again, at its own speed)
+					local twinkle = s:CreateAnimationGroup()
+					twinkle:SetLooping("BOUNCE")
+					local speed = 0.9 + (void * 7 % 5) * 0.35
+					local fade = twinkle:CreateAnimation("Alpha")
+					fade:SetFromAlpha(1)
+					fade:SetToAlpha(0.1)
+					fade:SetDuration(speed)
+					fade:SetSmoothing("IN_OUT")
+					local shrink = twinkle:CreateAnimation("Scale")
+					shrink:SetScale(0.45, 0.45)
+					shrink:SetDuration(speed)
+					shrink:SetSmoothing("IN_OUT")
+					twinkle:Play()
+					gems.stars = gems.stars or {}
+					gems.stars[#gems.stars + 1] = s
+				end
+				-- Dark panel behind the gems with a faint edge
+				local edge = gems:CreateTexture(nil, "BORDER", nil, 0)
+				edge:SetTexture(hhWhite)
+				edge:SetVertexColor(0.40, 0.32, 0.60, 0.55)
+				edge:SetPoint("TOPLEFT", gems.grid, "TOPLEFT", -5, 5)
+				edge:SetPoint("BOTTOMRIGHT", gems.grid, "BOTTOMRIGHT", 5, -5)
+				local panel = gems:CreateTexture(nil, "BORDER", nil, 1)
+				panel:SetTexture(hhWhite)
+				panel:SetVertexColor(0.03, 0.025, 0.06, 0.95)
+				panel:SetPoint("TOPLEFT", edge, "TOPLEFT", 1, -1) -- (set in screen pixels, see gems:SetPixelInsets)
+				panel:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -1, 1)
+				-- Insets set in whole screen pixels so the edges are the same width all the way round at any map or UI scale
+				-- (the texture, the frame or texture it's inside and how many pixels in, see gems:SetPixelInsets)
+				gems.insets = {{panel, edge, 1}}
+				-- Each level has its own colors for the background, glow rings, stars and panel edge (always the same colors
+				-- for the same level: level 1 is violet and each level after it moves round the color wheel by the golden
+				-- angle, so neighbouring levels always look clearly different and no two levels look the same). The
+				-- animations stay the same, only the colors change, when you level up or start a game.
+				function gems:SetLevelColors(level)
+					local hue = (0.712 + ((level or 1) - 1) * 0.618034) % 1
+					local function HSV(s, v)
+						local i = math.floor(hue * 6)
+						local f = hue * 6 - i
+						local p, q, w = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
+						i = i % 6
+						if i == 0 then return v, w, p elseif i == 1 then return q, v, p elseif i == 2 then return p, v, w
+						elseif i == 3 then return p, q, v elseif i == 4 then return w, p, v else return v, p, q end
+					end
+					local tr, tg, tb = HSV(0.65, 0.17)
+					local br, bg, bb = HSV(0.60, 0.05)
+					self.palette = {top = {tr, tg, tb}, bottom = {br, bg, bb}}
+					back:SetGradient("VERTICAL", CreateColor(br, bg, bb, 1), CreateColor(tr, tg, tb, 1))
+					local rr, rg, rb = HSV(0.69, 0.13)
+					for i = 1, #self.glows do self.glows[i]:SetVertexColor(rr, rg, rb, 1) end
+					local sr, sg, sb = HSV(0.30, 1)
+					for i = 1, #self.stars do self.stars[i]:SetVertexColor(sr, sg, sb, 0.35) end
+					local er, eg, eb = HSV(0.47, 0.60)
+					edge:SetVertexColor(er, eg, eb, 0.55)
+					if self.Fit then self:Fit() end -- The cap by the quest log toggle matches the background
+				end
+				-- Celebrations (over the board and not clipped to it so sparkles can fly outside it, takes no mouse clicks):
+				-- a flash over the board and a word in the middle
+				gems.fx = CreateFrame("Frame", nil, gems)
+				gems.fx:SetAllPoints()
+				gems.fx:SetFrameLevel(gems.grid:GetFrameLevel() + 30)
+				gems.fx:EnableMouse(false)
+				gems.fx.flash = gems.fx:CreateTexture(nil, "BACKGROUND")
+				gems.fx.flash:SetTexture(hhWhite)
+				gems.fx.flash:SetBlendMode("ADD")
+				gems.fx.flash:SetAllPoints(gems.grid)
+				gems.fx.flash:SetAlpha(0)
+				gems.fx.hint = {}
+				for i = 1, 2 do
+					gems.fx.hint[i] = gems.fx:CreateTexture(nil, "ARTWORK")
+					gems.fx.hint[i]:SetTexture(hhWhite)
+					gems.fx.hint[i]:SetBlendMode("ADD")
+					gems.fx.hint[i]:SetVertexColor(1, 0.85, 0.35, 1)
+					gems.fx.hint[i]:Hide()
+				end
+				gems.fx.burst = gems.fx:CreateTexture(nil, "ARTWORK")
+				gems.fx.burst:SetTexture("Interface\\Cooldown\\starburst")
+				gems.fx.burst:SetBlendMode("ADD")
+				gems.fx.burst:SetPoint("CENTER", gems.grid, "CENTER")
+				gems.fx.burst:Hide()
+				-- Level up logo (LEVEL UP in big gold letters with the new level under it, over golden rays that spin and a
+				-- burst of light: it pops in big, settles, holds, then fades away, all animation groups)
+				gems.levelUp = CreateFrame("Frame", nil, gems)
+				gems.levelUp:SetSize(320, 140)
+				gems.levelUp:SetPoint("CENTER", gems.grid, "CENTER", 0, 0)
+				gems.levelUp:SetFrameLevel(gems.fx:GetFrameLevel() + 3)
+				gems.levelUp:Hide()
+				local rays = gems.levelUp:CreateTexture(nil, "BACKGROUND")
+				rays:SetTexture("Interface\\Cooldown\\starburst")
+				rays:SetBlendMode("ADD")
+				rays:SetVertexColor(1, 0.80, 0.25, 0.9)
+				rays:SetSize(420, 420)
+				rays:SetPoint("CENTER")
+				local spin = rays:CreateAnimationGroup()
+				spin:SetLooping("REPEAT")
+				local turn = spin:CreateAnimation("Rotation")
+				turn:SetDegrees(-360)
+				turn:SetDuration(6)
+				local burst = gems.levelUp:CreateTexture(nil, "BORDER")
+				burst:SetTexture("Interface\\Cooldown\\star4")
+				burst:SetBlendMode("ADD")
+				burst:SetVertexColor(1, 0.95, 0.70, 1)
+				burst:SetSize(90, 90)
+				burst:SetPoint("CENTER")
+				burst:SetAlpha(0)
+				local bang = burst:CreateAnimationGroup()
+				local grow = bang:CreateAnimation("Scale")
+				grow:SetScale(5, 5)
+				grow:SetDuration(0.5)
+				grow:SetSmoothing("OUT")
+				local bangFade = bang:CreateAnimation("Alpha")
+				bangFade:SetFromAlpha(1)
+				bangFade:SetToAlpha(0)
+				bangFade:SetDuration(0.5)
+				local title = gems.levelUp:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+				title:SetPoint("CENTER", 0, 14)
+				local titleFont = title:GetFont()
+				if titleFont then title:SetFont(titleFont, 52, "THICKOUTLINE") end
+				title:SetTextColor(1, 0.84, 0.15)
+				title:SetShadowOffset(3, -3)
+				title:SetText(L["LEVEL UP!"])
+				local sub = gems.levelUp:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+				sub:SetPoint("TOP", title, "BOTTOM", 0, -6)
+				local subFont = sub:GetFont()
+				if subFont then sub:SetFont(subFont, 26, "OUTLINE") end
+				sub:SetTextColor(0.55, 0.90, 1)
+				local show = gems.levelUp:CreateAnimationGroup()
+				local fadeIn = show:CreateAnimation("Alpha")
+				fadeIn:SetFromAlpha(0)
+				fadeIn:SetToAlpha(1)
+				fadeIn:SetDuration(0.12)
+				fadeIn:SetOrder(1)
+				local pop = show:CreateAnimation("Scale")
+				pop:SetScale(1.3, 1.3)
+				pop:SetDuration(0.16)
+				pop:SetSmoothing("OUT")
+				pop:SetOrder(1)
+				local settle = show:CreateAnimation("Scale")
+				settle:SetScale(1 / 1.3, 1 / 1.3)
+				settle:SetDuration(0.18)
+				settle:SetSmoothing("IN_OUT")
+				settle:SetOrder(2)
+				local fadeOut = show:CreateAnimation("Alpha")
+				fadeOut:SetFromAlpha(1)
+				fadeOut:SetToAlpha(0)
+				fadeOut:SetStartDelay(1.5)
+				fadeOut:SetDuration(0.5)
+				fadeOut:SetOrder(3)
+				show:SetScript("OnFinished", function()
+					spin:Stop()
+					gems.levelUp:Hide()
+				end)
+				function gems.levelUp:Play(level)
+					sub:SetFormattedText(L["Level %d"], level)
+					self:Show()
+					show:Stop()
+					bang:Stop()
+					spin:Play()
+					bang:Play()
+					show:Play()
+				end
+				gems.levelUp:SetScript("OnHide", function()
+					show:Stop()
+					bang:Stop()
+					spin:Stop()
+				end)
+				-- Shuffle sign (NO MORE MOVES! in big gold letters with SHUFFLING under it, on a dark panel with a gold edge in
+				-- the middle of the board). It's sprayed on from left to right while the gems clear, with a glowing spray of
+				-- light leading it, and wiped off from left to right as the new gems rain in. The sign is on a frame of our own
+				-- that clips it, and the clip's edges move in an OnUpdate that's only set while it's sprayed on or wiped off.
+				gems.shuffleBox = CreateFrame("Frame", nil, gems)
+				gems.shuffleBox:SetClipsChildren(true)
+				gems.shuffleBox:SetFrameLevel(gems.fx:GetFrameLevel() + 4)
+				gems.shuffleBox:Hide()
+				local sign = CreateFrame("Frame", nil, gems.shuffleBox)
+				sign:SetPoint("CENTER", gems.grid, "CENTER", 0, 0)
+				local shuffleEdge = sign:CreateTexture(nil, "BACKGROUND", nil, 0)
+				shuffleEdge:SetTexture(hhWhite)
+				shuffleEdge:SetVertexColor(1, 0.84, 0.15, 1)
+				shuffleEdge:SetAllPoints()
+				local shuffleBack = sign:CreateTexture(nil, "BACKGROUND", nil, 1)
+				shuffleBack:SetTexture(hhWhite)
+				shuffleBack:SetGradient("VERTICAL", CreateColor(0.03, 0.025, 0.06, 0.95), CreateColor(0.12, 0.08, 0.22, 0.95))
+				shuffleBack:SetPoint("TOPLEFT", 2, -2)
+				shuffleBack:SetPoint("BOTTOMRIGHT", -2, 2)
+				gems.insets[#gems.insets + 1] = {shuffleBack, sign, 2}
+				local shuffleTitle = sign:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+				shuffleTitle:SetPoint("TOP", 0, -16)
+				local shuffleTitleFont = shuffleTitle:GetFont()
+				if shuffleTitleFont then shuffleTitle:SetFont(shuffleTitleFont, 40, "THICKOUTLINE") end
+				shuffleTitle:SetTextColor(1, 0.84, 0.15)
+				shuffleTitle:SetShadowOffset(3, -3)
+				shuffleTitle:SetText(L["No more moves!"])
+				local shuffleSub = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+				shuffleSub:SetPoint("TOP", shuffleTitle, "BOTTOM", 0, -8)
+				local shuffleSubFont = shuffleSub:GetFont()
+				if shuffleSubFont then shuffleSub:SetFont(shuffleSubFont, 24, "OUTLINE") end
+				shuffleSub:SetTextColor(0.55, 0.90, 1)
+				shuffleSub:SetText(L["Shuffling..."])
+				-- Spray (a flickering gold glow with a white star in it, at the moving edge, not clipped)
+				local spray = CreateFrame("Frame", nil, gems)
+				spray:SetFrameLevel(gems.fx:GetFrameLevel() + 5)
+				spray:Hide()
+				local sprayGlow = spray:CreateTexture(nil, "OVERLAY")
+				sprayGlow:SetTexture("Interface\\Cooldown\\starburst")
+				sprayGlow:SetBlendMode("ADD")
+				sprayGlow:SetVertexColor(1, 0.80, 0.25, 1)
+				sprayGlow:SetAllPoints()
+				local sprayStar = spray:CreateTexture(nil, "OVERLAY", nil, 1)
+				sprayStar:SetTexture("Interface\\Cooldown\\star4")
+				sprayStar:SetBlendMode("ADD")
+				sprayStar:SetVertexColor(1, 1, 0.85, 1)
+				sprayStar:SetPoint("CENTER")
+				local sprayMode, sprayTime, sprayWidth = "on", 0, 1
+				-- (the clip runs from 4 left of the sign to 4 right of it, so its edge is never cut off)
+				local function SprayUpdate(self, elapsed)
+					sprayTime = sprayTime + elapsed
+					local t = math.min(1, sprayTime / 0.45)
+					local x = -4 + sprayWidth * (1 - (1 - t) * (1 - t)) -- (eases out)
+					self:ClearAllPoints()
+					if sprayMode == "on" then
+						self:SetPoint("TOPLEFT", sign, "TOPLEFT", -4, 4)
+						self:SetPoint("BOTTOMRIGHT", sign, "BOTTOMLEFT", math.max(x, -3.9), -4)
+					else
+						self:SetPoint("TOPLEFT", sign, "TOPLEFT", math.min(x, sprayWidth - 4.1), 4)
+						self:SetPoint("BOTTOMRIGHT", sign, "BOTTOMRIGHT", 4, -4)
+					end
+					spray:ClearAllPoints()
+					spray:SetPoint("CENTER", sign, "LEFT", x, 0)
+					sprayGlow:SetAlpha(0.55 + math.random() * 0.45)
+					if t >= 1 then
+						self:SetScript("OnUpdate", nil)
+						spray:Hide()
+						if sprayMode == "off" then self:Hide() end
+					end
+				end
+				-- Function to spray the sign on or wipe it off
+				local function Spray(mode)
+					sprayMode, sprayTime = mode, 0
+					local size = sign:GetHeight()
+					if issecretvalue and issecretvalue(size) then size = 110 end
+					spray:SetSize(size * 1.5, size * 1.5)
+					sprayStar:SetSize(size * 0.5, size * 0.5)
+					spray:Show()
+					gems.shuffleBox:Show()
+					gems.shuffleBox:SetScript("OnUpdate", SprayUpdate)
+					SprayUpdate(gems.shuffleBox, 0)
+				end
+				-- Function to spray the sign on (sized to its words, with room round them)
+				function gems.shuffleBox:Pop()
+					local w = math.max(shuffleTitle:GetStringWidth() or 0, shuffleSub:GetStringWidth() or 0)
+					if issecretvalue and issecretvalue(w) then w = 320 end
+					sign:SetSize(w + 60, 16 + 40 + 8 + 24 + 22)
+					sprayWidth = w + 60 + 8
+					Spray("on")
+				end
+				-- Function to wipe the sign off
+				function gems.shuffleBox:Wipe()
+					if self:IsShown() then Spray("off") end
+				end
+				-- Function to take the sign away straight away (a new game started in the middle of a shuffle)
+				function gems.shuffleBox:Clear()
+					self:SetScript("OnUpdate", nil)
+					self:Hide()
+					spray:Hide()
+				end
+				gems.fx.banner = CreateFrame("Frame", nil, gems.fx)
+				gems.fx.banner:SetSize(1, 1)
+				gems.fx.banner:SetPoint("CENTER", gems.grid, "CENTER")
+				gems.fx.banner:Hide()
+				gems.fx.bannerText = gems.fx.banner:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+				local bannerFont = gems.fx.bannerText:GetFont()
+				if bannerFont then gems.fx.bannerText:SetFont(bannerFont, 36, "THICKOUTLINE") end
+				gems.fx.bannerText:SetPoint("CENTER")
+				local gridBack = gems.grid:CreateTexture(nil, "BACKGROUND")
+				gridBack:SetTexture(hhWhite)
+				gridBack:SetVertexColor(0.08, 0.07, 0.10, 0.85)
+				gridBack:SetAllPoints()
+				-- Tiles (an edge for the highlight, and the gem: a colored tile with the gem icon, lighter when the pointer
+				-- is over it)
+				for c = 1, gemSize do
+					gemTiles[c] = {}
+					for r = 1, gemSize do
+						local tile = CreateFrame("Button", nil, gems.grid)
+						tile.c, tile.r = c, r
+						tile.ox, tile.oy, tile.scale, tile.alpha = 0, 0, 1, 1
+						tile.edge = tile:CreateTexture(nil, "BACKGROUND")
+						tile.edge:SetPoint("TOPLEFT", 1, -1)
+						tile.edge:SetPoint("BOTTOMRIGHT", -1, 1)
+						tile.edge:SetColorTexture(0, 0, 0, 0)
+						tile.art = CreateFrame("Frame", nil, tile)
+						tile.bg = tile.art:CreateTexture(nil, "BORDER")
+						tile.bg:SetAllPoints()
+						tile.icon = tile.art:CreateTexture(nil, "ARTWORK")
+						tile.icon:SetPoint("TOPLEFT", 3, -3)
+						tile.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+						tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+						tile.hover = tile.art:CreateTexture(nil, "OVERLAY")
+						tile.hover:SetAllPoints()
+						tile.hover:SetColorTexture(1, 1, 1, 0.15)
+						tile.hover:Hide()
+						tile:SetScript("OnEnter", function(self) self.hover:Show() end)
+						tile:SetScript("OnLeave", function(self) self.hover:Hide() end)
+						-- Click a gem and then a gem next to it to swap them, or drag a gem towards the gem to swap it with.
+						-- Dragging uses the game's drag start (it fires once when the mouse moves a little while held), the
+						-- direction is from where the mouse was pressed, and the click that follows the drag is ignored.
+						tile:RegisterForDrag("LeftButton")
+						tile:SetScript("OnMouseDown", function(self, button)
+							if button ~= "LeftButton" then return end
+							self.downX, self.downY = GetCursorPosition()
+							self.dragged = nil
+							gems.dpadActive = false -- Playing with the mouse
+						end)
+						tile:SetScript("OnDragStart", function(self)
+							if not self.downX then return end
+							local x, y = GetCursorPosition()
+							local dx, dy = x - self.downX, y - self.downY
+							if dx == 0 and dy == 0 then return end
+							self.dragged = true
+							gemPickC, gemPickR = nil, nil
+							local key
+							if math.abs(dx) > math.abs(dy) then key = dx > 0 and "R" or "L" else key = dy > 0 and "U" or "D" end
+							GemDrag(self.c, self.r, key)
+						end)
+						tile:SetScript("OnClick", function(self)
+							if self.dragged then
+								self.dragged = nil
+								return
+							end
+							GemClick(self.c, self.r)
+						end)
+						gemTiles[c][r] = tile
+					end
+				end
+				-- Special gem looks (made to stand out: the tile gets a bright colored frame and its whole square glows and
+				-- gently pulses, two big bursts of light spin round it in opposite directions). Flame gems are fiery orange and
+				-- yellow, star gems gold and white with a spinning star on top, and hypercubes have red, green and blue bursts
+				-- that make a rainbow. All animation groups, made the first time a tile shows a special gem and only playing while
+				-- it does. The help pages use it too, on their pictures of special gems (host is a tile or a help picture cell,
+				-- each has an art frame the looks are made on, kind is the gem kind for the colors).
+				local specialColors = { -- (made once, flame and star gems use their gem's color instead, see below)
+					flame = {frame = {1, 0.45, 0.05}, aura = {1, 0.40, 0.05}, bursts = {{1, 0.35, 0}, {1, 0.80, 0.10}}},
+					star = {frame = {1, 0.90, 0.40}, aura = {1, 0.90, 0.50}, bursts = {{1, 0.85, 0.30}, {1, 1, 0.85}}},
+					cube = {frame = {0.85, 0.75, 1}, aura = {0.70, 0.55, 1}, bursts = {{1, 0.15, 0.15}, {0.15, 1, 0.25}, {0.25, 0.40, 1}}},
+				}
+				gems.SpecialLook = function(tile, special, kind)
+					if not special and not tile.looks then return end
+					if not tile.looks then
+						local looks = {anims = {}}
+						tile.looks = looks
+						local function Spin(region, degrees, seconds)
+							local group = region:CreateAnimationGroup()
+							group:SetLooping("REPEAT")
+							local turn = group:CreateAnimation("Rotation")
+							turn:SetDegrees(degrees)
+							turn:SetDuration(seconds)
+							looks.anims[#looks.anims + 1] = group
+						end
+						local function Pulse(region, low, seconds)
+							local group = region:CreateAnimationGroup()
+							group:SetLooping("BOUNCE")
+							local fade = group:CreateAnimation("Alpha")
+							fade:SetFromAlpha(1)
+							fade:SetToAlpha(low)
+							fade:SetDuration(seconds)
+							fade:SetSmoothing("IN_OUT")
+							looks.anims[#looks.anims + 1] = group
+						end
+						-- Bright frame round the square (it shows round the edge and lights up the see-through tile)
+						looks.frame = tile.art:CreateTexture(nil, "BORDER", nil, -2)
+						looks.frame:SetTexture(hhWhite)
+						looks.frame:SetPoint("TOPLEFT", -2, 2)
+						looks.frame:SetPoint("BOTTOMRIGHT", 2, -2)
+						Pulse(looks.frame, 0.85, 0.9) -- (only a gentle pulse)
+						-- Glow over the square, under the gem
+						looks.aura = tile.art:CreateTexture(nil, "BORDER", nil, 2)
+						looks.aura:SetTexture(hhWhite)
+						looks.aura:SetBlendMode("ADD")
+						looks.aura:SetAllPoints()
+						Pulse(looks.aura, 0.6, 0.9)
+						-- Bursts of light spinning round the gem (three for a hypercube)
+						looks.bursts = {}
+						for i = 1, 3 do
+							local burst = tile.art:CreateTexture(nil, "BORDER", nil, 3)
+							burst:SetTexture("Interface\\Cooldown\\starburst")
+							burst:SetBlendMode("ADD")
+							local out = 10 + i * 4
+							burst:SetPoint("TOPLEFT", -out, out)
+							burst:SetPoint("BOTTOMRIGHT", out, -out)
+							Spin(burst, i == 2 and 360 or -360, 2.5 + i)
+							looks.bursts[i] = burst
+						end
+						-- Badge in the bottom right corner (fireball for a flame gem, holy light for a star gem)
+						looks.badge = tile.art:CreateTexture(nil, "OVERLAY", nil, 2)
+						looks.badge:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+						looks.badge:SetPoint("BOTTOMRIGHT", -1, 1)
+						looks.badge:SetPoint("TOPLEFT", tile.art, "CENTER", 0, 0)
+						looks.badgeEdge = tile.art:CreateTexture(nil, "OVERLAY", nil, 1)
+						looks.badgeEdge:SetTexture(hhWhite)
+						looks.badgeEdge:SetVertexColor(0, 0, 0, 1)
+						looks.badgeEdge:SetPoint("TOPLEFT", looks.badge, "TOPLEFT", -1, 1)
+						looks.badgeEdge:SetPoint("BOTTOMRIGHT", looks.badge, "BOTTOMRIGHT", 1, -1)
+						-- Spinning star on top (star gems)
+						looks.star = tile.art:CreateTexture(nil, "OVERLAY", nil, -1)
+						looks.star:SetTexture("Interface\\Cooldown\\star4")
+						looks.star:SetBlendMode("ADD")
+						looks.star:SetPoint("TOPLEFT", -8, 8)
+						looks.star:SetPoint("BOTTOMRIGHT", 8, -8)
+						Spin(looks.star, 360, 2.5)
+						Pulse(looks.star, 0.5, 0.35)
+					end
+					local looks = tile.looks
+					local set = specialColors[special]
+					-- The frame, glow and bursts are the gem's color for flame and star gems (so you can see which color they
+					-- match, the bursts a bright and a pale shade of it)
+					local g = gemIcons[kind]
+					if set and g and special ~= "cube" then
+						set = {frame = {g[2], g[3], g[4]}, aura = {g[2], g[3], g[4]}, bursts = {{g[2], g[3], g[4]}, {0.5 + g[2] * 0.5, 0.5 + g[3] * 0.5, 0.5 + g[4] * 0.5}}}
+					end
+					looks.badge:Hide()
+					looks.badgeEdge:Hide()
+					looks.frame:SetShown(set ~= nil)
+					looks.aura:SetShown(set ~= nil)
+					looks.star:SetShown(special == "star")
+					for i = 1, 3 do looks.bursts[i]:SetShown(set ~= nil and set.bursts[i] ~= nil) end
+					if set then
+						looks.frame:SetVertexColor(set.frame[1], set.frame[2], set.frame[3], 1)
+						looks.aura:SetVertexColor(set.aura[1], set.aura[2], set.aura[3], 0.6)
+						for i = 1, #set.bursts do looks.bursts[i]:SetVertexColor(set.bursts[i][1], set.bursts[i][2], set.bursts[i][3], 1) end
+						looks.star:SetVertexColor(1, 1, 0.9, 1)
+					end
+					for i = 1, #looks.anims do
+						if set then
+							if not looks.anims[i]:IsPlaying() then looks.anims[i]:Play() end
+						else
+							looks.anims[i]:Stop()
+						end
+					end
+				end
+
+				-- Light beams across the board for star gems (a few are made and reused, they flash and fade with an
+				-- animation group)
+				gems.beams = {}
+				local function Beam()
+					for i = 1, #gems.beams do
+						if not gems.beams[i]:IsShown() then return gems.beams[i] end
+					end
+					local beam = gems.fx:CreateTexture(nil, "ARTWORK", nil, 1)
+					beam:SetTexture(hhWhite)
+					beam:SetBlendMode("ADD")
+					beam:Hide()
+					beam.flash = beam:CreateAnimationGroup()
+					local fade = beam.flash:CreateAnimation("Alpha")
+					fade:SetFromAlpha(1)
+					fade:SetToAlpha(0)
+					fade:SetDuration(0.5)
+					fade:SetSmoothing("IN")
+					beam.flash:SetScript("OnFinished", function() beam:Hide() end)
+					gems.beams[#gems.beams + 1] = beam
+					return beam
+				end
+
+				-- Function to show the special gem effects: a burst of sparkles and a word for each special gem made, a
+				-- fireball for a flame gem going off, beams of light along the row and column for a star gem, lightning to
+				-- every gem a hypercube clears (one sound for each kind of effect)
+				gems.SpecialFx = function(made, blasts)
+					local played = {}
+					local function Sound(id, cut)
+						if played[id] then return end
+						played[id] = true
+						PlayPowerSound(id, cut)
+					end
+					local names = {flame = {L["Flame Gem!"], 1, 0.5, 0.1}, star = {L["Star Gem!"], 1, 0.9, 0.4}, cube = {L["Hypercube!"], 0.8, 0.65, 1}}
+					for void, m in ipairs(made or {}) do
+						local c, r = math.floor(m[1] / 100), m[1] % 100
+						local x, y = (c - 0.5) * gemCell, -(r - 0.5) * gemCell
+						local n = names[m[2]]
+						for s = 1, 14 do GemSpark(x, y, n[2], n[3], n[4]) end
+						GemText(x, y + 10, n[1], n[2], n[3], n[4], 30, 1.1)
+						GemShow(gemTiles[c][r])
+						Sound(m[2] == "cube" and 569771 or 569631, 1.2) -- holyimpactddhigh or arcanemissileimpact1a
+					end
+					for void, b in ipairs(blasts or {}) do
+						local x, y = (b.c - 0.5) * gemCell, -(b.r - 0.5) * gemCell
+						if b.kind == "flame" then
+							for s = 1, 22 do GemSpark(x, y, 1, 0.35 + math.random() * 0.35, 0.05) end
+							gemFlash = math.max(gemFlash, 0.35)
+							gemShake = math.max(gemShake, 6)
+							gemShakeRate = gemShake / 0.4
+							Sound(568461, 1.4) -- fireballimpacta
+						elseif b.kind == "star" then
+							local size = gemSize * gemCell
+							local across, down = Beam(), Beam()
+							across:ClearAllPoints()
+							across:SetPoint("LEFT", gems.grid, "TOPLEFT", 0, y)
+							across:SetSize(size, gemCell * 0.6)
+							down:ClearAllPoints()
+							down:SetPoint("TOP", gems.grid, "TOPLEFT", x, 0)
+							down:SetSize(gemCell * 0.6, size)
+							for void, beam in ipairs({across, down}) do
+								beam:SetVertexColor(1, 0.92, 0.55, 1)
+								beam:Show()
+								beam.flash:Stop()
+								beam.flash:Play()
+							end
+							for s = 1, gemSize do
+								GemSpark((s - 0.5) * gemCell, y, 1, 0.9, 0.5)
+								GemSpark(x, -(s - 0.5) * gemCell, 1, 0.9, 0.5)
+							end
+							gemFlash = math.max(gemFlash, 0.3)
+							gemShake = math.max(gemShake, 5)
+							gemShakeRate = gemShake / 0.4
+							Sound(568516, 1.4) -- lightningboltimpact
+						elseif b.kind == "cube" then
+							for key in pairs(gemMatched) do
+								local c, r = math.floor(key / 100), key % 100
+								if b.all or gemBoard[c][r] == b.color then
+									for s = 1, 3 do GemSpark((c - 0.5) * gemCell, -(r - 0.5) * gemCell, 0.75, 0.85, 1) end
+								end
+							end
+							for s = 1, 20 do GemSpark(x, y, 0.85, 0.7, 1) end
+							gemFlash = math.max(gemFlash, b.all and 0.8 or 0.5)
+							gemShake = math.max(gemShake, b.all and 10 or 7)
+							gemShakeRate = gemShake / 0.5
+							Sound(568678, 1.6) -- arcaneexplosion
+							C_Timer.After(0.05, function() PlayPowerSound(566735, 1.4) end) -- blastedlandslightningbolt
+						end
+					end
+					gems.fx:SetScript("OnUpdate", GemFxUpdate)
+				end
+
+				-- Function for a level up's fresh board (every gem shatters with sparkles in its color, then a new board
+				-- rains in, special gems are lost)
+				gems.NewBoard = function()
+					gemState = "busy"
+					wipe(gemMatched)
+					for c = 1, gemSize do
+						for r = 1, gemSize do
+							gemMatched[c * 100 + r] = true
+							local g = gemIcons[gemBoard[c][r]] or {nil, 1, 1, 1}
+							GemSpark((c - 0.5) * gemCell, -(r - 0.5) * gemCell, g[2], g[3], g[4])
+						end
+					end
+					gems.fx:SetScript("OnUpdate", GemFxUpdate)
+					PlayPowerSound(568678, 1.2) -- arcaneexplosion
+					GemPlay("clear", 0.4, function()
+						GemFill()
+						GemDropAll(function()
+							gemState = "play"
+							GemEdges()
+						end)
+					end)
+				end
+
+				-- Function to find a possible move and make its two gems pulse with a gold glow for a moment (returns false
+				-- if there's none). A hypercube next to any gem is always a possible move.
+				gems.ShowHint = function()
+					local moves = {}
+					for c = 1, gemSize do
+						for r = 1, gemSize do
+							for void, d in ipairs(gemNext) do
+								local c2, r2 = c + d[1], r + d[2]
+								if c2 <= gemSize and r2 <= gemSize then
+									if gemSpecial[c][r] == "cube" or gemSpecial[c2][r2] == "cube" then
+										moves[#moves + 1] = {c, r, c2, r2}
+									elseif gemBoard[c][r] ~= gemBoard[c2][r2] then
+										GemSwapData(c, r, c2, r2)
+										local found = GemLineAt(c, r) or GemLineAt(c2, r2)
+										GemSwapData(c, r, c2, r2)
+										if found then moves[#moves + 1] = {c, r, c2, r2} end
+									end
+								end
+							end
+						end
+					end
+					if #moves == 0 then return false end
+					local m = moves[math.random(#moves)]
+					gems.fx.hint[1]:SetAllPoints(gemTiles[m[1]][m[2]])
+					gems.fx.hint[2]:SetAllPoints(gemTiles[m[3]][m[4]])
+					gems.fx.hint[1]:Show()
+					gems.fx.hint[2]:Show()
+					gems.fx.hintTime = 0
+					gems.fx:SetScript("OnUpdate", GemFxUpdate)
+					return true
+				end
+
+				-- Idle shimmer: every few seconds a random gem catches the light with a little glint (an animation group
+				-- that moves the glint to another gem each time it repeats). The help pages' pictures have one too.
+				local function MakeGlint(frame)
+					local glint = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+					glint:SetTexture("Interface\\Cooldown\\star4")
+					glint:SetBlendMode("ADD")
+					glint:SetVertexColor(1, 1, 1, 0.9)
+					glint:SetAlpha(0)
+					local shimmer = glint:CreateAnimationGroup()
+					shimmer:SetLooping("REPEAT")
+					local glintIn = shimmer:CreateAnimation("Alpha")
+					glintIn:SetFromAlpha(0)
+					glintIn:SetToAlpha(1)
+					glintIn:SetDuration(0.25)
+					glintIn:SetOrder(1)
+					local glintGrow = shimmer:CreateAnimation("Scale")
+					glintGrow:SetScale(1.6, 1.6)
+					glintGrow:SetDuration(0.25)
+					glintGrow:SetOrder(1)
+					local glintOut = shimmer:CreateAnimation("Alpha")
+					glintOut:SetFromAlpha(1)
+					glintOut:SetToAlpha(0)
+					glintOut:SetDuration(0.35)
+					glintOut:SetEndDelay(2.4)
+					glintOut:SetOrder(2)
+					local glintShrink = shimmer:CreateAnimation("Scale")
+					glintShrink:SetScale(1 / 1.6, 1 / 1.6)
+					glintShrink:SetDuration(0.35)
+					glintShrink:SetOrder(2)
+					return glint, shimmer
+				end
+				local glint, shimmer = MakeGlint(gems.fx) -- (on the effects frame so it shows over the gems)
+				local function MoveGlint()
+					local tile = gemTiles[math.random(gemSize)][math.random(gemSize)]
+					glint:ClearAllPoints()
+					glint:SetPoint("CENTER", tile, "CENTER", gemCell * 0.18, gemCell * 0.18)
+					glint:SetSize(gemCell * 0.5, gemCell * 0.5)
+					glint:SetShown(gemState == "play")
+				end
+				shimmer:SetScript("OnLoop", MoveGlint)
+				MoveGlint()
+				shimmer:Play()
+
+				-- Score, and a message in the middle (when the board is shuffled)
+				gems.score = gems:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				gems.score:SetPoint("TOPLEFT", 10, -8)
+				gems.score:SetTextColor(0.78, 0.74, 0.92)
+				-- Level bar (above the board, as wide as it, with a bright edge, a glowing fill that gently pulses, the level and
+				-- how many gems of how many are cleared written on it, and a flash when you level up, all animation groups)
+				gems.bar = CreateFrame("Frame", nil, gems)
+				gems.bar:SetPoint("BOTTOMLEFT", gems.grid, "TOPLEFT", 0, 9)
+				gems.bar:SetPoint("BOTTOMRIGHT", gems.grid, "TOPRIGHT", 0, 9)
+				gems.bar:SetHeight(22)
+				gems.bar:SetFrameLevel(gems.grid:GetFrameLevel() + 1)
+				local barEdge = gems.bar:CreateTexture(nil, "BACKGROUND", nil, 0)
+				barEdge:SetTexture(hhWhite)
+				barEdge:SetVertexColor(0.62, 0.50, 0.95, 1)
+				barEdge:SetAllPoints()
+				local barBack = gems.bar:CreateTexture(nil, "BACKGROUND", nil, 1)
+				barBack:SetTexture(hhWhite)
+				barBack:SetVertexColor(0.05, 0.04, 0.09, 1)
+				barBack:SetPoint("TOPLEFT", 1, -1)
+				barBack:SetPoint("BOTTOMRIGHT", -1, 1)
+				gems.insets[#gems.insets + 1] = {barBack, gems.bar, 1}
+				gems.bar.fill = gems.bar:CreateTexture(nil, "BORDER")
+				gems.bar.fill:SetTexture(hhWhite)
+				gems.bar.fill:SetGradient("HORIZONTAL", CreateColor(0.62, 0.28, 1, 1), CreateColor(0.35, 0.90, 1, 1))
+				gems.bar.fill:SetPoint("TOPLEFT", 1, -1)
+				gems.bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
+				gems.insets[#gems.insets + 1] = {gems.bar.fill, gems.bar, 1, true} -- (left side only, its width is the fill)
+				gems.bar.fill:SetWidth(1)
+				-- A band of light sweeps along the fill over and over (like a copy progress bar), it's kept inside the fill by
+				-- a frame that clips it, and the sweep's length and speed are set to the fill's width (see GemScoreText)
+				gems.bar.clip = CreateFrame("Frame", nil, gems.bar)
+				gems.bar.clip:SetPoint("TOPLEFT", gems.bar.fill, "TOPLEFT")
+				gems.bar.clip:SetPoint("BOTTOMRIGHT", gems.bar.fill, "BOTTOMRIGHT")
+				gems.bar.clip:SetClipsChildren(true)
+				local sweepFrame = CreateFrame("Frame", nil, gems.bar.clip)
+				sweepFrame:SetSize(70, 22)
+				sweepFrame:SetPoint("RIGHT", gems.bar.clip, "LEFT", 0, 0) -- Starts just before the fill
+				for i = 1, 2 do
+					local half = sweepFrame:CreateTexture(nil, "ARTWORK")
+					half:SetTexture(hhWhite)
+					half:SetBlendMode("ADD")
+					half:SetSize(35, 22)
+					if i == 1 then
+						half:SetPoint("LEFT")
+						half:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.55))
+					else
+						half:SetPoint("RIGHT")
+						half:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0.55), CreateColor(1, 1, 1, 0))
+					end
+				end
+				gems.bar.sweep = sweepFrame:CreateAnimationGroup()
+				gems.bar.sweep:SetLooping("REPEAT")
+				gems.bar.sweepMove = gems.bar.sweep:CreateAnimation("Translation")
+				gems.bar.sweepMove:SetSmoothing("IN_OUT")
+				gems.bar.sweepMove:SetEndDelay(2) -- Pause between sweeps
+				local barFlash = gems.bar:CreateTexture(nil, "ARTWORK", nil, 1)
+				barFlash:SetTexture(hhWhite)
+				barFlash:SetBlendMode("ADD")
+				barFlash:SetAllPoints()
+				barFlash:SetAlpha(0)
+				gems.bar.flash = barFlash:CreateAnimationGroup()
+				local flashUp = gems.bar.flash:CreateAnimation("Alpha")
+				flashUp:SetFromAlpha(0)
+				flashUp:SetToAlpha(1)
+				flashUp:SetDuration(0.12)
+				flashUp:SetOrder(1)
+				local flashDown = gems.bar.flash:CreateAnimation("Alpha")
+				flashDown:SetFromAlpha(1)
+				flashDown:SetToAlpha(0)
+				flashDown:SetDuration(0.7)
+				flashDown:SetSmoothing("OUT")
+				flashDown:SetOrder(2)
+				gems.bar.text = gems.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				gems.bar.text:SetPoint("CENTER", 0, 0)
+				local barFont = gems.bar.text:GetFont()
+				if barFont then gems.bar.text:SetFont(barFont, 13, "OUTLINE") end
+				gems.message = gems:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+				gems.message:SetPoint("CENTER", 0, 12)
+				gems.hint = gems:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				gems.hint:SetPoint("TOP", gems.message, "BOTTOM", 0, -8)
+				-- Help (How to play in the game menu shows or hides a panel over the board explaining the game, the board
+				-- can't be played while it shows)
+				gems.help = CreateFrame("Frame", nil, gems)
+				-- (it fills the whole map, the menu and full screen buttons stay over it, and the column by the quest log
+				-- toggle is filled down to the button by a piece over the cap, so the button still shows and can be clicked)
+				gems.help:SetAllPoints()
+				gems.help:SetFrameLevel(gems.fx:GetFrameLevel() + 5)
+				gems.help:EnableMouse(true)
+				gems.help:Hide()
+				local helpBack = gems.help:CreateTexture(nil, "BACKGROUND", nil, 1)
+				helpBack:SetTexture(hhWhite)
+				helpBack:SetGradient("VERTICAL", CreateColor(0.03, 0.025, 0.06, 0.97), CreateColor(0.08, 0.06, 0.15, 0.97))
+				helpBack:SetAllPoints()
+				gems.helpSide = gems.help:CreateTexture(nil, "BACKGROUND", nil, 1)
+				gems.helpSide:SetTexture(hhWhite)
+				gems.helpSide:SetAllPoints(gems.cap)
+				gems.helpSide:Hide() -- (shown with the cap, see gems:Fit)
+				local helpTitle = gems.help:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+				helpTitle:SetPoint("TOP", 0, -42)
+				local helpTitleFont = helpTitle:GetFont()
+				if helpTitleFont then helpTitle:SetFont(helpTitleFont, 22, "") end
+				helpTitle:SetText(L["How to play Gemfall"])
+				-- Help pages (one topic on each page: a big heading, a picture that shows it, and a few short lines, with
+				-- arrow buttons and the mouse wheel to go between pages and the page number between the arrows)
+				local G = function(n) return gemIcons[n][1] end -- Picture of a gem kind
+				local fireball, holy, shard = "Interface\\Icons\\Spell_Fire_Fireball02", "Interface\\Icons\\Spell_Holy_HolyBolt", "Interface\\Icons\\INV_Enchant_ShardBrilliantLarge"
+				-- Each page: heading, picture (rows of icons, "=" is an arrow, the colors are tile colors), text
+				local helpPages = {
+					{L["Match gems"], {{G(1), G(1), G(1)}}, {1, 1, 1},
+						L["Swap two gems side by side to make a line of 3 or more of the same color."] .. "\n\n" .. L["Drag a gem onto its neighbour, or click one gem then the other."]},
+					{L["Score big"], {{G(2), G(2), G(2), G(2)}}, {2, 2, 2, 2},
+						L["Longer lines score more."] .. "\n\n" .. L["When falling gems make more lines, that's a chain. Chains score more each time."]},
+					{L["Flame gem"], {{G(1), G(1), G(1), G(1), "=", fireball}}, {1, 1, 1, 1, 0, 1},
+						L["Line up 4 gems of the same color to make a Flame gem of that color."] .. "\n\n" .. L["Match it with gems of its color and it explodes, clearing the gems round it."]},
+					{L["Star gem"], {{G(3), "", ""}, {G(3), "", ""}, {G(3), G(3), G(3)}, {"", "=", holy}}, {3, 0, 0, 3, 0, 0, 3, 3, 3, 0, 0, 3},
+						L["Match 5 gems of the same color in an L or T shape to make a Star gem of that color."] .. "\n\n" .. L["Match it with gems of its color and it clears its whole row and column."]},
+					{L["Hypercube"], {{G(4), G(4), G(4), G(4), G(4), "=", shard}}, {4, 4, 4, 4, 4, 0, -1},
+						L["Line up 5 gems of the same color to make a Hypercube."] .. "\n\n" .. L["Swap it with any gem next to it and every gem of that color is cleared. Two Hypercubes together clear the board."]},
+					{L["Level up"], {{"art:arrow"}}, {0},
+						L["Clearing gems fills the bar above the board. A full bar takes you up a level."] .. "\n\n" .. L["Each level scores more, shatters the board for a fresh one, and has its own colors and sound."]},
+					{L["Hints"], {{"btn:hint"}}, {0},
+						L["Press Hint to light up a possible move. You get 3 each game, and each level up gives one back."]},
+					{L["Buttons"], quad = {
+						{"btn:full", L["Shows the game full screen. Click it again to go back. It can't be used in combat."]},
+						{"btn:menu", L["Opens the game menu: hint, how to play, new game and close game. A closed game is paused."]},
+					}},
+					{L["Saving"], {}, {},
+						L["Your game carries on after a reload or logging out."] .. "\n\n" .. L["Your best score is kept. If there are no moves left, the gems are shuffled and you carry on."]},
+				}
+				-- Buttons as they look (color, letter on the button, name under it): the console's hint button, and the full
+				-- screen and game menu buttons on the board (they work with any theme, drawn with corner marks and three lines)
+				local helpButtons = {
+					["btn:hint"] = {0.74, 0.40, 0.64, "A", L["HINT"]},
+					["btn:full"] = {0.30, 0.22, 0.48, "", L["Full screen"]},
+					["btn:menu"] = {0.30, 0.22, 0.48, "", L["Menu"]},
+				}
+				-- Without the console (the game played from the Gemfall map button with another map theme, or in full screen), the
+				-- hints page has no picture of the console's hint button
+				local boardPages = {}
+				for i, page in ipairs(helpPages) do
+					if page[2] and page[2][1] and page[2][1][1] == "btn:hint" then
+						page = {page[1], {}, {}, page[4]}
+					end
+					boardPages[i] = page
+				end
+				local helpPage = 1
+				local helpArea = CreateFrame("Frame", nil, gems.help)
+				helpArea:SetPoint("TOPLEFT", 42, -80)
+				helpArea:SetPoint("BOTTOMRIGHT", -42, 118)
+				-- (the heading, picture and text are a block in the middle of the page, up and down and side to side)
+				local block = CreateFrame("Frame", nil, helpArea)
+				block:SetPoint("LEFT")
+				block:SetPoint("RIGHT")
+				block:SetHeight(1)
+				local pageHead = block:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+				pageHead:SetPoint("TOP", 0, 0)
+				local pageHeadFont = pageHead:GetFont()
+				if pageHeadFont then pageHead:SetFont(pageHeadFont, 26, "") end
+				local picture = CreateFrame("Frame", nil, block)
+				picture:SetPoint("TOP", pageHead, "BOTTOM", 0, -16)
+				local pictureIcons = {}
+				-- Glint on the normal gems in the pictures (like the board's, on a frame over the pictures, it plays only while
+				-- the help shows a page with normal gems on it)
+				local glintCells = {} -- The normal gem cells on the page shown
+				local helpGlintFrame = CreateFrame("Frame", nil, picture)
+				helpGlintFrame:SetAllPoints()
+				helpGlintFrame:SetFrameLevel(picture:GetFrameLevel() + 10)
+				local helpGlint, helpShimmer = MakeGlint(helpGlintFrame)
+				helpGlint:SetSize(22, 22)
+				local function MoveHelpGlint()
+					local cell = #glintCells > 0 and glintCells[math.random(#glintCells)]
+					if not cell then return end
+					helpGlint:ClearAllPoints()
+					helpGlint:SetPoint("CENTER", cell.art, "CENTER", 8, 8)
+				end
+				helpShimmer:SetScript("OnLoop", MoveHelpGlint)
+				-- Function to start or stop the glint for the page shown
+				local function HelpGlint()
+					if #glintCells > 0 then
+						MoveHelpGlint()
+						helpGlint:Show()
+						if not helpShimmer:IsPlaying() then helpShimmer:Play() end
+					else
+						helpShimmer:Stop()
+						helpGlint:Hide()
+					end
+				end
+				-- Level up picture: a green arrow pointing up (a gradient shaft and a chevron head with a soft green glow
+				-- behind it), it gently floats up and fades in over and over (animation group)
+				local arrowArt = CreateFrame("Frame", nil, picture)
+				arrowArt:SetSize(44, 44)
+				arrowArt:Hide()
+				local arrowGlow = arrowArt:CreateTexture(nil, "BACKGROUND")
+				arrowGlow:SetTexture("Interface\\Cooldown\\starburst")
+				arrowGlow:SetBlendMode("ADD")
+				arrowGlow:SetVertexColor(0.30, 1, 0.35, 0.55)
+				arrowGlow:SetPoint("CENTER", 0, 2)
+				arrowGlow:SetSize(84, 84)
+				local shaft = arrowArt:CreateTexture(nil, "ARTWORK")
+				shaft:SetTexture(hhWhite)
+				shaft:SetGradient("VERTICAL", CreateColor(0.05, 0.45, 0.10, 1), CreateColor(0.35, 1, 0.40, 1))
+				shaft:SetSize(12, 26)
+				shaft:SetPoint("BOTTOM", 0, 2)
+				for side = -1, 1, 2 do
+					local wing = arrowArt:CreateTexture(nil, "ARTWORK", nil, 1)
+					wing:SetTexture(hhWhite)
+					wing:SetVertexColor(0.35, 1, 0.40, 1)
+					wing:SetSize(10, 26)
+					wing:SetPoint("TOP", side * 4, -2)
+					if wing.SetRotation then wing:SetRotation(side * math.rad(40)) end
+				end
+				local float = arrowArt:CreateAnimationGroup()
+				float:SetLooping("REPEAT")
+				local rise = float:CreateAnimation("Translation")
+				rise:SetOffset(0, 8)
+				rise:SetDuration(1.1)
+				rise:SetSmoothing("OUT")
+				local fadeUp = float:CreateAnimation("Alpha")
+				fadeUp:SetFromAlpha(0.35)
+				fadeUp:SetToAlpha(1)
+				fadeUp:SetDuration(1.1)
+				local pageText = block:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				pageText:SetPoint("TOP", picture, "BOTTOM", 0, -18)
+				pageText:SetPoint("LEFT", 10, 0)
+				pageText:SetPoint("RIGHT", -10, 0)
+				local pageTextFont = pageText:GetFont()
+				if pageTextFont then pageText:SetFont(pageTextFont, 19, "") end
+				pageText:SetJustifyH("CENTER")
+				pageText:SetJustifyV("TOP")
+				pageText:SetSpacing(3)
+				-- Buttons page: two buttons side by side with their names and what they do under them
+				local quadHead = helpArea:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+				quadHead:SetPoint("TOP", 0, -6)
+				if pageHeadFont then quadHead:SetFont(pageHeadFont, 26, "") end
+				local quadArea = CreateFrame("Frame", nil, helpArea)
+				quadArea:SetPoint("TOPLEFT", 0, -44)
+				quadArea:SetPoint("BOTTOMRIGHT")
+				-- (the buttons sit on an inner frame in the middle so they can be shrunk to fit without changing the page area)
+				local quadInner = CreateFrame("Frame", nil, quadArea)
+				quadInner:SetPoint("CENTER")
+				local quads = {}
+				for i = 1, 2 do
+					local q = CreateFrame("Frame", nil, quadInner)
+					q.col = i - 1
+					q.disc = q:CreateTexture(nil, "ARTWORK")
+					q.disc:SetTexture(hhWhite)
+					q.disc:SetSize(64, 64)
+					if q.CreateMaskTexture then
+						local mask = q:CreateMaskTexture()
+						mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+						mask:SetAllPoints(q.disc)
+						q.disc:AddMaskTexture(mask)
+					end
+					q.letter = q:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+					q.letter:SetPoint("CENTER", q.disc, "CENTER")
+					q.lines = {} -- Three lines for the menu button
+					for n = 1, 3 do
+						local line = q:CreateTexture(nil, "OVERLAY")
+						line:SetTexture(hhWhite)
+						line:SetSize(28, 4)
+						line:SetPoint("CENTER", q.disc, "CENTER", 0, (2 - n) * 10)
+						line:Hide()
+						q.lines[n] = line
+					end
+					q.marks = {} -- Four corner marks for the full screen button
+					for void, corner in ipairs({"TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT"}) do
+						local sx = (corner == "TOPLEFT" or corner == "BOTTOMLEFT") and -1 or 1
+						local sy = (corner == "TOPLEFT" or corner == "TOPRIGHT") and 1 or -1
+						for n = 1, 2 do
+							local mark = q:CreateTexture(nil, "OVERLAY")
+							mark:SetTexture(hhWhite)
+							if n == 1 then mark:SetSize(13, 5) else mark:SetSize(5, 13) end
+							mark:SetPoint(corner, q.disc, "CENTER", sx * 16, sy * 16)
+							mark:Hide()
+							q.marks[#q.marks + 1] = mark
+						end
+					end
+					q.name = q:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+					local nameFont = q.name:GetFont()
+					if nameFont then q.name:SetFont(nameFont, 20, "") end
+					q.name:SetPoint("TOP", q.disc, "BOTTOM", 0, -10)
+					q.text = q:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+					if pageTextFont then q.text:SetFont(pageTextFont, 17, "") end
+					q.text:SetPoint("TOP", q.name, "BOTTOM", 0, -6)
+					q.text:SetJustifyH("CENTER")
+					q.text:SetSpacing(2)
+					quads[i] = q
+				end
+				-- Function to lay out the buttons (they line up with each other, and the layout is shrunk to fit if it is too
+				-- tall for the page, such as on a small map)
+				local function MeasureQuads(w)
+					local total = 0
+					for i, q in ipairs(quads) do
+						q.text:SetWidth(w / 2 - 30)
+						total = math.max(total, 64 + 10 + q.name:GetStringHeight() + 6 + q.text:GetStringHeight())
+					end
+					return total
+				end
+				local function SizeQuads()
+					local w, h = quadArea:GetWidth(), quadArea:GetHeight()
+					if not w or not h or (issecretvalue and (issecretvalue(w) or issecretvalue(h))) or w < 10 or h < 10 then return end
+					local total = MeasureQuads(w)
+					local scale = 1
+					if total > h then
+						-- (the text has more room to spread out when shrunk, so measure it again)
+						scale = h / total
+						total = MeasureQuads(w / scale)
+					end
+					quadInner:SetScale(scale)
+					quadInner:SetSize(w / scale, h / scale)
+					w, h = w / scale, h / scale
+					-- The row sits in the middle of the page
+					local y = (h - total) / 2
+					for i, q in ipairs(quads) do
+						q:ClearAllPoints()
+						q:SetPoint("TOPLEFT", q.col * w / 2, 0)
+						q:SetSize(w / 2, h)
+						q.disc:ClearAllPoints()
+						q.disc:SetPoint("TOP", q, "TOP", 0, -y)
+					end
+				end
+				quadArea:SetScript("OnSizeChanged", SizeQuads)
+				local pageNumber = gems.help:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				pageNumber:SetPoint("CENTER", gems.help, "BOTTOM", 0, 88) -- (between the arrows)
+				-- Function to show a page
+				local function ShowPage(page)
+					wipe(glintCells)
+					local pages = gemX.console and not gems.full and helpPages or boardPages
+					helpPage = math.max(1, math.min(#pages, page))
+					local p = pages[helpPage]
+					-- The buttons page has its own layout
+					arrowArt:Hide()
+					block:SetShown(not p.quad)
+					quadHead:SetShown(p.quad ~= nil)
+					quadArea:SetShown(p.quad ~= nil)
+					pageNumber:SetFormattedText("%d / %d", helpPage, #pages)
+					gems.help.prev:SetEnabled(helpPage > 1)
+					gems.help.next:SetEnabled(helpPage < #pages)
+					if p.quad then
+						quadHead:SetText(p[1])
+						for i, q in ipairs(quads) do
+							local b = helpButtons[p.quad[i][1]]
+							q.disc:SetVertexColor(b[1], b[2], b[3], 1)
+							q.letter:SetText(b[4])
+							for n = 1, 3 do q.lines[n]:SetShown(p.quad[i][1] == "btn:menu") end
+							for n = 1, #q.marks do q.marks[n]:SetShown(p.quad[i][1] == "btn:full") end
+							q.name:SetText(b[5])
+							q.text:SetText(p.quad[i][2])
+						end
+						SizeQuads()
+						HelpGlint()
+						return
+					end
+					block:SetScale(1) -- (measured at full size, it is shrunk below if it is too tall for the page)
+					pageHead:SetText(p[1])
+					local size, gap, n = 44, 4, 0
+					local rows, cols = #p[2], 0
+					for r = 1, rows do cols = math.max(cols, #p[2][r]) end
+					local buttons = p[2][1] and p[2][1][1] and helpButtons[p[2][1][1]]
+					if buttons then gap = 34 end -- (buttons are spread out with their names under them)
+					local picHeight = rows > 0 and (rows * size + (rows - 1) * gap + (buttons and 18 or 0)) or 1
+					picture:SetSize(math.max(1, cols * size + (cols - 1) * gap), picHeight)
+					for r = 1, rows do
+						for c = 1, #p[2][r] do
+							n = n + 1
+							local cell = pictureIcons[n]
+							if not cell then
+								-- (each gem is on a frame of its own, like a board tile, so special gems can have the board's looks)
+								cell = {art = CreateFrame("Frame", nil, picture), arrow = picture:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")}
+								cell.bg = cell.art:CreateTexture(nil, "BORDER")
+								cell.bg:SetTexture(hhWhite)
+								cell.bg:SetAllPoints()
+								cell.icon = cell.art:CreateTexture(nil, "ARTWORK")
+								cell.icon:SetPoint("TOPLEFT", 4, -4)
+								cell.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+								cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+								cell.disc = picture:CreateTexture(nil, "ARTWORK", nil, 1)
+								cell.disc:SetTexture(hhWhite)
+								if picture.CreateMaskTexture then
+									local mask = picture:CreateMaskTexture()
+									mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+									mask:SetAllPoints(cell.disc)
+									cell.disc:AddMaskTexture(mask)
+								end
+								cell.letter = picture:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+								cell.label = picture:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+								cell.arrow:SetText(">")
+								pictureIcons[n] = cell
+							end
+							local x, y = (c - 1) * (size + gap), -(r - 1) * (size + gap)
+							local what, color = p[2][r][c], p[3][n]
+							cell.art:ClearAllPoints()
+							cell.art:SetPoint("TOPLEFT", x, y)
+							cell.art:SetSize(size, size)
+							cell.art:Show()
+							cell.arrow:ClearAllPoints()
+							cell.arrow:SetPoint("CENTER", picture, "TOPLEFT", x + size / 2, y - size / 2)
+							cell.arrow:SetShown(what == "=")
+							cell.icon:SetShown(what ~= "=" and what ~= "")
+							cell.bg:SetShown(what ~= "=" and what ~= "" and color ~= 0)
+							-- (a flame or star gem is a fireball or holy light in its gem's color, with the same looks as on the
+							-- board, and so is a hypercube, and a normal gem can have the glint, see below)
+							local special = what == fireball or what == holy
+							local looks = what == fireball and "flame" or what == holy and "star" or what == shard and "cube" or nil
+							gems.SpecialLook(cell, looks, color)
+							if not looks and what ~= "=" and what ~= "" and color and color > 0 then glintCells[#glintCells + 1] = cell end
+							-- Level up arrow picture
+							if what == "art:arrow" then
+								arrowArt:ClearAllPoints()
+								arrowArt:SetPoint("TOPLEFT", x, y)
+								arrowArt:Show()
+								float:Play()
+								cell.icon:Hide()
+								cell.bg:Hide()
+							end
+							-- Console button picture
+							local button = helpButtons[what]
+							cell.disc:SetShown(button ~= nil)
+							cell.letter:SetShown(button ~= nil)
+							cell.label:SetShown(button ~= nil)
+							if button then
+								cell.disc:ClearAllPoints()
+								cell.disc:SetPoint("TOPLEFT", x, y)
+								cell.disc:SetSize(size, size)
+								cell.disc:SetVertexColor(button[1], button[2], button[3], 1)
+								cell.letter:ClearAllPoints()
+								cell.letter:SetPoint("CENTER", cell.disc, "CENTER")
+								cell.letter:SetText(button[4])
+								cell.label:ClearAllPoints()
+								cell.label:SetPoint("TOP", cell.disc, "BOTTOM", 0, -6)
+								cell.label:SetText(button[5])
+								cell.icon:Hide()
+								cell.bg:Hide()
+							end
+							if what ~= "=" and what ~= "" and not button and what ~= "art:arrow" then
+								cell.icon:SetTexture(what)
+								cell.icon:SetDesaturated(special)
+								if special then
+									local g = gemIcons[color]
+									local boost = 1 / math.max(g[2], g[3], g[4], 0.01)
+									cell.icon:SetVertexColor(math.min(1, g[2] * boost * 1.1), math.min(1, g[3] * boost * 1.1), math.min(1, g[4] * boost * 1.1))
+								else
+									cell.icon:SetVertexColor(1, 1, 1)
+								end
+							end
+							if color and color > 0 then
+								local g = gemIcons[color]
+								-- (a special gem's tile is solid, a normal gem's see-through)
+								local solid = what == fireball or what == holy
+								cell.bg:SetVertexColor(g[2], g[3], g[4], solid and 0.55 or 0.40)
+							elseif color == -1 then
+								cell.bg:SetVertexColor(0.90, 0.90, 1, 0.45) -- Hypercube tile
+							end
+						end
+					end
+					for i = n + 1, #pictureIcons do
+						pictureIcons[i].art:Hide()
+						gems.SpecialLook(pictureIcons[i], nil) -- (its animations stop)
+						pictureIcons[i].arrow:Hide()
+						pictureIcons[i].disc:Hide()
+						pictureIcons[i].letter:Hide()
+						pictureIcons[i].label:Hide()
+					end
+					HelpGlint()
+					pageText:SetText(p[4])
+					-- Center the block on the page
+					local height = pageHead:GetStringHeight() + 16 + picHeight + 18 + pageText:GetStringHeight()
+					block:SetHeight(height)
+					-- If it is taller than the page (such as on a small map), shrink it to fit so it doesn't cover the title or the arrows
+					local room = helpArea:GetHeight()
+					if room and not (issecretvalue and issecretvalue(room)) and room > 0 and height > room then
+						block:SetScale(room / height)
+						-- (the text has more room to spread out when shrunk, so measure it again)
+						block:SetHeight(pageHead:GetStringHeight() + 16 + picHeight + 18 + pageText:GetStringHeight())
+					end
+					block:ClearAllPoints()
+					block:SetPoint("LEFT", helpArea, "LEFT")
+					block:SetPoint("RIGHT", helpArea, "RIGHT")
+				end
+				-- Arrow buttons (previous and next page, either side of the page number)
+				for void, side in ipairs({{"prev", "Prev", -80, -1}, {"next", "Next", 80, 1}}) do
+					local button = CreateFrame("Button", nil, gems.help)
+					button:SetSize(44, 44)
+					button:SetPoint("CENTER", gems.help, "BOTTOM", side[3], 88)
+					button:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. side[2] .. "Page-Up")
+					button:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. side[2] .. "Page-Down")
+					button:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. side[2] .. "Page-Disabled")
+					button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+					button:SetScript("OnClick", function()
+						PlayPowerSound(567407) -- uchatscrollbutton
+						ShowPage(helpPage + side[4])
+					end)
+					gems.help[side[1]] = button
+				end
+				-- Back to game button (under the arrows, closes the help, the same as How to play in the game menu)
+				local backButton = CreateFrame("Button", nil, gems.help)
+				backButton:SetSize(140, 28)
+				backButton:SetPoint("BOTTOM", gems.help, "BOTTOM", 0, 28)
+				local backButtonBack = backButton:CreateTexture(nil, "BACKGROUND")
+				backButtonBack:SetTexture(hhWhite)
+				backButtonBack:SetVertexColor(0.30, 0.22, 0.48, 1)
+				backButtonBack:SetAllPoints()
+				local backButtonText = backButton:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				backButtonText:SetPoint("CENTER")
+				backButtonText:SetText(L["Back to game"])
+				backButton:SetScript("OnEnter", function() backButtonBack:SetVertexColor(0.42, 0.32, 0.66, 1) end)
+				backButton:SetScript("OnLeave", function() backButtonBack:SetVertexColor(0.30, 0.22, 0.48, 1) end)
+				backButton:SetScript("OnClick", function()
+					PlayPowerSound(567407) -- uchatscrollbutton
+					gems.help:Hide()
+				end)
+				gems.help:EnableMouseWheel(true)
+				gems.help:SetScript("OnMouseWheel", function(self, delta) ShowPage(helpPage - delta) end)
+				gems.help:SetScript("OnShow", function() ShowPage(1) end) -- Starts at the first page each time
+				-- Fit the page again if the map is resized while the help shows
+				helpArea:SetScript("OnSizeChanged", function() if gems.help:IsShown() then ShowPage(helpPage) end end)
+				-- Reset confirmation (a box in the middle of the board asking to start a new game, with yes and no buttons,
+				-- the board can't be played while it shows)
+				gems.confirm = CreateFrame("Frame", nil, gems)
+				gems.confirm:SetSize(300, 116)
+				gems.confirm:SetPoint("CENTER", gems.grid, "CENTER", 0, 0)
+				gems.confirm:SetFrameLevel(gems.help:GetFrameLevel() + 1)
+				gems.confirm:EnableMouse(true)
+				gems.confirm:Hide()
+				local confirmEdge = gems.confirm:CreateTexture(nil, "BACKGROUND", nil, 0)
+				confirmEdge:SetTexture(hhWhite)
+				confirmEdge:SetVertexColor(0.62, 0.50, 0.95, 1)
+				confirmEdge:SetAllPoints()
+				local confirmBack = gems.confirm:CreateTexture(nil, "BACKGROUND", nil, 1)
+				confirmBack:SetTexture(hhWhite)
+				confirmBack:SetGradient("VERTICAL", CreateColor(0.03, 0.025, 0.06, 0.98), CreateColor(0.10, 0.07, 0.18, 0.98))
+				confirmBack:SetPoint("TOPLEFT", 1, -1)
+				confirmBack:SetPoint("BOTTOMRIGHT", -1, 1)
+				gems.insets[#gems.insets + 1] = {confirmBack, gems.confirm, 1}
+				-- Function to set the insets in whole screen pixels (when the board is fitted, so it's right on the map and in
+				-- full screen, only changed when the scale changes)
+				function gems:SetPixelInsets()
+					local scale = self:GetEffectiveScale()
+					if not scale or (issecretvalue and issecretvalue(scale)) then return end
+					local px = PixelUtil and PixelUtil.GetNearestPixelSize(1, scale, 1) or 1
+					if px == self.insetPx then return end
+					self.insetPx = px
+					for void, inset in ipairs(self.insets) do
+						local tex, outer, n = inset[1], inset[2], inset[3] * px
+						tex:ClearAllPoints()
+						tex:SetPoint("TOPLEFT", outer, "TOPLEFT", n, -n)
+						if inset[4] then
+							tex:SetPoint("BOTTOMLEFT", outer, "BOTTOMLEFT", n, n)
+						else
+							tex:SetPoint("BOTTOMRIGHT", outer, "BOTTOMRIGHT", -n, n)
+						end
+					end
+					if gems.level then GemScoreText() end -- (the level bar's fill fits inside its edge)
+				end
+				local confirmTitle = gems.confirm:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+				confirmTitle:SetPoint("TOP", 0, -16)
+				confirmTitle:SetText(L["Start a new game?"])
+				local confirmText = gems.confirm:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+				confirmText:SetPoint("TOP", confirmTitle, "BOTTOM", 0, -8)
+				confirmText:SetText(L["Your score and level will be lost."])
+				local function ConfirmButton(label, x, action)
+					local button = CreateFrame("Button", nil, gems.confirm)
+					button:SetSize(96, 26)
+					button:SetPoint("BOTTOM", x, 14)
+					local back = button:CreateTexture(nil, "BACKGROUND")
+					back:SetTexture(hhWhite)
+					back:SetVertexColor(0.30, 0.22, 0.48, 1)
+					back:SetAllPoints()
+					local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+					text:SetPoint("CENTER")
+					text:SetText(label)
+					button:SetScript("OnEnter", function() back:SetVertexColor(0.42, 0.32, 0.66, 1) end)
+					button:SetScript("OnLeave", function() back:SetVertexColor(0.30, 0.22, 0.48, 1) end)
+					button:SetScript("OnClick", function()
+						PlayPowerSound(567481) -- iuiinterfacebuttona
+						gems.confirm:Hide()
+						action()
+					end)
+				end
+				ConfirmButton(L["Yes"], -56, function() GemNew() end)
+				ConfirmButton(L["No"], 56, function() end)
+				-- Game menu (a round button with three lines in the top right corner of the map opens a list laid out like the
+				-- zone menus: hint with how many are left, how to play which shows or hides the help, new game and close
+				-- game).  It's kept out of the way of the board.  The list is a pop-up list of our own (see
+				-- LeaMapsLC:CreatePopupList) in the game's colors, and it fades in and out.
+				gems.menuButton = CreateFrame("Button", nil, gems)
+				gems.menuButton:SetSize(20, 20)
+				gems.menuButton:SetPoint("TOPRIGHT", WorldMapFrame.ScrollContainer, "TOPRIGHT", -6, -6) -- (the map's corner, see gems:SetFull)
+				gems.menuButton:SetFrameLevel(gems.help:GetFrameLevel() + 2)
+				local menuDisc = gems.menuButton:CreateTexture(nil, "BACKGROUND")
+				menuDisc:SetTexture(hhWhite)
+				menuDisc:SetVertexColor(0.30, 0.22, 0.48, 1)
+				menuDisc:SetAllPoints()
+				if gems.menuButton.CreateMaskTexture then
+					local mask = gems.menuButton:CreateMaskTexture()
+					mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+					mask:SetAllPoints(menuDisc)
+					menuDisc:AddMaskTexture(mask)
+				end
+				for n = 1, 3 do
+					local line = gems.menuButton:CreateTexture(nil, "ARTWORK")
+					line:SetTexture(hhWhite)
+					line:SetVertexColor(1, 1, 1, 0.9)
+					line:SetSize(10, 2)
+					line:SetPoint("CENTER", 0, (2 - n) * 4)
+				end
+				local menu = LeaMapsLC:CreatePopupList(gems)
+				gems.menu = menu -- (closed when the console's power is turned off)
+				menu.animate = true
+				menu:SetColors(0.05, 0.04, 0.09, 0.62, 0.50, 0.95, 0.62, 0.50, 0.95, nil, 0.98)
+				local menuEntries = {}
+				local function NoCheck() return false end
+				local function ChooseMenu(entry)
+					if entry.click then PlayPowerSound(567481) end -- iuiinterfacebuttona (new game and close game play their own)
+					entry.action()
+				end
+				local menuHint = {click = true, action = function() gemX.Hint() end}
+				local menuNew = {name = L["New game"], action = function() GemReset() end}
+				local menuHelp = {click = true, action = function()
+					gems.confirm:Hide() -- (asking to start a new game is the same as no)
+					gems.help:SetShown(not gems.help:IsShown())
+				end}
+				local menuClose = {name = L["Close game"], action = function() LeaMapsLC.GemHide() end}
+				gems.menuButton:SetScript("OnEnter", function() menuDisc:SetVertexColor(0.42, 0.32, 0.66, 1) end)
+				gems.menuButton:SetScript("OnLeave", function() menuDisc:SetVertexColor(0.30, 0.22, 0.48, 1) end)
+				gems.menuButton:SetScript("OnClick", function(self)
+					PlayPowerSound(567407) -- uchatscrollbutton
+					-- (the entries are made again each time it opens, so the hints left and the help are up to date)
+					local left = gemState and gems.hints
+					menuHint.name = left and (L["Hint"] .. " (" .. left .. ")") or L["Hint"]
+					menuHelp.name = gems.help:IsShown() and L["Hide how to play"] or L["How to play"]
+					wipe(menuEntries)
+					menuEntries[1], menuEntries[2], menuEntries[3], menuEntries[4] = menuHint, menuHelp, menuNew, menuClose
+					menu:Toggle(self, menuEntries, NoCheck, ChooseMenu, "TOPRIGHT", "BOTTOMRIGHT", 0, -4)
+				end)
+				-- Full screen: a round button to the left of the menu button shows the game over the whole screen, and the same
+				-- button goes back to the map (its four corner marks point out for full screen and in for going back).  The
+				-- two buttons are in the top right corner of the screen in full screen, the same as on the map.  The board is a
+				-- frame of our own: in full screen it's moved from the map to the screen (UIParent) and back again, nothing of
+				-- the game's is changed, moved, hooked or read for it.  It goes back to the map when the game is closed, when
+				-- the map is closed (a frame of our own on the map tells it), and when you enter combat (see gems.fullEvents).
+				gems.fullButton = CreateFrame("Button", nil, gems)
+				gems.fullButton:SetSize(20, 20)
+				gems.fullButton:SetPoint("RIGHT", gems.menuButton, "LEFT", -6, 0)
+				gems.fullButton:SetFrameLevel(gems.menuButton:GetFrameLevel())
+				local fullDisc = gems.fullButton:CreateTexture(nil, "BACKGROUND")
+				fullDisc:SetTexture(hhWhite)
+				fullDisc:SetVertexColor(0.30, 0.22, 0.48, 1)
+				fullDisc:SetAllPoints()
+				if gems.fullButton.CreateMaskTexture then
+					local mask = gems.fullButton:CreateMaskTexture()
+					mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+					mask:SetAllPoints(fullDisc)
+					fullDisc:AddMaskTexture(mask)
+				end
+				-- Corner marks (each is two short lines meeting at a corner: at the corners of a square in the middle of the disc
+				-- with the lines going in, or near the middle with the lines going out for going back)
+				local fullMarks = {}
+				for void, corner in ipairs({{"TOPLEFT", "BOTTOMRIGHT", -1, 1}, {"TOPRIGHT", "BOTTOMLEFT", 1, 1}, {"BOTTOMLEFT", "TOPRIGHT", -1, -1}, {"BOTTOMRIGHT", "TOPLEFT", 1, -1}}) do
+					for n = 1, 2 do
+						local mark = gems.fullButton:CreateTexture(nil, "ARTWORK")
+						mark:SetTexture(hhWhite)
+						mark:SetVertexColor(1, 1, 1, 0.9)
+						if n == 1 then mark:SetSize(4, 2) else mark:SetSize(2, 4) end
+						mark.corner = corner
+						fullMarks[#fullMarks + 1] = mark
+					end
+				end
+				function gems.fullButton:SetMarks(back)
+					for void, mark in ipairs(fullMarks) do
+						local c = mark.corner -- (outer point, inner point, side across, side up)
+						mark:ClearAllPoints()
+						if back then
+							mark:SetPoint(c[2], self, "CENTER", c[3], c[4])
+						else
+							mark:SetPoint(c[1], self, "CENTER", c[3] * 5, c[4] * 5)
+						end
+					end
+				end
+				gems.fullButton:SetMarks(false)
+				gems.fullButton:SetScript("OnEnter", function(self) if self:IsEnabled() then fullDisc:SetVertexColor(0.42, 0.32, 0.66, 1) end end)
+				gems.fullButton:SetScript("OnLeave", function() fullDisc:SetVertexColor(0.30, 0.22, 0.48, 1) end)
+				gems.fullButton:SetScript("OnClick", function()
+					PlayPowerSound(567407) -- uchatscrollbutton
+					gems:SetFull(not gems.full)
+				end)
+				-- Combat: the full screen button is dimmed and can't be clicked in combat, and full screen goes back to the map
+				-- as combat starts (so the screen is never covered in a fight).  The combat events are only registered while
+				-- the button is on the screen (while the game is showing), so nothing runs while the game isn't.
+				gems.fullEvents = CreateFrame("Frame")
+				local function SetFullLocked(locked)
+					gems.fullButton:SetEnabled(not locked)
+					gems.fullButton:SetAlpha(locked and 0.4 or 1)
+					fullDisc:SetVertexColor(0.30, 0.22, 0.48, 1) -- (no hover look while it's locked)
+				end
+				gems.fullEvents:SetScript("OnEvent", function(self, event)
+					if event == "PLAYER_REGEN_DISABLED" then
+						gems:SetFull(false)
+						SetFullLocked(true)
+					else
+						SetFullLocked(false)
+					end
+				end)
+				gems.fullButton:SetScript("OnShow", function()
+					gems.fullEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
+					gems.fullEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+					SetFullLocked(InCombatLockdown())
+				end)
+				gems.fullButton:SetScript("OnHide", function() gems.fullEvents:UnregisterAllEvents() end)
+				-- A frame of our own on the map, so the game knows when the map is closed while it's in full screen
+				gems.mapWatch = CreateFrame("Frame", nil, WorldMapFrame)
+				gems.mapWatch:SetSize(1, 1)
+				gems.mapWatch:SetPoint("TOPLEFT")
+				gems.mapWatch:SetScript("OnHide", function()
+					if gems.full then
+						gems:SetFull(false)
+						gems:Hide() -- (as the map is closed)
+					end
+				end)
+				-- Function to show the game in full screen or on the map
+				function gems:SetFull(full)
+					full = full and true or nil
+					if full == self.full then return end
+					if full and InCombatLockdown() then return end -- (not in combat)
+					self.full = full
+					self:ClearAllPoints()
+					if full then
+						self:SetParent(UIParent)
+						self:SetAllPoints(UIParent)
+					else
+						self:SetParent(WorldMapFrame)
+						self.fitGap = nil -- (so it's fitted to the map again)
+					end
+					self:SetFrameStrata("HIGH")
+					self:SetFrameLevel(math.min(frameLevel + 17, 10000))
+					self.fullButton:SetMarks(full)
+					self.menuButton:ClearAllPoints()
+					if full then
+						self.menuButton:SetPoint("TOPRIGHT", self, "TOPRIGHT", -6, -6)
+					else
+						self.menuButton:SetPoint("TOPRIGHT", WorldMapFrame.ScrollContainer, "TOPRIGHT", -6, -6)
+					end
+					self:Fit()
+					if gemState then GemLayout() end
+					if self.help:IsShown() then self.help:Hide(); self.help:Show() end -- (the help pages for the console or the board)
+					GemScoreText()
+					GemEdges()
+				end
+				-- The game fades in when it's shown and fades out when it's hidden by the gemfall button, the Gemfall map button or
+				-- Close game (animation groups, so there's no OnUpdate)
+				gems.fadeIn = gems:CreateAnimationGroup()
+				local fadeIn = gems.fadeIn:CreateAnimation("Alpha")
+				fadeIn:SetFromAlpha(0)
+				fadeIn:SetToAlpha(1)
+				fadeIn:SetDuration(0.3)
+				fadeIn:SetSmoothing("OUT")
+				gems.fadeOut = gems:CreateAnimationGroup()
+				gems.fadeOut:SetToFinalAlpha(true)
+				local fadeOut = gems.fadeOut:CreateAnimation("Alpha")
+				fadeOut:SetFromAlpha(1)
+				fadeOut:SetToAlpha(0)
+				fadeOut:SetDuration(0.3)
+				fadeOut:SetSmoothing("IN")
+				gems.fadeOut:SetScript("OnFinished", function()
+					gems:Hide()
+					gems:SetAlpha(1)
+				end)
+				-- Hide the game when the map is closed, fit the board again when the map changes size
+				gems:SetScript("OnHide", function(self)
+					self:Hide() -- Stays hidden when the map is opened again
+					if self.full then self:SetFull(false) end -- (it opens on the map the next time)
+					self.help:Hide()
+					self.confirm:Hide()
+					self.menu.frame:Hide() -- (straight away, so the menu isn't open when the game is shown again)
+					self.levelUp:Hide()
+					self.fadeIn:Stop()
+					self.fadeOut:Stop()
+					self:SetAlpha(1)
+					GemMusic()
+					if LeaMapsLC.OnGameShown then LeaMapsLC.OnGameShown() end -- (the Gemfall map button's glow)
+				end)
+				gems:SetScript("OnShow", function(self)
+					self.fadeIn:Play()
+					GemMusic()
+					if LeaMapsLC.OnGameShown then LeaMapsLC.OnGameShown() end
+				end)
+				gems:SetScript("OnSizeChanged", function() if gemState then GemLayout() end end)
+				gems:SetLevelColors(1)
+				-- Carry on with a game that was saved when the UI was last reloaded or you logged out (it's checked first: 64
+				-- gems with no lines and at least one move, a game that doesn't check out is dropped). It stays hidden until
+				-- the game is shown (the gemfall button or the Gemfall map button).
+				local board, score, best, void, level, levelGems, hints, specials = string.match(LeaMapsLC["GemGame"] or "", "^(%d+):(%d+):(%d+):(%d):?(%d*):?(%d*):?(%d*):?(%d*)$")
+				if specials and #specials ~= gemSize * gemSize then specials = nil end
+				LeaMapsLC["GemGame"] = ""
+				if board and #board == gemSize * gemSize then
+					local names = {"flame", "star", "cube"}
+					for c = 1, gemSize do
+						gemBoard[c] = gemBoard[c] or {}
+						gemSpecial[c] = {}
+						for r = 1, gemSize do
+							local i = (c - 1) * gemSize + r
+							local k = tonumber(strsub(board, i, i))
+							local s = specials and names[tonumber(strsub(specials, i, i))]
+							gemSpecial[c][r] = s
+							if k == 0 and s == "cube" then gemBoard[c][r] = 0 else gemBoard[c][r] = gemIcons[k] and k or nil end
+							if not gemBoard[c][r] or (s == "cube" and k ~= 0) then board = nil end
+						end
+					end
+					if board and GemFindMatches() == 0 and GemHasMove() then
+						gemScore, gemCombo, gemCursorC, gemCursorR, gemPickC, gemPickR = tonumber(score), 0, 1, 1, nil, nil
+						gemBestAtStart, gemNewBest = tonumber(best), false
+						gemRecordDone = gemBestAtStart > 0 and gemScore > gemBestAtStart
+						gems.dpadActive = false
+						gems.level, gems.levelGems = math.max(1, tonumber(level) or 1), tonumber(levelGems) or 0
+						gems.hints = math.min(3, tonumber(hints) or 3)
+						gems:SetLevelColors(gems.level)
+						GemMessage()
+						GemShowAll()
+						gemState = "play" -- Stays hidden until the game is shown
+					end
+				end
+			end
+
+			-- Function to get the game to save when the UI is reloaded or you log out (empty if there's no game to carry on:
+			-- none started, a game that was never loaded this session is kept). While gems are moving
+			-- (including a game hidden or switched off in the middle of a move), the game as it was before that move is saved.
+			LeaMapsLC.GemSaveText = function()
+				if not gems then return LeaMapsLC["GemGame"] or "" end
+				if gemState == "busy" then return gemX.snapshot or "" end
+				if gemState ~= "play" then return "" end
+				local digits = {}
+				for c = 1, gemSize do
+					for r = 1, gemSize do digits[#digits + 1] = gemBoard[c][r] end
+				end
+				local specials, codes = {}, {flame = 1, star = 2, cube = 3}
+				for c = 1, gemSize do
+					for r = 1, gemSize do specials[#specials + 1] = codes[gemSpecial[c][r]] or 0 end
+				end
+				return table.concat(digits) .. ":" .. gemScore .. ":" .. gemBestAtStart .. ":" .. (gems:IsShown() and "1" or "0") .. ":" .. gems.level .. ":" .. gems.levelGems .. ":" .. gems.hints .. ":" .. table.concat(specials)
+			end
+
+			-- Functions for the console: its buttons, the power switch (music), the gem pictures (for the theme preview), and
+			-- making the board when the console is first made
+			gemApi.Start, gemApi.Reset, gemApi.Dpad, gemApi.ButtonA, gemApi.Music = GemStart, GemReset, GemDpad, GemButtonA, GemMusic
+			gemApi.icons = gemIcons
+			gemApi.CreateBoard = function()
+				if not gems then CreateGems() end
+			end
+
+			-- Function to tell the game when the console is shown or hidden (the help pages are for the console or for the
+			-- game menu, and the game isn't hidden when the theme changes, as it can be played without the console)
+			gemApi.SetConsole = function(show)
+				show = show and true or false
+				if gemX.console == show then return end
+				gemX.console = show
+				if gems and gems.help:IsShown() then gems.help:Hide(); gems.help:Show() end
+			end
+
+			-- Functions for the Gemfall map button on the map (Show Gemfall button): show or hide the game (the same as the gemfall
+			-- button: the board is made the first time it's needed, and it carries on with the same game and best score),
+			-- and check if the game is showing (for the button's glow)
+			LeaMapsLC.GemToggle = function()
+				if not gems then CreateGems() end
+				GemStart()
+			end
+			LeaMapsLC.IsGameShown = function()
+				return gems and gems:IsShown() and not gems.fadeOut:IsPlaying() or false
+			end
+			-- Function to hide the game (the Gemfall map button while the game is showing, the same as Close game)
+			LeaMapsLC.GemHide = function()
+				if gems and gems:IsShown() and not gems.fadeOut:IsPlaying() then
+					PlayPowerSound(567481) -- iuiinterfacebuttona
+					gems.fadeOut:Play()
+				end
+			end
+
+		end
 
 		----------------------------------------------------------------------
 		-- Simple map frame
@@ -1203,13 +4028,9 @@
 				on = {{567407, 0}, {2428610, 0.05}, {568039, 0.24, 0.75}},		-- uchatscrollbutton, fx_spark_cast_small_01, uni_fx_radiostatic_02
 			}
 
-			-- Function to play one power knob sound (fades it out after stopAfter seconds if it's a long one)
-			local function PlayPowerSound(fileID, stopAfter)
-				local willPlay, handle = PlaySoundFile(fileID, "Master")
-				if willPlay and handle and stopAfter then
-					C_Timer.After(stopAfter, function() StopSound(handle, 250) end)
-				end
-			end
+			-- Function to play one power knob sound (fades it out after stopAfter seconds if it's a long one, shared with the
+			-- gem game)
+			local PlayPowerSound = gemApi.PlaySound
 
 			-- Function to play the power knob sounds for turning the TV on or off
 			local function PlayPowerSounds(on)
@@ -1614,10 +4435,9 @@
 			-- power is off, so nothing on the dark screen can be clicked by mistake). The animations run in an OnUpdate that
 			-- is only set while they play. The power is always on when the map is opened.
 			local hhLed, hhLedGlow -- Power light and its glow
-			local hhScreen, hhPowerOn, hhPowerAnim, hhPowerTime, hhResetting = nil, true, nil, 0, false
+			local hhScreen, hhPowerTime, hhResetting = nil, 0, false -- (the power state is in gemApi, the game uses it too)
 			local hhBootSounds = {} -- Boot sounds that have played this time
 			local hhRevealed -- The boot has reached the fade into the map (the discovery button fades in with it)
-			local GemMusic -- Defined below (gem game music, the power switch turns it off and on)
 
 			-- Function to create a button frame over a drawn button (onDown and onUp run when it's pressed and let go, onUp
 			-- also runs if it's hidden while held, onEnter and onLeave run when the pointer goes over it and off it, onLeave
@@ -1695,7 +4515,7 @@
 			local function HHPowerUpdate(self, elapsed)
 				hhPowerTime = hhPowerTime + elapsed
 				local t = hhPowerTime
-				if hhPowerAnim == "off" then
+				if gemApi.powerAnim == "off" then
 					if t < 0.35 then
 						-- Screen fades out quickly
 						local f = t / 0.35
@@ -1705,10 +4525,10 @@
 						self.dark:SetAlpha(0.88 + 0.12 * (t - 0.35) / 0.6)
 					else
 						self.dark:SetAlpha(1)
-						hhPowerAnim = nil
+						gemApi.powerAnim = nil
 						self:SetScript("OnUpdate", nil)
 					end
-				elseif hhPowerAnim == "on" then
+				elseif gemApi.powerAnim == "on" then
 					-- Boot sounds (each plays once at its time and fades out after a while, see HHBootSoundList)
 					for i = 1, #HHBootSoundList do
 						local sound = HHBootSoundList[i]
@@ -1759,13 +4579,14 @@
 						if not hhRevealed then
 							hhRevealed = true
 							if LeaMapsLC.OnScreenCover then LeaMapsLC.OnScreenCover(false) end
+							if LeaMapsLC.OnGamesCover then LeaMapsLC.OnGamesCover(false) end -- (the Gemfall map button too)
 						end
 						local f = (t - 4.3) / 0.5
 						self.dark:SetAlpha(1 - f)
 						HHPlacePieces(0.6, 0, 1 - f, 24)
 						p.name:SetAlpha(1 - f); p.licence:SetAlpha(1 - f)
 					else
-						hhPowerAnim = nil
+						gemApi.powerAnim = nil
 						self:SetScript("OnUpdate", nil)
 						self:Hide()
 					end
@@ -1774,17 +4595,17 @@
 
 			-- Function to turn the power off or on (a press is ignored while the last one is still playing)
 			local function HHTogglePower()
-				if hhPowerAnim then return end
-				hhPowerOn = not hhPowerOn
+				if gemApi.powerAnim then return end
+				gemApi.powerOn = not gemApi.powerOn
 				PlayPowerSound(567407) -- uchatscrollbutton
-				if not hhPowerOn then PlayPowerSound(3749039, 1.0) end -- Power off sound (ui_adventures_fast_forward_deactivated)
-				if GemMusic then GemMusic() end
-				HHSetLed(hhPowerOn)
+				if not gemApi.powerOn then PlayPowerSound(3749039, 1.0) end -- Power off sound (ui_adventures_fast_forward_deactivated)
+				HHSetLed(gemApi.powerOn)
 				hhPowerTime = 0
 				hhRevealed = nil
 				wipe(hhBootSounds)
-				hhPowerAnim = hhPowerOn and "on" or "off"
-				hhScreen.dark:SetAlpha(hhPowerOn and 1 or 0)
+				gemApi.powerAnim = gemApi.powerOn and "on" or "off"
+				gemApi.Music() -- (after the power state is set, so the game's buttons stay hidden while it boots)
+				hhScreen.dark:SetAlpha(gemApi.powerOn and 1 or 0)
 				local p = hhScreen.boot
 				p.white:SetAlpha(0); p.flash:SetAlpha(0); p.word:SetAlpha(0); p.sub:SetAlpha(0); p.name:SetAlpha(0); p.licence:SetAlpha(0)
 				for i = 1, 4 do p.pieces[i]:SetAlpha(0) end
@@ -1797,2259 +4618,12 @@
 			local function HHResetPower()
 				if not hhScreen or hhResetting then return end
 				hhResetting = true
-				hhPowerOn, hhPowerAnim = true, nil
+				gemApi.powerOn, gemApi.powerAnim = true, nil
 				hhScreen:SetScript("OnUpdate", nil)
 				hhScreen:Hide()
 				HHSetLed(true)
 				hhResetting = false
-				if GemMusic then GemMusic() end
-			end
-
-			-- Gem match (a match 3 game over the map: gemfall deals a new board, swap two gems next to each other to make a
-			-- line of 3 or more of the same gem, matched gems clear, the gems above fall down, new gems drop in from the top
-			-- and chain reactions score more). Drag a gem towards a gem next to it, or click a gem and then a gem next to it,
-			-- to swap them, or move the highlight with the D-pad, press A to pick up a gem and press a direction to swap it
-			-- that way (A again puts it down). A swap that makes no line swaps back. If no swap can make a line, the game is
-			-- over. Gemfall hides the game and shows it again where it was left (closing the map or changing the theme hides
-			-- it too), reset starts a new game, and the best score is saved with the addon settings. The gems are the game's
-			-- gem icons on colored tiles. The board is a frame of our own over the map which takes the mouse while it's
-			-- showing, so the map underneath isn't clicked by mistake. The animations run in an OnUpdate that is only set
-			-- while gems are moving.
-			local gems -- Board frame
-
-			-- Function to check if the handheld screen is covered by the gem board or the power screen (the points of
-			-- interest use it so their tooltips and clicks don't come through the board)
-			LeaMapsLC.IsMapCovered = function()
-				return (gems and gems:IsVisible()) or (hhScreen and hhScreen:IsVisible()) or false
-			end
-			local gemSize = 8 -- Squares across and down
-			local gemIcons = { -- Icon and tile color of each kind of gem
-				{"Interface\\Icons\\INV_Misc_Gem_Ruby_02", 0.85, 0.15, 0.18},
-				{"Interface\\Icons\\INV_Misc_Gem_Sapphire_02", 0.15, 0.35, 0.90},
-				{"Interface\\Icons\\INV_Misc_Gem_Emerald_02", 0.15, 0.70, 0.25},
-				{"Interface\\Icons\\INV_Misc_Gem_Topaz_02", 0.95, 0.65, 0.10},
-				{"Interface\\Icons\\INV_Misc_Gem_Amethyst_02", 0.60, 0.25, 0.85},
-				{"Interface\\Icons\\INV_Misc_Gem_Diamond_02", 0.85, 0.88, 0.95},
-			}
-			-- Match sound: every match shatters like crystal (fx_uni_crystal_shatter_01, it fades out after 0.35 seconds so it
-			-- doesn't go on too long). Chains and lines of 4 or more also get a word with its own bigger sound (see gemWords).
-			local gemShatter = 568269
-			local gemBoard, gemTiles = {}, {} -- Kind of gem on each square, tile for each square ([column][row], row 1 at the top)
-			local gemCell = 40 -- Size of a square
-			local gemState -- nil (no game), "play" (waiting for a move) or "busy" (gems are moving)
-			local gemScore, gemCombo = 0, 0
-			local gemBestAtStart, gemNewBest, gemRecordDone = 0, false, false -- Best score when the game started, new best to celebrate, new best celebrated
-			local gemCursorC, gemCursorR, gemPickC, gemPickR = 1, 1, nil, nil -- D-pad highlight, gem picked up
-			local gemAnim, gemAnimTime, gemAnimLength, gemAnimDone -- Animation playing ("move" or "clear"), time, length, function to run after it
-			local gemMatched = {} -- Squares in matched lines (column * 100 + row)
-			-- Special gems ([column][row]: "flame", "star" or "cube", a hypercube's kind on the board is 0 so it never makes a
-			-- line) and special gem state (runs: the lines found, swapA and swapB: the two squares of the move, forced: a
-			-- hypercube set the squares to clear, preBlasts: its effect, newBoard: a fresh board after the chain ends, snapshot:
-			-- the game as it was before the move being played, saved instead while gems are moving)
-			local gemSpecial, gemX = {}, {runs = {}}
-			local gemDirs = {U = {0, -1}, D = {0, 1}, L = {-1, 0}, R = {1, 0}}
-			local gemNext = {{1, 0}, {0, 1}} -- The squares to the right and below (each pair of neighbours is checked once)
-			local GemResolve -- Defined below
-
-			-- Function to check if the gem on a square is in a line of 3 or more
-			local function GemLineAt(c, r)
-				local k = gemBoard[c][r]
-				if k == 0 then return false end -- A hypercube never makes a line
-				local n, i = 1, c - 1
-				while i >= 1 and gemBoard[i][r] == k do n = n + 1; i = i - 1 end
-				i = c + 1
-				while i <= gemSize and gemBoard[i][r] == k do n = n + 1; i = i + 1 end
-				if n >= 3 then return true end
-				n, i = 1, r - 1
-				while i >= 1 and gemBoard[c][i] == k do n = n + 1; i = i - 1 end
-				i = r + 1
-				while i <= gemSize and gemBoard[c][i] == k do n = n + 1; i = i + 1 end
-				return n >= 3
-			end
-
-			-- Function to swap two gems on the board (data only)
-			local function GemSwapData(c1, r1, c2, r2)
-				gemBoard[c1][r1], gemBoard[c2][r2] = gemBoard[c2][r2], gemBoard[c1][r1]
-			end
-
-			-- Function to check if any swap can make a line
-			local function GemHasMove()
-				-- A hypercube can always be swapped
-				for c = 1, gemSize do
-					for r = 1, gemSize do
-						if gemSpecial[c] and gemSpecial[c][r] == "cube" then return true end
-					end
-				end
-				for c = 1, gemSize do
-					for r = 1, gemSize do
-						for void, d in ipairs(gemNext) do
-							local c2, r2 = c + d[1], r + d[2]
-							if c2 <= gemSize and r2 <= gemSize then
-								GemSwapData(c, r, c2, r2)
-								local found = GemLineAt(c, r) or GemLineAt(c2, r2)
-								GemSwapData(c, r, c2, r2)
-								if found then return true end
-							end
-						end
-					end
-				end
-				return false
-			end
-
-			-- Function to find every square in a line of 3 or more (returns how many)
-			local function GemFindMatches()
-				wipe(gemMatched)
-				wipe(gemX.runs)
-				local count = 0
-				for pass = 1, 2 do -- Rows, then columns
-					for a = 1, gemSize do
-						local b = 1
-						while b <= gemSize do
-							local c, r = pass == 1 and b or a, pass == 1 and a or b
-							local k, e = gemBoard[c][r], b
-							while e + 1 <= gemSize and gemBoard[pass == 1 and e + 1 or a][pass == 1 and a or e + 1] == k do e = e + 1 end
-							if e - b + 1 >= 3 and k ~= 0 then
-								-- Each line is kept (its squares and whether it's a row) to make special gems from
-								local run = {horiz = pass == 1}
-								gemX.runs[#gemX.runs + 1] = run
-								for s = b, e do run[#run + 1] = pass == 1 and s * 100 + a or a * 100 + s end
-								for s = b, e do
-									local key = pass == 1 and s * 100 + a or a * 100 + s
-									if not gemMatched[key] then
-										gemMatched[key] = true
-										count = count + 1
-									end
-								end
-							end
-							b = e + 1
-						end
-					end
-				end
-				return count
-			end
-
-			-- Function to make special gems from the lines just found (5 in a line makes a hypercube, an L or T shape makes a
-			-- star gem, 4 in a line makes a flame gem). The special gem goes on the square that was moved if it's in the
-			-- line, otherwise in the middle of the line, and that square isn't cleared. Returns what was made.
-			gemX.Make = function()
-				local made, used, inRow, inCol = {}, {}, {}, {}
-				local function Pick(run)
-					for void, key in ipairs({gemX.swapA or 0, gemX.swapB or 0}) do
-						for i = 1, #run do
-							if run[i] == key and not gemSpecial[math.floor(key / 100)][key % 100] then return key end
-						end
-					end
-					local mid = run[math.ceil(#run / 2)]
-					for i = 0, #run - 1 do
-						local key = run[(math.ceil(#run / 2) - 1 + i) % #run + 1]
-						if not gemSpecial[math.floor(key / 100)][key % 100] then return key end
-					end
-					return mid
-				end
-				for void, run in ipairs(gemX.runs) do
-					for i = 1, #run do
-						if run.horiz then inRow[run[i]] = run else inCol[run[i]] = run end
-					end
-				end
-				for void, run in ipairs(gemX.runs) do
-					if #run >= 5 then made[#made + 1] = {Pick(run), "cube"}; used[run] = true end
-				end
-				for key, rowRun in pairs(inRow) do
-					local colRun = inCol[key]
-					if colRun and not used[rowRun] and not used[colRun] and not gemSpecial[math.floor(key / 100)][key % 100] then
-						made[#made + 1] = {key, "star"}
-						used[rowRun], used[colRun] = true, true
-					end
-				end
-				for void, run in ipairs(gemX.runs) do
-					if #run == 4 and not used[run] then made[#made + 1] = {Pick(run), "flame"}; used[run] = true end
-				end
-				for void, m in ipairs(made) do
-					local c, r = math.floor(m[1] / 100), m[1] % 100
-					gemMatched[m[1]] = nil
-					gemSpecial[c][r] = m[2]
-					if m[2] == "cube" then gemBoard[c][r] = 0 end
-				end
-				return made
-			end
-
-			-- Function to set off the special gems in the squares being cleared (a flame gem clears the 3 x 3 round it, a star
-			-- gem clears its row and column, a hypercube caught in one clears every gem of a random kind). Special gems
-			-- caught in a blast go off too. Returns the blasts (for the effects).
-			gemX.Detonate = function()
-				local blasts, queue, done = {}, {}, {}
-				for key in pairs(gemMatched) do
-					if gemSpecial[math.floor(key / 100)][key % 100] then queue[#queue + 1] = key end
-				end
-				local function Hit(c, r)
-					if c < 1 or c > gemSize or r < 1 or r > gemSize then return end
-					local key = c * 100 + r
-					if not gemMatched[key] then
-						gemMatched[key] = true
-						if gemSpecial[c][r] then queue[#queue + 1] = key end
-					end
-				end
-				local i = 1
-				while i <= #queue do
-					local key = queue[i]
-					i = i + 1
-					if not done[key] then
-						done[key] = true
-						local c, r = math.floor(key / 100), key % 100
-						local kind = gemSpecial[c][r]
-						local blast = {kind = kind, c = c, r = r}
-						if kind == "flame" then
-							for dc = -1, 1 do for dr = -1, 1 do Hit(c + dc, r + dr) end end
-						elseif kind == "star" then
-							for s = 1, gemSize do Hit(s, r); Hit(c, s) end
-						elseif kind == "cube" then
-							blast.color = math.random(#gemIcons)
-							for cc = 1, gemSize do
-								for rr = 1, gemSize do
-									if gemBoard[cc][rr] == blast.color then Hit(cc, rr) end
-								end
-							end
-						end
-						blasts[#blasts + 1] = blast
-					end
-				end
-				return blasts
-			end
-
-			-- Function to fill the board with no lines and at least one swap that makes a line
-			local function GemFill()
-				for c = 1, gemSize do gemSpecial[c] = {} end -- No special gems on a new board
-				repeat
-					for c = 1, gemSize do
-						gemBoard[c] = gemBoard[c] or {}
-						for r = 1, gemSize do
-							local k
-							repeat
-								k = math.random(#gemIcons)
-							until not ((c > 2 and gemBoard[c - 1][r] == k and gemBoard[c - 2][r] == k) or (r > 2 and gemBoard[c][r - 1] == k and gemBoard[c][r - 2] == k))
-							gemBoard[c][r] = k
-						end
-					end
-				until GemHasMove()
-			end
-
-			-- Function to show how many hints are left on the hint button's label (just HINT when there's no game)
-			LeaMapsLC.GemHintLabel = function()
-				if hhParts and hhParts.hintLabel then
-					local left = gems and gemState and gemState ~= "over" and gems.hints
-					hhParts.hintLabel:SetText(left and (L["HINT"] .. " " .. left) or L["HINT"])
-				end
-			end
-
-			-- Function to show the score
-			local function GemScoreText()
-				local best = LeaMapsLC["GemBest"] or 0
-				if gemScore > best then
-					LeaMapsLC["GemBest"], best = gemScore, gemScore
-					-- Beating a best score from before this game is celebrated once
-					if gemBestAtStart > 0 and not gemRecordDone then gemRecordDone, gemNewBest = true, true end
-				end
-				gems.score:SetFormattedText("%s: %d     %s: %d", L["Score"], gemScore, L["Best"], best) -- The level is on the level bar
-				-- Level bar (fills up with the gems cleared on this level, with the level and how far along it is on it)
-				local need = 24 + 12 * (gems.level or 1)
-				local have = math.min(need, gems.levelGems or 0)
-				local fillWidth = math.max(1, (gemSize * gemCell - 2) * have / need)
-				gems.bar.fill:SetWidth(fillWidth)
-				-- The light sweeps the whole fill at the same speed whatever its width (restarted when the fill changes)
-				if gems.bar.sweepWidth ~= math.floor(fillWidth) then
-					gems.bar.sweepWidth = math.floor(fillWidth)
-					gems.bar.sweep:Stop()
-					if fillWidth > 20 then
-						gems.bar.sweepMove:SetOffset(fillWidth + 70, 0)
-						gems.bar.sweepMove:SetDuration(0.8 + (fillWidth + 70) / 220)
-						gems.bar.sweep:Play()
-					end
-				end
-				gems.bar.text:SetFormattedText("%s %d     %d / %d", L["Level"], gems.level or 1, have, need)
-				LeaMapsLC.GemHintLabel()
-			end
-
-			-- Function to show a message in the middle of the board (nothing hides it)
-			local function GemMessage(message, hint)
-				gems.message:SetText(message or "")
-				gems.hint:SetText(hint or "")
-			end
-
-			-- Function to place a tile's gem (it can be moved away from its square, made smaller and faded)
-			local function GemPlaceArt(tile)
-				tile.art:ClearAllPoints()
-				tile.art:SetPoint("CENTER", tile, "CENTER", tile.ox, tile.oy)
-				local s = math.max(1, (gemCell - 4) * tile.scale)
-				tile.art:SetSize(s, s)
-				tile.art:SetAlpha(tile.alpha)
-			end
-
-			-- Function to show the gem on a tile's square
-			local function GemShow(tile)
-				local kind = gemBoard[tile.c][tile.r]
-				if kind == 0 then
-					-- Hypercube (a brilliant shard on a white tile)
-					tile.icon:SetTexture("Interface\\Icons\\INV_Enchant_ShardBrilliantLarge")
-					tile.icon:SetDesaturated(false)
-					tile.icon:SetVertexColor(1, 1, 1)
-					tile.bg:SetColorTexture(0.90, 0.90, 1, 0.45)
-				else
-					-- (a flame gem is a fireball and a star gem a burst of holy light, both turned completely into the gem's
-					-- color, so the shape shows what it is and the color shows what it matches)
-					local g = gemIcons[kind]
-					local special = gemSpecial[tile.c] and gemSpecial[tile.c][tile.r]
-					if special == "flame" or special == "star" then
-						tile.icon:SetTexture(special == "flame" and "Interface\\Icons\\Spell_Fire_Fireball02" or "Interface\\Icons\\Spell_Holy_HolyBolt")
-						tile.icon:SetDesaturated(true)
-						local boost = 1 / math.max(g[2], g[3], g[4], 0.01)
-						tile.icon:SetVertexColor(math.min(1, g[2] * boost * 1.1), math.min(1, g[3] * boost * 1.1), math.min(1, g[4] * boost * 1.1))
-						tile.bg:SetColorTexture(g[2], g[3], g[4], 0.55)
-					else
-						tile.icon:SetTexture(g[1])
-						tile.icon:SetDesaturated(false)
-						tile.icon:SetVertexColor(1, 1, 1)
-						tile.bg:SetColorTexture(g[2], g[3], g[4], 0.40)
-					end
-				end
-				if gems.SpecialLook then gems.SpecialLook(tile, gemSpecial[tile.c] and gemSpecial[tile.c][tile.r]) end
-				tile.ox, tile.oy, tile.scale, tile.alpha = 0, 0, 1, 1
-				GemPlaceArt(tile)
-			end
-
-			-- Function to show every gem
-			local function GemShowAll()
-				for c = 1, gemSize do
-					for r = 1, gemSize do GemShow(gemTiles[c][r]) end
-				end
-			end
-
-			-- Function to set the tile edges (gold for the gem picked up, white for the D-pad highlight)
-			local function GemEdges()
-				for c = 1, gemSize do
-					for r = 1, gemSize do
-						local edge = gemTiles[c][r].edge
-						if gemPickC == c and gemPickR == r then
-							edge:SetColorTexture(1, 0.82, 0, 1)
-						elseif gemState == "play" and gems.dpadActive and gemCursorC == c and gemCursorR == r then
-							edge:SetColorTexture(1, 1, 1, 0.85)
-						else
-							edge:SetColorTexture(0, 0, 0, 0)
-						end
-					end
-				end
-			end
-
-			-- Function to fit the board to the map (runs for a new game and when the map changes size)
-			local function GemLayout()
-				gems:Fit()
-				local w, h = gems:GetWidth(), gems:GetHeight()
-				if not w or not h or (issecretvalue and (issecretvalue(w) or issecretvalue(h))) then return false end
-				gemCell = math.floor(math.min((w - 30) / gemSize, (h - 104) / gemSize)) -- Room above for the score and level bar, below for the coordinates
-				if gemCell < 16 then return false end
-				gems.grid:SetSize(gemSize * gemCell, gemSize * gemCell)
-				for c = 1, gemSize do
-					for r = 1, gemSize do
-						local tile = gemTiles[c][r]
-						tile:SetSize(gemCell, gemCell)
-						tile:ClearAllPoints()
-						tile:SetPoint("TOPLEFT", gems.grid, "TOPLEFT", (c - 1) * gemCell, -(r - 1) * gemCell)
-						GemPlaceArt(tile)
-					end
-				end
-				-- Background glow and stars fit the board and the screen
-				-- (the rings are ovals that fit inside the screen, so nothing spills over the console)
-				for i = 1, #gems.glows do
-					local dx, dy = w / 2 * gems.glows[i].size, h / 2 * gems.glows[i].size
-					gems.glows[i]:ClearAllPoints()
-					gems.glows[i]:SetPoint("TOPLEFT", gems, "CENTER", -dx, dy)
-					gems.glows[i]:SetPoint("BOTTOMRIGHT", gems, "CENTER", dx, -dy)
-				end
-				for i = 1, #gems.stars do
-					local s = gems.stars[i]
-					s:ClearAllPoints()
-					s:SetPoint("CENTER", gems, "TOPLEFT", w * s.fx, -h * s.fy)
-				end
-				if gems.level then GemScoreText() end
-				return true
-			end
-
-			-- Function to run the animation (runs every frame while gems are moving)
-			local function GemUpdate(self, elapsed)
-				gemAnimTime = gemAnimTime + elapsed
-				local f = math.min(gemAnimTime / gemAnimLength, 1)
-				if gemAnim == "move" then
-					-- Gems slide from where they started to their squares
-					local e = f * f * (3 - 2 * f)
-					for c = 1, gemSize do
-						for r = 1, gemSize do
-							local tile = gemTiles[c][r]
-							if tile.sx then
-								tile.ox, tile.oy = tile.sx * (1 - e), tile.sy * (1 - e)
-								GemPlaceArt(tile)
-								if f >= 1 then tile.sx, tile.sy = nil, nil end
-							end
-						end
-					end
-				elseif gemAnim == "clear" then
-					-- Matched gems shrink and fade away
-					for key in pairs(gemMatched) do
-						local tile = gemTiles[math.floor(key / 100)][key % 100]
-						tile.scale, tile.alpha = 1 - 0.6 * f, 1 - f
-						GemPlaceArt(tile)
-					end
-				end
-				if f < 1 then return end
-				self:SetScript("OnUpdate", nil)
-				local done = gemAnimDone
-				gemAnim, gemAnimDone = nil, nil
-				if done then done() end
-			end
-
-			-- Function to start an animation (done runs when it ends)
-			local function GemPlay(kind, length, done)
-				gemAnim, gemAnimTime, gemAnimLength, gemAnimDone = kind, 0, length, done
-				gems:SetScript("OnUpdate", GemUpdate)
-				GemUpdate(gems, 0)
-			end
-
-			-- Function to drop every gem in from above the board (for a new board or a shuffle)
-			local function GemDropAll(done)
-				GemShowAll()
-				for c = 1, gemSize do
-					for r = 1, gemSize do
-						local tile = gemTiles[c][r]
-						tile.sx, tile.sy = 0, gemSize * gemCell
-					end
-				end
-				GemPlay("move", 0.45, done)
-			end
-
-			-- Function to let gems fall into the gaps left by matched gems, with new gems dropping in from the top
-			local function GemCollapse()
-				for c = 1, gemSize do
-					local write = gemSize
-					for r = gemSize, 1, -1 do
-						if not gemMatched[c * 100 + r] then
-							if write ~= r then
-								gemBoard[c][write] = gemBoard[c][r]
-								gemSpecial[c][write] = gemSpecial[c][r]
-								gemTiles[c][write].fall = (write - r) * gemCell
-							end
-							write = write - 1
-						end
-					end
-					-- New gems for the squares left at the top, they start above the board
-					for r = write, 1, -1 do
-						gemBoard[c][r] = math.random(#gemIcons)
-						gemSpecial[c][r] = nil
-						gemTiles[c][r].fall = write * gemCell
-					end
-				end
-				for c = 1, gemSize do
-					for r = 1, gemSize do
-						local tile = gemTiles[c][r]
-						GemShow(tile)
-						if tile.fall then
-							tile.sx, tile.sy, tile.fall = 0, tile.fall, nil
-						end
-					end
-				end
-				GemPlay("move", 0.25, GemResolve)
-			end
-
-			-- Celebrations (the better the move, the bigger the show: sparkles in the gem's color fly out of every cleared gem
-			-- and the points float up from the line, a chain or a line of 4 or more slams a word into the middle with its own
-			-- sound, a starburst and a ring of sparkles, and flashes and shakes the board). They're drawn on a frame
-			-- of our own over the board which takes no mouse clicks, and run in an OnUpdate that is only set while they play.
-			local gemFxParts, gemSparkSpare, gemTextSpare = {}, {}, {} -- Sparkles and points playing, spare sparkles, spare points
-			local gemShake, gemShakeRate, gemFlash, gemBannerTime = 0, 0, 0, nil
-			local gemWords = { -- Word, color and sound for each level of move (each sound is bigger than the last)
-				{L["Nice!"], 0.60, 0.85, 1, 1138111}, -- ui_loot_toast_lesser_item_won_01
-				{L["Great!"], 0.45, 1, 0.45, 2174248}, -- ui_80_azeriteloot_toast
-				{L["Awesome!"], 1, 0.85, 0.20, 642829}, -- ui_epicloot_toast_01
-				{L["Amazing!"], 1, 0.55, 0.15, 1130983}, -- ui_raid_loot_banner_01
-				{L["Incredible!"], 1, 0.35, 0.85, 4906957}, -- ui_tradingpost_purchasecelebration_01
-			}
-
-			-- Function to put the board back in its place (after it has been shaking)
-			local function GemGridHome(x, y)
-				gems.grid:ClearAllPoints()
-				gems.grid:SetPoint("CENTER", gems, "CENTER", x or 0, (y or 0) - 6)
-			end
-
-			-- Function to run the celebrations (runs every frame while they play)
-			local function GemFxUpdate(self, elapsed)
-				-- Sparkles fly out and fall, points float up, both fade away
-				local i = 1
-				while i <= #gemFxParts do
-					local p = gemFxParts[i]
-					p.age = p.age + elapsed
-					if p.age >= p.life then
-						p.region:Hide()
-						p.spare[#p.spare + 1] = p
-						gemFxParts[i] = gemFxParts[#gemFxParts]
-						gemFxParts[#gemFxParts] = nil
-					else
-						local f = p.age / p.life
-						p.x, p.y = p.x + p.vx * elapsed, p.y + p.vy * elapsed
-						if p.isText then
-							p.region:SetAlpha(f < 0.6 and 1 or (1 - f) / 0.4)
-						else
-							p.vy = p.vy - 260 * elapsed
-							local s = p.size * (1 - 0.5 * f)
-							p.region:SetSize(s, s)
-							p.region:SetAlpha(1 - f)
-						end
-						p.region:ClearAllPoints()
-						p.region:SetPoint("CENTER", gems.grid, "TOPLEFT", p.x, p.y)
-						i = i + 1
-					end
-				end
-				-- Flash fades away
-				if gemFlash > 0 then
-					gemFlash = math.max(0, gemFlash - elapsed * 2)
-					self.flash:SetAlpha(gemFlash)
-				end
-				-- Shake dies down
-				if gemShake > 0 then
-					gemShake = math.max(0, gemShake - gemShakeRate * elapsed)
-					if gemShake > 0 then
-						GemGridHome((math.random() * 2 - 1) * gemShake, (math.random() * 2 - 1) * gemShake)
-					else
-						GemGridHome()
-					end
-				end
-				-- Word slams in from big, overshoots, bounces back and settles, a starburst flares out behind it, then it floats
-				-- up and fades away
-				if gemBannerTime then
-					gemBannerTime = gemBannerTime + elapsed
-					local t = gemBannerTime
-					if t >= 1.15 then
-						gemBannerTime = nil
-						self.banner:Hide()
-						self.burst:Hide()
-					else
-						local s
-						if t < 0.12 then s = 2.4 - 1.55 * (t / 0.12)
-						elseif t < 0.22 then s = 0.85 + 0.27 * ((t - 0.12) / 0.10)
-						elseif t < 0.30 then s = 1.12 - 0.12 * ((t - 0.22) / 0.08)
-						else s = 1 end
-						self.banner:SetScale(s)
-						self.banner:SetAlpha(t < 0.08 and t / 0.08 or (t > 0.8 and 1 - (t - 0.8) / 0.35 or 1))
-						local rise = t > 0.8 and (t - 0.8) / 0.35 * 18 or 0
-						self.banner:ClearAllPoints()
-						self.banner:SetPoint("CENTER", gems.grid, "CENTER", 0, rise / s) -- Offsets are scaled with the word
-						if t < 0.45 then
-							local f = t / 0.45
-							local size = 40 + 260 * f
-							self.burst:SetSize(size, size)
-							self.burst:SetAlpha(0.9 * (1 - f))
-							self.burst:Show()
-						else
-							self.burst:Hide()
-						end
-					end
-				end
-				-- Hint glows pulse and fade (they go as soon as a move is made)
-				if gems.fx.hintTime then
-					gems.fx.hintTime = gems.fx.hintTime + elapsed
-					if gems.fx.hintTime >= 1.5 or gemState ~= "play" then
-						gems.fx.hintTime = nil
-						gems.fx.hint[1]:Hide()
-						gems.fx.hint[2]:Hide()
-					else
-						local a = (0.35 + 0.35 * math.sin(gems.fx.hintTime * 10)) * (1 - gems.fx.hintTime / 3)
-						gems.fx.hint[1]:SetAlpha(a)
-						gems.fx.hint[2]:SetAlpha(a)
-					end
-				end
-				if #gemFxParts == 0 and gemFlash <= 0 and gemShake <= 0 and not gemBannerTime and not gems.fx.hintTime then
-					self:SetScript("OnUpdate", nil)
-				end
-			end
-
-			-- Function to add a sparkle flying out from a point on the board (spare sparkles are reused)
-			local function GemSpark(x, y, r, g, b)
-				local p = table.remove(gemSparkSpare)
-				if not p then
-					p = {spare = gemSparkSpare}
-					p.region = gems.fx:CreateTexture(nil, "OVERLAY")
-					p.region:SetTexture("Interface\\Cooldown\\star4")
-					p.region:SetBlendMode("ADD")
-				end
-				local angle, speed = math.random() * 2 * math.pi, 60 + math.random() * 110
-				p.x, p.y, p.vx, p.vy = x, y, math.cos(angle) * speed, math.sin(angle) * speed + 40
-				p.age, p.life, p.size = 0, 0.5 + math.random() * 0.3, 10 + math.random(8)
-				p.region:SetVertexColor(r, g, b, 1)
-				p.region:SetSize(p.size, p.size)
-				p.region:Show()
-				gemFxParts[#gemFxParts + 1] = p
-			end
-
-			-- Function to add text floating up from a point on the board, such as points (spare ones are reused)
-			local function GemText(x, y, text, r, g, b, speed, life)
-				local p = table.remove(gemTextSpare)
-				if not p then
-					p = {spare = gemTextSpare, isText = true}
-					p.region = gems.fx:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-					local font, size = p.region:GetFont()
-					if font then p.region:SetFont(font, 18, "OUTLINE") end
-				end
-				p.region:SetText(text)
-				p.region:SetTextColor(r, g, b)
-				p.x, p.y, p.vx, p.vy, p.age, p.life = x, y, 0, speed, 0, life
-				p.region:SetAlpha(1)
-				p.region:Show()
-				gemFxParts[#gemFxParts + 1] = p
-				gems.fx:SetScript("OnUpdate", GemFxUpdate)
-			end
-
-			-- Function to show a word in the middle of the board with its starburst and a ring of sparkles (sound is played
-			-- separately)
-			local function GemBanner(word, r, g, b, sparks)
-				gems.fx.levelWord = nil
-				gems.fx.bannerText:SetText(word)
-				gems.fx.bannerText:SetTextColor(r, g, b)
-				gems.fx.burst:SetVertexColor(r, g, b, 1)
-				gems.fx.banner:SetScale(2.4)
-				gems.fx.banner:SetAlpha(0)
-				gems.fx.banner:Show()
-				gemBannerTime = 0
-				local cx, cy = gemSize * gemCell / 2, -gemSize * gemCell / 2
-				for s = 1, sparks do GemSpark(cx, cy, r, g, b) end
-				gems.fx:SetScript("OnUpdate", GemFxUpdate)
-			end
-
-			-- Function to celebrate a match (count is how many gems cleared, combo is how far into a chain it is)
-			local function GemCelebrate(count, combo)
-				local big = combo >= 3 or count >= 5
-				local sumX, sumY, n = 0, 0, 0
-				for key in pairs(gemMatched) do
-					local c, r = math.floor(key / 100), key % 100
-					local x, y = (c - 0.5) * gemCell, -(r - 0.5) * gemCell
-					local g = gemIcons[gemBoard[c][r]] or {nil, 1, 1, 1} -- (a hypercube's sparkles are white)
-					for s = 1, big and 7 or 4 do GemSpark(x, y, g[2], g[3], g[4]) end
-					sumX, sumY, n = sumX + x, sumY + y, n + 1
-				end
-				-- Points (gold for a chain, white otherwise)
-				if combo >= 2 then
-					GemText(sumX / n, sumY / n, "+" .. count * 10 * combo * (gems.level or 1), 1, 0.85, 0.2, 45, 0.9)
-				else
-					GemText(sumX / n, sumY / n, "+" .. count * 10 * combo * (gems.level or 1), 1, 1, 1, 45, 0.9)
-				end
-				-- Combo counter for a chain (under the middle of the board, it grows with the chain)
-				if combo >= 2 then
-					GemText(gemSize * gemCell / 2, -gemSize * gemCell / 2 - 46, string.format(L["Combo x%d!"], combo), 1, 0.75 + math.min(combo, 6) * 0.04, 0.2, 14, 1.2)
-				end
-				-- Word, flash and shake for a chain or a line of 4 or more (bigger for better moves)
-				local level = combo >= 2 and math.min(combo - 1, #gemWords) or 0
-				if count >= 5 then level = math.max(level, 3) elseif count >= 4 then level = math.max(level, 1) end
-				if level > 0 then
-					local w = gemWords[level]
-					-- (a level up word stays until it's finished)
-					if not gems.levelUp:IsShown() then GemBanner(w[1], w[2], w[3], w[4], 8 + 3 * level) end
-					PlayPowerSound(w[5], 1.6) -- The word's own sound
-					gemFlash = math.max(gemFlash, 0.12 + 0.06 * level)
-					gemShake = math.max(gemShake, 2 + 1.5 * level)
-					gemShakeRate = gemShake / 0.35
-				end
-				gems.fx:SetScript("OnUpdate", GemFxUpdate)
-			end
-
-			-- Function to stop the celebrations straight away (when the game ends)
-			local function GemFxStop()
-				if not gems or not gems.fx then return end
-				gems.fx:SetScript("OnUpdate", nil)
-				for i = #gemFxParts, 1, -1 do
-					local p = gemFxParts[i]
-					p.region:Hide()
-					p.spare[#p.spare + 1] = p
-					gemFxParts[i] = nil
-				end
-				gemShake, gemFlash, gemBannerTime = 0, 0, nil
-				gems.fx.flash:SetAlpha(0)
-				gems.fx.banner:Hide()
-				gems.fx.burst:Hide()
-				gems.fx.hintTime = nil
-				gems.fx.hint[1]:Hide()
-				gems.fx.hint[2]:Hide()
-				gems.levelUp:Hide()
-				GemGridHome()
-			end
-
-			-- Function to clear any lines (chain reactions score more), shuffle if no swap can make a line, or wait for a move
-			GemResolve = function()
-				local count, made, blasts
-				if gemX.forced then
-					-- A hypercube chose the squares to clear
-					gemX.forced = nil
-					wipe(gemX.runs)
-					count = 1
-				else
-					count = GemFindMatches()
-				end
-				if count > 0 then
-					-- New special gems from the lines, then special gems being cleared go off
-					made = gemX.Make()
-					blasts = gemX.Detonate()
-					if gemX.preBlasts then
-						for i = #gemX.preBlasts, 1, -1 do table.insert(blasts, 1, gemX.preBlasts[i]) end
-						gemX.preBlasts = nil
-					end
-					count = 0
-					for key in pairs(gemMatched) do count = count + 1 end
-					gemCombo = gemCombo + 1
-					gemScore = gemScore + count * 10 * gemCombo * gems.level
-					-- Clearing gems fills the level bar, a full bar is the next level (each level needs 12 more gems than
-					-- the last, and points are multiplied by the level)
-					gems.levelGems = gems.levelGems + count
-					local levelUp
-					if gems.levelGems >= 24 + 12 * gems.level then
-						gems.levelGems = gems.levelGems - (24 + 12 * gems.level)
-						gems.level = gems.level + 1
-						gems.hints = math.min(3, (gems.hints or 0) + 1) -- Each level up gives a hint back (up to 3)
-						gemX.newBoard = true -- A fresh board rains in when the chain ends
-						levelUp = true
-					end
-					GemScoreText()
-					GemCelebrate(count, gemCombo)
-					gems.SpecialFx(made, blasts)
-					if gemNewBest then
-						-- New best score (ui_challengemode_newrecord)
-						gemNewBest = false
-						PlayPowerSound(774376)
-						GemBanner(L["New best!"], 1, 0.82, 0, 20)
-					end
-					if levelUp then
-						-- Level up (the biggest show: a big LEVEL UP logo pops in over spinning golden rays with a burst of
-						-- light, a ring of sparkles, a bright flash and a shake, with the artifact forge final trait unlocked
-						-- sound, ui_72_artifact_forge_final_trait_unlocked)
-						PlayPowerSound(1600378, 2.5)
-						gems.levelUp:Play(gems.level)
-						local cx, cy = gemSize * gemCell / 2, -gemSize * gemCell / 2
-						for s = 1, 36 do GemSpark(cx, cy, 1, 0.85, 0.3) end
-						gems.fx:SetScript("OnUpdate", GemFxUpdate)
-						gems.bar.flash:Play()
-						GemMusic() -- The new level's ambience
-						gems:SetLevelColors(gems.level) -- And its colors
-						gemFlash = math.max(gemFlash, 0.5)
-						gemShake = math.max(gemShake, 7)
-						gemShakeRate = gemShake / 0.45
-					end
-					PlayPowerSound(gemShatter, 0.35) -- Cut short with a quick fade
-					GemPlay("clear", 0.22, GemCollapse)
-					return
-				end
-				gemCombo = 0
-				gemX.swapA, gemX.swapB = nil, nil
-				if gemX.newBoard then
-					-- Level up: the old board shatters away and a fresh one rains in
-					gemX.newBoard = nil
-					gems.NewBoard()
-					return
-				end
-				if not GemHasMove() then
-					-- No swap can make a line, so the game is over (the board dims and stays to look at, gemfall or reset
-					-- plays again, ui_garrison_mission_complete_missionfail_stinger)
-					gemState = "over"
-					gemPickC, gemPickR = nil, nil
-					GemEdges()
-					gems.grid:SetAlpha(0.45)
-					GemMessage(L["No more moves!"], string.format(L["Final score %d - press gemfall or reset to play again"], gemScore))
-					PlayPowerSound(1068445)
-					GemMusic()
-					return
-				end
-				gemState = "play"
-				GemEdges()
-			end
-
-			-- Function to swap two gems next to each other (it swaps back if it makes no line). A hypercube swapped with a
-			-- gem clears every gem of that kind, two hypercubes swapped together clear the whole board.
-			local function GemSwap(c1, r1, c2, r2)
-				gemX.snapshot = LeaMapsLC.GemSaveText() -- (taken while it's still waiting for a move)
-				gemState = "busy"
-				gemX.swapA, gemX.swapB = c2 * 100 + r2, c1 * 100 + r1
-				gemPickC, gemPickR = nil, nil
-				GemEdges()
-				PlayPowerSound(567407) -- uchatscrollbutton
-				local function Slide()
-					GemSwapData(c1, r1, c2, r2)
-					gemSpecial[c1][r1], gemSpecial[c2][r2] = gemSpecial[c2][r2], gemSpecial[c1][r1]
-					local t1, t2 = gemTiles[c1][r1], gemTiles[c2][r2]
-					GemShow(t1); GemShow(t2)
-					t1.sx, t1.sy = (c2 - c1) * gemCell, -(r2 - r1) * gemCell
-					t2.sx, t2.sy = (c1 - c2) * gemCell, -(r1 - r2) * gemCell
-				end
-				Slide()
-				GemPlay("move", 0.15, function()
-					local a, b = gemSpecial[c1][r1], gemSpecial[c2][r2]
-					if a == "cube" or b == "cube" then
-						gemCombo = 0
-						wipe(gemMatched)
-						local blast
-						if a == "cube" and b == "cube" then
-							for c = 1, gemSize do for r = 1, gemSize do gemMatched[c * 100 + r] = true end end
-							blast = {kind = "cube", c = c2, r = r2, all = true}
-						else
-							local cc, cr, oc, orow = c1, r1, c2, r2
-							if b == "cube" then cc, cr, oc, orow = c2, r2, c1, r1 end
-							local color = gemBoard[oc][orow]
-							gemMatched[cc * 100 + cr] = true
-							for c = 1, gemSize do
-								for r = 1, gemSize do
-									if gemBoard[c][r] == color then gemMatched[c * 100 + r] = true end
-								end
-							end
-							blast = {kind = "cube", c = cc, r = cr, color = color}
-						end
-						if a == "cube" then gemSpecial[c1][r1] = nil end -- Used up
-						if b == "cube" then gemSpecial[c2][r2] = nil end
-						gemX.forced, gemX.preBlasts = true, {blast}
-						GemResolve()
-					elseif GemLineAt(c1, r1) or GemLineAt(c2, r2) then
-						gemCombo = 0
-						GemResolve()
-					else
-						Slide()
-						gemX.swapA, gemX.swapB = nil, nil
-						GemPlay("move", 0.15, function()
-							gemState = "play"
-							GemEdges()
-						end)
-					end
-				end)
-			end
-
-			-- Function for clicking a gem or pressing A on it (pick it up, put it down, or swap it with the gem picked up)
-			local function GemClick(c, r)
-				if gemState ~= "play" then return end
-				gemCursorC, gemCursorR = c, r
-				if gemPickC == c and gemPickR == r then
-					gemPickC, gemPickR = nil, nil
-				elseif gemPickC and math.abs(gemPickC - c) + math.abs(gemPickR - r) == 1 then
-					GemSwap(gemPickC, gemPickR, c, r)
-					return
-				else
-					gemPickC, gemPickR = c, r
-				end
-				GemEdges()
-			end
-
-			-- Function to swap a gem by dragging it (the gem swaps with the one next to it in the direction it was dragged)
-			local function GemDrag(c, r, key)
-				if gemState ~= "play" then return end
-				local d = gemDirs[key]
-				local c2, r2 = c + d[1], r + d[2]
-				if c2 < 1 or c2 > gemSize or r2 < 1 or r2 > gemSize then return end
-				gemCursorC, gemCursorR = c2, r2
-				GemSwap(c, r, c2, r2)
-			end
-
-			-- Function to check if the D-pad and A button can play the game (the game is on the screen, the power is on and
-			-- the help and the reset box aren't over the board)
-			gemX.CanPlay = function()
-				return gems and gems:IsVisible() and hhPowerOn and not hhPowerAnim and not gems.help:IsShown() and not gems.confirm:IsShown()
-			end
-
-			-- Function for the D-pad (moves the highlight, or swaps the gem picked up that way)
-			local function GemDpad(key)
-				if gemState ~= "play" or not gemX.CanPlay() then return end
-				gems.dpadActive = true
-				local d = gemDirs[key]
-				if gemPickC then
-					local c2, r2 = gemPickC + d[1], gemPickR + d[2]
-					if c2 >= 1 and c2 <= gemSize and r2 >= 1 and r2 <= gemSize then
-						gemCursorC, gemCursorR = c2, r2
-						GemSwap(gemPickC, gemPickR, c2, r2)
-					end
-					return
-				end
-				gemCursorC = math.max(1, math.min(gemSize, gemCursorC + d[1]))
-				gemCursorR = math.max(1, math.min(gemSize, gemCursorR + d[2]))
-				GemEdges()
-			end
-
-			-- Function for the A button (shows a hint, or while playing with the D-pad picks up, puts down or swaps the
-			-- highlighted gem)
-			local function GemButtonA()
-				if not gemX.CanPlay() then return end
-				if gems.dpadActive or gemPickC then
-					GemClick(gemCursorC, gemCursorR)
-				elseif gemState == "play" and (gems.hints or 0) > 0 then
-					-- Hint: the two gems of a random possible move pulse with a gold glow for a moment (mapping), there are 3
-					-- hints in each game and each level up gives one back (up to 3), with none left the button just clicks
-					if gems.ShowHint() then
-						gems.hints = gems.hints - 1
-						LeaMapsLC.GemHintLabel()
-						PlayPowerSound(567416)
-					end
-				end
-			end
-
-			-- Ambience while the gem game is on the screen (Crystalsong Forest's soft crystal hum from the game,
-			-- crystalsongforestdaynight, no music). It plays on the sound effects channel, so it uses the effects volume and the
-			-- zone music carries on as normal, and it repeats with no gap: the first time it plays, a ticker watches for it to
-			-- end (if the game can say whether a sound is still playing) to learn how long it is, then each copy starts just
-			-- before the last one ends and the last one fades out under it. The ticker only runs until the length is known,
-			-- after that a timer starts each copy. It fades out when the game is hidden, the map is closed or the power is
-			-- turned off.
-			-- Each level has its own ambience, always the same one for that level: level 1 to 50 go through the list below
-			-- (calm forests and glades first, then coasts, jungles and marshes, then snow, cities and stranger places, and
-			-- the darkest and most dramatic last), levels 51 to 100 go back through it from 50 to 1, then it starts again
-			-- (101 is level 1's ambience, and so on). Moving up a level fades the old ambience out under the new one.
-			local gemAmbiences = {
-				594384, 594486, 538990, 539058, 594528, 594456, 539131, 539108, 539056, 539128,
-				594345, 594540, 539047, 538994, 594546, 594513, 539048, 539125, 594561, 594570,
-				539001, 538999, 594471, 594381, 539097, 539092, 539084, 539103, 594396, 594447,
-				594351, 594342, 594573, 594408, 539013, 539023, 594504, 594465, 594489, 594366,
-				594450, 594480, 594360, 594423, 594333, 594552, 594510, 539073, 594372, 539011,
-				lengths = {}, -- How long each ambience is (learned the first time it plays)
-			}
-			gemAmbiences.For = function(level)
-				local count = #gemAmbiences
-				local i = (level - 1) % (count * 2)
-				if i < count then return gemAmbiences[i + 1] end
-				return gemAmbiences[count * 2 - i]
-			end
-			local gemAmbHandle, gemAmbStart, gemAmbTicker, gemAmbTimer
-			local GemAmbPlay
-			local function GemAmbWatch()
-				if gemAmbHandle and not C_Sound.IsPlaying(gemAmbHandle) then
-					-- It has ended, so now its length is known
-					gemAmbiences.lengths[gemAmbiences.playing] = GetTime() - gemAmbStart
-					gemAmbTicker:Cancel()
-					gemAmbTicker, gemAmbHandle = nil, nil
-					GemAmbPlay()
-				end
-			end
-			GemAmbPlay = function()
-				local id = gemAmbiences.For(gems and gems.level or 1)
-				local changed = gemAmbHandle and id ~= gemAmbiences.playing -- A new level's ambience
-				local willPlay, handle = PlaySoundFile(id, "SFX")
-				if not willPlay then return end
-				local last = gemAmbHandle
-				gemAmbHandle, gemAmbStart, gemAmbiences.playing = handle, GetTime(), id
-				if last then StopSound(last, changed and 1500 or 600) end -- The last copy fades out under the new one
-				local length = gemAmbiences.lengths[id]
-				if length and length > 2 then
-					gemAmbTimer = C_Timer.NewTimer(length - 0.6, GemAmbPlay)
-				elseif not length and C_Sound and C_Sound.IsPlaying then
-					gemAmbTicker = C_Timer.NewTicker(0.05, GemAmbWatch)
-				end
-			end
-			local gemAmbOn = false
-			GemMusic = function()
-				-- Turning the power off hides the game (it's kept, gemfall carries on where you were once the power is back
-				-- on). The board stays under the screen while it fades to black so the map doesn't show through, then it's
-				-- hidden.
-				if not hhPowerOn and gems and gems:IsShown() and not gems.powerHide then
-					gems.powerHide = true
-					C_Timer.After(1, function()
-						gems.powerHide = nil
-						if not hhPowerOn then gems:Hide() end
-					end)
-				end
-				LeaMapsLC.GemHintLabel()
-				local want = gems and gems:IsVisible() and hhPowerOn and gemState ~= nil and gemState ~= "over"
-				if want and gemAmbOn and gemAmbiences.For(gems.level or 1) ~= gemAmbiences.playing then
-					-- Level changed (or a new game), so the ambience changes to the new level's
-					if gemAmbTicker then gemAmbTicker:Cancel() end
-					if gemAmbTimer then gemAmbTimer:Cancel() end
-					gemAmbTicker, gemAmbTimer = nil, nil
-					GemAmbPlay()
-				elseif want and not gemAmbOn then
-					gemAmbOn = true
-					GemAmbPlay()
-				elseif not want and gemAmbOn then
-					gemAmbOn = false
-					if gemAmbTicker then gemAmbTicker:Cancel() end
-					if gemAmbTimer then gemAmbTimer:Cancel() end
-					if gemAmbHandle then StopSound(gemAmbHandle, 800) end
-					gemAmbTicker, gemAmbTimer, gemAmbHandle = nil, nil, nil
-				end
-			end
-
-			-- Function to start a new game (a new board and the score back to 0, the best score is kept)
-			local function GemNew()
-				gems:SetScript("OnUpdate", nil)
-				gemAnim, gemAnimDone = nil, nil
-				GemFxStop()
-				gems:Show() -- Shown first so its size can be read
-				if not GemLayout() then
-					gemState = nil
-					gems:Hide()
-					return
-				end
-				GemFill()
-				gemX.snapshot = nil -- (a new game that's still dropping in isn't saved)
-				gems.grid:SetAlpha(1)
-				gemScore, gemCombo, gemCursorC, gemCursorR, gemPickC, gemPickR = 0, 0, 1, 1, nil, nil
-				gems.dpadActive = false
-				gems.level, gems.levelGems, gems.hints = 1, 0, 3
-				gems:SetLevelColors(1)
-				gemBestAtStart, gemNewBest, gemRecordDone = LeaMapsLC["GemBest"] or 0, false, false
-				GemScoreText()
-				GemMessage()
-				gemState = "busy"
-				GemMusic()
-				GemDropAll(function()
-					gemState = "play"
-					GemEdges()
-				end)
-			end
-
-			-- Function for the gemfall button (hides the game, or shows it again where it was left, or starts a new game if
-			-- there isn't one or the game is over, not while the power is off or turning on or off). A hidden game is paused,
-			-- gems that were moving carry on when it's shown again.
-			local function GemStart()
-				PlayPowerSound(567481) -- iuiinterfacebuttona
-				if not hhPowerOn or hhPowerAnim then return end
-				if gems and gems.fadeOut:IsPlaying() then
-					-- Pressed again while it's fading out, so it fades back in
-					gems.fadeOut:Stop()
-					gems:SetAlpha(1)
-					gems.fadeIn:Play()
-				elseif not gemState or (gemState == "over" and gems:IsShown()) then
-					GemNew()
-				elseif gems:IsShown() then
-					gems.fadeOut:Play() -- Fades out, then it's hidden
-				else
-					gems:Show()
-					GemLayout()
-					GemScoreText()
-					GemEdges()
-				end
-			end
-
-			-- Function for the reset button (starts a new game, not while the power is off or turning on or off)
-			-- (a game being played asks first: a box on the board asks to start a new game, yes or no, only yes starts it,
-			-- the game is shown if it was hidden so the box can be seen)
-			local function GemReset()
-				PlayPowerSound(567407) -- uchatscrollbutton
-				if not hhPowerOn or hhPowerAnim then return end
-				if gems and gemState and gemState ~= "over" then
-					if gems.confirm:IsShown() then return end -- Already asking (yes has to be clicked)
-					if not gems:IsShown() then
-						gems:Show()
-						GemLayout()
-						GemScoreText()
-						GemEdges()
-					end
-					gems.help:Hide()
-					gems.confirm:Show()
-					return
-				end
-				GemNew()
-			end
-
-			-- Function to create the board
-			local function CreateGems()
-				gems = CreateFrame("Frame", nil, WorldMapFrame)
-				gems:SetFrameStrata("HIGH")
-				gems:SetFrameLevel(math.min(frameLevel + 17, 10000))
-				gems:SetAllPoints(WorldMapFrame.ScrollContainer)
-				-- The game screen leaves the bottom right corner open so the quest log toggle button there can be seen and
-				-- clicked: the screen stops short of the button's column, and a strip of our own (the cap) covers that
-				-- column above the button with the background colors it would have there. The button is only looked at.
-				gems.cap = CreateFrame("Frame", nil, gems)
-				gems.cap:EnableMouse(true)
-				gems.cap:Hide()
-				gems.cap.back = gems.cap:CreateTexture(nil, "BACKGROUND")
-				gems.cap.back:SetTexture(hhWhite)
-				gems.cap.back:SetAllPoints()
-				function gems:Fit()
-					local container = WorldMapFrame.ScrollContainer
-					local toggle = WorldMapFrame.SidePanelToggle
-					if not toggle then
-						for void, frame in ipairs(WorldMapFrame.overlayFrames or {}) do
-							if frame.OpenButton and frame.CloseButton then toggle = frame break end
-						end
-					end
-					local gap, tall = 0, 0
-					if toggle and toggle:IsShown() then
-						local w, h = toggle:GetSize()
-						if w and h and not (issecretvalue and (issecretvalue(w) or issecretvalue(h))) then
-							gap, tall = w + 2, h + 2
-						else
-							gap, tall = 34, 34
-						end
-					end
-					if gap ~= self.fitGap then
-						self.fitGap = gap
-						self:ClearAllPoints()
-						self:SetPoint("TOPLEFT", container, "TOPLEFT")
-						self:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -gap, 0)
-					end
-					if gap > 0 then
-						self.cap:ClearAllPoints()
-						self.cap:SetPoint("TOPLEFT", self, "TOPRIGHT")
-						self.cap:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", 0, tall)
-						-- Background colors at the top and bottom of the cap (it ends above the button)
-						local full = container:GetHeight()
-						local f = 1
-						if full and not (issecretvalue and issecretvalue(full)) and full > tall then f = (full - tall) / full end
-						local top, bottom = self.palette and self.palette.top or {0.09, 0.06, 0.17}, self.palette and self.palette.bottom or {0.02, 0.02, 0.05}
-						local tr, tg, tb, br, bg, bb = top[1], top[2], top[3], bottom[1], bottom[2], bottom[3]
-						self.cap.back:SetGradient("VERTICAL", CreateColor(tr + (br - tr) * f, tg + (bg - tg) * f, tb + (bb - tb) * f, 1), CreateColor(tr, tg, tb, 1))
-						self.cap:Show()
-					else
-						self.cap:Hide()
-					end
-				end
-				gems:EnableMouse(true)
-				gems:Hide()
-				-- Game screen background (covers the map: deep indigo fading to near black, a soft violet glow behind the
-				-- board made of faint rings that light up one after another from the outside in, slowly and over and over,
-				-- and a scatter of faint stars that twinkle). The movement uses animation groups, which the game runs itself,
-				-- so there's no OnUpdate.
-				local back = gems:CreateTexture(nil, "BACKGROUND", nil, 0)
-				back:SetTexture(hhWhite)
-				back:SetGradient("VERTICAL", CreateColor(0.02, 0.02, 0.05, 1), CreateColor(0.09, 0.06, 0.17, 1))
-				back:SetAllPoints()
-				-- Board (in the middle, a little below the score, gems dropping in from above are clipped to it)
-				gems.grid = CreateFrame("Frame", nil, gems)
-				gems.grid:SetPoint("CENTER", 0, -6)
-				gems.grid:SetSize(1, 1)
-				gems.grid:SetClipsChildren(true)
-				for i, size in ipairs({1.0, 0.86, 0.72, 0.58, 0.44}) do -- Size of each ring as a fraction of the screen
-					local glow = gems:CreateTexture(nil, "BACKGROUND", nil, i)
-					glow:SetTexture(hhWhite)
-					glow:SetBlendMode("ADD") -- Adds a little light (a dark color added is a faint glow)
-					glow:SetVertexColor(0.07, 0.04, 0.13, 1)
-					glow:SetAlpha(0.3)
-					-- Each ring brightens and fades over 3 seconds, a little after the ring outside it, every 7 seconds
-					local ripple = glow:CreateAnimationGroup()
-					ripple:SetLooping("REPEAT")
-					local up = ripple:CreateAnimation("Alpha")
-					up:SetFromAlpha(0.3)
-					up:SetToAlpha(1)
-					up:SetDuration(1.5)
-					up:SetStartDelay((i - 1) * 0.55)
-					up:SetSmoothing("IN_OUT")
-					up:SetOrder(1)
-					local down = ripple:CreateAnimation("Alpha")
-					down:SetFromAlpha(1)
-					down:SetToAlpha(0.3)
-					down:SetDuration(1.5)
-					down:SetEndDelay(4 - (i - 1) * 0.55)
-					down:SetSmoothing("IN_OUT")
-					down:SetOrder(2)
-					ripple:Play()
-					glow:SetPoint("TOPLEFT", gems.grid, "CENTER", 0, 0)
-					glow:SetPoint("BOTTOMRIGHT", gems.grid, "CENTER", 0, 0)
-					glow.size = size
-					if gems.CreateMaskTexture then -- Round (the mask is made on the same frame as the glow)
-						local mask = gems:CreateMaskTexture()
-						mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-						mask:SetAllPoints(glow)
-						glow:AddMaskTexture(mask)
-					end
-					gems.glows = gems.glows or {}
-					gems.glows[i] = glow
-				end
-				for void, star in ipairs({{0.06, 0.12, 9}, {0.14, 0.78, 7}, {0.09, 0.46, 6}, {0.92, 0.18, 8}, {0.86, 0.64, 6}, {0.95, 0.88, 9}, {0.22, 0.93, 5}, {0.78, 0.07, 5}, {0.04, 0.95, 7}, {0.97, 0.42, 5}, {0.18, 0.26, 5}, {0.12, 0.62, 8}, {0.83, 0.34, 6}, {0.90, 0.76, 5}, {0.30, 0.05, 6}, {0.70, 0.95, 6}}) do
-					local s = gems:CreateTexture(nil, "BACKGROUND", nil, 4)
-					s:SetTexture("Interface\\Cooldown\\star4")
-					s:SetBlendMode("ADD")
-					s:SetVertexColor(0.75, 0.70, 1, 0.35)
-					s:SetSize(star[3] * 2, star[3] * 2)
-					s.fx, s.fy = star[1], star[2]
-					-- Twinkle (each star dims and shrinks then brightens and grows again, at its own speed)
-					local twinkle = s:CreateAnimationGroup()
-					twinkle:SetLooping("BOUNCE")
-					local speed = 0.9 + (void * 7 % 5) * 0.35
-					local fade = twinkle:CreateAnimation("Alpha")
-					fade:SetFromAlpha(1)
-					fade:SetToAlpha(0.1)
-					fade:SetDuration(speed)
-					fade:SetSmoothing("IN_OUT")
-					local shrink = twinkle:CreateAnimation("Scale")
-					shrink:SetScale(0.45, 0.45)
-					shrink:SetDuration(speed)
-					shrink:SetSmoothing("IN_OUT")
-					twinkle:Play()
-					gems.stars = gems.stars or {}
-					gems.stars[#gems.stars + 1] = s
-				end
-				-- Dark panel behind the gems with a faint edge
-				local edge = gems:CreateTexture(nil, "BORDER", nil, 0)
-				edge:SetTexture(hhWhite)
-				edge:SetVertexColor(0.40, 0.32, 0.60, 0.55)
-				edge:SetPoint("TOPLEFT", gems.grid, "TOPLEFT", -5, 5)
-				edge:SetPoint("BOTTOMRIGHT", gems.grid, "BOTTOMRIGHT", 5, -5)
-				local panel = gems:CreateTexture(nil, "BORDER", nil, 1)
-				panel:SetTexture(hhWhite)
-				panel:SetVertexColor(0.03, 0.025, 0.06, 0.95)
-				panel:SetPoint("TOPLEFT", gems.grid, "TOPLEFT", -4, 4)
-				panel:SetPoint("BOTTOMRIGHT", gems.grid, "BOTTOMRIGHT", 4, -4)
-				-- Each level has its own colors for the background, glow rings, stars and panel edge (always the same colors
-				-- for the same level: level 1 is violet and each level after it moves round the color wheel by the golden
-				-- angle, so neighbouring levels always look clearly different and no two levels look the same). The
-				-- animations stay the same, only the colors change, when you level up or start a game.
-				function gems:SetLevelColors(level)
-					local hue = (0.712 + ((level or 1) - 1) * 0.618034) % 1
-					local function HSV(s, v)
-						local i = math.floor(hue * 6)
-						local f = hue * 6 - i
-						local p, q, w = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
-						i = i % 6
-						if i == 0 then return v, w, p elseif i == 1 then return q, v, p elseif i == 2 then return p, v, w
-						elseif i == 3 then return p, q, v elseif i == 4 then return w, p, v else return v, p, q end
-					end
-					local tr, tg, tb = HSV(0.65, 0.17)
-					local br, bg, bb = HSV(0.60, 0.05)
-					self.palette = {top = {tr, tg, tb}, bottom = {br, bg, bb}}
-					back:SetGradient("VERTICAL", CreateColor(br, bg, bb, 1), CreateColor(tr, tg, tb, 1))
-					local rr, rg, rb = HSV(0.69, 0.13)
-					for i = 1, #self.glows do self.glows[i]:SetVertexColor(rr, rg, rb, 1) end
-					local sr, sg, sb = HSV(0.30, 1)
-					for i = 1, #self.stars do self.stars[i]:SetVertexColor(sr, sg, sb, 0.35) end
-					local er, eg, eb = HSV(0.47, 0.60)
-					edge:SetVertexColor(er, eg, eb, 0.55)
-					if self.Fit then self:Fit() end -- The cap by the quest log toggle matches the background
-				end
-				-- Celebrations (over the board and not clipped to it so sparkles can fly outside it, takes no mouse clicks):
-				-- a flash over the board and a word in the middle
-				gems.fx = CreateFrame("Frame", nil, gems)
-				gems.fx:SetAllPoints()
-				gems.fx:SetFrameLevel(gems.grid:GetFrameLevel() + 30)
-				gems.fx:EnableMouse(false)
-				gems.fx.flash = gems.fx:CreateTexture(nil, "BACKGROUND")
-				gems.fx.flash:SetTexture(hhWhite)
-				gems.fx.flash:SetBlendMode("ADD")
-				gems.fx.flash:SetAllPoints(gems.grid)
-				gems.fx.flash:SetAlpha(0)
-				gems.fx.hint = {}
-				for i = 1, 2 do
-					gems.fx.hint[i] = gems.fx:CreateTexture(nil, "ARTWORK")
-					gems.fx.hint[i]:SetTexture(hhWhite)
-					gems.fx.hint[i]:SetBlendMode("ADD")
-					gems.fx.hint[i]:SetVertexColor(1, 0.85, 0.35, 1)
-					gems.fx.hint[i]:Hide()
-				end
-				gems.fx.burst = gems.fx:CreateTexture(nil, "ARTWORK")
-				gems.fx.burst:SetTexture("Interface\\Cooldown\\starburst")
-				gems.fx.burst:SetBlendMode("ADD")
-				gems.fx.burst:SetPoint("CENTER", gems.grid, "CENTER")
-				gems.fx.burst:Hide()
-				-- Level up logo (LEVEL UP in big gold letters with the new level under it, over golden rays that spin and a
-				-- burst of light: it pops in big, settles, holds, then fades away, all animation groups)
-				gems.levelUp = CreateFrame("Frame", nil, gems)
-				gems.levelUp:SetSize(320, 140)
-				gems.levelUp:SetPoint("CENTER", gems.grid, "CENTER", 0, 0)
-				gems.levelUp:SetFrameLevel(gems.fx:GetFrameLevel() + 3)
-				gems.levelUp:Hide()
-				local rays = gems.levelUp:CreateTexture(nil, "BACKGROUND")
-				rays:SetTexture("Interface\\Cooldown\\starburst")
-				rays:SetBlendMode("ADD")
-				rays:SetVertexColor(1, 0.80, 0.25, 0.9)
-				rays:SetSize(420, 420)
-				rays:SetPoint("CENTER")
-				local spin = rays:CreateAnimationGroup()
-				spin:SetLooping("REPEAT")
-				local turn = spin:CreateAnimation("Rotation")
-				turn:SetDegrees(-360)
-				turn:SetDuration(6)
-				local burst = gems.levelUp:CreateTexture(nil, "BORDER")
-				burst:SetTexture("Interface\\Cooldown\\star4")
-				burst:SetBlendMode("ADD")
-				burst:SetVertexColor(1, 0.95, 0.70, 1)
-				burst:SetSize(90, 90)
-				burst:SetPoint("CENTER")
-				burst:SetAlpha(0)
-				local bang = burst:CreateAnimationGroup()
-				local grow = bang:CreateAnimation("Scale")
-				grow:SetScale(5, 5)
-				grow:SetDuration(0.5)
-				grow:SetSmoothing("OUT")
-				local bangFade = bang:CreateAnimation("Alpha")
-				bangFade:SetFromAlpha(1)
-				bangFade:SetToAlpha(0)
-				bangFade:SetDuration(0.5)
-				local title = gems.levelUp:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-				title:SetPoint("CENTER", 0, 14)
-				local titleFont = title:GetFont()
-				if titleFont then title:SetFont(titleFont, 52, "THICKOUTLINE") end
-				title:SetTextColor(1, 0.84, 0.15)
-				title:SetShadowOffset(3, -3)
-				title:SetText(L["LEVEL UP!"])
-				local sub = gems.levelUp:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
-				sub:SetPoint("TOP", title, "BOTTOM", 0, -6)
-				local subFont = sub:GetFont()
-				if subFont then sub:SetFont(subFont, 26, "OUTLINE") end
-				sub:SetTextColor(0.55, 0.90, 1)
-				local show = gems.levelUp:CreateAnimationGroup()
-				local fadeIn = show:CreateAnimation("Alpha")
-				fadeIn:SetFromAlpha(0)
-				fadeIn:SetToAlpha(1)
-				fadeIn:SetDuration(0.12)
-				fadeIn:SetOrder(1)
-				local pop = show:CreateAnimation("Scale")
-				pop:SetScale(1.3, 1.3)
-				pop:SetDuration(0.16)
-				pop:SetSmoothing("OUT")
-				pop:SetOrder(1)
-				local settle = show:CreateAnimation("Scale")
-				settle:SetScale(1 / 1.3, 1 / 1.3)
-				settle:SetDuration(0.18)
-				settle:SetSmoothing("IN_OUT")
-				settle:SetOrder(2)
-				local fadeOut = show:CreateAnimation("Alpha")
-				fadeOut:SetFromAlpha(1)
-				fadeOut:SetToAlpha(0)
-				fadeOut:SetStartDelay(1.5)
-				fadeOut:SetDuration(0.5)
-				fadeOut:SetOrder(3)
-				show:SetScript("OnFinished", function()
-					spin:Stop()
-					gems.levelUp:Hide()
-				end)
-				function gems.levelUp:Play(level)
-					sub:SetFormattedText(L["Level %d"], level)
-					self:Show()
-					show:Stop()
-					bang:Stop()
-					spin:Play()
-					bang:Play()
-					show:Play()
-				end
-				gems.levelUp:SetScript("OnHide", function()
-					show:Stop()
-					bang:Stop()
-					spin:Stop()
-				end)
-				gems.fx.banner = CreateFrame("Frame", nil, gems.fx)
-				gems.fx.banner:SetSize(1, 1)
-				gems.fx.banner:SetPoint("CENTER", gems.grid, "CENTER")
-				gems.fx.banner:Hide()
-				gems.fx.bannerText = gems.fx.banner:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-				local bannerFont = gems.fx.bannerText:GetFont()
-				if bannerFont then gems.fx.bannerText:SetFont(bannerFont, 36, "THICKOUTLINE") end
-				gems.fx.bannerText:SetPoint("CENTER")
-				local back = gems.grid:CreateTexture(nil, "BACKGROUND")
-				back:SetTexture(hhWhite)
-				back:SetVertexColor(0.08, 0.07, 0.10, 0.85)
-				back:SetAllPoints()
-				-- Tiles (an edge for the highlight, and the gem: a colored tile with the gem icon, lighter when the pointer
-				-- is over it)
-				for c = 1, gemSize do
-					gemTiles[c] = {}
-					for r = 1, gemSize do
-						local tile = CreateFrame("Button", nil, gems.grid)
-						tile.c, tile.r = c, r
-						tile.ox, tile.oy, tile.scale, tile.alpha = 0, 0, 1, 1
-						tile.edge = tile:CreateTexture(nil, "BACKGROUND")
-						tile.edge:SetPoint("TOPLEFT", 1, -1)
-						tile.edge:SetPoint("BOTTOMRIGHT", -1, 1)
-						tile.edge:SetColorTexture(0, 0, 0, 0)
-						tile.art = CreateFrame("Frame", nil, tile)
-						tile.bg = tile.art:CreateTexture(nil, "BORDER")
-						tile.bg:SetAllPoints()
-						tile.icon = tile.art:CreateTexture(nil, "ARTWORK")
-						tile.icon:SetPoint("TOPLEFT", 3, -3)
-						tile.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-						tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-						tile.hover = tile.art:CreateTexture(nil, "OVERLAY")
-						tile.hover:SetAllPoints()
-						tile.hover:SetColorTexture(1, 1, 1, 0.15)
-						tile.hover:Hide()
-						tile:SetScript("OnEnter", function(self) self.hover:Show() end)
-						tile:SetScript("OnLeave", function(self) self.hover:Hide() end)
-						-- Click a gem and then a gem next to it to swap them, or drag a gem towards the gem to swap it with.
-						-- Dragging uses the game's drag start (it fires once when the mouse moves a little while held), the
-						-- direction is from where the mouse was pressed, and the click that follows the drag is ignored.
-						tile:RegisterForDrag("LeftButton")
-						tile:SetScript("OnMouseDown", function(self, button)
-							if button ~= "LeftButton" then return end
-							self.downX, self.downY = GetCursorPosition()
-							self.dragged = nil
-							gems.dpadActive = false -- Playing with the mouse
-						end)
-						tile:SetScript("OnDragStart", function(self)
-							if not self.downX then return end
-							local x, y = GetCursorPosition()
-							local dx, dy = x - self.downX, y - self.downY
-							if dx == 0 and dy == 0 then return end
-							self.dragged = true
-							gemPickC, gemPickR = nil, nil
-							local key
-							if math.abs(dx) > math.abs(dy) then key = dx > 0 and "R" or "L" else key = dy > 0 and "U" or "D" end
-							GemDrag(self.c, self.r, key)
-						end)
-						tile:SetScript("OnClick", function(self)
-							if self.dragged then
-								self.dragged = nil
-								return
-							end
-							GemClick(self.c, self.r)
-						end)
-						gemTiles[c][r] = tile
-					end
-				end
-				-- Special gem looks (made to stand out: the tile gets a bright colored frame and its whole square glows and
-				-- gently pulses, two big bursts of light spin round it in opposite directions). Flame gems are fiery orange and
-				-- yellow, star gems gold and white with a spinning star on top, and hypercubes have red, green and blue bursts
-				-- that make a rainbow. All animation groups, made the first time a tile shows a special gem and only playing while
-				-- it does.
-				local specialColors = { -- (made once, flame and star gems use their gem's color instead, see below)
-					flame = {frame = {1, 0.45, 0.05}, aura = {1, 0.40, 0.05}, bursts = {{1, 0.35, 0}, {1, 0.80, 0.10}}},
-					star = {frame = {1, 0.90, 0.40}, aura = {1, 0.90, 0.50}, bursts = {{1, 0.85, 0.30}, {1, 1, 0.85}}},
-					cube = {frame = {0.85, 0.75, 1}, aura = {0.70, 0.55, 1}, bursts = {{1, 0.15, 0.15}, {0.15, 1, 0.25}, {0.25, 0.40, 1}}},
-				}
-				gems.SpecialLook = function(tile, special)
-					if not special and not tile.looks then return end
-					if not tile.looks then
-						local looks = {anims = {}}
-						tile.looks = looks
-						local function Spin(region, degrees, seconds)
-							local group = region:CreateAnimationGroup()
-							group:SetLooping("REPEAT")
-							local turn = group:CreateAnimation("Rotation")
-							turn:SetDegrees(degrees)
-							turn:SetDuration(seconds)
-							looks.anims[#looks.anims + 1] = group
-						end
-						local function Pulse(region, low, seconds)
-							local group = region:CreateAnimationGroup()
-							group:SetLooping("BOUNCE")
-							local fade = group:CreateAnimation("Alpha")
-							fade:SetFromAlpha(1)
-							fade:SetToAlpha(low)
-							fade:SetDuration(seconds)
-							fade:SetSmoothing("IN_OUT")
-							looks.anims[#looks.anims + 1] = group
-						end
-						-- Bright frame round the square (it shows round the edge and lights up the see-through tile)
-						looks.frame = tile.art:CreateTexture(nil, "BORDER", nil, -2)
-						looks.frame:SetTexture(hhWhite)
-						looks.frame:SetPoint("TOPLEFT", -2, 2)
-						looks.frame:SetPoint("BOTTOMRIGHT", 2, -2)
-						Pulse(looks.frame, 0.85, 0.9) -- (only a gentle pulse)
-						-- Glow over the square, under the gem
-						looks.aura = tile.art:CreateTexture(nil, "BORDER", nil, 2)
-						looks.aura:SetTexture(hhWhite)
-						looks.aura:SetBlendMode("ADD")
-						looks.aura:SetAllPoints()
-						Pulse(looks.aura, 0.6, 0.9)
-						-- Bursts of light spinning round the gem (three for a hypercube)
-						looks.bursts = {}
-						for i = 1, 3 do
-							local burst = tile.art:CreateTexture(nil, "BORDER", nil, 3)
-							burst:SetTexture("Interface\\Cooldown\\starburst")
-							burst:SetBlendMode("ADD")
-							local out = 10 + i * 4
-							burst:SetPoint("TOPLEFT", -out, out)
-							burst:SetPoint("BOTTOMRIGHT", out, -out)
-							Spin(burst, i == 2 and 360 or -360, 2.5 + i)
-							looks.bursts[i] = burst
-						end
-						-- Spinning star on top (star gems)
-						looks.star = tile.art:CreateTexture(nil, "OVERLAY", nil, -1)
-						looks.star:SetTexture("Interface\\Cooldown\\star4")
-						looks.star:SetBlendMode("ADD")
-						looks.star:SetPoint("TOPLEFT", -8, 8)
-						looks.star:SetPoint("BOTTOMRIGHT", 8, -8)
-						Spin(looks.star, 360, 2.5)
-						Pulse(looks.star, 0.5, 0.35)
-					end
-					local looks = tile.looks
-					local set = specialColors[special]
-					-- The frame, glow and bursts are the gem's color for flame and star gems (so you can see which color they
-					-- match, the bursts a bright and a pale shade of it)
-					local g = gemIcons[gemBoard[tile.c][tile.r]]
-					if set and g and special ~= "cube" then
-						set = {frame = {g[2], g[3], g[4]}, aura = {g[2], g[3], g[4]}, bursts = {{g[2], g[3], g[4]}, {0.5 + g[2] * 0.5, 0.5 + g[3] * 0.5, 0.5 + g[4] * 0.5}}}
-					end
-					looks.frame:SetShown(set ~= nil)
-					looks.aura:SetShown(set ~= nil)
-					looks.star:SetShown(special == "star")
-					for i = 1, 3 do looks.bursts[i]:SetShown(set ~= nil and set.bursts[i] ~= nil) end
-					if set then
-						looks.frame:SetVertexColor(set.frame[1], set.frame[2], set.frame[3], 1)
-						looks.aura:SetVertexColor(set.aura[1], set.aura[2], set.aura[3], 0.6)
-						for i = 1, #set.bursts do looks.bursts[i]:SetVertexColor(set.bursts[i][1], set.bursts[i][2], set.bursts[i][3], 1) end
-						looks.star:SetVertexColor(1, 1, 0.9, 1)
-					end
-					for i = 1, #looks.anims do
-						if set then
-							if not looks.anims[i]:IsPlaying() then looks.anims[i]:Play() end
-						else
-							looks.anims[i]:Stop()
-						end
-					end
-				end
-
-				-- Light beams across the board for star gems (a few are made and reused, they flash and fade with an
-				-- animation group)
-				gems.beams = {}
-				local function Beam()
-					for i = 1, #gems.beams do
-						if not gems.beams[i]:IsShown() then return gems.beams[i] end
-					end
-					local beam = gems.fx:CreateTexture(nil, "ARTWORK", nil, 1)
-					beam:SetTexture(hhWhite)
-					beam:SetBlendMode("ADD")
-					beam:Hide()
-					beam.flash = beam:CreateAnimationGroup()
-					local fade = beam.flash:CreateAnimation("Alpha")
-					fade:SetFromAlpha(1)
-					fade:SetToAlpha(0)
-					fade:SetDuration(0.5)
-					fade:SetSmoothing("IN")
-					beam.flash:SetScript("OnFinished", function() beam:Hide() end)
-					gems.beams[#gems.beams + 1] = beam
-					return beam
-				end
-
-				-- Function to show the special gem effects: a burst of sparkles and a word for each special gem made, a
-				-- fireball for a flame gem going off, beams of light along the row and column for a star gem, lightning to
-				-- every gem a hypercube clears (one sound for each kind of effect)
-				gems.SpecialFx = function(made, blasts)
-					local played = {}
-					local function Sound(id, cut)
-						if played[id] then return end
-						played[id] = true
-						PlayPowerSound(id, cut)
-					end
-					local names = {flame = {L["Flame Gem!"], 1, 0.5, 0.1}, star = {L["Star Gem!"], 1, 0.9, 0.4}, cube = {L["Hypercube!"], 0.8, 0.65, 1}}
-					for void, m in ipairs(made or {}) do
-						local c, r = math.floor(m[1] / 100), m[1] % 100
-						local x, y = (c - 0.5) * gemCell, -(r - 0.5) * gemCell
-						local n = names[m[2]]
-						for s = 1, 14 do GemSpark(x, y, n[2], n[3], n[4]) end
-						GemText(x, y + 10, n[1], n[2], n[3], n[4], 30, 1.1)
-						GemShow(gemTiles[c][r])
-						Sound(m[2] == "cube" and 569771 or 569631, 1.2) -- holyimpactddhigh or arcanemissileimpact1a
-					end
-					for void, b in ipairs(blasts or {}) do
-						local x, y = (b.c - 0.5) * gemCell, -(b.r - 0.5) * gemCell
-						if b.kind == "flame" then
-							for s = 1, 22 do GemSpark(x, y, 1, 0.35 + math.random() * 0.35, 0.05) end
-							gemFlash = math.max(gemFlash, 0.35)
-							gemShake = math.max(gemShake, 6)
-							gemShakeRate = gemShake / 0.4
-							Sound(568461, 1.4) -- fireballimpacta
-						elseif b.kind == "star" then
-							local size = gemSize * gemCell
-							local across, down = Beam(), Beam()
-							across:ClearAllPoints()
-							across:SetPoint("LEFT", gems.grid, "TOPLEFT", 0, y)
-							across:SetSize(size, gemCell * 0.6)
-							down:ClearAllPoints()
-							down:SetPoint("TOP", gems.grid, "TOPLEFT", x, 0)
-							down:SetSize(gemCell * 0.6, size)
-							for void, beam in ipairs({across, down}) do
-								beam:SetVertexColor(1, 0.92, 0.55, 1)
-								beam:Show()
-								beam.flash:Stop()
-								beam.flash:Play()
-							end
-							for s = 1, gemSize do
-								GemSpark((s - 0.5) * gemCell, y, 1, 0.9, 0.5)
-								GemSpark(x, -(s - 0.5) * gemCell, 1, 0.9, 0.5)
-							end
-							gemFlash = math.max(gemFlash, 0.3)
-							gemShake = math.max(gemShake, 5)
-							gemShakeRate = gemShake / 0.4
-							Sound(568516, 1.4) -- lightningboltimpact
-						elseif b.kind == "cube" then
-							for key in pairs(gemMatched) do
-								local c, r = math.floor(key / 100), key % 100
-								if b.all or gemBoard[c][r] == b.color then
-									for s = 1, 3 do GemSpark((c - 0.5) * gemCell, -(r - 0.5) * gemCell, 0.75, 0.85, 1) end
-								end
-							end
-							for s = 1, 20 do GemSpark(x, y, 0.85, 0.7, 1) end
-							gemFlash = math.max(gemFlash, b.all and 0.8 or 0.5)
-							gemShake = math.max(gemShake, b.all and 10 or 7)
-							gemShakeRate = gemShake / 0.5
-							Sound(568678, 1.6) -- arcaneexplosion
-							C_Timer.After(0.05, function() PlayPowerSound(566735, 1.4) end) -- blastedlandslightningbolt
-						end
-					end
-					gems.fx:SetScript("OnUpdate", GemFxUpdate)
-				end
-
-				-- Function for a level up's fresh board (every gem shatters with sparkles in its color, then a new board
-				-- rains in, special gems are lost)
-				gems.NewBoard = function()
-					gemState = "busy"
-					wipe(gemMatched)
-					for c = 1, gemSize do
-						for r = 1, gemSize do
-							gemMatched[c * 100 + r] = true
-							local g = gemIcons[gemBoard[c][r]] or {nil, 1, 1, 1}
-							GemSpark((c - 0.5) * gemCell, -(r - 0.5) * gemCell, g[2], g[3], g[4])
-						end
-					end
-					gems.fx:SetScript("OnUpdate", GemFxUpdate)
-					PlayPowerSound(568678, 1.2) -- arcaneexplosion
-					GemPlay("clear", 0.4, function()
-						GemFill()
-						GemDropAll(function()
-							gemState = "play"
-							GemEdges()
-						end)
-					end)
-				end
-
-				-- Function to find a possible move and make its two gems pulse with a gold glow for a moment (returns false
-				-- if there's none). A hypercube next to any gem is always a possible move.
-				gems.ShowHint = function()
-					local moves = {}
-					for c = 1, gemSize do
-						for r = 1, gemSize do
-							for void, d in ipairs(gemNext) do
-								local c2, r2 = c + d[1], r + d[2]
-								if c2 <= gemSize and r2 <= gemSize then
-									if gemSpecial[c][r] == "cube" or gemSpecial[c2][r2] == "cube" then
-										moves[#moves + 1] = {c, r, c2, r2}
-									elseif gemBoard[c][r] ~= gemBoard[c2][r2] then
-										GemSwapData(c, r, c2, r2)
-										local found = GemLineAt(c, r) or GemLineAt(c2, r2)
-										GemSwapData(c, r, c2, r2)
-										if found then moves[#moves + 1] = {c, r, c2, r2} end
-									end
-								end
-							end
-						end
-					end
-					if #moves == 0 then return false end
-					local m = moves[math.random(#moves)]
-					gems.fx.hint[1]:SetAllPoints(gemTiles[m[1]][m[2]])
-					gems.fx.hint[2]:SetAllPoints(gemTiles[m[3]][m[4]])
-					gems.fx.hint[1]:Show()
-					gems.fx.hint[2]:Show()
-					gems.fx.hintTime = 0
-					gems.fx:SetScript("OnUpdate", GemFxUpdate)
-					return true
-				end
-
-				-- Idle shimmer: every few seconds a random gem catches the light with a little glint (an animation group
-				-- that moves the glint to another gem each time it repeats)
-				local glint = gems.fx:CreateTexture(nil, "OVERLAY", nil, 7) -- (on the effects frame so it shows over the gems)
-				glint:SetTexture("Interface\\Cooldown\\star4")
-				glint:SetBlendMode("ADD")
-				glint:SetVertexColor(1, 1, 1, 0.9)
-				glint:SetAlpha(0)
-				local shimmer = glint:CreateAnimationGroup()
-				shimmer:SetLooping("REPEAT")
-				local glintIn = shimmer:CreateAnimation("Alpha")
-				glintIn:SetFromAlpha(0)
-				glintIn:SetToAlpha(1)
-				glintIn:SetDuration(0.25)
-				glintIn:SetOrder(1)
-				local glintGrow = shimmer:CreateAnimation("Scale")
-				glintGrow:SetScale(1.6, 1.6)
-				glintGrow:SetDuration(0.25)
-				glintGrow:SetOrder(1)
-				local glintOut = shimmer:CreateAnimation("Alpha")
-				glintOut:SetFromAlpha(1)
-				glintOut:SetToAlpha(0)
-				glintOut:SetDuration(0.35)
-				glintOut:SetEndDelay(2.4)
-				glintOut:SetOrder(2)
-				local glintShrink = shimmer:CreateAnimation("Scale")
-				glintShrink:SetScale(1 / 1.6, 1 / 1.6)
-				glintShrink:SetDuration(0.35)
-				glintShrink:SetOrder(2)
-				local function MoveGlint()
-					local tile = gemTiles[math.random(gemSize)][math.random(gemSize)]
-					glint:ClearAllPoints()
-					glint:SetPoint("CENTER", tile, "CENTER", gemCell * 0.18, gemCell * 0.18)
-					glint:SetSize(gemCell * 0.5, gemCell * 0.5)
-					glint:SetShown(gemState == "play")
-				end
-				shimmer:SetScript("OnLoop", MoveGlint)
-				MoveGlint()
-				shimmer:Play()
-
-				-- Score, and a message in the middle (when the board is shuffled)
-				gems.score = gems:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				gems.score:SetPoint("TOPLEFT", 10, -8)
-				gems.score:SetTextColor(0.78, 0.74, 0.92)
-				-- Level bar (above the board, as wide as it, with a bright edge, a glowing fill that gently pulses, the level and
-				-- how many gems of how many are cleared written on it, and a flash when you level up, all animation groups)
-				gems.bar = CreateFrame("Frame", nil, gems)
-				gems.bar:SetPoint("BOTTOMLEFT", gems.grid, "TOPLEFT", 0, 9)
-				gems.bar:SetPoint("BOTTOMRIGHT", gems.grid, "TOPRIGHT", 0, 9)
-				gems.bar:SetHeight(22)
-				gems.bar:SetFrameLevel(gems.grid:GetFrameLevel() + 1)
-				local barEdge = gems.bar:CreateTexture(nil, "BACKGROUND", nil, 0)
-				barEdge:SetTexture(hhWhite)
-				barEdge:SetVertexColor(0.62, 0.50, 0.95, 1)
-				barEdge:SetAllPoints()
-				local barBack = gems.bar:CreateTexture(nil, "BACKGROUND", nil, 1)
-				barBack:SetTexture(hhWhite)
-				barBack:SetVertexColor(0.05, 0.04, 0.09, 1)
-				barBack:SetPoint("TOPLEFT", 1, -1)
-				barBack:SetPoint("BOTTOMRIGHT", -1, 1)
-				gems.bar.fill = gems.bar:CreateTexture(nil, "BORDER")
-				gems.bar.fill:SetTexture(hhWhite)
-				gems.bar.fill:SetGradient("HORIZONTAL", CreateColor(0.62, 0.28, 1, 1), CreateColor(0.35, 0.90, 1, 1))
-				gems.bar.fill:SetPoint("TOPLEFT", 1, -1)
-				gems.bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
-				gems.bar.fill:SetWidth(1)
-				-- A band of light sweeps along the fill over and over (like a copy progress bar), it's kept inside the fill by
-				-- a frame that clips it, and the sweep's length and speed are set to the fill's width (see GemScoreText)
-				gems.bar.clip = CreateFrame("Frame", nil, gems.bar)
-				gems.bar.clip:SetPoint("TOPLEFT", gems.bar.fill, "TOPLEFT")
-				gems.bar.clip:SetPoint("BOTTOMRIGHT", gems.bar.fill, "BOTTOMRIGHT")
-				gems.bar.clip:SetClipsChildren(true)
-				local sweepFrame = CreateFrame("Frame", nil, gems.bar.clip)
-				sweepFrame:SetSize(70, 22)
-				sweepFrame:SetPoint("RIGHT", gems.bar.clip, "LEFT", 0, 0) -- Starts just before the fill
-				for i = 1, 2 do
-					local half = sweepFrame:CreateTexture(nil, "ARTWORK")
-					half:SetTexture(hhWhite)
-					half:SetBlendMode("ADD")
-					half:SetSize(35, 22)
-					if i == 1 then
-						half:SetPoint("LEFT")
-						half:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.55))
-					else
-						half:SetPoint("RIGHT")
-						half:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0.55), CreateColor(1, 1, 1, 0))
-					end
-				end
-				gems.bar.sweep = sweepFrame:CreateAnimationGroup()
-				gems.bar.sweep:SetLooping("REPEAT")
-				gems.bar.sweepMove = gems.bar.sweep:CreateAnimation("Translation")
-				gems.bar.sweepMove:SetSmoothing("IN_OUT")
-				gems.bar.sweepMove:SetEndDelay(2) -- Pause between sweeps
-				local barFlash = gems.bar:CreateTexture(nil, "ARTWORK", nil, 1)
-				barFlash:SetTexture(hhWhite)
-				barFlash:SetBlendMode("ADD")
-				barFlash:SetAllPoints()
-				barFlash:SetAlpha(0)
-				gems.bar.flash = barFlash:CreateAnimationGroup()
-				local flashUp = gems.bar.flash:CreateAnimation("Alpha")
-				flashUp:SetFromAlpha(0)
-				flashUp:SetToAlpha(1)
-				flashUp:SetDuration(0.12)
-				flashUp:SetOrder(1)
-				local flashDown = gems.bar.flash:CreateAnimation("Alpha")
-				flashDown:SetFromAlpha(1)
-				flashDown:SetToAlpha(0)
-				flashDown:SetDuration(0.7)
-				flashDown:SetSmoothing("OUT")
-				flashDown:SetOrder(2)
-				gems.bar.text = gems.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-				gems.bar.text:SetPoint("CENTER", 0, 0)
-				local barFont = gems.bar.text:GetFont()
-				if barFont then gems.bar.text:SetFont(barFont, 13, "OUTLINE") end
-				gems.message = gems:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-				gems.message:SetPoint("CENTER", 0, 12)
-				gems.hint = gems:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				gems.hint:SetPoint("TOP", gems.message, "BOTTOM", 0, -8)
-				-- Help (a round ? button in the top right corner shows or hides a panel over the board explaining the game,
-				-- the board can't be played while it shows)
-				gems.help = CreateFrame("Frame", nil, gems)
-				-- (it covers the level bar and stops above the map's coordinates so its edge shows all the way round)
-				gems.help:SetPoint("TOPLEFT", gems, "TOPLEFT", 16, -28)
-				gems.help:SetPoint("BOTTOMRIGHT", gems, "BOTTOMRIGHT", -16, 32)
-				gems.help:SetFrameLevel(gems.fx:GetFrameLevel() + 5)
-				gems.help:EnableMouse(true)
-				gems.help:Hide()
-				local helpEdge = gems.help:CreateTexture(nil, "BACKGROUND", nil, 0)
-				helpEdge:SetTexture(hhWhite)
-				helpEdge:SetVertexColor(0.40, 0.32, 0.60, 0.8)
-				helpEdge:SetAllPoints()
-				helpEdge:Hide() -- No border
-				local helpBack = gems.help:CreateTexture(nil, "BACKGROUND", nil, 1)
-				helpBack:SetTexture(hhWhite)
-				helpBack:SetGradient("VERTICAL", CreateColor(0.03, 0.025, 0.06, 0.97), CreateColor(0.08, 0.06, 0.15, 0.97))
-				helpBack:SetAllPoints()
-				local helpTitle = gems.help:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-				helpTitle:SetPoint("TOP", 0, -14)
-				local helpTitleFont = helpTitle:GetFont()
-				if helpTitleFont then helpTitle:SetFont(helpTitleFont, 22, "") end
-				helpTitle:SetText(L["How to play Gemfall"])
-				-- Help pages (one topic on each page: a big heading, a picture that shows it, and a few short lines, with
-				-- arrow buttons and the mouse wheel to go between pages and the page number between the arrows)
-				local G = function(n) return gemIcons[n][1] end -- Picture of a gem kind
-				local fireball, holy, shard = "Interface\\Icons\\Spell_Fire_Fireball02", "Interface\\Icons\\Spell_Holy_HolyBolt", "Interface\\Icons\\INV_Enchant_ShardBrilliantLarge"
-				-- Each page: heading, picture (rows of icons, "=" is an arrow, the colors are tile colors), text
-				local helpPages = {
-					{L["Match gems"], {{G(1), G(1), G(1)}}, {1, 1, 1},
-						L["Swap two gems side by side to make a line of 3 or more of the same color."] .. "\n\n" .. L["Drag a gem onto its neighbour, or click one gem then the other."]},
-					{L["Score big"], {{G(2), G(2), G(2), G(2)}}, {2, 2, 2, 2},
-						L["Longer lines score more."] .. "\n\n" .. L["When falling gems make more lines, that's a chain. Chains score more each time."]},
-					{L["Flame gem"], {{G(1), G(1), G(1), G(1), "=", fireball}}, {1, 1, 1, 1, 0, 1},
-						L["Line up 4 gems of the same color to make a Flame gem of that color."] .. "\n\n" .. L["Match it with gems of its color and it explodes, clearing the gems round it."]},
-					{L["Star gem"], {{G(3), "", ""}, {G(3), "", ""}, {G(3), G(3), G(3)}, {"", "=", holy}}, {3, 0, 0, 3, 0, 0, 3, 3, 3, 0, 0, 3},
-						L["Match 5 gems of the same color in an L or T shape to make a Star gem of that color."] .. "\n\n" .. L["Match it with gems of its color and it clears its whole row and column."]},
-					{L["Hypercube"], {{G(4), G(4), G(4), G(4), G(4), "=", shard}}, {4, 4, 4, 4, 4, 0, -1},
-						L["Line up 5 gems of the same color to make a Hypercube."] .. "\n\n" .. L["Swap it with any gem next to it and every gem of that color is cleared. Two Hypercubes together clear the board."]},
-					{L["Level up"], {{"art:arrow"}}, {0},
-						L["Clearing gems fills the bar above the board. A full bar takes you up a level."] .. "\n\n" .. L["Each level scores more, shatters the board for a fresh one, and has its own colors and sound."]},
-					{L["Hints"], {{"btn:hint"}}, {0},
-						L["Press Hint to light up a possible move. You get 3 each game, and each level up gives one back."]},
-					{L["Buttons"], quad = {
-						{"btn:gemfall", L["Shows or hides the game. A hidden game is paused."]},
-						{"btn:reset", L["Starts a new game. It asks first."]},
-						{"btn:power", L["Turns the console off. Your game is kept."]},
-						{"btn:help", L["Opens this help."]},
-					}},
-					{L["Saving"], {}, {},
-						L["Your game carries on after a reload or logging out."] .. "\n\n" .. L["Your best score is kept. The game ends when there are no moves left."]},
-				}
-				-- Console buttons as they look on the console (color, letter on the button, name under it)
-				local helpButtons = {
-					["btn:gemfall"] = {0.20, 0.52, 0.26, "", L["GEMFALL"]},
-					["btn:reset"] = {0.20, 0.36, 0.62, "", L["RESET"]},
-					["btn:power"] = {0.58, 0.15, 0.15, "", L["POWER"]},
-					["btn:hint"] = {0.74, 0.40, 0.64, "A", L["HINT"]},
-					["btn:help"] = {0.30, 0.22, 0.48, "?", L["Help"]},
-				}
-				local helpPage = 1
-				local helpArea = CreateFrame("Frame", nil, gems.help)
-				helpArea:SetPoint("TOPLEFT", 26, -52)
-				helpArea:SetPoint("BOTTOMRIGHT", -26, 50)
-				-- (the heading, picture and text are a block in the middle of the page, up and down and side to side)
-				local block = CreateFrame("Frame", nil, helpArea)
-				block:SetPoint("LEFT")
-				block:SetPoint("RIGHT")
-				block:SetHeight(1)
-				local pageHead = block:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-				pageHead:SetPoint("TOP", 0, 0)
-				local pageHeadFont = pageHead:GetFont()
-				if pageHeadFont then pageHead:SetFont(pageHeadFont, 26, "") end
-				local picture = CreateFrame("Frame", nil, block)
-				picture:SetPoint("TOP", pageHead, "BOTTOM", 0, -16)
-				local pictureIcons = {}
-				-- Level up picture: a green arrow pointing up (a gradient shaft and a chevron head with a soft green glow
-				-- behind it), it gently floats up and fades in over and over (animation group)
-				local arrowArt = CreateFrame("Frame", nil, picture)
-				arrowArt:SetSize(44, 44)
-				arrowArt:Hide()
-				local arrowGlow = arrowArt:CreateTexture(nil, "BACKGROUND")
-				arrowGlow:SetTexture("Interface\\Cooldown\\starburst")
-				arrowGlow:SetBlendMode("ADD")
-				arrowGlow:SetVertexColor(0.30, 1, 0.35, 0.55)
-				arrowGlow:SetPoint("CENTER", 0, 2)
-				arrowGlow:SetSize(84, 84)
-				local shaft = arrowArt:CreateTexture(nil, "ARTWORK")
-				shaft:SetTexture(hhWhite)
-				shaft:SetGradient("VERTICAL", CreateColor(0.05, 0.45, 0.10, 1), CreateColor(0.35, 1, 0.40, 1))
-				shaft:SetSize(12, 26)
-				shaft:SetPoint("BOTTOM", 0, 2)
-				for side = -1, 1, 2 do
-					local wing = arrowArt:CreateTexture(nil, "ARTWORK", nil, 1)
-					wing:SetTexture(hhWhite)
-					wing:SetVertexColor(0.35, 1, 0.40, 1)
-					wing:SetSize(10, 26)
-					wing:SetPoint("TOP", side * 4, -2)
-					if wing.SetRotation then wing:SetRotation(side * math.rad(40)) end
-				end
-				local float = arrowArt:CreateAnimationGroup()
-				float:SetLooping("REPEAT")
-				local rise = float:CreateAnimation("Translation")
-				rise:SetOffset(0, 8)
-				rise:SetDuration(1.1)
-				rise:SetSmoothing("OUT")
-				local fadeUp = float:CreateAnimation("Alpha")
-				fadeUp:SetFromAlpha(0.35)
-				fadeUp:SetToAlpha(1)
-				fadeUp:SetDuration(1.1)
-				local pageText = block:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				pageText:SetPoint("TOP", picture, "BOTTOM", 0, -18)
-				pageText:SetPoint("LEFT", 10, 0)
-				pageText:SetPoint("RIGHT", -10, 0)
-				local pageTextFont = pageText:GetFont()
-				if pageTextFont then pageText:SetFont(pageTextFont, 19, "") end
-				pageText:SetJustifyH("CENTER")
-				pageText:SetJustifyV("TOP")
-				pageText:SetSpacing(3)
-				-- Buttons page: a button in each quarter of the page with its name and what it does under it
-				local quadHead = helpArea:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-				quadHead:SetPoint("TOP", 0, -6)
-				if pageHeadFont then quadHead:SetFont(pageHeadFont, 26, "") end
-				local quadArea = CreateFrame("Frame", nil, helpArea)
-				quadArea:SetPoint("TOPLEFT", 0, -44)
-				quadArea:SetPoint("BOTTOMRIGHT")
-				-- (the buttons sit on an inner frame in the middle so they can be shrunk to fit without changing the page area)
-				local quadInner = CreateFrame("Frame", nil, quadArea)
-				quadInner:SetPoint("CENTER")
-				local quads = {}
-				for i = 1, 4 do
-					local q = CreateFrame("Frame", nil, quadInner)
-					q.col, q.row = (i - 1) % 2, math.floor((i - 1) / 2)
-					q.disc = q:CreateTexture(nil, "ARTWORK")
-					q.disc:SetTexture(hhWhite)
-					q.disc:SetSize(64, 64)
-					if q.CreateMaskTexture then
-						local mask = q:CreateMaskTexture()
-						mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-						mask:SetAllPoints(q.disc)
-						q.disc:AddMaskTexture(mask)
-					end
-					q.letter = q:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
-					q.letter:SetPoint("CENTER", q.disc, "CENTER")
-					q.name = q:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-					local nameFont = q.name:GetFont()
-					if nameFont then q.name:SetFont(nameFont, 20, "") end
-					q.name:SetPoint("TOP", q.disc, "BOTTOM", 0, -10)
-					q.text = q:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-					if pageTextFont then q.text:SetFont(pageTextFont, 17, "") end
-					q.text:SetPoint("TOP", q.name, "BOTTOM", 0, -6)
-					q.text:SetJustifyH("CENTER")
-					q.text:SetSpacing(2)
-					quads[i] = q
-				end
-				-- Function to lay out the buttons in two rows (the buttons in a row line up with each other, and the whole
-				-- layout is shrunk to fit if it is too tall for the page, such as on a small map)
-				local rowGap = 18
-				local function MeasureQuads(w)
-					local rowHeight = {0, 0}
-					for i, q in ipairs(quads) do
-						q.text:SetWidth(w / 2 - 30)
-						local height = 64 + 10 + q.name:GetStringHeight() + 6 + q.text:GetStringHeight()
-						rowHeight[q.row + 1] = math.max(rowHeight[q.row + 1], height)
-					end
-					return rowHeight[1], rowHeight[2], rowHeight[1] + rowGap + rowHeight[2]
-				end
-				local function SizeQuads()
-					local w, h = quadArea:GetWidth(), quadArea:GetHeight()
-					if not w or not h or (issecretvalue and (issecretvalue(w) or issecretvalue(h))) or w < 10 or h < 10 then return end
-					local top, void, total = MeasureQuads(w)
-					local scale = 1
-					if total > h then
-						-- (the text has more room to spread out when shrunk, so measure it again)
-						scale = h / total
-						top, void, total = MeasureQuads(w / scale)
-					end
-					quadInner:SetScale(scale)
-					quadInner:SetSize(w / scale, h / scale)
-					w, h = w / scale, h / scale
-					-- The two rows sit together in the middle of the page
-					local y = (h - total) / 2
-					for i, q in ipairs(quads) do
-						q:ClearAllPoints()
-						q:SetPoint("TOPLEFT", q.col * w / 2, 0)
-						q:SetSize(w / 2, h)
-						q.disc:ClearAllPoints()
-						q.disc:SetPoint("TOP", q, "TOP", 0, -(y + (q.row == 1 and (top + rowGap) or 0)))
-					end
-				end
-				quadArea:SetScript("OnSizeChanged", SizeQuads)
-				local pageNumber = gems.help:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				pageNumber:SetPoint("BOTTOM", 0, 20)
-				-- Function to show a page
-				local function ShowPage(page)
-					helpPage = math.max(1, math.min(#helpPages, page))
-					local p = helpPages[helpPage]
-					-- The buttons page has its own layout
-					arrowArt:Hide()
-					block:SetShown(not p.quad)
-					quadHead:SetShown(p.quad ~= nil)
-					quadArea:SetShown(p.quad ~= nil)
-					pageNumber:SetFormattedText("%d / %d", helpPage, #helpPages)
-					gems.help.prev:SetEnabled(helpPage > 1)
-					gems.help.next:SetEnabled(helpPage < #helpPages)
-					if p.quad then
-						quadHead:SetText(p[1])
-						for i, q in ipairs(quads) do
-							local b = helpButtons[p.quad[i][1]]
-							q.disc:SetVertexColor(b[1], b[2], b[3], 1)
-							q.letter:SetText(b[4])
-							q.name:SetText(b[5])
-							q.text:SetText(p.quad[i][2])
-						end
-						SizeQuads()
-						return
-					end
-					block:SetScale(1) -- (measured at full size, it is shrunk below if it is too tall for the page)
-					pageHead:SetText(p[1])
-					local size, gap, n = 44, 4, 0
-					local rows, cols = #p[2], 0
-					for r = 1, rows do cols = math.max(cols, #p[2][r]) end
-					local buttons = p[2][1] and p[2][1][1] and helpButtons[p[2][1][1]]
-					if buttons then gap = 34 end -- (buttons are spread out with their names under them)
-					local picHeight = rows > 0 and (rows * size + (rows - 1) * gap + (buttons and 18 or 0)) or 1
-					picture:SetSize(math.max(1, cols * size + (cols - 1) * gap), picHeight)
-					for r = 1, rows do
-						for c = 1, #p[2][r] do
-							n = n + 1
-							local cell = pictureIcons[n]
-							if not cell then
-								cell = {bg = picture:CreateTexture(nil, "BORDER"), icon = picture:CreateTexture(nil, "ARTWORK"), arrow = picture:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")}
-								cell.bg:SetTexture(hhWhite)
-								cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-								cell.disc = picture:CreateTexture(nil, "ARTWORK", nil, 1)
-								cell.disc:SetTexture(hhWhite)
-								if picture.CreateMaskTexture then
-									local mask = picture:CreateMaskTexture()
-									mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-									mask:SetAllPoints(cell.disc)
-									cell.disc:AddMaskTexture(mask)
-								end
-								cell.letter = picture:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-								cell.label = picture:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-								cell.arrow:SetText(">")
-								pictureIcons[n] = cell
-							end
-							local x, y = (c - 1) * (size + gap), -(r - 1) * (size + gap)
-							local what, color = p[2][r][c], p[3][n]
-							cell.bg:ClearAllPoints()
-							cell.bg:SetPoint("TOPLEFT", x, y)
-							cell.bg:SetSize(size, size)
-							cell.icon:ClearAllPoints()
-							cell.icon:SetPoint("TOPLEFT", x + 4, y - 4)
-							cell.icon:SetSize(size - 8, size - 8)
-							cell.arrow:ClearAllPoints()
-							cell.arrow:SetPoint("CENTER", picture, "TOPLEFT", x + size / 2, y - size / 2)
-							cell.arrow:SetShown(what == "=")
-							cell.icon:SetShown(what ~= "=" and what ~= "")
-							cell.bg:SetShown(what ~= "=" and what ~= "" and color ~= 0)
-							-- (a flame or star gem shows the fireball or holy light picture in its gem's color on a solid tile)
-							local special = what == fireball or what == holy
-							-- Level up arrow picture
-							if what == "art:arrow" then
-								arrowArt:ClearAllPoints()
-								arrowArt:SetPoint("TOPLEFT", x, y)
-								arrowArt:Show()
-								float:Play()
-								cell.icon:Hide()
-								cell.bg:Hide()
-							end
-							-- Console button picture
-							local button = helpButtons[what]
-							cell.disc:SetShown(button ~= nil)
-							cell.letter:SetShown(button ~= nil)
-							cell.label:SetShown(button ~= nil)
-							if button then
-								cell.disc:ClearAllPoints()
-								cell.disc:SetPoint("TOPLEFT", x, y)
-								cell.disc:SetSize(size, size)
-								cell.disc:SetVertexColor(button[1], button[2], button[3], 1)
-								cell.letter:ClearAllPoints()
-								cell.letter:SetPoint("CENTER", cell.disc, "CENTER")
-								cell.letter:SetText(button[4])
-								cell.label:ClearAllPoints()
-								cell.label:SetPoint("TOP", cell.disc, "BOTTOM", 0, -6)
-								cell.label:SetText(button[5])
-								cell.icon:Hide()
-								cell.bg:Hide()
-							end
-							if what ~= "=" and what ~= "" and not button and what ~= "art:arrow" then
-								cell.icon:SetTexture(what)
-								cell.icon:SetDesaturated(special)
-								if special then
-									local g = gemIcons[color]
-									local boost = 1 / math.max(g[2], g[3], g[4], 0.01)
-									cell.icon:SetVertexColor(math.min(1, g[2] * boost * 1.1), math.min(1, g[3] * boost * 1.1), math.min(1, g[4] * boost * 1.1))
-								else
-									cell.icon:SetVertexColor(1, 1, 1)
-								end
-							end
-							if color and color > 0 then
-								local g = gemIcons[color]
-								cell.bg:SetVertexColor(g[2], g[3], g[4], special and 0.55 or 0.40) -- (a special gem's tile is solid, a normal gem's see-through)
-							elseif color == -1 then
-								cell.bg:SetVertexColor(0.90, 0.90, 1, 0.45) -- Hypercube tile
-							end
-						end
-					end
-					for i = n + 1, #pictureIcons do
-						pictureIcons[i].bg:Hide()
-						pictureIcons[i].icon:Hide()
-						pictureIcons[i].arrow:Hide()
-						pictureIcons[i].disc:Hide()
-						pictureIcons[i].letter:Hide()
-						pictureIcons[i].label:Hide()
-					end
-					pageText:SetText(p[4])
-					-- Center the block on the page
-					local height = pageHead:GetStringHeight() + 16 + picHeight + 18 + pageText:GetStringHeight()
-					block:SetHeight(height)
-					-- If it is taller than the page (such as on a small map), shrink it to fit so it doesn't cover the title or the arrows
-					local room = helpArea:GetHeight()
-					if room and not (issecretvalue and issecretvalue(room)) and room > 0 and height > room then
-						block:SetScale(room / height)
-						-- (the text has more room to spread out when shrunk, so measure it again)
-						block:SetHeight(pageHead:GetStringHeight() + 16 + picHeight + 18 + pageText:GetStringHeight())
-					end
-					block:ClearAllPoints()
-					block:SetPoint("LEFT", helpArea, "LEFT")
-					block:SetPoint("RIGHT", helpArea, "RIGHT")
-				end
-				-- Arrow buttons (previous and next page)
-				for void, side in ipairs({{"prev", "Prev", -60, -1}, {"next", "Next", 60, 1}}) do
-					local button = CreateFrame("Button", nil, gems.help)
-					button:SetSize(32, 32)
-					button:SetPoint("BOTTOM", side[3], 12)
-					button:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. side[2] .. "Page-Up")
-					button:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. side[2] .. "Page-Down")
-					button:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. side[2] .. "Page-Disabled")
-					button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-					button:SetScript("OnClick", function()
-						PlayPowerSound(567407) -- uchatscrollbutton
-						ShowPage(helpPage + side[4])
-					end)
-					gems.help[side[1]] = button
-				end
-				gems.help:EnableMouseWheel(true)
-				gems.help:SetScript("OnMouseWheel", function(self, delta) ShowPage(helpPage - delta) end)
-				gems.help:SetScript("OnShow", function() ShowPage(1) end) -- Starts at the first page each time
-				-- Fit the page again if the map is resized while the help shows
-				helpArea:SetScript("OnSizeChanged", function() if gems.help:IsShown() then ShowPage(helpPage) end end)
-				-- Reset confirmation (a box in the middle of the board asking to start a new game, with yes and no buttons,
-				-- the board can't be played while it shows)
-				gems.confirm = CreateFrame("Frame", nil, gems)
-				gems.confirm:SetSize(300, 116)
-				gems.confirm:SetPoint("CENTER", gems.grid, "CENTER", 0, 0)
-				gems.confirm:SetFrameLevel(gems.help:GetFrameLevel() + 1)
-				gems.confirm:EnableMouse(true)
-				gems.confirm:Hide()
-				local confirmEdge = gems.confirm:CreateTexture(nil, "BACKGROUND", nil, 0)
-				confirmEdge:SetTexture(hhWhite)
-				confirmEdge:SetVertexColor(0.62, 0.50, 0.95, 1)
-				confirmEdge:SetAllPoints()
-				local confirmBack = gems.confirm:CreateTexture(nil, "BACKGROUND", nil, 1)
-				confirmBack:SetTexture(hhWhite)
-				confirmBack:SetGradient("VERTICAL", CreateColor(0.03, 0.025, 0.06, 0.98), CreateColor(0.10, 0.07, 0.18, 0.98))
-				confirmBack:SetPoint("TOPLEFT", 1, -1)
-				confirmBack:SetPoint("BOTTOMRIGHT", -1, 1)
-				local confirmTitle = gems.confirm:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-				confirmTitle:SetPoint("TOP", 0, -16)
-				confirmTitle:SetText(L["Start a new game?"])
-				local confirmText = gems.confirm:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-				confirmText:SetPoint("TOP", confirmTitle, "BOTTOM", 0, -8)
-				confirmText:SetText(L["Your score and level will be lost."])
-				local function ConfirmButton(label, x, action)
-					local button = CreateFrame("Button", nil, gems.confirm)
-					button:SetSize(96, 26)
-					button:SetPoint("BOTTOM", x, 14)
-					local back = button:CreateTexture(nil, "BACKGROUND")
-					back:SetTexture(hhWhite)
-					back:SetVertexColor(0.30, 0.22, 0.48, 1)
-					back:SetAllPoints()
-					local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-					text:SetPoint("CENTER")
-					text:SetText(label)
-					button:SetScript("OnEnter", function() back:SetVertexColor(0.42, 0.32, 0.66, 1) end)
-					button:SetScript("OnLeave", function() back:SetVertexColor(0.30, 0.22, 0.48, 1) end)
-					button:SetScript("OnClick", function()
-						PlayPowerSound(567481) -- iuiinterfacebuttona
-						gems.confirm:Hide()
-						action()
-					end)
-				end
-				ConfirmButton(L["Yes"], -56, function() GemNew() end)
-				ConfirmButton(L["No"], 56, function() end)
-				gems.helpButton = CreateFrame("Button", nil, gems)
-				gems.helpButton:SetSize(20, 20)
-				gems.helpButton:SetPoint("TOPRIGHT", gems, "TOPRIGHT", -10, -5)
-				gems.helpButton:SetFrameLevel(gems.help:GetFrameLevel() + 2)
-				local helpDisc = gems.helpButton:CreateTexture(nil, "BACKGROUND")
-				helpDisc:SetTexture(hhWhite)
-				helpDisc:SetVertexColor(0.30, 0.22, 0.48, 1)
-				helpDisc:SetAllPoints()
-				if gems.helpButton.CreateMaskTexture then
-					local mask = gems.helpButton:CreateMaskTexture()
-					mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-					mask:SetAllPoints(helpDisc)
-					helpDisc:AddMaskTexture(mask)
-				end
-				local helpMark = gems.helpButton:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				helpMark:SetPoint("CENTER", 0, 0)
-				helpMark:SetText("?")
-				gems.helpButton:SetScript("OnEnter", function() helpDisc:SetVertexColor(0.42, 0.32, 0.66, 1) end)
-				gems.helpButton:SetScript("OnLeave", function() helpDisc:SetVertexColor(0.30, 0.22, 0.48, 1) end)
-				gems.helpButton:SetScript("OnClick", function()
-					PlayPowerSound(567407) -- uchatscrollbutton
-					gems.help:SetShown(not gems.help:IsShown())
-				end)
-				-- The game fades in when it's shown and fades out when the gemfall button hides it (animation groups, so
-				-- there's no OnUpdate)
-				gems.fadeIn = gems:CreateAnimationGroup()
-				local fadeIn = gems.fadeIn:CreateAnimation("Alpha")
-				fadeIn:SetFromAlpha(0)
-				fadeIn:SetToAlpha(1)
-				fadeIn:SetDuration(0.3)
-				fadeIn:SetSmoothing("OUT")
-				gems.fadeOut = gems:CreateAnimationGroup()
-				gems.fadeOut:SetToFinalAlpha(true)
-				local fadeOut = gems.fadeOut:CreateAnimation("Alpha")
-				fadeOut:SetFromAlpha(1)
-				fadeOut:SetToAlpha(0)
-				fadeOut:SetDuration(0.3)
-				fadeOut:SetSmoothing("IN")
-				gems.fadeOut:SetScript("OnFinished", function()
-					gems:Hide()
-					gems:SetAlpha(1)
-				end)
-				-- Hide the game when the map is closed, fit the board again when the map changes size
-				gems:SetScript("OnHide", function(self)
-					self:Hide() -- Stays hidden when the map is opened again
-					self.help:Hide()
-					self.confirm:Hide()
-					self.levelUp:Hide()
-					self.fadeIn:Stop()
-					self.fadeOut:Stop()
-					self:SetAlpha(1)
-					GemMusic()
-				end)
-				gems:SetScript("OnShow", function(self)
-					self.fadeIn:Play()
-					GemMusic()
-				end)
-				gems:SetScript("OnSizeChanged", function() if gemState then GemLayout() end end)
-				gems:SetLevelColors(1)
-				-- Carry on with a game that was saved when the UI was last reloaded or you logged out (it's checked first: 64
-				-- gems with no lines and at least one move, a game that doesn't check out is dropped). It stays hidden until
-				-- the gemfall button is pressed.
-				local board, score, best, void, level, levelGems, hints, specials = string.match(LeaMapsLC["GemGame"] or "", "^(%d+):(%d+):(%d+):(%d):?(%d*):?(%d*):?(%d*):?(%d*)$")
-				if specials and #specials ~= gemSize * gemSize then specials = nil end
-				LeaMapsLC["GemGame"] = ""
-				if board and #board == gemSize * gemSize then
-					local names = {"flame", "star", "cube"}
-					for c = 1, gemSize do
-						gemBoard[c] = gemBoard[c] or {}
-						gemSpecial[c] = {}
-						for r = 1, gemSize do
-							local i = (c - 1) * gemSize + r
-							local k = tonumber(strsub(board, i, i))
-							local s = specials and names[tonumber(strsub(specials, i, i))]
-							gemSpecial[c][r] = s
-							if k == 0 and s == "cube" then gemBoard[c][r] = 0 else gemBoard[c][r] = gemIcons[k] and k or nil end
-							if not gemBoard[c][r] or (s == "cube" and k ~= 0) then board = nil end
-						end
-					end
-					if board and GemFindMatches() == 0 and GemHasMove() then
-						gemScore, gemCombo, gemCursorC, gemCursorR, gemPickC, gemPickR = tonumber(score), 0, 1, 1, nil, nil
-						gemBestAtStart, gemNewBest = tonumber(best), false
-						gemRecordDone = gemBestAtStart > 0 and gemScore > gemBestAtStart
-						gems.dpadActive = false
-						gems.level, gems.levelGems = math.max(1, tonumber(level) or 1), tonumber(levelGems) or 0
-						gems.hints = math.min(3, tonumber(hints) or 3)
-						gems:SetLevelColors(gems.level)
-						gems.grid:SetAlpha(1)
-						GemMessage()
-						GemShowAll()
-						gemState = "play" -- Stays hidden until the gemfall button is pressed
-					end
-				end
-			end
-
-			-- Function to get the game to save when the UI is reloaded or you log out (empty if there's no game to carry on:
-			-- none started or no more moves, a game that was never loaded this session is kept). While gems are moving
-			-- (including a game hidden or switched off in the middle of a move), the game as it was before that move is saved.
-			LeaMapsLC.GemSaveText = function()
-				if not gems then return LeaMapsLC["GemGame"] or "" end
-				if gemState == "busy" then return gemX.snapshot or "" end
-				if gemState ~= "play" then return "" end
-				local digits = {}
-				for c = 1, gemSize do
-					for r = 1, gemSize do digits[#digits + 1] = gemBoard[c][r] end
-				end
-				local specials, codes = {}, {flame = 1, star = 2, cube = 3}
-				for c = 1, gemSize do
-					for r = 1, gemSize do specials[#specials + 1] = codes[gemSpecial[c][r]] or 0 end
-				end
-				return table.concat(digits) .. ":" .. gemScore .. ":" .. gemBestAtStart .. ":" .. (gems:IsShown() and "1" or "0") .. ":" .. gems.level .. ":" .. gems.levelGems .. ":" .. gems.hints .. ":" .. table.concat(specials)
+				gemApi.Music()
 			end
 
 			-- Function to create the screen cover and the gem board
@@ -4057,6 +4631,7 @@
 				-- Screen cover for the power (over the whole screen inside the surround, takes the mouse while it shows,
 				-- its children are clipped to the screen so the logo can slide in from above it)
 				hhScreen = CreateFrame("Frame", nil, WorldMapFrame)
+				gemApi.screen = hhScreen -- (the game checks if it covers the map)
 				hhScreen:SetFrameStrata("HIGH")
 				hhScreen:SetFrameLevel(math.min(frameLevel + 20, 10000))
 				hhScreen:SetAllPoints(borderFrame)
@@ -4107,12 +4682,19 @@
 				p.licence = BootText(9, 0.55, 0.55, 0.60, -52, L["Licensed for use in Azeroth"])
 				hhScreen.boot = p
 				hhScreen:SetScript("OnHide", HHResetPower)
-				-- Tell the discovery button when the screen is covered (it's above the screen cover, so it fades out with the
-				-- screen while the power is off and comes back when the screen shows the map again)
-				hhScreen:HookScript("OnShow", function() if LeaMapsLC.OnScreenCover then LeaMapsLC.OnScreenCover(true) end end)
-				hhScreen:HookScript("OnHide", function() if LeaMapsLC.OnScreenCover then LeaMapsLC.OnScreenCover(false) end end)
-				-- Gem board
-				CreateGems()
+				-- Tell the discovery button and the Gemfall map button when the screen is covered (they're above the screen
+				-- cover, so they fade out with the screen while the power is off and come back when the screen shows the map
+				-- again)
+				hhScreen:HookScript("OnShow", function()
+					if LeaMapsLC.OnScreenCover then LeaMapsLC.OnScreenCover(true) end
+					if LeaMapsLC.OnGamesCover then LeaMapsLC.OnGamesCover(true) end
+				end)
+				hhScreen:HookScript("OnHide", function()
+					if LeaMapsLC.OnScreenCover then LeaMapsLC.OnScreenCover(false) end
+					if LeaMapsLC.OnGamesCover then LeaMapsLC.OnGamesCover(false) end
+				end)
+				-- Gem board (unless it was already made by the Gemfall map button)
+				gemApi.CreateBoard()
 			end
 
 			-- Function to create the handheld
@@ -4160,7 +4742,7 @@
 					HHButton("LEFT", ax, ay, 20, 20, function()
 						shade:Show()
 						PlayPowerSound(567407)
-						GemDpad(key)
+						gemApi.Dpad(key)
 					end, function() shade:Hide() end, function() glow:Show() end, function() glow:Hide() end)
 				end
 				-- A button under the gemfall button with a label underneath (with a darker copy below for depth, it lights up a
@@ -4168,13 +4750,13 @@
 				-- and shows a hint in the gem game)
 				local faceTop, faceBottom = CreateColor(0.74, 0.40, 0.64, 1), CreateColor(0.48, 0.17, 0.40, 1)
 				local heldTop, heldBottom = CreateColor(0.58, 0.28, 0.50, 1), CreateColor(0.38, 0.12, 0.31, 1)
-				for void, button in ipairs({{"A", "RIGHT", 54, -30, 567481, GemButtonA, L["HINT"]}}) do
+				for void, button in ipairs({{"A", "RIGHT", 54, -30, 567481, gemApi.ButtonA, L["HINT"]}}) do
 					local key, point, x, y, sound, action = button[1], button[2], button[3], button[4], button[5], button[6]
 					local labelText = HHText(button[7], 0.42, 0.42, 0.47, point, x, y - 22)
 					local labelFont = labelText:GetFont()
 					if labelFont then labelText:SetFont(labelFont, 8, "") end
 					if key == "A" then
-						hhParts.hintLabel = labelText -- Shows how many hints are left
+						gemApi.hintLabel = labelText -- Shows how many hints are left
 						if LeaMapsLC.GemHintLabel then LeaMapsLC.GemHintLabel() end
 					end
 					HHDisc("ARTWORK", 0, 30, 0.18, 0.05, 0.14, 1, point, x, y - 3)
@@ -4234,8 +4816,8 @@
 				local blueTop, blueBottom = CreateColor(0.20, 0.36, 0.62, 1), CreateColor(0.08, 0.17, 0.34, 1)
 				local blueHeldTop, blueHeldBottom = CreateColor(0.14, 0.27, 0.48, 1), CreateColor(0.05, 0.12, 0.26, 1)
 				HHBigButton("BOTTOMLEFT", -60, 24, L["POWER"], redTop, redBottom, redHeldTop, redHeldBottom, HHTogglePower)
-				HHBigButton("RIGHT", 54, 34, L["GEMFALL"], greenTop, greenBottom, greenHeldTop, greenHeldBottom, GemStart)
-				HHBigButton("BOTTOMRIGHT", 54, 10, L["RESET"], blueTop, blueBottom, blueHeldTop, blueHeldBottom, GemReset)
+				HHBigButton("RIGHT", 54, 34, L["GEMFALL"], greenTop, greenBottom, greenHeldTop, greenHeldBottom, gemApi.Start)
+				HHBigButton("BOTTOMRIGHT", 54, 10, L["RESET"], blueTop, blueBottom, blueHeldTop, blueHeldBottom, gemApi.Reset)
 				-- Speaker holes (a grid of small holes at an angle)
 				local angle = math.rad(25)
 				for row = 1, 4 do
@@ -4250,19 +4832,18 @@
 				CreateHandheldScreen()
 			end
 
-			-- Function to show or hide the Handheld theme
+			-- Function to show or hide the Handheld theme (the gem game isn't hidden when the theme changes, as it can be
+			-- played with any theme, the game menu on the board is used while the console isn't shown)
 			local function SetHandheld(show)
 				if show and not hhParts then CreateHandheld() end
 				if hhParts then
-					if not show then
-						HHResetPower()
-						if gems then gems:Hide() end
-					end
+					if not show then HHResetPower() end
 					for i = 1, #hhParts do hhParts[i]:SetShown(show) end
 				end
 				if show then
 					for i = 1, #edgeTextures do edgeTextures[i]:Hide() end
 				end
+				gemApi.SetConsole(show)
 			end
 
 			-- Function to apply the map theme (runs on startup and when the theme is changed, no reload needed)
@@ -4706,10 +5287,10 @@
 						for r = 1, 8 do
 							local k
 							repeat
-								k = math.random(1, #gemIcons)
+								k = math.random(1, #gemApi.icons)
 							until not ((c > 2 and kinds[c - 1][r] == k and kinds[c - 2][r] == k) or (r > 2 and kinds[c][r - 1] == k and kinds[c][r - 2] == k))
 							kinds[c][r] = k
-							local g, tile = gemIcons[k], gemTiles[c][r]
+							local g, tile = gemApi.icons[k], gemTiles[c][r]
 							tile.icon:SetTexture(g[1])
 							tile.bg:SetColorTexture(g[2], g[3], g[4], 0.40)
 						end
@@ -6967,32 +7548,25 @@
 		-- stops the exploration event. While the option is off, the hooks do nothing.
 		-- Keep it this way when changing this code: if the option is unchecked at login, nothing in this section may run
 		-- at login (no frames, textures, fonts, hooks, events or timers), apart from the checkbox click hook at the end.
-		-- Anything new goes in SetupDiscovery, not at the top level of this section.
+		-- Anything new goes in SetupDiscovery, not at the top level of this section (apart from the map button functions
+		-- shared with the Gemfall map button below, which are only function definitions).
 		-- (in a do block, and SetupDiscovery is its own function, so their locals don't count towards this function's limit of 200)
 		do
 
-		local SetDiscoveryState -- Function to apply the option state (set when the option is first set up)
+		-- Map buttons (the discovery button and the Gemfall map button share these, they're only functions: nothing is made until
+		-- a button is set up)
 
-		local function SetupDiscovery()
+		-- Function to check for secret values (frame sizes, scales and positions can be secret in combat)
+		local function IsSecret(a, b, c)
+			if not issecretvalue then return false end
+			return issecretvalue(a) or issecretvalue(b) or issecretvalue(c)
+		end
 
-			-- A button on the world map shows or hides the discovery areas: every area of the zone shown that uncovers part of
-			-- the map when it's discovered and that you haven't explored yet, outlined on its real ground (from the terrain
-			-- files, in Leatrix_Maps_Discovery.lua) and numbered.  Explored areas are shown too if Show explored areas is
-			-- checked in the configuration panel.
-			-- Blizzard's frames, pins and tables are only read, never changed.
-
-			local tileSize = 1600 / 3 -- Yards per minimap tile (533.33)
-			local vec = CreateVector2D(0, 0) -- Reused for position lookups
-			local container = WorldMapFrame.ScrollContainer
-			local floor, abs, min, max = math.floor, math.abs, math.min, math.max
-
-			-- Function to check for secret values (frame sizes, scales and positions can be secret in combat)
-			local function IsSecret(a, b, c)
-				if not issecretvalue then return false end
-				return issecretvalue(a) or issecretvalue(b) or issecretvalue(c)
-			end
-
-			-- Private tooltip so we never write to the shared GameTooltip
+		-- Private tooltip for the map buttons so we never write to the shared GameTooltip (made the first time a button needs
+		-- it, the discovery button and the Gemfall map button share it)
+		local mapTip, mapStyleTip
+		local function GetMapTip()
+			if mapTip then return mapTip, mapStyleTip end
 			local tip = CreateFrame("GameTooltip", "LeaMapsDiscoveryTooltip", UIParent, "GameTooltipTemplate")
 			tip:SetFrameStrata("TOOLTIP")
 
@@ -7026,6 +7600,204 @@
 				right:ClearAllPoints(); right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(px)
 				for i = 1, 4 do tipLines[i]:SetVertexColor(c[4], c[5], c[6], 1) end
 			end
+			mapTip, mapStyleTip = tip, StyleTip
+			return tip, StyleTip
+		end
+
+		-- Function to make a map button round like a minimap button (the parts are sized to the button whenever its size
+		-- changes, in the same proportions as a 31 pixel minimap button).  btn.on is a gold glow shown while it's switched on.
+		local function StyleRoundButton(btn, icon)
+			btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+			btn.bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+			btn.icon = btn:CreateTexture(nil, "ARTWORK")
+			btn.icon:SetTexture(icon)
+			btn.icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+			if btn.icon.SetMask then btn.icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+			btn.border = btn:CreateTexture(nil, "OVERLAY")
+			btn.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+			btn.on = btn:CreateTexture(nil, "OVERLAY", nil, 1)
+			btn.on:SetAllPoints()
+			btn.on:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+			btn.on:SetBlendMode("ADD")
+			btn.on:SetVertexColor(1, 0.82, 0)
+			btn.on:Hide()
+			btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+			if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end -- Tooltip still shows when locked out
+			local function Layout(self, w)
+				if IsSecret(w) or not w or w <= 0 then return end
+				if self.inTitle then
+					-- Title bar look: a simple white symbol, like the maximise and close buttons
+					if self.glyph then self.glyph:SetSize(w * 0.8, w * 0.8) end
+					return
+				end
+				local k = w / 31
+				self.border:ClearAllPoints(); self.border:SetPoint("TOPLEFT", 0, 0); self.border:SetSize(53 * k, 53 * k)
+				self.bg:ClearAllPoints(); self.bg:SetPoint("TOPLEFT", 7 * k, -5 * k); self.bg:SetSize(20 * k, 20 * k)
+				self.icon:ClearAllPoints(); self.icon:SetPoint("TOPLEFT", 7 * k, -6 * k); self.icon:SetSize(17 * k, 17 * k)
+			end
+			btn:SetScript("OnSizeChanged", Layout)
+			Layout(btn, 32)
+		end
+
+		-- Function to switch a map button between the round minimap look and the title bar look (a simple symbol like the
+		-- maximise and close buttons next to it, from Leatrix_Maps.blp: mountains for the discovery button, a game
+		-- controller for the Gemfall map button).  With the simple map frame the symbol is colored by the map theme the same
+		-- way as the maximise and close buttons (the theme's icon color, and the theme's hover box with a white symbol under
+		-- the pointer), and while the button is switched on it keeps the hover box.  With Blizzard's map frame the symbol is
+		-- light grey, white under the pointer and gold while switched on.
+		local glyphFile = "Interface\\AddOns\\Leatrix_Maps\\Leatrix_Maps"
+		local function ApplyTitleLook(btn)
+			if btn.inTitle then
+				btn.on:SetAlpha(0)
+				local on = btn.on:IsShown() and btn.available
+				local hover = btn:IsMouseOver() and btn.available
+				local entry = btn.themeEntry
+				if entry and not mapTheme.blizzard then -- (the Blizzard theme has no flat buttons, so the plain look is used)
+					entry.box:SetShown(on or hover)
+					if on or hover then btn.glyph:SetVertexColor(1, 1, 1) else btn.glyph:SetVertexColor(unpack(entry.color)) end
+				elseif on then
+					btn.glyph:SetVertexColor(1, 0.82, 0)
+				elseif hover then
+					btn.glyph:SetVertexColor(1, 1, 1)
+				else
+					btn.glyph:SetVertexColor(0.8, 0.8, 0.8)
+				end
+				if entry and mapTheme.blizzard then entry.box:Hide() end
+			else
+				btn.on:SetAlpha(1)
+				if btn.themeEntry then btn.themeEntry.box:Hide() end
+			end
+		end
+		local function SetTitleLook(btn, inTitle)
+			inTitle = inTitle and true or nil
+			if btn.glyphCoords and not btn.glyph then
+				btn.glyph = btn:CreateTexture(nil, "ARTWORK")
+				btn.glyph:SetTexture(glyphFile)
+				btn.glyph:SetTexCoord(unpack(btn.glyphCoords))
+				btn.glyph:SetPoint("CENTER")
+				btn:HookScript("OnEnter", ApplyTitleLook)
+				btn:HookScript("OnLeave", ApplyTitleLook)
+				-- With the simple map frame, join the map theme's title bar buttons (it colors the symbol and hover box)
+				if ApplyMapTheme and mapTheme.buttons then
+					local box = btn:CreateTexture(nil, "BACKGROUND")
+					box:SetAllPoints()
+					box:SetTexture("Interface\\Buttons\\WHITE8X8")
+					box:Hide()
+					-- The theme colors its buttons' icons and shows or hides them (and the game's button art, art) for the
+					-- Blizzard theme, so it's given a stand-in icon of our own (never seen): its color is copied to the
+					-- symbol, and when it's shown or hidden the button's look is worked out again
+					local standIn = btn:CreateTexture(nil, "BACKGROUND")
+					standIn:SetAlpha(0)
+					hooksecurefunc(standIn, "SetVertexColor", function(self, r, g, b)
+						if btn.inTitle and not mapTheme.blizzard and not box:IsShown() then btn.glyph:SetVertexColor(r, g, b) end
+					end)
+					hooksecurefunc(standIn, "SetShown", function() ApplyTitleLook(btn) end)
+					btn.themeEntry = {box = box, icon = standIn, color = {0.8, 0.8, 0.8}, art = {}}
+					-- Start with the same colors as the close button (the theme isn't applied again here, as that lays out
+					-- the whole frame again; later theme changes color these buttons with the others)
+					local first = mapTheme.buttons[1]
+					if first then
+						if first.color then btn.themeEntry.color = {first.color[1], first.color[2], first.color[3]} end
+						if first.box then box:SetVertexColor(first.box:GetVertexColor()) end
+					end
+					mapTheme.buttons[#mapTheme.buttons + 1] = btn.themeEntry
+				end
+			end
+			if not btn.glyph then inTitle = nil end
+			btn.inTitle = inTitle
+			btn.border:SetShown(not inTitle)
+			btn.bg:SetShown(not inTitle)
+			btn.icon:SetShown(not inTitle)
+			if btn.glyph then btn.glyph:SetShown(inTitle and true or false) end
+			local highlight = btn:GetHighlightTexture()
+			if highlight then highlight:SetAlpha(inTitle and 0 or 1) end
+			local layout = btn:GetScript("OnSizeChanged")
+			if layout then layout(btn, btn:GetWidth()) end
+		end
+
+		-- Function to place a map button in the title bar, to the left of the maximise button with a gap (in retail the
+		-- top right corner of the map has Blizzard's filter and map pin buttons).  It's drawn just above the maximise
+		-- button (same strata, one level up).  If the maximise button isn't showing, it goes in the bottom left corner of
+		-- the map, above the coordinates footer when that's inside the map there.  Blizzard's buttons and the footer are
+		-- only looked at, never changed.
+		local function PlaceMapButton(btn)
+			local container = WorldMapFrame.ScrollContainer
+			btn:ClearAllPoints()
+			btn.titleLevel = nil
+			local maxButton = WorldMapFrame.BorderFrame and WorldMapFrame.BorderFrame.MaximizeMinimizeFrame
+			if maxButton and maxButton:IsVisible() then
+				local size = maxButton:GetHeight()
+				if IsSecret(size) or not size or size < 12 or size > 32 then size = 22 end
+				btn:SetSize(size, size) -- (the same size as the maximise button)
+				SetTitleLook(btn, true)
+				-- With the simple map frame and the quest log open, the quest log's search box and settings button are in
+				-- the title bar next to the maximise button, so the button goes at the right end of the map's part of the
+				-- title bar instead (worked out from their positions, still lined up with the maximise button)
+				local dx = -14
+				if LeaMapsLC["SimpleMapFrame"] == "On" and QuestMapFrame and QuestMapFrame:IsShown() then
+					local right, mLeft = container:GetRight(), maxButton:GetLeft()
+					local cScale, mScale, bScale = container:GetEffectiveScale(), maxButton:GetEffectiveScale(), btn:GetEffectiveScale()
+					if not IsSecret(right, mLeft, cScale) and not IsSecret(mScale, bScale) and right and mLeft and cScale and mScale and bScale and bScale > 0 then
+						local d = (right * cScale - mLeft * mScale) / bScale - 4
+						if d < -14 then dx = d end
+					end
+				end
+				btn:SetPoint("RIGHT", maxButton, "LEFT", dx, 0)
+				-- New patch: Blizzard's frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
+				local strata = maxButton:GetFrameStrata()
+				if not (LeaMapsLC.NewPatch and issecretvalue and issecretvalue(strata)) then btn:SetFrameStrata(strata) end
+				local level = maxButton:GetFrameLevel()
+				btn.titleLevel = (not IsSecret(level) and level or 10) + 1
+				return
+			end
+			-- New patch: Blizzard's frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
+			local strata = container:GetFrameStrata()
+			if not (LeaMapsLC.NewPatch and issecretvalue and issecretvalue(strata)) then btn:SetFrameStrata(strata) end
+			-- Round like a minimap button and the same size (like the map buttons other addons add)
+			SetTitleLook(btn, false)
+			btn:SetSize(31, 31)
+			local off = 4
+			local footer = mapTheme.footerFrame
+			local bottom, left, scale = container:GetBottom(), container:GetLeft(), container:GetEffectiveScale()
+			if footer and footer:IsShown() and not IsSecret(bottom, left, scale) and bottom and left and scale and scale > 0 then
+				local top, fLeft, fScale = footer:GetTop(), footer:GetLeft(), footer:GetEffectiveScale()
+				if not IsSecret(top, fLeft, fScale) and top and fLeft and fScale and fLeft * fScale / scale < left + 40 then
+					local height = top * fScale / scale - bottom
+					if height > 0 and height < 80 then off = height + 3 end
+				end
+			end
+			btn:SetPoint("BOTTOMLEFT", container, "BOTTOMLEFT", 4, off)
+		end
+
+		-- Function to set a map button's frame level (just above the maximise button in the title bar, otherwise above the
+		-- map's pins)
+		local function SetMapButtonLevel(btn)
+			local level = btn.titleLevel
+			if not level then
+				local top = 2000
+				local manager = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
+				if manager and manager.GetValidFrameLevel then top = manager:GetValidFrameLevel("PIN_FRAME_LEVEL_TOPMOST", 1000) or top end
+				level = math.min(top + 150, 9500)
+			end
+			btn:SetFrameLevel(level)
+		end
+
+		local SetDiscoveryState -- Function to apply the option state (set when the option is first set up)
+
+		local function SetupDiscovery()
+
+			-- A button on the world map shows or hides the discovery areas: every area of the zone shown that uncovers part of
+			-- the map when it's discovered and that you haven't explored yet, outlined on its real ground (from the terrain
+			-- files, in Leatrix_Maps_Discovery.lua) and numbered.  Explored areas are shown too if Show explored areas is
+			-- checked in the configuration panel.
+			-- Blizzard's frames, pins and tables are only read, never changed.
+
+			local tileSize = 1600 / 3 -- Yards per minimap tile (533.33)
+			local vec = CreateVector2D(0, 0) -- Reused for position lookups
+			local container = WorldMapFrame.ScrollContainer
+			local floor, abs, min, max = math.floor, math.abs, math.min, math.max
+
+			local tip, StyleTip = GetMapTip() -- Private tooltip (shared with the Gemfall map button)
 
 			local discEvents, UpdateExplored, CountUnexplored, GetAreaNumbers, RefreshNormalDiscovery, UpdateNormalThickness
 			local UpdateDiscBtn -- Function to update the discovery button (defined below)
@@ -7080,8 +7852,7 @@
 				-- (byMap: each map's areas and their zones; the same area can uncover overlays on more than one map, such as
 				-- retail's copies of a zone for other phases, so it's kept for each map)
 				if not st then
-					-- (maps: the maps on the continent)
-					st = {byMap = {}, explored = {}, primary = {}, zoneMap = {}, maps = {}, mapGen = {}, version = 0}
+					st = {byMap = {}, explored = {}, primary = {}, zoneMap = {}, mapGen = {}, version = 0}
 					exploreState[inst] = st
 					for mapID, overlays in pairs(ExploreData or {}) do
 						if zoneInst[mapID] == nil then
@@ -7090,7 +7861,6 @@
 							zoneInst[mapID] = mapInst or false
 						end
 						if zoneInst[mapID] == inst then
-							st.maps[#st.maps + 1] = mapID
 							-- Areas that uncover the same overlay are one discovery zone (exploring any of them uncovers it), so each
 							-- area is given the zone of its overlay and outlines are drawn around zones rather than single areas
 							local mapZones = {}
@@ -7532,9 +8302,9 @@
 			local normThick, normScale = 1.5, 1 -- Outline thickness (canvas units) and the canvas scale it was set for
 			local SetNormalLevel, UpdateHoverOption
 
-			-- Numbers: each area still to discover gets a number in its middle, the same as its place in the discovery button's
-			-- list (sorted by name).  They're on a frame of our own on the outline frame, scaled against the map's zoom so they
-			-- stay the same size on screen.
+			-- Numbers: each area shown gets its number in its middle (from GetAreaNumbers, the same as in the discovery button's
+			-- list).  They're on a frame of our own on the outline frame, scaled against the map's zoom so they stay the same
+			-- size on screen.
 			local numFrame = CreateFrame("Frame", nil, normFrame)
 			numFrame:SetPoint("TOPLEFT")
 			numFrame:SetSize(1, 1)
@@ -7562,7 +8332,8 @@
 				normFrame:Hide()
 			end
 
-			-- Function to show the numbers of a map's areas still to discover (in each area's middle)
+			-- Function to show the numbers of a map's areas still to discover (in each area's middle), and of its explored areas
+			-- in grey when Show explored areas is checked
 			local function NumberAreas(inst, mapID, ToCanvas)
 				local numbers, centres = GetAreaNumbers(inst, mapID)
 				local st = GetExploreState(inst, mapID)
@@ -7613,12 +8384,15 @@
 
 			-- Function to put the outlines above the zone art and the exploration overlays, below the map icons (nothing is
 			-- done while they aren't shown, as it also runs whenever the map's exploration overlays are drawn)
+			-- (frame levels can be secret, so a level that can't be read is left out, and nothing is done without the canvas's)
 			function SetNormalLevel()
 				if not normFrame:IsShown() then return end
-				local level = canvas:GetFrameLevel() + 2
+				local level = canvas:GetFrameLevel()
+				if IsSecret(level) then return end
+				level = level + 2
 				for pin in WorldMapFrame:EnumeratePinsByTemplate("MapExplorationPinTemplate") do
 					local pinLevel = pin:GetFrameLevel()
-					if pinLevel >= level then level = pinLevel + 1 end
+					if not IsSecret(pinLevel) and pinLevel >= level then level = pinLevel + 1 end
 				end
 				if normFrame:GetFrameLevel() ~= level then normFrame:SetFrameLevel(level) end
 			end
@@ -7646,7 +8420,9 @@
 				end
 			end
 			jobRunner:SetScript("OnUpdate", RunJobStep)
-			jobRunner:SetScript("OnHide", function() jobCo = nil end)
+			-- (the game hides and shows the map's frames again while it's showing the map, so the job is only dropped when the map
+			-- has really been closed, otherwise the first drawing of the session, which takes a few frames, would be lost)
+			jobRunner:SetScript("OnHide", function() if not WorldMapFrame:IsShown() then jobCo = nil end end)
 
 			-- Function to draw the discovery areas on the normal map (zone and city maps, when the map or exploration changes).
 			-- It's done in steps of a few milliseconds a frame: the tiles are drawn as they're worked out (so the areas fill in
@@ -7711,7 +8487,7 @@
 			----------------------------------------------------------------------
 
 			-- The name of the discovery area under the pointer and whether it's been discovered are shown at the bottom middle
-			-- of the map (our own frame, checked 10 times a second while the map is open and the option is on)
+			-- of the map (our own frame, checked 10 times a second while the map is open and the discovery areas are shown)
 			local hoverLabel = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
 			hoverLabel:SetPoint("BOTTOM", WorldMapFrame.ScrollContainer, "BOTTOM", 0, 8)
 			hoverLabel:SetSize(10, 24)
@@ -7822,7 +8598,7 @@
 					hoverLabel:SetPoint("BOTTOM", WorldMapFrame.ScrollContainer, "BOTTOM", 0, 8)
 				end
 				local level = WorldMapFrame.ScrollContainer:GetFrameLevel()
-				hoverLabel:SetFrameLevel(min(level + 30, 9900))
+				if not IsSecret(level) then hoverLabel:SetFrameLevel(min(level + 30, 9900)) end -- (kept as it is if it can't be read)
 				hoverLabel:Show()
 			end
 
@@ -7882,117 +8658,6 @@
 			-- Discovery button (shows or hides the discovery areas)
 			----------------------------------------------------------------------
 
-			-- Function to make a map button round like a minimap button (the parts are sized to the button whenever its size
-			-- changes, in the same proportions as a 31 pixel minimap button).  btn.on is a gold glow shown while it's switched on.
-			local function StyleRoundButton(btn, icon)
-				btn.bg = btn:CreateTexture(nil, "BACKGROUND")
-				btn.bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-				btn.icon = btn:CreateTexture(nil, "ARTWORK")
-				btn.icon:SetTexture(icon)
-				btn.icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
-				if btn.icon.SetMask then btn.icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
-				btn.border = btn:CreateTexture(nil, "OVERLAY")
-				btn.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-				btn.on = btn:CreateTexture(nil, "OVERLAY", nil, 1)
-				btn.on:SetAllPoints()
-				btn.on:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-				btn.on:SetBlendMode("ADD")
-				btn.on:SetVertexColor(1, 0.82, 0)
-				btn.on:Hide()
-				btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
-				if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end -- Tooltip still shows when locked out
-				local function Layout(self, w)
-					if IsSecret(w) or not w or w <= 0 then return end
-					if self.inTitle then
-						-- Title bar look: a simple white symbol, like the maximise and close buttons
-						if self.glyph then self.glyph:SetSize(w * 0.8, w * 0.8) end
-						return
-					end
-					local k = w / 31
-					self.border:ClearAllPoints(); self.border:SetPoint("TOPLEFT", 0, 0); self.border:SetSize(53 * k, 53 * k)
-					self.bg:ClearAllPoints(); self.bg:SetPoint("TOPLEFT", 7 * k, -5 * k); self.bg:SetSize(20 * k, 20 * k)
-					self.icon:ClearAllPoints(); self.icon:SetPoint("TOPLEFT", 7 * k, -6 * k); self.icon:SetSize(17 * k, 17 * k)
-				end
-				btn:SetScript("OnSizeChanged", Layout)
-				Layout(btn, 32)
-			end
-
-			-- Function to switch the button between the round minimap look and the title bar look (a simple symbol like the
-			-- maximise and close buttons next to it: mountains, from Leatrix_Maps.blp).  With the simple map
-			-- frame the symbol is colored by the map theme the same way as the maximise and close buttons (the theme's icon
-			-- color, and the theme's hover box with a white symbol under the pointer), and while the button is switched on it
-			-- keeps the hover box.  With Blizzard's map frame the symbol is light grey, white under the pointer and gold while
-			-- switched on.
-			local glyphFile = "Interface\\AddOns\\Leatrix_Maps\\Leatrix_Maps"
-			local function ApplyTitleLook(btn)
-				if btn.inTitle then
-					btn.on:SetAlpha(0)
-					local on = btn.on:IsShown() and btn.available
-					local hover = btn:IsMouseOver() and btn.available
-					local entry = btn.themeEntry
-					if entry and not mapTheme.blizzard then -- (the Blizzard theme has no flat buttons, so the plain look is used)
-						entry.box:SetShown(on or hover)
-						if on or hover then btn.glyph:SetVertexColor(1, 1, 1) else btn.glyph:SetVertexColor(unpack(entry.color)) end
-					elseif on then
-						btn.glyph:SetVertexColor(1, 0.82, 0)
-					elseif hover then
-						btn.glyph:SetVertexColor(1, 1, 1)
-					else
-						btn.glyph:SetVertexColor(0.8, 0.8, 0.8)
-					end
-					if entry and mapTheme.blizzard then entry.box:Hide() end
-				else
-					btn.on:SetAlpha(1)
-					if btn.themeEntry then btn.themeEntry.box:Hide() end
-				end
-			end
-			local function SetTitleLook(btn, inTitle)
-				inTitle = inTitle and true or nil
-				if btn.glyphCoords and not btn.glyph then
-					btn.glyph = btn:CreateTexture(nil, "ARTWORK")
-					btn.glyph:SetTexture(glyphFile)
-					btn.glyph:SetTexCoord(unpack(btn.glyphCoords))
-					btn.glyph:SetPoint("CENTER")
-					btn:HookScript("OnEnter", ApplyTitleLook)
-					btn:HookScript("OnLeave", ApplyTitleLook)
-					-- With the simple map frame, join the map theme's title bar buttons (it colors the symbol and hover box)
-					if ApplyMapTheme and mapTheme.buttons then
-						local box = btn:CreateTexture(nil, "BACKGROUND")
-						box:SetAllPoints()
-						box:SetTexture("Interface\\Buttons\\WHITE8X8")
-						box:Hide()
-						-- The theme colors its buttons' icons and shows or hides them (and the game's button art, art) for the
-						-- Blizzard theme, so it's given a stand-in icon of our own (never seen): its color is copied to the
-						-- symbol, and when it's shown or hidden the button's look is worked out again
-						local standIn = btn:CreateTexture(nil, "BACKGROUND")
-						standIn:SetAlpha(0)
-						hooksecurefunc(standIn, "SetVertexColor", function(self, r, g, b)
-							if btn.inTitle and not mapTheme.blizzard and not box:IsShown() then btn.glyph:SetVertexColor(r, g, b) end
-						end)
-						hooksecurefunc(standIn, "SetShown", function() ApplyTitleLook(btn) end)
-						btn.themeEntry = {box = box, icon = standIn, color = {0.8, 0.8, 0.8}, art = {}}
-						-- Start with the same colors as the close button (the theme isn't applied again here, as that lays out
-						-- the whole frame again; later theme changes color these buttons with the others)
-						local first = mapTheme.buttons[1]
-						if first then
-							if first.color then btn.themeEntry.color = {first.color[1], first.color[2], first.color[3]} end
-							if first.box then box:SetVertexColor(first.box:GetVertexColor()) end
-						end
-						mapTheme.buttons[#mapTheme.buttons + 1] = btn.themeEntry
-					end
-				end
-				if not btn.glyph then inTitle = nil end
-				btn.inTitle = inTitle
-				btn.border:SetShown(not inTitle)
-				btn.bg:SetShown(not inTitle)
-				btn.icon:SetShown(not inTitle)
-				if btn.glyph then btn.glyph:SetShown(inTitle and true or false) end
-				local highlight = btn:GetHighlightTexture()
-				if highlight then highlight:SetAlpha(inTitle and 0 or 1) end
-				local layout = btn:GetScript("OnSizeChanged")
-				if layout then layout(btn, btn:GetWidth()) end
-			end
-
 			-- Function to lock out a map button and dim it when it can't be used on the map shown (it stays on the map)
 			local function SetButtonAvailable(btn, available)
 				btn:SetEnabled(available)
@@ -8008,65 +8673,16 @@
 			discBtn.glyphCoords = {0.75, 1, 0.5, 1} -- Mountains in Leatrix_Maps.blp (title bar look)
 			discBtn:Hide()
 
-			-- Function to place the button in the title bar, to the left of the maximise button with a gap (in retail the top
-			-- right corner of the map has Blizzard's filter and map pin buttons).  It's drawn just above the maximise button
-			-- (same strata, one level up).  If the maximise button isn't showing, it goes in the bottom left corner of the
-			-- map, above the coordinates footer when that's inside the map there.  Blizzard's buttons and the footer are only
-			-- looked at, never changed.
-			local function PlaceDiscBtn()
-				discBtn:ClearAllPoints()
-				discBtn.titleLevel = nil
-				local maxButton = WorldMapFrame.BorderFrame and WorldMapFrame.BorderFrame.MaximizeMinimizeFrame
-				if maxButton and maxButton:IsVisible() then
-					local size = maxButton:GetHeight()
-					if IsSecret(size) or not size or size < 12 or size > 32 then size = 22 end
-					discBtn:SetSize(size, size) -- (the same size as the maximise button)
-					SetTitleLook(discBtn, true)
-					-- With the simple map frame and the quest log open, the quest log's search box and settings button are in
-					-- the title bar next to the maximise button, so the button goes at the right end of the map's part of the
-					-- title bar instead (worked out from their positions, still lined up with the maximise button)
-					local dx = -14
-					if LeaMapsLC["SimpleMapFrame"] == "On" and QuestMapFrame and QuestMapFrame:IsShown() then
-						local right, mLeft = container:GetRight(), maxButton:GetLeft()
-						local cScale, mScale, bScale = container:GetEffectiveScale(), maxButton:GetEffectiveScale(), discBtn:GetEffectiveScale()
-						if not IsSecret(right, mLeft, cScale) and not IsSecret(mScale, bScale) and right and mLeft and cScale and mScale and bScale and bScale > 0 then
-							local d = (right * cScale - mLeft * mScale) / bScale - 4
-							if d < -14 then dx = d end
-						end
-					end
-					discBtn:SetPoint("RIGHT", maxButton, "LEFT", dx, 0)
-					-- New patch: Blizzard's frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
-					local strata = maxButton:GetFrameStrata()
-					if not (LeaMapsLC.NewPatch and issecretvalue and issecretvalue(strata)) then discBtn:SetFrameStrata(strata) end
-					local level = maxButton:GetFrameLevel()
-					discBtn.titleLevel = (not IsSecret(level) and level or 10) + 1
-					return
-				end
-				-- New patch: Blizzard's frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
-				local strata = container:GetFrameStrata()
-				if not (LeaMapsLC.NewPatch and issecretvalue and issecretvalue(strata)) then discBtn:SetFrameStrata(strata) end
-				-- Round like a minimap button and the same size (like the map buttons other addons add)
-				SetTitleLook(discBtn, false)
-				discBtn:SetSize(31, 31)
-				local off = 4
-				local footer = mapTheme.footerFrame
-				local bottom, left, scale = container:GetBottom(), container:GetLeft(), container:GetEffectiveScale()
-				if footer and footer:IsShown() and not IsSecret(bottom, left, scale) and bottom and left and scale and scale > 0 then
-					local top, fLeft, fScale = footer:GetTop(), footer:GetLeft(), footer:GetEffectiveScale()
-					if not IsSecret(top, fLeft, fScale) and top and fLeft and fScale and fLeft * fScale / scale < left + 40 then
-						local height = top * fScale / scale - bottom
-						if height > 0 and height < 80 then off = height + 3 end
-					end
-				end
-				discBtn:SetPoint("BOTTOMLEFT", container, "BOTTOMLEFT", 4, off)
-			end
-
 			-- Function to show the button while the option is on.  While the button isn't selected, it's only placed and shown:
 			-- nothing about the map or your exploration is worked out.  While it's selected, it's dimmed on maps where it can't
 			-- show anything (maps that aren't zone or city maps, a zone with no discovery areas or
 			-- one you've fully explored), but it can still be clicked so the areas can be hidden from any map.
 			function UpdateDiscBtn()
-				if LeaMapsLC["ShowDiscoveryAreas"] ~= "On" then discBtn:Hide() return end -- (option is off, no button)
+				if LeaMapsLC["ShowDiscoveryAreas"] ~= "On" then -- (option is off, no button)
+					discBtn:Hide()
+					if LeaMapsLC.OnDiscBtnMoved then LeaMapsLC.OnDiscBtnMoved() end -- (the Gemfall map button takes its place)
+					return
+				end
 				if screenCovered then if not discBtn.fadeOut:IsPlaying() then discBtn:Hide() end return end -- (power screen)
 				local on = LeaMapsLC["DiscoveryAreasOn"] == "On"
 				local mapID = on and WorldMapFrame:GetMapID()
@@ -8088,20 +8704,14 @@
 					end
 				end
 				discBtn.available = not discBtn.reason
-				PlaceDiscBtn()
-				local level = discBtn.titleLevel
-				if not level then
-					local top = 2000
-					local manager = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
-					if manager and manager.GetValidFrameLevel then top = manager:GetValidFrameLevel("PIN_FRAME_LEVEL_TOPMOST", 1000) or top end
-					level = min(top + 150, 9500)
-				end
-				discBtn:SetFrameLevel(level)
+				PlaceMapButton(discBtn)
+				SetMapButtonLevel(discBtn)
 				discBtn.on:SetShown(on)
 				SetButtonAvailable(discBtn, discBtn.available)
 				if on then discBtn:SetEnabled(true) end -- (while it's selected it can always be clicked to hide the areas)
 				ApplyTitleLook(discBtn)
 				discBtn:Show()
+				if LeaMapsLC.OnDiscBtnMoved then LeaMapsLC.OnDiscBtnMoved() end -- (the Gemfall map button goes next to it)
 			end
 
 			-- Fade out with the Handheld theme's screen when the power is turned off, and fade in with the map when the
@@ -8185,12 +8795,12 @@
 			local listFirst, listLast
 
 			discBtn:SetScript("OnEnter", function(self)
-				tip:SetScale(GameTooltip:GetScale())
-				tip:SetOwner(self, discBtn.titleLevel and "ANCHOR_BOTTOM" or "ANCHOR_LEFT") -- (below it in the title bar)
+				local tipScale = GameTooltip:GetScale()
+				if not IsSecret(tipScale) then tip:SetScale(tipScale) end -- (kept as it is if it can't be read)
+				-- (below it in the title bar, with the same gap as the Gemfall map button's tooltip)
+				if discBtn.titleLevel then tip:SetOwner(self, "ANCHOR_BOTTOM", 0, -8) else tip:SetOwner(self, "ANCHOR_LEFT") end
 				tip:SetText(L["Discovery areas"])
-				if LeaMapsLC["DiscoveryAreasOn"] == "On" then
-					-- (the areas left are listed below)
-				else
+				if LeaMapsLC["DiscoveryAreasOn"] ~= "On" then -- (while the areas are shown, the areas left are listed below instead)
 					if HideExplored() then
 						tip:AddLine(L["Click to show discovery areas you have not explored yet."] .. "  " .. L["Enter each area to fully explore a zone."], 1, 1, 1, true)
 					else
@@ -8198,7 +8808,7 @@
 					end
 				end
 				-- How many areas of the zone shown are still to discover
-				if self.available and LeaMapsLC["DiscoveryAreasOn"] == "On" then -- (only with the hide tip, while the areas show)
+				if self.available and LeaMapsLC["DiscoveryAreasOn"] == "On" then -- (only while the areas are shown)
 					local left, total, names = CountUnexplored(WorldMapFrame:GetMapID(), true)
 					if left and (left > 0 or not HideExplored()) then
 						-- Numbered list (numbers on the left, names lined up after them)
@@ -8225,9 +8835,10 @@
 			----------------------------------------------------------------------
 
 			-- Update when the map changes and when the map is shown (post-hooks only).  While the button isn't selected, nothing
-			-- is done when the map changes, and the button is only placed when the map is shown.
+			-- is done when the map changes, and the button is only placed when the map is shown.  Nothing is done when the map
+			-- changes while it's closed either (the map being shown updates everything).
 			hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
-				if LeaMapsLC["DiscoveryAreasOn"] ~= "On" then return end
+				if LeaMapsLC["DiscoveryAreasOn"] ~= "On" or not WorldMapFrame:IsShown() then return end
 				UpdateDiscBtn()
 				RefreshNormalDiscovery()
 			end)
@@ -8252,6 +8863,7 @@
 			LeaMapsLC:MakeTx(discPanel, "Colors", 16, -72)
 			LeaMapsLC:MakeTx(discPanel, "Settings", 16, -210)
 			LeaMapsLC:MakeCB(discPanel, "DiscoveryShowExplored", "Show explored areas", 16, -230, false, "If checked, discovery areas you have already explored will be shown too, with a green tint and their numbers in grey.|n|nIf unchecked, only areas you still need to discover will be shown.")
+			LeaMapsLC:MakeCB(discPanel, "DiscoveryRemember", "Remember button state", 16, -250, false, "If checked, the discovery button on or off state will be remembered between sessions.")
 
 			-- Function to apply the settings (only while the areas are shown, as nothing is drawn otherwise)
 			local function SetDiscoveryFunc()
@@ -8262,6 +8874,7 @@
 			end
 			LeaMapsCB["DiscoveryShowExplored"]:HookScript("OnClick", SetDiscoveryFunc)
 			if LeaMapsCB["DiscoveryShowExplored"].f:GetStringWidth() > 300 then LeaMapsCB["DiscoveryShowExplored"].f:SetWidth(300) end -- (Keep the label clear of the color square)
+			if LeaMapsCB["DiscoveryRemember"].f:GetStringWidth() > 300 then LeaMapsCB["DiscoveryRemember"].f:SetWidth(300) end
 
 			-- Colors (see LeaMapsLC:CreateColorPicker)
 			local function ApplyDiscColors()
@@ -8285,6 +8898,7 @@
 			-- Reset button click
 			discPanel.r:HookScript("OnClick", function()
 				LeaMapsLC["DiscoveryShowExplored"] = "Off"
+				LeaMapsLC["DiscoveryRemember"] = "Off"
 				ResetDiscColors()
 				SetDiscoveryFunc()
 				discPanel:Hide(); discPanel:Show()
@@ -8295,6 +8909,7 @@
 				if IsShiftKeyDown() and IsControlKeyDown() then
 					-- Preset profile
 					LeaMapsLC["DiscoveryShowExplored"] = "Off"
+					LeaMapsLC["DiscoveryRemember"] = "Off"
 					ResetDiscColors()
 					SetDiscoveryFunc()
 					if discPanel:IsShown() then discPanel:Hide(); discPanel:Show(); end
@@ -8315,7 +8930,15 @@
 				if WorldMapFrame:IsShown() then UpdateDiscBtn() else discBtn:Hide() end
 			end
 
-			if WorldMapFrame:IsShown() then UpdateDiscBtn() end
+			LeaMapsLC.discBtn = discBtn -- (the Gemfall map button is placed next to it)
+
+			-- Discovery areas left showing last session (Remember button state)
+			if LeaMapsLC["DiscoveryAreasOn"] == "On" then discEvents:RegisterEvent("MAP_EXPLORATION_UPDATED") end
+
+			if WorldMapFrame:IsShown() then
+				if LeaMapsLC["DiscoveryAreasOn"] == "On" then RefreshNormalDiscovery() end
+				UpdateDiscBtn()
+			end
 
 		end
 
@@ -8331,6 +8954,165 @@
 		end
 		if LeaMapsLC["ShowDiscoveryAreas"] == "On" then UpdateDiscovery() end
 		LeaMapsCB["ShowDiscoveryAreas"]:HookScript("OnClick", UpdateDiscovery)
+
+		----------------------------------------------------------------------
+		-- Show Gemfall button
+		----------------------------------------------------------------------
+
+		-- A button on the map, next to the discovery button (or in its place when that isn't shown), shows or hides
+		-- Gemfall over the map.  It's the Gamer theme's gem game, so it shares its settings, progress and best score, and
+		-- it can be played with any map theme or with Blizzard's map frame (see the Gemfall section).
+		-- The option doesn't need a reload. Keep it this way when changing this code: if the option is unchecked at login,
+		-- nothing in this section may run at login (no frames, textures, fonts, hooks, events or timers), apart from the
+		-- checkbox click hook at the end. Anything new goes in SetupGames, not at the top level of this section.
+		-- Blizzard's frames are only read, never changed.
+
+		local SetGamesState -- Function to apply the option state (set when the option is first set up)
+
+		local function SetupGames()
+
+			local tip, StyleTip = GetMapTip()
+			local gamesCovered -- The Handheld theme's power screen covers the map (the button is hidden while it does)
+
+			local gamesBtn = CreateFrame("Button", nil, WorldMapFrame.ScrollContainer)
+			gamesBtn:SetSize(32, 32)
+			StyleRoundButton(gamesBtn, "Interface\\Icons\\INV_Misc_Gem_Sapphire_02") -- Gem (the gem game)
+			gamesBtn.glyphCoords = {0.125, 0.25, 0.25, 0.5} -- Game controller in Leatrix_Maps.blp (title bar look)
+			gamesBtn.available = true
+			gamesBtn:Hide()
+
+			-- Function to place the button: next to the discovery button with the same look and size while that's shown
+			-- (to its left in the title bar, to its right in the bottom left corner of the map so it stays on the map),
+			-- otherwise where the discovery button would go
+			local function PlaceGamesBtn()
+				local disc = LeaMapsLC.discBtn
+				if disc and disc:IsShown() and not disc.fadeOut:IsPlaying() then
+					gamesBtn:ClearAllPoints()
+					gamesBtn.titleLevel = disc.titleLevel
+					local size = disc:GetWidth()
+					if IsSecret(size) or not size or size <= 0 then size = disc.inTitle and 22 or 31 end
+					gamesBtn:SetSize(size, size)
+					SetTitleLook(gamesBtn, disc.inTitle)
+					if disc.inTitle then
+						gamesBtn:SetPoint("RIGHT", disc, "LEFT", -6, 0)
+					else
+						gamesBtn:SetPoint("LEFT", disc, "RIGHT", 2, 0)
+					end
+					-- New patch: frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
+					local strata = disc:GetFrameStrata()
+					if not (LeaMapsLC.NewPatch and issecretvalue and issecretvalue(strata)) then gamesBtn:SetFrameStrata(strata) end
+				else
+					PlaceMapButton(gamesBtn)
+				end
+				SetMapButtonLevel(gamesBtn)
+			end
+
+			-- Function to show the button while the option is on and the map is shown (it glows while Gemfall is showing)
+			local function UpdateGamesBtn()
+				if LeaMapsLC["ShowGamesButton"] ~= "On" or not WorldMapFrame:IsShown() then
+					gamesBtn:Hide()
+					return
+				end
+				if gamesCovered then if not gamesBtn.fadeOut:IsPlaying() then gamesBtn:Hide() end return end -- (power screen)
+				PlaceGamesBtn()
+				gamesBtn:SetAlpha(1)
+				gamesBtn.on:SetShown(LeaMapsLC.IsGameShown())
+				ApplyTitleLook(gamesBtn)
+				gamesBtn:Show()
+			end
+
+			-- Fade out with the Handheld theme's screen when the power is turned off, and fade in with the map when the
+			-- screen shows it again (the same as the discovery button, animation groups, no OnUpdate)
+			gamesBtn.fadeOut = gamesBtn:CreateAnimationGroup()
+			gamesBtn.fadeOut:SetToFinalAlpha(true)
+			local gamesFadeOut = gamesBtn.fadeOut:CreateAnimation("Alpha")
+			gamesFadeOut:SetFromAlpha(1)
+			gamesFadeOut:SetToAlpha(0)
+			gamesFadeOut:SetDuration(0.35)
+			gamesFadeOut:SetSmoothing("OUT")
+			gamesBtn.fadeOut:SetScript("OnFinished", function() gamesBtn:Hide() end)
+			gamesBtn.fadeIn = gamesBtn:CreateAnimationGroup()
+			local gamesFadeIn = gamesBtn.fadeIn:CreateAnimation("Alpha")
+			gamesFadeIn:SetFromAlpha(0)
+			gamesFadeIn:SetToAlpha(1)
+			gamesFadeIn:SetDuration(0.5)
+			LeaMapsLC.OnGamesCover = function(covered)
+				if covered then
+					gamesCovered = true
+					gamesBtn.fadeIn:Stop()
+					if tip:GetOwner() == gamesBtn then tip:Hide() end
+					if gamesBtn:IsShown() then gamesBtn.fadeOut:Play() end
+				elseif gamesCovered then -- (once, when the boot fades into the map or the screen is hidden)
+					gamesCovered = nil
+					gamesBtn.fadeOut:Stop()
+					UpdateGamesBtn()
+					if gamesBtn:IsShown() then gamesBtn.fadeIn:Play() end
+				end
+			end
+
+			-- Show or hide Gemfall (the same as the Gamer theme's gemfall button: the board is made the first time, and it
+			-- carries on where it was left)
+			gamesBtn:SetScript("OnClick", function(self)
+				if tip:GetOwner() == self then tip:Hide() end
+				LeaMapsLC.GemToggle()
+			end)
+			gamesBtn:SetScript("OnEnter", function(self)
+				local tipScale = GameTooltip:GetScale()
+				if not IsSecret(tipScale) then tip:SetScale(tipScale) end -- (kept as it is if it can't be read)
+				-- (below it in the title bar, with the same gap as the discovery button's tooltip)
+				if self.titleLevel then tip:SetOwner(self, "ANCHOR_BOTTOM", 0, -8) else tip:SetOwner(self, "ANCHOR_LEFT") end
+				tip:SetText(L["Gemfall"])
+				if LeaMapsLC.IsGameShown() then
+					tip:AddLine(L["Click to close the game."], 1, 1, 1, true)
+				else
+					tip:AddLine(L["Click to play Gemfall on the map."], 1, 1, 1, true)
+				end
+				tip:Show()
+				StyleTip()
+			end)
+			gamesBtn:SetScript("OnLeave", function() tip:Hide() end)
+
+			----------------------------------------------------------------------
+			-- Updates
+			----------------------------------------------------------------------
+
+			-- Show the button when the map is shown, and move it when the discovery button moves or the quest log is opened
+			-- or closed (it changes what's in the title bar) (post-hooks only)
+			WorldMapFrame:HookScript("OnShow", UpdateGamesBtn)
+			LeaMapsLC.OnDiscBtnMoved = function() if WorldMapFrame:IsShown() then UpdateGamesBtn() end end
+			if QuestMapFrame then
+				QuestMapFrame:HookScript("OnShow", function() if WorldMapFrame:IsShown() then UpdateGamesBtn() end end)
+				QuestMapFrame:HookScript("OnHide", function() if WorldMapFrame:IsShown() then UpdateGamesBtn() end end)
+			end
+			-- Glow while the game is showing
+			LeaMapsLC.OnGameShown = function()
+				if gamesBtn:IsShown() then
+					gamesBtn.on:SetShown(LeaMapsLC.IsGameShown())
+					ApplyTitleLook(gamesBtn)
+				end
+			end
+
+			-- Function to apply the option state (off: the button is removed, a game that's showing carries on)
+			SetGamesState = function()
+				if tip:GetOwner() == gamesBtn then tip:Hide() end
+				if WorldMapFrame:IsShown() then UpdateGamesBtn() else gamesBtn:Hide() end
+			end
+
+			if WorldMapFrame:IsShown() then UpdateGamesBtn() end
+
+		end
+
+		-- Set up the option at login if it's on and when the option is clicked
+		local function UpdateGames()
+			if LeaMapsLC["ShowGamesButton"] == "On" and not SetGamesState and InCombatLockdown() then LeaMapsLC:AfterCombat(UpdateGames) return end -- (set up after combat)
+			if LeaMapsLC["ShowGamesButton"] == "On" and not SetGamesState then
+				SetupGames() -- (this shows the button if the map is open)
+			elseif SetGamesState then
+				SetGamesState()
+			end
+		end
+		if LeaMapsLC["ShowGamesButton"] == "On" then UpdateGames() end
+		LeaMapsCB["ShowGamesButton"]:HookScript("OnClick", UpdateGames)
 
 		end
 
@@ -8774,7 +9556,7 @@
 			-- Create configuration panel
 			local iconsPanel = LeaMapsLC:CreatePanel("Enhance player icons", "iconsPanel")
 			LeaMapsLC:MakeTx(iconsPanel, "Player arrow", 16, -72)
-			LeaMapsLC:MakeSL(iconsPanel, "PlayerArrowPercent", "Arrow Size", "Drag to set the size of your player arrow.", 100, 300, 10, 36, -112, "%.0f")
+			LeaMapsLC:MakeSL(iconsPanel, "PlayerArrowPercent", "Arrow Size", "Drag to set the size of your player arrow.", 50, 300, 10, 36, -112, "%.0f")
 			LeaMapsLC:MakeTx(iconsPanel, "Group icons", 16, -162)
 			LeaMapsLC:MakeSL(iconsPanel, "GroupIconPercent", "Icon Size", "Drag to set the size of the party and raid member icons.", 100, 300, 10, 36, -202, "%.0f")
 
@@ -10230,7 +11012,6 @@
 					local canvas = WorldMapFrame:GetCanvas()
 					local container = WorldMapFrame.ScrollContainer
 					local floor, sin, cos, abs, format = math.floor, math.sin, math.cos, math.abs, string.format
-					local poiScale = 0.7 -- Same scale as Leatrix Maps points of interest
 
 					tool = {x = 50, y = 50, rot = 0, line = ""}
 					LeaMapsLC.ArrowTool = tool
@@ -10270,48 +11051,30 @@
 					-- Icon types (same artwork and sizes as Leatrix Maps points of interest, and the line each one makes)
 					----------------------------------------------------------------------
 
-					local ltmTex = "Interface\\AddOns\\Leatrix_Maps\\Leatrix_Maps.blp"
+					-- Retail points of interest are zone crossings, chests, neutral flight points and portals, so only those are listed.
+					-- Retail pins use the atlas size (sizes are read from the atlas when the type is chosen), apart from neutral flight
+					-- points which are 28.
 					local Icons = {
-						Arrow = {atlas = "Garr_LevelUpgradeArrow", width = 48, height = 54},
-						Dungeon = {atlas = "Dungeon", size = 46},
-						Raid = {atlas = "Raid", size = 46},
-						Dunraid = {texture = ltmTex, size = 46, left = 0.375, right = 0.5, top = 0.375, bottom = 0.5},
-						FlightA = {atlas = "TaxiNode_Alliance", size = 30},
-						FlightH = {atlas = "TaxiNode_Horde", size = 30},
-						FlightN = {atlas = "TaxiNode_Neutral", size = 30},
-						Spirit = {atlas = "Vehicle-TempleofKotmogu-GreenBall", size = 28},
-						TravelA = {texture = ltmTex, size = 46, left = 0, right = 0.125, top = 0.375, bottom = 0.5},
-						TravelH = {texture = ltmTex, size = 46, left = 0.125, right = 0.25, top = 0.375, bottom = 0.5},
-						TravelN = {texture = ltmTex, size = 46, left = 0.25, right = 0.375, top = 0.375, bottom = 0.5},
-						PortalA = {atlas = "MagePortalAlliance", size = 32},
-						PortalH = {atlas = "MagePortalHorde", size = 32},
-						PortalN = {atlas = "MagePortalAlliance", size = 32},
+						Arrow = {atlas = "Garr_LevelUpgradeArrow"},
+						Chest = {atlas = "ChallengeMode-icon-chest"},
+						TaxiN = {atlas = "warfront-neutralhero-gold", size = 28},
+						PortalA = {atlas = "TaxiNode_Continent_Alliance"},
+						PortalH = {atlas = "TaxiNode_Continent_Horde"},
+						PortalN = {atlas = "TaxiNode_Continent_Neutral"},
 					}
 
-					-- Each type builds its line from x, y, rotation, destination name and map ID, and the current zone name
-					local function Travel(kind, prefix, tex)
-						return function(x, y) return format('{"%s", %s, %s, L["%s"] .. " " .. L["Destination"], nil, %s, nil, nil, nil, nil, nil, 0, nil},', kind, x, y, prefix, tex) end
-					end
-					local function Flight(kind, tex)
-						return function(x, y, r, dn, did, zone) return format('{"%s", %s, %s, L["Flight point"] .. ", " .. L["%s"], nil, %s, nil, nil},', kind, x, y, zone or "Zone", tex) end
+					-- Each type builds its line in the format of Leatrix_Maps_Icons.lua from x, y, rotation and destination name
+					-- ({kind, x, y, name, description}, and zone crossings have the rotation after the description)
+					local function Portal(kind)
+						return function(x, y) return format('{"%s", %s, %s, L["Destination"], L["Portal"]},', kind, x, y) end
 					end
 					local Types = {
-						{name = "Zone crossing", kind = "Arrow", rotate = true, build = function(x, y, r, dn, did) return format('{"Arrow", %s, %s, L["%s"], nil, arTex, nil, nil, nil, nil, nil, %s, %s},', x, y, dn or "Destination", r, did and tostring(did) or "nil") end},
-						{name = "Dungeon", kind = "Dungeon", build = function(x, y) return format('{"Dungeon", %s, %s, L["Dungeon name"], L["Dungeon"], dnTex, nil, nil},', x, y) end},
-						{name = "Raid", kind = "Raid", build = function(x, y) return format('{"Raid", %s, %s, L["Raid name"], L["Raid"], rdTex, nil, nil},', x, y) end},
-						{name = "Dungeons and raids", kind = "Dunraid", build = function(x, y) return format('{"Dunraid", %s, %s, L["Place name"], L["Dungeon and raid names"], dnTex, nil, nil},', x, y) end},
-						{name = "Flight point (Alliance)", kind = "FlightA", build = Flight("FlightA", "tATex")},
-						{name = "Flight point (Horde)", kind = "FlightH", build = Flight("FlightH", "tHTex")},
-						{name = "Flight point (Neutral)", kind = "FlightN", build = Flight("FlightN", "tNTex")},
-						{name = "Spirit healer", kind = "Spirit", build = function(x, y) return format('{"Spirit", %s, %s, L["Spirit Healer"], nil, spTex, nil, nil},', x, y) end},
-						{name = "Boat (Alliance)", kind = "TravelA", build = Travel("TravelA", "Boat to", "fATex")},
-						{name = "Boat (Horde)", kind = "TravelH", build = Travel("TravelH", "Boat to", "fHTex")},
-						{name = "Boat (Neutral)", kind = "TravelN", build = Travel("TravelN", "Boat to", "fNTex")},
-						{name = "Zeppelin (Horde)", kind = "TravelH", build = Travel("TravelH", "Zeppelin to", "fHTex")},
-						{name = "Tram (Alliance)", kind = "TravelA", build = Travel("TravelA", "Tram to", "fATex")},
-						{name = "Portal (Alliance)", kind = "PortalA", build = Travel("PortalA", "Portal to", "fATex")},
-						{name = "Portal (Horde)", kind = "PortalH", build = Travel("PortalH", "Portal to", "fHTex")},
-						{name = "Portal (Neutral)", kind = "PortalN", build = Travel("PortalN", "Portal to", "fNTex")},
+						{name = "Zone crossing", kind = "Arrow", rotate = true, build = function(x, y, r, dn) return format('{"Arrow", %s, %s, L["%s"], nil, %s},', x, y, dn or "Destination", r) end},
+						{name = "Chest", kind = "Chest", build = function(x, y) return format('{"Chest", %s, %s, L["Chest name"], L["Chest"]},', x, y) end},
+						{name = "Flight point (Neutral)", kind = "TaxiN", build = function(x, y) return format('{"TaxiN", %s, %s, L["Place name"], L["Taxi to"] .. " " .. L["Destination"]},', x, y) end},
+						{name = "Portal (Alliance)", kind = "PortalA", build = Portal("PortalA")},
+						{name = "Portal (Horde)", kind = "PortalH", build = Portal("PortalH")},
+						{name = "Portal (Neutral)", kind = "PortalN", build = Portal("PortalN")},
 					}
 					tool.type = 1
 
@@ -10436,7 +11199,10 @@
 						-- Position and size exactly as Leatrix Maps does for its pins
 						local canvasScale = WorldMapFrame:GetCanvasScale()
 						if not canvasScale or canvasScale <= 0 then return end
-						local scale = poiScale / canvasScale
+						-- (Retail pins grow from 1 to 1.2 as the map zooms in and follow the map's pin scale)
+						local zoom = WorldMapFrame.GetCanvasZoomPercent and WorldMapFrame:GetCanvasZoomPercent() or 0
+						local pinScale = WorldMapFrame.GetGlobalPinScale and WorldMapFrame:GetGlobalPinScale() or 1
+						local scale = Lerp(1, 1.2, Saturate(zoom)) * pinScale / canvasScale
 						f:SetScale(scale)
 						f:ClearAllPoints()
 						f:SetPoint("CENTER", canvas, "TOPLEFT", (canvas:GetWidth() * tool.x / 100) / scale, -(canvas:GetHeight() * tool.y / 100) / scale)
@@ -10590,7 +11356,12 @@
 						if not Types[i] then return end
 						tool.type = i
 						local icon = Icons[Types[i].kind]
-						f:SetSize(icon.width or icon.size, icon.height or icon.size)
+						local w, h = icon.width or icon.size, icon.height or icon.size
+						if not w then
+							local info = C_Texture.GetAtlasInfo(icon.atlas)
+							w, h = info and info.width or 32, info and info.height or 32
+						end
+						f:SetSize(w, h)
 						SetIconTexture(f.t, icon)
 						SetIconTexture(f.h, icon)
 						for n, b in ipairs(p.iconButtons) do b.sel:SetShown(n == i) end
@@ -10692,7 +11463,9 @@
 				LeaMapsDB["ShowIcons"] = "On"
 				LeaMapsDB["ShowCoords"] = "On"
 				LeaMapsDB["ShowDiscoveryAreas"] = "On"
+				LeaMapsDB["ShowGamesButton"] = "On"
 				LeaMapsDB["DiscoveryShowExplored"] = "Off"
+				LeaMapsDB["DiscoveryRemember"] = "Off"
 				LeaMapsDB["DiscUnexR"], LeaMapsDB["DiscUnexG"], LeaMapsDB["DiscUnexB"], LeaMapsDB["DiscUnexA"] = 1, 0.75, 0.1, 0.25
 				LeaMapsDB["DiscExpR"], LeaMapsDB["DiscExpG"], LeaMapsDB["DiscExpB"], LeaMapsDB["DiscExpA"] = 0.2, 1, 0.2, 0.22
 				LeaMapsDB["EnhancePlayerIcons"] = "Off"
@@ -10783,8 +11556,8 @@
 			LeaMapsLC:LoadVarChk("HideBlackoutFrame", "On")				-- Hide blackout frame
 			LeaMapsLC:LoadVarChk("ShowZoneMenu", "On")					-- Show zone menus
 			LeaMapsLC:LoadVarNum("MapTheme", 1, 1, 15)					-- Map theme
-			LeaMapsLC:LoadVarNum("GemBest", 0, 0, 999999999)			-- Handheld theme gem game best score
-			LeaMapsLC["GemGame"] = type(LeaMapsDB["GemGame"]) == "string" and LeaMapsDB["GemGame"] or ""	-- Handheld theme gem game in progress
+			LeaMapsLC:LoadVarNum("GemBest", 0, 0, 999999999)			-- Gemfall best score
+			LeaMapsLC["GemGame"] = type(LeaMapsDB["GemGame"]) == "string" and LeaMapsDB["GemGame"] or ""	-- Gemfall game in progress
 			LeaMapsLC:LoadVarNum("AddonLanguage", 1, 1, 12)				-- Addon language
 			LeaMapsLC:LoadVarChk("NoMapFade", "On")						-- Disable map fade
 			LeaMapsLC:LoadVarChk("NoMapEmote", "On")					-- Disable map emote
@@ -10818,9 +11591,10 @@
 			LeaMapsLC:LoadVarChk("ShowIcons", "On")						-- Show additional icons
 			LeaMapsLC:LoadVarChk("ShowCoords", "On")					-- Show coordinates
 			LeaMapsLC:LoadVarChk("ShowDiscoveryAreas", "On")			-- Show discovery button
+			LeaMapsLC:LoadVarChk("ShowGamesButton", "Off")				-- Show Gemfall button
 			LeaMapsLC:LoadVarChk("DiscoveryShowExplored", "Off")			-- Show explored areas
 			LeaMapsLC:LoadVarChk("EnhancePlayerIcons", "Off")			-- Enhance player icons
-			LeaMapsLC:LoadVarNum("PlayerArrowPercent", 100, 100, 300)	-- Player arrow size (percent of the map's own size)
+			LeaMapsLC:LoadVarNum("PlayerArrowPercent", 100, 50, 300)	-- Player arrow size (percent of the map's own size)
 			LeaMapsLC:LoadVarNum("GroupIconPercent", 100, 100, 300)		-- Group icon size (percent of the map's own size)
 			LeaMapsLC:LoadVarNum("DiscUnexR", 1, 0, 1)					-- Areas to discover color
 			LeaMapsLC:LoadVarNum("DiscUnexG", 0.75, 0, 1)
@@ -10830,9 +11604,13 @@
 			LeaMapsLC:LoadVarNum("DiscExpG", 1, 0, 1)
 			LeaMapsLC:LoadVarNum("DiscExpB", 0.2, 0, 1)
 			LeaMapsLC:LoadVarNum("DiscExpA", 0.22, 0, 1)
-			LeaMapsDB["DiscoveryHideExplored"] = nil					-- (removes the setting saved by an earlier test version)
-			LeaMapsLC["DiscoveryAreasOn"] = "Off"				-- Discovery areas shown (set by the discovery button, off at every reload and not saved)
-			LeaMapsDB["DiscoveryAreasOn"] = nil					-- (removes the setting saved by earlier versions)
+			LeaMapsLC:LoadVarChk("DiscoveryRemember", "Off")				-- Remember button state
+			-- Discovery areas shown (set by the discovery button, and only kept between sessions while Remember button state is checked)
+			if LeaMapsLC["DiscoveryRemember"] == "On" and LeaMapsLC["ShowDiscoveryAreas"] == "On" and LeaMapsDB["DiscoveryAreasOn"] == "On" then
+				LeaMapsLC["DiscoveryAreasOn"] = "On"
+			else
+				LeaMapsLC["DiscoveryAreasOn"] = "Off"
+			end
 			LeaMapsLC:LoadVarChk("CoordsBackground", "On")				-- Coordinates background
 			LeaMapsLC:LoadVarChk("HideTownCity", "On")					-- Hide town and city icons
 
@@ -10948,7 +11726,10 @@
 			LeaMapsDB["ShowIcons"] = LeaMapsLC["ShowIcons"]
 			LeaMapsDB["ShowCoords"] = LeaMapsLC["ShowCoords"]
 			LeaMapsDB["ShowDiscoveryAreas"] = LeaMapsLC["ShowDiscoveryAreas"]
+			LeaMapsDB["ShowGamesButton"] = LeaMapsLC["ShowGamesButton"]
 			LeaMapsDB["DiscoveryShowExplored"] = LeaMapsLC["DiscoveryShowExplored"]
+			LeaMapsDB["DiscoveryRemember"] = LeaMapsLC["DiscoveryRemember"]
+			LeaMapsDB["DiscoveryAreasOn"] = LeaMapsLC["DiscoveryRemember"] == "On" and LeaMapsLC["DiscoveryAreasOn"] or nil
 			LeaMapsDB["EnhancePlayerIcons"] = LeaMapsLC["EnhancePlayerIcons"]
 			LeaMapsDB["PlayerArrowPercent"] = LeaMapsLC["PlayerArrowPercent"]
 			LeaMapsDB["GroupIconPercent"] = LeaMapsLC["GroupIconPercent"]
@@ -11176,7 +11957,8 @@
 
 	LeaMapsLC:MakeTx(LeaMapsLC["Page2"], "Extras", 146, -192)
 	LeaMapsLC:MakeCB(LeaMapsLC["Page2"], "ShowDiscoveryAreas", "Show discovery button", 146, -212, false, "If checked, a button will be added to the map which lets you show discovery areas.|n|nStepping inside a discovery area will discover that area and remove the fog of war from that part of the map.  So if you want to fully explore a zone, just go to each of the discovery areas.|n|nBy default, only areas you still need to discover are shown.  You can change this in the configuration panel.")
-	LeaMapsLC:MakeCB(LeaMapsLC["Page2"], "EnhancePlayerIcons", "Enhance player icons", 146, -232, false, "If checked, you will be able to change the size of your player arrow and the group member icons on the world map.")
+	LeaMapsLC:MakeCB(LeaMapsLC["Page2"], "ShowGamesButton", "Show Gemfall button", 146, -232, false, "If checked, a button will be added to the map which lets you play Gemfall on the map, with any map theme or the default map.|n|nGemfall is the gem game from the Gamer map theme, which you can choose when using the simple map frame.|n|nGreat for passing the time in a queue, on a long flight path or a slow boat, or while the tank says 'brb' and vanishes for ten minutes.")
+	LeaMapsLC:MakeCB(LeaMapsLC["Page2"], "EnhancePlayerIcons", "Enhance player icons", 146, -252, false, "If checked, you will be able to change the size of your player arrow and the group member icons on the world map.")
 
 	-- Etched drawings on the right side of the Map and Elements pages (gold lines added to the background, the strength is
 	-- set with SetAlpha).  Each drawing is 300 by 300 and runs off the right edge of the panel and the top of the footer,
@@ -12001,7 +12783,8 @@
 				-- Checkbox and its label
 				flash:SetPoint("TOPLEFT", target, "TOPLEFT", -2, 0)
 				flash:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -2, 0)
-				flash:SetWidth(28 + math.min(target.f:GetStringWidth(), target.f:GetWidth()))
+				-- (ends just after the label, which is placed further along when there is an icon between it and the checkbox)
+				flash:SetPoint("RIGHT", target.f, "LEFT", math.min(target.f:GetStringWidth(), target.f:GetWidth()) + 2, 0)
 			elseif objType == "Slider" then
 				-- Slider and its value
 				flash:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
@@ -12103,13 +12886,15 @@
 
 			row:SetScript("OnEnter", function(self)
 				self.hl:Show()
-				if self.tipsource then LeaMapsLC.TipSee(self) end
+				if self.tipsource then LeaMapsLC.TipSee(self, results) end -- (placed next to the results page, not the scroll child which moves when scrolled)
 			end)
 			row:SetScript("OnLeave", function(self)
 				self.hl:Hide()
 				LeaMapsLC.HideTip()
 			end)
 			row:SetScript("OnClick", function(self)
+				-- Ignore clicks with shift or control held (a setting is opened with its cogwheel, which would use the preset profile)
+				if IsShiftKeyDown() or IsControlKeyDown() then return end
 				if self.kind == "option" then
 					ShowOption(self.data)
 				elseif self.kind == "sub" then
@@ -12337,10 +13122,21 @@
 		eb:SetScript("OnEnter", UpdateBox)
 		eb:SetScript("OnLeave", UpdateBox)
 
+		-- Remember where the results were scrolled to when they're hidden (pressing enter shows them there again)
+		local savedScroll = 0
+		results:HookScript("OnHide", function() savedScroll = scrollFrame:GetVerticalScroll() end)
+
 		-- Return to the last options page
 		local function ShowLastPage()
 			results:Hide()
 			LeaMapsLC["Page" .. (LeaMapsLC["LeaStartPage"] or 0)]:Show()
+		end
+
+		-- Show the results page for a search
+		local function OpenResults(query)
+			for i = 0, numPages do LeaMapsLC["Page" .. i]:Hide() end
+			results:Show()
+			ShowResults(query)
 		end
 
 		-- Clear the search and return to the last page
@@ -12360,20 +13156,36 @@
 			if query == "" then
 				ShowLastPage()
 			else
-				for i = 0, numPages do LeaMapsLC["Page" .. i]:Hide() end
-				results:Show()
-				ShowResults(query)
+				OpenResults(query)
 			end
 		end)
 
-		-- Escape clears the search, enter takes focus off the editbox
-		eb:SetScript("OnEscapePressed", ClearSearch)
-		eb:SetScript("OnEnterPressed", eb.ClearFocus)
+		-- Show the results for the search text again, scrolled to where they were (used when enter is pressed)
+		local function ShowResultsAgain()
+			local query = strtrim(eb:GetText())
+			if query == "" or results:IsShown() then return end
+			local scroll = savedScroll
+			OpenResults(query)
+			-- Keep the position inside the list (it can be shorter if settings have changed) and set it again on the next
+			-- frame in case the scroll range hasn't updated yet
+			scroll = math.min(scroll, math.max(scrollChild:GetHeight() - scrollFrame:GetHeight(), 0))
+			scrollFrame:SetVerticalScroll(scroll)
+			C_Timer.After(0, function()
+				if results:IsShown() then scrollFrame:SetVerticalScroll(scroll) end
+			end)
+		end
 
-		-- Clear the search when the panel is closed (the index is built again next time, it uses the panels that exist then)
+		-- Escape clears the search, enter takes focus off the editbox and shows the results again if they're hidden
+		eb:SetScript("OnEscapePressed", ClearSearch)
+		eb:SetScript("OnEnterPressed", function(self)
+			self:ClearFocus()
+			ShowResultsAgain()
+		end)
+
+		-- Hide the results when the panel is hidden (the search text is kept until it's cleared, and the index is built
+		-- again next time, it uses the panels that exist then)
 		PageF:HookScript("OnHide", function()
 			results:Hide()
-			eb:SetText("")
 			eb:ClearFocus()
 			UpdateBox()
 			index = nil
