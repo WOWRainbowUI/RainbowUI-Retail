@@ -1,7 +1,15 @@
 # Syndicator
 
-## [294](https://github.com/TheMouseNest/Syndicator/tree/294) (2026-12-01)
-[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/293...294) 
+## [295](https://github.com/TheMouseNest/Syndicator/tree/295) (2026-12-07)
+[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/294...295) 
 
-- Update toc for 12.1.7  
-- Remove unused code  
+- Simplify  
+- Fix the patterns  
+- Final tweaks to spell damage keywords  
+- Fix again  
+- Fix another typo  
+- Fix typo  
+- Modify damage school search to use keywords  
+- Enable searching for damage school  
+- Fix wrong constant  
+- Remove global locales table and deduplicate  

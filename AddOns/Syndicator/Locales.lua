@@ -1,3 +1,5 @@
+---@class addonTableBaganator
+local addonTable = select(2, ...)
 local Locales = {
   enUS = {},
   frFR = {},
@@ -12,7 +14,7 @@ local Locales = {
   itIT = {},
 }
 
-SYNDICATOR_LOCALES = Locales
+addonTable.AllLocales = Locales
 
 local L = Locales.enUS
 
@@ -169,6 +171,7 @@ L["GROUP_RECIPE"] = "Recipe"
 L["GROUP_CONSUMABLE"] = "Consumable"
 L["GROUP_BINDING_TYPE"] = "Binding Type"
 L["GROUP_PROFESSION_TOOL"] = "Profession Tool"
+L["GROUP_DAMAGE_TYPE"] = "Damage Type"
 
 L["SEARCHED_EVERYWHERE_COLON"] = "Searched Everywhere:"
 L["CANNOT_SEARCH_BY_ITEM_LINK"] = "Cannot search by item link"
