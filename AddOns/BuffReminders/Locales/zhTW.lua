@@ -1586,3 +1586,16 @@ L["BuffPanel.SleepingBagMinutes.Inherited"] = "沿用設定"
 L["BuffPanel.SleepingBagMinutes.Desc"] = "設定睡袋增益剩餘多少分鐘時提醒。選擇沿用設定時，使用到期提醒設定。"
 
 L["CustomBuff.Action.MacroHint"] = "例如 /use item:12345\n/use 13"
+
+-- RainbowUI: complete active Traditional Chinese author keys.
+L["BuffRow.Option.Reagents"] = "材料"
+L["BuffPanel.ShamanImbue.Hint"] = "選擇各天賦組點擊時要施放的武器附魔；若該列留空，則施放第一個已學會的附魔。"
+L["CustomBuff.ItemIDs"] = "物品 ID"
+L["CustomBuff.ItemCooldown.Any"] = "不限"
+L["BuffPanel.MageArmor.Hint"] = "選擇各種情況下要使用的護甲；任何護甲都符合要求。"
+L["Menu.UnsnoozeAll"] = "解除所有提醒的暫停"
+L["CustomBuff.Share.Items"] = "物品："
+L["CustomBuff.ItemCooldown.OnCooldown"] = "冷卻中"
+L["CustomBuff.Tab.When"] = "顯示時機"
+L["CustomBuff.Tab.Use"] = "使用"
+L["CustomBuff.ItemCooldown.OffCooldown"] = "冷卻完畢"
