@@ -18,39 +18,39 @@ local rowWidth, rowHeight, rowSpacing = 234, 23, 2
 local fontsize = 10
 
 function CCS.UpdateMoveSpeed() 
-
 	local rowFrame = _G["CCS_Row_general_movespeed"]
-	
+	local fallback = "|cffffd100<" .. L["Secret"] .. ">|r"
     if not rowFrame or not option("showcharacterstats") then return end
 
 	if CCS.AreSecretsDisabled() then 
 		if CCS.CurrentVersion == CCS.FOREVER then
 			local targetValue = CCS.GetBlizzardStatValue(STAT_MOVEMENT_SPEED)
-			rowFrame.rightText = targetValue or ("|cffffd100<" .. L["Secret"] .. ">|r")
+			rowFrame.rightText:SetText(targetValue or fallback)
+		else
+			rowFrame.rightText:SetText(fallback)
 		end
 		return 
+	else
+		local currentSpeed, runSpeed, flightSpeed, swimSpeed = GetUnitSpeed("player");
+		runSpeed = runSpeed/BASE_MOVEMENT_SPEED*100;
+		flightSpeed = flightSpeed/BASE_MOVEMENT_SPEED*100;
+		swimSpeed = swimSpeed/BASE_MOVEMENT_SPEED*100;
+		currentSpeed = currentSpeed/BASE_MOVEMENT_SPEED*100;
+		local speed = runSpeed;
+		
+		if (UnitInVehicle("player")) then
+			local vehicleSpeed = GetUnitSpeed("Vehicle")/BASE_MOVEMENT_SPEED*100;
+			speed = vehicleSpeed
+		elseif IsSwimming("player") then speed = swimSpeed;
+		elseif UnitOnTaxi("player") then speed = currentSpeed;
+		elseif IsFlying("player") then speed = flightSpeed;
+		end
+
+		local speedtext = string.format("%.0f%%", speed)
+		rowFrame.rightText:SetText(speedtext)
+
+		return speedtext
 	end
-    
-    local currentSpeed, runSpeed, flightSpeed, swimSpeed = GetUnitSpeed("player");
-    runSpeed = runSpeed/BASE_MOVEMENT_SPEED*100;
-    flightSpeed = flightSpeed/BASE_MOVEMENT_SPEED*100;
-    swimSpeed = swimSpeed/BASE_MOVEMENT_SPEED*100;
-    currentSpeed = currentSpeed/BASE_MOVEMENT_SPEED*100;
-    local speed = runSpeed;
-    
-    if (UnitInVehicle("player")) then
-        local vehicleSpeed = GetUnitSpeed("Vehicle")/BASE_MOVEMENT_SPEED*100;
-        speed = vehicleSpeed
-    elseif IsSwimming("player") then speed = swimSpeed;
-    elseif UnitOnTaxi("player") then speed = currentSpeed;
-    elseif IsFlying("player") then speed = flightSpeed;
-    end
-
-	local speedtext = string.format("%.0f%%", speed)
-    rowFrame.rightText:SetText(speedtext)
-
-	return speedtext
-
 end
 
 -- Blizzard's official DR brackets (percent caps + multipliers)  This is from Blizzard and wowhead.
@@ -3790,7 +3790,7 @@ function CCS.CharacterStatsEventHandler(event, ...)
     
     if event == "PLAYER_STARTED_LOOKING" or event == "PLAYER_STARTED_TURNING" or 
        event == "PLAYER_STOPPED_LOOKING" or event == "PLAYER_STOPPED_TURNING" then
-        if not InCombatLockdown() and CharacterFrame:IsVisible() then
+        if CharacterFrame:IsVisible() then
             CCS.UpdateMoveSpeed()
         end
         return

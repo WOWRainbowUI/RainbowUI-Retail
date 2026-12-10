@@ -1279,12 +1279,13 @@ function module:SetupBlizzardFrameOverrides()
     CharacterFrameInsetRight:SetPoint("TOPLEFT", CharacterFrameInset, "TOPRIGHT", 1, 0);
     CharacterFrameInsetRight:SetPoint("BOTTOMRIGHT", CharacterFrameBg, "BOTTOMRIGHT", -4, 4);    
 
-    CharacterFrameModeTabs:SetScale(.8)
+    local tab_scale = option("tab_scale") or 1
+    CharacterFrameModeTabs:SetScale(.8 * tab_scale)
     CharacterFrameModeTabs:SetFrameLevel(9001)
 
     if option("skinchartabs") then
         CharacterFrameModeTabs:ClearAllPoints()
-        CharacterFrameModeTabs:SetPoint("TOPLEFT", CharacterFrameBg,"BOTTOMLEFT", 50, 2)
+        CharacterFrameModeTabs:SetPoint("TOPLEFT", CharacterFrameBg,"BOTTOMLEFT", 50/tab_scale, 2/tab_scale)
         CharacterFrameModeTab2:ClearAllPoints()
         CharacterFrameModeTab3:ClearAllPoints()
         CharacterFrameModeTab4:ClearAllPoints()
@@ -1669,13 +1670,20 @@ function module:ApplyDynamicLayout()
 	--------------------------------
 	-- Only process character sheet scale
 	--------------------------------
-
     if CCS.lastChangedOption == nil or CCS.lastChangedOption == "sheetscale" then
 		if scaling ~= 1 or (scaling == 1 and CharacterFrame:GetScale() ~= 1) then -- If scaling is 1, then we can let other addons adjust the sheet scale.
 			CharacterFrame:SetScale(scaling); 
 		end
 		if ccs_sf then ccs_sf:SetScale(.69); end
 	end
+
+    local tab_scale = option("tab_scale") or 1
+    CharacterFrameModeTabs:SetScale(.8 * tab_scale)
+
+    if option("skinchartabs") then
+        CharacterFrameModeTabs:ClearAllPoints()
+        CharacterFrameModeTabs:SetPoint("TOPLEFT", CharacterFrameBg, "BOTTOMLEFT", 50/tab_scale, 2/tab_scale)
+    end
     
     if option("hideshowchbtn") == true then modelbtn:Hide() else modelbtn:Show() end
     

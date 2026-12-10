@@ -258,8 +258,9 @@ local function LootSpecInit()
                         if link then
                             CCS.tooltip:SetHyperlink(link)
                         else
-                            CCS.tooltip:AddDoubleLine(name, spellid, 1, 1, 1, 1, 1, 1) 
-                            CCS.tooltip:AddLine(description, nil, nil, nil, true)   
+                            --CCS.tooltip:AddDoubleLine(name, spellid, 1, 1, 1, 1, 1, 1) 
+                            CCS.tooltip:AddLine(name, nil, nil, nil, true) 
+                            --CCS.tooltip:AddLine(description, nil, nil, nil, true)   
                         end
                         CCS.tooltip:Show()
                 end)
@@ -1577,8 +1578,8 @@ function module:SetupBlizzardFrameOverrides()
     CharacterFrameTab1.Text:SetTextColor(1,1,1,1)
     CharacterFrameTab2.Text:SetTextColor(1,1,1,1)
     CharacterFrameTab3.Text:SetTextColor(1,1,1,1)
-
-    CharacterFrameTab1:SetPoint("TOPLEFT", CharacterFrame, "BOTTOMLEFT", 35, 2)
+    local tab_scale = option("tab_scale") or 1
+    CharacterFrameTab1:SetPoint("TOPLEFT", CharacterFrame, "BOTTOMLEFT", 35/tab_scale, 2/tab_scale)
     CharacterFrameTab1.Left:ClearAllPoints()
     CharacterFrameTab1.LeftActive:ClearAllPoints()
     CharacterFrameTab1.LeftHighlight:ClearAllPoints()
@@ -1934,6 +1935,9 @@ function module:ApplyDynamicLayout()
 	end
     
     if option("hideshowchbtn") == true then modelbtn:Hide() else modelbtn:Show() end
+
+    local tab_scale = option("tab_scale") or 1
+    CharacterFrameTab1:SetPoint("TOPLEFT", CharacterFrame, "BOTTOMLEFT", 35/tab_scale, 2/tab_scale)
     
 	--------------------------------
 	-- Only process hide icon borders
