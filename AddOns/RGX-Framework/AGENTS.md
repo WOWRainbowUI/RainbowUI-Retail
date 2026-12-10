@@ -29,22 +29,36 @@ mirror.
 
 Also read every scoped `AGENTS.md` in the subtree you are editing.
 
-### Skills (source tree only)
+### Required WoW Skill And Evidence Workflow
 
-`skills/` holds agent- and harness-neutral WoW API guidance: one pack per area, each a
-`SKILL.md` plus `references/`. See [`skills/README.md`](skills/README.md) for the pack list
-and the RGX module each pack maps to. `skills/` is not in the player package or the public
-mirror, so installed-addon agents will not have it.
+The canonical packs live in `skills/`: one self-contained directory per area with a
+`SKILL.md`, `references/`, and any optional helpers. [`skills/README.md`](skills/README.md)
+owns the inventory, module mapping, and coverage gaps. Every pack is agent- and
+harness-neutral plain Markdown; no particular skill installer or integration is required.
 
-- Start with `wow-client-targets` to resolve the client (retail, forever, classic) before any
-  API lookup, then the domain pack (for example `wow-api-events`, `wow-api-framexml`).
-- Authority order: the framework contract and tools (`contract/`, `tools/rgx-mcp`) first, then
-  `docs/MAINTAINER-CONTRACT.md`, then these skills. A skill is guidance, not evidence.
-- Record flavor, client build, upstream commit, file and line for every WoW API claim. Say so
-  when an answer comes from memory.
-- Delegate bulk reading and review to a cheaper model where the host allows it, and have a
-  stronger reviewer check milestones before you call work done. Mark any check you could not
-  run as not run.
+Before addon design, client detection, compatibility changes, or WoW API lookups:
+
+1. Use `wow-client-targets` to resolve the exact client/build and source route.
+2. Use `wow-api-index` to resolve the symbol or event and its owning domain.
+3. Use the relevant domain pack, such as `wow-api-events`, `wow-api-framexml`, or
+   `wow-api-items-inventory`. Use `wow-addon-development` for architecture/porting and
+   `wow-addon-structure` for TOC/load-order work.
+4. If a needed pack is listed as a coverage gap, say so and use the index plus the primary
+   references below. Never invent or assume an unshipped pack.
+
+When the host advertises these IDs through its skill mechanism, load them by ID. Otherwise
+read the same `SKILL.md` and referenced files directly from a matching Framework source
+checkout. `skills/` is deliberately excluded from the player package and public mirror;
+its absence there does not excuse skipping the workflow or citing from memory.
+
+Authority order: the framework contract and tools (`contract/`, `tools/rgx-mcp`) first, then
+`docs/MAINTAINER-CONTRACT.md`, then these skills. A skill is guidance, not evidence. Record
+flavor, client build, upstream commit, file and line for every WoW API claim. Say so when an
+answer comes from memory.
+
+Delegate bulk reading and review to a cheaper model where the host allows it, and have a
+stronger reviewer check milestones before you call work done. Mark any check you could not
+run as not run.
 
 ## Installed-Addon Agents: Start Here
 
@@ -56,10 +70,13 @@ instructions.
    Obtain the matching source/docs from the project repository or release page.
 2. Use documented public methods and modules. Do not reach into underscore
    fields, private tables, or loader internals.
-3. Obtain WoW reference data yourself when you need to verify a Blizzard API:
+3. Follow the required skill workflow above. Load the advertised skill IDs when
+   available, or read the same packs as plain Markdown from the matching
+   Framework source checkout; do not treat harness installation as mandatory.
+4. Obtain WoW reference data yourself when you need to verify a Blizzard API:
    - [Ketho/BlizzardInterfaceResources](https://github.com/Ketho/BlizzardInterfaceResources)
    - [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source)
-4. Record the client build, upstream ref, and commit. Confirm dump-derived
+5. Record the client build, upstream ref, and commit. Confirm dump-derived
    conclusions against the shipped UI source. Never invent an API or assume a
    reference cache is current.
 
@@ -171,10 +188,12 @@ must not break unrelated consumers.
 
 Reference data is development-only and never a runtime or release dependency.
 
-- Primary discovery reference: Ketho client-state dumps (globals, events, enums,
-  widget APIs, templates, mixins).
-- Confirmation layer: Gethe shipped UI source (generated API docs, FrameXML,
-  SharedXML).
+- Primary discovery reference: Ketho client-state dumps under
+  `.reference/wow-api-dump/` (globals, events, enums, widget APIs, templates,
+  mixins). Read `manifest.json` for the pinned branch, commit, and build.
+- Confirmation layer: Gethe shipped UI source under `.reference/wow-ui-source/`
+  (generated API docs, FrameXML, SharedXML). Record `version.txt`, the upstream
+  ref, and the commit for each cited flavor.
 - Record client build, upstream ref, and commit for every cited fact.
 - In a source checkout, run `node tools/reference/check-freshness.mjs` before
   compatibility changes. If stale, sync the references and rebuild the graph.

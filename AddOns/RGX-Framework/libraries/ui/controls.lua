@@ -407,7 +407,13 @@ function UI:CreateSlider(parent, options)
 		local trackWidth = track:GetWidth()
 		if trackWidth < 1 then return false end
 		local pct = math.max(0, math.min(1, valueToPercent(current)))
-		local thumbX = trackWidth * pct
+		-- Travel the thumb's centre between its own half-width and
+		-- (trackWidth - half): at 0% and 100% the thumb used to overhang
+		-- the track into the card inset, which read as misaligned rows
+		-- across every consumer.
+		local half = (thumb.GetWidth and thumb:GetWidth() or 8) / 2
+		if half < 1 or half * 2 > trackWidth then half = 0 end
+		local thumbX = half + (trackWidth - half * 2) * pct
 		local fillW = math.max(4, trackWidth * pct)
 		if showProgress then fill:SetWidth(fillW) end
 		thumb:ClearAllPoints()
@@ -671,8 +677,13 @@ function UI:CreateVolumeSlider(parent, options)
 			end
 			local fillW = math.max(4, trackWidth * pct)
 			fill:SetWidth(fillW)
+			-- Same clamped travel as UI:CreateSlider so compact volume
+			-- rows and full-width sliders share one alignment contract.
+			local half = (thumb.GetWidth and thumb:GetWidth() or 8) / 2
+			if half < 1 or half * 2 >= trackWidth then half = 0 end
+			local thumbX = half + (trackWidth - half * 2) * pct
 			thumb:ClearAllPoints()
-			thumb:SetPoint("CENTER", track, "LEFT", fillW, 0)
+			thumb:SetPoint("CENTER", track, "LEFT", thumbX, 0)
 			label:SetText(volume:gsub("^%l", string.upper))
 			return true
 	end

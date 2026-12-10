@@ -19,6 +19,7 @@
 --   Combat:OnPlayerHealed(function(amount, spellName) ... end)
 --   Combat:OnCrit(function(amount, spellName) ... end)
 --   Combat:OnCritHeal(function(amount, spellName) ... end)
+--   Combat:OnCritHealReceived(function(amount, spellName, sourceName) ... end)
 --   Combat:OnKillingBlow(function(victimName) ... end)   -- alias: OnKill
 --
 --   -- Health / resource thresholds (fires on first crossing only)
@@ -32,6 +33,7 @@
 --   Combat:OnProc(function() ... end)                 -- UNIT_AURA gained on player
 --
 --   -- Encounter / PvP
+--   Combat:OnEncounterStart(function(encounterID, name, diffID, groupSize) ... end)
 --   Combat:OnEncounterEnd(function(encounterID, name, diffID, groupSize, success) ... end)
 --   Combat:OnEncounterVictory(function(encounterID, name, diffID, groupSize) ... end)
 --   Combat:OnPvPVictory(function() ... end)
@@ -65,12 +67,14 @@ Combat._onPlayerDamaged    = {}
 Combat._onPlayerHealed     = {}
 Combat._onCrit             = {}
 Combat._onCritHeal         = {}
+Combat._onCritHealReceived = {}
 Combat._onLowHealth        = {}
 Combat._onExecuteWindow    = {}
 Combat._onResourceCapped   = {}
 Combat._onResourceLow      = {}
 Combat._onTargetLost       = {}
 Combat._onProc             = {}
+Combat._onEncounterStart   = {}
 Combat._onEncounterEnd     = {}
 Combat._onEncounterVictory = {}
 Combat._onPvPVictory       = {}
@@ -183,6 +187,10 @@ function Combat:OnCrit(fn)    return AddCb(self._onCrit, fn)          end
 -- fn(amount, spellName)
 function Combat:OnCritHeal(fn) return AddCb(self._onCritHeal, fn)     end
 
+-- Fired when a heal crits ON the player (destination is the player).
+-- fn(amount, spellName, sourceName)
+function Combat:OnCritHealReceived(fn) return AddCb(self._onCritHealReceived, fn) end
+
 -- Fired when the player's health drops below 35% (threshold crossing only).
 -- fn(pct)  where pct is 0..1
 function Combat:OnLowHealth(fn)       return AddCb(self._onLowHealth,      fn) end
@@ -209,6 +217,10 @@ function Combat:OnProc(fn)            return AddCb(self._onProc,           fn) e
 
 -- Fired at the end of a raid/dungeon encounter (any outcome).
 -- fn(encounterID, encounterName, difficultyID, groupSize, success)
+-- Fired at the start of a raid/dungeon encounter.
+-- fn(encounterID, encounterName, difficultyID, groupSize)
+function Combat:OnEncounterStart(fn)  return AddCb(self._onEncounterStart,   fn) end
+
 function Combat:OnEncounterEnd(fn)    return AddCb(self._onEncounterEnd,     fn) end
 
 -- Fired at the end of a raid/dungeon encounter when the group wins.
@@ -442,8 +454,13 @@ handlers["SPELL_HEAL"] = function(...)
           spellId, spellName, spellSchool,
           amount, overheal, absorbed, critical = ...
 
-    if sourceGUID == GetPlayerGUID() and critical then
-        Fire(Combat._onCritHeal, amount, spellName)
+    if critical then
+        if sourceGUID == GetPlayerGUID() then
+            Fire(Combat._onCritHeal, amount, spellName)
+        end
+        if destGUID == GetPlayerGUID() then
+            Fire(Combat._onCritHealReceived, amount, spellName, sourceName)
+        end
     end
 end
 handlers["SPELL_PERIODIC_HEAL"] = handlers["SPELL_HEAL"]
@@ -622,6 +639,11 @@ function Combat:Init()
             Auras:OnRemoved(OnAuraChanged)
         end
     end
+
+    -- Encounter start
+    RGX:RegisterEvent("ENCOUNTER_START", function(_, encounterID, encounterName, difficultyID, groupSize)
+        Fire(Combat._onEncounterStart, encounterID, encounterName, difficultyID, groupSize)
+    end)
 
     -- Encounter end
     RGX:RegisterEvent("ENCOUNTER_END", function(_, encounterID, encounterName, difficultyID, groupSize, success)
