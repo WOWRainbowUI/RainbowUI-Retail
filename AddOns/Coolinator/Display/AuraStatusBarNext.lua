@@ -158,6 +158,7 @@ function addonTable.Display.AuraStatusBarNextMixin:Setup(details)
   self.include = {
     includeSpellIDs = {[self.details.resource.spellID] = true},
     isFromPlayerOrPlayerPet = true,
+    maxDuration = math.huge,
   }
 
   local linked = addonTable.Utilities.GetAltAuras(details.resource.spellID)

@@ -56,7 +56,9 @@ function addonTable.Core.GetCDMMappingAuras()
       auraMapping[C_Spell.GetBaseSpell(info.overrideTooltipSpellID)] = cdmID
     end
     for _, spellID in ipairs(info.linkedSpellIDs) do
-      auraMapping[spellID] = cdmID
+      if not auraMapping[spellID] then
+        auraMapping[spellID] = cdmID
+      end
     end
   end
 

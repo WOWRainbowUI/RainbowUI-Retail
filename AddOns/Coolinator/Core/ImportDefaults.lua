@@ -257,11 +257,13 @@ function addonTable.Core.GenerateDefaultActionBarAuras()
   for _, id in ipairs(allAbilities) do
     local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(id)
     if info.selfAura then
+      local seen = {}
       local seenIDs = {}
       local applicableAuras = {}
       if info.linkedSpellIDs then
         for _, spellID in ipairs(info.linkedSpellIDs) do
-          if auraCheck[spellID] and not seenIDs[auraCheck[spellID]] then
+          if auraCheck[spellID] and not seenIDs[auraCheck[spellID]] and not seen[spellID] then
+            seen[spellID] = true
             seenIDs[auraCheck[spellID]] = true
             table.insert(applicableAuras, spellID)
             break
@@ -272,15 +274,16 @@ function addonTable.Core.GenerateDefaultActionBarAuras()
       local originalSpell = addonTable.Core.GetSpellFromCDMInfo(info)
       local baseSpellID = C_Spell.GetBaseSpell(originalSpell)
 
-      if auraCheck[baseSpellID] and tIndexOf(applicableAuras, baseSpellID) == nil then
+      if auraCheck[baseSpellID] and tIndexOf(applicableAuras, baseSpellID) == nil and not seen[baseSpellID] then
+        seen[baseSpellID] = true
         table.insert(applicableAuras, baseSpellID)
       end
-      if auraCheck[originalSpell] and tIndexOf(applicableAuras, originalSpell) == nil then
+      if auraCheck[originalSpell] and tIndexOf(applicableAuras, originalSpell) == nil and not seen[originalSpell] then
+        seen[originalSpell] = true
         table.insert(applicableAuras, originalSpell)
       end
 
       if #applicableAuras > 1 then
-        local seen = {}
         local details = CopyTable(stack)
         for _, spellID in ipairs(applicableAuras) do
           if not seen[spellID] then
