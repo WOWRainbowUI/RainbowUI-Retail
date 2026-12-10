@@ -117,7 +117,7 @@ function addonTable.Display.CastBarMixin:OnEvent(eventName, ...)
   elseif eventName == "UNIT_SPELLCAST_DELAYED" or eventName == "UNIT_SPELLCAST_CHANNEL_UPDATE" or eventName == "UNIT_SPELLCAST_EMPOWER_UPDATE" then
     local _unitTarget, _castGUID, _spellID, castID = ...
     if self.castID == castID then
-      self:UpdateForCast(true)
+      self:UpdateForCast(eventName == "UNIT_SPELLCAST_DELAYED")
     end
   elseif eventName == "UNIT_SPELLCAST_INTERRUPTIBLE" or eventName == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
     if self.castID then

@@ -141,7 +141,7 @@ function addonTable.Designer.ActionBarsMixin:Layout()
 
             if details then
               GameTooltip_SetDefaultAnchor(GameTooltip, widget)
-              GameTooltip:SetSpellByID(details.resource and details.resource.spellID or details.entries[2].resource.spellID)
+              GameTooltip:SetSpellByID(details.resource and details.resource.spellID or details.entries[#details.entries].resource.spellID)
               GameTooltip:AddLine(GREEN_FONT_COLOR:WrapTextInColorCode(addonTable.Locales.CURRENTLY_ASSIGNED_AURA))
               GameTooltip:Show()
             end
@@ -183,9 +183,18 @@ end
 function addonTable.Designer.ActionBarsMixin:AddEntryToInsert(rootDescription, origin, inserter, noGroups)
   local insertDescriptor = rootDescription
   if origin then
-    rootDescription:CreateButton(addonTable.Locales.OPTIONS, function()
-      addonTable.CallbackRegistry:TriggerEvent("Designer.Options", {origin})
-    end)
+    if origin.kind == "stack" then
+      local options = rootDescription:CreateButton(addonTable.Locales.OPTIONS)
+      for _, e in ipairs(origin.entries) do
+        options:CreateButton(addonTable.Designer.GetLabel(e), function()
+          addonTable.CallbackRegistry:TriggerEvent("Designer.Options", {e})
+        end)
+      end
+    else
+      rootDescription:CreateButton(addonTable.Locales.OPTIONS, function()
+        addonTable.CallbackRegistry:TriggerEvent("Designer.Options", {origin})
+      end)
+    end
     insertDescriptor = rootDescription:CreateButton(addonTable.Locales.REPLACE)
   end
   insertDescriptor:CreateButton(addonTable.Locales.AURA, function()

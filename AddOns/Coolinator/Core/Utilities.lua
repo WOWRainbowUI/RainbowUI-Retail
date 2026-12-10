@@ -122,9 +122,19 @@ local function BasicIsAbilitySpellKnown(spellID)
 end
 
 local function AurasFromCDM(spellID)
-  if addonTable.State.CDM.auraMap[spellID] then
-    local cooldownInfo = C_CooldownViewer.GetCooldownViewerCooldownInfo(addonTable.State.CDM.auraMap[spellID])
-    return cooldownInfo.linkedSpellIDs
+  local auraMap = addonTable.State.CDM.auraMap
+  local cdmID = auraMap[spellID]
+  if cdmID then
+    local cooldownInfo = C_CooldownViewer.GetCooldownViewerCooldownInfo(auraMap[spellID])
+    local linked = cooldownInfo.linkedSpellIDs
+    if linked then
+      for i = #linked, 1, -1 do
+        if auraMap[linked[i]] ~= cdmID then
+          table.remove(linked, i)
+        end
+      end
+      return linked
+    end
   end
 end
 

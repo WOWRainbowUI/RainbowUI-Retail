@@ -1,6 +1,6 @@
 ## Interface: 120107, 120105, 16001
 ## Title: Coolinator
-## Version: 192
+## Version: 194
 ## Author: plusmouse
 ## OptionalDeps: Masque
 ## PrivateSavedVariables: 1
