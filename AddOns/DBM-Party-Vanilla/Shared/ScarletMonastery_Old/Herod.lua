@@ -1,7 +1,7 @@
 local mod	= DBM:NewMod("Herod", "DBM-Party-Vanilla", DBM:IsPostCata() and 17 or 12)
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20261019224209")
+mod:SetRevision("20261123141332")
 if DBM:IsForever() then
 	mod:EnableGenericTrash()
 end
@@ -33,8 +33,8 @@ else
 	end
 
 	function mod:SPELL_AURA_APPLIED(args)
-		if args:IsSpell(8269) and args:IsDestTypeHostile() and self:AntiSpam(3, 1) then
-			if self.Options.SpecWarn8269run then
+		if args:IsSpell(8989) and args:IsDestTypeHostile() and self:AntiSpam(3, 1) then
+			if self.Options.SpecWarn8989run then
 				specWarnWhirlwind:Show()
 				specWarnWhirlwind:Play("justrun")
 			else

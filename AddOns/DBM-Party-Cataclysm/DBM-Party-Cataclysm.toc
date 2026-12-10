@@ -1,4 +1,4 @@
-## Interface: 120107, 40402, 50504
+## Interface: 120107, 40402, 50504, 120200
 ## AllowLoadGameType: cata, mists, standard
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Dungeons (Cata)|r
@@ -10,8 +10,7 @@
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0던전 (대격변)|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c05Masmorras-Cata|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cffc030c0Подземелья (Катаклизм)|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (大地的裂变)|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (浩劫與重生)|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (大地的裂变)|r
 ## Author: MysticalOS
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core
@@ -40,11 +39,13 @@
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 ## X-DBM-Mod-MinExpansion: 3
 ## X-Curse-Project-ID: 314994
-## Version: r273
+## Version: r274
+
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-浩劫與重生|r
 
 localization.en.lua
-localization.tw.lua
-localization.cn.lua
+localization.tw.lua [AllowLoadTextLocale zhTW]
+localization.cn.lua [AllowLoadTextLocale zhCN]
 BlackrockCaverns\RomoggBonecrusher.lua
 BlackrockCaverns\Corla.lua
 BlackrockCaverns\KarshSteelbender.lua
@@ -119,7 +120,3 @@ HourOfTwilight\Arcurion.lua
 HourOfTwilight\AsiraDawnslayer.lua
 HourOfTwilight\Benedictus.lua
 GrimBatol\GrimBatolTrash.lua [AllowLoadGameType standard]
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (浩劫與重生)|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-浩劫與重生|r

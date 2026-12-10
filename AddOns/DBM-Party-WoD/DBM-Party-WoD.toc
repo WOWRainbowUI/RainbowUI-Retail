@@ -1,4 +1,4 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## AllowLoadGameType: standard
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Dungeons (WoD)|r
@@ -10,8 +10,7 @@
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0던전 (드군)|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Masmorras (WoD)|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cffc030c0Подземелья (Дренор)|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (德拉诺之王)|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (德拉諾之霸)|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (德拉诺之王)|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core
 ## SavedVariables: DBMPartyWoD_AllSavedVars
@@ -37,12 +36,14 @@
 ## X-DBM-Mod-MapID: 1182, 1175, 1208, 1195, 1279, 1176, 1209, 1358
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 ## X-Curse-Project-ID: 314994
-## Version: r273
+## Version: r274
 ## X-DBM-Mod-MinExpansion: 5
 
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-德拉諾之霸|r
+
 localization.en.lua
-localization.tw.lua
-localization.cn.lua
+localization.tw.lua [AllowLoadTextLocale zhTW]
+localization.cn.lua [AllowLoadTextLocale zhCN]
 Auchindoun\AuchTrash.lua
 Auchindoun\ProtectorOfAuch.lua
 Auchindoun\Nyami.lua
@@ -61,6 +62,7 @@ IronDocks\Nokgar.lua
 IronDocks\GrimrailEnforcers.lua
 IronDocks\Oshir.lua
 IronDocks\Skulloc.lua
+IronDocks\IronDocksTrash.lua
 EverBloom\Witherbark.lua
 EverBloom\AncientProtectors.lua
 EverBloom\ArchmageSol.lua
@@ -83,7 +85,3 @@ UBRS\Kyrak.lua
 UBRS\Tharbek.lua
 UBRS\Ragewing.lua
 UBRS\Zaela.lua
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (德拉諾之霸)|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-德拉諾之霸|r

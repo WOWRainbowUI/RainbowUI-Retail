@@ -1,4 +1,4 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## AllowLoadGameType: standard
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Dungeons (WW)|r
@@ -10,8 +10,7 @@
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0던전 (내부 전쟁)|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Masmorras (WW)|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cffc030c0Подземелья (Война Внутри)|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (地心之战)|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (地心之戰)|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (地心之战)|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core
 ## SavedVariables: DBMPartyWarWithin_AllSavedVars
@@ -39,11 +38,13 @@
 ## X-DBM-Mod-MinExpansion: 10
 ## X-Curse-Project-ID: 314994
 ## X-Wago-ID: xZKxZENk
-## Version: r273
+## Version: r274
+
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領 (地心之戰)|r
 
 localization.en.lua
-localization.cn.lua
-localization.tw.lua
+localization.cn.lua [AllowLoadTextLocale zhCN]
+localization.tw.lua [AllowLoadTextLocale zhTW]
 DarkflameCleft\OlWaxbeard.lua
 DarkflameCleft\Blazikon.lua
 DarkflameCleft\TheCandleKing.lua
@@ -89,7 +90,3 @@ EcoDomeAldani\Azhiccar.lua
 EcoDomeAldani\TaahbatandAwazj.lua
 EcoDomeAldani\SoulScribe.lua
 EcoDomeAldani\EcoDomeAldaniTrash.lua
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (地心之戰)|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領 (地心之戰)|r

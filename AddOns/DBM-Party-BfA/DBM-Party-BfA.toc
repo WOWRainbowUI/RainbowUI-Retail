@@ -1,4 +1,4 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## AllowLoadGameType: standard
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Dungeons (BfA)|r
@@ -10,8 +10,7 @@
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0던전 (격아)|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Masmorras (BfA)|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cffc030c0Подземелья (Битва за Азерот)|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (争霸艾泽拉斯)|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (決戰艾澤拉斯)|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (争霸艾泽拉斯)|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core
 ## SavedVariables: DBMPartyBfA_AllSavedVars
@@ -38,9 +37,11 @@
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 ## X-DBM-Mod-MinExpansion: 7
 
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-決戰艾澤拉斯|r
+
 localization.en.lua
-localization.cn.lua
-localization.tw.lua
+localization.cn.lua [AllowLoadTextLocale zhCN]
+localization.tw.lua [AllowLoadTextLocale zhTW]
 AtalDazar\Alunza.lua
 AtalDazar\Volkaal.lua
 AtalDazar\Rezan.lua
@@ -101,7 +102,3 @@ Mechagon\KUJ0.lua
 Mechagon\MachinistGarden.lua
 Mechagon\KingMechagon.lua
 Mechagon\MechagonTrash.lua
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0地下城 (決戰艾澤拉斯)|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-決戰艾澤拉斯|r

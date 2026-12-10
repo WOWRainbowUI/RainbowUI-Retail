@@ -1,4 +1,4 @@
-## Interface: 120107, 11509, 20506, 30405, 38002, 40402, 50504
+## Interface: 120107, 11509, 20506, 30405, 38002, 40402, 50504, 120200
 ## AllowLoadGameType: standard, classic
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10World Events|r
@@ -6,11 +6,10 @@
 ## Title-esMX:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10Eventos del mundo|r
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10월드 이벤트|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cff10ff10Игровые события|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10世界事件|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10世界事件|r
 ## Title-deDE:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10Weltereignisse|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10Eventos Mundiais|r
 ## Title-frFR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10Évènements Mondiaux|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10世界事件|r
 ## Title-itIT:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10Eventi Mondiali|r
 ## Author: MysticalOS
 ## LoadOnDemand: 1
@@ -38,8 +37,8 @@
 ## X-DBM-Mod-SubCategories-zhTW: 節慶,任務,DMF [AllowLoadGameType cata, mists, vanilla]
 ## X-DBM-Mod-SubCategories-zhTW: 節慶,任務,DMF,Events [AllowLoadGameType standard]
 ## X-DBM-Mod-SubCategories-zhTW: 節慶,任務 [AllowLoadGameType tbc, wrath]
-## X-DBM-Mod-SubCategories-zhCN: 节日,任务,暗月马戏团 [AllowLoadGameType cata, mists, vanilla]
-## X-DBM-Mod-SubCategories-zhCN: 节日,任务,暗月马戏团,事件 [AllowLoadGameType standard]
+## X-DBM-Mod-SubCategories-zhCN: 节日,任务 [AllowLoadGameType tbc, wrath]
+## X-DBM-Mod-SubCategories-zhCN: 节日,任务 [AllowLoadGameType tbc, wrath]
 ## X-DBM-Mod-SubCategories-zhCN: 节日,任务 [AllowLoadGameType tbc, wrath]
 ## X-DBM-Mod-SubCategories-esES: Fiestas,Misiones,Feria de la Luna Negra [AllowLoadGameType cata, mists, vanilla]
 ## X-DBM-Mod-SubCategories-esES: Fiestas,Misiones,Feria de la Luna Negra,Eventos [AllowLoadGameType standard]
@@ -78,9 +77,11 @@
 ## X-DBM-Mod-LoadCID: 55003,54499,15467,15466,49687,15664,23558,27215,23486,24710,24484,153931,167749,121820,121818,121911,121912,121913,121821,20130,18166,530,227257,226646,228745 [AllowLoadGameType standard]
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10世界事件|r
+
 localization.en.lua
-localization.tw.lua
-localization.cn.lua
+localization.tw.lua [AllowLoadTextLocale zhTW]
+localization.cn.lua [AllowLoadTextLocale zhCN]
 Holidays\ApothecaryTrio.lua [AllowLoadGameType cata, standard, mists, wrath]
 Holidays\Ahune.lua [AllowLoadGameType cata, standard, mists, tbc, wrath]
 Holidays\CorenDirebrew.lua [AllowLoadGameType cata, mists, tbc, wrath]
@@ -108,7 +109,3 @@ Events\Azeroth\ShaofAnger.lua [AllowLoadGameType standard]
 Events\DMF\Rabbit.lua [AllowLoadGameType standard]
 Events\DMF\Moonfang.lua [AllowLoadGameType standard]
 Events\DMF\CannonClassic.lua [AllowLoadGameType vanilla]
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10世界事件|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10世界事件|r

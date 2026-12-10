@@ -1,4 +1,4 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## AllowLoadGameType: standard
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Dungeons (Midnight)|r
@@ -10,8 +10,7 @@
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0던전 (한밤)|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Masmorras (Midnight)|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cffc030c0Подземелья (Полночь)|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM 模组|r|cffffe00a>|r |cffc030c0地下城 (至暗之夜)|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM 模組|r|cffffe00a>|r |cffc030c0地下城 (至暗之夜)|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM 模组|r|cffffe00a>|r |cffc030c0地下城 (至暗之夜)|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core
 ## SavedVariables: DBMPartyMidnight_AllSavedVars
@@ -21,7 +20,7 @@
 ## X-DBM-Mod-Type: PARTY
 ## X-DBM-Mod-Category: MIDNIGHT
 ## X-DBM-StatTypes: follower,normal,heroic,mythic,challenge
-## X-DBM-Mod-SubCategoriesID: 2805, 2813, 2811, 2859, 2825, 2923, 2874, 2915, 2993
+## X-DBM-Mod-SubCategoriesID: 2805, 2813, 2811, 2859, 2825, 2923, 2874, 2915, 2993, 3062
 ## X-DBM-Mod-Name: Dungeons (Midnight)
 ## X-DBM-Mod-Name-deDE: Dungeons (Midnight)
 ## X-DBM-Mod-Name-esES: Mazmorras (Midnight)
@@ -34,13 +33,15 @@
 ## X-DBM-Mod-Name-zhCN: 地下城 (至暗之夜)
 ## X-DBM-Mod-Name-zhTW: 地下城 (至暗之夜)
 ## X-DBM-Mod-Sort: 105
-## X-DBM-Mod-MapID: 2805, 2813, 2811, 2859, 2825, 2923, 2874, 2915, 2993
+## X-DBM-Mod-MapID: 2805, 2813, 2811, 2859, 2825, 2923, 2874, 2915, 2993, 3062
 ## X-DBM-Mod-MapIDNameOverrides: 2993 = "Altar of Fangs"
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 ## X-DBM-Mod-MinExpansion: 11
 ## X-Curse-Project-ID: 314994
 ## X-Wago-ID: xZKxZENk
-## Version: r273
+## Version: r274
+
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM 模組|r|cffffe00a>|r |cffc030c0隊伍首領 (至暗之夜)|r
 
 localization.en.lua
 WindrunnerSpire\Emberdawn.lua
@@ -56,6 +57,7 @@ MagistersTerrace\ArcanotronCustos.lua
 MagistersTerrace\SeranelSunlash.lua
 MagistersTerrace\Gemellus.lua
 MagistersTerrace\Degentrius.lua
+MagistersTerrace\MagistersTerraceTrash.lua
 TheBlindingVale\LightblossomTrinity.lua
 TheBlindingVale\IkuzztheLightHunter.lua
 TheBlindingVale\LightwardenRuia.lua
@@ -72,6 +74,7 @@ VoidscarArena\VoidscarArenaTrash.lua
 MaisaraCaverns\MurojinandNekraxx.lua
 MaisaraCaverns\Vordaza.lua
 MaisaraCaverns\Raktul.lua
+MaisaraCaverns\MaisaraCavernsTrash.lua
 NexusPointXenas\Lothraxion.lua
 NexusPointXenas\CorewardenNysarra.lua
 NexusPointXenas\ChiefCorewrightKasreth.lua
@@ -79,7 +82,7 @@ AltarofFangs\Ravi.lua
 AltarofFangs\TheWrithingCoil.lua
 AltarofFangs\Zuljan.lua
 AltarofFangs\AltarofFangsTrash.lua
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM 模組|r|cffffe00a>|r |cffc030c0地下城 (至暗之夜)|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM 模組|r|cffffe00a>|r |cffc030c0隊伍首領 (至暗之夜)|r
+ThraegarsStand\DeepskarForemen.lua
+ThraegarsStand\Monokk.lua
+ThraegarsStand\Stenvarg.lua
+ThraegarsStand\ThraegarsStandTrash.lua

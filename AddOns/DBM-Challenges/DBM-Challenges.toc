@@ -1,13 +1,12 @@
-## Interface: 120107, 50504
+## Interface: 120107, 50504, 120200
 ## AllowLoadGameType: mists, standard
-## Version: r273
+## Version: r274
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Challenges|r
 ## Title-deDE:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Herausforderungen|r
 ## Title-esES:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0Terreno de Pruebas|r
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0도전 컨텐츠|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0挑戰|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0白虎试练场|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0白虎试练场|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cffc030c0Испытания|r
 ## Author: MysticalOS
 ## LoadOnDemand: 1
@@ -37,9 +36,11 @@
 ## X-Curse-Project-ID: 61621
 ## X-Wago-ID: Rn6VLLGd
 
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0挑戰|r
+
 localization.en.lua
-localization.tw.lua
-localization.cn.lua
+localization.tw.lua [AllowLoadTextLocale zhTW]
+localization.cn.lua [AllowLoadTextLocale zhCN]
 Shadowlands\Torghast.lua [AllowLoadGameType standard]
 Shadowlands\PoA_Echthra.lua [AllowLoadGameType standard]
 Shadowlands\PoA_Nuuminuuru.lua [AllowLoadGameType standard]
@@ -61,7 +62,3 @@ Legion\DPSXylem.lua [AllowLoadGameType standard]
 Legion\Healer.lua [AllowLoadGameType standard]
 Legion\Tank.lua [AllowLoadGameType standard]
 MoP\PGWhiteTiger.lua
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0挑戰|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0挑戰|r
