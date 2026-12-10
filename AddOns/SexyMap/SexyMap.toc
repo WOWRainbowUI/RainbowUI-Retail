@@ -1,18 +1,23 @@
-## Interface: 120107, 11508, 11509, 16001, 20505, 20506, 30405, 38002, 40402, 50503, 50504
-## Version: v12.1.7
+## Interface: 120107, 11508, 11509, 16001, 20505, 20506, 30405, 38002, 40402, 50503, 50504, 120200
+## Version: v12.1.8
 ## Title: SexyMap
 ## Notes: Spice up your minimap with some sexy options.
+## Notes-deDE: Spice up your minimap with some sexy options.
+## Notes-ruRU: Придайте вашей миникарте потрясающий вид.
+## Notes-esES: Condimenta tu minimapa con unas cuantas opciones sexys.
+## Notes-esMX: Condimenta tu minimapa con unas cuantas opciones sexys.
+## Notes-frFR: Spice up your minimap with some sexy options.
+## Notes-itIT: Vivacizza la Minimappa con alcune opzioni sexy.
+## Notes-koKR: 미니맵에 다양한 기능을 부가합니다.
 ## Notes-zhCN: 为你的小地图增趣添彩，并包含一些性感选项。
 ## Notes-ptBR: Dê uma apimentada no seu minimapa com algumas opções sexy.
 ## Author: Funkeh
 ## X-Credits: Antiarc (Former Author)
 ## SavedVariables: SexyMap2DB
-
 ## X-License: All Rights Reserved: You are free to fork and modify on GitHub, please ask us about anything else.
 ## X-Curse-Project-ID: 15936
 ## X-WoWI-ID: 21538
 ## X-Wago-ID: e56no0K9
-
 ## OptionalDeps: Ace3, AceGUI-3.0-SharedMediaWidgets, LibSharedMedia-3.0, Blizzard_TimeManager
 ## X-Embeds: Ace3, AceGUI-3.0-SharedMediaWidgets, LibSharedMedia-3.0, CallbackHandler-1.0, LibStub
 
