@@ -1,20 +1,15 @@
 # BuffReminders
 
-## [v7.2.5](https://github.com/zerbiniandrea/BuffReminders/tree/v7.2.5) (2026-12-08)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.2.4...v7.2.5) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
-
-### New Features ✨
-
-- **Consumables:** split the food macro into lines before and after eating
-- **Custom-buffs:** write click macros on multiple lines
-- **WoW Forever:**
-  - **Sleeping-bag:** add an own warning time for the Sleeping Bag reminder
+## [v7.2.7](https://github.com/zerbiniandrea/BuffReminders/tree/v7.2.7) (2026-12-09)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.2.6...v7.2.7) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### Bug Fixes 🐛
 
-- Show the text cursor in multi-line text boxes
+- **WoW Forever:**
+  - **Camp:** keep the camp reminder and its expiry warning while mounted
+  - **Reagents:** support the Reagent Economy talent in group casts and the low reagent reminder
 
-### Other Changes 🔧
+### Localization 🌐
 
-- 2 internal changes (code cleanup, build and docs). The full changelog lists each one.
+- Updated translations: zhTW
 
