@@ -83,14 +83,14 @@ local function showRealDate(curseDate)
 	end
 end
 
-DBM.Revision = parseCurseDate("20261127025006")
+DBM.Revision = parseCurseDate("20261209044810")
 private.fakeBWVersion, private.fakeBWHash = 427, "fe75de4"--427.7
 
 -- The string that is shown as version
-DBM.DisplayVersion = "12.1.26"--Core version
+DBM.DisplayVersion = "12.1.27"--Core version
 DBM.classicSubVersion = 0
 DBM.dungeonSubVersion = 0
-DBM.ReleaseRevision = releaseDate(2026, 11, 26) -- the date of the latest stable version that is available, optionally pass hours, minutes, and seconds for multiple releases in one day
+DBM.ReleaseRevision = releaseDate(2026, 12, 8) -- the date of the latest stable version that is available, optionally pass hours, minutes, and seconds for multiple releases in one day
 DBM.HighestRelease = DBM.ReleaseRevision --Updated if newer version is detected, used by update nags to reflect critical fixes user is missing on boss pulls
 
 -- support for github downloads, which doesn't support curse keyword expansion
@@ -1888,7 +1888,7 @@ do
 					local timerStartRed, timerStartGreen, timerStartBlue = DBT:GetColorForType(0)
 					local timerEndRed, timerEndGreen, timerEndBlue = DBT:GetColorForType(0, true)
 					--https://wago.tools/db2/EncounterEvent?page=25
-					for i = 1, 850 do
+					for i = 1, 1282 do
 						DBM:EE_SetEventColor(i, timerStartRed, timerStartGreen, timerStartBlue, timerEndRed, timerEndGreen, timerEndBlue)
 					end
 				end
@@ -1959,6 +1959,7 @@ do
 								minExpansion	= tonumber(C_AddOns.GetAddOnMetadata(i, "X-DBM-Mod-MinExpansion") or 0),
 								minToc			= minToc,
 								modId			= addonName,
+								announcePrefix	= C_AddOns.GetAddOnMetadata(i, "X-DBM-Mod-AnnouncePrefix"), -- shown when sharing its timers to chat
 							})
 							if self.AddOns[#self.AddOns].subTabs then
 								local subTabs = self.AddOns[#self.AddOns].subTabs
@@ -4541,8 +4542,21 @@ DBT:SetAnnounceHook(function(bar)
 	elseif bar.color and bar.color.r == 0 and bar.color.g == 0 and bar.color.b == 1 then
 		prefix = FACTION_ALLIANCE
 	end
-	if prefix then
-		return ("%s: %s  %d:%02d"):format(prefix, _G[bar.frame:GetName() .. "BarName"]:GetText(), floor(bar.timer / 60), bar.timer % 60)
+	-- Addons can name themselves in their shared timers with ## X-DBM-Mod-AnnouncePrefix, e.g. "[DBM-PvP] Alliance: Stables 1:15"
+	local addonPrefix
+	if bar.modId then
+		for _, addon in ipairs(DBM.AddOns) do
+			if addon.modId == bar.modId then
+				addonPrefix = addon.announcePrefix
+				break
+			end
+		end
+	end
+	local text = _G[bar.frame:GetName() .. "BarName"]:GetText()
+	if addonPrefix then
+		return ("[%s] %s%s %d:%02d"):format(addonPrefix, prefix and prefix .. ": " or "", (text:gsub("|T.-|t", "")), floor(bar.timer / 60), bar.timer % 60)
+	elseif prefix then
+		return ("%s: %s  %d:%02d"):format(prefix, text, floor(bar.timer / 60), bar.timer % 60)
 	end
 end)
 
@@ -5387,7 +5401,7 @@ function bossModPrototype:ReceiveSync(event, sender, revision, ...)
 	end
 end
 
----@param revision number|string Either a number in the format "202101010000" (year, month, day, hour, minute) or string "20261127025006" to be auto set by packager
+---@param revision number|string Either a number in the format "202101010000" (year, month, day, hour, minute) or string "20261209044810" to be auto set by packager
 function bossModPrototype:SetRevision(revision)
 	revision = parseCurseDate(revision or "")
 	if not revision or type(revision) == "string" then

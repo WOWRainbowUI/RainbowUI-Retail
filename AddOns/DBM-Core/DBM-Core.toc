@@ -1,10 +1,9 @@
-## Interface: 120107, 11509, 16001, 20506, 30405, 38002, 40402, 50504
+## Interface: 120107, 11509, 16001, 20506, 30405, 38002, 40402, 50504, 120200
 ## Category: DBM
 ## Title:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0Main Core|r
-## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0核心|r
+## Title-zhCN: |cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0核心|r
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM Ядро|r|cffffe00a>|r |cff69ccf0Основной модуль|r
 ## Title-itIT:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0Base|r
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0核心|r
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0핵심 모듈|r
 ## Title-esES:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0Núcleo|r
 ## Title-esMX:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0Núcleo|r
@@ -18,10 +17,12 @@
 ## LoadOnDemand: 0
 ## DefaultState: enabled
 ## Author: MysticalOS, QartemisT
-## Version: 12.1.26
+## Version: 12.1.27
 ## X-Curse-Project-ID: 3358
 ## X-Wago-ID: qv633o6b
 ## X-Website: https://deadlybossmods.com
+
+## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0核心|r
 
 Libs\ChatThrottleLib\ChatThrottleLib.lua
 Libs\LibChatAnims\LibChatAnims.xml [AllowLoadGameType standard, classic]
@@ -32,12 +33,12 @@ Libs\LibSpecialization\LibSpecialization.lua
 Libs\LibDropDownMenu\LibDropDownMenu.xml [AllowLoadGameType tbc, wrath]
 
 localization.en.lua
-localization.cn.lua
-localization.tw.lua
+localization.cn.lua [AllowLoadTextLocale zhCN]
+localization.tw.lua [AllowLoadTextLocale zhTW]
 
 commonlocal.en.lua
-commonlocal.tw.lua
-commonlocal.cn.lua
+commonlocal.tw.lua [AllowLoadTextLocale zhTW]
+commonlocal.cn.lua [AllowLoadTextLocale zhCN]
 
 # Pre-core modules
 modules\objects\PrototypeRegistry.lua
@@ -103,7 +104,3 @@ DBM-TextTimers.lua
 modules\AuraTracking.lua [AllowLoadGameType mainline]
 modules\EncounterEvents.lua [AllowLoadGameType mainline]
 modules\GenericTrash.lua [AllowLoadGameType mainline]
-
-## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM Core|r|cffffe00a>|r |cff69ccf0核心|r
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn
-## DefaultState: enabled

@@ -3,6 +3,27 @@ local L = {}
 L.DEBUG_LOG_BINARY = "Binary capture font"
 L.DEBUG_LOG_TEXT = "Human-readable font"
 L.DEBUG_LOG_FONT_ERROR = "The binary debug font could not be loaded. Restored the human-readable font."
+L.DEBUG_LOG_AUTO_CAPTURE = "Automatic screenshots"
+L.DEBUG_LOG_CAPTURE = "Capture"
+L.DEBUG_LOG_CLEAR_ALL = "Clear All"
+L.DEBUG_LOG_CLEAR_PULL = "Clear Pull"
+L.DEBUG_LOG_CLEAR_SEGMENT = "Clear Segment"
+L.DEBUG_LOG_GENERAL = "General"
+L.DEBUG_LOG_PULL = "Pull %d (difficulty %d)"
+L.DEBUG_LOG_SEGMENT = "Segment %d"
+L.DEBUG_LOG_LIMIT_COUNT = "Store up to %d segments"
+L.DEBUG_LOG_LIMIT_UNLIMITED = "No storage limit"
+L.DEBUG_LOG_LEVEL = "Log filter: Level %d"
+L.DEBUG_LOG_OPEN_AUTO = "On Open: Auto"
+L.DEBUG_LOG_OPEN_PULL = "On Open: Most recent pull"
+L.DEBUG_LOG_OPEN_ANY = "On Open: Most recent segment"
+L.DEBUG_LOG_CAPTURE_INTERRUPTED = "Automatic debug screenshots interrupted. Check the screenshots and debug log."
+L.DEBUG_LOG_CAPTURE_FAILED = "Automatic debug screenshots failed or timed out. The captured log remains open for manual review."
+L.DEBUG_LOG_CAPTURE_FORMAT_ERROR = "Automatic debug screenshots stopped: PNG screenshot format is unavailable or changed. The captured log remains open."
+L.DEBUG_LOG_CAPTURE_RESTORE_ERROR = "Could not restore the previous screenshot format. Check your screenshotFormat setting."
+L.DEBUG_LOG_CAPTURE_QUALITY_ERROR = "Could not set screenshot quality to 10. PNG capture will continue."
+L.DEBUG_LOG_CAPTURE_QUALITY_RESTORE_ERROR = "Could not restore the previous screenshot quality. Check your screenshotQuality setting."
+L.DEBUG_LOG_CAPTURE_MOVE_CURSOR = "Automatic screenshots start in 4 seconds. Move your cursor away from the debug log."
 L.AURA_FONT_RESET = "Invalid aura text font settings were detected and reset to defaults."
 
 DBM_CORE_L = L
@@ -352,6 +373,7 @@ L.DBT_DEBUG_HEADER						= "DBT diagnostics (sanitized; no encounter or secret te
 L.DBT_DEBUG_EMPTY						= "No DBT style refreshes have been captured since this UI reload."
 L.DBT_DEBUG_DISABLED					= "Capture is disabled. Enable DBM Debug Mode before reproducing the problem."
 L.DBT_DEBUG_NOTICE						= "Please include this chat output with your bug report."
+L.DBT_ANNOUNCE_IN_COMBAT					= "Timers cannot be shared to chat in combat."
 L.TIMER_USAGE							= {
 	L.DBM .. " timer commands:",
 	"-----------------",
@@ -871,6 +893,13 @@ L.KEYSTONE_NAMES = {
 	[586] = 'DEN', -- Den of Nalorakk
 	[587] = 'MURDER', -- Murder Row
 	[588] = 'ALTAR', -- Altar of Fangs
+
+	[169] = 'DOCKS', -- Iron Docks
+	[251] = 'ROT', -- The Underrot
+	[316] = 'SC', -- The Stonecore
+	[382] = 'SANG', -- Sanguine Depths
+	[409] = 'ULD', -- Uldaman: Legacy of Tyr
+	[593] = 'TGS', -- Thraegar's Stand
 }
 
 -- Midnight jazz

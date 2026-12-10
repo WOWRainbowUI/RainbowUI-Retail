@@ -5,6 +5,27 @@ local L = DBM_CORE_L
 L.DEBUG_LOG_BINARY = "二進位擷取字型"
 L.DEBUG_LOG_TEXT = "一般可讀字型"
 L.DEBUG_LOG_FONT_ERROR = "無法載入二進位除錯字型，已還原一般可讀字型。"
+L.DEBUG_LOG_AUTO_CAPTURE = "自動截圖"
+L.DEBUG_LOG_CAPTURE = "擷取"
+L.DEBUG_LOG_CLEAR_ALL = "清除全部"
+L.DEBUG_LOG_CLEAR_PULL = "清除戰鬥"
+L.DEBUG_LOG_CLEAR_SEGMENT = "清除區段"
+L.DEBUG_LOG_GENERAL = "一般"
+L.DEBUG_LOG_PULL = "戰鬥 %d（難度 %d）"
+L.DEBUG_LOG_SEGMENT = "區段 %d"
+L.DEBUG_LOG_LIMIT_COUNT = "最多儲存 %d 個區段"
+L.DEBUG_LOG_OPEN_AUTO = "開啟時：自動"
+L.DEBUG_LOG_OPEN_PULL = "開啟時：最近的戰鬥"
+L.DEBUG_LOG_OPEN_ANY = "開啟時：最近的區段"
+L.DEBUG_LOG_LIMIT_UNLIMITED = "儲存無限制"
+L.DEBUG_LOG_LEVEL = "記錄篩選：等級 %d"
+L.DEBUG_LOG_CAPTURE_INTERRUPTED = "自動除錯截圖已中斷。請檢查截圖和記錄。"
+L.DEBUG_LOG_CAPTURE_FAILED = "自動除錯截圖失敗或逾時。記錄保持開啟以供手動檢查。"
+L.DEBUG_LOG_CAPTURE_FORMAT_ERROR = "PNG 格式無法使用或截圖格式已變更，自動截圖已停止。記錄保持開啟。"
+L.DEBUG_LOG_CAPTURE_RESTORE_ERROR = "無法還原先前的截圖格式。請檢查 screenshotFormat 設定。"
+L.DEBUG_LOG_CAPTURE_QUALITY_ERROR = "無法將截圖品質設為 10。將繼續進行 PNG 截圖。"
+L.DEBUG_LOG_CAPTURE_QUALITY_RESTORE_ERROR = "無法還原先前的截圖品質。請檢查 screenshotQuality 設定。"
+L.DEBUG_LOG_CAPTURE_MOVE_CURSOR = "自動截圖將在 4 秒後開始。請將滑鼠移出除錯記錄區域。"
 L.CONSUMABLES_SHAMAN_IMBUES = {"風怒", "火舌", "大地生命武器"}
 L.CONSUMABLES_PALADIN_IMBUES = {"聖化儀式", "裁決儀式"}
 L.AURA_FONT_RESET = "Invalid aura text font settings were detected and reset to defaults."
@@ -335,6 +356,7 @@ L.DBT_DEBUG_HEADER			= "DBT 診斷資訊（已清理；不含首領戰或保密�
 L.DBT_DEBUG_EMPTY			= "自重新載入介面後，未擷取到 DBT 樣式更新。"
 L.DBT_DEBUG_DISABLED			= "擷取已停用。請在重現問題前啟用 DBM 偵錯模式。"
 L.DBT_DEBUG_NOTICE			= "請將此聊天輸出附在錯誤回報中。"
+L.DBT_ANNOUNCE_IN_COMBAT		= "戰鬥中無法將計時條分享到聊天頻道。"
 L.TIMER_USAGE	= {
 	L.DBM .. "計時器指令：",
 	"-----------------",
@@ -819,6 +841,13 @@ L.KEYSTONE_NAMES[585] = '競技場' -- Voidscar Arena
 L.KEYSTONE_NAMES[586] = '納羅拉克' -- Den of Nalorakk
 L.KEYSTONE_NAMES[587] = '兇殺' -- Murder Row
 L.KEYSTONE_NAMES[588] = '毒牙' -- Altar of Fangs
+
+--L.KEYSTONE_NAMES[169] = 'DOCKS' -- Iron Docks
+--L.KEYSTONE_NAMES[251] = 'ROT' -- The Underrot
+--L.KEYSTONE_NAMES[316] = 'SC' -- The Stonecore
+--L.KEYSTONE_NAMES[382] = 'SANG' -- Sanguine Depths
+--L.KEYSTONE_NAMES[409] = 'ULD' -- Uldaman: Legacy of Tyr
+--L.KEYSTONE_NAMES[593] = 'TGS' -- Thraegar's Stand
 
 -- Midnight jazz
 L.MN_TIMELINE_HEADER	= "您想使用暴雪時間線還是DBM計時條呢？"

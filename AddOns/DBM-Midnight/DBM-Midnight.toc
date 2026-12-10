@@ -1,8 +1,7 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## AllowLoadGameType: standard
-## Version: 12.1.26
+## Version: 12.1.27
 ## Category: DBM
-
 ## Title:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10World Bosses (Midnight)|r
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cff10ff10필드 보스 (한밤)|r
 ## Title-ruRU: |cffffe00a<|r|cffff7d0aDBM Мод|r|cffffe00a>|r |cff10ff10Мировые боссы (Полночь)|r
@@ -26,9 +25,9 @@
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 ## X-DBM-Mod-MinExpansion: 11
 
+
+
 Cragpine.lua
 Luashal.lua
 Predaxas.lua
 Thormbelan.lua
-
-## IconTexture: Interface\AddOns\DBM-Core\textures\dbm_airhorn

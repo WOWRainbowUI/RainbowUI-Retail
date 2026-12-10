@@ -20,6 +20,13 @@ Capture the **entire panel**, including the header and both ends of every line.
 Keep screenshots at their original resolution, preferably PNG. The usual page
 buttons still advance by fully visible rows, with a bottom safety row.
 
+Manual and automatic capture support either font. They request lossless PNG and
+advance only after screenshot confirmation; avoid taking other screenshots during
+capture because completion events do not identify their originating request.
+The client must be checked in game to confirm saved format and page completeness.
+Screenshots may include player names or other surrounding UI; review them before
+sharing.
+
 ## Encoding (v1)
 
 `DBMBinary.ttf` is an original geometric TrueType font. No source font or copied
