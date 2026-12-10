@@ -15,8 +15,9 @@ local playerLevel = UnitLevel("player")
 CCS.SeasonRanges = {
     { season = 1, expansion = 11, toc = {120000, 120009}, ilvlCap = 289 },     -- Midnight Season 1
     { season = 2, expansion = 11, toc = {120100, 120199}, ilvlCap = 334 },     -- Midnight Season 2
+    { season = 3, expansion = 11, toc = {120200, 120299}, ilvlCap = 334 },     -- Midnight Season 3
     -- Future seasons
-    -- { season = 3, expansion = 11, toc = {120200, 120299} },
+    -- { season = 3, expansion = 11, toc = {120200, 120299}, ilvlCap = 334 },
 }
 
 CCS.CurrentSeasonNumber = 0
@@ -40,6 +41,7 @@ CCS.Data = CCS.Data or {}
 CCS.Data[11] = CCS.Data[11] or {}   -- Midnight expansion
 CCS.Data[11][1] = CCS.Data[11][1] or {}  -- Season 1
 CCS.Data[11][2] = CCS.Data[11][2] or {}  -- Season 2 (placeholder)
+CCS.Data[11][3] = CCS.Data[11][3] or {}  -- Season 2 (placeholder)
 
 CCS.FooterFilters = {
     slot = "ALL",
@@ -1361,6 +1363,49 @@ CCS.Data[11][2].upgradeTracks = { -- Midnight Season 2
     },
 }
 
+CCS.Data[11][3].upgradeTracks = { -- Midnight Season 3
+    Champion = {
+        id    = CCS.Champion,
+        label = L["Champion"],
+        bonusByIlvl = {
+        [292] = 12833,
+        [295] = 12834,
+        [298] = 12835,
+        [302] = 12836,
+        [305] = 12837,
+        [308] = 12838,
+        },
+    },
+
+    Hero = {
+        id    = CCS.Hero,
+        label = L["Hero"],
+        bonusByIlvl = {
+        [305] = 12841,
+        [308] = 12842,
+        [311] = 12843,
+        [315] = 12844,
+        [318] = 12845,
+        [321] = 12846,
+        },
+    },
+
+    Myth = {
+        id    = CCS.Myth,
+        label = L["Myth"],
+        bonusByIlvl = {
+        [318] = 12849,
+        [321] = 12850,
+        [324] = 12851,
+        [328] = 12852,
+        [331] = 12853,
+        [334] = 12854,
+        [334] = 12854,
+        [344] = 13848,
+        },
+    },
+}
+
 ---------------------------------------------------
 -- Dungeons/Raids per xpac and season
 ---------------------------------------------------
@@ -1390,6 +1435,30 @@ CCS.Data[11][1].season = { -- Midnight Season 1
 }
 
 CCS.Data[11][2].season = { -- Midnight Season 2
+    seasonName = string.format(EXPANSION_SEASON_NAME, EXPANSION_NAME11, 2),
+
+    dungeons = {
+        [1322] = CCS.Dungeon.AltarOfFangs,
+        [1311] = CCS.Dungeon.DenOfNalorakk,
+        [1304] = CCS.Dungeon.MurderRow,
+        [1309] = CCS.Dungeon.TheBlindingVale,
+        [1313] = CCS.Dungeon.VoidScarArena,
+        [1041] = CCS.Dungeon.KingsRest,
+        [1202] = CCS.Dungeon.RubyLifePools,
+        [1030] = CCS.Dungeon.TempleOfSethraliss,
+    },
+
+    raids = {
+        [1320] = CCS.Raid.TheVenomousAbyss,
+        [1317] = CCS.Raid.TheTideboundGrotto,
+        [1324] = CCS.Raid.TheUnbindingofKithix,
+    },
+
+    classSets = CCS.Data[11][2].classSets,
+    upgradeTracks = CCS.Data[11][2].upgradeTracks,
+}
+
+CCS.Data[11][3].season = { -- Midnight Season 3
     seasonName = string.format(EXPANSION_SEASON_NAME, EXPANSION_NAME11, 2),
 
     dungeons = {

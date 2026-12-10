@@ -878,6 +878,7 @@ function CCS.SkinCharacterButtons()
         -- Resize tab
         ------------------------------------------------------------
         tab:SetSize(48, 48)
+        
             ------------------------------------------------------------
             -- Create background texture
             ------------------------------------------------------------
@@ -1056,8 +1057,8 @@ function CCS.SkinCharacterButtons()
         SkinTab(CharacterFrameModeTab5, 5)
         SkinTab(CharacterFrameModeTab6, 6)    
 
-        CharacterFrameModeTabs:ClearAllPoints()
-        CharacterFrameModeTabs:SetPoint("TOPLEFT", CharacterFrameBg,"BOTTOMLEFT", 50, 2)
+        --CharacterFrameModeTabs:ClearAllPoints()
+        --CharacterFrameModeTabs:SetPoint("TOPLEFT", CharacterFrameBg,"BOTTOMLEFT", 50, 2)
         CharacterFrameModeTab2:ClearAllPoints()
         CharacterFrameModeTab3:ClearAllPoints()
         CharacterFrameModeTab4:ClearAllPoints()
@@ -1072,6 +1073,10 @@ function CCS.SkinCharacterButtons()
         SkinTab(CharacterFrameTab1, 1)
         SkinTab(CharacterFrameTab2, 2)
         SkinTab(CharacterFrameTab3, 3)
+        local tab_scale = option("tab_scale") or 1
+        CharacterFrameTab1:SetScale(tab_scale)
+        CharacterFrameTab2:SetScale(tab_scale)
+        CharacterFrameTab3:SetScale(tab_scale)
     end
     
 end

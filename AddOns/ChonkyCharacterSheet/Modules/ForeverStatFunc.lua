@@ -414,7 +414,11 @@ function CCS.GetStatEnergyRegenForever()
 
 		leftText = STAT_ENERGY_REGEN
 		rightText = format('%s', CCS.round(regenRate))
-		isZero = (regenRate == 0)
+		
+		if not CCS.AreSecretsDisabled() then		
+			isZero = (regenRate == 0)
+		end
+		
 		isApplicable = true
 	end
 

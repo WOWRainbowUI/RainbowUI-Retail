@@ -534,6 +534,7 @@ if locale == "enGB" then
     }
 elseif locale == "deDE" then
     localizedStrings = {
+		["Tab Scale"] = "Skalierung der Reiter", -- deDE
 		["Model Brightness"] = "Modellhelligkeit", -- deDE
 		["Current bracket"] = "Aktuelle Wertungsklasse", -- deDE
 		["Penalty"] = "Strafe", -- deDE
@@ -1022,6 +1023,7 @@ elseif locale == "deDE" then
     }	
 elseif locale == "frFR" then
     localizedStrings = {
+		["Tab Scale"] = "Échelle des onglets", -- frFR
 		["Model Brightness"] = "Luminosité du modèle", -- frFR
 		["Current bracket"] = "Barème actuel", -- frFR
 		["Penalty"] = "Pénalité", -- frFR
@@ -1510,6 +1512,7 @@ elseif locale == "frFR" then
     }
 elseif locale == "esES" then
     localizedStrings = {
+		["Tab Scale"] = "Escala de pestañas", -- esES / esMX
 		["Model Brightness"] = "Brillo del modelo", -- esES
 		["Current bracket"] = "Rango actual", -- esES
 		["Penalty"] = "Penalización", -- esES
@@ -1998,6 +2001,7 @@ elseif locale == "esES" then
     }
 elseif locale == "esMX" then
     localizedStrings = {
+		["Tab Scale"] = "Escala de pestañas", -- esES / esMX
 		["Model Brightness"] = "Brillo del modelo", -- esMX
 		["Current bracket"] = "Rango actual", -- esMX
 		["Penalty"] = "Penalización", -- esMX
@@ -2486,6 +2490,7 @@ elseif locale == "esMX" then
     }
 elseif locale == "ruRU" then
     localizedStrings = {
+		["Tab Scale"] = "Масштаб вкладок", -- ruRU
 		["Model Brightness"] = "Яркость модели", -- ruRU
 		["Current bracket"] = "Текущая категория", -- ruRU
 		["Penalty"] = "Штраф", -- ruRU
@@ -2975,6 +2980,7 @@ elseif locale == "ruRU" then
     }
 elseif locale == "koKR" then
     localizedStrings = {
+		["Tab Scale"] = "탭 크기", -- koKR
 		["Model Brightness"] = "모델 밝기", -- koKR
 		["Current bracket"] = "현재 등급", -- koKR
 		["Penalty"] = "패널티", -- koKR
@@ -3463,6 +3469,7 @@ elseif locale == "koKR" then
     }
 elseif locale == "zhCN" then
     localizedStrings = {
+		["Tab Scale"] = "标签缩放", -- zhCN
 		["Model Brightness"] = "模型亮度", -- zhCN
 		["Current bracket"] = "当前段位", -- zhCN
 		["Penalty"] = "惩罚", -- zhCN
@@ -3951,6 +3958,7 @@ elseif locale == "zhCN" then
     }
 elseif locale == "zhTW" then
     localizedStrings = {
+		["Tab Scale"] = "分頁縮放", -- zhTW
 		["Model Brightness"] = "模型亮度", -- zhTW
 		["Current bracket"] = "當前段位", -- zhTW
 		["Penalty"] = "懲罰", -- zhTW
@@ -4440,6 +4448,7 @@ elseif locale == "zhTW" then
     }
 elseif locale == "ptBR" then
     localizedStrings = {
+		["Tab Scale"] = "Escala das abas", -- ptBR
 		["Model Brightness"] = "Brilho do modelo", -- ptBR
 		["Current bracket"] = "Faixa atual", -- ptBR
 		["Penalty"] = "Penalidade", -- ptBR
@@ -4928,6 +4937,7 @@ elseif locale == "ptBR" then
     }
 elseif locale == "itIT" then
     localizedStrings = {
+		["Tab Scale"] = "Scala schede", -- itIT
 		["Model Brightness"] = "Luminosità del modello", -- itIT
 		["Current bracket"] = "Categoria attuale", -- itIT
 		["Penalty"] = "Penalità", -- itIT

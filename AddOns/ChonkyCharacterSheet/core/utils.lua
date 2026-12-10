@@ -2323,9 +2323,12 @@ function CCS.updateLocationInfo(unit, slotIndex, framename)
                     -- Enchant line
                     local enchant = text:match(ENCHANTED_TOOLTIP_LINE:gsub("%%s", "(.+)"))
 
-                    if enchant then
-                        --Enchant = enchant
-                        Enchant = StripEnchantPrefix(enchant)
+                    if enchant then  -- This strips the "Enchant Chest" etc. off of the enchant line.  
+                        if CCS.CurrentVersion ~= CCS.FOREVER then
+                            Enchant = enchant
+                        else
+                            Enchant = StripEnchantPrefix(enchant)                        
+                        end
                     end
 
                     -- Base item level

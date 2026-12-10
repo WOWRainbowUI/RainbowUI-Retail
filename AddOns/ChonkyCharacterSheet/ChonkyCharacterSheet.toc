@@ -1,21 +1,31 @@
-## Interface: 120107, 20506, 50504, 16001
+## Interface: 120107, 120200, 20506, 50504, 16001
 ## Title: |cCC33FFFFChonky Character Sheet|r
 ## Author: Cerdia @Area-52
-## Version: 2.5.05
+## Version: 2.5.05a
 ## Notes: Chonky Character Sheet. Enhanced character sheet with options and profiles. Track stats, gear, and progress. Discord: https://discord.gg/bSyqqa7RC4
 ## SavedVariables: ChonkyCharacterSheetDB
 ## IconTexture: Interface\AddOns\ChonkyCharacterSheet\Media\Textures\chonky.tga
 ## X-License: All Rights Reserved (This addon may not be redistributed or modified.)
 ## X-Curse-Project-ID: 1393904
 ## X-Wago-ID: 5NReOEG3
-## Category-zhTW: 介面
+## Category: Unit Frames
+## Category-deDE: Einheitenfenster
+## Category-frFR: Fenêtres d’unités
+## Category-esES: Marcos de unidad
+## Category-esMX: Marcos de unidad
+## Category-ptBR: Quadros de Unidade
+## Category-itIT: Riquadri delle unità
+## Category-ruRU: Рамки юнитов
+## Category-koKR: 유닛 프레임
+## Category-zhCN: 单位框体
+# -----------------------------
+# Load Libraries
+# -----------------------------
 
 ## Title-zhTW: |cff0099FF[介面]|r 豪華角色面板
 ## Notes-zhTW: Chonky Character Sheet |n全方位的角色面板強化工具，幫助玩家更直觀地掌握角色成長與遊戲進度。
+## Category-zhTW: 介面
 
-# -----------------------------
-# Core Addon Files
-# -----------------------------
 core\localization.lua
 core\tables.lua
 core\themesdb.lua
