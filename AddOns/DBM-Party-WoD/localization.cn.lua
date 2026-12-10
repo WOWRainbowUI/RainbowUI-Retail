@@ -252,5 +252,5 @@ L:SetGeneralLocalization({
 L = DBM:GetModLocalization("IronDocksTrash")
 
 L:SetGeneralLocalization({
-	name =	"Iron Docks Trash"
+	name =	"钢铁码头小怪"
 })
