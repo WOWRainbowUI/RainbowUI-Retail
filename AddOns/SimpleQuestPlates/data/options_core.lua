@@ -97,8 +97,8 @@ function SQP:CreateOptionsPanel()
         openInSettings = true,
         registerInSettings = true,
         closeButton = false,
-        height = 680,
-        bannerHeight = 84,
+        height = 690,
+        bannerHeight = 94,
         banner       = WithBrand(function(frame)
             SQP.previewFrame = SQP:CreatePreviewSection(frame)
         end),

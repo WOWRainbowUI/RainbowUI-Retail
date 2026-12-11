@@ -27,14 +27,23 @@ function SQP:ADDON_LOADED(addon)
     -- variant before the merged single addon existed: if this fresh install
     -- never wrote SQPSettings but the Forever file still exists with profile
     -- data, seed from it before the framework adopts the loaded table.
-    local forever = _G.SQPForeverSettings
     local current = _G.SQPSettings
-    if type(forever) == "table" and type(forever.profiles) == "table"
-        and (type(current) ~= "table" or next(current) == nil) then
-        _G.SQPSettings = forever
-        if type(_G.SQPSettings.currentProfile) ~= "string" or _G.SQPSettings.currentProfile == "" then
-            _G.SQPSettings.currentProfile = "Default"
+    local function AdoptLegacy(candidate)
+        if type(candidate) == "table" and type(candidate.profiles) == "table"
+            and (type(_G.SQPSettings) ~= "table" or next(_G.SQPSettings) == nil) then
+            _G.SQPSettings = candidate
+            if type(_G.SQPSettings.currentProfile) ~= "string" or _G.SQPSettings.currentProfile == "" then
+                _G.SQPSettings.currentProfile = "Default"
+            end
+            return true
         end
+        return false
+    end
+    -- Separate Forever and Classic installs predate the one-package build.
+    -- Seed from whichever legacy file exists only when this install has never
+    -- written SQPSettings, so a current profile is never overwritten.
+    if not AdoptLegacy(_G.SQPForeverSettings) then
+        AdoptLegacy(_G.SQPClassicSettings)
     end
 
     self:LoadSettings()

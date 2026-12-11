@@ -20,7 +20,7 @@ function SQP:CreatePreviewSection(parent)
     -- drawn with the client's verified Classic nameplate constants.
     -- Reserve a 30px strip at the bottom of the banner for the type buttons:
     -- the preview frame must clear it by that amount, not sit inside it.
-    local BUTTON_STRIP = 30
+    local BUTTON_STRIP = 38
     local previewFrame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     previewFrame:SetPoint("TOPLEFT",  parent, "TOPLEFT",  14, -3)
     previewFrame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, -3)
@@ -31,18 +31,16 @@ function SQP:CreatePreviewSection(parent)
     previewFrame:SetBackdrop(nil)
 
     -- Type-switcher buttons (compact row, centered)
-    local killTypeBtn = self:CreateStyledButton(previewFrame, "Kill", 46, 16)
-    local lootTypeBtn = self:CreateStyledButton(previewFrame, "Loot", 46, 16)
-    local pctTypeBtn  = self:CreateStyledButton(previewFrame, "%",   28, 16)
+    local killTypeBtn = self:CreateStyledButton(previewFrame, "Kill", 46, 20)
+    local lootTypeBtn = self:CreateStyledButton(previewFrame, "Loot", 46, 20)
+    local pctTypeBtn  = self:CreateStyledButton(previewFrame, "%",   28, 20)
     -- Mirror the framework tab row's gap below the divider, using its actual
     -- divider region rather than this preview's inset bottom edge.
-    local divider = parent.divider
-    local dividerGap = parent.dividerGap or 10
-    if divider then
-        killTypeBtn:SetPoint("BOTTOMLEFT", divider, "TOP", -62, dividerGap)
-    else
-        killTypeBtn:SetPoint("BOTTOMLEFT", parent, "BOTTOM", -62, dividerGap + 2)
-    end
+    -- Keep the type buttons inside the banner strip, above the tab row.
+    -- Anchoring to the tab divider put them underneath the tab chrome on
+    -- Classic clients, clipping the labels.
+    -- Center the full 128px group (46 + 4 + 46 + 4 + 28) in the banner.
+    killTypeBtn:SetPoint("BOTTOM", previewFrame, "BOTTOM", -41, -20)
     lootTypeBtn:SetPoint("LEFT", killTypeBtn, "RIGHT", 4, 0)
     pctTypeBtn:SetPoint("LEFT",  lootTypeBtn, "RIGHT", 4, 0)
 
@@ -691,8 +689,6 @@ function SQP:CreatePreviewSection(parent)
         local previewTypeKey = self.questType or "kill"
         pcall(SQP.UpdateQuestFont, SQP, iconText, iconTextOutline, percentIcon, percentIconOutline, previewTypeKey)
 
-        SQP:ApplyMainIconVisibility(icon, previewTypeKey)
-
         local killTintEnabled = SQPSettings.killTintIcon and SQPSettings.killTintIconColor
         local lootTintEnabled = SQPSettings.lootTintIcon and SQPSettings.lootTintIconColor
         local percentTintEnabled = SQPSettings.percentTintIcon and SQPSettings.percentTintIconColor
@@ -849,13 +845,15 @@ function SQP:CreatePreviewSection(parent)
 
         if self.iconPulse then
             SQP:ApplyPulseDuration(self.iconPulse, SQP:GetAnimationDuration(previewTypeKey, true))
-            if animateMain and mainIconShown then
+            if animateMain and mainIconShown and not SQP:IsMainIconHidden(previewTypeKey) then
                 if not self.iconPulse:IsPlaying() then self.iconPulse:Play() end
             else
                 if self.iconPulse:IsPlaying() then self.iconPulse:Stop() end
                 icon:SetAlpha(1)
             end
         end
+        -- Project visibility after the pulse's idle path restores alpha.
+        SQP:ApplyMainIconVisibility(icon, previewTypeKey)
 
         if self.percentPulse then
             SQP:ApplyPulseDuration(self.percentPulse, SQP:GetAnimationDuration("percent", false))

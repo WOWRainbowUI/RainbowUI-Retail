@@ -323,10 +323,7 @@ function SQP:CreateDisplayStyleSection(parent, typeKey, activatePreviewFn, yOffs
         if box and type(box.SetChecked) == "function" then
             box:SetChecked(IsTextMode())
         end
-        if visibility then
-            local hidden = SQPSettings[visibilityKey]
-            visibility:SetValue(hidden == nil and "inherit" or (hidden and "hide" or "show"))
-        end
+        if visibility then visibility.checkbox:SetChecked(SQP:IsMainIconHidden(typeKey)) end
     end
 
     local function BroadcastStyleUpdate()
@@ -392,29 +389,23 @@ function SQP:CreateDisplayStyleSection(parent, typeKey, activatePreviewFn, yOffs
     if not opts.textRowY then yOffset = yOffset - 22 end
 
     if visibilityKey then
-        visibility = Drops:CreateNestedDropdown(parent, {
-            label = "Hide Main Icon",
-            width = 300,
-            buttonWidth = 290,
-            triggerStyle = "retail",
-            items = {
-                { text = "Use Global", value = "inherit" },
-                { text = "Show Main Icon", value = "show" },
-                { text = "Hide Main Icon", value = "hide" },
-            },
-            onChange = function(value)
-                local hidden
-                if value ~= "inherit" then hidden = value == "hide" end
-                SQP:SetSetting(visibilityKey, hidden)
-                ApplyStyle()
-            end,
-        })
-        if visibility then
-            visibility:SetPoint("TOPLEFT", 8, yOffset)
-            visibility:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, yOffset)
-            SQP:SetControlTooltip(visibility, "Control the main background texture without changing Text Mode or task icons.")
-            yOffset = yOffset - 44
-        end
+        -- Keep the previous card height: per-type visibility shares the Text
+        -- Mode row instead of adding another labeled dropdown below it.
+        visibility = self:CreateStyledCheckbox(parent, "Hide Main Icon")
+        visibility:SetPoint("TOPLEFT", textFrame, "TOPRIGHT", 8, 0)
+        visibility:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, opts.textRowY or yOffset)
+        self.optionControls[visibilityKey] = visibility.checkbox
+        visibility.checkbox:SetScript("OnClick", function(box)
+            local hidden = box:GetChecked() and true or false
+            local inherited = SQPSettings.hideMainIcon == true
+            -- Inherit when the requested result already matches Global;
+            -- otherwise retain an explicit per-type show/hide override.
+            local value = hidden
+            if hidden == inherited then value = nil end
+            SQP:SetSetting(visibilityKey, value)
+            ApplyStyle()
+        end)
+        SQP:SetControlTooltip(visibility, "Hide this quest type's main background without changing Text Mode or task icons. Matching Global inherits its setting; opposing Global keeps an override.")
     end
 
     UpdateStyleButtons()
