@@ -270,3 +270,5 @@ L["Show Main Icon"] = "显示主图标"
 L["Use Global"] = "使用全局设置"
 L["Hide the main background texture on quest types that use the Global setting."] = "隐藏使用全局设置的任务类型的主背景材质。"
 L["Control the main background texture without changing Text Mode or task icons."] = "控制主背景材质，不影响文本模式或任务类型图标。"
+
+L["Hide this quest type's main background without changing Text Mode or task icons. Matching Global inherits its setting; opposing Global keeps an override."] = "隐藏此任务类型的主要背景，不影响文本模式或任务图标。与全局设置相同时会继承全局设置；不同时则保留单独设置。"

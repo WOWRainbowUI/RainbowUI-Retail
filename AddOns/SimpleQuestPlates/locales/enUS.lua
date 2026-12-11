@@ -274,3 +274,8 @@ L["Show Main Icon"] = "Show Main Icon"
 L["Use Global"] = "Use Global"
 L["Hide the main background texture on quest types that use the Global setting."] = "Hide the main background texture on quest types that use the Global setting."
 L["Control the main background texture without changing Text Mode or task icons."] = "Control the main background texture without changing Text Mode or task icons."
+
+L["Hide this quest type's main background without changing Text Mode or task icons. Matching Global inherits its setting; opposing Global keeps an override."] = "Hide this quest type's main background without changing Text Mode or task icons. Matching Global inherits its setting; opposing Global keeps an override."
+
+-- Publish all English fallback strings, including the translated options keys above.
+for k, v in pairs(L) do SQP.L[k] = v end
