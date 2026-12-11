@@ -621,13 +621,16 @@ local function SyncOnVisibilityChange(host)
         return
     end
     host._br_visibility_hooked = true
-    local function sync()
+    host:HookScript("OnShow", function()
         if not InCombatLockdown() then
-            BR.SecureButtons.ScheduleSecureSync()
+            BR.SecureButtons.ScheduleSecureSync("hostShown")
         end
-    end
-    host:HookScript("OnShow", sync)
-    host:HookScript("OnHide", sync)
+    end)
+    host:HookScript("OnHide", function()
+        if not InCombatLockdown() then
+            BR.SecureButtons.ScheduleSecureSync("hostHidden")
+        end
+    end)
 end
 
 ---An extra frame registers its main frame, which is what SyncSecureButtons iterates.
@@ -746,7 +749,7 @@ local function FinishCloseRow(frame)
         frame.buffText:SetAlpha(1)
     end
     SetPetLabelsCovered(frame, false)
-    BR.SecureButtons.ScheduleSecureSync()
+    BR.SecureButtons.ScheduleSecureSync("rowClose")
 end
 
 ---Close the row. The secure sync does not run in combat, so the "BUFF!" text
@@ -827,7 +830,7 @@ local function OpenRow(frame)
         btn._br_fadeOut:Stop()
         btn:SetAlpha(btn._br_alpha)
     end
-    BR.SecureButtons.ScheduleSecureSync()
+    BR.SecureButtons.ScheduleSecureSync("rowOpen")
 end
 
 ---Draw the 5 s swipe of the chat-request lockout over a click overlay.
@@ -1599,28 +1602,87 @@ local function SyncOverlay(overlay, host, active)
     return "placed"
 end
 
+---@alias SecureSyncReason
+---| "render"
+---| "hostShown"
+---| "hostHidden"
+---| "frameLock"
+---| "clickPick"
+---| "rowOpen"
+---| "rowClose"
+---| "actions"
+---| "mover"
+---| "editMode"
+---| "retry"
+
+---@alias SecureSyncEnd "combat"|"testOrUnlocked"|"ran"
+
+---@alias OverlayHiddenReason "noOverlay"|"notClickable"|"noAction"
+
+---@class SecureSyncHost
+---@field key string?
+---@field result OverlaySyncResult? nil when the host has no overlay
+---@field why OverlayHiddenReason?
+
+---A ring slot that the next runs overwrite in place.
+---@class SecureSyncEntry
+---@field time number
+---@field reasons SecureSyncReason[]
+---@field ending SecureSyncEnd?
+---@field hosts SecureSyncHost[] Only the first numHosts records belong to this run
+---@field numHosts integer
+---@field error string?
+
+local SYNC_LOG_SIZE = 10
+---@type SecureSyncEntry[]
+local syncLog = {}
+local syncLogHead = 0
+
+---@param entry SecureSyncEntry
+---@param frame BuffFrame
+---@param result OverlaySyncResult?
+---@param why OverlayHiddenReason?
+local function RecordSyncHost(entry, frame, result, why)
+    local n = entry.numHosts + 1
+    entry.numHosts = n
+    local record = entry.hosts[n]
+    if not record then
+        entry.hosts[n] = { key = frame.key, result = result, why = why }
+        return
+    end
+    record.key = frame.key
+    record.result = result
+    record.why = why
+end
+
 -- Secure buttons are placed in screen coordinates, never anchored, so they cannot
 -- taint the buff frame hierarchy. Safe to call at any time. It does nothing during
 -- combat lockdown.
+---@param entry SecureSyncEntry The log entry of this run
 ---@return boolean complete false when a host had no rect to place its buttons on
-local function SyncSecureButtons()
+local function SyncSecureButtons(entry)
     if InCombatLockdown() then
+        entry.ending = "combat"
         return true
     end
     -- Test mode shows frames that no real buff state backs. Unlock mode moves the frames, so a click must not cast.
     if BR.Display.IsTestMode() or not BR.Display.IsFrameLocked() then
+        entry.ending = "testOrUnlocked"
         HideAllSecureFrames()
         return true
     end
+    entry.ending = "ran"
     local rectMissing = false
     local outlineFlag = BR.DisplayFonts.GetOutline()
     local ApplyFont = BR.DisplayFonts.ApplyPixels
     for frame in pairs(secureHostFrames) do
         local overlay = frame.clickOverlay
+        local hostVisible = frame:IsVisible()
         if overlay then
             local clickable = IsCategoryClickable(frame.buffCategory)
                 or KeepsClickWhenCastOff(frame.buffCategory, frame.buffDef, overlay._br_chatRequestKey ~= nil)
-            local result = SyncOverlay(overlay, frame, clickable and overlay._br_has_action == true)
+            local hasAction = overlay._br_has_action == true
+            local result = SyncOverlay(overlay, frame, clickable and hasAction)
             rectMissing = rectMissing or result == "noRect"
             if result == "placed" then
                 -- The cooldown timer clears the timestamp when it expires.
@@ -1629,6 +1691,16 @@ local function SyncSecureButtons()
                 local cdUntil = cdEnabled and overlay._br_chatRequestCooldownUntil
                 overlay:EnableMouse(not (cdUntil and cdUntil > GetTime()))
             end
+            if hostVisible or result == "noRect" then
+                ---@type OverlayHiddenReason?
+                local why
+                if result == "hidden" then
+                    why = not clickable and "notClickable" or "noAction"
+                end
+                RecordSyncHost(entry, frame, result, why)
+            end
+        elseif hostVisible then
+            RecordSyncHost(entry, frame, nil, "noOverlay")
         end
         local itemRow = frame._br_rowItems ~= nil
         local overlayShown = overlay ~= nil and overlay:IsShown()
@@ -1825,29 +1897,119 @@ local function SyncSecureButtons()
     return not rectMissing
 end
 
--- The sync runs on the next frame, after the layout pass calculates the rects.
-local MAX_SYNC_RETRIES = 5
-local syncPending = false
-local syncRetries = 0
-local function ScheduleSecureSync()
-    if syncPending then
-        return
-    end
-    syncPending = true
-    C_Timer.After(0, function()
-        syncPending = false
-        if SyncSecureButtons() or syncRetries >= MAX_SYNC_RETRIES then
-            syncRetries = 0
+---Merges the requests of one frame into one call of fn on a later frame.
+---@param fn fun()
+---@return fun(): boolean request false when a run already waits
+---@return fun(): boolean, number status Whether a run waits, and the GetTime() of its first request
+local function NewNextFrameRunner(fn)
+    -- No parent, so that a hidden UIParent does not stop the runs.
+    local runner = CreateFrame("Frame")
+    runner:Hide()
+    local requestedAt = 0
+    runner:SetScript("OnUpdate", function(self)
+        -- XXX: A request inside another OnUpdate can reach this OnUpdate in the same frame.
+        if GetTime() == requestedAt then
             return
         end
-        syncRetries = syncRetries + 1
-        ScheduleSecureSync()
+        self:Hide()
+        fn()
     end)
+    local function Request()
+        if runner:IsShown() then
+            return false
+        end
+        requestedAt = GetTime()
+        runner:Show()
+        return true
+    end
+    local function Status()
+        return runner:IsShown(), requestedAt
+    end
+    return Request, Status
 end
 
-BR.CallbackRegistry:RegisterCallback("FrameLockChanged", ScheduleSecureSync)
+-- The sync runs on the next frame, after the layout pass calculates the rects.
+local MAX_SYNC_RETRIES = 5
+local syncDropped = 0
+local syncRetries = 0
+---@type table<SecureSyncReason, true>
+local pendingReasons = {}
+
+local function OnSyncError(err)
+    syncLog[syncLogHead].error = tostring(err)
+    geterrorhandler()(err)
+end
+
+---@return boolean complete true also when the run threw, so that an error does not retry
+local function RunSecureSync()
+    syncLogHead = syncLogHead % SYNC_LOG_SIZE + 1
+    local entry = syncLog[syncLogHead]
+    if not entry then
+        entry = { time = 0, reasons = {}, hosts = {}, numHosts = 0 }
+        syncLog[syncLogHead] = entry
+    end
+    entry.time = GetTime()
+    entry.ending = nil
+    entry.error = nil
+    entry.numHosts = 0
+    local reasons = entry.reasons
+    wipe(reasons)
+    for reason in pairs(pendingReasons) do
+        reasons[#reasons + 1] = reason
+    end
+    wipe(pendingReasons)
+    -- Unlike Lua 5.1, the xpcall of WoW passes the extra arguments to the function.
+    local ok, complete = xpcall(SyncSecureButtons, OnSyncError, entry)
+    return not ok or complete
+end
+
+local ScheduleSecureSync
+
+local RequestSync, GetSyncStatus = NewNextFrameRunner(function()
+    syncDropped = 0
+    if RunSecureSync() or syncRetries >= MAX_SYNC_RETRIES then
+        syncRetries = 0
+        return
+    end
+    syncRetries = syncRetries + 1
+    ScheduleSecureSync("retry")
+end)
+
+---@param reason SecureSyncReason
+ScheduleSecureSync = function(reason)
+    pendingReasons[reason] = true
+    if not RequestSync() then
+        syncDropped = syncDropped + 1
+    end
+end
+
+---@return SecureSyncEntry[] entries The logged sync runs, newest first
+local function GetSyncLog()
+    local entries = {}
+    for i = 0, SYNC_LOG_SIZE - 1 do
+        local entry = syncLog[(syncLogHead - 1 - i) % SYNC_LOG_SIZE + 1]
+        if entry then
+            entries[#entries + 1] = entry
+        end
+    end
+    return entries
+end
+
+---@return boolean pending A sync waits for the next frame
+---@return number since GetTime() when the waiting sync was scheduled
+---@return integer dropped Requests merged into the waiting sync
+local function GetSyncLatch()
+    local pending, since = GetSyncStatus()
+    return pending, since, syncDropped
+end
+
+BR.CallbackRegistry:RegisterCallback("FrameLockChanged", function()
+    ScheduleSecureSync("frameLock")
+end)
 -- The choice row holds the choices for the picked person.
-BR.CallbackRegistry:RegisterCallback("ClickPickChanged", ScheduleSecureSync)
+BR.CallbackRegistry:RegisterCallback("ClickPickChanged", function()
+    ScheduleSecureSync("clickPick")
+end)
 
 ---@param overlay ClickOverlay
 local function DisableOverlay(overlay)
@@ -2343,7 +2505,7 @@ local function UpdateActionButtons(category)
             end
         end
     end
-    ScheduleSecureSync()
+    ScheduleSecureSync("actions")
 end
 
 -- ChatAction puts the channel prefix inside the macrotext, and PreClick cannot
@@ -2365,21 +2527,13 @@ end
 -- The registry maps a path to one refresh event, and some of these paths already have one.
 local CLICK_SETTING_KEYS = { clickable = true, clickableHighlight = true, useCustomInteraction = true }
 local CHAT_SETTING_ROOTS = { requestBuffInChat = true, chatRequestMessages = true }
-local rewirePending = false
+local RequestRewire = NewNextFrameRunner(UpdateAllActionButtons)
 
 -- Deferred, so that one SetMulti rewires once, after every cache wipe of the write.
 BR.CallbackRegistry:RegisterCallback("SettingChanged", function(_, path)
-    if rewirePending then
-        return
+    if CLICK_SETTING_KEYS[path:match("[^.]+$")] or CHAT_SETTING_ROOTS[path:match("^[^.]+")] then
+        RequestRewire()
     end
-    if not (CLICK_SETTING_KEYS[path:match("[^.]+$")] or CHAT_SETTING_ROOTS[path:match("^[^.]+")]) then
-        return
-    end
-    rewirePending = true
-    C_Timer.After(0, function()
-        rewirePending = false
-        UpdateAllActionButtons()
-    end)
 end)
 
 local function RefreshOverlaySpells()
@@ -2410,6 +2564,8 @@ BR.SecureButtons = {
     HideAllSecureFrames = HideAllSecureFrames,
     HideSecureFramesForCatKey = HideSecureFramesForCatKey,
     ScheduleSecureSync = ScheduleSecureSync,
+    GetSyncLog = GetSyncLog,
+    GetSyncLatch = GetSyncLatch,
     ComputeConsumableFontSize = ComputeConsumableFontSize,
     FormatStackCount = FormatStackCount,
     GetItemCooldown = GetItemCooldown,
