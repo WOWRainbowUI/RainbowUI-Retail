@@ -26,6 +26,7 @@ local VUHDO_showAuraTooltip;
 local VUHDO_resetClusterUnit;
 local VUHDO_removeAllClusterHighlights;
 local VUHDO_getHealthBar;
+local VUHDO_hideBarGradientLayer;
 local VUHDO_findButtonFromChild;
 local VUHDO_setupSmartCast;
 local VUHDO_updateDirectionFrame;
@@ -59,6 +60,7 @@ function VUHDO_actionEventHandlerInitLocalOverrides()
 	VUHDO_resetClusterUnit = _G["VUHDO_resetClusterUnit"];
 	VUHDO_removeAllClusterHighlights = _G["VUHDO_removeAllClusterHighlights"];
 	VUHDO_getHealthBar = _G["VUHDO_getHealthBar"];
+	VUHDO_hideBarGradientLayer = _G["VUHDO_hideBarGradientLayer"];
 	VUHDO_findButtonFromChild = _G["VUHDO_findButtonFromChild"];
 	VUHDO_setupSmartCast = _G["VUHDO_setupSmartCast"];
 	VUHDO_updateDirectionFrame = _G["VUHDO_updateDirectionFrame"];
@@ -447,33 +449,37 @@ end
 
 
 
---
-local tQuota, tHighlightBar;
-function VUHDO_highlighterBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate)
+do
+	--
+	local tQuota, tHighlightBar;
+	function VUHDO_highlighterBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate)
 
-	tQuota = (anIsActive or (aMaxValue or 0) > 1) and 1 or 0;
+		tQuota = (anIsActive or (aMaxValue or 0) > 1) and 1 or 0;
 
-	for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
-		if VUHDO_INDICATOR_CONFIG[VUHDO_BUTTON_CACHE[tButton]]["BOUQUETS"]["MOUSEOVER_HIGHLIGHT"] == aBouquetName then
-			tHighlightBar = VUHDO_getHealthBar(tButton, 8);
+		for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
+			if VUHDO_INDICATOR_CONFIG[VUHDO_BUTTON_CACHE[tButton]]["BOUQUETS"]["MOUSEOVER_HIGHLIGHT"] == aBouquetName then
+				tHighlightBar = VUHDO_getHealthBar(tButton, 8);
 
-			tHighlightBar:SetMinMaxValues(0, 1);
-			tHighlightBar:SetValue(tQuota);
+				tHighlightBar:SetMinMaxValues(0, 1);
+				tHighlightBar:SetValue(tQuota);
 
-			if anIsActive then
-				if aLayerTemplate then
-					VUHDO_applyAllLayersToBar(tButton, tHighlightBar, aLayerTemplate, "MOUSEOVER_HIGHLIGHT", aBouquetName);
-				elseif aColor then
-					VUHDO_setStatusBarVuhDoColor(tHighlightBar, aColor);
+				if anIsActive then
+					if aLayerTemplate then
+						VUHDO_applyAllLayersToBar(tButton, tHighlightBar, aLayerTemplate, "MOUSEOVER_HIGHLIGHT", aBouquetName);
+					elseif aColor then
+						VUHDO_setStatusBarVuhDoColor(tHighlightBar, aColor);
+					end
+				else
+					VUHDO_hideBarGradientLayer(tHighlightBar);
+				end
+
+				if sSecretsEnabled then
+					VUHDO_updateIndicatorAlphaChain(tButton, "MOUSEOVER_HIGHLIGHT", VUHDO_RAID[aUnit]);
 				end
 			end
-
-			if sSecretsEnabled then
-				VUHDO_updateIndicatorAlphaChain(tButton, "MOUSEOVER_HIGHLIGHT", VUHDO_RAID[aUnit]);
-			end
 		end
-	end
 
+	end
 end
 
 

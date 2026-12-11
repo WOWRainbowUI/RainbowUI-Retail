@@ -1356,7 +1356,7 @@
 									<AbsDimension x="550" y="250" />
 								</Size>
 								<ScrollChild>							
-									<EditBox name="$parentStringEditBox" inherits="VuhDoEditBoxMultiLineTemplate">
+									<EditBox name="$parentStringEditBox" inherits="VuhDoEditBoxImportTemplate">
 										<Size>
 											<AbsDimension x="540" y="200" />
 										</Size>

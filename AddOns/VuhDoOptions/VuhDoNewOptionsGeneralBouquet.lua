@@ -1060,7 +1060,7 @@ do
 	function VUHDO_bouquetImport(aEditBoxName)
 		tPanelMain = _G[_G[aEditBoxName]:GetParent():GetParent():GetParent():GetParent():GetName() .. "MainPanel"];
 
-		tImportString = _G[aEditBoxName]:GetText();
+		tImportString = VUHDO_lnfImportEditBoxGetText(_G[aEditBoxName]);
 		tImportTable = VUHDO_bouquetStringToTable(tImportString);
 
 		if (tImportTable == nil or tImportTable["bouquetVersion"] == nil or tonumber(tImportTable["bouquetVersion"]) == nil or 
@@ -1128,6 +1128,8 @@ function VUHDO_bouquetExportButtonShown(aEditBox)
 			tEditText = VUHDO_bouquetTableToString(tName);
 
 			aEditBox:SetText(tEditText);
+			aEditBox:SetFocus();
+			aEditBox:HighlightText();
 			aEditBox:SetTextInsets(0, 10, 5, 5);
 
 			aEditBox:Show();

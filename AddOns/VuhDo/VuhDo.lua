@@ -151,6 +151,7 @@ local VUHDO_resetClusterCoordDeltas;
 local VUHDO_getUnitZoneName;
 local VUHDO_isModelInPanel;
 local VUHDO_isAltPowerActive;
+local VUHDO_isUnitDead;
 local VUHDO_isModelConfigured;
 local VUHDO_determineRole;
 local VUHDO_getUnitHealthPercent;
@@ -165,8 +166,6 @@ local VUHDO_unregisterUnitForEvents;
 local VUHDO_unregisterAllUnitEventFrames;
 
 local GetRaidTargetIndex = GetRaidTargetIndex;
-local UnitIsDeadOrGhost = UnitIsDeadOrGhost;
-local UnitIsFeignDeath = UnitIsFeignDeath;
 local UnitExists = UnitExists;
 local UnitHealth = UnitHealth;
 local GetUnitTotalModifiedMaxHealthPercent = GetUnitTotalModifiedMaxHealthPercent;
@@ -251,6 +250,7 @@ function VUHDO_vuhdoInitLocalOverrides()
 	VUHDO_getTargetUnit = _G["VUHDO_getTargetUnit"];
 	VUHDO_isModelInPanel = _G["VUHDO_isModelInPanel"];
 	VUHDO_isAltPowerActive = _G["VUHDO_isAltPowerActive"];
+	VUHDO_isUnitDead = _G["VUHDO_isUnitDead"];
 	VUHDO_getPlayerRaidUnit = _G["VUHDO_getPlayerRaidUnit"];
 	VUHDO_isModelConfigured = _G["VUHDO_isModelConfigured"];
 	VUHDO_isUnitInModelIterative = _G["VUHDO_isUnitInModelIterative"];
@@ -480,286 +480,300 @@ end
 
 
 
--- Sets a Member info into raid array
-local tUnitId;
-local tIsPet;
-local tClassName;
-local tPowerType;
-local tIsAfk, tIsConnected;
-local tLocalClass;
-local tIsDead;
-local tClassId;
-local tInfo;
-local tNewHealth;
-local tName, tRealm;
-local tIsDcChange;
-local tOwner;
-local tUnitCharmed;
-local tManaMax;
-function VUHDO_setHealth(aUnit, aMode)
+do
+	--
+	local function VUHDO_setUnitDeadState(aUnit, anInfo, anIsDead)
 
-	tInfo = VUHDO_RAID[aUnit];
-
-	if VUHDO_isSpecialUnit(aUnit) and not UnitExists(aUnit) then
-		return;
-	end
-
-	tUnitId = VUHDO_getUnitIds();
-	tOwner = VUHDO_PET_2_OWNER[aUnit];
-	tIsPet = tOwner ~= nil;
-
-	if strfind(aUnit, tUnitId, 1, true) or tIsPet or aUnit == "player" or VUHDO_isSpecialUnit(aUnit) then
-		tIsDead = UnitIsDeadOrGhost(aUnit) and not UnitIsFeignDeath(aUnit);
-
-		if tIsDead then
-			-- mode 1 callers always follow with a full mode 1 bouquet refresh
-			VUHDO_invalidateUnitVisuals(aUnit, 1 == aMode);
+		if anInfo["dead"] == anIsDead then
+			return;
 		end
 
-		if 1 == aMode then -- VUHDO_UPDATE_ALL
-			tLocalClass, tClassName = UnitClass(aUnit);
-			tPowerType = UnitPowerType(aUnit);
-			tIsAfk, tIsConnected, _ = VUHDO_updateAfkDc(aUnit);
+		if not anIsDead then
+			VUHDO_setUnitInfoHealthMax(anInfo, UnitHealthMax(aUnit));
+		end
 
-			tInfo = VUHDO_getOrCreateUnitInfo(aUnit);
+		anInfo["dead"] = anIsDead;
 
-			tInfo["ownerUnit"] = tOwner;
+		if VUHDO_getUnitButtons(aUnit) then
+			VUHDO_updateHealthBarsFor(aUnit, 10); -- VUHDO_UPDATE_ALIVE
+		else
+			VUHDO_updateBouquetsForEvent(aUnit, 10); -- VUHDO_UPDATE_ALIVE
+		end
 
-			if tIsPet then
-				if VUHDO_USER_CLASS_COLORS["petClassColor"] and VUHDO_RAID[tInfo["ownerUnit"]] then
-					tClassId = VUHDO_RAID[tInfo["ownerUnit"]]["classId"] or VUHDO_ID_PETS;
-				else
-					tClassId = VUHDO_ID_PETS;
-				end
+		VUHDO_syncAuraContainersForUnit(aUnit);
 
-				tInfo["hasSecretClass"] = false;
-				tInfo["blizzardClassColor"] = nil;
-			elseif sSecretsEnabled and issecretvalue(tClassName) then
-				tClassId = nil;
+		return;
 
-				tInfo["hasSecretClass"] = true;
-				tInfo["blizzardClassColor"] = VUHDO_getBlizzardClassColorMixin(tClassName);
-			else
-				tClassId = VUHDO_CLASS_IDS[tClassName];
+	end
 
-				tInfo["hasSecretClass"] = false;
-				tInfo["blizzardClassColor"] = nil;
+
+
+	-- Sets a Member info into raid array
+	local tUnitId;
+	local tIsPet;
+	local tClassName;
+	local tPowerType;
+	local tIsAfk, tIsConnected;
+	local tLocalClass;
+	local tIsDead;
+	local tClassId;
+	local tInfo;
+	local tNewHealth;
+	local tName, tRealm;
+	local tIsDcChange;
+	local tOwner;
+	local tUnitCharmed;
+	local tManaMax;
+	function VUHDO_setHealth(aUnit, aMode)
+
+		tInfo = VUHDO_RAID[aUnit];
+
+		if VUHDO_isSpecialUnit(aUnit) and not UnitExists(aUnit) then
+			return;
+		end
+
+		tUnitId = VUHDO_getUnitIds();
+		tOwner = VUHDO_PET_2_OWNER[aUnit];
+		tIsPet = tOwner ~= nil;
+
+		if strfind(aUnit, tUnitId, 1, true) or tIsPet or aUnit == "player" or VUHDO_isSpecialUnit(aUnit) then
+			tIsDead = VUHDO_isUnitDead(aUnit);
+
+			if tIsDead then
+				-- mode 1 callers always follow with a full mode 1 bouquet refresh
+				VUHDO_invalidateUnitVisuals(aUnit, 1 == aMode);
 			end
 
-			tName, tRealm = UnitName(aUnit);
+			if 1 == aMode then -- VUHDO_UPDATE_ALL
+				tLocalClass, tClassName = UnitClass(aUnit);
+				tPowerType = UnitPowerType(aUnit);
+				tIsAfk, tIsConnected, _ = VUHDO_updateAfkDc(aUnit);
 
-			VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
+				tInfo = VUHDO_getOrCreateUnitInfo(aUnit);
 
-			tInfo["health"] = UnitHealth(aUnit);
+				tInfo["ownerUnit"] = tOwner;
 
-			if sSecretsEnabled then
-				tInfo["hasSecretHealth"] = issecretvalue(tInfo["health"]);
-			else
-				tInfo["hasSecretHealth"] = false;
-			end
-
-			tInfo["name"] = tName;
-
-			if sSecretsEnabled then
-				tInfo["hasSecretName"] = issecretvalue(tName);
-				tInfo["hasSecretIdentity"] = issecretvalue(tName) or issecretvalue(tRealm);
-			else
-				tInfo["hasSecretName"] = false;
-				tInfo["hasSecretIdentity"] = false;
-			end
-
-			if tInfo["hasSecretIdentity"] then
-				tInfo["fullName"] = nil;
-			else
-				tInfo["fullName"] = VUHDO_buildUnitFullName(tName, tRealm);
-			end
-
-			if sSecretsEnabled and issecretvalue(tRealm) then
-				tInfo["nameSuffix"] = tRealm;
-			elseif tRealm and tRealm ~= "" then
-				tInfo["nameSuffix"] = tRealm;
-			else
-				tInfo["nameSuffix"] = nil;
-			end
-
-			tInfo["number"] = VUHDO_getUnitNo(aUnit);
-			tInfo["unit"] = aUnit;
-			tInfo["guid"] = UnitGUID(aUnit);
-			tInfo["class"] = tClassName;
-			tInfo["range"] = VUHDO_isInRange(aUnit, true);
-
-			if sSecretsEnabled then
-				tInfo["hasSecretRange"] = issecretvalue(tInfo["range"]);
-			else
-				tInfo["hasSecretRange"] = false;
-			end
-
-			tInfo["debuff"], tInfo["debuffName"] = VUHDO_determineAura(aUnit);
-			tInfo["isPet"] = tIsPet;
-			tInfo["powertype"] = tonumber(tPowerType);
-			tInfo["power"] = UnitPower(aUnit);
-			tInfo["powermax"] = UnitPowerMax(aUnit);
-
-			tManaMax = UnitPowerMax(aUnit, VUHDO_UNIT_POWER_MANA);
-
-			if sSecretsEnabled and issecretvalue(tManaMax) then
-				tInfo["hasMana"] = VUHDO_UNIT_POWER_MANA == tInfo["powertype"];
-			else
-				tInfo["hasMana"] = tManaMax > 0;
-			end
-
-			if sSecretsEnabled then
-				tInfo["hasSecretPower"] = issecretvalue(tInfo["power"]) or issecretvalue(tInfo["powermax"]);
-			else
-				tInfo["hasSecretPower"] = false;
-			end
-
-			tInfo["canAttack"] = UnitCanAttack("player", aUnit);
-
-			tUnitCharmed = UnitIsCharmed(aUnit);
-
-			if sSecretsEnabled and issecretvalue(tUnitCharmed) then
-				if not tIsDead and tInfo["canAttack"] then
-					tInfo["hasSecretCharmed"] = true;
-					tInfo["secretCharmed"] = tUnitCharmed;
-					tInfo["charmed"] = false;
-				else
-					tInfo["hasSecretCharmed"] = false;
-					tInfo["secretCharmed"] = nil;
-					tInfo["charmed"] = false;
-				end
-			else
-				tInfo["hasSecretCharmed"] = false;
-				tInfo["secretCharmed"] = nil;
-				tInfo["charmed"] = tUnitCharmed and tInfo["canAttack"];
-			end
-
-			tInfo["aggro"] = false;
-			tInfo["group"] = VUHDO_getUnitGroup(aUnit, tIsPet);
-			tInfo["dead"] = tIsDead;
-			tInfo["afk"] = tIsAfk;
-			tInfo["connected"] = tIsConnected;
-			tInfo["threat"] = UnitThreatSituation(aUnit) or 0;
-			tInfo["threatPerc"] = 0;
-			tInfo["isVehicle"] = UnitHasVehicleUI(aUnit);
-			tInfo["petUnit"] = VUHDO_OWNER_2_PET[aUnit];
-			tInfo["targetUnit"] = VUHDO_getTargetUnit(aUnit);
-			tInfo["classId"] = tClassId;
-			tInfo["sortMaxHp"] = VUHDO_getUnitSortMaxHp(aUnit);
-			tInfo["role"] = VUHDO_determineRole(aUnit);
-			tInfo["healthLossPerc"] = GetUnitTotalModifiedMaxHealthPercent(aUnit);
-			tInfo["raidIcon"] = GetRaidTargetIndex(aUnit);
-
-			if sSecretsEnabled then
-				tInfo["hasSecretRaidIcon"] = issecretvalue(tInfo["raidIcon"]);
-			else
-				tInfo["hasSecretRaidIcon"] = false;
-			end
-
-			tInfo["visible"] = UnitIsVisible(aUnit); -- Reihenfolge beachten
-			tInfo["zone"], tInfo["map"] = VUHDO_getUnitZoneName(aUnit); -- ^^
-
-			if "player" == aUnit or "pet" == aUnit or not VUHDO_isUnitRangeCheckable(aUnit) then
-				tInfo["baseRange"] = true;
-			else
-				tInfo["baseRange"] = UnitInRange(aUnit);
-			end
-
-			tInfo["isEventRange"] = VUHDO_isUnitRangeEventDriven(aUnit);
-
-			tInfo["isAltPower"] = VUHDO_isAltPowerActive(aUnit);
-			--[[tInfo["missbuff"] = nil;
-			tInfo["mibucateg"] = nil;
-			tInfo["mibuvariants"] = nil;]]
-
-			if tInfo["hasSecretName"] or tInfo["hasSecretClass"] then
-				tInfo["className"] = "";
-			elseif sSecretsEnabled and issecretvalue(tLocalClass) then
-				tInfo["className"] = "";
-			elseif tLocalClass == tName then
-				tInfo["className"] = UnitCreatureType(aUnit) or "";
-			else
-				tInfo["className"] = tLocalClass or "";
-			end
-
-			if not VUHDO_isSpecialUnit(aUnit) and not tInfo["hasSecretIdentity"] then
-				if not tIsPet and tInfo["fullName"] and tInfo["fullName"] == tName and VUHDO_RAID_NAMES[tName] then
-					VUHDO_IS_SUSPICIOUS_ROSTER = true;
-				end
-
-				-- ensure not to overwrite a player name with a pet's identical name
-				if not VUHDO_RAID_NAMES[tName] or not tIsPet then
-					VUHDO_RAID_NAMES[tName] = aUnit;
-				end
-
-				if tInfo["fullName"] and (not VUHDO_RAID_FULL_NAMES[tInfo["fullName"]] or not tIsPet) then
-					VUHDO_RAID_FULL_NAMES[tInfo["fullName"]] = aUnit;
-				end
-			end
-
-		elseif tInfo then
-			tIsAfk, tInfo["connected"], tIsDcChange = VUHDO_updateAfkDc(aUnit);
-
-			if tIsDcChange then
-				VUHDO_updateBouquetsForEvent(aUnit, 19); -- VUHDO_UPDATE_DC
-			end
-
-			if 2 == aMode then -- VUHDO_UPDATE_HEALTH
-				tNewHealth = UnitHealth(aUnit);
-
-				if not sSecretsEnabled and not tIsDead and tInfo["health"] > 0 then
-					tInfo["lifeLossPerc"] = tNewHealth / tInfo["health"];
-				end
-
-				tInfo["health"] = tNewHealth;
-
-				if sSecretsEnabled then
-					tInfo["hasSecretHealth"] = issecretvalue(tInfo["health"]);
-
-					if not tInfo["hasSecretHealthMax"] and (not tInfo["healthmax"] or tInfo["healthmax"] <= 0) then
-						VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
-					end
-				else
-					tInfo["hasSecretHealth"] = false;
-
-					if not tInfo["healthmax"] or tInfo["healthmax"] <= 0 then
-						VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
+				if tIsPet then
+					if VUHDO_USER_CLASS_COLORS["petClassColor"] and VUHDO_RAID[tInfo["ownerUnit"]] then
+						tClassId = VUHDO_RAID[tInfo["ownerUnit"]]["classId"] or VUHDO_ID_PETS;
+					else
+						tClassId = VUHDO_ID_PETS;
 					end
 
-					tInfo["hasSecretHealthMax"] = false;
+					tInfo["hasSecretClass"] = false;
+					tInfo["blizzardClassColor"] = nil;
+				elseif sSecretsEnabled and issecretvalue(tClassName) then
+					tClassId = nil;
+
+					tInfo["hasSecretClass"] = true;
+					tInfo["blizzardClassColor"] = VUHDO_getBlizzardClassColorMixin(tClassName);
+				else
+					tClassId = VUHDO_CLASS_IDS[tClassName];
+
+					tInfo["hasSecretClass"] = false;
+					tInfo["blizzardClassColor"] = nil;
 				end
 
-				if tInfo["dead"] ~= tIsDead then
-					if not tIsDead then
-						VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
-					end
-
-					tInfo["dead"] = tIsDead;
-
-					VUHDO_updateHealthBarsFor(aUnit, 10); -- VUHDO_UPDATE_ALIVE
-					VUHDO_updateBouquetsForEvent(aUnit, 10); -- VUHDO_UPDATE_ALIVE
-
-					VUHDO_syncAuraContainersForUnit(aUnit);
-				end
-
-			elseif 3 == aMode then -- VUHDO_UPDATE_HEALTH_MAX
-				tInfo["dead"] = tIsDead;
+				tName, tRealm = UnitName(aUnit);
 
 				VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
 
-				tInfo["sortMaxHp"] = VUHDO_getUnitSortMaxHp(aUnit);
-				tInfo["healthLossPerc"] = GetUnitTotalModifiedMaxHealthPercent(aUnit);
+				tInfo["health"] = UnitHealth(aUnit);
 
-			elseif VUHDO_UPDATE_HEALTH_LOSS == aMode then -- VUHDO_UPDATE_HEALTH_LOSS
-				if UnitExists(aUnit) then
-					tInfo["healthLossPerc"] = GetUnitTotalModifiedMaxHealthPercent(aUnit);
+				if sSecretsEnabled then
+					tInfo["hasSecretHealth"] = issecretvalue(tInfo["health"]);
+				else
+					tInfo["hasSecretHealth"] = false;
 				end
 
-			elseif 6 == aMode then -- VUHDO_UPDATE_AFK
-				tInfo["afk"] = tIsAfk;
-			end
+				tInfo["name"] = tName;
 
-			tInfo["dead"] = tIsDead;
+				if sSecretsEnabled then
+					tInfo["hasSecretName"] = issecretvalue(tName);
+					tInfo["hasSecretIdentity"] = issecretvalue(tName) or issecretvalue(tRealm);
+				else
+					tInfo["hasSecretName"] = false;
+					tInfo["hasSecretIdentity"] = false;
+				end
+
+				if tInfo["hasSecretIdentity"] then
+					tInfo["fullName"] = nil;
+				else
+					tInfo["fullName"] = VUHDO_buildUnitFullName(tName, tRealm);
+				end
+
+				if sSecretsEnabled and issecretvalue(tRealm) then
+					tInfo["nameSuffix"] = tRealm;
+				elseif tRealm and tRealm ~= "" then
+					tInfo["nameSuffix"] = tRealm;
+				else
+					tInfo["nameSuffix"] = nil;
+				end
+
+				tInfo["number"] = VUHDO_getUnitNo(aUnit);
+				tInfo["unit"] = aUnit;
+				tInfo["guid"] = UnitGUID(aUnit);
+				tInfo["class"] = tClassName;
+				tInfo["range"] = VUHDO_isInRange(aUnit, true);
+
+				if sSecretsEnabled then
+					tInfo["hasSecretRange"] = issecretvalue(tInfo["range"]);
+				else
+					tInfo["hasSecretRange"] = false;
+				end
+
+				tInfo["debuff"], tInfo["debuffName"] = VUHDO_determineAura(aUnit);
+				tInfo["isPet"] = tIsPet;
+				tInfo["powertype"] = tonumber(tPowerType);
+				tInfo["power"] = UnitPower(aUnit);
+				tInfo["powermax"] = UnitPowerMax(aUnit);
+
+				tManaMax = UnitPowerMax(aUnit, VUHDO_UNIT_POWER_MANA);
+
+				if sSecretsEnabled and issecretvalue(tManaMax) then
+					tInfo["hasMana"] = VUHDO_UNIT_POWER_MANA == tInfo["powertype"];
+				else
+					tInfo["hasMana"] = tManaMax > 0;
+				end
+
+				if sSecretsEnabled then
+					tInfo["hasSecretPower"] = issecretvalue(tInfo["power"]) or issecretvalue(tInfo["powermax"]);
+				else
+					tInfo["hasSecretPower"] = false;
+				end
+
+				tInfo["canAttack"] = UnitCanAttack("player", aUnit);
+
+				tUnitCharmed = UnitIsCharmed(aUnit);
+
+				if sSecretsEnabled and issecretvalue(tUnitCharmed) then
+					if not tIsDead and tInfo["canAttack"] then
+						tInfo["hasSecretCharmed"] = true;
+						tInfo["secretCharmed"] = tUnitCharmed;
+						tInfo["charmed"] = false;
+					else
+						tInfo["hasSecretCharmed"] = false;
+						tInfo["secretCharmed"] = nil;
+						tInfo["charmed"] = false;
+					end
+				else
+					tInfo["hasSecretCharmed"] = false;
+					tInfo["secretCharmed"] = nil;
+					tInfo["charmed"] = tUnitCharmed and tInfo["canAttack"];
+				end
+
+				tInfo["aggro"] = false;
+				tInfo["group"] = VUHDO_getUnitGroup(aUnit, tIsPet);
+				tInfo["dead"] = tIsDead;
+				tInfo["afk"] = tIsAfk;
+				tInfo["connected"] = tIsConnected;
+				tInfo["threat"] = UnitThreatSituation(aUnit) or 0;
+				tInfo["threatPerc"] = 0;
+				tInfo["isVehicle"] = UnitHasVehicleUI(aUnit);
+				tInfo["petUnit"] = VUHDO_OWNER_2_PET[aUnit];
+				tInfo["targetUnit"] = VUHDO_getTargetUnit(aUnit);
+				tInfo["classId"] = tClassId;
+				tInfo["sortMaxHp"] = VUHDO_getUnitSortMaxHp(aUnit);
+				tInfo["role"] = VUHDO_determineRole(aUnit);
+				tInfo["healthLossPerc"] = GetUnitTotalModifiedMaxHealthPercent(aUnit);
+				tInfo["raidIcon"] = GetRaidTargetIndex(aUnit);
+
+				if sSecretsEnabled then
+					tInfo["hasSecretRaidIcon"] = issecretvalue(tInfo["raidIcon"]);
+				else
+					tInfo["hasSecretRaidIcon"] = false;
+				end
+
+				tInfo["visible"] = UnitIsVisible(aUnit); -- Reihenfolge beachten
+				tInfo["zone"], tInfo["map"] = VUHDO_getUnitZoneName(aUnit); -- ^^
+
+				if "player" == aUnit or "pet" == aUnit or not VUHDO_isUnitRangeCheckable(aUnit) then
+					tInfo["baseRange"] = true;
+				else
+					tInfo["baseRange"] = UnitInRange(aUnit);
+				end
+
+				tInfo["isEventRange"] = VUHDO_isUnitRangeEventDriven(aUnit);
+
+				tInfo["isAltPower"] = VUHDO_isAltPowerActive(aUnit);
+				--[[tInfo["missbuff"] = nil;
+				tInfo["mibucateg"] = nil;
+				tInfo["mibuvariants"] = nil;]]
+
+				if tInfo["hasSecretName"] or tInfo["hasSecretClass"] then
+					tInfo["className"] = "";
+				elseif sSecretsEnabled and issecretvalue(tLocalClass) then
+					tInfo["className"] = "";
+				elseif tLocalClass == tName then
+					tInfo["className"] = UnitCreatureType(aUnit) or "";
+				else
+					tInfo["className"] = tLocalClass or "";
+				end
+
+				if not VUHDO_isSpecialUnit(aUnit) and not tInfo["hasSecretIdentity"] then
+					if not tIsPet and tInfo["fullName"] and tInfo["fullName"] == tName and VUHDO_RAID_NAMES[tName] then
+						VUHDO_IS_SUSPICIOUS_ROSTER = true;
+					end
+
+					-- ensure not to overwrite a player name with a pet's identical name
+					if not VUHDO_RAID_NAMES[tName] or not tIsPet then
+						VUHDO_RAID_NAMES[tName] = aUnit;
+					end
+
+					if tInfo["fullName"] and (not VUHDO_RAID_FULL_NAMES[tInfo["fullName"]] or not tIsPet) then
+						VUHDO_RAID_FULL_NAMES[tInfo["fullName"]] = aUnit;
+					end
+				end
+
+			elseif tInfo then
+				tIsAfk, tInfo["connected"], tIsDcChange = VUHDO_updateAfkDc(aUnit);
+
+				if tIsDcChange then
+					VUHDO_updateBouquetsForEvent(aUnit, 19); -- VUHDO_UPDATE_DC
+				end
+
+				if 2 == aMode then -- VUHDO_UPDATE_HEALTH
+					tNewHealth = UnitHealth(aUnit);
+
+					if not sSecretsEnabled and not tIsDead and tInfo["health"] > 0 then
+						tInfo["lifeLossPerc"] = tNewHealth / tInfo["health"];
+					end
+
+					tInfo["health"] = tNewHealth;
+
+					if sSecretsEnabled then
+						tInfo["hasSecretHealth"] = issecretvalue(tInfo["health"]);
+
+						if not tInfo["hasSecretHealthMax"] and (not tInfo["healthmax"] or tInfo["healthmax"] <= 0) then
+							VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
+						end
+					else
+						tInfo["hasSecretHealth"] = false;
+
+						if not tInfo["healthmax"] or tInfo["healthmax"] <= 0 then
+							VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
+						end
+
+						tInfo["hasSecretHealthMax"] = false;
+					end
+
+				elseif 3 == aMode then -- VUHDO_UPDATE_HEALTH_MAX
+					VUHDO_setUnitInfoHealthMax(tInfo, UnitHealthMax(aUnit));
+
+					tInfo["sortMaxHp"] = VUHDO_getUnitSortMaxHp(aUnit);
+					tInfo["healthLossPerc"] = GetUnitTotalModifiedMaxHealthPercent(aUnit);
+
+				elseif VUHDO_UPDATE_HEALTH_LOSS == aMode then -- VUHDO_UPDATE_HEALTH_LOSS
+					if UnitExists(aUnit) then
+						tInfo["healthLossPerc"] = GetUnitTotalModifiedMaxHealthPercent(aUnit);
+					end
+
+				elseif 6 == aMode then -- VUHDO_UPDATE_AFK
+					tInfo["afk"] = tIsAfk;
+				end
+
+				VUHDO_setUnitDeadState(aUnit, tInfo, tIsDead);
+			end
 		end
 	end
 end

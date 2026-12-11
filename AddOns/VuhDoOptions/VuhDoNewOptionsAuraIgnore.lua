@@ -262,7 +262,7 @@ do
 	local tKey;
 	function VUHDO_auraIgnoreImport(anEditBoxName)
 
-		tImportString = _G[anEditBoxName]:GetText();
+		tImportString = VUHDO_lnfImportEditBoxGetText(_G[anEditBoxName]);
 
 		tImportTable = VUHDO_auraIgnoreStringToTable(tImportString);
 
@@ -328,6 +328,8 @@ function VUHDO_auraIgnoreExportButtonShown(aEditBox)
 	tEditText = VUHDO_auraIgnoreTableToString(VUHDO_AURA_IGNORE_LIST);
 
 	aEditBox:SetText(tEditText);
+	aEditBox:SetFocus();
+	aEditBox:HighlightText();
 	aEditBox:SetTextInsets(0, 10, 5, 5);
 
 	aEditBox:Show();

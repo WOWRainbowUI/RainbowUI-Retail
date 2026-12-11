@@ -9,6 +9,7 @@ local UnitIsUnit = UnitIsUnit;
 
 local VUHDO_isBossUnit;
 local VUHDO_isAltPowerActive;
+local VUHDO_isUnitDead;
 local VUHDO_onUnitAura;
 local VUHDO_onUnitAuraInference;
 local VUHDO_determineAura;
@@ -103,6 +104,7 @@ function VUHDO_unitEventHandlerInitLocalOverrides()
 
 	VUHDO_isBossUnit = _G["VUHDO_isBossUnit"];
 	VUHDO_isAltPowerActive = _G["VUHDO_isAltPowerActive"];
+	VUHDO_isUnitDead = _G["VUHDO_isUnitDead"];
 	VUHDO_onUnitAura = _G["VUHDO_onUnitAura"];
 	VUHDO_onUnitAuraInference = _G["VUHDO_onUnitAuraInference"];
 	VUHDO_determineAura = _G["VUHDO_determineAura"];
@@ -380,7 +382,13 @@ function VUHDO_dispatchUnitEvent(anEvent, anArg1, anArg2, anArg3, anArg4, anArg5
 			return;
 		end
 
-		if VUHDO_RAID[anArg1] ~= nil then
+		tUnitInfo = VUHDO_RAID[anArg1];
+
+		if tUnitInfo then
+			if VUHDO_isUnitDead(anArg1) ~= tUnitInfo["dead"] then
+				VUHDO_updateHealth(anArg1, 2); -- VUHDO_UPDATE_HEALTH
+			end
+
 			VUHDO_updateUnitVisibilityCharmRange(anArg1, true);
 
 			VUHDO_syncAuraContainersForUnit(anArg1);

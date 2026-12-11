@@ -2614,12 +2614,15 @@ do
 
 		if aPanel:IsShown() then
 			tX, tY = VUHDO_getAnchorCoords(aPanel, tGrowth, tFactor);
-			VUHDO_PixelUtil.ClearAllPoints(aPanel);
 
-			if VUHDO_PROHIBIT_REPOS then
-				VUHDO_PixelUtil.SetPoint(aPanel, tGrowth,  "UIParent", "BOTTOMLEFT", tX, tY);
-			else
-				VUHDO_PixelUtil.SetPoint(aPanel, tGrowth,  "UIParent", "BOTTOMLEFT", tX  * tFactor,  tY  * tFactor);
+			if tX then
+				VUHDO_PixelUtil.ClearAllPoints(aPanel);
+
+				if VUHDO_PROHIBIT_REPOS then
+					VUHDO_PixelUtil.SetPoint(aPanel, tGrowth,  "UIParent", "BOTTOMLEFT", tX, tY);
+				else
+					VUHDO_PixelUtil.SetPoint(aPanel, tGrowth,  "UIParent", "BOTTOMLEFT", tX  * tFactor,  tY  * tFactor);
+				end
 			end
 		end
 

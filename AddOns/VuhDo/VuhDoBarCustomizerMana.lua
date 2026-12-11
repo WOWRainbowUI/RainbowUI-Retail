@@ -18,6 +18,7 @@ local InCombatLockdown = InCombatLockdown;
 
 local VUHDO_getUnitButtonsSafe;
 local VUHDO_getHealthBar;
+local VUHDO_hideBarGradientLayer;
 local VUHDO_isConfigDemoUsers;
 local VUHDO_updateBouquetsForEvent;
 local VUHDO_indicatorTextCallback;
@@ -50,6 +51,7 @@ function VUHDO_customManaInitLocalOverrides()
 	VUHDO_CONFIG = _G["VUHDO_CONFIG"];
 
 	VUHDO_getHealthBar = _G["VUHDO_getHealthBar"];
+	VUHDO_hideBarGradientLayer = _G["VUHDO_hideBarGradientLayer"];
 	VUHDO_isConfigDemoUsers = _G["VUHDO_isConfigDemoUsers"];
 	VUHDO_updateBouquetsForEvent = _G["VUHDO_updateBouquetsForEvent"];
 	VUHDO_indicatorTextCallback = _G["VUHDO_indicatorTextCallback"];
@@ -282,124 +284,130 @@ end
 
 
 
---
-local tAllButtons, tManaBar;
-local tManaBarHeight;
-local tPanelNum;
-local tInterpolation;
-function VUHDO_manaBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate, anIsAliveTime, anEventType)
+do
+	--
+	local tAllButtons, tManaBar;
+	local tManaBarHeight;
+	local tPanelNum;
+	local tInterpolation;
+	function VUHDO_manaBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate, anIsAliveTime, anEventType)
 
-	if -1 == anEventType then -- VUHDO_UPDATE_BOUQUET_RESET
-		return;
-	end
+		if -1 == anEventType then -- VUHDO_UPDATE_BOUQUET_RESET
+			return;
+		end
 
-	aMaxValue = aMaxValue or 0;
-	aCurrValue = aCurrValue or 0;
-	aCurrValue2 = aCurrValue2 or 0;
+		aMaxValue = aMaxValue or 0;
+		aCurrValue = aCurrValue or 0;
+		aCurrValue2 = aCurrValue2 or 0;
 
-	tManaBarHeight = 0;
+		tManaBarHeight = 0;
 
-	for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
-		tPanelNum = VUHDO_BUTTON_CACHE[tButton];
+		for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
+			tPanelNum = VUHDO_BUTTON_CACHE[tButton];
 
-		if aBouquetName == nil or VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["MANA_BAR"] == aBouquetName then
-			tManaBarHeight = 0;
+			if aBouquetName == nil or VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["MANA_BAR"] == aBouquetName then
+				tManaBarHeight = 0;
 
-			if anIsActive then
-				tManaBarHeight = VUHDO_PANEL_SETUP[tPanelNum]["SCALING"]["manaBarHeight"];
-			end
+				if anIsActive then
+					tManaBarHeight = VUHDO_PANEL_SETUP[tPanelNum]["SCALING"]["manaBarHeight"];
+				end
 
-			tManaBar = VUHDO_getHealthBar(tButton, 2);
+				tManaBar = VUHDO_getHealthBar(tButton, 2);
 
-			tInterpolation = (tManaBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or sManaInterpolation[tPanelNum];
-			tManaBar["forceImmediate"] = nil;
+				tInterpolation = (tManaBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or sManaInterpolation[tPanelNum];
+				tManaBar["forceImmediate"] = nil;
 
-			if anIsActive and tManaBarHeight > 0 then
-				tManaBar:SetMinMaxValues(0, aMaxValue);
+				if anIsActive and tManaBarHeight > 0 then
+					tManaBar:SetMinMaxValues(0, aMaxValue);
 
-				if tManaBar["isInverted"] then
-					tManaBar:SetValue(sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue), tInterpolation);
+					if tManaBar["isInverted"] then
+						tManaBar:SetValue(sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue), tInterpolation);
+					else
+						tManaBar:SetValue(aCurrValue, tInterpolation);
+					end
+
+					if aLayerTemplate then
+						VUHDO_applyAllLayersToBar(tButton, tManaBar, aLayerTemplate, "MANA_BAR", aBouquetName);
+					elseif aColor then
+						VUHDO_setStatusBarVuhDoColor(tManaBar, aColor);
+					end
 				else
-					tManaBar:SetValue(aCurrValue, tInterpolation);
+					tManaBar:SetMinMaxValues(0, 1, Enum.StatusBarInterpolation.Immediate);
+					tManaBar:SetValue((not anIsActive and tManaBar["isInverted"]) and 1 or 0);
+
+					VUHDO_hideBarGradientLayer(tManaBar);
 				end
 
-				if aLayerTemplate then
-					VUHDO_applyAllLayersToBar(tButton, tManaBar, aLayerTemplate, "MANA_BAR", aBouquetName);
-				elseif aColor then
-					VUHDO_setStatusBarVuhDoColor(tManaBar, aColor);
+				VUHDO_applyManaBarLayout(tButton, tPanelNum, tManaBarHeight, aUnit);
+
+				if sSecretsEnabled then
+					VUHDO_updateIndicatorAlphaChain(tButton, "MANA_BAR", VUHDO_RAID[aUnit]);
 				end
-			else
-				tManaBar:SetMinMaxValues(0, 1, Enum.StatusBarInterpolation.Immediate);
-				tManaBar:SetValue((not anIsActive and tManaBar["isInverted"]) and 1 or 0);
-			end
-
-			VUHDO_applyManaBarLayout(tButton, tPanelNum, tManaBarHeight, aUnit);
-
-			if sSecretsEnabled then
-				VUHDO_updateIndicatorAlphaChain(tButton, "MANA_BAR", VUHDO_RAID[aUnit]);
 			end
 		end
-	end
 
-	if not VUHDO_RAID[aUnit] then
-		return;
-	end
+		if not VUHDO_RAID[aUnit] then
+			return;
+		end
 
-	if VUHDO_RAID[aUnit]["hasSecretName"] then
-		return;
-	end
+		if VUHDO_RAID[aUnit]["hasSecretName"] then
+			return;
+		end
 
-	-- Targets und targets-of-target, die im Raid sind
-	tAllButtons = VUHDO_IN_RAID_TARGET_BUTTONS[VUHDO_getUnitIdentityKey(VUHDO_RAID[aUnit])];
+		-- Targets und targets-of-target, die im Raid sind
+		tAllButtons = VUHDO_IN_RAID_TARGET_BUTTONS[VUHDO_getUnitIdentityKey(VUHDO_RAID[aUnit])];
 
-	if not tAllButtons then
-		return;
-	end
+		if not tAllButtons then
+			return;
+		end
 
-	for _, tButton in pairs(tAllButtons) do
-		tPanelNum = VUHDO_BUTTON_CACHE[tButton];
+		for _, tButton in pairs(tAllButtons) do
+			tPanelNum = VUHDO_BUTTON_CACHE[tButton];
 
-		if aBouquetName == nil or VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["MANA_BAR"] == aBouquetName then
-			tManaBarHeight = 0;
+			if aBouquetName == nil or VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["MANA_BAR"] == aBouquetName then
+				tManaBarHeight = 0;
 
-			if anIsActive then
-				tManaBarHeight = VUHDO_PANEL_SETUP[tPanelNum]["SCALING"]["manaBarHeight"];
-			end
+				if anIsActive then
+					tManaBarHeight = VUHDO_PANEL_SETUP[tPanelNum]["SCALING"]["manaBarHeight"];
+				end
 
-			tManaBar = VUHDO_getHealthBar(tButton, 2);
+				tManaBar = VUHDO_getHealthBar(tButton, 2);
 
-			tInterpolation = (tManaBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or sManaInterpolation[tPanelNum];
-			tManaBar["forceImmediate"] = nil;
+				tInterpolation = (tManaBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or sManaInterpolation[tPanelNum];
+				tManaBar["forceImmediate"] = nil;
 
-			if anIsActive and tManaBarHeight > 0 then
-				tManaBar:SetMinMaxValues(0, aMaxValue);
+				if anIsActive and tManaBarHeight > 0 then
+					tManaBar:SetMinMaxValues(0, aMaxValue);
 
-				if tManaBar["isInverted"] then
-					tManaBar:SetValue(sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue), tInterpolation);
+					if tManaBar["isInverted"] then
+						tManaBar:SetValue(sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue), tInterpolation);
+					else
+						tManaBar:SetValue(aCurrValue, tInterpolation);
+					end
+
+					if aLayerTemplate then
+						VUHDO_applyAllLayersToBar(tButton, tManaBar, aLayerTemplate, "MANA_BAR", aBouquetName);
+					elseif aColor then
+						VUHDO_setStatusBarVuhDoColor(tManaBar, aColor);
+					end
 				else
-					tManaBar:SetValue(aCurrValue, tInterpolation);
+					tManaBar:SetMinMaxValues(0, 1, Enum.StatusBarInterpolation.Immediate);
+					tManaBar:SetValue((not anIsActive and tManaBar["isInverted"]) and 1 or 0);
+
+					VUHDO_hideBarGradientLayer(tManaBar);
 				end
 
-				if aLayerTemplate then
-					VUHDO_applyAllLayersToBar(tButton, tManaBar, aLayerTemplate, "MANA_BAR", aBouquetName);
-				elseif aColor then
-					VUHDO_setStatusBarVuhDoColor(tManaBar, aColor);
+				VUHDO_applyManaBarLayout(tButton, tPanelNum, tManaBarHeight, aUnit);
+
+				if sSecretsEnabled then
+					VUHDO_updateIndicatorAlphaChain(tButton, "MANA_BAR", VUHDO_RAID[aUnit]);
 				end
-			else
-				tManaBar:SetMinMaxValues(0, 1, Enum.StatusBarInterpolation.Immediate);
-				tManaBar:SetValue((not anIsActive and tManaBar["isInverted"]) and 1 or 0);
-			end
-
-			VUHDO_applyManaBarLayout(tButton, tPanelNum, tManaBarHeight, aUnit);
-
-			if sSecretsEnabled then
-				VUHDO_updateIndicatorAlphaChain(tButton, "MANA_BAR", VUHDO_RAID[aUnit]);
 			end
 		end
+
+		return;
+
 	end
-
-	return;
-
 end
 
 
@@ -411,84 +419,88 @@ end
 
 
 
---
-local tQuota;
-local tBar;
-local tBouquetName;
-local tPanelNum;
-local tIndicatorName;
-local tSideInterpolation;
-local function VUHDO_sideBarBouquetCallback(aBarNum, aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate, anIsAliveTime, anEventType)
+do
+	--
+	local tQuota;
+	local tBar;
+	local tBouquetName;
+	local tPanelNum;
+	local tIndicatorName;
+	local tSideInterpolation;
+	local function VUHDO_sideBarBouquetCallback(aBarNum, aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate, anIsAliveTime, anEventType)
 
-	if -1 == anEventType then -- VUHDO_UPDATE_BOUQUET_RESET
-		return;
-	end
-
-	aMaxValue = aMaxValue or 1;
-	aCurrValue = aCurrValue or 0;
-
-	for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
-		tPanelNum = VUHDO_BUTTON_CACHE[tButton];
-
-		if aBarNum == 17 then
-			tBouquetName = VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["SIDE_LEFT"];
-		elseif aBarNum == 18 then
-			tBouquetName = VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["SIDE_RIGHT"];
+		if -1 == anEventType then -- VUHDO_UPDATE_BOUQUET_RESET
+			return;
 		end
 
-		if tBouquetName == aBouquetName then
-			tBar = VUHDO_getHealthBar(tButton, aBarNum);
+		aMaxValue = aMaxValue or 1;
+		aCurrValue = aCurrValue or 0;
 
-			tSideInterpolation = (17 == aBarNum) and sSideLeftInterpolation[tPanelNum] or sSideRightInterpolation[tPanelNum];
-			tSideInterpolation = (tBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or tSideInterpolation;
-			tBar["forceImmediate"] = nil;
+		for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
+			tPanelNum = VUHDO_BUTTON_CACHE[tButton];
 
-			tBar:SetMinMaxValues(0, aMaxValue);
-
-			if not anIsActive and not VUHDO_RAID[aUnit] then
-				tQuota = 0;
-			elseif tBar["isInverted"] then
-				tQuota = sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue);
-			else
-				tQuota = aCurrValue;
+			if aBarNum == 17 then
+				tBouquetName = VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["SIDE_LEFT"];
+			elseif aBarNum == 18 then
+				tBouquetName = VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["SIDE_RIGHT"];
 			end
 
-			tBar:SetValue(tQuota, tSideInterpolation);
+			if tBouquetName == aBouquetName then
+				tBar = VUHDO_getHealthBar(tButton, aBarNum);
 
-			if anIsActive then
-				if aLayerTemplate then
+				tSideInterpolation = (17 == aBarNum) and sSideLeftInterpolation[tPanelNum] or sSideRightInterpolation[tPanelNum];
+				tSideInterpolation = (tBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or tSideInterpolation;
+				tBar["forceImmediate"] = nil;
+
+				tBar:SetMinMaxValues(0, aMaxValue);
+
+				if not anIsActive and not VUHDO_RAID[aUnit] then
+					tQuota = 0;
+				elseif tBar["isInverted"] then
+					tQuota = sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue);
+				else
+					tQuota = aCurrValue;
+				end
+
+				tBar:SetValue(tQuota, tSideInterpolation);
+
+				if anIsActive then
+					if aLayerTemplate then
+						tIndicatorName = (aBarNum == 17) and "SIDE_LEFT" or "SIDE_RIGHT";
+
+						VUHDO_applyAllLayersToBar(tButton, tBar, aLayerTemplate, tIndicatorName, aBouquetName);
+					elseif aColor then
+						VUHDO_setStatusBarVuhDoColor(tBar, aColor);
+					end
+				else
+					VUHDO_hideBarGradientLayer(tBar);
+				end
+
+				if sSecretsEnabled then
 					tIndicatorName = (aBarNum == 17) and "SIDE_LEFT" or "SIDE_RIGHT";
 
-					VUHDO_applyAllLayersToBar(tButton, tBar, aLayerTemplate, tIndicatorName, aBouquetName);
-				elseif aColor then
-					VUHDO_setStatusBarVuhDoColor(tBar, aColor);
+					VUHDO_updateIndicatorAlphaChain(tButton, tIndicatorName, VUHDO_RAID[aUnit]);
 				end
 			end
-
-			if sSecretsEnabled then
-				tIndicatorName = (aBarNum == 17) and "SIDE_LEFT" or "SIDE_RIGHT";
-
-				VUHDO_updateIndicatorAlphaChain(tButton, tIndicatorName, VUHDO_RAID[aUnit]);
-			end
 		end
+
+		return;
+
 	end
 
-	return;
-
-end
 
 
-
---
-function VUHDO_sideBarLeftBouquetCallback(...)
-	VUHDO_sideBarBouquetCallback(17, ...);
-end
+	--
+	function VUHDO_sideBarLeftBouquetCallback(...)
+		VUHDO_sideBarBouquetCallback(17, ...);
+	end
 
 
 
---
-function VUHDO_sideBarRightBouquetCallback(...)
-	VUHDO_sideBarBouquetCallback(18, ...);
+	--
+	function VUHDO_sideBarRightBouquetCallback(...)
+		VUHDO_sideBarBouquetCallback(18, ...);
+	end
 end
 
 

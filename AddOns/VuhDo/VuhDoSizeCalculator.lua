@@ -391,31 +391,36 @@ end
 
 
 
---
-function VUHDO_getHealPanelWidth(aPanelNum)
+do
+	--
+	local tWidth;
+	function VUHDO_getHealPanelWidth(aPanelNum)
 
-	if VUHDO_CONFIG and VUHDO_CONFIG["PIXEL_PERFECT"] and VUHDO_CONFIG["PIXEL_PERFECT"]["autoRefresh"] then
-		VUHDO_ensurePixelPerfectSpacing(aPanelNum);
+		if VUHDO_CONFIG and VUHDO_CONFIG["PIXEL_PERFECT"] and VUHDO_CONFIG["PIXEL_PERFECT"]["autoRefresh"] then
+			VUHDO_ensurePixelPerfectSpacing(aPanelNum);
+		end
+
+		tWidth = VUHDO_isPanelHorizontal(aPanelNum) and VUHDO_getHealPanelWidthHor(aPanelNum) or VUHDO_getHealPanelWidthVer(aPanelNum);
+
+		return tWidth >= 20 and tWidth or 20;
+
 	end
 
-	return VUHDO_isPanelHorizontal(aPanelNum) and VUHDO_getHealPanelWidthHor(aPanelNum) or VUHDO_getHealPanelWidthVer(aPanelNum);
-
-end
 
 
+	--
+	local tHeight;
+	function VUHDO_getHealPanelHeight(aPanelNum)
 
---
-local tHeight;
-function VUHDO_getHealPanelHeight(aPanelNum)
+		if VUHDO_CONFIG and VUHDO_CONFIG["PIXEL_PERFECT"] and VUHDO_CONFIG["PIXEL_PERFECT"]["autoRefresh"] then
+			VUHDO_ensurePixelPerfectSpacing(aPanelNum);
+		end
 
-	if VUHDO_CONFIG and VUHDO_CONFIG["PIXEL_PERFECT"] and VUHDO_CONFIG["PIXEL_PERFECT"]["autoRefresh"] then
-		VUHDO_ensurePixelPerfectSpacing(aPanelNum);
+		tHeight = VUHDO_isPanelHorizontal(aPanelNum) and VUHDO_getHealPanelHeightHor(aPanelNum) or VUHDO_getHealPanelHeightVer(aPanelNum);
+
+		return tHeight >= 20 and tHeight or 20;
+
 	end
-
-	tHeight = VUHDO_isPanelHorizontal(aPanelNum) and VUHDO_getHealPanelHeightHor(aPanelNum) or VUHDO_getHealPanelHeightVer(aPanelNum);
-
-	return tHeight >= 20 and tHeight or 20;
-
 end
 
 

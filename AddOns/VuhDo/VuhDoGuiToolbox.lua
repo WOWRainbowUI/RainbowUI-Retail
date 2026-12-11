@@ -41,6 +41,17 @@ local VUHDO_FONT_LOCALE_ALPHABETS = {
 	["zhTW"] = "traditionalchinese",
 };
 
+local VUHDO_ANCHOR_COORD_GETTERS = {
+	TOPLEFT = function(aPanel) return aPanel:GetLeft(), aPanel:GetTop(); end,
+	TOP = function(aPanel) return (aPanel:GetRight() + aPanel:GetLeft()) * 0.5, aPanel:GetTop(); end,
+	BOTTOM = function(aPanel) return (aPanel:GetRight() + aPanel:GetLeft()) * 0.5, aPanel:GetBottom(); end,
+	LEFT = function(aPanel) return aPanel:GetLeft(), (aPanel:GetBottom() + aPanel:GetTop()) * 0.5; end,
+	RIGHT = function(aPanel) return aPanel:GetRight(), (aPanel:GetBottom() + aPanel:GetTop()) * 0.5; end,
+	TOPRIGHT = function(aPanel) return aPanel:GetRight(), aPanel:GetTop(); end,
+	BOTTOMLEFT = function(aPanel) return aPanel:GetLeft(), aPanel:GetBottom(); end,
+	BOTTOMRIGHT = function(aPanel) return aPanel:GetRight(), aPanel:GetBottom(); end,
+};
+
 local sIsNotInChina = GetLocale() ~= "zhCN" and GetLocale() ~= "zhTW" and GetLocale() ~= "koKR";
 local sLocaleAlphabet =VUHDO_FONT_LOCALE_ALPHABETS[GetLocale()];
 
@@ -245,20 +256,21 @@ end
 
 
 
---
-local tAnchorCoords = {
-	TOPLEFT = function(aPanel) return aPanel:GetLeft(), aPanel:GetTop(); end,
-	TOP = function(aPanel) return (aPanel:GetRight() + aPanel:GetLeft()) * 0.5, aPanel:GetTop(); end,
-	BOTTOM = function(aPanel) return (aPanel:GetRight() + aPanel:GetLeft()) * 0.5, aPanel:GetBottom(); end,
-	LEFT = function(aPanel) return aPanel:GetLeft(), (aPanel:GetBottom() + aPanel:GetTop()) * 0.5; end,
-	RIGHT = function(aPanel) return aPanel:GetRight(), (aPanel:GetBottom() + aPanel:GetTop()) * 0.5; end,
-	TOPRIGHT = function(aPanel) return aPanel:GetRight(), aPanel:GetTop(); end,
-	BOTTOMLEFT = function(aPanel) return aPanel:GetLeft(), aPanel:GetBottom(); end,
-	BOTTOMRIGHT = function(aPanel) return aPanel:GetRight(), aPanel:GetBottom(); end,
-};
-function VUHDO_getAnchorCoords(aPanel, anOrientation, aScaleDiff)
-	local tX, tY = tAnchorCoords[anOrientation](aPanel);
-	return (tX or 0) / aScaleDiff, (tY or 0) / aScaleDiff;
+do
+	--
+	local tX;
+	local tY;
+	function VUHDO_getAnchorCoords(aPanel, anAnchorPoint, aScaleFactor)
+
+		if not aPanel:GetLeft() then
+			return;
+		end
+
+		tX, tY = VUHDO_ANCHOR_COORD_GETTERS[anAnchorPoint](aPanel);
+
+		return tX / aScaleFactor, tY / aScaleFactor;
+
+	end
 end
 
 

@@ -32,7 +32,7 @@ function VUHDO_initKeyLayoutComboModel()
 	table.wipe(VUHDO_KEY_LAYOUT_COMBO_MODEL);
 
 	for tName, _ in pairs(VUHDO_SPELL_LAYOUTS) do
-		tinsert(VUHDO_KEY_LAYOUT_COMBO_MODEL, { tName, tName });
+		tinsert(VUHDO_KEY_LAYOUT_COMBO_MODEL, { tName, VUHDO_getKeyLayoutLabel(tName) });
 	end
 
 	table.sort(VUHDO_KEY_LAYOUT_COMBO_MODEL,
@@ -67,6 +67,54 @@ function VUHDO_keyLayoutComboChanged(aComboBox, aValue)
 	VUHDO_lnfCheckButtonClicked(tSpec2CheckButton);
 
 	VUHDO_updateDefaultLayoutCheckButton(aComboBox:GetParent():GetParent());
+	VUHDO_keyLayoutInitUpdateButton(_G[tParentName .. "UpdateButton"]);
+end
+
+
+
+--
+function VUHDO_keyLayoutInitUpdateButton(aButton)
+
+	aButton:SetShown(VUHDO_isDefaultKeyLayoutUpdateAvailable(VUHDO_CURR_LAYOUT));
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_updateDefaultKeyLayoutCallback(aDecision)
+
+	if VUHDO_YES == aDecision then
+		VUHDO_updateDefaultKeyLayout(VUHDO_CURR_LAYOUT);
+
+		VUHDO_initKeyLayoutComboModel();
+		VuhDoNewOptionsToolsKeyLayouts:Hide();
+		VuhDoNewOptionsToolsKeyLayouts:Show();
+	end
+
+	return;
+
+end
+
+
+
+--
+local tHasBindingsUpdate;
+function VUHDO_keyLayoutUpdateOnClick(aButton)
+
+	tHasBindingsUpdate = VUHDO_getDefaultKeyLayoutUpdates(VUHDO_CURR_LAYOUT);
+
+	VuhDoYesNoFrameText:SetText(format(
+		tHasBindingsUpdate and VUHDO_I18N_UPDATE_KEY_LAYOUT_QUESTION or VUHDO_I18N_UPDATE_KEY_LAYOUT_ANCHORS_QUESTION,
+		VUHDO_CURR_LAYOUT
+	));
+	VuhDoYesNoFrame:SetAttribute("callback", VUHDO_updateDefaultKeyLayoutCallback);
+	VuhDoYesNoFrame:Show();
+
+	return;
+
 end
 
 
@@ -184,8 +232,11 @@ end
 
 
 --
+local tPreviousLayout;
 function VUHDO_saveKeyLayoutCallback(aDecision)
 	if (VUHDO_YES == aDecision) then
+		tPreviousLayout = VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT] or { };
+
 		VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT] = {
 			["NAME"] = VUHDO_CURR_LAYOUT, 
 			["MOUSE"] = VUHDO_compressTable(VUHDO_SPELL_ASSIGNMENTS),
@@ -203,6 +254,9 @@ function VUHDO_saveKeyLayoutCallback(aDecision)
 				["I2U"] = VUHDO_SPELL_CONFIG["custom2Unit"],
 			},
 			["AURAS"] = { },
+			["DEFAULT_ID"] = tPreviousLayout["DEFAULT_ID"],
+			["DEFAULT_VERSION"] = tPreviousLayout["DEFAULT_VERSION"],
+			["DEFAULT_ANCHORS_VERSION"] = tPreviousLayout["DEFAULT_ANCHORS_VERSION"],
 			["AURA_GROUPS"] = VUHDO_compressTable(VUHDO_CONFIG["AURA_GROUPS"]),
 			["AURA_GROUP_DISABLED"] = VUHDO_compressTable(VUHDO_CONFIG["AURA_GROUP_DISABLED"]),
 		};
@@ -292,7 +346,7 @@ do
 	local tName;
 	local tPos;
 	function VUHDO_keyLayoutImport(aEditBoxName)
-		tImportString = _G[aEditBoxName]:GetText();
+		tImportString = VUHDO_lnfImportEditBoxGetText(_G[aEditBoxName]);
 		tImportTable = VUHDO_keyLayoutStringToTable(tImportString);
 
 		if (tImportTable == nil or tImportTable["keyLayoutVersion"] == nil or tonumber(tImportTable["keyLayoutVersion"]) == nil or 
@@ -315,6 +369,10 @@ do
 
 			tKeyLayout["NAME"] = VUHDO_createNewLayoutName(tName, tImportTable["playerName"]);
 		end
+
+		tKeyLayout["DEFAULT_ID"] = nil;
+		tKeyLayout["DEFAULT_VERSION"] = nil;
+		tKeyLayout["DEFAULT_ANCHORS_VERSION"] = nil;
 
 		VUHDO_SPELL_LAYOUTS[tKeyLayout["NAME"]] = tKeyLayout;
 
@@ -390,6 +448,8 @@ function VUHDO_keyLayoutExportButtonShown(aEditBox)
 	tEditText = VUHDO_keyLayoutTableToString(tKeyLayout);
 
 	aEditBox:SetText(tEditText);
+	aEditBox:SetFocus();
+	aEditBox:HighlightText();
 	aEditBox:SetTextInsets(0, 10, 5, 5);
 
 	aEditBox:Show();

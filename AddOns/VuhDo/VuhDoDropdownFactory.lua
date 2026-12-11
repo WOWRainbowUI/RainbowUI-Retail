@@ -336,7 +336,7 @@ function VUHDO_miniMapDropDown_Initialize(aFrame, aLevel)
 				local tName = tSortedKeyLayout[1];
 
 				tInfo = UIDropDownMenu_CreateInfo();
-				tInfo["text"] = tName;
+				tInfo["text"] = VUHDO_getKeyLayoutLabel(tName);
 				tInfo["arg1"] = tName;
 				tInfo["func"] = function(_, aName) VUHDO_activateLayout(aName) end;
 				tInfo["checked"] = tName == VUHDO_SPEC_LAYOUTS["selected"];

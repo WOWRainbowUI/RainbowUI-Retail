@@ -11,6 +11,7 @@ local VUHDO_BS_COLOR_CD = 2;
 local VUHDO_BS_COLOR_LOW = 3;
 local VUHDO_BS_COLOR_MISSING = 4;
 local VUHDO_BS_COLOR_OKAY = 5;
+local VUHDO_BS_COLOR_LOCK = 6;
 
 
 local VUHDO_NUM_LOWS = { };
@@ -2193,7 +2194,7 @@ do
 				VUHDO_BUFFS[tRefSpell]["wasOnCd"] = true;
 			end
 		elseif tShowLock then
-			VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_OUT"], VUHDO_BS_COLOR_MISSING);
+			VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_OUT"], VUHDO_BS_COLOR_LOCK);
 			VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_LOCK);
 
 			_G[tSwatchName .. "MessageLabelLabel"]:SetTextColor(1, 1, 1, 1);

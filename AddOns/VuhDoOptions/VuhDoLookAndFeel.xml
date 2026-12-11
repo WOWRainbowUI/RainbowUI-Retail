@@ -2079,6 +2079,12 @@
 	</Scripts>
 </EditBox>
 
+<EditBox name="VuhDoEditBoxImportTemplate" inherits="VuhDoEditBoxMultiLineTemplate" virtual="true">
+	<Scripts>
+		<OnLoad>VUHDO_lnfImportEditBoxOnLoad(self);</OnLoad>
+	</Scripts>
+</EditBox>
+
 <Button name="VuhDoEditComboBoxTemplate" enableMouse="false" virtual="true">
 	<Size>
 		<AbsDimension x="1" y="1" />

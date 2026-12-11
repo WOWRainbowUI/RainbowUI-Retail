@@ -554,7 +554,7 @@ do
 	local tProfile;
 	local tPos;
 	function VUHDO_profileImport(aEditBoxName)
-		tImportString = _G[aEditBoxName]:GetText();
+		tImportString = VUHDO_lnfImportEditBoxGetText(_G[aEditBoxName]);
 		tImportTable = VUHDO_profileStringToTable(tImportString);
 
 		if (tImportTable == nil or tImportTable["profileVersion"] == nil or tonumber(tImportTable["profileVersion"]) == nil or 
@@ -570,7 +570,7 @@ do
 
 		if (VUHDO_getProfileNamedCompressed(tName) ~= nil) then
 			tPos = strfind(tName, ": ", 1, true);
-			
+
 			if (tPos ~= nil) then
 				tName = strsub(tName, tPos + 2);
 			end
@@ -658,6 +658,8 @@ function VUHDO_profileExportButtonShown(aEditBox)
 	tEditText = VUHDO_profileTableToString(tProfile);
 
 	aEditBox:SetText(tEditText);
+	aEditBox:SetFocus();
+	aEditBox:HighlightText();
 	aEditBox:SetTextInsets(0, 10, 5, 5);
 
 	aEditBox:Show();

@@ -2,6 +2,7 @@ local _;
 
 local pairs = pairs;
 local tinsert = table.insert;
+local format = string.format;
 
 -- Returns a "deep" copy of a table, not deleting existent elements in aDestTable
 -- which means containing tables will be copies value-wise, not by reference
@@ -176,6 +177,52 @@ function VUHDO_newOptionsToolsResetDefaultBouquetsClicked()
 		end
 	);
 	VuhDoYesNoFrame:Show();
+end
+
+
+
+--
+local function VUHDO_resetDefaultKeyLayoutsCallback(aDecision)
+
+	if VUHDO_YES == aDecision then
+		VUHDO_resetDefaultKeyLayouts();
+	end
+
+	return;
+
+end
+
+
+
+--
+function VUHDO_newOptionsToolsResetDefaultKeyLayoutsClicked()
+
+	VuhDoYesNoFrameText:SetText(VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION);
+	VuhDoYesNoFrame:SetAttribute("callback", VUHDO_resetDefaultKeyLayoutsCallback);
+	VuhDoYesNoFrame:Show();
+
+	return;
+
+end
+
+
+
+--
+local tRestoredCount;
+function VUHDO_newOptionsToolsResetRestoreDefaultKeyLayoutsClicked()
+
+	tRestoredCount = VUHDO_restoreDefaultKeyLayouts();
+
+	if 0 == tRestoredCount then
+		VUHDO_Msg(VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE);
+	else
+		VUHDO_Msg(format(VUHDO_I18N_RESTORED_DEFAULT_KEY_LAYOUTS, tRestoredCount));
+	end
+
+	VUHDO_initKeyLayoutComboModel();
+
+	return;
+
 end
 
 

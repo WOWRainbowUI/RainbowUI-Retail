@@ -16,6 +16,8 @@ local InCombatLockdown = InCombatLockdown;
 local max = math.max;
 local min = math.min;
 local format = string.format;
+local tconcat = table.concat;
+local strtrim = strtrim;
 local CreateFrame = CreateFrame;
 local hooksecurefunc = hooksecurefunc;
 
@@ -37,6 +39,8 @@ local VUHDO_NORMAL_LABEL_COLOR = {
 local VUHDO_NORMAL_LABEL_COLOR_DISA = {
 	["TR"] = 0.2,	["TG"] = 0.2,	["TB"] = 0.6,	["TO"] = 1,
 };
+
+local VUHDO_IMPORT_EDIT_BOX_MAX_BYTES = 2;
 
 local sComboGlowOptions = { };
 local sComboGlowColorArray = { 0.95, 0.95, 0.32, 1 };
@@ -1137,6 +1141,141 @@ end
 function VUHDO_lnfSetEditBoxHint(anEditBox, aHint)
 
 	_G[anEditBox:GetName() .. "Hint"]:SetText(aHint or "");
+
+end
+
+
+
+-- Import Edit Box
+--
+local function VUHDO_resetImportPaste(anEditBox)
+
+	anEditBox:SetScript("OnUpdate", nil);
+
+	twipe(anEditBox["vuhdoPasteBuffer"]);
+
+	anEditBox["vuhdoPasteCount"] = 0;
+	anEditBox["vuhdoPastePrevCount"] = 0;
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_importEditBoxOnTextChanged(anEditBox, anIsUserInput)
+
+	if anIsUserInput then
+		anEditBox["vuhdoImportString"] = nil;
+	end
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_importEditBoxOnShow(anEditBox)
+
+	VUHDO_resetImportPaste(anEditBox);
+
+	anEditBox["vuhdoImportString"] = nil;
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tPastedText;
+	local tPastedLength;
+	local function VUHDO_finalizeImportPaste(anEditBox)
+
+		tPastedText = tconcat(anEditBox["vuhdoPasteBuffer"]);
+		tPastedLength = #tPastedText;
+
+		VUHDO_resetImportPaste(anEditBox);
+
+		anEditBox["vuhdoImportString"] = strtrim(tPastedText);
+
+		anEditBox:SetMaxBytes(0);
+		anEditBox:SetText(format(VUHDO_I18N_IMPORT_STRING_PASTED, tPastedLength));
+		anEditBox:SetCursorPosition(0);
+		anEditBox:SetMaxBytes(VUHDO_IMPORT_EDIT_BOX_MAX_BYTES);
+		anEditBox:ClearFocus();
+
+		tPastedText = nil;
+
+		return;
+
+	end
+
+
+
+	--
+	local function VUHDO_importEditBoxOnUpdate(anEditBox)
+
+		if anEditBox["vuhdoPasteCount"] == anEditBox["vuhdoPastePrevCount"] then
+			VUHDO_finalizeImportPaste(anEditBox);
+		else
+			anEditBox["vuhdoPastePrevCount"] = anEditBox["vuhdoPasteCount"];
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tPasteCount;
+	local function VUHDO_importEditBoxOnChar(anEditBox, aChar)
+
+		tPasteCount = anEditBox["vuhdoPasteCount"] + 1;
+
+		anEditBox["vuhdoPasteCount"] = tPasteCount;
+		anEditBox["vuhdoPasteBuffer"][tPasteCount] = aChar;
+
+		if tPasteCount == 1 then
+			anEditBox:SetScript("OnUpdate", VUHDO_importEditBoxOnUpdate);
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_lnfImportEditBoxOnLoad(anEditBox)
+
+		anEditBox["vuhdoPasteBuffer"] = { };
+		anEditBox["vuhdoPasteCount"] = 0;
+		anEditBox["vuhdoPastePrevCount"] = 0;
+
+		anEditBox:SetMaxLetters(0);
+		anEditBox:SetMaxBytes(VUHDO_IMPORT_EDIT_BOX_MAX_BYTES);
+
+		anEditBox:HookScript("OnChar", VUHDO_importEditBoxOnChar);
+		anEditBox:HookScript("OnTextChanged", VUHDO_importEditBoxOnTextChanged);
+		anEditBox:HookScript("OnShow", VUHDO_importEditBoxOnShow);
+
+		return;
+
+	end
+
+end
+
+
+
+--
+function VUHDO_lnfImportEditBoxGetText(anEditBox)
+
+	return anEditBox["vuhdoImportString"] or strtrim(anEditBox:GetText() or "");
 
 end
 
