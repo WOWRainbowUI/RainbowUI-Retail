@@ -1,6 +1,6 @@
 ## Interface: 120107
 ## Title: Premade Groups Filter
-## Version: 7.6.5
+## Version: 7.6.6
 ## IconTexture: 397907
 ## X-Flavor: Retail
 ## Notes: Allows filtering of premade groups using an UI or advanced filter expressions.
@@ -11,12 +11,10 @@
 ## Notes-ruRU: Позволяет фильтровать заранее собранные группы с помощью пользовательского интерфейса или расширенных выражений фильтра.
 ## Notes-koKR: 사용자 인터페이스 또는 고급 필터 표현식을 사용하여 미리 만들어진 그룹을 필터링할 수 있습니다.
 ## Notes-zhCN: 允许使用用户界面或高级过滤器表达式过滤预制组。
-## Notes-zhTW: 允許使用用戶界面或高級過濾器表達式過濾預製組。
 ## Author: Bernhard Saumweber
 ## SavedVariables: PremadeGroupsFilterSettings
 ## SavedVariablesPerCharacter: PremadeGroupsFilterState
 ## OptionalDeps: PremadeRegions, RaiderIO
-
 ## Category-enUS: Dungeons & Raids
 ## Category-deDE: Dungeons & Schlachtzüge
 ## Category-esES: Mazmorras y bandas
@@ -27,7 +25,6 @@
 ## Category-ptBR: Masmorras e Raides
 ## Category-ruRU: Подземелья и рейды
 ## Category-zhCN: 地下城和团队副本
-## Category-zhTW: 地城與團隊
 
 ## Title-zhTW: |cffFF7F00[副本]|r 預組隊伍過濾
 ## Notes-zhTW: Premade Groups Filter |n提供進階的過濾方式來篩選隊伍。
