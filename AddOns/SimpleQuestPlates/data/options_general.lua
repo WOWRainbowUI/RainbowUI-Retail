@@ -68,6 +68,10 @@ local function BuildDisplayModes(parent, yOffset)
     hideMainIcon.checkbox:SetChecked(SQPSettings.hideMainIcon == true)
     hideMainIcon.checkbox:SetScript("OnClick", function(self)
         SQP:SetSetting("hideMainIcon", self:GetChecked() and true or false)
+        for _, typeKey in ipairs({ "kill", "loot", "percent" }) do
+            local update = SQP.optionControls[typeKey .. "ShowIconBackgroundStyleUpdater"]
+            if update then update() end
+        end
         SQP:RefreshAllNameplates()
     end)
     SQP:SetControlTooltip(hideMainIcon, SQP.L["Hide the main background texture on quest types that use the Global setting."])

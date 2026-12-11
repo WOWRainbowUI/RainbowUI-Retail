@@ -77,12 +77,15 @@ function SQP:UsesTextMode(typeKey)
     return value == false
 end
 
--- Change the artwork's vertex alpha, leaving region visibility, anchors and
--- the independent animation alpha alone.
-function SQP:ApplyMainIconVisibility(texture, typeKey)
+function SQP:IsMainIconHidden(typeKey)
     local hidden = SQPSettings[typeKey .. "HideMainIcon"]
     if hidden == nil then hidden = SQPSettings.hideMainIcon end
-    texture:SetVertexColor(1, 1, 1, hidden == true and 0 or 1)
+    return hidden == true
+end
+
+-- Keep the region available as an anchor for count text and task icons.
+function SQP:ApplyMainIconVisibility(texture, typeKey)
+    texture:SetVertexColor(1, 1, 1, self:IsMainIconHidden(typeKey) and 0 or 1)
 end
 
 -- Background choice and text format are independent: Forever can retain

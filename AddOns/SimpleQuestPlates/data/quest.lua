@@ -734,7 +734,7 @@ function SQP:UpdateQuestIcon(plate, unitID)
 
     if Q.iconPulse then
         self:ApplyPulseDuration(Q.iconPulse, self:GetAnimationDuration(effectiveType, true))
-        if animateMain and showIcon and mainIconShown and not unified then
+        if animateMain and showIcon and mainIconShown and not unified and not self:IsMainIconHidden(effectiveType) then
             if not Q.iconPulse:IsPlaying() then
                 Q.iconPulse:Play()
             end
