@@ -1,6 +1,7 @@
 # AppearanceTooltip
 
-## [v86](https://github.com/kemayo/wow-appearancetooltip/tree/v86) (2026-12-06)
-[Full Changelog](https://github.com/kemayo/wow-appearancetooltip/compare/v85...v86) [Previous Releases](https://github.com/kemayo/wow-appearancetooltip/releases)
+## [v87](https://github.com/kemayo/wow-appearancetooltip/tree/v87) (2026-12-10)
+[Full Changelog](https://github.com/kemayo/wow-appearancetooltip/compare/v86...v87) [Previous Releases](https://github.com/kemayo/wow-appearancetooltip/releases)
 
-- TOC for 12.1.7  
+- Fix baganator default  
+    Either this got renamed at some point, or this was always wrong...  
