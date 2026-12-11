@@ -32,7 +32,7 @@ local function GetLSMStatusbarList()
     local bars = LSM:HashTable("statusbar")
     local list = {}
     for k, v in pairs(bars) do
-        local filename = v:match("[^\\/]+$") or v
+        local filename = (type(v) == "string" and v:match("[^\\/]+$")) or tostring(k)  -- some textures are file IDs (numbers)
         list[k] = filename
     end
     return list

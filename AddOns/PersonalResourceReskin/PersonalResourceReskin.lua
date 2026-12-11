@@ -1487,7 +1487,7 @@ function PersonalResourceReskin:OnInitialize()
                     local textures = LSM:HashTable("statusbar")
                     local short = {}
                     for k, v in pairs(textures) do
-                        local filename = v:match("[^\\/]+$") or v
+                        local filename = (type(v) == "string" and v:match("[^\\/]+$")) or tostring(k)  -- some textures are file IDs (numbers)
                         short[filename] = k -- map filename to LSM key
                     end
                     return short
@@ -1496,7 +1496,7 @@ function PersonalResourceReskin:OnInitialize()
                     local key = GetProfile().texture
                     local textures = LSM:HashTable("statusbar")
                     for k, v in pairs(textures) do
-                        local filename = v:match("[^\\/]+$") or v
+                        local filename = (type(v) == "string" and v:match("[^\\/]+$")) or tostring(k)  -- some textures are file IDs (numbers)
                         if k == key then
                             return filename
                         end
@@ -1507,7 +1507,7 @@ function PersonalResourceReskin:OnInitialize()
                     -- val is the filename, map back to LSM key
                     local textures = LSM:HashTable("statusbar")
                     for k, v in pairs(textures) do
-                        local filename = v:match("[^\\/]+$") or v
+                        local filename = (type(v) == "string" and v:match("[^\\/]+$")) or tostring(k)  -- some textures are file IDs (numbers)
                         if filename == val then
                             GetProfile().texture = k
                             if type(_G.PRR_ApplySavedTexture) == "function" then
@@ -1546,7 +1546,7 @@ function PersonalResourceReskin:OnInitialize()
                     local textures = LSM:HashTable("statusbar")
                     local short = {}
                     for k, v in pairs(textures) do
-                        local filename = v:match("[^\\/]+$") or v
+                        local filename = (type(v) == "string" and v:match("[^\\/]+$")) or tostring(k)  -- some textures are file IDs (numbers)
                         short[k] = filename
                     end
                     return short
@@ -2023,7 +2023,7 @@ function PersonalResourceReskin:OnInitialize()
                 local textures = LSM:HashTable("statusbar")
                 local short = {}
                 for k, v in pairs(textures) do
-                    local filename = v:match("[^\\/]+$") or v
+                    local filename = (type(v) == "string" and v:match("[^\\/]+$")) or tostring(k)  -- some textures are file IDs (numbers)
                     short[k] = filename
                 end
                 return short
