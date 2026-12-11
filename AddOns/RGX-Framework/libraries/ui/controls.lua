@@ -843,13 +843,19 @@ function UI:CreateCheckbox(parent, text, opts)
         checkbox:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
         checkbox:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
     end
-    checkbox:SetSize(checkbox._blizzardTemplate and 24 or 18, checkbox._blizzardTemplate and 24 or 18)
-    checkbox:SetPoint("LEFT", 0, 0)
+    local boxSize = checkbox._blizzardTemplate and 24 or 18
+    local boxOnRight = opts and opts.align == "right"
+    checkbox:SetSize(boxSize, boxSize)
+    checkbox:SetPoint(boxOnRight and "RIGHT" or "LEFT", 0, 0)
     local D = RGX.GetDesign and RGX:GetDesign()
     if D and D.IsRoundedControls and D:IsRoundedControls() then RoundCheckbox(D, checkbox, 0) end
     if D then BrandTick(D, checkbox) end
     local label = self:CreateLabel(frame, { text = text, size = "normal", color = "normal" })
-    label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
+    if boxOnRight then
+        label:SetPoint("LEFT", frame, "LEFT", 0, 0)
+    else
+        label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
+    end
     frame.checkbox = checkbox
     frame.label = label
     -- The label wraps inside the row instead of running past the card edge: it takes the row's width less
@@ -857,12 +863,12 @@ function UI:CreateCheckbox(parent, text, opts)
     local function Fit()
         local w = frame:GetWidth() or 0
         if w < 60 or not label.SetWordWrap then return end
-        label:SetWidth(w - 23)
+        label:SetWidth(w - boxSize - 5)
         label:SetWordWrap(true)
         if label.SetJustifyH then label:SetJustifyH("LEFT") end
         local text = label.GetStringHeight and label:GetStringHeight() or 0
         if type(text) ~= "number" or text <= 0 then return end
-        local h = math.max(20, math.ceil(text) + 6)
+        local h = math.max(20, boxSize, math.ceil(text) + 6)
         if math.abs((frame:GetHeight() or 0) - h) > 0.5 then frame:SetHeight(h) end
     end
     for _, method in ipairs({ "SetWidth", "SetSize" }) do
@@ -878,9 +884,16 @@ function UI:CreateCheckbox(parent, text, opts)
     -- Optional binding: opts.storage + opts.key keep a saved boolean in step with the tick (opts.default when
     -- unset), and opts.onChange(value) runs on every click. This is the standard tick box for options.
     if type(opts) == "table" and type(opts.storage) == "table" and opts.key ~= nil then
-        local value = opts.storage[opts.key]
-        if value == nil then value = opts.default end
-        checkbox:SetChecked(value and true or false)
+        local function Project()
+            local value = opts.storage[opts.key]
+            if value == nil then value = opts.default end
+            checkbox:SetChecked(value and true or false)
+        end
+        function frame:Refresh() Project() end
+        -- Minimap shortcuts and profile switches can change storage while this
+        -- cached row is hidden; re-project it whenever the panel is reopened.
+        frame:HookScript("OnShow", Project)
+        Project()
         checkbox:SetScript("OnClick", function(self)
             local checked = self:GetChecked() and true or false
             opts.storage[opts.key] = checked
@@ -1063,6 +1076,18 @@ function UI:CreateTextInput(parent, options)
     end)
     reset:SetPoint("LEFT", input, "RIGHT", 10, 0)
 
+    if options.fitWidth then
+        input:ClearAllPoints()
+        reset:ClearAllPoints()
+        reset:SetPoint("RIGHT", container, "RIGHT")
+        input:SetPoint("RIGHT", reset, "LEFT", -10, 0)
+        container:HookScript("OnSizeChanged", function(_, width)
+            local labelWidth = math.min(labelText:GetStringWidth(), math.max(1, width * 0.4))
+            labelText:SetWidth(labelWidth)
+            input:SetWidth(math.max(1, math.min(inputWidth, width - labelWidth - reset:GetWidth() - 22)))
+        end)
+    end
+
     project()
 
     container.SetValue = function(first, maybe)
@@ -1219,6 +1244,14 @@ local function AttachButtonAction(btn, onClick)
     return btn
 end
 
+local function UnpackButtonColor(button, key)
+    local palette = button._rgxButtonColors
+    if palette and palette[key] then return unpack(palette[key]) end
+    local DD = RGX:GetDesign()
+    if DD then return DD:Unpack(key) end
+    return 1, 1, 1
+end
+
 -- UI:CreateButton(parent, textOrOpts[, w][, h])
 -- Legacy positional form still works; the table form is the declared
 -- ergonomic surface: { text, width, height, tooltip, onClick }.
@@ -1282,28 +1315,21 @@ function UI:CreateButton(parent, textOrOpts, w, h)
     btn._selected = false
     function btn:SetSelected(state)
         self._selected = state and true or false
-        local DD = RGX:GetDesign()
-        if not DD then return end
         if self._selected then
-            if self.border then self.border:SetBackdropBorderColor(DD:Unpack("primary")) end
-            if self.bg then self.bg:SetColorTexture(DD:Unpack("hover")) end
-            if self.label then self.label:SetTextColor(DD:Unpack("primary")) end
+            if self.border then self.border:SetBackdropBorderColor(UnpackButtonColor(self, "primary")) end
+            if self.bg then self.bg:SetColorTexture(UnpackButtonColor(self, "hover")) end
+            if self.label then self.label:SetTextColor(UnpackButtonColor(self, "primary")) end
         elseif not (self.IsMouseOver and self:IsMouseOver()) then
-            if self.border then self.border:SetBackdropBorderColor(DD:Unpack("border")) end
-            if self.bg then self.bg:SetColorTexture(DD:Unpack("surface")) end
-            if self.label then self.label:SetTextColor(DD:Unpack("subtext")) end
+            if self.border then self.border:SetBackdropBorderColor(UnpackButtonColor(self, "border")) end
+            if self.bg then self.bg:SetColorTexture(UnpackButtonColor(self, "surface")) end
+            if self.label then self.label:SetTextColor(UnpackButtonColor(self, "subtext")) end
         end
     end
     if btn.IsSelected == nil then
         function btn:IsSelected() return self._selected == true end
     end
     btn:HookScript("OnLeave", function(self)
-        if not self._selected then return end
-        local DD = RGX:GetDesign()
-        if not DD then return end
-        if self.border then self.border:SetBackdropBorderColor(DD:Unpack("primary")) end
-        if self.bg then self.bg:SetColorTexture(DD:Unpack("hover")) end
-        if self.label then self.label:SetTextColor(DD:Unpack("primary")) end
+        if self._selected then self:SetSelected(true) end
     end)
     for _, entry in ipairs({ { "OnEnter", "onEnter" }, { "OnLeave", "onLeave" } }) do
         local callback = opts and opts[entry[2]]
@@ -1741,6 +1767,38 @@ function UI:CreateSwitch(parent, options)
     switchFrame:SetSize(44, 20)
     switchFrame:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     container.switchFrame = switchFrame
+
+    -- The label stops before the ON/OFF text, which itself sits left of the
+    -- 44px track. Within that boundary the whole label wraps instead of being
+    -- ellipsized; the row grows to its measured height before the flow layout
+    -- positions the next control.
+    container.label:ClearAllPoints()
+    container.label:SetPoint("LEFT", container, "LEFT", 0, 0)
+    container.label:SetJustifyH("LEFT")
+    container.label:SetJustifyV("MIDDLE")
+    if container.label.SetWordWrap then container.label:SetWordWrap(true) end
+    local fittingLabel = false
+    local function FitLabel()
+        if fittingLabel then return end
+        fittingLabel = true
+        -- FontStrings need an explicit width to wrap and report their full
+        -- height reliably, particularly when the host is a Settings canvas.
+        container.label:SetWidth(math.max(1, container:GetWidth() - 90))
+        local textHeight = container.label.GetStringHeight and container.label:GetStringHeight() or 12
+        local wanted = math.max(22, math.ceil(textHeight + 8))
+        if math.abs((container:GetHeight() or 0) - wanted) > 0.1 then container:SetHeight(wanted) end
+        fittingLabel = false
+    end
+    -- Flow layouts assign width immediately before measuring row height. Wrap
+    -- the native setters too, so fitting never depends on event timing.
+    for _, method in ipairs({ "SetWidth", "SetSize" }) do
+        local base = container[method]
+        if type(base) == "function" then
+            container[method] = function(self, ...) base(self, ...); FitLabel() end
+        end
+    end
+    container:HookScript("OnSizeChanged", FitLabel)
+    FitLabel()
 
     local switchBg, toggleBg
     local rounded = D and D.IsRoundedControls and D:IsRoundedControls()

@@ -927,6 +927,22 @@ local function ValidateDeclarativeLayoutControls(owner, pageName, cardName, cont
     end
 end
 
+-- Family titles read "RGX | Name" in the brand colours. A plain "RGX Name"
+-- declaration is normalized so every declarative addon presents alike; titles
+-- that already carry colour codes (and therefore pipes) are left untouched.
+local function NormalizeDeclarativeTitle(name, title)
+    if type(title) ~= "string" or title == "" then title = name end
+    if not title:find("|c", 1, true) and not title:find("|T", 1, true) then
+        local rest = title:match("^RGX%s*|%s*([^|]-)%s*$")
+            or title:match("^RGX%s+([^|]-)%s*$")
+            or title:match("^RGX([%u][^|]-)%s*$")
+        if rest and rest ~= "" then
+            return "|cff8B1538RGX|r |cffffffff|||r |cffffffff" .. rest .. "|r"
+        end
+    end
+    return title
+end
+
 local function CompileDeclarativeLayout(options, owner, compiledStrings)
     if type(options) ~= "table" then return end
     for tabName, controls in pairs(options) do
@@ -1057,7 +1073,12 @@ function RGX.Addon(name, opts)
     -- Brand
     local color = type(opts.brand) == "string" and opts.brand or "58be81"
     local prefix = "|cff" .. color .. "[" .. name:upper() .. "]|r "
-    function addon:Print(msg)  print(prefix .. msg) end
+    function addon:Print(msg)
+        -- The declarative standard card's chat switch controls the same output
+        -- path consumers actually use, not a separate CreateChat instance.
+        if addon.db and addon.db.chatOutput == false then return end
+        print(prefix .. msg)
+    end
     function addon:Warn(msg)   print("|cffffcc00" .. prefix .. msg .. "|r") end
     function addon:Error(msg)  print("|cffff4444" .. prefix .. msg .. "|r") end
 
@@ -1230,25 +1251,52 @@ function RGX.Addon(name, opts)
             end
         end
 
+        -- Apply the active profile's launcher choices to the real buttons as
+        -- well as the options widgets. force is needed after a profile switch:
+        -- an absent key means ON and must undo a previous profile's OFF.
+        local function ApplyLauncherPreferences(force)
+            local button = addon.minimapButton
+            if not button or not addon.db then return end
+            local enabledKey = addon._minimapEnabledKey or "minimapIconEnabled"
+            local visible = addon.db[enabledKey]
+            if (force or visible ~= nil) and button.SetVisible then
+                button:SetVisible(visible ~= false)
+            end
+        end
+
         -- Minimap — bare: true (default icon) or an icon path string. Advanced:
         -- a full MM:Create opts table (tooltip, onRightClick, defaultAngle, ...).
         -- Runs after db creation so the dragged angle persists to addon.db by
         -- default -- creating it earlier silently lost the position on reload.
-        if opts.minimap then
+        -- An addon with options gets the button by default: the standard card's
+        -- "Show the minimap button" toggle is meaningless without one. Opt out
+        -- with minimap = false.
+        local hasOptions = type(opts.options) == "table"
+        local wantsMinimap = opts.minimap
+        if wantsMinimap == nil and hasOptions then wantsMinimap = true end
+        if wantsMinimap then
             local MM = RGX:GetMinimap()
             if MM then
                 local mmOpts = type(opts.minimap) == "table" and opts.minimap or {}
                 mmOpts.name = mmOpts.name or name
                 mmOpts.icon = mmOpts.icon
                     or (type(opts.minimap) == "string" and opts.minimap)
-                    or "Interface\\Icons\\inv_misc_questionmark"
+                    or "Interface\\AddOns\\RGX-Framework\\media\\round.tga"
                 mmOpts.storage = mmOpts.storage or addon.db or RGX.db
+                if hasOptions then
+                    -- The standard card and the button must read/write the same
+                    -- key, including after a reload. The Addons menu stays
+                    -- available when the round minimap button is hidden.
+                    mmOpts.enabledKey = mmOpts.enabledKey or "minimapIconEnabled"
+                    addon._minimapEnabledKey = mmOpts.enabledKey
+                end
                 if not mmOpts.onLeftClick then
                     mmOpts.onLeftClick = function()
                         if addon.panel then addon.panel:Open() end
                     end
                 end
                 addon.minimapButton = MM:Create(mmOpts)
+                if hasOptions then ApplyLauncherPreferences(false) end
             end
         end
 
@@ -1261,7 +1309,7 @@ function RGX.Addon(name, opts)
                     end
                     return control
                 end
-                local tabs = UI:_BuildAddonOptionTabs(addon, compiledOptions, declarativeColumns, resolveControl)
+                local tabs = UI:_BuildAddonOptionTabs(addon, compiledOptions, declarativeColumns, resolveControl, opts.standard, opts.welcome)
                 -- Append any tabs a second file registered via RGX:AddOptionsTab
                 -- (e.g. RGX-Hello's bundled visual-test suite) so they share this
                 -- one panel instead of opening a separate window.
@@ -1302,7 +1350,17 @@ function RGX.Addon(name, opts)
                 end
                 addon.panel = UI:CreateOptionsPanel({
                     addonName = name,
-                    title     = opts.title or name,
+                    -- Family titles read "RGX | Name" in the brand colours; a
+                    -- plain "RGX Name" declaration is normalized here so every
+                    -- declarative addon presents alike (no colour codes in the
+                    -- declaration means no pipes, so this never double-brands).
+                    title     = NormalizeDeclarativeTitle(name, opts.title),
+                    -- Suite iconography is consistent: the square RGX mark in
+                    -- headers, the round mark on minimap buttons. Consumers
+                    -- can still supply their own header texture explicitly.
+                    icon      = opts.icon
+                        or (type(opts.minimap) == "string" and opts.minimap)
+                        or "Interface\\AddOns\\RGX-Framework\\media\\square.tga",
                     tabs      = tabs,
                     width     = pick(opts.panelWidth,  geom.width),
                     height    = pick(opts.panelHeight, geom.height),
@@ -1312,6 +1370,7 @@ function RGX.Addon(name, opts)
                 })
                 if addon.db.OnProfileChanged then
                     addon.db:OnProfileChanged(function()
+                        ApplyLauncherPreferences(true)
                         if addon.panel then
                             addon.panel:InvalidateAllTabs()
                             addon.panel:Refresh()
@@ -1324,8 +1383,11 @@ function RGX.Addon(name, opts)
         BindDeclarativeEvery(addon, declarativeEvery)
         BindDeclarativeOn(addon, declarativeOn)
         -- Declarative welcome is a login message: it uses the framework chat
-        -- prefix and obeys the global login-message preference (/rgxf login off).
-        if opts.welcome then RGX:LoginMessage(opts.welcome) end
+        -- prefix and obeys both the addon's standard card and /rgxf login off.
+        if opts.welcome and (not addon.db
+            or (addon.db.chatOutput ~= false and addon.db.loginMessage ~= false)) then
+            RGX:LoginMessage(opts.welcome)
+        end
         if opts.onInit then opts.onInit(addon) end
         RGX:UnregisterEvent("ADDON_LOADED", name .. "_RGXAddon")
     end, name .. "_RGXAddon")

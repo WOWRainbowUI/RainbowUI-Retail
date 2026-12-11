@@ -266,4 +266,4 @@ end
 -- ── Wire into framework ───────────────────────────────────────────────────────
 
 _G.RGXTriggers = Triggers
-RGX:RegisterModule("triggers", Triggers, { category = "game" })
+RGX:RegisterModule("triggers", Triggers, { category = "library" })

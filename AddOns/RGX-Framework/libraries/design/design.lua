@@ -1174,7 +1174,6 @@ function Design:CreateButton(parent, text, width, height, tooltipTitle, tooltipB
     -- callers may touch, forwarding to the panel colours.
     local opts = self.styleOptions or {}
     local rounded = opts.buttonStyle == "rounded"
-    local hoverBorderKey = rounded and "ring" or "primary"
     -- Rounded buttons fix their hover ring colour when they are built, inside the mod's own WithTheme
     -- scope: a hover happens long after construction, when the shared theme may belong to another mod.
     local hoverRing = rounded and { self:Unpack("ring") } or nil
@@ -1186,6 +1185,18 @@ function Design:CreateButton(parent, text, width, height, tooltipTitle, tooltipB
     -- pressed, disabled and highlight states; the hover and press colours are the art's, not ours.
     local blizzardButton = type(opts.blizzard) == "table" and (opts.blizzard.button == "dialog" or opts.blizzard.button == "panel")
     local restLabel = blizzardButton and { self:Unpack("text") } or { self:Unpack("subtext") }
+    -- Events fire after the addon's WithTheme/brand build scope has restored
+    -- the shared palette. Keep this button's construction-time colors so a
+    -- different addon cannot repaint its hover or selected state.
+    local palette = {
+        primary = { self:Unpack("primary") },
+        hover = { self:Unpack("hover") },
+        surface = { self:Unpack("surface") },
+        border = { self:Unpack("border") },
+        subtext = { self:Unpack("subtext") },
+    }
+    btn._rgxButtonColors = palette
+    local hoverBorder = hoverRing or palette.primary
     if blizzardButton and btn._blizzardTemplate then
         -- The template draws the face, pressed, disabled and highlight states itself.
         btn._blizzardButton = true
@@ -1240,18 +1251,14 @@ function Design:CreateButton(parent, text, width, height, tooltipTitle, tooltipB
     local ownLabel = not (btn._blizzardTemplate and btn.GetFontString and btn:GetFontString())
 
     btn:SetScript("OnEnter", function(self)
-        self.bg:SetColorTexture(Design:Unpack("hover"))
-        if hoverRing then
-            self.border:SetBackdropBorderColor(hoverRing[1], hoverRing[2], hoverRing[3])
-        else
-            self.border:SetBackdropBorderColor(Design:Unpack(hoverBorderKey))
-        end
+        self.bg:SetColorTexture(palette.hover[1], palette.hover[2], palette.hover[3])
+        self.border:SetBackdropBorderColor(hoverBorder[1], hoverBorder[2], hoverBorder[3])
         if ownLabel or not btn._blizzardButton then self.label:SetTextColor(hoverLabel[1], hoverLabel[2], hoverLabel[3]) end
         if self._ttTitle then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(self._ttTitle, 1, 1, 1)
             if self._ttBody then
-                local sr, sg, sb = Design:Unpack("subtext")
+                local sr, sg, sb = palette.subtext[1], palette.subtext[2], palette.subtext[3]
                 GameTooltip:AddLine(self._ttBody, sr, sg, sb, true)
             end
             GameTooltip:Show()
@@ -1259,8 +1266,8 @@ function Design:CreateButton(parent, text, width, height, tooltipTitle, tooltipB
     end)
 
     btn:SetScript("OnLeave", function(self)
-        self.bg:SetColorTexture(Design:Unpack("surface"))
-        self.border:SetBackdropBorderColor(Design:Unpack("border"))
+        self.bg:SetColorTexture(palette.surface[1], palette.surface[2], palette.surface[3])
+        self.border:SetBackdropBorderColor(palette.border[1], palette.border[2], palette.border[3])
         if ownLabel or not btn._blizzardButton then self.label:SetTextColor(restLabel[1], restLabel[2], restLabel[3]) end
         GameTooltip:Hide()
     end)

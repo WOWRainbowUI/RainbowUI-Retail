@@ -10,7 +10,7 @@ local function AddLine(UI, card, text)
     card.flow:Add(label, { fill = true })
 end
 
--- The global theme controls (main color, interface style) change the framework's shared theme, which
+-- The global theme controls change the framework's shared theme, which
 -- only addons that build under it follow. Every other RGX addon paints its own brand, so for them the controls
 -- would do nothing. Show them only when one of the addons that follow the global theme is loaded.
 local THEME_CONSUMERS = { "BLU", "BLU_Classic", "BLU_Forever", "SimpleQuestPlates", "SimpleQuestPlates_Classic",
@@ -59,33 +59,7 @@ local function BuildGuide(content, page)
             end,
         })
         theme.flow:Add(overrideSwitch, { fill = true })
-        local Drops = _G.RGXDropdowns
-        if Drops and type(Drops.CreateNestedDropdown) == "function" then
-            local items = {}
-            for name in pairs(Design.THEME_PRESETS) do items[#items + 1] = { text = name, value = name } end
-            table.sort(items, function(a, b) return a.value < b.value end)
-            local themeDD = Drops:CreateNestedDropdown(theme.content, {
-                label = "Main color",
-                width = 300, buttonWidth = 290, triggerStyle = "retail",
-                value = RGX.db.themePreset or "cyan",
-                items = items,
-                onChange = function(value)
-                    -- Saved always; applied live only while the override is on (off means addons keep their own).
-                    if Design.THEME_PRESETS[value] then
-                        RGX.db.themePreset = value
-                        -- A preset is a fresh pair: it replaces the custom primary and secondary picks.
-                        RGX.db.themePrimary, RGX.db.themeSecondary = nil, nil
-                        if theme.RefreshColors then theme.RefreshColors() end
-                        if Design:IsThemeOverride() then
-                            Design:SetThemePreset(value)
-                            if Design.NotifyThemeChanged then Design:NotifyThemeChanged() end
-                        end
-                    end
-                end,
-            })
-            if themeDD then theme.flow:Add(themeDD, { fill = true }) end
-        end
-        -- Primary and secondary colour: the framework colour picker, starting from the chosen preset's pair.
+        -- Keep a previously saved preset as the fallback for either unset swatch.
         if type(UI.CreateColorPicker) == "function" then
             local function presetColor(which)
                 local pair = Design.GetOverrideTheme and Design:GetOverrideTheme({ themePreset = RGX.db.themePreset }) or {}
@@ -98,7 +72,6 @@ local function BuildGuide(content, page)
                     if Design.NotifyThemeChanged then Design:NotifyThemeChanged() end
                 end
             end
-            local pickers = {}
             for _, spec in ipairs({ { key = "themePrimary", which = "primary", label = "Primary color" },
                                     { key = "themeSecondary", which = "accent", label = "Secondary color" } }) do
                 -- The swatch shows the custom pick, or the preset's colour while none is set.
@@ -112,12 +85,8 @@ local function BuildGuide(content, page)
                     onChange = applyColors,
                 })
                 if picker then
-                    pickers[#pickers + 1] = picker
                     theme.flow:Add(picker, { fill = true })
                 end
-            end
-            theme.RefreshColors = function()
-                for _, picker in ipairs(pickers) do if picker.Refresh then picker.Refresh() end end
             end
         end
         if Design and Design.STYLES then

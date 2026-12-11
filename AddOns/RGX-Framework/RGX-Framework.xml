@@ -43,6 +43,7 @@
  <Script file="libraries/ui/guide.lua" />
 <Script file="libraries/minimap/minimap.lua" />
 <Script file="libraries/timers/timers.lua" />
+  <Script file="libraries/triggers/triggers.lua" />
   <Script file="libraries/sharedmedia/sharedmedia.lua" />
   <Script file="modules/combat/combat.lua" />
   <Script file="modules/petbattles/petbattles.lua" />
@@ -63,7 +64,6 @@
   <Script file="modules/loot/loot.lua" />
   <Script file="modules/inventory/inventory.lua" />
   <Script file="modules/profession/profession.lua" />
-  <Script file="modules/triggers/triggers.lua" />
   <Script file="modules/worldmap/worldmap.lua" />
 
   <!-- Commands -->
