@@ -1,4 +1,3 @@
-
 local addonName, addon = ...
 
 local L = {}
@@ -58,8 +57,11 @@ L.addonCompartment = "Addon compartment icon"
 L.addonCompartment_desc = "Creates a menu entry in the 'Addon Compartment' for BugSack."
 
 L["BugSack"] = "BugSack"
+L.highlight = "Highlight"
+
 local locale = GetLocale()
 if locale == "zhCN" then
+	L.highlight = "选中文字"
 	L["%d bugs have been sent to %s. He must have BugSack to be able to examine them."] = "%d个错误已经发送给%s。他必须安装 BugSack 插件才能查看错误信息。"
 	L.minimapHint = "|cffeda55f点击|r打开 BugSack 及最后一错误信息。|cffeda55fShift-点击|r重新加载用户界面。|cffeda55f右击|r 打开选项。"
 	L.bugGrabberMissing = "错误信息袋需要 |cFF33FF99!BugGrabber|r 插件，请从下载错误信息袋的同一个地方下载。祝你除错愉快！"
@@ -116,6 +118,7 @@ if locale == "zhCN" then
 	L.quickTipsDoubleClick = "|cff44ff44双击|r可以筛选错误报告。查看完搜索结果后，点击底部标签页返回完整列表。"
 	L.quickTipsLeftClick = "|cff44ff44左键点击|r并拖动可移动窗口。"
 elseif locale == "zhTW" then
+	L.highlight = "反白文字"
 	L["%d bugs have been sent to %s. He must have BugSack to be able to examine them."] = "%d 個錯誤已經傳送給 %s。他必須使用 BugSack 插件查看錯誤訊息。"
 	L.minimapHint = "|cffeda55f左鍵:|r 顯示最新的錯誤訊息。\n|cffeda55fShift+左鍵:|r 重新載入介面。\n|cffeda55f右鍵:|r 設定選項。"
 	L.bugGrabberMissing = "錯誤訊息袋需要 |cFF33FF99!BugGrabber|r 插件，請從下載錯誤訊息袋的同一個地方下載。祝你除錯愉快！"
