@@ -272,6 +272,17 @@ end
 
 
 --
+function VUHDO_createDefaultSpellsKeyboard()
+
+	VUHDO_initDefaultKeySpellAssignments();
+
+	return VUHDO_deepCopyTable(VUHDO_DEFAULT_SPELLS_KEYBOARD);
+
+end
+
+
+
+--
 function VUHDO_trimSpellAssignments(anArray)
 	local tRemove = { };
 

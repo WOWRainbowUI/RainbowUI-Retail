@@ -1892,3 +1892,17 @@ VUHDO_I18N_DEBUFF_IGNORED_TAG = "[IGNORED]";
 
 VUHDO_I18N_EDIT_AURA_GROUP = "Edit";
 VUHDO_I18N_COPY_DEFAULT_AURA_GROUP_CONFIRM = "This is a default aura group and can't be edited.\nCreate an editable copy and assign it to this anchor?";
+
+VUHDO_I18N_KEY_LAYOUT = "Key Layout";
+VUHDO_I18N_KEY_LAYOUT_NAME = "Layout Name";
+VUHDO_I18N_UPDATE_KEY_LAYOUT = "Update";
+VUHDO_I18N_UPDATE_KEY_LAYOUT_QUESTION = "Update \"%s\" to the latest default? Its key bindings and aura anchors will be replaced.";
+VUHDO_I18N_UPDATE_KEY_LAYOUT_ANCHORS_QUESTION = "Update \"%s\" to the latest default? Only its aura anchors will be replaced.";
+VUHDO_I18N_DEFAULT_KEY_LAYOUTS = "Default Layouts";
+VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS = "Reset Defaults";
+VUHDO_I18N_RESTORE_DEFAULT_KEY_LAYOUTS = "Restore Deleted";
+VUHDO_I18N_RESTORED_DEFAULT_KEY_LAYOUTS = "Restored %d default key |4layout:layouts;.";
+VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE = "No deleted default key layouts to restore.";
+VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "Are you sure that you want to reset all default key layouts of your class to the latest version?";
+
+VUHDO_I18N_IMPORT_STRING_PASTED = "[ %d characters pasted ]";

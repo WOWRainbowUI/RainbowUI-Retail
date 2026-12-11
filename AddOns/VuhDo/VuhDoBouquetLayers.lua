@@ -1445,7 +1445,7 @@ do
 
 	--
 	local tGradientFrame;
-	local function VUHDO_hideBarGradientLayer(aBar)
+	function VUHDO_hideBarGradientLayer(aBar)
 
 		if not aBar then
 			return;

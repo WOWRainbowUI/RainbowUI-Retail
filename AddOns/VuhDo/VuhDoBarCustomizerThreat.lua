@@ -8,6 +8,7 @@ local VUHDO_IMMEDIATE = Enum.StatusBarInterpolation.Immediate;
 local VUHDO_setStatusBarVuhDoColor;
 local VUHDO_applyAllLayersToBar;
 local VUHDO_applyAllLayersToTexture;
+local VUHDO_hideBarGradientLayer;
 local VUHDO_applyOverlayBouquetGating;
 local VUHDO_getIsDirectionArrow;
 local VUHDO_deferSyncAuraContainersForUnit;
@@ -29,6 +30,7 @@ function VUHDO_barCustomizerThreatInitLocalOverrides()
 	VUHDO_setStatusBarVuhDoColor = _G["VUHDO_setStatusBarVuhDoColor"];
 	VUHDO_applyAllLayersToBar = _G["VUHDO_applyAllLayersToBar"];
 	VUHDO_applyAllLayersToTexture = _G["VUHDO_applyAllLayersToTexture"];
+	VUHDO_hideBarGradientLayer = _G["VUHDO_hideBarGradientLayer"];
 	VUHDO_applyOverlayBouquetGating = _G["VUHDO_applyOverlayBouquetGating"];
 	VUHDO_getIsDirectionArrow = _G["VUHDO_getIsDirectionArrow"];
 	VUHDO_deferSyncAuraContainersForUnit = _G["VUHDO_deferSyncAuraContainersForUnit"];
@@ -84,52 +86,56 @@ end
 
 
 
---
-local tBar;
-local tPanelNum;
-local tInterpolation;
-function VUHDO_threatBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate, anIsAliveTime, anEventType)
+do
+	--
+	local tBar;
+	local tPanelNum;
+	local tInterpolation;
+	function VUHDO_threatBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName, aBouquetName, aLevel, aCurrValue2, aClipL, aClipR, aClipT, aClipB, aMaxColor, aLayerTemplate, anIsAliveTime, anEventType)
 
-	if -1 == anEventType then -- VUHDO_UPDATE_BOUQUET_RESET
-		return;
-	end
+		if -1 == anEventType then -- VUHDO_UPDATE_BOUQUET_RESET
+			return;
+		end
 
-	aMaxValue = aMaxValue or 1;
-	aCurrValue = aCurrValue or 0;
+		aMaxValue = aMaxValue or 1;
+		aCurrValue = aCurrValue or 0;
 
-	for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
-		tPanelNum = VUHDO_BUTTON_CACHE[tButton];
+		for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
+			tPanelNum = VUHDO_BUTTON_CACHE[tButton];
 
-		if VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["THREAT_BAR"] == aBouquetName then
-			tBar = VUHDO_getHealthBar(tButton, 7);
+			if VUHDO_INDICATOR_CONFIG[tPanelNum]["BOUQUETS"]["THREAT_BAR"] == aBouquetName then
+				tBar = VUHDO_getHealthBar(tButton, 7);
 
-			tInterpolation = (tBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or sThreatInterpolation[tPanelNum];
-			tBar["forceImmediate"] = nil;
+				tInterpolation = (tBar["forceImmediate"] or 1 == anEventType) and VUHDO_IMMEDIATE or sThreatInterpolation[tPanelNum];
+				tBar["forceImmediate"] = nil;
 
-			tBar:SetMinMaxValues(0, aMaxValue);
+				tBar:SetMinMaxValues(0, aMaxValue);
 
-			if tBar["isInverted"] then
-				tBar:SetValue(sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue), tInterpolation);
-			else
-				tBar:SetValue(aCurrValue, tInterpolation);
-			end
+				if tBar["isInverted"] then
+					tBar:SetValue(sSecretsEnabled and aCurrValue2 or (aMaxValue - aCurrValue), tInterpolation);
+				else
+					tBar:SetValue(aCurrValue, tInterpolation);
+				end
 
-			if anIsActive then
-				if aLayerTemplate then
-					VUHDO_applyAllLayersToBar(tButton, tBar, aLayerTemplate, "THREAT_BAR", aBouquetName);
-				elseif aColor then
-					VUHDO_setStatusBarVuhDoColor(tBar, aColor);
+				if anIsActive then
+					if aLayerTemplate then
+						VUHDO_applyAllLayersToBar(tButton, tBar, aLayerTemplate, "THREAT_BAR", aBouquetName);
+					elseif aColor then
+						VUHDO_setStatusBarVuhDoColor(tBar, aColor);
+					end
+				else
+					VUHDO_hideBarGradientLayer(tBar);
+				end
+
+				if sSecretsEnabled then
+					VUHDO_updateIndicatorAlphaChain(tButton, "THREAT_BAR", VUHDO_RAID[aUnit]);
 				end
 			end
-
-			if sSecretsEnabled then
-				VUHDO_updateIndicatorAlphaChain(tButton, "THREAT_BAR", VUHDO_RAID[aUnit]);
-			end
 		end
+
+		return;
+
 	end
-
-	return;
-
 end
 
 

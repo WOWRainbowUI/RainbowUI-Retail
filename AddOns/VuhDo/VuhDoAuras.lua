@@ -3322,9 +3322,10 @@ do
 		end
 
 		tAuraAnchors["1"]["radioValue"] = tRadioValue;
-		tAuraAnchors["1"]["fixedSlots"] = true;
 
 		if not anIsFreshPanelSetup then
+			tAuraAnchors["1"]["fixedSlots"] = true;
+
 			tOriginalRadioValue = tHots["radioValue"];
 			tMostCommonScale = VUHDO_getMostCommonSlotScale(tHots);
 			tSizePct = (tHots["size"] or 40) * tMostCommonScale;

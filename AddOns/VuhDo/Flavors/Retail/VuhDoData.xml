@@ -8,6 +8,7 @@
 	<Script file="VuhDoAuraRankData.lua" />
 	<Script file="VuhDoDebuffData.lua" />
 	<Script file="VuhDoDefaultsData.lua" />
+	<Script file="VuhDoKeyLayoutData.lua" />
 	<Script file="VuhDoBouquetData.lua" />
 
 </Ui>

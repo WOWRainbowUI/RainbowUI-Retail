@@ -340,6 +340,7 @@ VUHDO_DEFAULT_AURA_GROUPS_FLAVOR_ENTRIES = {
 			{ ["entryType"] = 1, ["value"] = 974, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
 			{ ["entryType"] = 1, ["value"] = 61295, ["mine"] = true, ["others"] = false },
 			{ ["entryType"] = 1, ["value"] = 207400, ["mine"] = true, ["others"] = false },
+			{ ["entryType"] = 1, ["value"] = 382024, ["mine"] = true, ["others"] = false },
 		},
 		["displayName"] = nil,
 		["enabled"] = true,

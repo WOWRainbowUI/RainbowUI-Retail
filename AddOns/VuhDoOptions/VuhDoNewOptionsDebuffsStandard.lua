@@ -363,7 +363,7 @@ do
 	local tImportTable;
 	function VUHDO_debuffIgnoreImport(aEditBoxName)
 
-		tImportString = _G[aEditBoxName]:GetText();
+		tImportString = VUHDO_lnfImportEditBoxGetText(_G[aEditBoxName]);
 		tImportTable = VUHDO_debuffIgnoreStringToTable(tImportString);
 
 		if (tImportTable == nil or tImportTable["debuffIgnoreVersion"] == nil or tonumber(tImportTable["debuffIgnoreVersion"]) == nil or 
@@ -416,6 +416,8 @@ function VUHDO_debuffIgnoreExportButtonShown(aEditBox)
 	tEditText = VUHDO_debuffIgnoreTableToString(VUHDO_DEBUFF_BLACKLIST);
 
 	aEditBox:SetText(tEditText);
+	aEditBox:SetFocus();
+	aEditBox:HighlightText();
 	aEditBox:SetTextInsets(0, 10, 5, 5);
 
 	aEditBox:Show();

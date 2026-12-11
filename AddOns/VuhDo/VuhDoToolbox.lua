@@ -56,6 +56,7 @@ local IsUsableSpell = IsUsableSpell or C_Spell.IsSpellUsable;
 local GetSpellCooldownDuration = C_Spell and C_Spell.GetSpellCooldownDuration;
 local IsSpellInRange = IsSpellInRange or C_Spell.IsSpellInRange;
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost;
+local UnitIsFeignDeath = UnitIsFeignDeath;
 local UnitIsConnected = UnitIsConnected;
 local IsSpellInSpellBook = C_SpellBook and C_SpellBook.IsSpellInSpellBook;
 local IsSpellKnownNew = C_SpellBook and C_SpellBook.IsSpellKnown;
@@ -1984,6 +1985,15 @@ end
 function VUHDO_isSpecialUnit(aUnit)
 
 	return aUnit == "focus" or aUnit == "target" or VUHDO_isBossUnit(aUnit);
+
+end
+
+
+
+--
+function VUHDO_isUnitDead(aUnit)
+
+	return UnitIsDeadOrGhost(aUnit) and not UnitIsFeignDeath(aUnit);
 
 end
 

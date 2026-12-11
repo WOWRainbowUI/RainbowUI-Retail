@@ -6,7 +6,7 @@
 
 			<Frame name="$parentStorePanel" inherits="VuhDoPanelTemplate">
 				<Size>
-					<AbsDimension x="320" y="285" />
+					<AbsDimension x="460" y="285" />
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT">
@@ -23,7 +23,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-165" />
+									<AbsDimension x="350" y="-165" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -41,7 +41,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-203" />
+									<AbsDimension x="350" y="-203" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -59,7 +59,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-241" />
+									<AbsDimension x="350" y="-241" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -70,14 +70,33 @@
 						</Scripts>
 					</Button>
 
-					<EditBox name="$parentSaveAsEditBox" inherits="VuhDoEditBoxTemplate">
+					<Frame name="$parentSaveAsLabel" inherits="VuhDoLabelFrameTemplate">
 						<Size>
-							<AbsDimension x="170" y="32" />
+							<AbsDimension x="200" y="16" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="17" y="-177" />
+									<AbsDimension x="22" y="-195" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Layers>
+							<Layer>
+								<FontString name="$parentLabel" text="VUHDO_I18N_KEY_LAYOUT_NAME" justifyH="LEFT" inherits="VuDoDefaultFontTemplate">
+								</FontString>
+							</Layer>
+						</Layers>
+					</Frame>
+
+					<EditBox name="$parentSaveAsEditBox" inherits="VuhDoEditBoxTemplate">
+						<Size>
+							<AbsDimension x="310" y="32" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
+									<AbsDimension x="17" y="-209" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -89,11 +108,33 @@
 						</Scripts>
 					</EditBox>
 
-					<Button name="$parentLayoutCombo" inherits="VuhDoComboBoxTemplate">
+					<Frame name="$parentLayoutComboLabel" inherits="VuhDoLabelFrameTemplate">
+						<Size>
+							<AbsDimension x="200" y="16" />
+						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="23" y="-28" />
+									<AbsDimension x="28" y="-28" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Layers>
+							<Layer>
+								<FontString name="$parentLabel" text="VUHDO_I18N_KEY_LAYOUT" justifyH="LEFT" inherits="VuDoDefaultFontTemplate">
+								</FontString>
+							</Layer>
+						</Layers>
+					</Frame>
+
+					<Button name="$parentLayoutCombo" inherits="VuhDoComboBoxTemplate">
+						<Size>
+							<AbsDimension x="290" y="24" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
+									<AbsDimension x="23" y="-44" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -118,7 +159,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="105" y="-70" />
+									<AbsDimension x="105" y="-86" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -142,7 +183,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="13" y="-70" />
+									<AbsDimension x="13" y="-86" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -166,7 +207,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="13" y="-107" />
+									<AbsDimension x="13" y="-123" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -190,7 +231,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="105" y="-107" />
+									<AbsDimension x="105" y="-123" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -214,7 +255,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="13" y="-145" />
+									<AbsDimension x="13" y="-161" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -235,6 +276,27 @@
 						</Scripts>
 					</CheckButton>
 
+					<Button name="$parentUpdateButton" text="VUHDO_I18N_UPDATE_KEY_LAYOUT" inherits="VuhDoButtonTemplate">
+						<Size>
+							<AbsDimension x="100" y="32" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
+									<AbsDimension x="213" y="-86" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnShow>
+								VUHDO_keyLayoutInitUpdateButton(self);
+							</OnShow>
+							<OnClick>
+								VUHDO_keyLayoutUpdateOnClick(self);
+							</OnClick>
+						</Scripts>
+					</Button>
+
 					<Button name="$parentDeleteButton" text="VUHDO_I18N_DELETE" inherits="VuhDoButtonTemplate">
 						<Size>
 							<AbsDimension x="100" y="32" />
@@ -242,7 +304,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-127" />
+									<AbsDimension x="350" y="-127" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -260,7 +322,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-89" />
+									<AbsDimension x="350" y="-89" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -275,7 +337,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-13" />
+									<AbsDimension x="350" y="-13" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -291,7 +353,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-51" />
+									<AbsDimension x="350" y="-51" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -492,7 +554,7 @@
 									<AbsDimension x="550" y="250" />
 								</Size>
 								<ScrollChild>							
-									<EditBox name="$parentStringEditBox" inherits="VuhDoEditBoxMultiLineTemplate">
+									<EditBox name="$parentStringEditBox" inherits="VuhDoEditBoxImportTemplate">
 										<Size>
 											<AbsDimension x="540" y="200" />
 										</Size>

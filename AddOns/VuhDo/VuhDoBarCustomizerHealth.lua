@@ -21,6 +21,7 @@ local VUHDO_NAME_TEXTS = VUHDO_NAME_TEXTS;
 local VUHDO_PixelUtil;
 
 local VUHDO_getHealthBar;
+local VUHDO_hideBarGradientLayer;
 local VUHDO_getBarText;
 local VUHDO_getBarTextSolo;
 local VUHDO_getIncHealOnUnit;
@@ -114,6 +115,7 @@ function VUHDO_customHealthInitBurstCache()
 
 	VUHDO_getUnitButtons = _G["VUHDO_getUnitButtons"];
 	VUHDO_getHealthBar = _G["VUHDO_getHealthBar"];
+	VUHDO_hideBarGradientLayer = _G["VUHDO_hideBarGradientLayer"];
 	VUHDO_getBarText = _G["VUHDO_getBarText"];
 	VUHDO_getBarTextSolo = _G["VUHDO_getBarTextSolo"];
 	VUHDO_getIncHealOnUnit = _G["VUHDO_getIncHealOnUnit"];
@@ -814,6 +816,8 @@ do
 				else
 					tHealthBar:SetMinMaxValues(0, 1, VUHDO_IMMEDIATE);
 					tHealthBar:SetValue(0, VUHDO_IMMEDIATE);
+
+					VUHDO_hideBarGradientLayer(tHealthBar);
 				end
 
 				if aLayerTemplate then
@@ -972,6 +976,8 @@ do
 					end
 				else
 					tBar:SetStatusBarColor(0, 0, 0, 0);
+
+					VUHDO_hideBarGradientLayer(tBar);
 
 					VUHDO_setOverlayChainBaselineColor(tButton, sTransparentColor);
 				end

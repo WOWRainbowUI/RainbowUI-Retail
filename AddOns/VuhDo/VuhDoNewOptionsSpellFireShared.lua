@@ -17,7 +17,10 @@ function VUHDO_activateLayoutLoadAurasForPanel(aName, aPanelNum)
 
 	tLayout = VUHDO_SPELL_LAYOUTS[aName];
 
-	if tLayout["AURAS"] and tLayout["AURAS"][aPanelNum] then
+	if tLayout["ANCHORS"] then
+		VUHDO_applyKeyLayoutAnchorOverlay(VUHDO_decompressOrCopy(tLayout["ANCHORS"]), aPanelNum,
+			VUHDO_SPELL_CONFIG["IS_LOAD_AURAS_ONLY_ANCHORS"]);
+	elseif tLayout["AURAS"] and tLayout["AURAS"][aPanelNum] then
 		if VUHDO_SPELL_CONFIG["IS_LOAD_AURAS_ONLY_ANCHORS"] then
 			tLayoutAnchors = VUHDO_decompressOrCopy(tLayout["AURAS"][aPanelNum]);
 
@@ -60,6 +63,8 @@ function VUHDO_activateLayoutNoInit(aName)
 	end
 
 	VUHDO_SPELLS_KEYBOARD = VUHDO_decompressOrCopy(VUHDO_SPELL_LAYOUTS[aName]["KEYS"]);
+
+	VUHDO_applyFactionSpellsToBindings();
 
 	if VUHDO_SPELL_LAYOUTS[aName]["FIRE"] then
 		VUHDO_SPELL_CONFIG["IS_FIRE_TRINKET_1"] = VUHDO_SPELL_LAYOUTS[aName]["FIRE"]["T1"];

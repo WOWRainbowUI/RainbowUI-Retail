@@ -259,6 +259,67 @@
 				</Frames>
 			</Frame>
 
+			<Frame name="$parentDefaultKeyLayoutsPanel" inherits="VuhDoPanelTemplate">
+				<Size>
+					<AbsDimension x="126" y="127" />
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="144" y="-278" />
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Frames>
+
+					<Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
+						<Layers>
+							<Layer>
+								<FontString name="$parentLabel" text="VUHDO_I18N_DEFAULT_KEY_LAYOUTS" inherits="VuDoDefaultTitleFontTemplate">
+								</FontString>
+							</Layer>
+						</Layers>
+					</Frame>
+
+					<Button name="$parentResetDefaultKeyLayoutsButton" text="VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS" inherits="VuhDoButtonTemplate">
+						<Size>
+							<AbsDimension x="100" y="32" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
+									<AbsDimension x="13" y="-40" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnClick>
+								VUHDO_newOptionsToolsResetDefaultKeyLayoutsClicked();
+							</OnClick>
+						</Scripts>
+					</Button>
+
+					<Button name="$parentRestoreDefaultKeyLayoutsButton" text="VUHDO_I18N_RESTORE_DEFAULT_KEY_LAYOUTS" inherits="VuhDoButtonTemplate">
+						<Size>
+							<AbsDimension x="100" y="32" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
+									<AbsDimension x="13" y="-78" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnClick>
+								VUHDO_newOptionsToolsResetRestoreDefaultKeyLayoutsClicked();
+							</OnClick>
+						</Scripts>
+					</Button>
+
+				</Frames>
+			</Frame>
+
 			<Frame name="$parentAllPanel" inherits="VuhDoPanelTemplate">
 				<Size>
 					<AbsDimension x="126" y="89" />

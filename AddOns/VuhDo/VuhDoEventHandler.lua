@@ -1045,6 +1045,9 @@ local function VUHDO_init()
 	tHasPerCharacterConfig = _G["VUHDO_CONFIG"] and true or false;
 
 	VUHDO_loadCurrentProfile(); -- 1. Diese Reihenfolge scheint wichtig zu sein, erzeugt
+	VUHDO_initDefaultKeyLayouts();
+	VUHDO_autoUpdateDefaultKeyLayoutAnchors();
+	VUHDO_selectDefaultKeyLayoutForLogin();
 	VUHDO_loadCurrentKeyLayout();
 
 	VUHDO_loadVariables(); -- 2. umgekehrt undefiniertes Verhalten (VUHDO_CONFIG ist nil etc.)
@@ -1099,6 +1102,7 @@ local function VUHDO_init()
 	if not tHasPerCharacterConfig then
 		VUHDO_loadDefaultProfile();
 		VUHDO_loadDefaultLayout();
+		VUHDO_initNewCharacterKeyLayouts();
 	end
 
 	return;
@@ -1479,6 +1483,7 @@ do
 				end
 
 				VUHDO_scheduleSpellbookRefresh();
+				VUHDO_applyDefaultKeyLayoutForActiveSpec();
 			end
 
 		elseif "SPELL_UPDATE_COOLDOWN" == anEvent or "SPELL_UPDATE_CHARGES" == anEvent then
@@ -1616,6 +1621,8 @@ do
 				if "player" == anArg1 then
 					tSpecNumber = tostring(VUHDO_getActiveSpecSlot()) or "1";
 					tBestProfileName = VUHDO_getBestProfileAfterSpecChange();
+
+					VUHDO_assignDefaultKeyLayoutForSpecChange();
 
 					-- event sometimes fires multiple times so we must de-dupe
 					if (not VUHDO_strempty(VUHDO_SPEC_LAYOUTS[tSpecNumber]) and (VUHDO_SPEC_LAYOUTS["selected"] ~= VUHDO_SPEC_LAYOUTS[tSpecNumber])) or

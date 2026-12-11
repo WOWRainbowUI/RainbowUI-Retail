@@ -3,6 +3,7 @@
 		xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
 
 	<Script file="VuhDoDefaults.lua" />
+	<Script file="VuhDoKeyLayoutDefaults.lua" />
 	<Script file="VuhDoConfigConvenience.lua" />
 	<Script file="VuhDoGuiToolbox.lua" />
 	<Script file="VuhDoModelTools.lua" />

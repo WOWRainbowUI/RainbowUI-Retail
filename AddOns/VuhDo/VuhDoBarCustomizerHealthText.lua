@@ -15,6 +15,7 @@ local CreateUnitHealPredictionCalculator = CreateUnitHealPredictionCalculator;
 local UnitIsGhost = UnitIsGhost;
 
 local VUHDO_getHealthBar;
+local VUHDO_setBarTextColor;
 local VUHDO_getBarText;
 local VUHDO_getBarTextSolo;
 local VUHDO_getLifeText;
@@ -167,6 +168,7 @@ function VUHDO_customHealthTextInitLocalOverrides()
 	VUHDO_NAME_SUFFIX_SEPARATOR = _G["VUHDO_NAME_SUFFIX_SEPARATOR"];
 
 	VUHDO_getHealthBar = _G["VUHDO_getHealthBar"];
+	VUHDO_setBarTextColor = _G["VUHDO_setBarTextColor"];
 	VUHDO_getBarText = _G["VUHDO_getBarText"];
 	VUHDO_getBarTextSolo = _G["VUHDO_getBarTextSolo"];
 	VUHDO_getLifeText = _G["VUHDO_getLifeText"];
@@ -563,161 +565,167 @@ end
 
 
 
---
-local tIsName;
-local tIsLife;
-local tIsLifeInName;
-local tTextString;
-local tHealthBar;
-local tSetup;
-local tLifeConfig;
-local tLifeString;
-local tHasLifeText;
-local tUnit, tInfo;
-local tIsShowLife;
-local tIsHideIrrel;
-local tTagText;
-local tIsLifeLeftOrRight;
-local tPanelNum;
-local tIsLifeTextAlpha;
-local tIsLifeTextSeparate;
-local tNameWithTag;
-local tSoloPart;
-local tDisplayLifeForSplit;
-function VUHDO_customizeText(aButton, aMode, anIsTarget)
+do
+	--
+	local tIsName;
+	local tIsLife;
+	local tIsLifeInName;
+	local tTextString;
+	local tHealthBar;
+	local tSetup;
+	local tLifeConfig;
+	local tLifeString;
+	local tHasLifeText;
+	local tUnit, tInfo;
+	local tIsShowLife;
+	local tIsHideIrrel;
+	local tTagText;
+	local tIsLifeLeftOrRight;
+	local tPanelNum;
+	local tIsLifeTextAlpha;
+	local tIsLifeTextSeparate;
+	local tNameWithTag;
+	local tSoloPart;
+	local tDisplayLifeForSplit;
+	local tTextColor;
+	function VUHDO_customizeText(aButton, aMode, anIsTarget)
 
-	tUnit, tInfo = VUHDO_getDisplayUnit(aButton);
-	tHealthBar = VUHDO_getHealthBar(aButton, 1);
+		tUnit, tInfo = VUHDO_getDisplayUnit(aButton);
+		tHealthBar = VUHDO_getHealthBar(aButton, 1);
 
-	if not tInfo or not tInfo["name"] then
-		tTextString = (tUnit and "focus" == tUnit) and VUHDO_I18N_NO_FOCUS
-			or (tUnit and "target" == tUnit) and VUHDO_I18N_NO_TARGET
-			or (tUnit and VUHDO_isBossUnit(tUnit)) and VUHDO_I18N_NO_BOSS
-			or VUHDO_I18N_NOT_AVAILABLE;
+		if not tInfo or not tInfo["name"] then
+			tTextString = (tUnit and "focus" == tUnit) and VUHDO_I18N_NO_FOCUS
+				or (tUnit and "target" == tUnit) and VUHDO_I18N_NO_TARGET
+				or (tUnit and VUHDO_isBossUnit(tUnit)) and VUHDO_I18N_NO_BOSS
+				or VUHDO_I18N_NOT_AVAILABLE;
 
-		VUHDO_getBarText(tHealthBar):SetText("");
-		VUHDO_setLifeTextAlpha(VUHDO_getBarText(tHealthBar), 0);
-		VUHDO_getBarTextSolo(tHealthBar):SetText(tTextString);
-		VUHDO_setLifeTextAlpha(VUHDO_getBarTextSolo(tHealthBar), 1);
-		VUHDO_getLifeText(tHealthBar):SetText("");
-		VUHDO_setLifeTextAlpha(VUHDO_getLifeText(tHealthBar), 0);
+			tTextColor = VUHDO_PANEL_SETUP["PANEL_COLOR"]["TEXT"];
+			VUHDO_setBarTextColor(tHealthBar, tTextColor["TR"], tTextColor["TG"], tTextColor["TB"]);
+
+			VUHDO_getBarText(tHealthBar):SetText("");
+			VUHDO_setLifeTextAlpha(VUHDO_getBarText(tHealthBar), 0);
+			VUHDO_getBarTextSolo(tHealthBar):SetText(tTextString);
+			VUHDO_setLifeTextAlpha(VUHDO_getBarTextSolo(tHealthBar), 1);
+			VUHDO_getLifeText(tHealthBar):SetText("");
+			VUHDO_setLifeTextAlpha(VUHDO_getLifeText(tHealthBar), 0);
+
+			return;
+		end
+
+		tPanelNum = VUHDO_BUTTON_CACHE[aButton];
+		tSetup = VUHDO_PANEL_SETUP[tPanelNum];
+		tLifeConfig = tSetup["LIFE_TEXT"];
+
+		if sSecretsEnabled and tInfo["hasSecretHealth"] and tLifeConfig["hideIrrelevant"] then
+			tIsHideIrrel = false;
+		else
+			tIsHideIrrel = tLifeConfig["hideIrrelevant"] and VUHDO_getUnitHealthPercent(tInfo) >= VUHDO_CONFIG["EMERGENCY_TRIGGER"];
+		end
+
+		tIsShowLife = tLifeConfig["show"] and not tIsHideIrrel;
+
+		tIsLifeLeftOrRight =
+			1 == tLifeConfig["position"]
+			or 2 == tLifeConfig["position"];
+
+		tIsLifeInName = tLifeConfig["show"] and tIsLifeLeftOrRight;
+
+		tIsLifeTextAlpha = sSecretsEnabled and ((tInfo["hasSecretHealth"] and tLifeConfig["hideIrrelevant"]) or (3 == tLifeConfig["mode"] and not tLifeConfig["verbose"]));
+		tIsLifeTextSeparate = not tIsLifeLeftOrRight or tIsLifeTextAlpha;
+
+		tIsName = aMode ~= 2 or tIsLifeInName;
+		tIsLife = aMode ~= 7 or tIsLifeInName;
+
+		tTextString = "";
+
+		if tIsName then
+			tTextString = VUHDO_buildNameText(tUnit, tInfo, tSetup, tPanelNum, anIsTarget);
+		end
+
+		tTagText = (tSetup["ID_TEXT"]["showTags"] and not anIsTarget)
+			and VUHDO_getTagText(tInfo) or "";
+
+		if tIsLife and tIsShowLife then
+			if tTagText ~= "" or tIsHideIrrel then
+				tLifeString = "";
+				tHasLifeText = false;
+			else
+				if sSecretsEnabled then
+					tLifeString, tHasLifeText = VUHDO_buildLifeTextSecret(tUnit, tLifeConfig, anIsTarget);
+				else
+					tLifeString, tHasLifeText = VUHDO_buildLifeTextClassic(tUnit, tInfo, tSetup, tLifeConfig, anIsTarget);
+				end
+			end
+
+			tLifeString = VUHDO_getColoredString(tLifeString, sLifeColor);
+
+			if tIsLifeTextSeparate then
+				if not tIsLifeLeftOrRight then
+					VUHDO_getLifeText(tHealthBar):SetText(tTagText ~= "" and tTagText or tLifeString);
+					VUHDO_applyLifeTextAlpha(tHealthBar, tUnit, tInfo, tLifeConfig);
+				end
+			else
+				if tTagText ~= "" then tTagText = tTagText .. "-"; end
+
+				if 2 == tLifeConfig["position"] then
+					tTextString = tHasLifeText
+						and format("%s%s %s", tTagText, tLifeString, tTextString)
+						or format("%s%s", tTagText, tTextString);
+				else
+					tTextString = format("%s%s %s", tTagText, tTextString, tLifeString);
+				end
+
+				VUHDO_getLifeText(tHealthBar):SetText("");
+				VUHDO_setLifeTextAlpha(VUHDO_getLifeText(tHealthBar), 1);
+			end
+		elseif tIsLife then
+			if tIsLifeLeftOrRight then
+				if not tIsLifeTextSeparate and tTagText ~= "" then
+					tTextString = tTagText .. "-" .. tTextString;
+				end
+
+				VUHDO_getLifeText(tHealthBar):SetText("");
+			else
+				VUHDO_getLifeText(tHealthBar):SetText(tTagText);
+			end
+		end
+
+		if tIsName then
+			if tIsLifeTextSeparate and tIsLifeLeftOrRight then
+				tNameWithTag = (tTagText ~= "" and tTagText .. "-" .. tTextString or tTextString);
+				tDisplayLifeForSplit = (tIsLife and tIsShowLife) and (tLifeString or "") or "";
+
+				tTextString = tNameWithTag .. " " .. tDisplayLifeForSplit;
+
+				if tInfo["aggro"] and sIsAggroText then
+					tTextString = format("|cffff2020%s|r%s|cffff2020%s|r",
+						VUHDO_THREAT_CFG["AGGRO_TEXT_LEFT"], tTextString, VUHDO_THREAT_CFG["AGGRO_TEXT_RIGHT"]);
+					tSoloPart = format("|cffff2020%s|r%s|cffff2020%s|r", VUHDO_THREAT_CFG["AGGRO_TEXT_LEFT"], tNameWithTag, VUHDO_THREAT_CFG["AGGRO_TEXT_RIGHT"]);
+				else
+					tSoloPart = tNameWithTag;
+				end
+
+				VUHDO_getBarText(tHealthBar):SetText(tTextString);
+				VUHDO_getBarTextSolo(tHealthBar):SetText(tSoloPart);
+
+				VUHDO_applyLifeTextAlpha(tHealthBar, tUnit, tInfo, tLifeConfig);
+			else
+				if tInfo["aggro"] and sIsAggroText then
+					tTextString = format("|cffff2020%s|r%s|cffff2020%s|r",
+						VUHDO_THREAT_CFG["AGGRO_TEXT_LEFT"], tTextString, VUHDO_THREAT_CFG["AGGRO_TEXT_RIGHT"]);
+				end
+
+				VUHDO_getBarText(tHealthBar):SetText(tTextString);
+				VUHDO_setLifeTextAlpha(VUHDO_getBarText(tHealthBar), 1);
+
+				VUHDO_getBarTextSolo(tHealthBar):SetText(tTextString);
+				VUHDO_setLifeTextAlpha(VUHDO_getBarTextSolo(tHealthBar), 0);
+			end
+		end
 
 		return;
+
 	end
-
-	tPanelNum = VUHDO_BUTTON_CACHE[aButton];
-	tSetup = VUHDO_PANEL_SETUP[tPanelNum];
-	tLifeConfig = tSetup["LIFE_TEXT"];
-
-	if sSecretsEnabled and tInfo["hasSecretHealth"] and tLifeConfig["hideIrrelevant"] then
-		tIsHideIrrel = false;
-	else
-		tIsHideIrrel = tLifeConfig["hideIrrelevant"] and VUHDO_getUnitHealthPercent(tInfo) >= VUHDO_CONFIG["EMERGENCY_TRIGGER"];
-	end
-
-	tIsShowLife = tLifeConfig["show"] and not tIsHideIrrel;
-
-	tIsLifeLeftOrRight =
-		1 == tLifeConfig["position"]
-		or 2 == tLifeConfig["position"];
-
-	tIsLifeInName = tLifeConfig["show"] and tIsLifeLeftOrRight;
-
-	tIsLifeTextAlpha = sSecretsEnabled and ((tInfo["hasSecretHealth"] and tLifeConfig["hideIrrelevant"]) or (3 == tLifeConfig["mode"] and not tLifeConfig["verbose"]));
-	tIsLifeTextSeparate = not tIsLifeLeftOrRight or tIsLifeTextAlpha;
-
-	tIsName = aMode ~= 2 or tIsLifeInName;
-	tIsLife = aMode ~= 7 or tIsLifeInName;
-
-	tTextString = "";
-
-	if tIsName then
-		tTextString = VUHDO_buildNameText(tUnit, tInfo, tSetup, tPanelNum, anIsTarget);
-	end
-
-	tTagText = (tSetup["ID_TEXT"]["showTags"] and not anIsTarget)
-		and VUHDO_getTagText(tInfo) or "";
-
-	if tIsLife and tIsShowLife then
-		if tTagText ~= "" or tIsHideIrrel then
-			tLifeString = "";
-			tHasLifeText = false;
-		else
-			if sSecretsEnabled then
-				tLifeString, tHasLifeText = VUHDO_buildLifeTextSecret(tUnit, tLifeConfig, anIsTarget);
-			else
-				tLifeString, tHasLifeText = VUHDO_buildLifeTextClassic(tUnit, tInfo, tSetup, tLifeConfig, anIsTarget);
-			end
-		end
-
-		tLifeString = VUHDO_getColoredString(tLifeString, sLifeColor);
-
-		if tIsLifeTextSeparate then
-			if not tIsLifeLeftOrRight then
-				VUHDO_getLifeText(tHealthBar):SetText(tTagText ~= "" and tTagText or tLifeString);
-				VUHDO_applyLifeTextAlpha(tHealthBar, tUnit, tInfo, tLifeConfig);
-			end
-		else
-			if tTagText ~= "" then tTagText = tTagText .. "-"; end
-
-			if 2 == tLifeConfig["position"] then
-				tTextString = tHasLifeText
-					and format("%s%s %s", tTagText, tLifeString, tTextString)
-					or format("%s%s", tTagText, tTextString);
-			else
-				tTextString = format("%s%s %s", tTagText, tTextString, tLifeString);
-			end
-
-			VUHDO_getLifeText(tHealthBar):SetText("");
-			VUHDO_setLifeTextAlpha(VUHDO_getLifeText(tHealthBar), 1);
-		end
-	elseif tIsLife then
-		if tIsLifeLeftOrRight then
-			if not tIsLifeTextSeparate and tTagText ~= "" then
-				tTextString = tTagText .. "-" .. tTextString;
-			end
-
-			VUHDO_getLifeText(tHealthBar):SetText("");
-		else
-			VUHDO_getLifeText(tHealthBar):SetText(tTagText);
-		end
-	end
-
-	if tIsName then
-		if tIsLifeTextSeparate and tIsLifeLeftOrRight then
-			tNameWithTag = (tTagText ~= "" and tTagText .. "-" .. tTextString or tTextString);
-			tDisplayLifeForSplit = (tIsLife and tIsShowLife) and (tLifeString or "") or "";
-
-			tTextString = tNameWithTag .. " " .. tDisplayLifeForSplit;
-
-			if tInfo["aggro"] and sIsAggroText then
-				tTextString = format("|cffff2020%s|r%s|cffff2020%s|r",
-					VUHDO_THREAT_CFG["AGGRO_TEXT_LEFT"], tTextString, VUHDO_THREAT_CFG["AGGRO_TEXT_RIGHT"]);
-				tSoloPart = format("|cffff2020%s|r%s|cffff2020%s|r", VUHDO_THREAT_CFG["AGGRO_TEXT_LEFT"], tNameWithTag, VUHDO_THREAT_CFG["AGGRO_TEXT_RIGHT"]);
-			else
-				tSoloPart = tNameWithTag;
-			end
-
-			VUHDO_getBarText(tHealthBar):SetText(tTextString);
-			VUHDO_getBarTextSolo(tHealthBar):SetText(tSoloPart);
-
-			VUHDO_applyLifeTextAlpha(tHealthBar, tUnit, tInfo, tLifeConfig);
-		else
-			if tInfo["aggro"] and sIsAggroText then
-				tTextString = format("|cffff2020%s|r%s|cffff2020%s|r",
-					VUHDO_THREAT_CFG["AGGRO_TEXT_LEFT"], tTextString, VUHDO_THREAT_CFG["AGGRO_TEXT_RIGHT"]);
-			end
-
-			VUHDO_getBarText(tHealthBar):SetText(tTextString);
-			VUHDO_setLifeTextAlpha(VUHDO_getBarText(tHealthBar), 1);
-
-			VUHDO_getBarTextSolo(tHealthBar):SetText(tTextString);
-			VUHDO_setLifeTextAlpha(VUHDO_getBarTextSolo(tHealthBar), 0);
-		end
-	end
-
-	return;
-
 end
 
 
