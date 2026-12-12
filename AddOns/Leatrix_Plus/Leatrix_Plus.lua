@@ -1,5 +1,5 @@
 ﻿----------------------------------------------------------------------
--- 	Leatrix Plus 12.1.23 (9th December 2026)
+-- 	Leatrix Plus 12.1.24 (11th December 2026)
 ----------------------------------------------------------------------
 
 --	01:Functions 02:Locks,  03:Restart 40:Player
@@ -18,7 +18,7 @@
 	local void
 
 	-- Version
-	LeaPlusLC["AddonVer"] = "12.1.23"
+	LeaPlusLC["AddonVer"] = "12.1.24"
 
 	-- Get locale table
 	local void, Leatrix_Plus = ...
@@ -128,7 +128,7 @@
 				if UnitInParty(npcName) or UnitInRaid(npcName) then
 					if not LeaPlusLC:FriendCheck(npcName) then
 						DeclineQuest()
-						return
+						return true
 					end
 				end
 			end
@@ -2162,7 +2162,16 @@
 							model:SetFacing(0)
 							if model.SetPitch then model:SetPitch(0) end
 							model:SetPosition(0, 0, 0)
-							if model == viewer.nakedModel and model.Undress then model:Undress() end
+							if model == viewer.nakedModel and model.Undress then
+								model:Undress()
+								-- Undressing leaves weapons on in some games, so take them off too (and again a moment later, in case they are added after loading)
+								local function NoWeapons()
+									if not model.UndressSlot then return end
+									for void, slot in ipairs({16, 17, 18}) do pcall(model.UndressSlot, model, slot) end
+								end
+								NoWeapons()
+								if view.mode ~= "item" then C_Timer.After(0.2, function() if viewer.loadID == loadID then NoWeapons() end end) end
+							end
 							if view.mode == "item" and view.link then model:TryOn(view.link) end
 							-- Both dressing room models are loaded while showing (safest), then the one not in use is hidden
 							if model == viewer.dressModel then
@@ -2981,13 +2990,16 @@
 					local lines = TooltipLines(tooltip)
 					local bound
 					for void, text in ipairs(lines) do
-						if text == ITEM_SOULBOUND or (ITEM_ACCOUNTBOUND and text == ITEM_ACCOUNTBOUND) then bound = text break end
+						if text == ITEM_SOULBOUND or (ITEM_ACCOUNTBOUND and text == ITEM_ACCOUNTBOUND) or (ITEM_BNETACCOUNTBOUND and text == ITEM_BNETACCOUNTBOUND)
+						or (ITEM_BIND_TO_ACCOUNT and text == ITEM_BIND_TO_ACCOUNT) or (ITEM_BIND_TO_BNETACCOUNT and text == ITEM_BIND_TO_BNETACCOUNT) then bound = text break end
 					end
 					if not bound then
 						if bindType == 1 then bound = ITEM_BIND_ON_PICKUP
 						elseif bindType == 2 then bound = ITEM_BIND_ON_EQUIP
 						elseif bindType == 3 then bound = ITEM_BIND_ON_USE
-						elseif bindType == 4 then bound = ITEM_BIND_QUEST end
+						elseif bindType == 4 then bound = ITEM_BIND_QUEST
+						elseif bindType == 7 then bound = ITEM_BIND_TO_ACCOUNT -- (account-bound items such as heirlooms)
+						elseif bindType == 8 or bindType == 9 then bound = ITEM_BIND_TO_BNETACCOUNT or ITEM_BIND_TO_ACCOUNT end
 					end
 					if bound then tinsert(parts, bound) end
 					-- Sell price
@@ -3037,11 +3049,35 @@
 					end
 					return parts
 				end
+				-- Quest log functions (some game versions only have the older quest log functions, so those are used there)
+				local function QuestTitle(questID)
+					if C_QuestLog.GetTitleForQuestID then return Safe(C_QuestLog.GetTitleForQuestID(questID)) end
+					if C_QuestLog.GetQuestInfo then return Safe(C_QuestLog.GetQuestInfo(questID)) end
+				end
+				local function QuestLogCount()
+					if C_QuestLog.GetNumQuestLogEntries then return Safe(C_QuestLog.GetNumQuestLogEntries()) end
+					if GetNumQuestLogEntries then return (GetNumQuestLogEntries()) end
+				end
+				local function QuestLogIndex(questID)
+					if C_QuestLog.GetLogIndexForQuestID then return Safe(C_QuestLog.GetLogIndexForQuestID(questID)) end
+					local index = GetQuestLogIndexByID and GetQuestLogIndexByID(questID)
+					if index and index > 0 then return index end
+				end
+				-- (the older quest log gives the quest's tag, such as elite, in place of the group size, and 1 for complete or -1 for failed)
+				local function QuestLogInfo(index)
+					if C_QuestLog.GetInfo then return SafeTable(C_QuestLog.GetInfo(index)) end
+					if not GetQuestLogTitle then return end
+					local title, level, tag, isHeader, void, isComplete, void, questID = GetQuestLogTitle(index)
+					if not title then return end
+					local tagName = type(tag) == "string" and tag ~= "" and not tonumber(tag) and tag or nil
+					return {title = title, level = level, suggestedGroup = tonumber(tag), isHeader = isHeader, questID = questID,
+						isComplete = isComplete == true or type(isComplete) == "number" and isComplete > 0, tagName = tagName}
+				end
 				-- Quests: level (coloured by difficulty), complete, group or elite, rewards
 				local function QuestDetails(questID)
 					local parts = {}
-					local index = C_QuestLog.GetLogIndexForQuestID and Safe(C_QuestLog.GetLogIndexForQuestID(questID))
-					local info = index and SafeTable(C_QuestLog.GetInfo(index))
+					local index = QuestLogIndex(questID)
+					local info = index and QuestLogInfo(index)
 					local level = info and Safe(info.level)
 					local suggestedGroup = info and Safe(info.suggestedGroup)
 					if type(suggestedGroup) ~= "number" then suggestedGroup = 0 end
@@ -3050,9 +3086,11 @@
 						local text = L["Level"] .. " " .. level
 						tinsert(parts, color and string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, text) or text)
 					end
-					if C_QuestLog.IsComplete and Safe(C_QuestLog.IsComplete(questID)) then tinsert(parts, "|cff40ff40" .. L["Complete"] .. "|r") end
+					local complete
+					if C_QuestLog.IsComplete then complete = Safe(C_QuestLog.IsComplete(questID)) else complete = info and info.isComplete end
+					if complete then tinsert(parts, "|cff40ff40" .. L["Complete"] .. "|r") end
 					-- Group size, elite, dungeon and so on
-					local tag = C_QuestLog.GetQuestTagInfo and SafeTable(C_QuestLog.GetQuestTagInfo(questID))
+					local tag = C_QuestLog.GetQuestTagInfo and SafeTable(C_QuestLog.GetQuestTagInfo(questID)) or info and info.tagName and {tagName = info.tagName}
 					local tagName = tag and Safe(tag.tagName)
 					if type(tagName) == "string" and tagName ~= "" then
 						tinsert(parts, "|cffff9020" .. tagName .. ((suggestedGroup > 1) and (" (" .. suggestedGroup .. ")") or "") .. "|r")
@@ -3635,7 +3673,7 @@
 								if type(debugName) == "string" and debugName:find("Quest") then id = Safe(frame.id) end
 							end
 							if type(id) == "number" then
-								local title = Safe(C_QuestLog.GetTitleForQuestID(id))
+								local title = QuestTitle(id)
 								if title then questID, questTitle = id, title end
 							end
 							frame = frame:GetParent()
@@ -3650,8 +3688,8 @@
 							end
 							if hovered then
 								local titles = {}
-								for i = 1, (Safe(C_QuestLog.GetNumQuestLogEntries()) or 0) do
-									local info = SafeTable(C_QuestLog.GetInfo(i))
+								for i = 1, (QuestLogCount() or 0) do
+									local info = QuestLogInfo(i)
 									local title, id = info and Safe(info.title), info and Safe(info.questID)
 									if info and not Safe(info.isHeader) and type(title) == "string" and id then titles[title] = id end
 								end
@@ -4479,43 +4517,58 @@
 			-- Strip Wow color codes
 			local function StripColors(s) return (s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
 
-			-- Build, filter, sort and feed the list in one pass
-			local function UpdateList()
-				local provider   = CreateTreeDataProvider()
-				local filter     = AddonList.SearchBox:GetText():lower()
-				local groups     = {}
-
+			-- Details of each addon for searching and sorting (the addons don't change while the game is running, so they're
+			-- worked out the first time the list is shown rather than for every letter typed in the search box)
+			local addonInfo
+			local function GetAddonDetails()
+				if addonInfo then return addonInfo end
+				addonInfo = {}
 				for i = 1, C_AddOns.GetNumAddOns() do
 					local name, title = C_AddOns.GetAddOnInfo(i)
 					local group = C_AddOns.GetAddOnMetadata(i, "Group") or name
-					local searchable = (StripColors(title or name) .. StripColors(group)):lower()
+					addonInfo[i] = {
+						name = name, group = group,
+						searchable = (StripColors(title or name) .. StripColors(group)):lower(),
+						sortTitle = StripColors(title or ""):lower(), -- (children are sorted by title)
+						groupSort = StripColors(group):lower(), -- (groups are sorted by group name)
+					}
+				end
+				return addonInfo
+			end
 
-					if filter == "" or searchable:find(filter, 1, true) then
-						groups[group] = groups[group] or {parent = {addonIndex = i}, children = {}}
-						if name == group then
-							groups[group].parent = {addonIndex = i}
+			-- Build, filter, sort and feed the list in one pass
+			local function UpdateList()
+				local info       = GetAddonDetails()
+				local provider   = CreateTreeDataProvider()
+				local filter     = AddonList.SearchBox:GetText():lower()
+				local groups, sortedGroups = {}, {}
+
+				for i = 1, #info do
+					local a = info[i]
+					if filter == "" or a.searchable:find(filter, 1, true) then
+						local g = groups[a.group]
+						if not g then
+							g = {parent = {addonIndex = i}, children = {}, sortKey = a.groupSort}
+							groups[a.group] = g
+							sortedGroups[#sortedGroups + 1] = a.group
+						end
+						if a.name == a.group then
+							g.parent = {addonIndex = i}
 						else
-							table.insert(groups[group].children, {addonIndex = i})
+							table.insert(g.children, {addonIndex = i})
 						end
 					end
 				end
 
 				-- Sort groups alphabetically (ignoring color codes)
-				local sortedGroups = {}
-				for g in pairs(groups) do table.insert(sortedGroups, g) end
-				table.sort(sortedGroups, function(a, b) return StripColors(a):lower() < StripColors(b):lower() end)
+				table.sort(sortedGroups, function(a, b) return groups[a].sortKey < groups[b].sortKey end)
 
 				-- Insert sorted groups and their sorted children into the provider
+				local function ChildOrder(a, b) return info[a.addonIndex].sortTitle < info[b.addonIndex].sortTitle end
 				for void, gName in ipairs(sortedGroups) do
 					local node = provider:Insert(groups[gName].parent)
-
 					local ch = groups[gName].children
-					table.sort(ch, function(a, b)
-						local aT = StripColors(select(2, C_AddOns.GetAddOnInfo(a.addonIndex)) or ""):lower()
-						local bT = StripColors(select(2, C_AddOns.GetAddOnInfo(b.addonIndex)) or ""):lower()
-						return aT < bT
-					end)
-
+					table.sort(ch, ChildOrder)
 					for void, child in ipairs(ch) do node:Insert(child) end
 				end
 
@@ -4523,7 +4576,7 @@
 				AddonList.ScrollBox:Show()
 			end
 
-			AddonList.SearchBox:HookScript("OnTextChanged", UpdateList)
+			-- Update the list after the game updates it (typing in the search box updates it too)
 			hooksecurefunc("AddonList_Update", UpdateList)
 			AddonList:HookScript("OnShow", function()
 				AddonList.ScrollBox:Hide()
@@ -6407,7 +6460,7 @@
 			-- Mute mount sounds when UNIT_FACTION is loaded (required for Soar)
 			local delayMute = CreateFrame("FRAME")
 			delayMute:RegisterUnitEvent("UNIT_FACTION", "player") -- (only your own character)
-			delayMute:SetScript("OnEvent", function() if LeaPlusLC["MuteGameSounds"] == "On" then SetupMute() end end) -- (all of it, so sounds in other boxes and the custom list stay muted)
+			delayMute:SetScript("OnEvent", LeaPlusGlobalAPI.MuteAgain) -- (mutes every checked box and the custom list again, nothing is unmuted)
 
 			-- Setup mute when options are clicked (turning the option off unmutes both tabs)
 			for k, v in pairs(muteTable) do
@@ -6843,8 +6896,11 @@
 			LeaPlusLC:AddTipNote(DressupPanel.r, L["Note that this will not reset settings that require a UI reload."])
 			DressupPanel.r:SetScript("OnClick", function()
 
-				-- Reset controls
+				-- Reset controls (each part of the option applies its own setting afterwards)
 				LeaPlusLC["DressupFasterZoom"] = 3
+				LeaPlusLC["DressupItemButtons"] = "On"
+				LeaPlusLC["DressupAnimControl"] = "On"
+				LeaPlusLC["DressupTransmogAnim"] = "Off"
 
 				-- Refresh configuration panel
 				DressupPanel:Hide(); DressupPanel:Show()
@@ -6854,8 +6910,11 @@
 			-- Show configuration panal when options panel button is clicked
 			LeaPlusCB["EnhanceDressupBtn"]:SetScript("OnClick", function()
 				if IsShiftKeyDown() and IsControlKeyDown() then
-					-- Preset profile
+					-- Preset profile (each part of the option applies its own setting afterwards)
 					LeaPlusLC["DressupFasterZoom"] = 3
+					LeaPlusLC["DressupItemButtons"] = "On"
+					LeaPlusLC["DressupAnimControl"] = "On"
+					LeaPlusLC["DressupTransmogAnim"] = "On"
 				else
 					DressupPanel:Show()
 					LeaPlusLC:HideFrames()
@@ -6964,7 +7023,9 @@
 				end
 
 				-- Show each button as worn, taken off or empty
+				local iconsLoading -- An item's icon or link was not loaded yet when the buttons were drawn (so they are drawn again)
 				local function UpdateSlots()
+					iconsLoading = false
 					for void, button in ipairs(buttons) do
 						local transmog = slotInfo[button.slotID]
 						local hidden = hiddenSlots[button.slotID]
@@ -6977,6 +7038,7 @@
 								local source = C_TransmogCollection.GetAppearanceSourceInfo(appearanceID)
 								button.t:SetTexture(source and source.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 								button.link = source and source.itemLink
+								if not (source and source.icon and source.itemLink) then iconsLoading = true end
 							end
 						else
 							button.t:SetTexture(button.emptyTexture)
@@ -6993,28 +7055,37 @@
 					end
 				end
 
+				-- Is an appearance the same as the one already known (so the buttons are only drawn again when the model changes)
+				local function SameAppearance(new, old)
+					return old and new.appearanceID == old.appearanceID and Safe(new.secondaryAppearanceID) == Safe(old.secondaryAppearanceID) and Safe(new.illusionID) == Safe(old.illusionID)
+				end
+
 				-- Read what the model is wearing (slots taken off with the buttons stay taken off until something is put in them)
-				local function Refresh()
+				-- The buttons are only drawn again when something has changed (force draws them anyway)
+				local function Refresh(force)
 					local actor = GetActor()
 					if not actor then return end
+					local changed = force or iconsLoading
 					for void, slotID in ipairs(slotOrder) do
 						local transmog = ModelAppearance(actor, slotID)
 						if transmog then
+							if hiddenSlots[slotID] or not SameAppearance(transmog, slotInfo[slotID]) then changed = true end
 							slotInfo[slotID] = transmog
 							hiddenSlots[slotID] = nil
-						elseif not hiddenSlots[slotID] then
+						elseif not hiddenSlots[slotID] and slotInfo[slotID] then
 							slotInfo[slotID] = nil
+							changed = true
 						end
 					end
-					UpdateSlots()
+					if changed then UpdateSlots() end
 				end
-				DressupGear.Refresh = Refresh
+				DressupGear.Refresh = function() Refresh() end
 
 				-- Start again (the model has been reset or shows someone else)
 				local function Reset(newMode)
 					wipe(slotInfo) wipe(hiddenSlots) wipe(nudeSaved)
 					SetMode(newMode)
-					Refresh()
+					Refresh(true)
 				end
 				DressupGear.Reset = Reset
 
@@ -7260,7 +7331,7 @@
 					actor:SetModelByUnit("target", true, true)
 					C_Timer.After(0.01, function()
 						actor = GetActor()
-						if not actor or not Safe(UnitIsPlayer("target")) then return end
+						if not actor or not DressUpFrame:IsShown() or not Safe(UnitIsPlayer("target")) then return end
 						actor:SetModelByUnit("target", true, true)
 						if list then
 							actor:Undress()
@@ -7270,7 +7341,7 @@
 						end
 						Reset("myOutfitOnTarget")
 						DressupGear.NoteActor()
-						C_Timer.After(0.2, Refresh)
+						C_Timer.After(0.2, DressupGear.Refresh)
 					end)
 				end
 
@@ -7281,7 +7352,7 @@
 					actor:SetModelByUnit("target", true, true)
 					C_Timer.After(0.01, function()
 						actor = GetActor()
-						if not actor then return end
+						if not actor or not DressUpFrame:IsShown() then return end
 						local list = ReadList(actor)
 						actor:SetModelByUnit("player", true, true)
 						if list then
@@ -7292,7 +7363,7 @@
 						end
 						Reset("targetOutfitOnMe")
 						DressupGear.NoteActor()
-						C_Timer.After(0.2, Refresh)
+						C_Timer.After(0.2, DressupGear.Refresh)
 					end)
 				end
 
@@ -7303,11 +7374,11 @@
 					actor:SetModelByUnit(unit, true, true)
 					C_Timer.After(0.1, function()
 						actor = GetActor()
-						if not actor then return end
+						if not actor or not DressUpFrame:IsShown() then return end
 						actor:SetModelByUnit(unit, true, true)
 						Reset(newMode)
 						DressupGear.NoteActor()
-						C_Timer.After(0.2, Refresh)
+						C_Timer.After(0.2, DressupGear.Refresh)
 					end)
 				end
 
@@ -7332,16 +7403,9 @@
 				-- Set item buttons for option click, startup, reset click and preset click
 				LeaPlusCB["DressupItemButtons"]:HookScript("OnClick", ToggleItemButtons)
 				ToggleItemButtons()
-				DressupPanel.r:HookScript("OnClick", function()
-					LeaPlusLC["DressupItemButtons"] = "On"
-					ToggleItemButtons()
-					DressupPanel:Hide(); DressupPanel:Show()
-				end)
+				DressupPanel.r:HookScript("OnClick", ToggleItemButtons)
 				LeaPlusCB["EnhanceDressupBtn"]:HookScript("OnClick", function()
-					if IsShiftKeyDown() and IsControlKeyDown() then
-						LeaPlusLC["DressupItemButtons"] = "On"
-						ToggleItemButtons()
-					end
+					if IsShiftKeyDown() and IsControlKeyDown() then ToggleItemButtons() end
 				end)
 
 				UpdateSlots()
@@ -7391,16 +7455,9 @@
 			LeaPlusCB["DressupAnimControl"]:HookScript("OnClick", SetAnimationSlider)
 			SetAnimationSlider()
 			LeaPlusCB["EnhanceDressupBtn"]:HookScript("OnClick", function()
-				if IsShiftKeyDown() and IsControlKeyDown() then
-					LeaPlusLC["DressupAnimControl"] = "On"
-					SetAnimationSlider()
-				end
+				if IsShiftKeyDown() and IsControlKeyDown() then SetAnimationSlider() end
 			end)
-			DressupPanel.r:HookScript("OnClick", function()
-				LeaPlusLC["DressupAnimControl"] = "On"
-				SetAnimationSlider()
-				DressupPanel:Hide(); DressupPanel:Show()
-			end)
+			DressupPanel.r:HookScript("OnClick", SetAnimationSlider)
 
 			-- Reset animation when dressup frame is shown and model is reset
 			DressUpFrame:HookScript("OnShow", SetAnimationSlider)
@@ -7451,10 +7508,10 @@
 			-- Grey out a button's pictures when it is disabled
 			local function Shade(btn)
 				local on = btn:IsEnabled()
-				for void, pic in ipairs({btn.t, btn.badge}) do
-					pic:SetDesaturated(not on)
-					pic:SetAlpha(on and 1 or 0.45)
-				end
+				btn.t:SetDesaturated(not on)
+				btn.t:SetAlpha(on and 1 or 0.45)
+				btn.badge:SetDesaturated(not on)
+				btn.badge:SetAlpha(on and 1 or 0.45)
 			end
 
 			-- Create a bar button (title and optional text for the tooltip, isMode for buttons that stay lit while the model shows that)
@@ -7535,7 +7592,6 @@
 			-- These are Blizzard's own buttons, so they are only re-skinned (their red art is made see-through and pictures are laid
 			-- over it): clicking them still runs Blizzard's own code (the link menu, including copying to the clipboard, stays Blizzard's),
 			-- nothing is replaced and nothing is written onto them
-			local skinParts = {}
 			local function SkinBlizzardButton(btn, file, picSize, isAtlas)
 				btn:SetText("")
 				btn:SetSize(size, size)
@@ -7563,7 +7619,6 @@
 				parts.glow:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 				parts.glow:SetBlendMode("ADD")
 				parts.glow:Hide()
-				skinParts[btn] = parts
 				btn:HookScript("OnEnter", function() parts.glow:Show() end)
 				btn:HookScript("OnLeave", function() parts.glow:Hide() parts.pushed:Hide() end)
 				btn:HookScript("OnMouseDown", function(self) if self:IsEnabled() then parts.pushed:Show() end end)
@@ -7664,13 +7719,14 @@
 
 			-- Update the buttons: pictures, greyed out ones and the one for what the model shows
 			local modeButtons = {me = meBtn, target = targetBtn, myOutfitOnTarget = myGearBtn, targetOutfitOnMe = theirGearBtn}
+			local targetButtons = {targetBtn, myGearBtn, theirGearBtn} -- Buttons that need a player targeted
 			local function UpdateButtons()
 				local hasTarget = Safe(UnitIsPlayer("target")) and true or false
 				for void, pic in ipairs(mePics) do SetPortraitTexture(pic, "player") end
 				for void, pic in ipairs(targetPics) do
 					if hasTarget then SetPortraitTexture(pic, "target") else pic:SetTexture("Interface\\CharacterFrame\\TempPortrait") end
 				end
-				for void, btn in ipairs({targetBtn, myGearBtn, theirGearBtn}) do
+				for void, btn in ipairs(targetButtons) do
 					btn:SetEnabled(hasTarget)
 					btn.why = L["Target a player to use this."]
 				end
@@ -7830,6 +7886,7 @@
 
 				do
 
+					local lastTransmogSetting -- (the dressing room slider has its own)
 					local transmogAnimTable = {0, 4, 5, 143, 119, 26, 25, 27, 28, 108, 120, 51, 124, 52, 125, 126, 62, 63, 41, 42, 43, 44, 132, 38, 14, 115, 193, 48, 110, 109, 134, 197, 0}
 
 					LeaPlusLC["TransmogAnim"] = 0 -- Defined here since the setting is not saved
@@ -7841,8 +7898,8 @@
 					LeaPlusCB["TransmogAnim"]:HookScript("OnValueChanged", function(self, setting)
 						local playerActor = TransmogFrame.CharacterPreview.ModelScene:GetPlayerActor()
 						setting = math.floor(setting + 0.5)
-						if playerActor and setting ~= lastSetting then
-							lastSetting = setting
+						if playerActor and setting ~= lastTransmogSetting then
+							lastTransmogSetting = setting
 							playerActor:SetAnimation(transmogAnimTable[setting], 0, 1, 1)
 						end
 					end)
@@ -7861,16 +7918,9 @@
 					LeaPlusCB["DressupTransmogAnim"]:HookScript("OnClick", SetAnimationSlider)
 					SetAnimationSlider()
 					LeaPlusCB["EnhanceDressupBtn"]:HookScript("OnClick", function()
-						if IsShiftKeyDown() and IsControlKeyDown() then
-							LeaPlusLC["DressupTransmogAnim"] = "On"
-							SetAnimationSlider()
-						end
+						if IsShiftKeyDown() and IsControlKeyDown() then SetAnimationSlider() end
 					end)
-					DressupPanel.r:HookScript("OnClick", function()
-						LeaPlusLC["DressupTransmogAnim"] = "Off"
-						SetAnimationSlider()
-						DressupPanel:Hide(); DressupPanel:Show()
-					end)
+					DressupPanel.r:HookScript("OnClick", SetAnimationSlider)
 
 					-- Reset animation when slider is shown
 					LeaPlusCB["TransmogAnim"]:HookScript("OnShow", SetAnimationSlider)
@@ -7932,7 +7982,7 @@
 			-- Event handler
 			gossipFrame:SetScript("OnEvent", function()
 				-- Special treatment for specific NPCs
-				local npcGuid = UnitGUID("npc") or nil -- target does not work with soft targeting
+				local npcGuid = UnitGUID("npc") -- target does not work with soft targeting
 				if canaccessvalue(npcGuid) and npcGuid then
 					local void, void, void, void, void, npcID = strsplit("-", npcGuid)
 					if npcID then
@@ -8276,173 +8326,1443 @@
 
 		do
 
-			-- Create configuration panel
-			local QuestPanel = LeaPlusLC:CreatePanel("Automate quests", "QuestPanel")
+			-- Event for quest data arriving (some game versions don't have it, so quest titles are only shown if the game already has them)
+			local questDataEvent = C_EventUtils.IsEventValid("QUEST_DATA_LOAD_RESULT") and "QUEST_DATA_LOAD_RESULT" or nil
+			-- Whether NPCs can be looked up (some game versions can't, so NPC names only come from the built-in rules and your target)
+			local canLookUpNpcs = C_TooltipInfo and C_TooltipInfo.GetHyperlink and true or false
 
-			LeaPlusLC:MakeTx(QuestPanel, "Settings", 16, -72)
-			LeaPlusLC:MakeCB(QuestPanel, "AutoQuestRegular", "Accept regular quests automatically", 16, -92, false, "If checked, regular quests will be accepted automatically.|n|nThis does not apply to daily or weekly quests.")
-			LeaPlusLC:MakeCB(QuestPanel, "AutoQuestDaily", "Accept daily quests automatically", 16, -112, false, "If checked, daily quests will be accepted automatically.")
-			LeaPlusLC:MakeCB(QuestPanel, "AutoQuestWeekly", "Accept weekly quests automatically", 16, -132, false, "If checked, weekly quests will be accepted automatically.")
-			LeaPlusLC:MakeCB(QuestPanel, "AutoQuestCompleted", "Turn-in completed quests automatically", 16, -152, false, "If checked, completed quests will be turned-in automatically.")
-			LeaPlusLC:MakeCB(QuestPanel, "AutoQuestShift", "Require override key for quest automation", 16, -172, false, "If checked, you will need to hold the override key down for quests to be automated.|n|nIf unchecked, holding the override key will prevent quests from being automated.")
+			-- Create configuration panels (accepting and turning-in quests are tabs of the same option)
+			local QuestPanel = LeaPlusLC:CreatePanel("Automate quests", "QuestPanel", true)
+			local QuestTurninPanel = LeaPlusLC:CreatePanel("Automate quests", "QuestTurninPanel", true)
+			local QuestExceptPanel = LeaPlusLC:CreatePanel("Automate quests", "QuestExceptPanel")
+			local QuestBuiltInPanel = LeaPlusLC:CreatePanel("Automate quests", "QuestBuiltInPanel")
+			local questPanels = {QuestPanel, QuestTurninPanel, QuestExceptPanel, QuestBuiltInPanel}
+			local acceptScroll, turninScroll = QuestPanel.scrollChild, QuestTurninPanel.scrollChild
 
-			-- Add dropdown menu
-			LeaPlusLC:CreateDropdown("AutoQuestKeyMenu", "Override key", 146, "TOPLEFT", QuestPanel, "TOPLEFT", 356, -92, false, {{L["SHIFT"], 1}, {L["ALT"], 2}, {L["CONTROL"], 3}, {L["CMD (MAC)"], 4}}, "Choose the override key for quest automation.")
+			-- Add list box to the rules panel (same size as the settings list boxes so the tabs sit flush on top of it)
+			local exceptBox = CreateFrame("Frame", nil, QuestExceptPanel, "BackdropTemplate")
+			exceptBox:SetPoint("TOPLEFT", 16, -68)
+			exceptBox:SetPoint("BOTTOMRIGHT", -16, 98)
+			exceptBox:SetBackdrop({bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background"})
+			exceptBox:SetBackdropColor(0, 0, 1, 0.5)
+			QuestExceptPanel.tabAnchor = exceptBox
 
-			-- Help button hidden
-			QuestPanel.h:Hide()
+			-- Add list box to the built-in panel (the same as the rules list box)
+			local builtInBox = CreateFrame("Frame", nil, QuestBuiltInPanel, "BackdropTemplate")
+			builtInBox:SetPoint("TOPLEFT", 16, -68)
+			builtInBox:SetPoint("BOTTOMRIGHT", -16, 98)
+			builtInBox:SetBackdrop({bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background"})
+			builtInBox:SetBackdropColor(0, 0, 1, 0.5)
+			QuestBuiltInPanel.tabAnchor = builtInBox
 
-			-- Back button handler
-			QuestPanel.b:SetScript("OnClick", function()
-				QuestPanel:Hide(); LeaPlusLC["PageF"]:Show(); LeaPlusLC["Page1"]:Show();
-				return
-			end)
+			-- Override key choices (for the override key sentences, holding the key either stops or starts automation)
+			local overrideKeys = {{"SHIFT", 1}, {"ALT", 2}, {"CONTROL", 3}, {"CMD (MAC)", 4}}
+			local overrideModes = {{"STOP", "Off"}, {"START", "On"}} -- (in capitals like the keys)
 
-			-- Reset button handler
-			QuestPanel.r:SetScript("OnClick", function()
+			-- Function to add the override key sentence to a tab (from just over half way across, so it has room for two lines, such as
+			-- hold shift to stop accepting quests automatically)
+			local function MakeOverrideSentence(scroll, panel, sentence, keyField, modeField, keyTip, modeTip)
+				LeaPlusLC:MakeTx(scroll, "Override key", 270, -2)
+				LeaPlusLC:CreateSentence(scroll, {
+					sentence = L[sentence], left = 270, right = 509, y = -32, popupPanel = panel, -- (the scrolling area ends at 517)
+					choices = {
+						{field = keyField, items = overrideKeys, tiptitle = "Override key", tiptext = keyTip, searchName = keyField .. "Choice"}, -- (found with the options search)
+						{field = modeField, items = overrideModes, tiptitle = "Override key", tiptext = modeTip},
+					},
+				})
+			end
 
-				-- Reset checkboxes
-				LeaPlusLC["AutoQuestShift"] = "Off"
-				LeaPlusLC["AutoQuestRegular"] = "On"
-				LeaPlusLC["AutoQuestDaily"] = "On"
-				LeaPlusLC["AutoQuestWeekly"] = "On"
-				LeaPlusLC["AutoQuestCompleted"] = "On"
-				LeaPlusLC["AutoQuestKeyMenu"] = 1
+			-- Accept tab (quest types on the left and the override key on the right)
+			LeaPlusLC:MakeTx(acceptScroll, "Quest types", 16, -2)
+			LeaPlusLC:MakeCB(acceptScroll, "AutoQuestAcceptRegular", "Accept regular quests", 16, -22, false, "If checked, regular quests will be accepted automatically.|n|nThis does not apply to daily, weekly or repeatable quests.")
+			LeaPlusLC:MakeCB(acceptScroll, "AutoQuestAcceptDaily", "Accept daily quests", 16, -42, false, "If checked, daily quests will be accepted automatically.")
+			LeaPlusLC:MakeCB(acceptScroll, "AutoQuestAcceptWeekly", "Accept weekly quests", 16, -62, false, "If checked, weekly quests will be accepted automatically.")
+			LeaPlusLC:MakeCB(acceptScroll, "AutoQuestAcceptRepeatable", "Accept repeatable quests", 16, -82, false, "If checked, repeatable quests will be accepted automatically.|n|nRepeatable quests can be done again and again, such as cloth and reputation turn-ins.  This does not apply to daily or weekly quests.")
+			LeaPlusLC:MakeCB(acceptScroll, "AutoQuestAcceptTrivial", "Accept trivial quests", 16, -102, false, "If checked, trivial quests will be accepted automatically.|n|nTrivial quests are low level quests which are shown in grey.  They will only be accepted if their quest type (regular, daily, weekly or repeatable) is also checked.")
+			MakeOverrideSentence(acceptScroll, QuestPanel, "Hold %1 to %2 accepting quests automatically.", "AutoQuestAcceptKey", "AutoQuestAcceptShift",
+				"Click to choose the override key for accepting quests.",
+				"Click to choose what holding the override key does.|n|nIf you choose STOP, quests are accepted automatically unless you hold the override key.|n|nIf you choose START, quests are only accepted automatically while you hold the override key.")
 
-				-- Refresh panel
-				QuestPanel:Hide(); QuestPanel:Show()
+			-- Turn-in tab (quest types on the left and the override key on the right)
+			LeaPlusLC:MakeTx(turninScroll, "Quest types", 16, -2)
+			LeaPlusLC:MakeCB(turninScroll, "AutoQuestTurninRegular", "Turn-in regular quests", 16, -22, false, "If checked, completed regular quests will be turned-in automatically.|n|nThis does not apply to daily, weekly or repeatable quests.")
+			LeaPlusLC:MakeCB(turninScroll, "AutoQuestTurninDaily", "Turn-in daily quests", 16, -42, false, "If checked, completed daily quests will be turned-in automatically.")
+			LeaPlusLC:MakeCB(turninScroll, "AutoQuestTurninWeekly", "Turn-in weekly quests", 16, -62, false, "If checked, completed weekly quests will be turned-in automatically.")
+			LeaPlusLC:MakeCB(turninScroll, "AutoQuestTurninRepeatable", "Turn-in repeatable quests", 16, -82, false, "If checked, completed repeatable quests will be turned-in automatically.|n|nRepeatable quests can be done again and again, such as cloth and reputation turn-ins.  This does not apply to daily or weekly quests.")
+			LeaPlusLC:MakeCB(turninScroll, "AutoQuestTurninTrivial", "Turn-in trivial quests", 16, -102, false, "If checked, completed trivial quests will be turned-in automatically.|n|nTrivial quests are low level quests which are shown in grey.  They will only be turned-in if their quest type (regular, daily, weekly or repeatable) is also checked.")
+			MakeOverrideSentence(turninScroll, QuestTurninPanel, "Hold %1 to %2 turning-in quests automatically.", "AutoQuestTurninKey", "AutoQuestTurninShift",
+				"Click to choose the override key for turning-in quests.",
+				"Click to choose what holding the override key does.|n|nIf you choose STOP, quests are turned-in automatically unless you hold the override key.|n|nIf you choose START, quests are only turned-in automatically while you hold the override key.")
+			LeaPlusLC:MakeTx(turninScroll, "Rewards", 16, -142)
+			LeaPlusLC:MakeCB(turninScroll, "AutoQuestHighlightReward", "Highlight the best reward", 16, -162, false, "If checked, when a quest lets you choose a reward, the best reward will be highlighted.|n|nA reward you can equip that has a higher item level than what you are wearing is the best reward and has a green arrow on its icon.  If none of the rewards are an upgrade, the reward that sells for the most is the best reward and has a gold coin on its icon.|n|nThe reward is not chosen for you.")
 
-			end)
-
-			-- Show panal when options panel button is clicked
-			LeaPlusCB["AutomateQuestsBtn"]:SetScript("OnClick", function()
-				if IsShiftKeyDown() and IsControlKeyDown() then
-					-- Preset profile
-					LeaPlusLC["AutoQuestShift"] = "Off"
-					LeaPlusLC["AutoQuestRegular"] = "On"
-					LeaPlusLC["AutoQuestDaily"] = "On"
-					LeaPlusLC["AutoQuestWeekly"] = "On"
-					LeaPlusLC["AutoQuestCompleted"] = "On"
-					LeaPlusLC["AutoQuestKeyMenu"] = 1
-				else
-					QuestPanel:Show()
-					LeaPlusLC:HideFrames()
+			-- Add the tabs to each panel (clicking a tab shows its panel)
+			-- The tab that was shown last is remembered between sessions (including a tab opened by the options search)
+			for i, panel in ipairs(questPanels) do
+				local tabs = {LeaPlusLC:MakePanelTabs(panel, "AutoQuest" .. i .. "AcceptTab", "Accept", "AutoQuest" .. i .. "TurninTab", "Turn-in", "AutoQuest" .. i .. "ExceptTab", "Rules", "AutoQuest" .. i .. "BuiltInTab", "Built-in")}
+				for j, tab in ipairs(tabs) do
+					LeaPlusLC:SetPanelTabStyle(tab, i == j)
+					if i ~= j then
+						tab:SetScript("OnClick", function() panel:Hide(); questPanels[j]:Show() end)
+					end
 				end
-			end)
+				panel:HookScript("OnShow", function() LeaPlusLC["AutoQuestTab"] = i end)
+			end
 
-			-- Function to determine if override key is being held
-			local function IsOverrideKeyDown()
-				if LeaPlusLC["AutoQuestKeyMenu"] == 1 and IsShiftKeyDown()
-				or LeaPlusLC["AutoQuestKeyMenu"] == 2 and IsAltKeyDown()
-				or LeaPlusLC["AutoQuestKeyMenu"] == 3 and IsControlKeyDown()
-				or LeaPlusLC["AutoQuestKeyMenu"] == 4 and IsMetaKeyDown()
-				then
-					return true
+			-- Function to set the default settings (used by the reset button and the preset profile)
+			local function SetQuestDefaults()
+				LeaPlusLC["AutoQuestAcceptRegular"] = "On"
+				LeaPlusLC["AutoQuestAcceptDaily"] = "On"
+				LeaPlusLC["AutoQuestAcceptWeekly"] = "On"
+				LeaPlusLC["AutoQuestAcceptRepeatable"] = "On"
+				LeaPlusLC["AutoQuestAcceptTrivial"] = "On"
+				LeaPlusLC["AutoQuestAcceptShift"] = "Off"
+				LeaPlusLC["AutoQuestAcceptKey"] = 1
+				LeaPlusLC["AutoQuestTurninRegular"] = "On"
+				LeaPlusLC["AutoQuestTurninDaily"] = "On"
+				LeaPlusLC["AutoQuestTurninWeekly"] = "On"
+				LeaPlusLC["AutoQuestTurninRepeatable"] = "On"
+				LeaPlusLC["AutoQuestTurninTrivial"] = "On"
+				LeaPlusLC["AutoQuestTurninShift"] = "Off"
+				LeaPlusLC["AutoQuestTurninKey"] = 1
+				LeaPlusLC["AutoQuestHighlightReward"] = "On"
+			end
+
+			-- Reset button handler (the Accept and Turn-in settings are both reset, whichever of those tabs it is clicked on)
+			local function ResetQuestSettings()
+				SetQuestDefaults()
+				-- Refresh the tab that is showing
+				for void, panel in ipairs(questPanels) do
+					if panel:IsShown() then panel:Hide(); panel:Show() end
 				end
 			end
 
-			-- Funcion to ignore specific NPCs
-			local function isNpcBlocked(actionType)
-				local npcGuid = UnitGUID("npc") or nil -- npc works when cvar SoftTargetInteract set to 3 (was target)
-				if canaccessvalue(npcGuid) and npcGuid then
-					local void, void, void, void, void, npcID = strsplit("-", npcGuid)
-					if npcID then
-						-- Ignore specific NPCs for selecting, accepting and turning-in quests (required if automation has consequences)
-						if npcID == "15192" 	-- Anachronos (Caverns of Time)
-						or npcID == "119388" 	-- Chieftain Hatuun (Krokul Hovel, Krokuun)
-						or npcID == "6566" 		-- Estelle Gendry (Heirloom Curator, Undercity)
-						or npcID == "45400" 	-- Fiona's Caravan (Eastern Plaguelands)
-						or npcID == "18166" 	-- Khadgar (Allegiance to Aldor/Scryer, Shattrath)
-						or npcID == "55402" 	-- Korgol Crushskull (Darkmoon Faire, Pit Master)
-						or npcID == "6294" 		-- Krom Stoutarm (Heirloom Curator, Ironforge)
-						or npcID == "109227" 	-- Meliah Grayfeather (Tradewind Roost, Highmountain)
-						or npcID == "99183" 	-- Renegade Ironworker (Tanaan Jungle, repeatable quest)
-						or npcID == "114719" 	-- Trader Caelen (Obliterum Forge, Dalaran, Broken Isles)
-						-- Seals of Fate
-						or npcID == "111243" 	-- Archmage Lan'dalock (Seal quest, Dalaran)
-						or npcID == "87391" 	-- Fate-Twister Seress (Seal quest, Stormshield)
-						or npcID == "88570"		-- Fate-Twister Tiklal (Seal quest, Horde)
-						or npcID == "142063" 	-- Tezran (Seal quest, Boralus Harbor, Alliance)
-						or npcID == "141584" 	-- Zurvan (Seal quest, Dazar'alor, Horde)
-						-- Wartime Donations (Alliance)
-						or npcID == "142994" 	-- Brandal Darkbeard (Boralus)
-						or npcID == "142995" 	-- Charlane (Boralus)
-						or npcID == "142993" 	-- Chelsea Strand (Boralus)
-						or npcID == "142998" 	-- Faella (Boralus)
-						or npcID == "143004" 	-- Larold Kyne (Boralus)
-						or npcID == "143005" 	-- Liao (Boralus)
-						or npcID == "143007" 	-- Mae Wagglewand (Boralus)
-						or npcID == "143008" 	-- Norber Togglesprocket (Boralus)
-						or npcID == "142685" 	-- Paymaster Vauldren (Boralus)
-						or npcID == "142700" 	-- Quartermaster Peregrin (Boralus)
-						or npcID == "142997" 	-- Senedras (Boralus)
-						-- Wartime Donations (Horde)
-						or npcID == "142970" 	-- Kuma Longhoof (Dazar'alor)
-						or npcID == "142969" 	-- Logarr (Dazar'alor)
-						or npcID == "142973" 	-- Mai-Lu (Dazar'alor)
-						or npcID == "142977" 	-- Meredith Swane (Dazar'alor)
-						or npcID == "142981" 	-- Merill Redgrave (Dazar'alor)
-						or npcID == "142157" 	-- Paymaster Grintooth (Dazar'alor)
-						or npcID == "142158" 	-- Quartermaster Rauka (Dazar'alor)
-						or npcID == "142975" 	-- Seamstress Vessa (Dazar'alor)
-						or npcID == "142983" 	-- Swizzle Fizzcrank (Dazar'alor)
-						or npcID == "142992" 	-- Uma'wi (Dazar'alor)
-						or npcID == "142159" 	-- Zen'kin (Dazar'alor)
-						-- Dragonflight
-						or npcID == "193110" 	-- Khadin <Master Artisan> (Ohn'ahran Plains)
-						then
-							return true
+			-- Help, back and reset buttons for each panel
+			for void, panel in ipairs(questPanels) do
+				panel.h:Hide()
+				panel.b:SetScript("OnClick", function()
+					panel:Hide()
+					LeaPlusLC["PageF"]:Show()
+					LeaPlusLC["Page1"]:Show()
+					return
+				end)
+				if panel == QuestExceptPanel or panel == QuestBuiltInPanel then
+					-- Reset button hidden (the lists are not reset)
+					panel.r:Hide()
+				else
+					LeaPlusLC:AddTipNote(panel.r, L["This resets the settings on the Accept and Turn-in tabs."])
+					panel.r:SetScript("OnClick", ResetQuestSettings)
+				end
+			end
+
+			-- Show panel when options panel button is clicked (the tab that was open last time is shown)
+			LeaPlusCB["AutomateQuestsBtn"]:SetScript("OnClick", function()
+				if IsShiftKeyDown() and IsControlKeyDown() then
+					-- Preset profile
+					SetQuestDefaults()
+				else
+					LeaPlusLC:HideFrames()
+					local panel = questPanels[LeaPlusLC["AutoQuestTab"]] or QuestPanel
+					panel:Show()
+				end
+			end)
+
+			----------------------------------------------------------------------
+			-- Rules (your own list of NPCs and quests that are never selected, accepted or turned-in automatically, unless you allow it)
+			----------------------------------------------------------------------
+
+			-- The list is saved as a table of NPCs and quests in the order added, each with an ID and name, quests also have quest = true
+			-- and their frequency once it's known (normal, daily, weekly or reset by a schedule, the game only says when it's offered) (AutoQuestNpcList)
+			-- In the list, a quest's id is its quest ID as a negative number (so an NPC and a quest with the same ID can both be in the list)
+			local npcEntries, npcSeen = {}, {} -- Entries in the order added and a lookup by id (the NPC ID, or minus the quest ID for quests)
+			-- Each entry blocks selecting, accepting and turning-in quests unless you choose otherwise (right-click an entry), an entry that
+			-- doesn't block all three has blocks = {select = true or false, accept = true or false, turnin = true or false}, also saved
+			-- (an entry can block none of them, so it stays in the list without doing anything, like a disabled rule)
+			local npcBlocks = {} -- (a lookup by id of the blocks of entries that don't block all three)
+
+			-- Function to check the blocks of an entry (nil if it blocks all three, so the entry is saved and shown as it always was)
+			local function CleanBlocks(blocks)
+				if type(blocks) ~= "table" then return nil end
+				local b = {select = blocks.select == true, accept = blocks.accept == true, turnin = blocks.turnin == true}
+				if b.select and b.accept and b.turnin then return nil end
+				return b
+			end
+
+			-- Function to check if an entry blocks nothing (shown in grey)
+			local function BlocksNothing(e)
+				return e.blocks and not (e.blocks.select or e.blocks.accept or e.blocks.turnin)
+			end
+
+			-- Function to check an NPC ID or quest ID (a whole number in the range used by the game)
+			local function ValidID(id)
+				return type(id) == "number" and id >= 1 and id < 10000000 and id % 1 == 0
+			end
+
+			-- Function to clean an NPC name or quest title (one line, no color codes, not too long, maxLen is 100 bytes if not given)
+			local function CleanNpcName(name, maxLen)
+				if type(name) ~= "string" then return nil end
+				name = strtrim((name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\r\n\t|]", " ")))
+				if name == "" then return nil end
+				maxLen = maxLen or 100
+				if #name > maxLen then
+					-- Cut long names on a whole character (names can have characters made of several bytes, such as in Chinese or Russian)
+					local cut = maxLen + 1
+					while cut > 1 and name:byte(cut) and name:byte(cut) >= 128 and name:byte(cut) < 192 do cut = cut - 1 end
+					name = strtrim(name:sub(1, cut - 1)) -- (trimmed again so it doesn't end with a space)
+				end
+				return name ~= "" and name or nil
+			end
+
+			-- Functions for the type field in exported and imported lists (each line is the ID, then NPC or Quest, then the name)
+			-- The type is exported in English so a list can be imported in any language, both English and your language are read
+			local function ExportTypeText(isQuest, name)
+				local kind = isQuest and "Quest" or "NPC"
+				if not name then return kind end
+				return kind .. string.rep(" ", 6 - #kind) .. name -- (the names are lined up in a column)
+			end
+			-- Function to read the type at the start of the text after an ID (true for a quest, false for an NPC, nil if there's no type),
+			-- returns the type and the rest of the text
+			local function ReadImportType(text)
+				local word, after = text:match("^(%S+)%s*(.-)$")
+				if word then
+					word = word:lower()
+					if word == "quest" or word == L["Quest"]:lower() then return true, after end
+					if word == "npc" or word == L["NPC"]:lower() then return false, after end
+				end
+				return nil, text
+			end
+
+			-- Load the list (duplicates and anything that isn't valid are left out)
+			if type(LeaPlusLC["AutoQuestNpcList"]) == "table" then
+				for i, item in ipairs(LeaPlusLC["AutoQuestNpcList"]) do
+					local id = type(item) == "table" and tonumber(item.id)
+					if ValidID(id) then
+						if item.quest then id = -id end
+						if not npcSeen[id] then
+							npcSeen[id] = true
+							local frequency = item.quest and tonumber(item.frequency)
+							if frequency and (frequency < 0 or frequency > 3 or frequency % 1 ~= 0) then frequency = nil end
+							local blocks = CleanBlocks(item.blocks)
+							npcBlocks[id] = blocks
+							npcEntries[#npcEntries + 1] = {id = id, name = CleanNpcName(item.name), frequency = frequency or nil, blocks = blocks}
 						end
-						-- Ignore specific NPCs for selecting quests only (only used for items that have no other purpose)
-						if actionType == "Select" then
-							if npcID == "87706" 	-- Gazmolf Futzwangler (Reputation quests, Nagrand, Draenor)
-							or npcID == "70022" 	-- Ku'ma (Isle of Giants, Pandaria)
-							or npcID == "12944" 	-- Lokhtos Darkbargainer (Thorium Brotherhood, Blackrock Depths)
-							or npcID == "87393" 	-- Sallee Silverclamp (Reputation quests, Nagrand, Draenor)
-							or npcID == "10307" 	-- Witch Doctor Mau'ari (E'Ko quests, Winterspring)
-							then
-								return true
+					end
+				end
+			end
+
+			-- Function to save the list
+			local function SaveNpcList()
+				local list = {}
+				for i, e in ipairs(npcEntries) do
+					if e.id < 0 then
+						list[i] = {id = -e.id, name = e.name, quest = true, frequency = e.frequency}
+					else
+						list[i] = {id = e.id, name = e.name}
+					end
+					if e.blocks then list[i].blocks = {select = e.blocks.select, accept = e.blocks.accept, turnin = e.blocks.turnin} end
+				end
+				LeaPlusLC["AutoQuestNpcList"] = list
+			end
+			-- Function to save the list once the current work is done (used when names and quest types arrive while the list is shown,
+			-- so a long list is saved once, not once for each entry)
+			local saveQueued
+			local function QueueSaveNpcList()
+				if saveQueued then return end
+				saveQueued = true
+				C_Timer.After(0, function() saveQueued = nil; SaveNpcList() end)
+			end
+
+			-- Function to check if an entry in the list blocks an action ("select", "accept" or "turnin")
+			local function IsExcepted(id, action)
+				if not npcSeen[id] then return false end
+				local blocks = npcBlocks[id]
+				return not blocks or blocks[action]
+			end
+
+			-- Function to check if a quest in the list blocks an action ("select", "accept" or "turnin")
+			local function IsQuestExcepted(questID, action)
+				return questID and questID > 0 and IsExcepted(-questID, action) or false
+			end
+
+			-- Function to get the name of an NPC from the game (only works if the game has seen the NPC, nil if not)
+			-- Game versions that can't look up NPCs use the NPC you are talking to, your target or the NPC under the mouse if it's that NPC,
+			-- otherwise the name in the built-in rules
+			local BuiltInNpcName -- (function to get the name of an NPC in the built-in rules, see the built-in rules)
+			local nameUnits = {"npc", "target", "mouseover"}
+			local function UnitNameForNpc(id)
+				for void, unit in ipairs(nameUnits) do
+					local guid = UnitGUID(unit)
+					if canaccessvalue(guid) and guid then
+						local unitType, void, void, void, void, npcID = strsplit("-", guid)
+						if (unitType == "Creature" or unitType == "Vehicle") and tonumber(npcID) == id then
+							local name = UnitName(unit)
+							if canaccessvalue(name) and name then return CleanNpcName(name) end
+						end
+					end
+				end
+			end
+			local function LookupNpcName(id)
+				if not canLookUpNpcs then return UnitNameForNpc(id) or BuiltInNpcName and BuiltInNpcName(id) end
+				local data = C_TooltipInfo.GetHyperlink("unit:Creature-0-0-0-0-" .. id .. "-0000000000")
+				if not data or (canaccesstable and not canaccesstable(data)) then return end -- (the game can restrict tooltip data)
+				local lines = data.lines
+				if not lines or (canaccesstable and not canaccesstable(lines)) then return end
+				local line = lines[1]
+				if not line or (canaccesstable and not canaccesstable(line)) then return end
+				local text = line.leftText
+				if canaccessvalue(text) and text then return CleanNpcName(text) end
+			end
+
+			-- Function to get the title of a quest from the game (nil if the game doesn't have it yet, it's asked for so it can be shown when it arrives)
+			local function LookupQuestTitle(questID)
+				local title = C_QuestLog.GetTitleForQuestID(questID)
+				if title and title ~= "" then return CleanNpcName(title) end
+				C_QuestLog.RequestLoadQuestByID(questID)
+			end
+
+			-- Function to get the name of an entry from the game (the NPC name or quest title)
+			local function LookupName(id)
+				if id < 0 then return LookupQuestTitle(-id) end
+				return LookupNpcName(id)
+			end
+
+			-- Function to get the lines the game shows in its tooltip for an NPC or quest, after the name (nil if the game doesn't have them)
+			-- (also returns the name in the first line, so an NPC's tooltip and name come from one lookup)
+			local function GetGameTipLines(id)
+				if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then return end
+				local data = C_TooltipInfo.GetHyperlink(id < 0 and ("quest:" .. -id) or ("unit:Creature-0-0-0-0-" .. id .. "-0000000000"))
+				if not data or (canaccesstable and not canaccesstable(data)) then return end -- (the game can restrict tooltip data)
+				local lines = data.lines
+				if not lines or (canaccesstable and not canaccesstable(lines)) then return end
+				local out, name
+				local first = lines[1]
+				if first and (not canaccesstable or canaccesstable(first)) and canaccessvalue(first.leftText) and first.leftText then name = CleanNpcName(first.leftText) end
+				for i = 2, math.min(#lines, 12) do
+					local line = lines[i]
+					if line and (not canaccesstable or canaccesstable(line)) then
+						local text = line.leftText
+						if canaccessvalue(text) and text then
+							text = CleanNpcName(text, 300)
+							-- Lines with ?? are left out (the game only knows an NPC's level when the NPC is there, so these show the level as ??)
+							if text and not text:find("??", 1, true) then out = out and (out .. "|n" .. text) or text end
+						end
+					end
+				end
+				return out, name
+			end
+
+			-- Quest frequencies seen this session (the game only says if a quest is daily or weekly when it's in your quest log or
+			-- offered, so quests offered while this option is on are noted, see the event handler)
+			local questFrequencySeen = {}
+			-- (whether quests are trivial or repeatable is noted the same way, for game versions that can only tell in those lists)
+			local questTrivialSeen, questRepeatableSeen = {}, {}
+			local function NoteQuestType(questID, isTrivial, isRepeatable)
+				if questID and questID > 0 then
+					if isTrivial ~= nil then questTrivialSeen[questID] = isTrivial end
+					if isRepeatable ~= nil then questRepeatableSeen[questID] = isRepeatable end
+				end
+			end
+			-- (a quest in your rules has its frequency saved straight away, so the rules tooltip knows it next time)
+			local function NoteQuestFrequency(questID, frequency)
+				if questID and questID > 0 and frequency then
+					questFrequencySeen[questID] = frequency
+					if npcSeen[-questID] then
+						for void, e in ipairs(npcEntries) do
+							if e.id == -questID then
+								if e.frequency ~= frequency then e.frequency = frequency; QueueSaveNpcList() end
+								break
 							end
 						end
 					end
 				end
 			end
 
-			-- Function to check if quest ID is blocked
-			local function IsQuestIDBlocked(questID)
-				if questID then
-					if questID == 43923		-- Starlight Rose
-					or questID == 43924		-- Leyblood
-					or questID == 43925		-- Runescale Koi
-					or questID == 71162		-- Waygate: Algeth'era (Thaelin Darkanvil, Dragonflight)
-					or questID == 71165		-- Waygate: Eon's Fringe (Thaelin Darkanvil, Dragonflight)
-					or questID == 71138		-- Waygate: Rusza'thar Reach (Thaelin Darkanvil, Dragonflight)
-					or questID == 71178		-- Waygate: Shady Sanctuary (Thaelin Darkanvil, Dragonflight)
-					or questID == 71157		-- Waygate: Skytop Observatory (Thaelin Darkanvil, Dragonflight)
-					or questID == 71161		-- Waygate: Vakthros (Thaelin Darkanvil, Dragonflight)
+			-- Function to get the frequency of a quest if it's known (from your quest log, seen this session or saved in the list)
+			-- (entry is the quest's entry in the list if the caller has it, so the list isn't searched for it)
+			local function KnownQuestFrequency(questID, entry)
+				local index = C_QuestLog.GetLogIndexForQuestID(questID)
+				local info = index and C_QuestLog.GetInfo(index)
+				if info and info.frequency then return info.frequency end
+				if questFrequencySeen[questID] then return questFrequencySeen[questID] end
+				if entry then return entry.frequency end
+				if npcSeen[-questID] then
+					for void, e in ipairs(npcEntries) do if e.id == -questID then return e.frequency end end
+				end
+			end
 
-					-- Khuri (The Dragon Isles) (Catch and Release quests) (don't select and accept quest if requirements aren't met including bank storage)
-					or questID == 70199 and C_Item.GetItemCount(194730, true, true, true) < 20 -- Scalebelly Mackerel
-					or questID == 70200 and C_Item.GetItemCount(194966, true, true, true) < 20 -- Thousandbite Piranha
-					or questID == 70201 and C_Item.GetItemCount(194967, true, true, true) < 20 -- Aileron Seamoth
-					or questID == 70202 and C_Item.GetItemCount(194968, true, true, true) < 20 -- Cerulean Spinefish
-					or questID == 70203 and C_Item.GetItemCount(194969, true, true, true) < 20 -- Temporal Dragonhead
-					or questID == 70935 and C_Item.GetItemCount(194970, true, true, true) < 20 -- Islefin Dorado
+			-- Function to get what the game knows about a quest (level, type, group size and whether you have completed it)
+			-- (entry is the quest's entry in your list if there is one, so the list isn't searched for it)
+			local function GetQuestDetails(questID, entry)
+				local out = {}
+				local level = C_QuestLog.GetQuestDifficultyLevel(questID)
+				if level and level > 0 then out[#out + 1] = format(L["Level: %d"], level) end
+				-- Type (normal, daily, weekly or repeatable, and the game's tag such as elite or dungeon)
+				local frequency = KnownQuestFrequency(questID, entry)
+				local isRepeatable = C_QuestLog.IsRepeatableQuest(questID)
+				if isRepeatable == nil then isRepeatable = questRepeatableSeen[questID] end -- (some game versions can only tell from gossip lists)
+				local repeatable = frequency ~= Enum.QuestFrequency.Daily and frequency ~= Enum.QuestFrequency.Weekly
+					and (frequency == Enum.QuestFrequency.ResetByScheduler or isRepeatable)
+				local kind
+				if frequency == Enum.QuestFrequency.Daily then
+					kind = L["Daily"]
+				elseif frequency == Enum.QuestFrequency.Weekly then
+					kind = L["Weekly"]
+				elseif repeatable then
+					kind = L["Repeatable"]
+				else
+					kind = L["Normal"]
+				end
+				local tag = C_QuestLog.GetQuestTagInfo(questID)
+				if tag and tag.tagName and tag.tagName ~= "" then kind = kind .. ", " .. tag.tagName end
+				out[#out + 1] = format(L["Type: %s"], kind)
+				local group = C_QuestLog.GetSuggestedGroupSize(questID)
+				if group and group > 1 then out[#out + 1] = format(L["Suggested group size: %d"], group) end
+				-- Whether you have completed it (daily and weekly quests count as completed until they reset)
+				if C_QuestLog.IsOnQuest(questID) then
+					out[#out + 1] = C_QuestLog.ReadyForTurnIn(questID) and L["In your quest log, ready to turn-in."] or L["In your quest log."]
+				elseif C_QuestLog.IsQuestFlaggedCompleted(questID) then
+					if frequency == Enum.QuestFrequency.Daily then
+						out[#out + 1] = L["You have completed this quest today."]
+					elseif frequency == Enum.QuestFrequency.Weekly then
+						out[#out + 1] = L["You have completed this quest this week."]
+					else
+						out[#out + 1] = L["You have completed this quest."]
+					end
+				elseif repeatable then
+					out[#out + 1] = L["This quest can be done again."]
+				else
+					out[#out + 1] = L["You have not completed this quest."]
+				end
+				return table.concat(out, "|n")
+			end
 
-					then
-						return true
+			-- Function to set the tooltip for an NPC or quest (everything the game knows about it, then what the rule does if it's
+			-- for an entry in your list, then its ID)
+			local ruleActions = {"select", "accept", "turnin"} -- (the actions a rule can block, in the order they are shown)
+			local blockLines = {
+				npc = {select = "Quests are never selected automatically for this NPC.", accept = "Quests are never accepted automatically for this NPC.", turnin = "Quests are never turned-in automatically for this NPC."},
+				quest = {select = "This quest is never selected automatically.", accept = "This quest is never accepted automatically.", turnin = "This quest is never turned-in automatically."},
+			}
+			local HasBuiltInRule -- (function to check if there's a built-in rule for an NPC or quest, see the built-in rules)
+			-- Colors for the notes about your rules being used instead of built-in rules (shown under the dividing line at the bottom of the
+			-- tooltip like other notes such as requires UI reload): green in the rules tab (your rule is used, the same green as other good
+			-- news such as copied to clipboard), orange in the built-in tab (the built-in rule isn't used, the same orange as the note that
+			-- says why an option can't be changed)
+			local OVERRIDE_COLOR = "|cff40ff40"
+			local BUILTIN_OFF_COLOR = "|cffff9933"
+			-- (returns the name from the game, if it has it now, entry is the entry in your list if it is one)
+			local function SetEntryTip(frame, id, name, inList, entry)
+				local isQuest = id < 0
+				local text, gameName = GetGameTipLines(id)
+				if isQuest then gameName = LookupQuestTitle(-id) end -- (the quest title, an NPC's name is in its tooltip)
+				name = gameName or name -- (the game may have it now even if it didn't before)
+				frame.tiptitle = name or (isQuest and L["Unknown quest"] or L["Unknown NPC"])
+				if isQuest then
+					local details = GetQuestDetails(-id, entry)
+					text = text and (text .. "|n|n" .. details) or details
+				else
+					if not text then
+						if canLookUpNpcs then
+							text = L["The game hasn't seen this NPC yet, so its details can't be shown."]
+						else
+							text = L["This game version can't show an NPC's details here."] -- (it can't look up NPCs)
+						end
+					end
+				end
+				if inList then
+					-- What the entry blocks (one line if it blocks all three, otherwise a line for each one it blocks)
+					local blocks = npcBlocks[id]
+					if not blocks then
+						text = text .. "|n|n" .. (isQuest and L["This quest is never selected, accepted or turned-in automatically."] or L["Quests are never selected, accepted or turned-in automatically for this NPC."])
+					else
+						if not (blocks.select or blocks.accept or blocks.turnin) then
+							text = text .. "|n|n" .. (isQuest and L["Everything is allowed for this quest, so it is automated as normal."] or L["Everything is allowed for this NPC, so its quests are automated as normal."])
+						else
+							local lines = blockLines[isQuest and "quest" or "npc"]
+							text = text .. "|n"
+							for void, action in ipairs(ruleActions) do
+								if blocks[action] then text = text .. "|n" .. L[lines[action]] end
+							end
+						end
+					end
+				end
+				-- Your rule is used instead of a built-in rule for the same NPC or quest (a note under the dividing line, and for the NPC or quest
+				-- in the add row, a note that adding it does that)
+				if HasBuiltInRule and HasBuiltInRule(id) then
+					if inList or npcSeen[id] then
+						frame.tipnotes = {OVERRIDE_COLOR .. (isQuest and L["This rule is used instead of the built-in rule for this quest."] or L["This rule is used instead of the built-in rule for this NPC."]) .. "|r"}
+					else
+						frame.tipnotes = {isQuest and L["There is a built-in rule for this quest.  If you add it, your rule is used instead."] or L["There is a built-in rule for this NPC.  If you add it, your rule is used instead."]}
+					end
+				else
+					frame.tipnotes = nil
+				end
+				frame.tiptext = text .. "|n|n" .. format(isQuest and L["Quest ID: %d"] or L["NPC ID: %d"], math.abs(id))
+				return gameName
+			end
+
+			-- NPC model shown at the bottom of the tooltip, turning slowly a little each way so the face can always be seen (made the first time it's needed)
+			-- The tooltip is made as tall as the panel straight away, with loading model shown until the model is there (or no model found)
+			-- The model is only asked for once the game knows the NPC's name (the game can't load the model of an NPC it hasn't seen, and the
+			-- model of the last NPC shown would be left there instead; asking for the name makes the game fetch an NPC it hasn't seen)
+			-- Game versions that can't look up NPCs ask for the model straight away (the model is cleared first, so the last one isn't left)
+			-- The model is hidden as soon as the tooltip is hidden or shows something else (the tooltip sets its own size each time it's shown,
+			-- so nothing needs putting back)
+			local npcModelFrame
+			local MODEL_FACING = 0.35 -- (turned slightly, like the game's own model previews, it turns either side of this)
+			local MODEL_SWAY = 0.5 -- (how far it turns each way, about 30 degrees)
+			local MODEL_SWAY_SPEED = 0.6 -- (about 10 seconds to turn both ways and back)
+			local MODEL_MIN_HEIGHT = 100 -- (if the details are too long for the panel's height, the model is this tall and the tooltip is taller than the panel)
+			local MODEL_WAIT = 3 -- (seconds to wait for the model before showing no model found)
+			local MODEL_TIP_WIDTH = 290 -- (the tooltip's widest size, so it's the same width while loading and once the model is there)
+			local function ShowNpcModel(owner, npcID)
+				local tip = LeaPlusLC.OptionsTooltip
+				if npcModelFrame and npcModelFrame:IsShown() and npcModelFrame.owner == owner and npcModelFrame.npcID == npcID then
+					npcModelFrame:GrowTip() -- (the tooltip has just set its own size again)
+					return -- (already showing this NPC, such as when the tooltip is updated, so the model isn't loaded again)
+				end
+				if not npcModelFrame then
+					local f = CreateFrame("Frame", nil, tip)
+					f:SetPoint("BOTTOMLEFT", tip, "BOTTOMLEFT", 10, 10)
+					f:SetPoint("BOTTOMRIGHT", tip, "BOTTOMRIGHT", -10, 10)
+					f:SetHeight(MODEL_MIN_HEIGHT)
+					-- Dividing line above the model (the same as the one above the notes in the tooltip)
+					local line = f:CreateTexture(nil, "ARTWORK")
+					line:SetColorTexture(1, 1, 1, 0.08)
+					line:SetHeight(1)
+					line:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 6)
+					line:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 6)
+					-- Loading model or no model found (in the middle of the space)
+					f.status = f:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+					f.status:SetPoint("CENTER")
+					local model = CreateFrame("PlayerModel", nil, f)
+					model:SetAllPoints()
+					f.model = model
+					-- Function to make the tooltip as tall as the panel with the model filling the space under the details
+					-- (the panel's height is turned into the tooltip's units as the tooltip can have a different scale, and the parchment is
+					-- cropped to the new size, the same as the tooltip does)
+					function f:GrowTip()
+						local panelHeight = QuestExceptPanel:GetHeight() * QuestExceptPanel:GetEffectiveScale() / tip:GetEffectiveScale()
+						local modelHeight = math.max(math.floor(panelHeight - tip:GetHeight() - 13), MODEL_MIN_HEIGHT)
+						self:SetHeight(modelHeight)
+						local width, height = MODEL_TIP_WIDTH, tip:GetHeight() + modelHeight + 13
+						tip:SetSize(width, height)
+						tip.parchment:SetTexCoord(0, math.min((width - 2) / 626, 1), 0, math.min((height - 2) / 323, 1))
+						self.tipHeight = height
+					end
+					f:SetScript("OnUpdate", function(self, elapsed)
+						if tip.owner ~= self.owner or not tip:IsShown() then self:Hide() return end
+						-- (if the tooltip was shown again for the same NPC, it has its own size again so it's made taller again)
+						if math.abs(tip:GetHeight() - self.tipHeight) > 0.5 then self:GrowTip() end
+						if self.state == "loaded" then
+							self.swayTime = self.swayTime + elapsed
+							model:SetFacing(MODEL_FACING + MODEL_SWAY * math.sin(self.swayTime * MODEL_SWAY_SPEED))
+						elseif self.state ~= "none" then
+							self.age = self.age + elapsed
+							if self.state == "waiting" then
+								-- Wait for the game to know the NPC (looked at four times a second), then ask for the model
+								self.nextCheck = self.nextCheck - elapsed
+								if self.nextCheck <= 0 then
+									self.nextCheck = 0.25
+									if not canLookUpNpcs or LookupNpcName(self.npcID) then
+										model:SetCreature(self.npcID)
+										model:SetFacing(MODEL_FACING)
+										self.state = "loading"
+									end
+								end
+							elseif model:GetModelFileID() then
+								-- The model is there
+								model:SetFacing(MODEL_FACING) -- (set once loaded, as loading can turn it back)
+								model:SetAlpha(1)
+								self.status:SetText("")
+								self.swayTime = 0
+								self.state = "loaded"
+							end
+							if self.state ~= "loaded" and self.age >= MODEL_WAIT then
+								self.status:SetText(L["No model found."])
+								self.state = "none"
+							end
+						end
+					end)
+					-- When hidden (including when the tooltip is hidden), the model is cleared so it doesn't use memory
+					f:SetScript("OnHide", function(self)
+						self:Hide()
+						model:ClearModel()
+					end)
+					f:Hide()
+					npcModelFrame = f
+				end
+				local f = npcModelFrame
+				f.owner, f.npcID, f.state, f.age, f.nextCheck = owner, npcID, "waiting", 0, 0
+				f.model:ClearModel()
+				f.model:SetAlpha(0) -- (shown once the model is there)
+				f.status:SetText(L["Loading model..."])
+				f:Show()
+				f:GrowTip() -- (the full size straight away)
+			end
+			local function HideNpcModel()
+				if npcModelFrame then npcModelFrame:Hide() end
+			end
+
+			-- Function to get the NPC ID and name of a unit (nil if the unit isn't an NPC or can't be read)
+			local function GetUnitNpc(unit)
+				local guid = UnitGUID(unit)
+				if not canaccessvalue(guid) or not guid then return end
+				local unitType, void, void, void, void, npcID = strsplit("-", guid)
+				if unitType ~= "Creature" and unitType ~= "Vehicle" then return end
+				local id = tonumber(npcID)
+				if not ValidID(id) then return end
+				local name = UnitName(unit)
+				if not canaccessvalue(name) then name = nil end
+				return id, CleanNpcName(name)
+			end
+
+			-- The list (made the first time the rules tab is shown)
+			local npcList, UpdateNpcPreview
+			local previewID -- (the ID in the add row box, so quest data that arrives for it updates the add row)
+			local questMissing = {} -- (quest IDs the game says there's no quest for)
+			local npcNameTried = setmetatable({}, {__mode = "k"}) -- (entries whose name has been looked up since the panel was shown)
+			local detailsDone = setmetatable({}, {__mode = "k"}) -- (entries whose details are up to date since the panel was shown, see GetDetails)
+			local titleFromGame = setmetatable({}, {__mode = "k"}) -- (quest entries whose title has come from the game this session)
+			local npcText -- (the list's text, the already in the list message says NPC or quest)
+
+			-- Function to add an NPC or quest to the list (id is the NPC ID, or minus the quest ID for a quest, returns true if it was added)
+			local function AddNpc(id, name)
+				if not ValidID(math.abs(id)) then
+					npcList.ShowMessage(id < 0 and L["Invalid quest ID."] or L["Invalid NPC ID."])
+					return false
+				end
+				if npcSeen[id] then
+					npcText.alreadyInList = id < 0 and "That quest is already in the list." or "That NPC is already in the list."
+					npcList.ShowExisting(id)
+					return false
+				end
+				npcSeen[id] = true
+				npcBlocks[id] = nil -- (blocks all three, even if it was in the list before with fewer)
+				local entry = {id = id, name = name or LookupName(id)}
+				npcNameTried[entry] = true -- (the name has just been looked up)
+				npcEntries[#npcEntries + 1] = entry
+				npcList.ClearSearch()
+				SaveNpcList()
+				npcList.Refresh()
+				if UpdateNpcPreview then UpdateNpcPreview() end
+				npcList.ScrollToEntry(id)
+				npcList.FlashEntry(id)
+				return true
+			end
+
+			-- Function to get what an entry allows, for the allowed column (none, or the ones it doesn't block such as accept and turn-in),
+			-- and the same in lower case for sorting (there are only eight, so each is made once and kept)
+			local blocksTexts, blocksSortTexts = {}, {}
+			local function BlocksText(e)
+				local blocks = e.blocks
+				local key = blocks and ((blocks.select and 1 or 0) + (blocks.accept and 2 or 0) + (blocks.turnin and 4 or 0)) or 7
+				local text = blocksTexts[key]
+				if not text then
+					if key == 7 then
+						text = L["None"]
+					elseif key == 0 then
+						text = L["All"]
+					else
+						local parts = {}
+						if not blocks.select then parts[#parts + 1] = L["Select"] end
+						if not blocks.accept then parts[#parts + 1] = L["Accept"] end
+						if not blocks.turnin then parts[#parts + 1] = L["Turn-in"] end
+						text = table.concat(parts, ", ")
+					end
+					blocksTexts[key], blocksSortTexts[key] = text, text:lower()
+				end
+				return text, blocksSortTexts[key]
+			end
+
+			-- Function to set whether a rule blocks an action
+			local function SetBlock(e, action, on)
+				local b = e.blocks and {select = e.blocks.select, accept = e.blocks.accept, turnin = e.blocks.turnin} or {select = true, accept = true, turnin = true}
+				b[action] = on
+				e.blocks = CleanBlocks(b)
+				npcBlocks[e.id] = e.blocks
+				SaveNpcList()
+				npcList.Refresh()
+			end
+
+			-- Function to build the list
+			local function BuildNpcList()
+				local typeNpc, typeQuest = L["NPC"]:lower(), L["Quest"]:lower() -- (searching for the type shows only that type)
+				npcText = {
+					searchHint = "Search your list", searchTip = "Search your rules by name or ID.  Only the rules that match are shown.|n|nSearch for NPC or quest to show only NPCs or quests.",
+					listHint = "Right-click a rule for more options.", topHint = "Target an NPC and click Add target, or enter an NPC or quest ID.",
+					alreadyInList = "That NPC is already in the list.", noMatch = "Nothing in your list matches your search.", emptyList = "The list is empty.",
+					addHeading = "Add an NPC or quest", removeMany = "Remove %d rules",
+				}
+				npcList = LeaPlusLC:CreateListPanel({
+					panel = QuestExceptPanel, box = exceptBox, entries = npcEntries, seen = npcSeen, Save = SaveNpcList, sortVar = "AutoQuestNpcSort", saveOnBuild = true,
+					columns = {{key = "id", label = "ID", x = 8}, {key = "name", label = "Name", x = 90}, {key = "kind", label = "Type", x = 285}, {key = "blocks", label = "Allowed", x = 345}},
+					text = npcText,
+					-- Names the game didn't know when the entry was added are looked up again once each time the panel is shown (and kept once found)
+					-- Quest titles come from the game when it has them (so they're in the game's language)
+					GetDetails = function(e, d)
+						-- (once an entry's details are up to date they aren't looked up again until the panel is shown again or its quest
+						-- data arrives, so selecting and sorting don't look up every entry again)
+						if detailsDone[e] then
+							if d.name ~= e.name then d.name = e.name; d.lowerName = e.name and e.name:lower() end
+							return
+						end
+						detailsDone[e] = true
+						if e.id < 0 then
+							-- (a quest's frequency is saved once it's known, as the game only says when it's in the quest log or offered, and
+							-- it never changes, so a quest whose frequency is known isn't looked up again)
+							if e.frequency == nil then
+								local frequency = KnownQuestFrequency(-e.id, e) -- (e is passed so a long list is quick to show)
+								if frequency then e.frequency = frequency; QueueSaveNpcList() end
+							end
+							-- (the title is got from the game once a session, a quest the game says doesn't exist isn't asked for again)
+							if not titleFromGame[e] then
+								local title = C_QuestLog.GetTitleForQuestID(-e.id)
+								title = title and title ~= "" and CleanNpcName(title)
+								if title then
+									titleFromGame[e] = true
+									if title ~= e.name then e.name = title; QueueSaveNpcList() end
+								elseif not npcNameTried[e] and not questMissing[-e.id] then
+									npcNameTried[e] = true
+									C_QuestLog.RequestLoadQuestByID(-e.id) -- (the title is shown when it arrives)
+								end
+							end
+						elseif not e.name and not npcNameTried[e] then
+							npcNameTried[e] = true
+							e.name = LookupNpcName(e.id)
+							if e.name then QueueSaveNpcList() end
+						end
+						d.name = e.name
+						d.lowerName = d.name and d.name:lower() -- (used for sorting and searching)
+					end,
+					-- Sorting by ID uses the NPC ID or quest ID, sorting by type puts NPCs first, sorting by allowed uses the text shown in the column
+					SortValue = function(key, e, d)
+						if key == "id" then return math.abs(e.id) end
+						if key == "kind" then return e.id < 0 and 2 or 1 end
+						if key == "blocks" then return select(2, BlocksText(e)) end
+						return d.lowerName or "~"
+					end,
+					-- Searching matches the ID or name, or the type if the search is the whole type (such as quest)
+					Matches = function(e, d, filter)
+						if filter == typeNpc then return e.id > 0 end
+						if filter == typeQuest then return e.id < 0 end
+						local idText = d.idText -- (made once for each entry, not each time a letter is typed)
+						if not idText then idText = tostring(math.abs(e.id)); d.idText = idText end
+						return idText:find(filter, 1, true) or (d.lowerName and d.lowerName:find(filter, 1, true))
+					end,
+					-- Hovering over an entry shows everything the game knows about it
+					OnRowEnter = function(row, e)
+						local gameName = SetEntryTip(row, e.id, e.name, true, e)
+						if e.id > 0 and not e.name and gameName then
+							-- (the game has the NPC's name now, such as after it was asked for when the list was shown)
+							e.name = gameName
+							QueueSaveNpcList(); npcList.Refresh()
+						end
+						LeaPlusLC.TipSee(row, QuestExceptPanel) -- (beside the panel)
+						if e.id > 0 then ShowNpcModel(row, e.id) else HideNpcModel() end
+					end,
+					OnRowLeave = LeaPlusLC.HideTip,
+					ShownID = function(e) return math.abs(e.id) end, -- (the quest ID without the minus)
+					MakeRow = function(row, x)
+						row.nameText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+						row.nameText:SetPoint("LEFT", x.name, 0)
+						row.nameText:SetPoint("RIGHT", row, "LEFT", x.kind - 8, 0)
+						row.nameText:SetJustifyH("LEFT")
+						row.nameText:SetWordWrap(false)
+						row.kindText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+						row.kindText:SetPoint("LEFT", x.kind, 0)
+						row.kindText:SetPoint("RIGHT", row, "LEFT", x.blocks - 4, 0)
+						row.kindText:SetJustifyH("LEFT")
+						row.kindText:SetWordWrap(false)
+						row.blocksText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+						row.blocksText:SetPoint("LEFT", x.blocks, 0)
+						row.blocksText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+						row.blocksText:SetJustifyH("LEFT")
+						row.blocksText:SetWordWrap(false)
+					end,
+					UpdateRow = function(row, e, d)
+						local isQuest = e.id < 0
+						row.kindText:SetText(isQuest and L["Quest"] or L["NPC"])
+						row.blocksText:SetText((BlocksText(e)))
+						-- Entries that block nothing are shown in grey (the same as a disabled rule)
+						local c = BlocksNothing(e) and 0.5 or 1
+						row.idText:SetTextColor(c, c, c)
+						row.kindText:SetTextColor(c, c, c)
+						row.blocksText:SetTextColor(c, c, c)
+						if d.name then
+							row.nameText:SetText(d.name)
+							row.nameText:SetTextColor(c, c, c)
+						else
+							row.nameText:SetText(isQuest and L["Unknown quest"] or L["Unknown NPC"])
+							row.nameText:SetTextColor(0.6 * c, 0.6 * c, 0.6 * c)
+						end
+					end,
+					-- Right-click menu: a gold heading and what is allowed for the rule, a green tick in white if it's allowed or a red cross in
+					-- grey if it's blocked, clicking one changes it (allowing all three leaves the rule in the list doing nothing), then remove under
+					-- a dividing line.  What is allowed can only be changed for one rule at a time, so with several selected there's a note instead
+					RowMenu = function(row, e, count)
+						if count > 1 then
+							return {
+								{name = L["You can only make changes to one rule at a time."], disabled = true},
+								{name = format(L["Remove %d rules"], count), action = npcList.RemoveSelected, divider = true},
+							}
+						end
+						-- (the selected rule, as the list may have been sorted again since the menu was opened, such as by the allowed column)
+						local target = e
+						for void, entry in ipairs(npcEntries) do if npcList.selected[entry.id] then target = entry break end end
+						local isQuest = target.id < 0
+						local labels = isQuest and {select = "Select this quest", accept = "Accept this quest", turnin = "Turn-in this quest"}
+							or {select = "Select quests", accept = "Accept quests", turnin = "Turn-in quests"}
+						local items = {
+							{name = "|cffffd100" .. L[isQuest and "Allowed for this quest" or "Allowed for this NPC"] .. "|r", disabled = true}, -- (gold, the color code shows over the grey of a heading)
+						}
+						for void, action in ipairs(ruleActions) do
+							local blocked = not target.blocks or target.blocks[action]
+							items[#items + 1] = {
+								name = blocked and ("|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t |cff808080" .. L[labels[action]] .. "|r")
+									or ("|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " .. L[labels[action]]),
+								keepOpen = true,
+								action = function()
+									SetBlock(target, action, not blocked)
+									npcList.ShowRowMenu(row, true) -- (shown again in the same place to show the change)
+								end,
+							}
+						end
+						-- If everything is allowed, a grey note above remove says the rule isn't needed in the list
+						local nothingBlocked = BlocksNothing(target)
+						if nothingBlocked then
+							items[#items + 1] = {name = L["Everything is allowed, so this rule is not needed."], disabled = true, divider = true}
+						end
+						items[#items + 1] = {name = L["Remove this rule"], action = npcList.RemoveSelected, divider = not nothingBlocked}
+						return items
+					end,
+					-- The preview says if the NPC or quest is in the list so it's updated when entries are removed
+					AfterRemove = function() if UpdateNpcPreview then UpdateNpcPreview() end end,
+					-- Add row (ID box, the NPC and quest with that ID, add button and the add target button)
+					BuildAddRow = function(core)
+						local newRow, eb, ID_X = core.newRow, core.box, core.colX.id
+
+						-- ID box
+						local newID = CreateFrame("EditBox", nil, newRow)
+						newID:SetAutoFocus(false)
+						newID:SetFontObject("GameFontHighlight")
+						newID:SetTextColor(1, 1, 1)
+						newID:SetHeight(core.ROW_HEIGHT)
+						newID:SetNumeric(true)
+						newID:SetMaxLetters(7)
+						newID:SetPoint("LEFT", ID_X, 0)
+						newID:SetWidth(100)
+						newID.bg = newID:CreateTexture(nil, "BACKGROUND")
+						newID.bg:SetPoint("TOPLEFT", -3, 0)
+						newID.bg:SetPoint("BOTTOMRIGHT", 3, 0)
+						newID.bg:SetColorTexture(1, 1, 1, 0.07)
+						local idHint = newID:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+						idHint:SetPoint("LEFT", 0, 0)
+						idHint:SetText(L["ID"])
+						core.AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
+						newID:SetScript("OnEscapePressed", newID.ClearFocus)
+						newID.tiptitle = L["Add an NPC or quest"]
+						newID.tiptext = L["Enter an NPC ID or quest ID.  The NPC and the quest with that ID are shown beside it.  Click the one you want to add.|n|nTo add several at once, use the import and export button at the top right of the list."]
+						newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, QuestExceptPanel) end) -- (beside the panel)
+						newID:SetScript("OnLeave", LeaPlusLC.HideTip)
+
+						-- Add target button in the bottom right corner of the list box, lined up with the add row
+						local targetBtn = LeaPlusLC:CreateButton("AutoQuestNpcTargetButton", eb, "Add target", "LEFT", 0, 0, 0, core.ROW_HEIGHT, true, "Click to add the NPC you have targeted (or the NPC you are talking to) to the list.")
+						targetBtn:ClearAllPoints()
+						targetBtn:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -6, 6)
+						targetBtn:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, QuestExceptPanel) end) -- (beside the panel)
+						targetBtn:SetScript("OnClick", function()
+							local id, name = GetUnitNpc("npc")
+							if not id then
+								id, name = GetUnitNpc("target")
+								-- Hostile NPCs never offer quests (an NPC you are talking to is never hostile)
+								if id then
+									local enemy = UnitIsEnemy("player", "target")
+									if canaccessvalue(enemy) and enemy then -- (checked first as the game can restrict it)
+										core.ShowMessage(L["Hostile NPCs can't be added."])
+										return
+									end
+								end
+							end
+							if not id then
+								core.ShowMessage(L["Target an NPC first."])
+								return
+							end
+							AddNpc(id, name)
+						end)
+						core.targetButton = targetBtn
+
+						-- Add button to the left of the add target button
+						local newAdd = core.MakeAddButton("AutoQuestNpcAddButton", newRow)
+						newAdd:ClearAllPoints()
+						newAdd:SetPoint("RIGHT", targetBtn, "LEFT", -6, 0)
+						newAdd.tiptext = L["Click to add the NPC to the list.|n|nIf there's also a quest with this ID, click the NPC or the quest beside the ID instead."]
+
+						-- The NPC and the quest for the ID that has been entered, always shown side by side (an ID can be both, so you click the one to add)
+						-- (the space between the ID box and the add button, split in two with the same gap as between the other parts of the row)
+						local previewArea = CreateFrame("Frame", nil, newRow)
+						previewArea:SetPoint("TOPLEFT", newID, "TOPRIGHT", 7, 0)
+						previewArea:SetPoint("BOTTOMRIGHT", newAdd, "BOTTOMLEFT", -7, 0)
+
+						-- Function to add the NPC or the quest for the ID in the ID box
+						local function CommitChoice(isQuest)
+							local id = tonumber(newID:GetText())
+							if not id then return end
+							if AddNpc(isQuest and -id or id) then
+								newID:SetText("")
+								newID:ClearFocus()
+							end
+						end
+
+						-- NPC and quest (click one to add it, only when there's an ID and, for the quest, the game hasn't said there's no quest with that ID)
+						local function MakeChoice(isQuest)
+							local btn = CreateFrame("Button", nil, previewArea)
+							local bg = btn:CreateTexture(nil, "BACKGROUND")
+							bg:SetAllPoints()
+							bg:SetColorTexture(1, 1, 1, 0.035)
+							btn.highlight = btn:CreateTexture(nil, "HIGHLIGHT")
+							btn.highlight:SetAllPoints()
+							btn.highlight:SetColorTexture(1, 1, 1, 0.08)
+							btn.text = btn:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+							btn.text:SetPoint("LEFT", 3, 0)
+							btn.text:SetPoint("RIGHT", -3, 0)
+							btn.text:SetJustifyH("LEFT")
+							btn.text:SetWordWrap(false)
+							btn.name = isQuest and L["Quest"] or L["NPC"]
+							btn.label = "|cffffd100" .. btn.name .. "|r  "
+							-- Tooltip shows everything the game knows about the NPC or quest, then what clicking does (or why it can't be clicked)
+							btn:SetScript("OnEnter", function(self)
+								if self.active then
+									local gameName = SetEntryTip(self, self.entryID, self.entryName)
+									if not self.entryName and gameName then
+										-- The name has arrived since, so the add row shows it (if this tooltip is already showing, that shows it again
+										-- with the name, so this one is done)
+										UpdateNpcPreview()
+										local tip = LeaPlusLC.OptionsTooltip
+										if tip:IsShown() and tip.owner == self then return end
+									end
+									self.tiptext = self.tiptext .. "|n|n" .. (npcSeen[self.entryID] and L["This is already in your list."] or (isQuest and L["Click to add this quest to the list."] or L["Click to add this NPC to the list."]))
+								else
+									self.tiptitle = self.name
+									self.tipnotes = nil -- (no note about a built-in rule without an ID)
+									self.tiptext = self.missing and L["There's no quest with this ID."] or L["Enter an NPC ID or quest ID in the box to the left."]
+								end
+								LeaPlusLC.TipSee(self, QuestExceptPanel) -- (beside the panel)
+								if self.active and not isQuest then ShowNpcModel(self, self.entryID) else HideNpcModel() end
+							end)
+							btn:SetScript("OnLeave", LeaPlusLC.HideTip)
+							btn:SetScript("OnClick", function(self) if self.active then CommitChoice(isQuest) end end)
+							return btn
+						end
+						local npcChoice, questChoice = MakeChoice(false), MakeChoice(true)
+						npcChoice:SetPoint("TOPLEFT", previewArea, "TOPLEFT", 0, 0)
+						npcChoice:SetPoint("BOTTOMRIGHT", previewArea, "BOTTOM", -3.5, 0)
+						questChoice:SetPoint("TOPLEFT", previewArea, "TOP", 3.5, 0)
+						questChoice:SetPoint("BOTTOMRIGHT", previewArea, "BOTTOMRIGHT", 0, 0)
+
+						-- Function to get the name an entry has in the list
+						local function ListName(id)
+							for void, e in ipairs(npcEntries) do if e.id == id then return e.name end end
+						end
+
+						-- Function to show the NPC or quest for the ID (the name, or unknown in grey, and whether it's in the list)
+						local function SetChoice(btn, id, name, unknown)
+							local inList = npcSeen[id]
+							btn.text:SetText(btn.label .. (name or ("|cff999999" .. unknown .. "|r")) .. (inList and ("  |cff999999(" .. L["In the list"] .. ")|r") or ""))
+							btn.entryID, btn.entryName = id, name or false -- (for the tooltip, false if the game doesn't have the name)
+							btn.active, btn.missing = true, false
+							btn.highlight:Show()
+						end
+
+						-- Function to show the NPC or quest as not clickable (in grey, with a note such as invalid ID or none)
+						local function SetChoiceInactive(btn, note, missing)
+							btn.text:SetText("|cff808080" .. btn.name .. "|r" .. (note and ("  " .. note) or ""))
+							btn.active, btn.missing = false, missing or false
+							btn.highlight:Hide()
+						end
+
+						-- While typing, the NPC is only looked up once typing has stopped for a moment (asking the game for an NPC it hasn't seen
+						-- makes it fetch the NPC from the server, so it isn't asked for every ID on the way, such as 1, 12 and 123 for 1234)
+						-- An NPC or quest the game doesn't have yet is looked for again half a second later, and the quest is only asked for then
+						-- (how is "typing" when the ID box text has changed, true when looking again, nil otherwise such as when the panel is shown)
+						local recheckTimer
+						local TYPING_WAIT = 0.3 -- (seconds after the last letter typed before the NPC is looked up)
+						UpdateNpcPreview = function(how)
+							if recheckTimer then recheckTimer:Cancel(); recheckTimer = nil end
+							local typing = how == "typing"
+							local idText = newID:GetText()
+							idHint:SetShown(idText == "")
+							local id = tonumber(idText)
+							previewID = id
+							if not id then
+								SetChoiceInactive(npcChoice)
+								SetChoiceInactive(questChoice)
+							elseif not ValidID(id) then
+								SetChoiceInactive(npcChoice, "|cffff4d4d" .. L["Invalid ID."] .. "|r")
+								SetChoiceInactive(questChoice)
+							else
+								local npcName = not typing and LookupNpcName(id) or nil
+								SetChoice(npcChoice, id, npcName or ListName(id), typing and "..." or L["Unknown NPC"]) -- (... until it's looked up)
+								local questTitle
+								if questMissing[id] then
+									SetChoiceInactive(questChoice, "|cff808080" .. L["None"] .. "|r", true)
+								else
+									-- (quest titles come from the game first, even for quests in the list)
+									questTitle = C_QuestLog.GetTitleForQuestID(id)
+									questTitle = questTitle and questTitle ~= "" and CleanNpcName(questTitle) or nil
+									SetChoice(questChoice, -id, questTitle or ListName(-id), L["Unknown quest"])
+								end
+								if typing then
+									-- Look up the NPC once typing has stopped
+									recheckTimer = C_Timer.NewTimer(TYPING_WAIT, function()
+										recheckTimer = nil
+										if newID:GetText() ~= idText or not QuestExceptPanel:IsShown() then return end
+										UpdateNpcPreview()
+									end)
+								elseif ((not npcName and canLookUpNpcs) or (not questTitle and not questMissing[id] and questDataEvent)) and how ~= true then
+									-- Asking the game for an NPC it hasn't seen makes it fetch the NPC, so look again shortly (once), and ask for
+									-- the quest then (its title is shown when it arrives)
+									recheckTimer = C_Timer.NewTimer(0.5, function()
+										recheckTimer = nil
+										if newID:GetText() ~= idText or not QuestExceptPanel:IsShown() then return end
+										local title = C_QuestLog.GetTitleForQuestID(id)
+										if not questMissing[id] and (not title or title == "") then C_QuestLog.RequestLoadQuestByID(id) end
+										UpdateNpcPreview(true)
+									end)
+								end
+							end
+							-- If the tooltip is showing for the NPC or quest, it's updated (such as when the NPC's name has arrived, while typing
+							-- it's updated when the NPC is looked up)
+							local tip = LeaPlusLC.OptionsTooltip
+							local owner = tip.owner
+							if not typing and tip:IsShown() and (owner == npcChoice or owner == questChoice) then owner:GetScript("OnEnter")(owner) end
+						end
+						newID:HookScript("OnTextChanged", function() UpdateNpcPreview("typing") end)
+
+						-- Function to add the ID in the ID box with Enter or Add (only when it can't be a quest, otherwise click the NPC or quest)
+						-- (the box keeps the keyboard if nothing was added so it can be corrected)
+						local function CommitNew()
+							local id = tonumber(newID:GetText())
+							if not ValidID(id) then
+								core.ShowMessage(L["Invalid ID."])
+							elseif not questMissing[id] then
+								core.ShowMessage(L["Click the NPC or the quest to choose which one to add."])
+							else
+								CommitChoice(false)
+							end
+							if newID:GetText() ~= "" then newID:SetFocus() end
+						end
+						newID:SetScript("OnEnterPressed", CommitNew)
+						newAdd:SetScript("OnClick", CommitNew)
+
+						QuestExceptPanel:HookScript("OnShow", UpdateNpcPreview)
+						QuestExceptPanel:HookScript("OnHide", function() newID:ClearFocus() end)
+						UpdateNpcPreview()
+					end,
+					-- Import and export (importing adds NPCs and quests, it never removes any)
+					importExport = {
+						panelTitle = "Automate quests", globref = "AutoQuestNpcImportPanel",
+						importItem = L["Import list"], exportItem = L["Export list"], importTitle = L["Import list"], exportTitle = L["Export list"],
+						countOne = L["1 rule."], countMany = L["%d rules."],
+						menuTip = L["Click to import a list of NPCs and quests or export your list."],
+						hint = L["Paste a list of NPCs and quests here, one per line.  Each line is the ID, then NPC or Quest, then the name.|n|nThe name is optional.  A line without NPC or Quest is an NPC.  For example:|n|n12345 NPC Quartermaster|n67890 Quest A quest|n|nImporting adds these to your list.  Nothing in your list is removed or changed."],
+						importTip = "Click to add these to your list.|n|nYour list is not replaced.  Nothing in it is removed.",
+						backTip = "Click to go back to your list.",
+						-- Export: one entry per line, the NPC ID or quest ID, then NPC or Quest, then the name (in the same order as the list)
+						Export = function()
+							local ids, texts = {}, {}
+							for n, i in ipairs(npcList.GetOrder()) do
+								local e = npcEntries[i]
+								ids[n] = math.abs(e.id); texts[n] = ExportTypeText(e.id < 0, e.name)
+							end
+							return LeaPlusLC:MakeExportText(ids, texts)
+						end,
+						-- Import: each entry is an ID, then NPC or Quest (an NPC if there's no type), then the name
+						Import = function(importText)
+							local added, already, done = {}, 0, {}
+							LeaPlusLC:ReadImportList(importText, function(id, rest, part)
+								local isQuest
+								if id then
+									isQuest, rest = ReadImportType(rest)
+								else
+									id = tonumber(part:match("%d+")) -- (a part that doesn't start with an ID uses the first number in it, as an NPC)
+								end
+								if not ValidID(id) then return end
+								if isQuest then id = -id end
+								if done[id] then return end
+								done[id] = true
+								if npcSeen[id] then
+									already = already + 1
+								else
+									npcSeen[id] = true
+									npcBlocks[id] = nil -- (blocks all three)
+									-- (quest titles come from the game when it has them, so they're in your language)
+									local entry = {id = id, name = id < 0 and LookupQuestTitle(-id) or CleanNpcName(rest) or (id > 0 and LookupNpcName(id) or nil)}
+									npcNameTried[entry] = true -- (the name has just been looked up)
+									npcEntries[#npcEntries + 1] = entry
+									added[#added + 1] = id
+								end
+							end, {}) -- (names can have commas in them)
+							if #added == 0 then
+								if already > 0 then return L["Those are already in the list."] end
+								return L["No NPC IDs or quest IDs were found."]
+							end
+							npcList.ClearSearch()
+							SaveNpcList()
+							return function()
+								npcList.Refresh()
+								npcList.ScrollToEntries(added)
+								npcList.ShowMessage(LeaPlusLC:ImportSummary(#added, 0, already, 0, 0))
+							end
+						end,
+					},
+					-- Help plate sections
+					HelpSections = function(core)
+						return {
+							{
+								title = "Search your list",
+								tip = "Search your list by name or ID.|n|nSearch for NPC or quest to show only NPCs or quests.",
+								region = core.searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
+							},
+							{
+								title = "Add target",
+								tip = "Click to add the NPC you have targeted (or the NPC you are talking to) to the list.",
+								region = core.targetButton, insets = {3, 3, 3, 3}, iconSize = 22,
+							},
+							{
+								title = "Import and export",
+								tip = "Click to import a list of NPCs and quests or export your list.|n|nImporting adds to your list.  Nothing is removed.",
+								region = core.menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
+							},
+							{
+								title = "Sorting",
+								tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.",
+								points = {{"TOPLEFT", core.box, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", core.menuBtn, "BOTTOMLEFT", -4, -2}},
+							},
+							{
+								title = "Rules",
+								tip = "Rules are your own list of NPCs and quests that Leatrix Plus should leave alone.  Quests are never selected, accepted or turned-in automatically for the NPCs and quests in the list, unless you allow it.|n|nYou can add NPCs and quests to the list and remove them whenever you like.|n|nClick a rule to select it.  Hold control or shift to select more.  Right-click for more options, such as choosing whether quests are selected, accepted or turned-in.|n|nIf there is a built-in rule for the same NPC or quest, your rule is used instead.",
+								region = core.listScroll, insets = {2, 1, 24, 0},
+							},
+							{
+								title = "Add an NPC or quest",
+								tip = "Enter an NPC ID or quest ID.  The NPC and the quest with that ID are shown beside it.  Click the one you want to add.|n|nThe easiest way to add an NPC is to target it and click Add target.",
+								points = {{"TOPLEFT", core.newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", core.newRow, "BOTTOMRIGHT", 23, -4}},
+							},
+						}
+					end,
+				})
+			end
+
+			-- Quest titles the game didn't have yet are shown when they arrive (only while the rules tab is shown)
+			local exceptLoader, exceptRefreshQueued = CreateFrame("Frame"), nil
+			exceptLoader:SetScript("OnEvent", function(self, event, questID, success)
+				if not npcList then return end
+				if not success then questMissing[questID] = true end
+				-- (the add row is only updated for the quest ID in the box, as the game loads data for other quests too)
+				if UpdateNpcPreview and questID == previewID then UpdateNpcPreview() end
+				if not success then return end
+				if npcSeen[-questID] then
+					-- The quest's details are looked up again (its title has arrived)
+					for void, e in ipairs(npcEntries) do if e.id == -questID then detailsDone[e] = nil break end end
+				end
+				if npcSeen[-questID] and not exceptRefreshQueued then
+					-- (several titles often arrive together so the list is refreshed once for them)
+					exceptRefreshQueued = true
+					C_Timer.After(0.1, function()
+						exceptRefreshQueued = nil
+						if QuestExceptPanel:IsShown() then npcList.Refresh() end
+					end)
+				end
+			end)
+			QuestExceptPanel:HookScript("OnShow", function() if questDataEvent then exceptLoader:RegisterEvent(questDataEvent) end end)
+			QuestExceptPanel:HookScript("OnHide", function() if questDataEvent then exceptLoader:UnregisterEvent(questDataEvent) end end)
+
+			-- Build the list the first time the rules tab is shown (names that weren't known are looked up again each time it's shown)
+			local npcLookQueued
+			QuestExceptPanel:HookScript("OnShow", function()
+				wipe(npcNameTried)
+				wipe(detailsDone)
+				if not npcList then BuildNpcList() end
+				-- Asking the game for NPCs it hasn't seen makes it fetch them, so names that weren't known are looked for again shortly
+				local missing
+				for void, e in ipairs(npcEntries) do if e.id > 0 and not e.name then missing = true break end end
+				if missing and canLookUpNpcs and not npcLookQueued then -- (showing the tab again within a second doesn't start another look)
+					npcLookQueued = true
+					C_Timer.After(1, function()
+						npcLookQueued = nil
+						if not QuestExceptPanel:IsShown() then return end
+						local found
+						for void, e in ipairs(npcEntries) do
+							if e.id > 0 and not e.name then
+								e.name = LookupNpcName(e.id)
+								if e.name then found = true end
+							end
+						end
+						if found then SaveNpcList(); npcList.Refresh() end
+					end)
+				end
+			end)
+
+			-- Function to determine if an override key is being held
+			local function IsOverrideKeyDown(key)
+				if key == 1 and IsShiftKeyDown()
+				or key == 2 and IsAltKeyDown()
+				or key == 3 and IsControlKeyDown()
+				or key == 4 and IsMetaKeyDown()
+				then
+					return true
+				end
+				return false
+			end
+
+			----------------------------------------------------------------------
+			-- Built-in rules (NPCs and quests that are never automated unless you disable the rule, shown in the built-in tab)
+			----------------------------------------------------------------------
+
+			-- NPCs that quests are never selected, accepted or turned-in for (required if automation has consequences)
+			-- Each NPC is {NPC ID, name, what the NPC is for (or nil), zone ID if the NPC isn't in the place list (or nil), note (or nil),
+			-- function that says when the rule is used (or nil to always use it)}
+			-- (the name is used if the game doesn't know the NPC, the place is shown in the location line)
+			local builtInNpcs = {
+				{15192, "Anachronos", "Caverns of Time"},
+				{119388, "Chieftain Hatuun", "Krokul Hovel, Krokuun"},
+				{6566, "Estelle Gendry", "Heirloom Curator, Undercity"},
+				{45400, "Fiona's Caravan", "Eastern Plaguelands"},
+				{18166, "Khadgar", "Allegiance to the Aldor or the Scryers, Shattrath"},
+				{55402, "Korgol Crushskull", "Darkmoon Faire Pit Master"},
+				{6294, "Krom Stoutarm", "Heirloom Curator, Ironforge"},
+				{109227, "Meliah Grayfeather", "Tradewind Roost, Highmountain"},
+				{99183, "Renegade Ironworker", "Repeatable quest, Tanaan Jungle"},
+				{114719, "Trader Caelen", "Obliterum Forge, Dalaran"},
+				{111243, "Archmage Lan'dalock", "Seal of Fate quests, Dalaran"},
+				{87391, "Fate-Twister Seress", "Seal of Fate quests, Stormshield"},
+				{88570, "Fate-Twister Tiklal", "Seal of Fate quests, Warspear"},
+				{142063, "Tezran", "Seal of Fate quests, Boralus"},
+				{141584, "Zurvan", "Seal of Fate quests, Dazar'alor"},
+				{142994, "Brandal Darkbeard", "Wartime Donations, Boralus"},
+				{142995, "Charlane", "Wartime Donations, Boralus"},
+				{142993, "Chelsea Strand", "Wartime Donations, Boralus"},
+				{142998, "Faella", "Wartime Donations, Boralus"},
+				{143004, "Larold Kyne", "Wartime Donations, Boralus"},
+				{143005, "Liao", "Wartime Donations, Boralus"},
+				{143007, "Mae Wagglewand", "Wartime Donations, Boralus"},
+				{143008, "Norber Togglesprocket", "Wartime Donations, Boralus"},
+				{142685, "Paymaster Vauldren", "Wartime Donations, Boralus"},
+				{142700, "Quartermaster Peregrin", "Wartime Donations, Boralus"},
+				{142997, "Senedras", "Wartime Donations, Boralus"},
+				{142970, "Kuma Longhoof", "Wartime Donations, Dazar'alor"},
+				{142969, "Logarr", "Wartime Donations, Dazar'alor"},
+				{142973, "Mai-Lu", "Wartime Donations, Dazar'alor"},
+				{142977, "Meredith Swane", "Wartime Donations, Dazar'alor"},
+				{142981, "Merill Redgrave", "Wartime Donations, Dazar'alor"},
+				{142157, "Paymaster Grintooth", "Wartime Donations, Dazar'alor"},
+				{142158, "Quartermaster Rauka", "Wartime Donations, Dazar'alor"},
+				{142975, "Seamstress Vessa", "Wartime Donations, Dazar'alor"},
+				{142983, "Swizzle Fizzcrank", "Wartime Donations, Dazar'alor"},
+				{142992, "Uma'wi", "Wartime Donations, Dazar'alor"},
+				{142159, "Zen'kin", "Wartime Donations, Dazar'alor"},
+				{193110, "Khadin", "Master Artisan, Ohn'ahran Plains"},
+			}
+
+			-- NPCs that quests are never accepted for (escort quests, which start as soon as they are accepted)
+			-- Each NPC is {NPC ID, name, escort quest ID (or nil), escort quest title, zone ID if the NPC isn't in the place list (or nil),
+			-- true if quests are never selected for the NPC either (or nil)}
+			-- (the game's quest title in your language is shown if the game knows it, otherwise the title here)
+			local builtInAcceptNpcs = {
+			}
+
+			-- NPCs that quests are never selected for (only used for NPCs whose quest items have no other purpose)
+			local builtInSelectNpcs = {
+				{87706, "Gazmolf Futzwangler", "Reputation quests, Nagrand"},
+				{70022, "Ku'ma", "Isle of Giants"},
+				{12944, "Lokhtos Darkbargainer", "Thorium Brotherhood, Blackrock Depths"},
+				{87393, "Sallee Silverclamp", "Reputation quests, Nagrand"},
+				{10307, "Witch Doctor Mau'ari", "E'ko quests, Winterspring"},
+			}
+
+			-- Quests that are only selected when you have the items they need (each quest has a version for each faction or level range)
+			-- Each quest is {quest title, details, {quest IDs}, {item ID, count, most allowed (or nil), true to count the bank (or nil)}, ...}
+			-- (the title is used if the game doesn't know the quest, a quest with no items is never selected)
+			local builtInQuests = {
+				{"Darkened Scourgestones", "Scourgestones", {62293}, {180720, 25}},
+				{"Pitch Black Scourgestones", "Scourgestones", {62292}, {183200, 25}},
+				{"More Marks of Kil'jaeden", "Aldor", {10325, 10326}, {29425, 10}},
+				{"A Mark of Sargeras", "Aldor", {10655, 10828}, {30809, 1, 9}},
+				{"More Marks of Sargeras", "Aldor", {10654, 10827}, {30809, 10}},
+				{"More Firewing Signets", "Scryers", {10412, 10415}, {29426, 10}},
+				{"A Sunfury Signet", "Scryers", {10659, 10822}, {30810, 1, 9}},
+				{"More Sunfury Signets", "Scryers", {10658, 10823}, {30810, 10}},
+				{"Starlight Rose", "Broken Isles", {43923}},
+				{"Leyblood", "Broken Isles", {43924}},
+				{"Runescale Koi", "Broken Isles", {43925}},
+				{"Waygate: Algeth'era", "Thaelin Darkanvil, Dragon Isles", {71162}},
+				{"Waygate: Eon's Fringe", "Thaelin Darkanvil, Dragon Isles", {71165}},
+				{"Waygate: Rusza'thar Reach", "Thaelin Darkanvil, Dragon Isles", {71138}},
+				{"Waygate: Shady Sanctuary", "Thaelin Darkanvil, Dragon Isles", {71178}},
+				{"Waygate: Skytop Observatory", "Thaelin Darkanvil, Dragon Isles", {71157}},
+				{"Waygate: Vakthros", "Thaelin Darkanvil, Dragon Isles", {71161}},
+				{"Scalebelly Mackerel", "Khuri, Catch and Release", {70199}, {194730, 20, nil, true}},
+				{"Thousandbite Piranha", "Khuri, Catch and Release", {70200}, {194966, 20, nil, true}},
+				{"Aileron Seamoth", "Khuri, Catch and Release", {70201}, {194967, 20, nil, true}},
+				{"Cerulean Spinefish", "Khuri, Catch and Release", {70202}, {194968, 20, nil, true}},
+				{"Temporal Dragonhead", "Khuri, Catch and Release", {70203}, {194969, 20, nil, true}},
+				{"Islefin Dorado", "Khuri, Catch and Release", {70935}, {194970, 20, nil, true}},
+			}
+
+			-- Where the NPCs and the quest givers for the quests in the rules are (shown in the built-in tab tooltips)
+			-- Each place is {continent or instance ID, world X, world Y}, the zone is worked out by the game (so its name is in your language)
+			local builtInNpcSpots = {
+			}
+			local builtInQuestSpots = {
+			}
+
+			-- Lookups by NPC ID ("all", "accept" or "select") and by quest ID
+			local builtInNpcLookup, builtInQuestLookup, builtInNpcCondition = {}, {}, {}
+			for void, npc in ipairs(builtInNpcs) do
+				builtInNpcLookup[npc[1]] = "all"
+				if npc[6] then builtInNpcCondition[npc[1]] = npc[6] end -- (the rule is only used while this is true)
+			end
+			for void, npc in ipairs(builtInAcceptNpcs) do builtInNpcLookup[npc[1]] = npc[6] and "both" or "accept" end
+			for void, npc in ipairs(builtInSelectNpcs) do builtInNpcLookup[npc[1]] = "select" end
+			for void, quest in ipairs(builtInQuests) do
+				for void, questID in ipairs(quest[3]) do builtInQuestLookup[questID] = quest end
+			end
+
+			-- Function to get the quest ID of a quest in the built-in rules from its title, for quest greetings in game versions that don't
+			-- give the quest IDs there (the game's titles are used, so they're in your language, and quests whose titles the game didn't
+			-- have yet are asked again the next time, the built-in titles are used too)
+			local builtInTitleLookup, titlesWaiting
+			local function TitleQuestID(title)
+				if not title then return end
+				if not builtInTitleLookup then
+					builtInTitleLookup, titlesWaiting = {}, {}
+					for void, quest in ipairs(builtInQuests) do
+						builtInTitleLookup[L[quest[1]]] = quest[3][1]
+						for void, questID in ipairs(quest[3]) do titlesWaiting[#titlesWaiting + 1] = questID end
+					end
+				end
+				if #titlesWaiting > 0 then
+					for i = #titlesWaiting, 1, -1 do
+						local questID = titlesWaiting[i]
+						local gameTitle = C_QuestLog.GetTitleForQuestID(questID)
+						if gameTitle and gameTitle ~= "" then
+							builtInTitleLookup[gameTitle] = questID
+							table.remove(titlesWaiting, i)
+						end
+					end
+				end
+				return builtInTitleLookup[title]
+			end
+
+			-- Built-in rules you have disabled (right-click a rule in the built-in tab, built-in rules are enabled unless you disable them)
+			-- Saved as a table of rules, each with an ID and what the rule is ("all", "accept" or "select" for an NPC rule with the NPC ID,
+			-- or "quest" for a quest rule with its first quest ID).  In the lookup, NPC rules use the NPC ID and quest rules use minus their
+			-- first quest ID (so they can't clash).  If a rule has changed since, or is no longer in the list, it's left out so it's used as normal
+			local rulesDisabled = {}
+			if type(LeaPlusLC["AutoQuestRulesDisabled"]) == "table" then
+				for void, item in ipairs(LeaPlusLC["AutoQuestRulesDisabled"]) do
+					local id = type(item) == "table" and tonumber(item.id)
+					if id and item.rule == "quest" then
+						local quest = builtInQuestLookup[id]
+						if quest and quest[3][1] == id then rulesDisabled[-id] = true end
+					elseif id and builtInNpcLookup[id] and builtInNpcLookup[id] == item.rule then
+						rulesDisabled[id] = true
 					end
 				end
 			end
 
+			-- Function to save the disabled rules (NPC rules then quest rules, each sorted by ID)
+			local function SaveRulesDisabled()
+				local list = {}
+				for key in pairs(rulesDisabled) do
+					if key < 0 then
+						list[#list + 1] = {id = -key, rule = "quest"}
+					else
+						list[#list + 1] = {id = key, rule = builtInNpcLookup[key]}
+					end
+				end
+				table.sort(list, function(a, b)
+					if (a.rule == "quest") ~= (b.rule == "quest") then return b.rule == "quest" end
+					return a.id < b.id
+				end)
+				LeaPlusLC["AutoQuestRulesDisabled"] = list
+			end
+			SaveRulesDisabled() -- (leaves out anything that's no longer used)
+
+			-- Function to get the name of an NPC in the built-in rules (nil if it isn't in them)
+			local builtInNpcNames
+			BuiltInNpcName = function(id)
+				if not builtInNpcNames then
+					builtInNpcNames = {}
+					for void, list in ipairs({builtInNpcs, builtInAcceptNpcs, builtInSelectNpcs}) do
+						for void, npc in ipairs(list) do builtInNpcNames[npc[1]] = npc[2] end
+					end
+				end
+				return builtInNpcNames[id]
+			end
+
+			-- Function to check if there's a built-in rule for an NPC or quest (id is the NPC ID or minus the quest ID, used by the rules tooltip)
+			HasBuiltInRule = function(id)
+				if id < 0 then return builtInQuestLookup[-id] ~= nil end
+				return builtInNpcLookup[id] ~= nil
+			end
+
+			-- Function to check if quests should be ignored for the NPC you are talking to (your rules and the built-in rules)
+			-- (only for NPCs, as a quest giver that is an object, such as a wanted poster, has an object ID that can be the same as an NPC ID)
+			local function isNpcBlocked(actionType)
+				local npcGuid = UnitGUID("npc") -- npc works when cvar SoftTargetInteract set to 3 (was target)
+				if canaccessvalue(npcGuid) and npcGuid then
+					local unitType, void, void, void, void, npcID = strsplit("-", npcGuid)
+					npcID = (unitType == "Creature" or unitType == "Vehicle") and tonumber(npcID)
+					if npcID then
+						-- Your rules (each can block selecting, accepting and turning-in quests, and your rule is used instead of a built-in rule
+						-- for the same NPC)
+						if npcSeen[npcID] then return IsExcepted(npcID, actionType == "Accept" and "accept" or actionType == "Select" and "select" or "turnin") end
+						-- Built-in rules (some NPCs are only ignored for accepting or selecting quests, and not if you have disabled the rule)
+						local blocked = not rulesDisabled[npcID] and builtInNpcLookup[npcID]
+						if blocked and builtInNpcCondition[npcID] and not builtInNpcCondition[npcID]() then blocked = nil end
+						if blocked == "all" or (blocked == "accept" or blocked == "both") and actionType == "Accept" or (blocked == "select" or blocked == "both") and actionType == "Select" then return true end
+					end
+				end
+			end
+
+			-- Function to check if a quest should not be selected (quest rules: quests that are only selected when you have the items they need)
+			-- (not for a quest in your rules, as your rule is used instead)
+			local function IsQuestIDBlocked(questID)
+				local quest = questID and builtInQuestLookup[questID]
+				if not quest or rulesDisabled[-quest[3][1]] or npcSeen[-questID] then return false end
+				if #quest < 4 then return true end -- (a quest with no items is never selected)
+				for i = 4, #quest do
+					local req = quest[i]
+					local count = req[4] and C_Item.GetItemCount(req[1], true, true, true) or C_Item.GetItemCount(req[1]) -- (some count the bank too)
+					if count < req[2] or req[3] and count > req[3] then return true end
+				end
+				return false
+			end
+
 			-- Function to check if a required item is account-bound
 			local function IsItemAccountBound(itemID)
+				if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then
+					-- Some game versions can't read item tooltips, so the item's bind type is used there
+					local bindType = select(14, C_Item.GetItemInfo(itemID))
+					local bind = Enum.ItemBind
+					return bind and bindType and (bindType == bind.ToWoWAccount or bindType == bind.ToBnetAccount or bindType == bind.ToBnetAccountUntilEquipped) or nil
+				end
 				local tooltipData = C_TooltipInfo.GetItemByID(itemID)
+				if not tooltipData or not tooltipData.lines then return end -- (the item's tooltip may not be loaded yet)
 				for row, line in ipairs(tooltipData.lines) do
 					if tooltipData.lines[row] and tooltipData.lines[row].leftText and (tooltipData.lines[row].leftText == ITEM_BNETACCOUNTBOUND or tooltipData.lines[row].leftText == ITEM_BIND_TO_BNETACCOUNT or tooltipData.lines[row].leftText == ITEM_BIND_TO_ACCOUNT or tooltipData.lines[row].leftText == ITEM_ACCOUNTBOUND) then
 						return true
 					end
 				end
+			end
+
+			-- Function to get the item ID of a quest item from its link (some game versions don't give the item ID with the quest item's
+			-- other details)
+			local function QuestItemIDFromLink(kind, index)
+				local link = GetQuestItemLink(kind, index)
+				return canaccessvalue(link) and link and tonumber(link:match("item:(%d+)")) or nil
 			end
 
 			-- Function to check if quest requires currency or a crafting reagent or required item is account-bound
@@ -8454,8 +9774,10 @@
 							-- Quest requires currency so do nothing
 							return true
 						elseif progItem.objectType == "item" then
-							-- Quest requires an item
-							local name, texture, numItems, void, void, itemID = GetQuestItemInfo("required", i)
+							-- Quest requires an item (the item's number is the button's ID, items the quest hides have no button)
+							local index = progItem:GetID()
+							local name, void, void, void, void, itemID = GetQuestItemInfo("required", index)
+							itemID = itemID or name and QuestItemIDFromLink("required", index)
 							if name and itemID then
 								local void, void, void, void, void, void, void, void, void, void, void, void, void, void, void, void, isCraftingReagent = C_Item.GetItemInfo(itemID)
 								if isCraftingReagent or IsItemAccountBound(itemID) then
@@ -8476,49 +9798,751 @@
 				end
 			end
 
-			-- Function to check if quest ID has requirements met
-			local function DoesQuestHaveRequirementsMet(qID)
-				if qID and qID ~= "" then
+			----------------------------------------------------------------------
+			-- Built-in tab (a list of the rules built into Leatrix Plus, each rule can be disabled or enabled with the right-click menu)
+			----------------------------------------------------------------------
 
-					if not qID then
+			-- Function to build the built-in list (made the first time the built-in tab is shown)
+			local builtInBuilt
+			local function BuildBuiltInList()
 
-					-- Scourgestones
-					elseif qID == 62293 then
-						-- Quest Darkened Scourgestones requires 25 Darkened Scourgestones
-						if C_Item.GetItemCount(180720) >= 25 then return true end
+				builtInBuilt = true
+				local ROW_HEIGHT = 20
+				local eb = builtInBox
 
-					elseif qID == 62292 then
-						-- Quest Pitch Black Scourgestones requires 25 Pitch Black Scourgestones
-						if C_Item.GetItemCount(183200) >= 25 then return true end
-
-					elseif qID == 10325 or qID == 10326 then
-						-- Requires 10 More Marks of Kil'jaeden
-						if C_Item.GetItemCount(29425) >= 10 then return true end
-
-					elseif qID == 10655 or qID == 10828 then
-						-- Requires 1 Marks of Sargeras (if more than 10, leave for More Marks of Sargeras)
-						if C_Item.GetItemCount(30809) >= 1 and C_Item.GetItemCount(30809) < 10 then return true end
-
-					elseif qID == 10654 or qID == 10827 then
-						-- Requires 10 Marks of Sargeras
-						if C_Item.GetItemCount(30809) >= 10 then return true end
-
-					elseif qID == 10412 or qID == 10415 then
-						-- Requires 10 Firewing Signets
-						if C_Item.GetItemCount(29426) >= 10 then return true end
-
-					elseif qID == 10659 or qID == 10822 then
-						-- Requires 1 Sunfury Signet (if more than 10, leave for More Sunfury Signets)
-						if C_Item.GetItemCount(30810) >= 1 and C_Item.GetItemCount(30810) < 10 then return true end
-
-					elseif qID == 10658 or qID == 10823 then
-						-- Requires 10 Sunfury Signets
-						if C_Item.GetItemCount(30810) >= 10 then return true end
-
-					else return true
+				-- Entries (one for every NPC rule and quest rule, sorted by the column chosen, see SortEntries)
+				local entries = {}
+				for kind, list in pairs({npc = builtInNpcs, select = builtInSelectNpcs}) do
+					for void, npc in ipairs(list) do
+						entries[#entries + 1] = {kind = kind, id = npc[1], fallback = npc[2], details = npc[3], area = npc[4], note = npc[5]}
 					end
 				end
+				for void, npc in ipairs(builtInAcceptNpcs) do
+					entries[#entries + 1] = {kind = "accept", id = npc[1], fallback = npc[2], escortQuest = npc[3], escortTitle = npc[4], area = npc[5], both = npc[6]}
+				end
+				for void, quest in ipairs(builtInQuests) do
+					local reqs = {}
+					for i = 4, #quest do reqs[#reqs + 1] = quest[i] end
+					entries[#entries + 1] = {kind = "quest", fallback = quest[1], details = quest[2], ids = quest[3], id = quest[3][1], reqs = reqs}
+				end
+				local kindOrder = {npc = 1, accept = 2, select = 3, quest = 4}
+				-- (the key in rulesDisabled, and the IDs to search, made once with a character between them that can't be typed so a
+				-- search can't match across two IDs)
+				for void, e in ipairs(entries) do
+					e.ruleKey = e.kind == "quest" and -e.id or e.id
+					e.idSearch = e.ids and table.concat(e.ids, "\001") or tostring(e.id)
+				end
+
+				-- Function to get the quest IDs of a quest rule that are in your rules (your rule is used instead for those quests)
+				local function OverriddenIDs(e)
+					local list = {}
+					for void, id in ipairs(e.ids) do if npcSeen[-id] then list[#list + 1] = id end end
+					return list
+				end
+
+				-- Function to check if a built-in rule isn't used because you have a rule for the same NPC, or for every quest ID of a quest rule
+				-- (used when sorting, so no table is made)
+				local function IsOverridden(e)
+					if e.kind == "quest" then
+						for void, id in ipairs(e.ids) do if not npcSeen[-id] then return false end end
+						return true
+					end
+					return npcSeen[e.id] or false
+				end
+
+				-- Function to check if a built-in rule isn't used (you have disabled it, or your rule is used instead)
+				local function IsRuleOff(e)
+					return rulesDisabled[e.ruleKey] or IsOverridden(e)
+				end
+
+				-- Function to get the name of an entry (the game's name in your language if the game knows it, kept once found)
+				-- Quests the game hasn't loaded are asked for once (the list is refreshed when they load)
+				local requested = {}
+				local function EntryName(e)
+					if e.found then return e.found end
+					local name
+					if e.kind == "quest" then
+						name = C_QuestLog.GetTitleForQuestID(e.id)
+						if not name and not requested[e.id] then
+							requested[e.id] = true
+							C_QuestLog.RequestLoadQuestByID(e.id)
+						end
+					else
+						name = LookupNpcName(e.id)
+					end
+					if name and name ~= "" then e.found = name return name end
+					return e.fallback
+				end
+
+				-- Function to get the title of an escort quest (the game's title in your language if the game knows it, kept once found)
+				local function EscortTitle(e)
+					if e.escortFound then return e.escortFound end
+					if not e.escortQuest then return e.escortTitle end -- (the escort quest ID isn't known)
+					local title = C_QuestLog.GetTitleForQuestID(e.escortQuest)
+					if title and title ~= "" then e.escortFound = title return title end
+					if not requested[e.escortQuest] then
+						requested[e.escortQuest] = true
+						C_QuestLog.RequestLoadQuestByID(e.escortQuest)
+					end
+					return e.escortTitle
+				end
+
+				-- Function to get the name of the zone (or city) for a place (nil if the game can't place it)
+				-- The world position is placed on its continent, then on the zone (and city) under it, so the names are in your language
+				-- (pcall is used as the game may not have every continent or instance in the list, such as instances it doesn't use)
+				local zoneType = Enum.UIMapType and Enum.UIMapType.Zone or 3
+				local function SpotText(spot)
+					local mapID, worldPos = spot[1], CreateVector2D(spot[2], spot[3])
+					local ok, uiMapID, pos = pcall(C_Map.GetMapPosFromWorldPos, mapID, worldPos)
+					if ok and uiMapID and pos then
+						for i = 1, 3 do
+							local px, py = pos:GetXY()
+							local child = C_Map.GetMapInfoAtPosition(uiMapID, px, py)
+							if not child or child.mapID == uiMapID or child.mapType ~= zoneType then break end
+							local ok2, void, childPos = pcall(C_Map.GetMapPosFromWorldPos, mapID, worldPos, child.mapID)
+							if not ok2 or not childPos then break end
+							uiMapID, pos = child.mapID, childPos
+						end
+						local info = C_Map.GetMapInfo(uiMapID)
+						if info and info.name and info.name ~= "" and info.mapType and info.mapType >= zoneType then
+							return info.name
+						end
+					end
+					-- Places the map can't show (such as inside an instance) use the name of the instance
+					if mapID > 1 then
+						local name = GetRealZoneText(mapID)
+						if name and name ~= "" then return name end
+					end
+				end
+
+				-- Battleground marks and the battleground each is for (instance ID, and the name if the game doesn't give one)
+				local markBattlegrounds = {[20560] = {30, "Alterac Valley"}, [20559] = {529, "Arathi Basin"}, [20558] = {489, "Warsong Gulch"}}
+
+				-- Function to get the location line for an entry (worked out the first time it's needed and kept)
+				local function EntryLocation(e)
+					if e.location ~= nil then return e.location or nil end
+					local spots
+					if e.kind == "quest" then spots = builtInQuestSpots[e.fallback] else spots = builtInNpcSpots[e.id] end
+					local names, done = {}, {}
+					if spots then
+						for void, spot in ipairs(spots) do
+							local text = SpotText(spot)
+							if text and not done[text] then
+								done[text] = true
+								names[#names + 1] = text
+							end
+						end
+					end
+					-- NPCs that aren't in the place list have the zone they are in
+					if #names == 0 and e.area then
+						local areaName = C_Map.GetAreaInfo(e.area)
+						if areaName and areaName ~= "" then names[1] = areaName end
+					end
+					-- Battleground quests (given by battlemasters everywhere) say which battlegrounds they are for, from the marks they need
+					if #names == 0 and e.reqs then
+						for void, req in ipairs(e.reqs) do
+							local bg = markBattlegrounds[req[1]]
+							if bg then
+								local bgName = GetRealZoneText(bg[1])
+								names[#names + 1] = bgName and bgName ~= "" and bgName or L[bg[2]]
+							end
+						end
+						if #names > 0 then
+							table.sort(names)
+							e.location = format(#names == 1 and L["Battleground: %s"] or L["Battlegrounds: %s"], table.concat(names, ", "))
+							return e.location
+						end
+					end
+					if #names == 0 then
+						e.location = false
+					elseif #names == 1 then
+						e.location = format(L["Location: %s"], names[1])
+					else
+						table.sort(names)
+						e.location = format(L["Locations: %s"], table.concat(names, ", "))
+					end
+					return e.location or nil
+				end
+
+				-- Function to get the tooltip text for a rule (the name is the title, then what it's for, where it is and any note, then what
+				-- the rule does, then whether it's enabled)
+				local function EntryTip(e)
+					local text
+					if e.kind == "npc" then
+						text = L["Quests are never selected, accepted or turned-in automatically for this NPC."]
+					elseif e.kind == "accept" and e.both then
+						text = L["Quests are never selected or accepted automatically for this NPC.  The quest starts as soon as it is accepted, so this gives your group time to get the quest too."]
+					elseif e.kind == "accept" then
+						text = L["Quests are never accepted automatically for this NPC.  Escort quests start as soon as they are accepted, so this gives your group time to get the quest too."]
+					elseif e.kind == "select" then
+						text = L["Quests are never selected automatically for this NPC.  If you select a quest yourself, it can still be accepted and turned-in automatically."]
+					else
+						-- Quest is only selected when you have the items it needs (the item names are shown if the game knows them)
+						local parts = {}
+						for i, req in ipairs(e.reqs) do
+							local itemName = C_Item.GetItemNameByID(req[1])
+							if not canaccessvalue(itemName) or not itemName then parts = nil break end
+							parts[i] = (req[3] and (req[2] .. "-" .. req[3]) or req[2]) .. " " .. itemName -- (some need a number of items in a range)
+						end
+						if #e.reqs == 0 then
+							text = L["This quest is never selected automatically."]
+						elseif parts then
+							text = format(L["This quest is only selected automatically when you have %s."], table.concat(parts, ", "))
+						else
+							text = L["This quest is only selected automatically when you have the items it needs."]
+						end
+					end
+					local lines = {}
+					if e.details then lines[#lines + 1] = L[e.details] end
+					local location = EntryLocation(e)
+					if location then lines[#lines + 1] = location end
+					if e.escortQuest then lines[#lines + 1] = format(L["Escort quest: %s"], EscortTitle(e)) end
+					if e.note then lines[#lines + 1] = L[e.note] end
+					if #lines > 0 then lines[#lines + 1] = "" end
+					lines[#lines + 1] = text
+					if e.ids and #e.ids > 1 then lines[#lines + 1] = format(L["Quest IDs: %s"], table.concat(e.ids, ", ")) end
+					-- Whether the rule is used (notes about your rules being used instead go under the dividing line, in light blue)
+					local notes
+					if IsOverridden(e) then
+						notes = {BUILTIN_OFF_COLOR .. (e.kind == "quest" and L["This built-in rule is disabled because you have a rule for this quest in the Rules tab.  Your rule is used instead."]
+							or L["This built-in rule is disabled because you have a rule for this NPC in the Rules tab.  Your rule is used instead."]) .. "|r"}
+					else
+						lines[#lines + 1] = ""
+						if rulesDisabled[e.ruleKey] then
+							lines[#lines + 1] = L["This built-in rule is disabled, so it isn't used.  Right-click to enable it."]
+						else
+							lines[#lines + 1] = L["This built-in rule is enabled.  Right-click to disable it."]
+							-- Quest IDs of a quest rule that are in your rules (the built-in rule is still used for the others)
+							if e.kind == "quest" then
+								local own = OverriddenIDs(e)
+								if #own > 0 then notes = {BUILTIN_OFF_COLOR .. format(L["You have rules for quest IDs %s in the Rules tab, so your rules are used instead for those quests."], table.concat(own, ", ")) .. "|r"} end
+							end
+						end
+					end
+					return table.concat(lines, "|n"), notes
+				end
+
+				-- Column headings (click to sort by that column, click again to reverse, the same as the other lists, the sort is saved)
+				local colX = {id = 8, name = 90, kind = 285, status = 345}
+				local sortKeys = {"id", "name", "kind", "status"}
+				local sortNum = LeaPlusLC["AutoQuestRulesSort"] or 1
+				local sortKey = sortKeys[math.ceil(sortNum / 2)] or "id"
+				local sortDesc = sortNum % 2 == 0
+				local sortHeadings = {}
+				local Resort -- (sorts the list and shows it, see below)
+				local function UpdateSortArrows()
+					for key, heading in pairs(sortHeadings) do
+						local arrow = heading.arrow
+						if key == sortKey then
+							if arrow.SetVertexOffset then
+								-- Triangle (made by pulling two corners of a rectangle into a point)
+								for v = 1, 4 do arrow:SetVertexOffset(v, 0, 0) end
+								if sortDesc then
+									arrow:SetVertexOffset(LOWER_LEFT_VERTEX or 2, 3.5, 0)
+									arrow:SetVertexOffset(LOWER_RIGHT_VERTEX or 4, -3.5, 0)
+								else
+									arrow:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 3.5, 0)
+									arrow:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, -3.5, 0)
+								end
+							else
+								arrow:SetTexture(sortDesc and "Interface\\Buttons\\Arrow-Down-Up" or "Interface\\Buttons\\Arrow-Up-Up")
+							end
+							arrow:Show()
+						else
+							arrow:Hide()
+						end
+					end
+				end
+				for i, col in ipairs({{"id", "ID"}, {"name", "Name"}, {"kind", "Type"}, {"status", "Status"}}) do
+					local key = col[1]
+					local heading = CreateFrame("Button", nil, eb)
+					heading:SetPoint("TOPLEFT", eb, "TOPLEFT", 8 + colX[key], -12)
+					heading.text = heading:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+					heading.text:SetPoint("LEFT", 0, 0)
+					heading.text:SetText(L[col[2]])
+					heading:SetSize(heading.text:GetStringWidth() + 14, 14)
+					heading.arrow = heading:CreateTexture(nil, "ARTWORK")
+					if heading.arrow.SetVertexOffset then
+						heading.arrow:SetSize(7, 4)
+						heading.arrow:SetColorTexture(1, 0.82, 0)
+					else
+						heading.arrow:SetSize(12, 12)
+					end
+					heading.arrow:SetPoint("LEFT", heading.text, "RIGHT", 4, 0)
+					heading.arrow:Hide()
+					heading:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+					heading:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
+					heading:SetScript("OnClick", function()
+						if sortKey ~= key then
+							sortKey, sortDesc = key, false
+						else
+							sortDesc = not sortDesc
+						end
+						LeaPlusLC["AutoQuestRulesSort"] = i * 2 - (sortDesc and 0 or 1)
+						UpdateSortArrows()
+						Resort()
+					end)
+					sortHeadings[key] = heading
+				end
+				UpdateSortArrows()
+
+				-- List (scrolling)
+				local listScroll = CreateFrame("ScrollFrame", nil, eb, "LeaPlusConfigurationPanelScrollFrameTemplate")
+				listScroll:SetPoint("TOPLEFT", 8, -34)
+				listScroll:SetPoint("BOTTOMRIGHT", -29, 6)
+				listScroll:SetPanExtent(ROW_HEIGHT)
+				local listChild = CreateFrame("Frame", nil, listScroll)
+				listChild:SetSize(500, 1)
+				listScroll:SetScrollChild(listChild)
+				listScroll:HookScript("OnSizeChanged", function(self, width) listChild:SetWidth(width) end)
+				if listScroll.ScrollBar and listScroll.ScrollBar.SetHideIfUnscrollable then listScroll.ScrollBar:SetHideIfUnscrollable(true) end
+
+				-- Message shown when nothing matches the search
+				local noMatch = eb:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+				noMatch:SetPoint("TOPLEFT", listScroll, "TOPLEFT", colX.id, -4)
+				noMatch:SetText(L["Nothing matches your search."])
+				noMatch:Hide()
+
+				-- Hints shown on two lines at the bottom of the panel (the same as the other lists, stops before the back button)
+				local listHint
+				for void, hint in ipairs({{66, 13, "Hover over a built-in rule to see what it does."}, {54, 1, "Right-click a built-in rule to disable or enable it."}}) do
+					local fs = QuestBuiltInPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+					fs:SetPoint("BOTTOMLEFT", QuestBuiltInPanel, "BOTTOMLEFT", 16, hint[1])
+					fs:SetPoint("BOTTOMRIGHT", QuestBuiltInPanel.b, "BOTTOMLEFT", -10, hint[2])
+					fs:SetWordWrap(false)
+					fs:SetHeight(12)
+					fs:SetJustifyH("LEFT")
+					fs:SetJustifyV("MIDDLE")
+					fs:SetText(L[hint[3]])
+					listHint = fs
+				end
+
+				-- Function to show a message on the second hint line for a few seconds (the same as the other lists)
+				local hintR, hintG, hintB = listHint:GetTextColor()
+				local hintTimer
+				local function ShowMessage(msg)
+					listHint:SetText(msg)
+					listHint:SetTextColor(1, 0.5, 0.25)
+					if hintTimer then hintTimer:Cancel() end
+					hintTimer = C_Timer.NewTimer(3, function()
+						hintTimer = nil
+						listHint:SetText(L["Right-click a built-in rule to disable or enable it."])
+						listHint:SetTextColor(hintR, hintG, hintB)
+					end)
+				end
+
+				-- Search box (the same as the other lists, shows only the entries whose ID or name contains the search text)
+				local filter = ""
+				local searchBox = CreateFrame("EditBox", nil, eb)
+				searchBox:SetAutoFocus(false)
+				searchBox:SetFontObject("GameFontHighlight")
+				searchBox:SetTextColor(1, 1, 1)
+				searchBox:SetMaxLetters(100)
+				searchBox:SetSize(160, ROW_HEIGHT)
+				searchBox:SetPoint("BOTTOMRIGHT", eb, "TOPRIGHT", -3, 3)
+				searchBox:SetTextInsets(19, 18, 0, 0)
+				searchBox.bg = searchBox:CreateTexture(nil, "BACKGROUND")
+				searchBox.bg:SetPoint("TOPLEFT", -3, 0)
+				searchBox.bg:SetPoint("BOTTOMRIGHT", 3, 0)
+				searchBox.bg:SetColorTexture(1, 1, 1, 0.07)
+				searchBox:SetScript("OnEscapePressed", searchBox.ClearFocus)
+				searchBox:SetScript("OnEnterPressed", searchBox.ClearFocus)
+				local searchIcon = searchBox:CreateTexture(nil, "OVERLAY")
+				searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+				searchIcon:SetVertexColor(0.6, 0.6, 0.6)
+				searchIcon:SetSize(14, 14)
+				searchIcon:SetPoint("LEFT", 2, -1)
+				local searchHint = searchBox:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+				searchHint:SetPoint("LEFT", 19, 0)
+				searchHint:SetText(L["Search the list"])
+				searchBox.tiptitle = L["Search the list"]
+				searchBox.tiptext = L["Search the built-in rules by name, NPC ID or quest ID.  Only the rules that match are shown.|n|nSearch for enabled or disabled to show only those rules.  Search for NPC or quest to show only NPC rules or quest rules."]
+				searchBox:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, QuestBuiltInPanel) end) -- (beside the panel)
+				searchBox:SetScript("OnLeave", LeaPlusLC.HideTip)
+
+				-- Clear button (the game's usual round cross used in search boxes, shown when there is text)
+				local clearBtn = CreateFrame("Button", nil, searchBox)
+				clearBtn:SetSize(14, 14)
+				clearBtn:SetPoint("RIGHT", -3, 0)
+				clearBtn:SetFrameLevel(searchBox:GetFrameLevel() + 2)
+				clearBtn.icon = clearBtn:CreateTexture(nil, "OVERLAY")
+				clearBtn.icon:SetSize(14, 14)
+				clearBtn.icon:SetPoint("CENTER")
+				clearBtn.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+				clearBtn.icon:SetAlpha(0.5)
+				clearBtn:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
+				clearBtn:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
+				clearBtn:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
+				clearBtn:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER", 0, 0) end)
+				clearBtn:SetScript("OnClick", function() searchBox:SetText(""); searchBox:ClearFocus() end)
+				clearBtn:Hide()
+
+				-- Rows (click selects a rule, ctrl click adds or removes a rule, shift click selects a range, the same as the other lists)
+				local rows = {}
+				local selected, anchorKey = {}, nil -- (the rules selected by rule key, and the rule that was clicked last for shift click)
+				local ShowRowMenu, RefreshList, rowMenu -- (the right-click menu and the list, see below)
+
+				-- Function to show which rows are selected (used when the selection changes, so the list isn't filled again)
+				local function ShowSelection()
+					for i = 1, #rows do
+						local row = rows[i]
+						if row:IsShown() and row.entry then row.sel:SetShown(selected[row.entry.ruleKey] and true or false) end
+					end
+				end
+				local function GetRow(i)
+					if rows[i] then return rows[i] end
+					local row = CreateFrame("Frame", nil, listChild)
+					row:SetHeight(ROW_HEIGHT)
+					row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
+					row:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_HEIGHT)
+					row:EnableMouse(true)
+					row.sel = row:CreateTexture(nil, "BACKGROUND")
+					row.sel:SetAllPoints()
+					row.sel:SetColorTexture(1, 0.82, 0, 0.25)
+					row.sel:Hide()
+					row.hover = row:CreateTexture(nil, "HIGHLIGHT")
+					row.hover:SetAllPoints()
+					row.hover:SetColorTexture(1, 1, 1, 0.08)
+					for void, key in ipairs({"id", "name", "kind", "status"}) do
+						local fs = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+						fs:SetPoint("LEFT", colX[key], 0)
+						fs:SetJustifyH("LEFT")
+						fs:SetWordWrap(false)
+						row[key] = fs
+					end
+					row.id:SetWidth(colX.name - colX.id - 4)
+					row.name:SetWidth(colX.kind - colX.name - 8)
+					row.kind:SetWidth(colX.status - colX.kind - 4)
+					row.status:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+					-- The tooltip is made when the row is hovered (beside the panel)
+					row:SetScript("OnEnter", function(self)
+						local e = self.entry
+						if not e then return end
+						self.tiptitle = e.name
+						self.tiptext, self.tipnotes = EntryTip(e)
+						LeaPlusLC.TipSee(self, QuestBuiltInPanel)
+					end)
+					row:SetScript("OnLeave", LeaPlusLC.HideTip)
+					-- Click selects, right-click shows the menu (a right-click on a rule that isn't selected selects only that rule)
+					row:SetScript("OnMouseUp", function(self, button)
+						local e = self.entry
+						if not e or not self:IsMouseOver() then return end
+						local key = e.ruleKey
+						if button == "RightButton" then
+							if not selected[key] then
+								wipe(selected)
+								selected[key] = true
+								anchorKey = key
+								ShowSelection()
+							end
+							ShowRowMenu(self)
+							return
+						end
+						if button ~= "LeftButton" then return end
+						rowMenu:Close()
+						local anchorPos
+						if anchorKey then
+							for r = 1, #rows do if rows[r]:IsShown() and rows[r].entry and rows[r].entry.ruleKey == anchorKey then anchorPos = r break end end
+						end
+						if IsShiftKeyDown() and anchorPos then
+							-- Shift click selects every rule shown from the last clicked rule to this one
+							wipe(selected)
+							local a, b = anchorPos, self.pos
+							if a > b then a, b = b, a end
+							for r = a, b do if rows[r].entry then selected[rows[r].entry.ruleKey] = true end end
+						elseif IsControlKeyDown() then
+							-- Ctrl click adds the rule to the selection or removes it
+							selected[key] = not selected[key] or nil
+							anchorKey = key
+						else
+							-- Click selects only this rule (clicking it again when it's the only one selected clears the selection)
+							local count = 0
+							for void in pairs(selected) do count = count + 1 end
+							if selected[key] and count == 1 then
+								selected[key] = nil
+							else
+								wipe(selected)
+								selected[key] = true
+							end
+							anchorKey = key
+						end
+						ShowSelection()
+					end)
+					row.pos = i
+					rows[i] = row
+					return row
+				end
+
+				-- Function to check if an entry matches the search (by name or any of its IDs, or enabled, disabled, NPC or quest if that's the whole search)
+				local enabledWord, disabledWord = L["Enabled"]:lower(), L["Disabled"]:lower()
+				local npcWord, questWord = L["NPC"]:lower(), L["Quest"]:lower()
+				local function Matches(e)
+					if filter == enabledWord then return not IsRuleOff(e) end
+					if filter == disabledWord then return IsRuleOff(e) and true or false end
+					if filter == npcWord then return e.kind ~= "quest" end
+					if filter == questWord then return e.kind == "quest" end
+					if filter == "" or e.lowerName:find(filter, 1, true) then return true end
+					return e.idSearch:find(filter, 1, true) and true or false
+				end
+
+				-- Function to sort entries by the column chosen (rules with the same value are sorted by ID, NPC rules before quest rules)
+				local function SortValue(e)
+					if sortKey == "name" then return e.lowerName end
+					if sortKey == "kind" then return e.kind == "quest" and 2 or 1 end
+					if sortKey == "status" then return IsRuleOff(e) and 2 or 1 end
+					return e.id
+				end
+				local function SortEntries(a, b)
+					local va, vb = SortValue(a), SortValue(b)
+					if va ~= vb then
+						if sortDesc then return va > vb else return va < vb end
+					end
+					if a.id ~= b.id then return a.id < b.id end
+					return kindOrder[a.kind] < kindOrder[b.kind]
+				end
+
+				-- Function to show the entries that match the search (the names are not looked up again, see RefreshNames)
+				local shownKeys = {} -- (the rules shown, so rules that are no longer shown aren't kept selected)
+				RefreshList = function()
+					local r = 0
+					wipe(shownKeys)
+					for void, e in ipairs(entries) do
+						if Matches(e) then
+							shownKeys[e.ruleKey] = true
+							r = r + 1
+							local row = GetRow(r)
+							if e.ids and #e.ids > 1 then
+								row.id:SetText(e.id .. " |cff999999+" .. (#e.ids - 1) .. "|r") -- (the lowest quest ID and how many more there are, all of them are in the tooltip)
+							else
+								row.id:SetText(e.id)
+							end
+							row.name:SetText(e.name)
+							row.kind:SetText(e.kind == "quest" and L["Quest"] or L["NPC"])
+							-- Rules that aren't used (you have disabled them or your rule is used instead) are shown in grey
+							local disabled = IsRuleOff(e)
+							row.status:SetText(disabled and L["Disabled"] or L["Enabled"])
+							local c = disabled and 0.5 or 1
+							row.id:SetTextColor(c, c, c)
+							row.name:SetTextColor(c, c, c)
+							row.kind:SetTextColor(c, c, c)
+							row.status:SetTextColor(c, c, c)
+							row.sel:SetShown(selected[e.ruleKey] and true or false)
+							row.entry = e
+							row:Show()
+						end
+					end
+					for i = r + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
+					-- Rules that are no longer shown (such as a rule disabled while searching for enabled rules) are no longer selected,
+					-- so they can't be changed by mistake
+					for key in pairs(selected) do if not shownKeys[key] then selected[key] = nil end end
+					listChild:SetHeight(math.max(r * ROW_HEIGHT, 1))
+					noMatch:SetShown(r == 0)
+				end
+
+				-- Function to look up the names (names the game has loaded since are filled in), sort the list and show it
+				local function RefreshNames()
+					for void, e in ipairs(entries) do
+						e.name = EntryName(e)
+						e.lowerName = e.name:lower()
+					end
+					table.sort(entries, SortEntries)
+					RefreshList()
+				end
+
+				-- Function to sort the list and show it (such as when a column heading is clicked)
+				Resort = function()
+					table.sort(entries, SortEntries)
+					RefreshList()
+				end
+
+				-- Right-click menu (uses the Leatrix Plus pop-up list, the same as the other lists) to disable or enable the selected rules
+				rowMenu = LeaPlusLC:CreatePopupList(QuestBuiltInPanel)
+				listScroll:HookScript("OnVerticalScroll", function() rowMenu:Close() end) -- (close the menu when the list scrolls as its row moves away)
+				local function RunMenuEntry(item) item.action() end
+				local function SetDisabled(list, disable)
+					for void, e in ipairs(list) do rulesDisabled[e.ruleKey] = disable or nil end
+					SaveRulesDisabled()
+					Resort() -- (the list can be sorted by status)
+				end
+				local function EnableAll()
+					wipe(rulesDisabled)
+					SaveRulesDisabled()
+					Resort()
+				end
+				ShowRowMenu = function(row)
+					-- The selected rules that can be disabled and the ones that can be enabled (a mix of both shows both)
+					-- (rules that aren't used because your rule is used instead have no menu, their tooltip says why)
+					local toDisable, toEnable = {}, {}
+					for void, e in ipairs(entries) do
+						if selected[e.ruleKey] and not IsOverridden(e) then
+							if rulesDisabled[e.ruleKey] then
+								toEnable[#toEnable + 1] = e
+							else
+								toDisable[#toDisable + 1] = e
+							end
+						end
+					end
+					if #toDisable + #toEnable == 0 then return end
+					local items = {}
+					if #toDisable > 0 then
+						items[#items + 1] = {name = #toDisable > 1 and format(L["Disable %d rules"], #toDisable) or L["Disable rule"], action = function() SetDisabled(toDisable, true) end}
+					end
+					if #toEnable > 0 then
+						items[#items + 1] = {name = #toEnable > 1 and format(L["Enable %d rules"], #toEnable) or L["Enable rule"], action = function() SetDisabled(toEnable, false) end}
+					end
+					-- Enable all (if more than one rule is disabled and that isn't the same as enabling the selected rules, rules your rules are used
+					-- instead of aren't counted as enabling them changes nothing you can see)
+					local count = 0
+					for void, e in ipairs(entries) do if rulesDisabled[e.ruleKey] and not IsOverridden(e) then count = count + 1 end end
+					if count > 1 and count > #toEnable then
+						items[#items + 1] = {name = format(L["Enable all %d rules"], count), action = EnableAll, divider = true}
+					end
+					local x = GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft()
+					rowMenu:Open(row, items, nil, RunMenuEntry, "TOPLEFT", "BOTTOMLEFT", x, 0) -- (nil as the entries never show a check)
+				end
+
+				-- Update the list as you type
+				searchBox:HookScript("OnTextChanged", function(self)
+					searchHint:SetShown(self:GetText() == "")
+					clearBtn:SetShown(self:GetText() ~= "")
+					local search = strtrim(self:GetText()):lower()
+					if search ~= filter then
+						filter = search
+						wipe(selected) -- (so rules that are hidden can't be changed by mistake, the same as the other lists)
+						anchorKey = nil
+						RefreshList()
+						listScroll:SetVerticalScroll(0)
+					end
+				end)
+
+				-- Example for the import box (the example rules are used where this game version has them, otherwise its own first rules)
+				local importHint = L["Paste a list of built-in rules to disable here, one per line.  Each line is the ID, then NPC or Quest.|n|nAnything after that on the same line is ignored.  For example:|n|n349 NPC Corporal Keeshan|n7791 Quest A Donation of Wool|n|nImporting disables these built-in rules.  No rules are enabled."]
+				if not (builtInNpcLookup[349] and builtInQuestLookup[7791]) then
+					local example = {}
+					local npc = builtInAcceptNpcs[1] or builtInNpcs[1] or builtInSelectNpcs[1]
+					if npc then example[#example + 1] = npc[1] .. " NPC " .. npc[2] end
+					if builtInQuests[1] then example[#example + 1] = builtInQuests[1][3][1] .. " Quest " .. builtInQuests[1][1] end
+					importHint = L["Paste a list of built-in rules to disable here, one per line.  Each line is the ID, then NPC or Quest.|n|nAnything after that on the same line is ignored.  For example:"] .. "|n|n" .. table.concat(example, "|n") .. "|n|n" .. L["Importing disables these built-in rules.  No rules are enabled."]
+				end
+
+				-- Import and export button at the top right of the list box (exports the rules you have disabled, importing disables rules,
+				-- it never enables any).  Each rule is the NPC ID or the first quest ID, then NPC or Quest, then the name
+				local menuBtn = LeaPlusLC:CreateImportExport(QuestBuiltInPanel, eb, {
+					panelTitle = "Automate quests", globref = "AutoQuestRulesImportPanel",
+					importItem = L["Import disabled rules"], exportItem = L["Export disabled rules"], importTitle = L["Import disabled rules"], exportTitle = L["Export disabled rules"],
+					countOne = L["1 rule."], countMany = L["%d rules."],
+					menuTip = L["Click to import a list of built-in rules to disable or export the built-in rules you have disabled."],
+					hint = importHint,
+					importTip = "Click to disable these rules.|n|nNo rules are enabled.",
+					backTip = "Click to go back to the built-in rules.",
+					IsEmpty = function() return next(rulesDisabled) == nil end,
+					-- Export: one disabled rule per line, in the same order as the list
+					Export = function()
+						local ids, texts = {}, {}
+						for void, e in ipairs(entries) do
+							if rulesDisabled[e.ruleKey] then
+								ids[#ids + 1] = e.id
+								texts[#ids] = ExportTypeText(e.kind == "quest", e.name)
+							end
+						end
+						return LeaPlusLC:MakeExportText(ids, texts)
+					end,
+					-- Import: each rule is an ID, then NPC or Quest (any of a quest rule's quest IDs finds the rule, and if there's no type,
+					-- an NPC rule with the ID is used, otherwise a quest rule)
+					Import = function(importText)
+						local added, already, done = 0, 0, {} -- (done is the rules already read, each one is only counted once)
+						LeaPlusLC:ReadImportList(importText, function(id, rest, part)
+							local isQuest
+							if id then
+								isQuest = ReadImportType(rest)
+							else
+								id = tonumber(part:match("%d+")) -- (a part that doesn't start with an ID uses the first number in it)
+								if not id then return end
+							end
+							local key
+							if isQuest ~= true and builtInNpcLookup[id] then
+								key = id
+							elseif isQuest ~= false and builtInQuestLookup[id] then
+								key = -builtInQuestLookup[id][3][1]
+							end
+							if not key or done[key] then return end
+							done[key] = true
+							if rulesDisabled[key] then
+								already = already + 1
+							else
+								rulesDisabled[key] = true
+								added = added + 1
+							end
+						end, {}) -- (names can have commas in them)
+						if added == 0 then
+							if already > 0 then return L["Those rules are already disabled."] end
+							return L["No rules were found."]
+						end
+						SaveRulesDisabled()
+						return function()
+							Resort()
+							-- Say how many were disabled (and how many were disabled already) under the list, the same as the other lists
+							local summary = format(L["Disabled %d."], added)
+							if already > 0 then summary = summary .. " " .. format(L["Already disabled %d."], already) end
+							ShowMessage(summary)
+						end
+					end,
+				})
+
+				-- Help button next to the panel title
+				LeaPlusLC:CreateHelpPlate(QuestBuiltInPanel, {
+					{
+						title = "Search the list",
+						tip = "Search the built-in rules by name or ID.|n|nSearch for enabled or disabled to show only those rules.  Search for NPC or quest to show only NPC rules or quest rules.",
+						region = searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
+					},
+					{
+						title = "Import and export",
+						tip = "Click to import a list of built-in rules to disable or export the built-in rules you have disabled.",
+						region = menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
+					},
+					{
+						title = "Sorting",
+						tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.",
+						points = {{"TOPLEFT", eb, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", menuBtn, "BOTTOMLEFT", -4, -2}},
+					},
+					{
+						title = "Built-in rules",
+						tip = "Built-in rules come with Leatrix Plus and can't be changed.|n|nBuilt-in rules are enabled by default, but you can disable or enable a built-in rule by right-clicking it.|n|nIf you have a rule for the same NPC or quest in the Rules tab, your rule is used instead and the built-in rule is disabled.",
+						region = listScroll, insets = {2, 1, 24, 0},
+					},
+				})
+
+				-- Refresh the list when quest names the game hadn't loaded yet have loaded (only while the panel is showing)
+				local questLoader = CreateFrame("Frame")
+				local refreshQueued
+				questLoader:SetScript("OnEvent", function(self, event, questID, success)
+					if not success or not builtInQuestLookup[questID] or refreshQueued then return end
+					refreshQueued = true
+					C_Timer.After(0.1, function()
+						refreshQueued = nil
+						if QuestBuiltInPanel:IsShown() then RefreshNames() end
+					end)
+				end)
+				QuestBuiltInPanel:HookScript("OnShow", function()
+					if questDataEvent then questLoader:RegisterEvent(questDataEvent) end
+					RefreshNames()
+				end)
+				QuestBuiltInPanel:HookScript("OnHide", function()
+					if questDataEvent then questLoader:UnregisterEvent(questDataEvent) end
+					searchBox:ClearFocus()
+				end)
+
+				-- The list is built while the panel is showing (the first time it's shown), so show it now
+				if questDataEvent then questLoader:RegisterEvent(questDataEvent) end
+				RefreshNames()
+
 			end
+
+			-- Build the built-in list the first time the built-in tab is shown
+			QuestBuiltInPanel:HookScript("OnShow", function()
+				if not builtInBuilt then BuildBuiltInList() end
+			end)
 
 			-- Create event frame
 			local qFrame = CreateFrame("FRAME")
@@ -8547,14 +10571,94 @@
 			local regularQuest = Enum.QuestFrequency.Default
 			local dailyQuest = Enum.QuestFrequency.Daily
 			local weeklyQuest = Enum.QuestFrequency.Weekly
+			local scheduledQuest = Enum.QuestFrequency.ResetByScheduler
+
+			-- Settings for accepting and turning-in quests
+			local acceptSet = {regular = "AutoQuestAcceptRegular", daily = "AutoQuestAcceptDaily", weekly = "AutoQuestAcceptWeekly", repeatable = "AutoQuestAcceptRepeatable", trivial = "AutoQuestAcceptTrivial", shift = "AutoQuestAcceptShift", key = "AutoQuestAcceptKey"}
+			local turninSet = {regular = "AutoQuestTurninRegular", daily = "AutoQuestTurninDaily", weekly = "AutoQuestTurninWeekly", repeatable = "AutoQuestTurninRepeatable", trivial = "AutoQuestTurninTrivial", shift = "AutoQuestTurninShift", key = "AutoQuestTurninKey"}
+
+			-- Function to check if accepting or turning-in can happen now (a quest type is checked and the override key allows it)
+			local function IsActionAllowed(set)
+				if LeaPlusLC[set.regular] == "Off" and LeaPlusLC[set.daily] == "Off" and LeaPlusLC[set.weekly] == "Off" and LeaPlusLC[set.repeatable] == "Off" then return false end
+				local held = IsOverrideKeyDown(LeaPlusLC[set.key])
+				if LeaPlusLC[set.shift] == "On" then
+					-- Override key is required
+					return held
+				else
+					-- Override key prevents automation
+					return not held
+				end
+			end
+
+			-- Function to check if a quest is trivial (what a gossip or greeting list said is used if the game can't tell)
+			local function IsTrivialQuest(questID)
+				if questID and questID > 0 then
+					local isTrivial = C_QuestLog.IsQuestTrivial(questID)
+					if isTrivial == nil then isTrivial = questTrivialSeen[questID] end
+					return isTrivial
+				end
+			end
+
+			-- Function to check if a quest is repeatable, such as cloth and reputation turn-ins (what a gossip or greeting list said is used if
+			-- the game can't tell)
+			local function IsRepeatableQuest(questID)
+				if questID and questID > 0 then
+					local isRepeatable = C_QuestLog.IsRepeatableQuest(questID)
+					if isRepeatable == nil then isRepeatable = questRepeatableSeen[questID] end
+					return isRepeatable
+				end
+			end
+
+			-- Function to check if a quest type is checked (daily and weekly quests use their own settings, then repeatable quests and quests
+			-- that reset on a schedule use the repeatable setting, the rest use the regular setting, trivial quests also need the trivial setting)
+			-- (questID is used to ask the game whether the quest is trivial when isTrivial is nil, and whether it's repeatable when
+			-- isRepeatable isn't set, only when the answer is needed)
+			local function IsQuestTypeWanted(set, frequency, isTrivial, isRepeatable, questID)
+				if LeaPlusLC[set.trivial] == "Off" then
+					if isTrivial == nil then isTrivial = IsTrivialQuest(questID) end
+					if isTrivial then return false end
+				end
+				if frequency == dailyQuest then
+					return LeaPlusLC[set.daily] == "On"
+				elseif frequency == weeklyQuest then
+					return LeaPlusLC[set.weekly] == "On"
+				elseif frequency == scheduledQuest then
+					return LeaPlusLC[set.repeatable] == "On"
+				end
+				if LeaPlusLC[set.repeatable] == LeaPlusLC[set.regular] then return LeaPlusLC[set.regular] == "On" end -- (same answer either way)
+				if not isRepeatable then isRepeatable = IsRepeatableQuest(questID) end
+				if isRepeatable then return LeaPlusLC[set.repeatable] == "On" end
+				return LeaPlusLC[set.regular] == "On"
+			end
+
+			-- Function to get the frequency of a quest in the quest log (nil if it's not in the quest log)
+			local function GetLogQuestFrequency(questID)
+				if questID and questID > 0 then
+					local index = C_QuestLog.GetLogIndexForQuestID(questID)
+					local info = index and C_QuestLog.GetInfo(index)
+					if info then return info.frequency end
+				end
+			end
+
+			-- Function to get the frequency of the quest shown in the quest window (questID is the quest shown, from GetQuestID)
+			local function GetShownFrequency(questID)
+				local frequency = GetLogQuestFrequency(questID)
+				if not frequency then
+					-- Quest is not in the quest log (such as a quest being offered, the gossip or greeting list it was chosen from is used when
+					-- the quest window doesn't say, as some game versions can't tell there)
+					frequency = QuestIsDaily() and dailyQuest or QuestIsWeekly() and weeklyQuest or questFrequencySeen[questID] or regularQuest
+				end
+				return frequency
+			end
+
+			-- The quest greeting's available quests (got once for each greeting and used again when selecting, kept and reused)
+			local greetTrivial, greetFrequency, greetRepeatable, greetQuestID = {}, {}, {}, {}
 
 			-- Event handler
-			qFrame:SetScript("OnEvent", function(self, event, arg1)
+			qFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
 
-				-- Block shared quests if option is enabled
-				if event == "QUEST_DETAIL" then
-					LeaPlusLC:CheckIfQuestIsSharedAndShouldBeDeclined()
-				end
+				-- Block shared quests if option is enabled (nothing else is done with a quest that was declined)
+				if event == "QUEST_DETAIL" and LeaPlusLC:CheckIfQuestIsSharedAndShouldBeDeclined() then return end
 
 				-- Clear progress items when quest interaction has ceased
 				if event == "QUEST_FINISHED" then
@@ -8567,26 +10671,44 @@
 					return
 				end
 
-				-- Check for SHIFT key modifier
-				if LeaPlusLC["AutoQuestShift"] == "On" and not IsOverrideKeyDown() then return
-				elseif LeaPlusLC["AutoQuestShift"] == "Off" and IsOverrideKeyDown() then return
-				end
-
 				----------------------------------------------------------------------
 				-- Accept quests automatically
 				----------------------------------------------------------------------
 
+				-- Note the frequency of quests the game shows or offers (for the rules tooltips)
+				-- (the gossip quest lists, the quest greeting's available quests and the frequency of the quest shown are got once here and
+				-- used again below, whether a quest is trivial or repeatable is only asked for when the answer is needed)
+				local gossipAvailable, gossipActive, shownQuestID, shownFrequency
+				if event == "QUEST_DETAIL" then
+					shownQuestID = GetQuestID()
+					shownFrequency = GetShownFrequency(shownQuestID)
+					NoteQuestFrequency(shownQuestID, shownFrequency)
+				elseif event == "GOSSIP_SHOW" then
+					gossipAvailable, gossipActive = C_GossipInfo.GetAvailableQuests(), C_GossipInfo.GetActiveQuests()
+					for void, questInfo in ipairs(gossipAvailable) do
+						NoteQuestFrequency(questInfo.questID, questInfo.frequency)
+						NoteQuestType(questInfo.questID, questInfo.isTrivial, questInfo.repeatable)
+					end
+					for void, questInfo in ipairs(gossipActive) do
+						NoteQuestFrequency(questInfo.questID, questInfo.frequency)
+						NoteQuestType(questInfo.questID, questInfo.isTrivial, questInfo.repeatable)
+					end
+				elseif event == "QUEST_GREETING" then
+					for i = 1, GetNumAvailableQuests() do
+						local isTrivial, frequency, isRepeatable, void, questID = GetAvailableQuestInfo(i)
+						greetTrivial[i], greetFrequency[i], greetRepeatable[i], greetQuestID[i] = isTrivial, frequency, isRepeatable or false, questID or false
+						NoteQuestFrequency(questID, frequency)
+						NoteQuestType(questID, isTrivial, isRepeatable)
+					end
+				end
+
 				-- Accept quests with a quest detail window
 				if event == "QUEST_DETAIL" then
-					if LeaPlusLC["AutoQuestRegular"] == "On" or LeaPlusLC["AutoQuestDaily"] == "On" or LeaPlusLC["AutoQuestWeekly"] == "On" then
-						-- Don't accept quests if option is not enabled
-						if LeaPlusLC["AutoQuestRegular"] == "Off" and not QuestIsDaily() and not QuestIsWeekly() then return end
-						-- Don't accept daily quests if option is not enabled
-						if LeaPlusLC["AutoQuestDaily"] == "Off" and QuestIsDaily() then return end
-						-- Don't accept weekly quests if option is not enabled
-						if LeaPlusLC["AutoQuestWeekly"] == "Off" and QuestIsWeekly() then return end
+					if IsActionAllowed(acceptSet) then
+						-- Don't accept quest types that are not checked
+						if not IsQuestTypeWanted(acceptSet, shownFrequency, nil, nil, shownQuestID) then return end
 						-- Don't accept blocked quests
-						if isNpcBlocked("Accept") then return end
+						if isNpcBlocked("Accept") or IsQuestExcepted(shownQuestID, "accept") then return end
 						-- Accept quest
 						if QuestGetAutoAccept() then
 							-- Quest has already been accepted by Wow so close the quest detail window
@@ -8594,14 +10716,13 @@
 						else
 							-- Quest has not been accepted by Wow so accept it
 							AcceptQuest()
-							--HideUIPanel(QuestFrame)
 						end
 					end
 				end
 
 				-- Accept quests which require confirmation (such as sharing escort quests)
 				if event == "QUEST_ACCEPT_CONFIRM" then
-					if LeaPlusLC["AutoQuestRegular"] == "On" then
+					if IsActionAllowed(acceptSet) and IsQuestTypeWanted(acceptSet, regularQuest, nil, nil, arg3) and not IsQuestExcepted(arg3, "accept") then
 						ConfirmAcceptQuest()
 						StaticPopup_Hide("QUEST_ACCEPT")
 					end
@@ -8613,9 +10734,12 @@
 
 				-- Turn-in progression quests
 				if event == "QUEST_PROGRESS" and IsQuestCompletable() then
-					if LeaPlusLC["AutoQuestCompleted"] == "On" then
-						-- Don't continue quests for blocked NPCs
-						if isNpcBlocked("Complete") then return end
+					if IsActionAllowed(turninSet) then
+						-- Don't continue quest types that are not checked
+						local questID = GetQuestID()
+						if not IsQuestTypeWanted(turninSet, GetShownFrequency(questID), nil, nil, questID) then return end
+						-- Don't continue quests for blocked NPCs or quests in your rules
+						if isNpcBlocked("Complete") or IsQuestExcepted(questID, "turnin") then return end
 						-- Don't continue if quest requires currency
 						if QuestRequiresCurrency() then return end
 						-- Don't continue if quest requires gold
@@ -8627,26 +10751,30 @@
 
 				-- Turn in completed quests if only one reward item is being offered
 				if event == "QUEST_COMPLETE" then
-					if LeaPlusLC["AutoQuestCompleted"] == "On" then
-						-- Don't complete quests for blocked NPCs
-						if isNpcBlocked("Complete") then return end
+					if IsActionAllowed(turninSet) then
+						-- Don't complete quest types that are not checked
+						local questID = GetQuestID()
+						if not IsQuestTypeWanted(turninSet, GetShownFrequency(questID), nil, nil, questID) then return end
+						-- Don't complete quests for blocked NPCs or quests in your rules
+						if isNpcBlocked("Complete") or IsQuestExcepted(questID, "turnin") then return end
 						-- Don't complete if quest requires currency
 						if QuestRequiresCurrency() then return end
 						-- Don't complete if quest requires gold
 						if QuestRequiresGold() then return end
 						-- Complete quest
-						if GetNumQuestChoices() <= 1 then
-							GetQuestReward(GetNumQuestChoices())
+						local numChoices = GetNumQuestChoices()
+						if numChoices <= 1 then
+							GetQuestReward(numChoices)
 						end
 					end
 				end
 
 				-- Show quest dialog for quests that use the objective tracker (it will be completed automatically)
 				if event == "QUEST_AUTOCOMPLETE" then
-					if LeaPlusLC["AutoQuestCompleted"] == "On" then
+					if IsActionAllowed(turninSet) then
 						local index = C_QuestLog.GetLogIndexForQuestID(arg1)
-						local info = C_QuestLog.GetInfo(index)
-						if info and info.isAutoComplete then
+						local info = index and C_QuestLog.GetInfo(index)
+						if info and info.isAutoComplete and IsQuestTypeWanted(turninSet, info.frequency, nil, nil, arg1) and not IsQuestExcepted(arg1, "turnin") then
 							local questID = C_QuestLog.GetQuestIDForLogIndex(index)
 							C_QuestLog.SetSelectedQuest(questID)
 							ShowQuestComplete(C_QuestLog.GetSelectedQuest())
@@ -8663,12 +10791,18 @@
 					-- Select quests
 					if UnitExists("npc") or QuestFrameGreetingPanel:IsShown() then
 
+						-- Check whether turning-in and accepting can happen now (each has its own override key, nothing else is checked if neither can)
+						local canTurnin = IsActionAllowed(turninSet)
+						local canAccept = IsActionAllowed(acceptSet)
+						if not canTurnin and not canAccept then return end
+
 						-- Do nothing if there is a gossip option with a color code (such as skip ahead)
 						local gossipInfoTable = C_GossipInfo.GetOptions()
 						for i = 1, #gossipInfoTable do
 							local nameText = gossipInfoTable[i].name
 							if nameText then
-								if string.find(strupper(nameText), "|C") or string.find(strupper(nameText), "<")then
+								local upper = strupper(nameText)
+								if string.find(upper, "|C") or string.find(upper, "<") then
 									if not string.find(nameText, "FF0008E8") then -- Purple text such as Darkmoon Faire daily quests
 										return
 									end
@@ -8682,53 +10816,49 @@
 						-- Select quests
 						if event == "QUEST_GREETING" then
 							-- Select quest greeting completed quests
-							if LeaPlusLC["AutoQuestCompleted"] == "On" then
+							if canTurnin then
 								for i = 1, GetNumActiveQuests() do
 									local title, isComplete = GetActiveTitle(i)
 									if title and isComplete then
-										return SelectActiveQuest(i)
+										local questID = GetActiveQuestID(i)
+										if IsQuestTypeWanted(turninSet, GetLogQuestFrequency(questID), IsActiveQuestTrivial(i), nil, questID) and not IsQuestExcepted(questID, "select") then
+											return SelectActiveQuest(i)
+										end
 									end
 								end
 							end
 							-- Select quest greeting available quests
-							if LeaPlusLC["AutoQuestRegular"] == "On" or LeaPlusLC["AutoQuestDaily"] == "On" or LeaPlusLC["AutoQuestWeekly"] == "On" then
+							if canAccept then
 								for i = 1, GetNumAvailableQuests() do
 									local title, isComplete = GetAvailableTitle(i)
 									if title and not isComplete then
-										local isTrivial, frequency, isRepeatable, isLegendary = GetAvailableQuestInfo(i)
-										if frequency ~= regularQuest or LeaPlusLC["AutoQuestRegular"] == "On" then
-											if frequency ~= dailyQuest or LeaPlusLC["AutoQuestDaily"] == "On" then
-												if frequency ~= weeklyQuest or LeaPlusLC["AutoQuestWeekly"] == "On" then
-													return SelectAvailableQuest(i)
-												end
-											end
+										local questID = greetQuestID[i] or TitleQuestID(title) -- (got when the frequencies were noted above)
+										if IsQuestTypeWanted(acceptSet, greetFrequency[i], greetTrivial[i], greetRepeatable[i], questID) and not IsQuestIDBlocked(questID) and not IsQuestExcepted(questID, "select") then
+											return SelectAvailableQuest(i)
 										end
 									end
 								end
 							end
 						else
 							-- Select gossip completed quests
-							if LeaPlusLC["AutoQuestCompleted"] == "On" then
-								local gossipQuests = C_GossipInfo.GetActiveQuests()
+							if canTurnin then
+								local gossipQuests = gossipActive or C_GossipInfo.GetActiveQuests()
 								for titleIndex, questInfo in ipairs(gossipQuests) do
-									if questInfo.title and questInfo.isComplete then
-										if questInfo.questID then
+									-- (some game versions say a completed quest with no objectives isn't complete, so the quest log is asked too)
+									if questInfo.title and questInfo.questID and (questInfo.isComplete or C_QuestLog.ReadyForTurnIn(questInfo.questID)) then
+										if IsQuestTypeWanted(turninSet, questInfo.frequency, questInfo.isTrivial, questInfo.repeatable, questInfo.questID) and not IsQuestExcepted(questInfo.questID, "select") then
 											return C_GossipInfo.SelectActiveQuest(questInfo.questID)
 										end
 									end
 								end
 							end
 							-- Select gossip available quests
-							if LeaPlusLC["AutoQuestRegular"] == "On" or LeaPlusLC["AutoQuestDaily"] == "On" or LeaPlusLC["AutoQuestWeekly"] == "On" then
-								local GossipQuests = C_GossipInfo.GetAvailableQuests()
+							if canAccept then
+								local GossipQuests = gossipAvailable or C_GossipInfo.GetAvailableQuests()
 								for titleIndex, questInfo in ipairs(GossipQuests) do
-									if questInfo.frequency ~= regularQuest or LeaPlusLC["AutoQuestRegular"] == "On" then
-										if questInfo.frequency ~= dailyQuest or LeaPlusLC["AutoQuestDaily"] == "On" then
-											if questInfo.frequency ~= weeklyQuest or LeaPlusLC["AutoQuestWeekly"] == "On" then
-												if questInfo.questID and not IsQuestIDBlocked(questInfo.questID) and DoesQuestHaveRequirementsMet(questInfo.questID) then
-													return C_GossipInfo.SelectAvailableQuest(questInfo.questID)
-												end
-											end
+									if questInfo.questID and IsQuestTypeWanted(acceptSet, questInfo.frequency, questInfo.isTrivial, questInfo.repeatable, questInfo.questID) then
+										if not IsQuestIDBlocked(questInfo.questID) and not IsQuestExcepted(questInfo.questID, "select") then
+											return C_GossipInfo.SelectAvailableQuest(questInfo.questID)
 										end
 									end
 								end
@@ -8738,6 +10868,204 @@
 				end
 
 			end)
+
+			----------------------------------------------------------------------
+			-- Highlight the best reward
+			----------------------------------------------------------------------
+
+			-- Borders (made when needed, one for each reward that is highlighted, kept in the quest window rewards frame so they hide with it)
+			local rewardBorders = {}
+			local rewardValues, rewardQualities, rewardGains = {}, {}, {}
+
+			-- Function to get a border
+			local function GetRewardBorder(n)
+				local border = rewardBorders[n]
+				if not border then
+					border = CreateFrame("Frame", nil, QuestInfoRewardsFrame, "BackdropTemplate")
+					border:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2})
+					border:EnableMouse(false)
+					-- Icon on the reward's icon (a green arrow for an upgrade or a gold coin for the most valuable, shows why it's highlighted)
+					border.icon = border:CreateTexture(nil, "OVERLAY")
+					border.icon:SetSize(14, 14)
+					border.icon:SetPoint("TOPLEFT", 3, -3)
+					rewardBorders[n] = border
+				end
+				return border
+			end
+
+			-- Equipment slots for each kind of item (rings and trinkets have two, the reward replaces the one with the lower item level)
+			local equipSlots = {
+				INVTYPE_HEAD = {1}, INVTYPE_NECK = {2}, INVTYPE_SHOULDER = {3}, INVTYPE_CHEST = {5}, INVTYPE_ROBE = {5}, INVTYPE_WAIST = {6},
+				INVTYPE_LEGS = {7}, INVTYPE_FEET = {8}, INVTYPE_WRIST = {9}, INVTYPE_HAND = {10}, INVTYPE_FINGER = {11, 12},
+				INVTYPE_TRINKET = {13, 14}, INVTYPE_CLOAK = {15}, INVTYPE_WEAPON = {16}, INVTYPE_2HWEAPON = {16}, INVTYPE_WEAPONMAINHAND = {16},
+				INVTYPE_SHIELD = {17}, INVTYPE_WEAPONOFFHAND = {17}, INVTYPE_HOLDABLE = {17},
+				INVTYPE_RANGED = {18}, INVTYPE_RANGEDRIGHT = {18}, INVTYPE_THROWN = {18}, INVTYPE_RELIC = {18},
+			}
+			local offHandTypes = {INVTYPE_SHIELD = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_HOLDABLE = true}
+
+			-- Function to check if a tooltip color is red (the game shows anything that stops you using an item in red, such as the
+			-- armor type, weapon skill, level or class)
+			local function IsRedText(color)
+				return color and color.r and color.r > 0.99 and color.g < 0.2 and color.b < 0.2
+			end
+
+			-- Function to check if you can use a reward (nothing in its tooltip is red, false if the tooltip can't be read, game versions that
+			-- can't read the tooltip use what the quest window says, which is what it colors the reward red for)
+			local function CanUseReward(index)
+				if not C_TooltipInfo or not C_TooltipInfo.GetQuestItem then
+					local void, void, void, void, isUsable = GetQuestItemInfo("choice", index)
+					return isUsable and true or false
+				end
+				local data = C_TooltipInfo.GetQuestItem("choice", index)
+				if not data or (canaccesstable and not canaccesstable(data)) or not data.lines then return false end
+				if canaccesstable and not canaccesstable(data.lines) then return false end -- (the game can restrict tooltip data)
+				for void, line in ipairs(data.lines) do
+					if canaccesstable and not canaccesstable(line) then return false end
+					if IsRedText(line.leftColor) or IsRedText(line.rightColor) then return false end
+				end
+				return true
+			end
+
+			-- Function to get the item level of an item link (nil if it's not known)
+			local function GetLinkItemLevel(link)
+				if not link then return end
+				local level = C_Item.GetDetailedItemLevelInfo(link)
+				if level and level > 0 then return level end
+			end
+
+			-- Function to get how many item levels a reward is above what you're wearing (nil if it's not an upgrade or you can't equip it)
+			-- An empty slot counts as item level 0, armor of a lighter type than what you're wearing in that slot is never an upgrade (such as
+			-- cloth for someone wearing plate), a two-handed weapon has to be above both hands and an off-hand item is never an upgrade while
+			-- you're using a two-handed weapon
+			-- What you're wearing in each slot (item level, 0 if the slot is empty, and armor type, 0 if it isn't cloth, leather, mail or
+			-- plate), found the first time a slot is needed for a reward window and kept until the next one (see HighlightBestReward)
+			local wornLevel, wornArmor = {}, {}
+			local function GetWorn(slot)
+				if not wornLevel[slot] then
+					local link = GetInventoryItemLink("player", slot)
+					wornLevel[slot], wornArmor[slot] = 0, 0
+					if link then
+						wornLevel[slot] = GetLinkItemLevel(link) or 0
+						local void, void, void, equipLoc, void, classID, subClassID = C_Item.GetItemInfoInstant(link)
+						if classID == Enum.ItemClass.Armor and subClassID and subClassID >= 1 and subClassID <= 4 then wornArmor[slot] = subClassID end
+						if slot == 16 then wornArmor.mainLoc = equipLoc end
+					end
+				end
+				return wornLevel[slot], wornArmor[slot]
+			end
+
+			local function GetRewardUpgrade(index)
+				local link = GetQuestItemLink("choice", index)
+				if not link or not C_Item.IsEquippableItem(link) then return end
+				local void, void, void, equipLoc, void, classID, subClassID = C_Item.GetItemInfoInstant(link)
+				local slots = equipSlots[equipLoc]
+				if not slots then return end
+				-- (the cheap checks first, the tooltip is only read for a reward that could be an upgrade)
+				if offHandTypes[equipLoc] then GetWorn(16); if wornArmor.mainLoc == "INVTYPE_2HWEAPON" then return end end
+				local level = GetLinkItemLevel(link)
+				if not level then return end
+				local isArmor = classID == Enum.ItemClass.Armor and subClassID >= 1 and subClassID <= 4 and equipLoc ~= "INVTYPE_CLOAK"
+				local replaced -- (the item level of what the reward would replace)
+				for void, slot in ipairs(slots) do
+					local equippedLevel, equippedSub = GetWorn(slot)
+					if isArmor and equippedSub > 0 and subClassID < equippedSub then
+						equippedLevel = math.huge -- (lighter armor than what you're wearing in this slot)
+					end
+					if not replaced or equippedLevel < replaced then replaced = equippedLevel end
+				end
+				if equipLoc == "INVTYPE_2HWEAPON" then replaced = math.max(replaced, (GetWorn(17))) end
+				if level > replaced and CanUseReward(index) then return level - replaced end
+			end
+
+			-- Function to highlight the best reward choice (an upgrade if there is one, otherwise the one that sells for the most, the reward is not chosen)
+			local function HighlightBestReward()
+
+				-- Hide existing borders
+				for i = 1, #rewardBorders do rewardBorders[i]:Hide() end
+
+				-- Only for quests in the quest window that have more than one reward to choose from
+				if LeaPlusLC["AutomateQuests"] ~= "On" or LeaPlusLC["AutoQuestHighlightReward"] ~= "On" then return end
+				if QuestInfoFrame.questLog or QuestInfoFrame.rewardsFrame ~= QuestInfoRewardsFrame or not QuestFrame:IsShown() then return end
+				local numChoices = GetNumQuestChoices()
+				if not numChoices or numChoices < 2 then return end
+
+				-- Find the sell value of each item reward and whether it's an upgrade (currency rewards are left out)
+				local bestValue, numBest, numItems, bestGain = 0, 0, 0, 0
+				wipe(wornLevel); wipe(wornArmor) -- (what you're wearing is found again for each reward window, see GetWorn)
+				for i = 1, numChoices do
+					rewardValues[i], rewardGains[i] = nil, nil
+					if GetQuestItemInfoLootType("choice", i) == 0 then
+						local void, void, count, quality, void, itemID = GetQuestItemInfo("choice", i)
+						itemID = itemID or QuestItemIDFromLink("choice", i)
+						if itemID then
+							local void, void, itemQuality, void, void, void, void, void, void, void, sellPrice = C_Item.GetItemInfo(itemID)
+							if not sellPrice then
+								-- Item is not cached yet so try again when it has loaded (if the same quest is still showing)
+								local questID = GetQuestID()
+								Item:CreateFromItemID(itemID):ContinueOnItemLoad(function()
+									if QuestFrame:IsShown() and GetQuestID() == questID then HighlightBestReward() end
+								end)
+								return
+							end
+							local value = sellPrice * math.max(count or 1, 1)
+							rewardValues[i] = value
+							rewardQualities[i] = quality and quality >= 0 and quality or itemQuality or 1
+							numItems = numItems + 1
+							if value > bestValue then
+								bestValue, numBest = value, 1
+							elseif value == bestValue and value > 0 then
+								numBest = numBest + 1
+							end
+							local gain = GetRewardUpgrade(i)
+							if gain then
+								rewardGains[i] = gain
+								if gain > bestGain then bestGain = gain end
+							end
+						end
+					end
+				end
+
+				-- The best reward is the biggest upgrade (if more than one is the same upgrade, the one that sells for the most of those),
+				-- otherwise the one that sells for the most (nothing is highlighted if none sell for anything or they all sell for the same)
+				local isUpgrade = bestGain > 0
+				if isUpgrade then
+					bestValue = -1
+					for i = 1, numChoices do
+						if rewardGains[i] == bestGain and rewardValues[i] > bestValue then bestValue = rewardValues[i] end
+					end
+				elseif bestValue == 0 or numBest == numItems then
+					return
+				end
+
+				-- Put a border in the reward's quality color around the best reward (or rewards if they're the same)
+				local n = 0
+				for void, button in ipairs(QuestInfoRewardsFrame.RewardButtons) do
+					if button:IsShown() and button.type == "choice" then
+						local index = button:GetID()
+						if rewardValues[index] == bestValue and (not isUpgrade or rewardGains[index] == bestGain) then
+							n = n + 1
+							local border = GetRewardBorder(n)
+							local r, g, b = C_Item.GetItemQualityColor(rewardQualities[index])
+							border:SetBackdropBorderColor(r, g, b, 1)
+							if isUpgrade then
+								border.icon:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
+								border.icon:SetVertexColor(0.2, 1, 0.2)
+							else
+								border.icon:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+								border.icon:SetVertexColor(1, 1, 1)
+							end
+							border:ClearAllPoints()
+							border:SetAllPoints(button)
+							border:SetFrameLevel(button:GetFrameLevel() + 2)
+							border:Show()
+						end
+					end
+				end
+
+			end
+
+			-- Highlight after the quest window shows a quest (offered quests and completed quests)
+			hooksecurefunc("QuestInfo_Display", HighlightBestReward)
 
 		end
 
@@ -8914,18 +11242,16 @@
 			----------------------------------------------------------------------
 
 			-- The list is saved as item IDs separated by commas in the order added (AutoSellExcludeList, same as before)
-			local entries, seen, selected, rows, rowByID = {}, {}, {}, {}, {} -- rowByID gives the row showing an item
+			-- The list panel is built by the shared list panel (see LeaPlusLC:CreateListPanel)
+			local entries, seen = {}, {}
 			local invalid = {} -- Item IDs the game says don't exist (only kept for the session)
 			local pendingAdd = {} -- Item IDs waiting for the game to load them before they can be checked and added (true if typed, "import" if imported)
 			local importLoad = {total = 0, done = 0, added = 0, already = 0, unsellable = 0, missing = 0} -- Imported items loading (the progress and the totals for the whole import)
 			local StartImportLoad -- Function to start showing the progress of imported items loading (defined further down)
-			local anchorID -- Item that was clicked last (shift click selects from here)
-			local ROW_HEIGHT = 20
-			local ID_X, NAME_X, ACTION_X, PRICE_X = 8, 80, 300, 388 -- Position of the item ID, item name, action and price columns in each row
 			local ACTION_W, PRICE_W = 80, 105 -- Width of the action and price columns
-			local RefreshList -- Function to refresh the list (defined further down)
-			local listOrder = {} -- Order the list is sorted in, with every entry (indexes into entries, set when the list is refreshed and used for export)
 			local UpdatePreview -- Function to update the item shown next to the new item box (defined further down)
+			local junkList -- The list panel (made further down)
+			local newID, previewID -- New item box and the item ID shown in the preview (nil if there isn't one)
 
 			-- Function to check an item ID (a whole number in the range used by the game)
 			local function ValidID(id)
@@ -9053,7 +11379,7 @@
 
 			-- Function to load the list (duplicates and anything that isn't an item ID are removed)
 			local function LoadList()
-				wipe(entries); wipe(seen); wipe(selected)
+				wipe(entries); wipe(seen)
 				local text = LeaPlusLC["AutoSellExcludeList"]
 				if type(text) == "string" then
 					for num in text:gmatch("%d+") do
@@ -9067,320 +11393,73 @@
 				SaveList()
 			end
 
-			-- Column headings (click to sort by that column, click again to reverse)
-			-- The list is always saved in the order added, sorting only changes how it's shown (the sort is saved between sessions)
-			local sortKeys = {"id", "name", "action", "price"}
-			local sortNum = LeaPlusLC["AutoSellSort"] or 1
-			local sortKey = sortKeys[math.ceil(sortNum / 2)] or "id"
-			local sortDesc = sortNum % 2 == 0
-			local sortHeadings = {}
-			local function SaveSort()
-				local num = 1
-				for i, key in ipairs(sortKeys) do
-					if key == sortKey then num = i * 2 - (sortDesc and 0 or 1) end
+			-- Item tooltip for the list (our own tooltip rather than GameTooltip, made the first time it's needed)
+			-- Only GameTooltip has supportsItemComparison set so this tooltip never shows the comparison tooltips for
+			-- equipped items, and nothing is written to GameTooltip (GameTooltip_SuppressAutomaticCompareItem writes a
+			-- field on to GameTooltip and only stops the always compare setting, not holding shift)
+			local listTooltip
+			local function ShowItemTooltip(owner, id)
+				if not id or invalid[id] then return end
+				if not listTooltip then
+					listTooltip = CreateFrame("GameTooltip", "LeaPlusSellJunkListTooltip", UIParent, "GameTooltipTemplate")
+					listTooltip:SetFrameStrata("TOOLTIP")
+					listTooltip:SetClampedToScreen(true)
 				end
-				LeaPlusLC["AutoSellSort"] = num
+				-- Same scale as GameTooltip (so it follows the Enhance tooltip scale setting, including changes made after it was created)
+				listTooltip:SetScale(GameTooltip:GetScale())
+				listTooltip:SetOwner(owner, "ANCHOR_NONE")
+				-- Tooltip goes on the same side of the panel as the panel's other tooltips
+				LeaPlusLC:AnchorTipToPanel(listTooltip, SellJunkListPanel)
+				listTooltip:SetItemByID(id)
+				listTooltip:Show()
 			end
+			local function HideItemTooltip() if listTooltip then listTooltip:Hide() end end
 
-			-- Function to show the sort arrow on the column the list is sorted by
-			local function UpdateSortArrows()
-				for key, heading in pairs(sortHeadings) do
-					local arrow = heading.arrow
-					if key == sortKey then
-						if arrow.SetVertexOffset then
-							-- Triangle (made by pulling two corners of a rectangle into a point)
-							for v = 1, 4 do arrow:SetVertexOffset(v, 0, 0) end
-							if sortDesc then
-								arrow:SetVertexOffset(LOWER_LEFT_VERTEX or 2, 3.5, 0)
-								arrow:SetVertexOffset(LOWER_RIGHT_VERTEX or 4, -3.5, 0)
-							else
-								arrow:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 3.5, 0)
-								arrow:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, -3.5, 0)
-							end
-						else
-							arrow:SetTexture(sortDesc and "Interface\\Buttons\\Arrow-Down-Up" or "Interface\\Buttons\\Arrow-Up-Up")
-						end
-						arrow:Show()
-					else
-						arrow:Hide()
-					end
+			-- Function to add an item to the list (returns true if it was added)
+			-- Only junk and white items that can be sold are added (anything else would do nothing in the list)
+			-- An item the game hasn't loaded yet is checked and added when it has loaded (see itemLoader)
+			local function AddItem(id)
+				if not ValidID(id) or not ItemExists(id) then
+					junkList.ShowMessage(L["Invalid item ID."])
+					return false
 				end
-			end
-
-			-- Function to create a column heading
-			local function MakeSortHeading(key, label, x)
-				local heading = CreateFrame("Button", nil, eb)
-				heading:SetPoint("TOPLEFT", eb, "TOPLEFT", x, -12)
-				heading.text = heading:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-				heading.text:SetPoint("LEFT", 0, 0)
-				heading.text:SetText(L[label])
-				heading:SetSize(heading.text:GetStringWidth() + 14, 14)
-				heading.arrow = heading:CreateTexture(nil, "ARTWORK")
-				if heading.arrow.SetVertexOffset then
-					heading.arrow:SetSize(7, 4)
-					heading.arrow:SetColorTexture(1, 0.82, 0)
-				else
-					heading.arrow:SetSize(12, 12)
-				end
-				heading.arrow:SetPoint("LEFT", heading.text, "RIGHT", 4, 0)
-				heading.arrow:Hide()
-				heading:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-				heading:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-				heading:SetScript("OnClick", function()
-					if sortKey ~= key then
-						sortKey, sortDesc = key, false
-					else
-						sortDesc = not sortDesc
-					end
-					SaveSort()
-					UpdateSortArrows()
-					RefreshList()
-				end)
-				sortHeadings[key] = heading
-			end
-			MakeSortHeading("id", "Item ID", 8 + ID_X)
-			NAME_X = math.max(NAME_X, ID_X + math.ceil(sortHeadings["id"]:GetWidth()) + 8) -- (the item column moves right if the item ID heading is long, such as in some languages)
-			MakeSortHeading("name", "Item", 8 + NAME_X)
-			MakeSortHeading("action", "Action", 8 + ACTION_X)
-			MakeSortHeading("price", "Price", 8 + PRICE_X)
-			UpdateSortArrows()
-
-			-- List (scrolling)
-			local listScroll = CreateFrame("ScrollFrame", nil, eb, "LeaPlusConfigurationPanelScrollFrameTemplate")
-			local NEW_GAP = 22 -- Space between the list and the new item row (the add an item heading goes in it)
-			listScroll:SetPoint("TOPLEFT", 8, -34)
-			listScroll:SetPoint("BOTTOMRIGHT", -29, 6 + ROW_HEIGHT + NEW_GAP)
-			listScroll:SetPanExtent(ROW_HEIGHT)
-			local listChild = CreateFrame("Frame", nil, listScroll)
-			listChild:SetSize(500, 1)
-			listScroll:SetScrollChild(listChild)
-			listScroll:HookScript("OnSizeChanged", function(self, width) listChild:SetWidth(width) end)
-
-			-- Message shown when the list is empty or nothing matches the search
-			local noMatch = eb:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			noMatch:SetPoint("TOPLEFT", listScroll, "TOPLEFT", ID_X, -4)
-			noMatch:Hide()
-
-			-- Hints shown on two lines at the bottom of the panel (centered on the back button)
-			local dragHint = SellJunkListPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			dragHint:SetPoint("BOTTOMLEFT", SellJunkListPanel, "BOTTOMLEFT", 16, 66)
-			dragHint:SetPoint("BOTTOMRIGHT", SellJunkListPanel.b, "BOTTOMLEFT", -10, 13) -- (stops before the back button)
-			dragHint:SetWordWrap(false)
-			dragHint:SetHeight(12)
-			dragHint:SetJustifyH("LEFT")
-			dragHint:SetJustifyV("MIDDLE")
-			dragHint:SetText(L["Drag an item from your bags onto the list to add it."])
-
-			local listHint = SellJunkListPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			listHint:SetPoint("BOTTOMLEFT", SellJunkListPanel, "BOTTOMLEFT", 16, 54)
-			listHint:SetPoint("BOTTOMRIGHT", SellJunkListPanel.b, "BOTTOMLEFT", -10, 1) -- (stops before the back button)
-			listHint:SetWordWrap(false)
-			listHint:SetHeight(12)
-			listHint:SetJustifyH("LEFT")
-			listHint:SetJustifyV("MIDDLE")
-			listHint:SetText(L["Right-click an item for more options."])
-
-			-- Function to show a message in the footer for a few seconds (used instead of printing to chat)
-			local hintR, hintG, hintB = listHint:GetTextColor()
-			local hintTimer
-			local function ShowMessage(text)
-				listHint:SetText(text)
-				listHint:SetTextColor(1, 0.5, 0.25)
-				if hintTimer then hintTimer:Cancel() end
-				hintTimer = C_Timer.NewTimer(3, function()
-					hintTimer = nil
-					listHint:SetText(L["Right-click an item for more options."])
-					listHint:SetTextColor(hintR, hintG, hintB)
-				end)
-			end
-
-			-- Function to scroll the list so an item can be seen (such as an item that has just been added)
-			-- (by item ID as refreshing the list can remove items and move the others)
-			-- (several can be given, such as items that have just been imported, the top one is scrolled to)
-			local function ScrollToEntries(ids)
-				C_Timer.After(0, function()
-					local row
-					for i, id in ipairs(ids) do
-						local r = rowByID[id]
-						if r and (not row or r.pos < row.pos) then row = r end
-					end
-					if not row then return end
-					local top, bottom = (row.pos - 1) * ROW_HEIGHT, row.pos * ROW_HEIGHT
-					local scroll, height = listScroll:GetVerticalScroll(), listScroll:GetHeight()
-					if top < scroll then
-						listScroll:SetVerticalScroll(top)
-					elseif bottom > scroll + height then
-						listScroll:SetVerticalScroll(math.min(bottom - height, listScroll:GetVerticalScrollRange()))
-					end
-				end)
-			end
-			local function ScrollToEntry(id) ScrollToEntries({id}) end
-
-			-- Brief gold flash on a row so you can see an item that has just been added (the same flash as jumping to a setting)
-			local rowFlash = CreateFrame("Frame", nil, listChild)
-			rowFlash:SetFrameLevel(listChild:GetFrameLevel() + 4)
-			rowFlash:Hide()
-			rowFlash.t = rowFlash:CreateTexture(nil, "OVERLAY")
-			rowFlash.t:SetAllPoints()
-			rowFlash.t:SetColorTexture(1, 0.82, 0, 0.35)
-			rowFlash.t:SetBlendMode("ADD")
-			local rowFlashAnim = rowFlash:CreateAnimationGroup()
-			for i, v in ipairs({{0, 1, 0.2}, {1, 0, 0.4}, {0, 1, 0.2}, {1, 0, 0.8}}) do
-				local a = rowFlashAnim:CreateAnimation("Alpha")
-				a:SetFromAlpha(v[1])
-				a:SetToAlpha(v[2])
-				a:SetDuration(v[3])
-				a:SetOrder(i)
-			end
-			rowFlashAnim:SetScript("OnFinished", function() rowFlash:Hide() end)
-			local flashID -- Item ID of the row that is flashing
-
-			-- Function to put the flash on the row showing an item (hidden if the item isn't shown, such as after it's removed)
-			local function AnchorFlash()
-				local row = flashID and rowByID[flashID]
-				if row then
-					rowFlash:ClearAllPoints()
-					rowFlash:SetAllPoints(row)
-				else
-					rowFlashAnim:Stop()
-					rowFlash:Hide()
-				end
-			end
-
-			-- Function to flash the row showing an item (waits a frame so the list has scrolled to it first)
-			local function FlashEntry(id)
-				flashID = id
-				C_Timer.After(0, function()
-					if flashID ~= id or not SellJunkListPanel:IsShown() then return end
-					rowFlashAnim:Stop()
-					AnchorFlash()
-					if rowByID[id] then
-						rowFlash:Show()
-						rowFlashAnim:Play()
-					end
-				end)
-			end
-
-			-- Function to get the number of selected entries
-			local function GetSelected()
-				local count = 0
-				for i, e in ipairs(entries) do
-					if selected[e.id] then count = count + 1 end
-				end
-				return count
-			end
-
-			----------------------------------------------------------------------
-			-- Search (shows only the items whose item ID or name contains the search text)
-			----------------------------------------------------------------------
-
-			local filter = ""
-			-- Search box sits on the tab row opposite the tabs
-			local searchBox = CreateFrame("EditBox", nil, eb)
-			searchBox:SetAutoFocus(false)
-			searchBox:SetFontObject("GameFontHighlight")
-			searchBox:SetTextColor(1, 1, 1)
-			searchBox:SetMaxLetters(100) -- (room for a long item name in quotes)
-			searchBox:SetSize(160, ROW_HEIGHT)
-			searchBox:SetPoint("BOTTOMRIGHT", eb, "TOPRIGHT", -3, 3)
-			searchBox.bg = searchBox:CreateTexture(nil, "BACKGROUND")
-			searchBox.bg:SetPoint("TOPLEFT", -3, 0)
-			searchBox.bg:SetPoint("BOTTOMRIGHT", 3, 0)
-			searchBox.bg:SetColorTexture(1, 1, 1, 0.07)
-			searchBox:SetScript("OnEscapePressed", searchBox.ClearFocus)
-			searchBox:SetScript("OnEnterPressed", searchBox.ClearFocus)
-
-			local searchIcon = searchBox:CreateTexture(nil, "OVERLAY")
-			searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-			searchIcon:SetVertexColor(0.6, 0.6, 0.6)
-			searchIcon:SetSize(14, 14)
-			searchIcon:SetPoint("LEFT", 2, -1)
-			local searchHint = searchBox:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			searchHint:SetPoint("LEFT", 19, 0)
-			searchHint:SetText(L["Search your list"])
-
-			-- Clear button (the game's usual round cross used in search boxes, shown when there is text)
-			local function AddClearButton(box, left, onClick)
-				box:SetTextInsets(left, 18, 0, 0)
-				local btn = CreateFrame("Button", nil, box)
-				btn:SetSize(14, 14)
-				btn:SetPoint("RIGHT", -3, 0)
-				btn:SetFrameLevel(box:GetFrameLevel() + 2)
-				btn.icon = btn:CreateTexture(nil, "OVERLAY")
-				btn.icon:SetSize(14, 14)
-				btn.icon:SetPoint("CENTER")
-				btn.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
-				btn.icon:SetAlpha(0.5)
-				btn:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-				btn:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
-				btn:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
-				btn:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER", 0, 0) end)
-				btn:SetScript("OnClick", onClick)
-				btn:Hide()
-				box:HookScript("OnTextChanged", function(self) btn:SetShown(self:GetText() ~= "") end)
-			end
-			AddClearButton(searchBox, 19, function() searchBox:SetText(""); searchBox:ClearFocus() end)
-
-			-- Function to check if an item matches the search
-			-- Search text in double quotes only matches that exact item name (the same as the auction house)
-			local exactName -- Item name to match exactly (lower case, nil if the search isn't in quotes)
-			local function Matches(e, lowerName)
-				if filter == "" then return true end
-				if exactName then return lowerName == exactName end
-				return tostring(e.id):find(filter, 1, true) or (lowerName and lowerName:find(filter, 1, true))
-			end
-
-			-- Function to clear the search (adding or showing an item clears it so the item is shown with the rest of the list)
-			local function ClearSearch()
-				if filter == "" then return end
-				filter, exactName = "", nil -- (set first so clearing the search box doesn't refresh the list again)
-				searchBox:SetText("")
-			end
-
-			-- Function to say an item is already in the list and show it (the search is cleared, then it's selected and scrolled to)
-			local function ShowExisting(id)
-				ShowMessage(L["That item is already in the list."])
 				if seen[id] then
-					ClearSearch()
-					wipe(selected)
-					selected[id] = true
-					anchorID = id
-					RefreshList()
-					ScrollToEntry(id)
-					FlashEntry(id)
+					junkList.ShowExisting(id)
+					return false
 				end
+				local name, quality, action = GetItemDetails(id)
+				if action == "invalid" then
+					junkList.ShowMessage(L["Invalid item ID."])
+					return false
+				elseif action == "loading" then
+					-- Nothing to say yet (the item is added or a message is shown when it has loaded)
+					pendingAdd[id] = true
+					return false
+				elseif action == "nosale" then
+					junkList.ShowMessage(L["That item cannot be sold."])
+					return false
+				elseif action == "incompat" then
+					junkList.ShowMessage(L["Only junk and white items can be added."])
+					return false
+				end
+				seen[id] = true
+				entries[#entries + 1] = {id = id}
+				junkList.ClearSearch()
+				SaveList()
+				junkList.Refresh()
+				junkList.ScrollToEntry(id)
+				junkList.FlashEntry(id)
+				return true
 			end
 
-			-- Update the list as you type (the selection is cleared so hidden items can't be removed by mistake)
-			searchBox:HookScript("OnTextChanged", function(self)
-				searchHint:SetShown(self:GetText() == "")
-				local text = strtrim(self:GetText()):lower()
-				if text ~= filter then
-					filter = text
-					exactName = text:match('^"(.+)"$')
-					wipe(selected)
-					anchorID = nil
-					RefreshList()
-					listScroll:SetVerticalScroll(0)
-				end
-			end)
-
-			-- Drop an item on the search box to search for it (its name is put in quotes so only that item is shown, it flashes if it's in the list)
-			local function SearchFromCursor()
+			-- Function to add the item on the cursor (dragged from your bags), returns true if there was one
+			local function AddFromCursor()
 				local cursorType, itemID = GetCursorInfo()
-				if cursorType ~= "item" or not itemID then return end
+				if cursorType ~= "item" or not itemID then return false end
 				ClearCursor()
-				local name = C_Item.GetItemInfo(itemID)
-				searchBox:SetText(name and ('"' .. name .. '"') or tostring(itemID))
-				searchBox:ClearFocus()
-				if seen[itemID] then
-					FlashEntry(itemID)
-				else
-					ShowMessage(L["That item is not in the list."])
-				end
+				AddItem(itemID)
+				return true
 			end
-			searchBox:SetScript("OnReceiveDrag", SearchFromCursor)
-			searchBox:HookScript("OnMouseDown", SearchFromCursor)
 
 			-- Function to create a gold outline that pulses while an item is held over a place it can be dropped
 			-- The outline hides when the item is dropped or let go (the cursor event is only watched while the outline is showing)
@@ -9405,643 +11484,386 @@
 				return glow
 			end
 
-			-- Search box outline
-			local searchGlow = MakeDropGlow(searchBox, 4, 1, 0.12)
-			searchBox.tiptitle = L["Search your list"]
-			searchBox.tiptext = L["Search the items in your list by item name or item ID.  Only the items that match are shown.|n|nPut a name in double quotes to only show items with exactly that name.  You can also drop an item from your bags here to search for it.|n|nThis does not search the game for new items.  To add an item, enter its item ID below the list or drop it on the list."]
-			searchBox:SetScript("OnEnter", function(self)
-				if GetCursorInfo() == "item" then
-					-- Holding an item shows the outline instead (it can be dropped here to search for it)
-					searchGlow:Show()
-				else
-					LeaPlusLC.TipSee(self, SellJunkListPanel) -- (beside the panel)
-				end
-			end)
-			searchBox:SetScript("OnLeave", function() searchGlow:Hide(); LeaPlusLC.HideTip() end)
-
 			-- List box outline (the whole box including the add an item row is one place to drop items)
 			-- Moving between parts of the box (rows, the list, the add an item row) keeps it showing
 			local listGlow = MakeDropGlow(eb, 0, 0, 0.06)
 			local function ListHoverEnter() if GetCursorInfo() == "item" then listGlow:Show() end end
 			local function ListHoverLeave() if not eb:IsMouseOver() then listGlow:Hide() end end
 
-			----------------------------------------------------------------------
-			-- New item row (fixed under the list)
-			----------------------------------------------------------------------
-
-			local newRow = CreateFrame("Frame", nil, eb)
-			newRow:SetHeight(ROW_HEIGHT)
-			newRow:SetPoint("BOTTOMLEFT", 8, 6)
-			newRow:SetPoint("BOTTOMRIGHT", -29, 6)
-
-			-- Heading for the new item row (lined up with the column headings)
-			local newHeading = LeaPlusLC:MakeTx(eb, "Add an item", 16, 0)
-			newHeading:ClearAllPoints()
-			newHeading:SetPoint("BOTTOMLEFT", newRow, "TOPLEFT", ID_X, 4)
-
-			-- Item ID box (one item at a time, several items can be added with import)
-			local newID = CreateFrame("EditBox", nil, newRow)
-			newID:SetAutoFocus(false)
-			newID:SetFontObject("GameFontHighlight")
-			newID:SetTextColor(1, 1, 1)
-			newID:SetHeight(ROW_HEIGHT)
-			newID:SetNumeric(true)
-			newID:SetMaxLetters(9) -- (the longest item ID the list accepts)
-			newID:SetPoint("LEFT", ID_X, 0)
-			newID:SetWidth(100)
-			newID.bg = newID:CreateTexture(nil, "BACKGROUND")
-			newID.bg:SetPoint("TOPLEFT", -3, 0)
-			newID.bg:SetPoint("BOTTOMRIGHT", 3, 0)
-			newID.bg:SetColorTexture(1, 1, 1, 0.07)
-			local idHint = newID:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			idHint:SetPoint("LEFT", 0, 0)
-			idHint:SetText(L["Item ID"])
-			AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
-			newID:SetScript("OnEscapePressed", newID.ClearFocus)
-			newID.tiptitle = L["Add an item"]
-			newID.tiptext = L["Enter an item ID, then press Enter or click Add.  You can also drop an item from your bags here.|n|nTo add several items at once, use the import and export button at the top right of the list."]
-			newID.tipnotes = {L["Only junk and white items that can be sold can be added."]}
-			newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, SellJunkListPanel) end) -- (beside the panel)
-			newID:SetScript("OnLeave", LeaPlusLC.HideTip)
-
-			-- Add button with a gold plus icon
-			local newAdd = LeaPlusLC:CreateButton("SellJunkAddButton", newRow, "Add", "LEFT", 0, 0, 0, 20, true, "")
-			newAdd:ClearAllPoints()
-			newAdd:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -6, 6) -- (bottom right corner of the list box, lined up with the new item row, so the item name is shown next to the item ID box)
-			newAdd.tiptext = L["Click to add the item to the list."]
-			newAdd.tipnotes = {L["Only junk and white items that can be sold can be added."]}
-			newAdd:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, SellJunkListPanel) end) -- (beside the panel)
-			newAdd:SetScript("OnLeave", LeaPlusLC.HideTip)
-			newAdd:SetPushedTextOffset(0, 0)
-			newAdd.icon = newAdd:CreateTexture(nil, "ARTWORK") -- (empty texture that holds the plus)
-			newAdd.icon:SetSize(10, 10)
-			for i, size in ipairs({{10, 2}, {2, 10}}) do
-				local bar = newAdd:CreateTexture(nil, "ARTWORK")
-				bar:SetColorTexture(1, 0.82, 0)
-				bar:SetSize(size[1], size[2])
-				bar:SetPoint("CENTER", newAdd.icon)
-			end
-			local addText = newAdd:GetFontString()
-			newAdd:SetWidth(ceil(10 + 5 + addText:GetStringWidth() + 20))
-			addText:ClearAllPoints()
-			addText:SetWidth(0)
-			addText:SetJustifyH("LEFT")
-			local addLeft = floor((newAdd:GetWidth() - (10 + 5 + addText:GetStringWidth())) / 2 + 0.5)
-			newAdd.icon:SetPoint("LEFT", newAdd, "LEFT", addLeft, 0)
-			addText:SetPoint("LEFT", newAdd.icon, "RIGHT", 5, 0)
-
-			-- Preview of the item that has been entered (name in its quality color and what will happen to it)
-			-- It has a faint background across the space between the item ID box and the add button (fainter than the item ID box so
-			-- it doesn't look like a box you can type in) and a grey hint while there's nothing to show
-			local previewBg = newRow:CreateTexture(nil, "BACKGROUND")
-			previewBg:SetPoint("TOPLEFT", newID, "TOPRIGHT", 7, 0)
-			previewBg:SetPoint("BOTTOMRIGHT", newAdd, "BOTTOMLEFT", -7, 0)
-			previewBg:SetColorTexture(1, 1, 1, 0.035)
-			local previewHint = newRow:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			previewHint:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-			previewHint:SetText(L["Item name"])
-
-			-- Hover area over the whole preview background (says the item name is filled in automatically so nobody tries to type in it)
-			-- While an item is showing, the item hover area sits on top of it so the strip shows the item tooltip instead
-			local previewArea = CreateFrame("Frame", nil, newRow)
-			previewArea:SetAllPoints(previewBg)
-			previewArea:EnableMouse(true)
-			previewArea.tiptitle = L["Item name"]
-			previewArea.tiptext = L["The name of the item for the item ID you enter is shown here, with what will happen to it.  It's filled in automatically and cannot be edited.|n|nWhen an item is shown, hover over it to see its tooltip."]
-			previewArea:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, SellJunkListPanel) end) -- (beside the panel)
-			previewArea:SetScript("OnLeave", LeaPlusLC.HideTip)
-			local preview = newRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-			preview:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-			preview:SetPoint("RIGHT", newAdd, "LEFT", -10, 0)
-			preview:SetJustifyH("LEFT")
-			preview:SetWordWrap(false)
-			local previewID -- Item ID shown in the preview (nil if there isn't one)
-
-			-- Hover area over the preview (hovering shows the item tooltip so you can check it's the right item before adding it)
-			-- It covers the whole preview background and is only shown while there's an item to show (the explanation tooltip shows otherwise)
-			local previewHit = CreateFrame("Frame", nil, newRow)
-			previewHit:SetAllPoints(previewArea) -- (the whole preview background, so the strip only has one tooltip at a time)
-			previewHit:EnableMouse(true)
-			previewHit:SetFrameLevel(previewArea:GetFrameLevel() + 1) -- (above the preview background hover area)
-			previewHit:Hide()
-			-- Hover highlight (the same plain tint as the list rows, across the whole preview background)
-			previewHit.hover = previewHit:CreateTexture(nil, "BACKGROUND")
-			previewHit.hover:SetAllPoints()
-			previewHit.hover:SetColorTexture(1, 1, 1, 0.08)
-			previewHit.hover:Hide()
-
-			-- Function to show the hover area while there's an item to show (not for item IDs the game says don't exist)
-			-- If the mouse is already over the strip, the tooltip changes to match (item tooltip or the explanation)
-			local function UpdatePreviewHit()
-				if not previewID or invalid[previewID] then
-					previewHit:Hide()
-					if previewArea:IsVisible() and previewArea:IsMouseOver() then previewArea:GetScript("OnEnter")(previewArea) end -- (shows the explanation)
-					return
-				end
-				previewHit:Show()
-				if previewHit:IsVisible() and previewHit:IsMouseOver() then previewHit:GetScript("OnEnter")(previewHit) end
-			end
-
-			local function RefreshPreview()
-				local text = newID:GetText()
-				idHint:SetShown(text == "")
-				previewID = nil
-				local id = tonumber(text)
-				if not id then preview:SetText("") return end
-				if not ValidID(id) then
-					preview:SetText(L["Invalid item ID."])
-					preview:SetTextColor(1, 0.3, 0.3)
-					return
-				end
-				previewID = id
-				local name, quality, action = GetItemDetails(id)
-				if action == "invalid" then
-					preview:SetText(L["Invalid item ID."])
-					preview:SetTextColor(1, 0.3, 0.3)
-				else
-					SetNameText(preview, name, quality, action)
-					if actionText[action] ~= "" then
-						preview:SetText(preview:GetText() .. "  |cff" .. actionHex[action] .. "(" .. actionText[action] .. ")|r")
-					end
-				end
-			end
-
-			-- Function to update the preview (the hint shows while there's nothing in the preview and the name can be hovered for the item tooltip)
-			UpdatePreview = function()
-				RefreshPreview()
-				previewHint:SetShown((preview:GetText() or "") == "")
-				UpdatePreviewHit()
-			end
-			newID:HookScript("OnTextChanged", UpdatePreview)
-
-			-- Function to add an item to the list (returns true if it was added)
-			-- Only junk and white items that can be sold are added (anything else would do nothing in the list)
-			-- An item the game hasn't loaded yet is checked and added when it has loaded (see itemLoader)
-			local function AddItem(id)
-				if not ValidID(id) or not ItemExists(id) then
-					ShowMessage(L["Invalid item ID."])
-					return false
-				end
-				if seen[id] then
-					ShowExisting(id)
-					return false
-				end
-				local name, quality, action = GetItemDetails(id)
-				if action == "invalid" then
-					ShowMessage(L["Invalid item ID."])
-					return false
-				elseif action == "loading" then
-					-- Nothing to say yet (the item is added or a message is shown when it has loaded)
-					pendingAdd[id] = true
-					return false
-				elseif action == "nosale" then
-					ShowMessage(L["That item cannot be sold."])
-					return false
-				elseif action == "incompat" then
-					ShowMessage(L["Only junk and white items can be added."])
-					return false
-				end
-				seen[id] = true
-				entries[#entries + 1] = {id = id}
-				ClearSearch()
-				SaveList()
-				RefreshList()
-				ScrollToEntry(id)
-				FlashEntry(id)
-				return true
-			end
-
-			-- Function to add the item ID in the new item box
-			local function CommitNew()
-				local id = tonumber(newID:GetText())
-				if not id then
-					ShowMessage(L["Invalid item ID."])
-					return
-				end
-				-- The box is cleared when the item was added (an item still loading clears it when it's added)
-				if AddItem(id) then newID:SetText("") end
-			end
-			newID:SetScript("OnEnterPressed", CommitNew)
-			newAdd:SetScript("OnClick", function() CommitNew(); newID:SetFocus() end)
-
-			-- Function to add the item on the cursor (dragged from your bags), returns true if there was one
-			local function AddFromCursor()
-				local cursorType, itemID = GetCursorInfo()
-				if cursorType ~= "item" or not itemID then return false end
-				ClearCursor()
-				AddItem(itemID)
-				return true
-			end
-
-			-- Items can be dropped on the list box, the list and the new item box
-			-- (the list box still moves the panel when dragged, the same as the rest of the panel)
-			local function StartPanelMove() SellJunkListPanel:StartMoving() end
-			local function StopPanelMove() SellJunkListPanel:GetScript("OnDragStop")(SellJunkListPanel) end
-			for i, frame in ipairs({eb, listChild}) do
-				frame:EnableMouse(true)
-				frame:RegisterForDrag("LeftButton")
-				frame:SetScript("OnDragStart", StartPanelMove)
-				frame:SetScript("OnDragStop", StopPanelMove)
-				frame:SetScript("OnReceiveDrag", AddFromCursor)
-				frame:SetScript("OnMouseUp", AddFromCursor)
-			end
-			newID:SetScript("OnReceiveDrag", AddFromCursor)
-			newID:HookScript("OnMouseDown", AddFromCursor)
-			-- The add button and column headings take dropped items too (clicking one with an item held adds the item instead of clicking it)
-			local dropButtons = {newAdd}
-			for key, heading in pairs(sortHeadings) do dropButtons[#dropButtons + 1] = heading end
-			for i, button in ipairs(dropButtons) do
-				local onClick = button:GetScript("OnClick")
-				button:SetScript("OnClick", function(self, ...)
-					if AddFromCursor() then return end
-					onClick(self, ...)
-				end)
-				button:SetScript("OnReceiveDrag", AddFromCursor)
-			end
-
-			-- Show the list box outline while an item is held over any part of the box (rows are hooked when they're made)
-			for i, frame in ipairs({eb, listChild, newID, newAdd}) do
-				frame:HookScript("OnEnter", ListHoverEnter)
-				frame:HookScript("OnLeave", ListHoverLeave)
-			end
-			for key, heading in pairs(sortHeadings) do
-				heading:HookScript("OnEnter", ListHoverEnter)
-				heading:HookScript("OnLeave", ListHoverLeave)
-			end
-
-			-- Import and export button at the top right of the list box (importing adds items, it never removes any)
-			local menuBtn = LeaPlusLC:CreateImportExport(SellJunkListPanel, eb, {
-				panelTitle = "Sell junk automatically", globref = "SellJunkImportPanel",
-				importItem = L["Import items"], exportItem = L["Export items"], importTitle = L["Import items"], exportTitle = L["Export items"],
-				countOne = L["1 item."], countMany = L["%d items."],
-				menuTip = L["Click to import a list of items or export your list."],
-				hint = L["Paste a list of item IDs here, one per line or separated by commas.|n|nAnything after an item ID on the same line is ignored (such as the item name).  For example:|n|n12345 Broken tooth|n67890 Light leather|n|nOnly junk and white items that can be sold are added.|n|nImporting adds these items to your list.  Nothing in your list is removed or changed."],
-				importTip = "Click to add the items to your list.|n|nYour list is not replaced.  Nothing in it is removed.",
-				backTip = "Click to go back to your list of exceptions.",
-				IsEmpty = function() return #entries == 0 end,
-				-- Export: one item per line, the item ID then the item name (so the list is easy to read)
-				Export = function()
-					local ids, texts = {}, {}
-					-- (in the same order as the list is sorted, the list is refreshed first so the order is up to date)
-					RefreshList()
-					for n, i in ipairs(listOrder) do
-						local e = entries[i]
-						ids[n] = e.id; texts[n] = (GetItemDetails(e.id)) -- (nil if the item hasn't loaded yet)
-					end
-					return LeaPlusLC:MakeExportText(ids, texts)
-				end,
-				-- Import: each item is an item ID, anything after it is ignored (only junk and white items that can be sold are added, the same as adding an item)
-				-- Items the game hasn't loaded yet are added when they've loaded (see itemLoader)
-				Import = function(text)
-					local added, already, missing, unsellable, waiting, done = {}, 0, 0, 0, 0, {}
-					LeaPlusLC:ReadImportList(text, function(id, rest, part)
-						id = id or tonumber(part:match("%d+")) -- (a part that doesn't start with an item ID uses the first number in it)
-						if not id or done[id] then return end
-						done[id] = true
-						if not ValidID(id) or not ItemExists(id) then
-							missing = missing + 1
-						elseif seen[id] or pendingAdd[id] == "import" then
-							already = already + 1 -- (or still loading from an earlier import)
-						else
-							local name, quality, action = GetItemDetails(id)
-							if action == "invalid" then
-								missing = missing + 1
-							elseif action == "loading" then
-								pendingAdd[id] = "import"
-								waiting = waiting + 1
-							elseif action == "nosale" or action == "incompat" then
-								unsellable = unsellable + 1
-							else
-								seen[id] = true
-								entries[#entries + 1] = {id = id}
-								added[#added + 1] = id
-							end
-						end
-					end)
-					if #added == 0 and waiting == 0 then
-						if already > 0 then return L["Those items are already in the list."] end
-						if unsellable > 0 then return L["Only junk and white items that can be sold can be added."] end
-						if missing > 0 then return L["Those item IDs don't exist."] end
-						return L["No item IDs were found."]
-					end
-					if #added > 0 then
-						ClearSearch()
-						SaveList()
-					end
-					return function()
-						RefreshList()
-						if #added > 0 then ScrollToEntries(added) end
-						ShowMessage(LeaPlusLC:ImportSummary(#added, waiting, already, unsellable, missing))
-						-- Items still loading are added when they've loaded if they can be sold (the progress is shown under the list)
-						if waiting > 0 then StartImportLoad(waiting, #added, already, unsellable, missing) end
-					end
-				end,
-			})
-
-			-- Help button next to the panel title (shows gold boxes over each part of the panel with a tip for each one)
-			LeaPlusLC:CreateHelpPlate(SellJunkListPanel, {
-				{
-					title = "Search your list",
-					tip = "Search the items in your list by item name or item ID.  This does not search the game for new items.|n|nPut a name in double quotes to only show items with exactly that name.|n|nYou can also drop an item from your bags here to search for it.",
-					region = searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
+			-- List panel
+			junkList = LeaPlusLC:CreateListPanel({
+				panel = SellJunkListPanel, box = eb, entries = entries, seen = seen, Save = SaveList, sortVar = "AutoSellSort",
+				columns = {{key = "id", label = "Item ID", x = 8}, {key = "name", label = "Item", x = 80, fit = true}, {key = "action", label = "Action", x = 300}, {key = "price", label = "Price", x = 388}},
+				text = {
+					searchHint = "Search your list",
+					searchTip = "Search the items in your list by item name or item ID.  Only the items that match are shown.|n|nPut a name in double quotes to only show items with exactly that name.  You can also drop an item from your bags here to search for it.|n|nThis does not search the game for new items.  To add an item, enter its item ID below the list or drop it on the list.",
+					listHint = "Right-click an item for more options.", topHint = "Drag an item from your bags onto the list to add it.",
+					alreadyInList = "That item is already in the list.", noMatch = "No items match your search.", emptyList = "The list is empty.",
+					addHeading = "Add an item", removeMany = "Remove %d items",
 				},
-				{
-					title = "Import and export",
-					tip = "Click to import a list of items or export your list.|n|nImporting does not replace your list.  Imported items are added to it.  Nothing is deleted.|n|nExported lists can be imported again, such as on another account or by a friend.",
-					region = menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
-				},
-				{
-					title = "Sorting",
-					tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.",
-					points = {{"TOPLEFT", eb, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", menuBtn, "BOTTOMLEFT", -4, -2}}, -- (stops before the import and export button)
-				},
-				{
-					title = "Exceptions",
-					tip = "Junk items in the list are kept.  White items in the list are sold.  The action column shows what will happen to each item.|n|nClick an item to select it.  Hold control to select more than one or hold shift to select a range.  Right-click for more options.|n|nHover over an item to see its tooltip.  Drop an item from your bags anywhere on the list to add it.",
-					region = listScroll, insets = {2, 1, 24, 0},
-				},
-				{
-					title = "Add an item",
-					tip = "Enter an item ID and press enter or click the add button.  To add several items at once, use the import and export button at the top right of the list.|n|nItem IDs can be found in item tooltips while this panel is showing.|n|nOnly junk and white items that can be sold are added.",
-					points = {{"TOPLEFT", newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", newRow, "BOTTOMRIGHT", 23, -4}},
-				},
-			})
-
-			----------------------------------------------------------------------
-			-- Removing items
-			----------------------------------------------------------------------
-
-			-- Function to remove the selected items
-			local function RemoveSelected()
-				for i = #entries, 1, -1 do
-					local e = entries[i]
-					if selected[e.id] then
-						seen[e.id] = nil
-						selected[e.id] = nil
-						tremove(entries, i)
-					end
-				end
-				SaveList()
-				RefreshList()
-			end
-
-			----------------------------------------------------------------------
-			-- List rows
-			----------------------------------------------------------------------
-
-			-- Right-click menu for a row (uses the Leatrix Plus pop-up list instead of the game's menu, see LeaPlusLC:CreatePopupList for why)
-			local rowMenu = LeaPlusLC:CreatePopupList(SellJunkListPanel)
-
-			-- Item tooltip for the list (our own tooltip rather than GameTooltip, made the first time it's needed)
-			-- Only GameTooltip has supportsItemComparison set so this tooltip never shows the comparison tooltips for
-			-- equipped items, and nothing is written to GameTooltip (GameTooltip_SuppressAutomaticCompareItem writes a
-			-- field on to GameTooltip and only stops the always compare setting, not holding shift)
-			local listTooltip
-			local function GetListTooltip()
-				if not listTooltip then
-					listTooltip = CreateFrame("GameTooltip", "LeaPlusSellJunkListTooltip", UIParent, "GameTooltipTemplate")
-					listTooltip:SetFrameStrata("TOOLTIP")
-					listTooltip:SetClampedToScreen(true)
-				end
-				return listTooltip
-			end
-
-			-- Function to show the item tooltip beside the panel (used by the list rows and the preview in the add an item row)
-			local function ShowItemTooltip(owner, id)
-				if not id or invalid[id] then return end
-				local tip = GetListTooltip()
-				-- Same scale as GameTooltip (so it follows the Enhance tooltip scale setting, including changes made after it was created)
-				tip:SetScale(GameTooltip:GetScale())
-				tip:SetOwner(owner, "ANCHOR_NONE")
-				-- Tooltip goes on the same side of the panel as the panel's other tooltips
-				LeaPlusLC:AnchorTipToPanel(tip, SellJunkListPanel)
-				tip:SetItemByID(id)
-				tip:Show()
-			end
-
-			-- Hovering over the preview in the add an item row shows the item tooltip
-			previewHit:SetScript("OnEnter", function(self) LeaPlusLC.HideTip(); self.hover:Show(); ShowItemTooltip(self, previewID) end)
-			previewHit:SetScript("OnLeave", function(self) self.hover:Hide(); if listTooltip then listTooltip:Hide() end end)
-			previewHit:SetScript("OnHide", function(self) self.hover:Hide(); if listTooltip and listTooltip:IsOwned(self) then listTooltip:Hide() end end)
-			-- Items can be dropped on the preview the same as the rest of the list box (the list box outline shows while an item is held over it)
-			previewHit:SetScript("OnReceiveDrag", AddFromCursor)
-			previewArea:SetScript("OnReceiveDrag", AddFromCursor)
-			previewArea:SetScript("OnMouseUp", AddFromCursor)
-			previewArea:HookScript("OnEnter", ListHoverEnter)
-			previewArea:HookScript("OnLeave", ListHoverLeave)
-			previewHit:SetScript("OnMouseUp", AddFromCursor)
-			previewHit:HookScript("OnEnter", ListHoverEnter)
-			previewHit:HookScript("OnLeave", ListHoverLeave)
-
-			local function RunMenuEntry(entry) entry.action() end
-
-			-- Function to show the right-click menu for a row (opens under the row where it was clicked)
-			local function ShowRowMenu(row)
-				local count = GetSelected()
-				local items
-				if count > 1 then
-					items = {{name = format(L["Remove %d items"], count), action = RemoveSelected}}
-				else
-					-- How many of the item are in your bags and banks (shown in grey, it can't be clicked)
-					-- Bank counts include the reagent bank and warband bank and are known without visiting the bank
-					local e = entries[row.index]
-					local inBags = e and C_Item.GetItemCount(e.id) or 0
-					local inBank = e and (C_Item.GetItemCount(e.id, true, false, true, true) - inBags) or 0
-					local countText = format(L["In bags: %d"], inBags)
-					if inBank > 0 then countText = countText .. "   " .. format(L["Bank: %d"], inBank) end
-					items = {
-						{name = countText, disabled = true},
-						{name = L["Remove"], action = RemoveSelected, divider = true},
-					}
-				end
-				local x = GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft()
-				rowMenu:Open(row, items, nil, RunMenuEntry, "TOPLEFT", "BOTTOMLEFT", x, 0) -- (nil as the entries never show a check)
-			end
-
-			-- Function to create a list row
-			local function GetRow(i)
-				if rows[i] then return rows[i] end
-				local row = CreateFrame("Button", nil, listChild)
-				row:SetHeight(ROW_HEIGHT)
-				row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
-				row:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_HEIGHT)
-				row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-				-- Hover highlight (a plain tint across the row)
-				local hover = row:CreateTexture(nil, "HIGHLIGHT")
-				hover:SetAllPoints()
-				hover:SetColorTexture(1, 1, 1, 0.08)
-
-				row.sel = row:CreateTexture(nil, "BACKGROUND")
-				row.sel:SetAllPoints()
-				row.sel:SetColorTexture(1, 0.82, 0, 0.25)
-				row.idText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.idText:SetPoint("LEFT", ID_X, 0)
-				row.idText:SetWidth(NAME_X - ID_X - 4)
-				row.idText:SetJustifyH("LEFT")
-				row.actionText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.actionText:SetPoint("LEFT", ACTION_X, 0)
-				row.actionText:SetWidth(ACTION_W)
-				row.actionText:SetJustifyH("LEFT")
-				row.actionText:SetWordWrap(false)
-				row.priceText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.priceText:SetPoint("LEFT", PRICE_X, 0)
-				row.priceText:SetWidth(PRICE_W)
-				row.priceText:SetJustifyH("LEFT")
-				row.priceText:SetWordWrap(false)
-				row.nameText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.nameText:SetPoint("LEFT", NAME_X, 0)
-				row.nameText:SetPoint("RIGHT", row, "LEFT", ACTION_X - 8, 0)
-				row.nameText:SetJustifyH("LEFT")
-				row.nameText:SetWordWrap(false)
-
-				-- Hovering over a row shows the item tooltip
-				row:SetScript("OnEnter", function(self)
-					local e = entries[self.index]
-					if e then ShowItemTooltip(self, e.id) end
-				end)
-				row:SetScript("OnLeave", function() if listTooltip then listTooltip:Hide() end end)
-
-				-- Items dropped on a row are added (the list box outline shows while an item is held over the row)
-				row:SetScript("OnReceiveDrag", AddFromCursor)
-				row:HookScript("OnEnter", ListHoverEnter)
-				row:HookScript("OnLeave", ListHoverLeave)
-
-				-- Click selects an item, ctrl click adds or removes an item, shift click selects a range, right-click shows the menu
-				row:SetScript("OnClick", function(self, button)
-					-- Clicking with an item on the cursor adds it
-					if AddFromCursor() then return end
-					if button ~= "RightButton" then rowMenu:Close() end
-					local e = entries[self.index]
-					if not e then return end
-					local id = e.id
-					if button == "RightButton" then
-						-- Right-click on a row that is not selected selects only that row
-						if not selected[id] then
-							wipe(selected)
-							selected[id] = true
-							anchorID = id
-							RefreshList()
-						end
-						ShowRowMenu(self)
-						return
-					end
-					local anchorRow = anchorID and rowByID[anchorID]
-					if IsShiftKeyDown() and anchorRow then
-						-- Shift click selects every item shown from the last clicked item to this one
-						wipe(selected)
-						local a, b = anchorRow.pos, self.pos
-						if a > b then a, b = b, a end
-						for p = a, b do
-							local r = rows[p]
-							if r and r:IsShown() and entries[r.index] then selected[entries[r.index].id] = true end
-						end
-					elseif IsControlKeyDown() then
-						-- Ctrl click adds the item to the selection or removes it
-						selected[id] = not selected[id] or nil
-						anchorID = id
-					else
-						-- Click selects only this item (clicking a selected item on its own clears the selection)
-						if selected[id] and GetSelected() == 1 then
-							selected[id] = nil
-						else
-							wipe(selected)
-							selected[id] = true
-						end
-						anchorID = id
-					end
-					RefreshList()
-				end)
-
-				rows[i] = row
-				return row
-			end
-
-			-- Function to refresh the list (only items that match the search are shown)
-			local order, sortValues, details = {}, {}, setmetatable({}, {__mode = "k"}) -- Order the items are shown in (indexes into entries), the value each item is sorted by and the details of each item (by entry)
-			local function SortOrder(a, b)
-				local va, vb = sortValues[a], sortValues[b]
-				if va == vb then return a < b end -- Same value so keep the order added
-				if sortDesc then return va > vb else return va < vb end
-			end
-
-			RefreshList = function()
-				-- Get the details of each item and remove items that cannot be sold, aren't junk or white or don't exist (only lists from before items were checked when added have these)
-				-- It's done here rather than at login so the game only loads the items when the list is shown
-				local removed = 0
-				for i = #entries, 1, -1 do
-					local e = entries[i]
-					local d = details[e] or {}
-					details[e] = d
+				exactSearch = true,
+				-- Items that cannot be sold, aren't junk or white or don't exist are removed (only lists from before items were checked when added have these)
+				-- It's done when the list is shown rather than at login so the game only loads the items when the list is shown
+				GetDetails = function(e, d)
 					d.name, d.quality, d.action, d.price = GetItemDetails(e.id)
 					d.lowerName = d.name and d.name:lower() -- (used for sorting and searching)
-					if d.action == "nosale" or d.action == "invalid" or d.action == "incompat" then
-						seen[e.id] = nil
-						selected[e.id] = nil
-						tremove(entries, i)
-						removed = removed + 1
-					end
-				end
-				if removed > 0 then
+					return d.action == "nosale" or d.action == "invalid" or d.action == "incompat"
+				end,
+				OnAutoRemoved = function(count)
 					SaveList()
-					ShowMessage(format(L["Removed %d items that cannot be sold automatically."], removed))
-				end
-				wipe(rowByID)
-				wipe(order)
-				wipe(sortValues)
-				for i, e in ipairs(entries) do
-					local d = details[e]
-					order[i] = i
-					if sortKey == "name" then
-						sortValues[i] = d.lowerName or "~"
-					elseif sortKey == "action" then
-						sortValues[i] = actionOrder[d.action]
-					elseif sortKey == "price" then
-						sortValues[i] = d.price or -1
-					else
-						sortValues[i] = e.id
-					end
-				end
-				table.sort(order, SortOrder)
-				listOrder = order
-				local r = 0
-				for void, i in ipairs(order) do
-					local e = entries[i]
-					local d = details[e]
-					if Matches(e, d.lowerName) then
-						r = r + 1
-						local row = GetRow(r)
-						row.index = i
-						row.pos = r
-						rowByID[e.id] = row
-						row.idText:SetText(e.id)
-						SetNameText(row.nameText, d.name, d.quality, d.action)
-						row.actionText:SetText(actionText[d.action])
-						local c = actionColor[d.action]
-						row.actionText:SetTextColor(c[1], c[2], c[3])
-						row.priceText:SetText(PriceText(d.price))
-						row.sel:SetShown(selected[e.id] and true or false)
-						row:Show()
-					end
-				end
-				for i = r + 1, #rows do
-					rows[i]:Hide()
-				end
-				listChild:SetHeight(math.max(r * ROW_HEIGHT, 1))
-				if r == 0 then
-					noMatch:SetText(filter ~= "" and L["No items match your search."] or L["The list is empty."])
-					noMatch:Show()
-				else
-					noMatch:Hide()
-				end
-				-- Rows may have moved so keep the flash on the right row
-				if rowFlash:IsShown() then AnchorFlash() end
+					junkList.ShowMessage(format(L["Removed %d items that cannot be sold automatically."], count))
+				end,
+				SortValue = function(key, e, d)
+					if key == "name" then return d.lowerName or "~" end
+					if key == "action" then return actionOrder[d.action] end
+					if key == "price" then return d.price or -1 end
+					return e.id
+				end,
+				MakeRow = function(row, x)
+					row.actionText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					row.actionText:SetPoint("LEFT", x.action, 0)
+					row.actionText:SetWidth(ACTION_W)
+					row.actionText:SetJustifyH("LEFT")
+					row.actionText:SetWordWrap(false)
+					row.priceText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					row.priceText:SetPoint("LEFT", x.price, 0)
+					row.priceText:SetWidth(PRICE_W)
+					row.priceText:SetJustifyH("LEFT")
+					row.priceText:SetWordWrap(false)
+					row.nameText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					row.nameText:SetPoint("LEFT", x.name, 0)
+					row.nameText:SetPoint("RIGHT", row, "LEFT", x.action - 8, 0)
+					row.nameText:SetJustifyH("LEFT")
+					row.nameText:SetWordWrap(false)
+				end,
+				UpdateRow = function(row, e, d)
+					SetNameText(row.nameText, d.name, d.quality, d.action)
+					row.actionText:SetText(actionText[d.action])
+					local c = actionColor[d.action]
+					row.actionText:SetTextColor(c[1], c[2], c[3])
+					row.priceText:SetText(PriceText(d.price))
+				end,
+				-- Hovering over a row shows the item tooltip
+				OnRowEnter = function(row, e) ShowItemTooltip(row, e.id) end,
+				OnRowLeave = HideItemTooltip,
+				-- Items dropped on a row are added (the list box outline shows while an item is held over the row)
+				OnRowMade = function(row)
+					row:SetScript("OnReceiveDrag", AddFromCursor)
+					row:HookScript("OnEnter", ListHoverEnter)
+					row:HookScript("OnLeave", ListHoverLeave)
+				end,
+				-- Clicking a row with an item on the cursor adds the item
+				OnRowPreClick = function(row, button) return AddFromCursor() end,
+				-- Right-click menu (how many of the item are in your bags and banks, then Remove)
+				RowMenu = function(row, e, count)
+					if count > 1 then return end -- (Remove for the selected items, the same as other lists)
+					-- How many of the item are in your bags and banks (shown in grey, it can't be clicked)
+					-- Bank counts include the reagent bank and warband bank and are known without visiting the bank
+					local inBags = C_Item.GetItemCount(e.id) or 0
+					local inBank = (C_Item.GetItemCount(e.id, true, false, true, true) or 0) - inBags
+					local countText = format(L["In bags: %d"], inBags)
+					if inBank > 0 then countText = countText .. "   " .. format(L["Bank: %d"], inBank) end
+					return {
+						{name = countText, disabled = true},
+						{name = L["Remove"], action = junkList.RemoveSelected, divider = true},
+					}
+				end,
 				-- Update the tooltip if the mouse is over a row whose item has just loaded
-				if listTooltip and listTooltip:IsShown() then
-					local owner = listTooltip:GetOwner()
-					if owner and owner:GetParent() == listChild and owner:IsMouseOver() then owner:GetScript("OnEnter")(owner) end
-				end
-			end
+				AfterRefresh = function()
+					if listTooltip and listTooltip:IsShown() then
+						local owner = listTooltip:GetOwner()
+						if owner and owner:GetParent() == junkList.listChild and owner:IsMouseOver() then owner:GetScript("OnEnter")(owner) end
+					end
+				end,
+				-- Add an item row (item ID box, preview of the item and the add button, items can also be dropped on the list)
+				BuildAddRow = function(core)
+					local newRow, ID_X = core.newRow, core.colX.id
+
+					-- Item ID box (one item at a time, several items can be added with import)
+					newID = CreateFrame("EditBox", nil, newRow)
+					newID:SetAutoFocus(false)
+					newID:SetFontObject("GameFontHighlight")
+					newID:SetTextColor(1, 1, 1)
+					newID:SetHeight(core.ROW_HEIGHT)
+					newID:SetNumeric(true)
+					newID:SetMaxLetters(9) -- (the longest item ID the list accepts)
+					newID:SetPoint("LEFT", ID_X, 0)
+					newID:SetWidth(100)
+					newID.bg = newID:CreateTexture(nil, "BACKGROUND")
+					newID.bg:SetPoint("TOPLEFT", -3, 0)
+					newID.bg:SetPoint("BOTTOMRIGHT", 3, 0)
+					newID.bg:SetColorTexture(1, 1, 1, 0.07)
+					local idHint = newID:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+					idHint:SetPoint("LEFT", 0, 0)
+					idHint:SetText(L["Item ID"])
+					core.AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
+					newID:SetScript("OnEscapePressed", newID.ClearFocus)
+					newID.tiptitle = L["Add an item"]
+					newID.tiptext = L["Enter an item ID, then press Enter or click Add.  You can also drop an item from your bags here.|n|nTo add several items at once, use the import and export button at the top right of the list."]
+					newID.tipnotes = {L["Only junk and white items that can be sold can be added."]}
+					newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, SellJunkListPanel) end) -- (beside the panel)
+					newID:SetScript("OnLeave", LeaPlusLC.HideTip)
+
+					-- Add button in the bottom right corner of the list box, lined up with the new item row (so the item name is shown next to the item ID box)
+					local newAdd = core.MakeAddButton("SellJunkAddButton", newRow)
+					newAdd:ClearAllPoints()
+					newAdd:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -6, 6)
+					newAdd.tiptext = L["Click to add the item to the list."]
+					newAdd.tipnotes = {L["Only junk and white items that can be sold can be added."]}
+
+					-- Preview of the item that has been entered (name in its quality color and what will happen to it)
+					-- It has a faint background across the space between the item ID box and the add button (fainter than the item ID box so
+					-- it doesn't look like a box you can type in) and a grey hint while there's nothing to show
+					local previewBg = newRow:CreateTexture(nil, "BACKGROUND")
+					previewBg:SetPoint("TOPLEFT", newID, "TOPRIGHT", 7, 0)
+					previewBg:SetPoint("BOTTOMRIGHT", newAdd, "BOTTOMLEFT", -7, 0)
+					previewBg:SetColorTexture(1, 1, 1, 0.035)
+					local previewHint = newRow:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+					previewHint:SetPoint("LEFT", newID, "RIGHT", 10, 0)
+					previewHint:SetText(L["Item name"])
+
+					-- Hover area over the whole preview background (says the item name is filled in automatically so nobody tries to type in it)
+					-- While an item is showing, the item hover area sits on top of it so the strip shows the item tooltip instead
+					local previewArea = CreateFrame("Frame", nil, newRow)
+					previewArea:SetAllPoints(previewBg)
+					previewArea:EnableMouse(true)
+					previewArea.tiptitle = L["Item name"]
+					previewArea.tiptext = L["The name of the item for the item ID you enter is shown here, with what will happen to it.  It's filled in automatically and cannot be edited.|n|nWhen an item is shown, hover over it to see its tooltip."]
+					previewArea:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, SellJunkListPanel) end) -- (beside the panel)
+					previewArea:SetScript("OnLeave", LeaPlusLC.HideTip)
+					local preview = newRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					preview:SetPoint("LEFT", newID, "RIGHT", 10, 0)
+					preview:SetPoint("RIGHT", newAdd, "LEFT", -10, 0)
+					preview:SetJustifyH("LEFT")
+					preview:SetWordWrap(false)
+
+					-- Hover area over the preview (hovering shows the item tooltip so you can check it's the right item before adding it)
+					-- It covers the whole preview background and is only shown while there's an item to show (the explanation tooltip shows otherwise)
+					local previewHit = CreateFrame("Frame", nil, newRow)
+					previewHit:SetAllPoints(previewArea) -- (the whole preview background, so the strip only has one tooltip at a time)
+					previewHit:EnableMouse(true)
+					previewHit:SetFrameLevel(previewArea:GetFrameLevel() + 1) -- (above the preview background hover area)
+					previewHit:Hide()
+					-- Hover highlight (the same plain tint as the list rows, across the whole preview background)
+					previewHit.hover = previewHit:CreateTexture(nil, "BACKGROUND")
+					previewHit.hover:SetAllPoints()
+					previewHit.hover:SetColorTexture(1, 1, 1, 0.08)
+					previewHit.hover:Hide()
+					previewHit:SetScript("OnEnter", function(self) LeaPlusLC.HideTip(); self.hover:Show(); ShowItemTooltip(self, previewID) end)
+					previewHit:SetScript("OnLeave", function(self) self.hover:Hide(); HideItemTooltip() end)
+					previewHit:SetScript("OnHide", function(self) self.hover:Hide(); if listTooltip and listTooltip:IsOwned(self) then listTooltip:Hide() end end)
+
+					-- Function to show the hover area while there's an item to show (not for item IDs the game says don't exist)
+					-- If the mouse is already over the strip, the tooltip changes to match (item tooltip or the explanation)
+					local function UpdatePreviewHit()
+						if not previewID or invalid[previewID] then
+							previewHit:Hide()
+							if previewArea:IsVisible() and previewArea:IsMouseOver() then previewArea:GetScript("OnEnter")(previewArea) end -- (shows the explanation)
+							return
+						end
+						previewHit:Show()
+						if previewHit:IsVisible() and previewHit:IsMouseOver() then previewHit:GetScript("OnEnter")(previewHit) end
+					end
+
+					local function RefreshPreview()
+						local idText = newID:GetText()
+						idHint:SetShown(idText == "")
+						previewID = nil
+						local id = tonumber(idText)
+						if not id then preview:SetText("") return end
+						if not ValidID(id) then
+							preview:SetText(L["Invalid item ID."])
+							preview:SetTextColor(1, 0.3, 0.3)
+							return
+						end
+						previewID = id
+						local name, quality, action = GetItemDetails(id)
+						if action == "invalid" then
+							preview:SetText(L["Invalid item ID."])
+							preview:SetTextColor(1, 0.3, 0.3)
+						else
+							SetNameText(preview, name, quality, action)
+							if actionText[action] ~= "" then
+								preview:SetText(preview:GetText() .. "  |cff" .. actionHex[action] .. "(" .. actionText[action] .. ")|r")
+							end
+						end
+					end
+
+					-- Function to update the preview (the hint shows while there's nothing in the preview and the name can be hovered for the item tooltip)
+					UpdatePreview = function()
+						RefreshPreview()
+						previewHint:SetShown((preview:GetText() or "") == "")
+						UpdatePreviewHit()
+					end
+					newID:HookScript("OnTextChanged", UpdatePreview)
+
+					-- Function to add the item ID in the new item box
+					local function CommitNew()
+						local id = tonumber(newID:GetText())
+						if not id then
+							core.ShowMessage(L["Invalid item ID."])
+							return
+						end
+						-- The box is cleared when the item was added (an item still loading clears it when it's added)
+						if AddItem(id) then newID:SetText("") end
+					end
+					newID:SetScript("OnEnterPressed", CommitNew)
+					newAdd:SetScript("OnClick", function() CommitNew(); newID:SetFocus() end)
+
+					-- Items can be dropped on the list box, the list, the new item box and the preview (the list box still moves the panel when dragged)
+					for i, frame in ipairs({eb, core.listChild, previewArea, previewHit}) do
+						frame:SetScript("OnReceiveDrag", AddFromCursor)
+						frame:SetScript("OnMouseUp", AddFromCursor)
+					end
+					newID:SetScript("OnReceiveDrag", AddFromCursor)
+					newID:HookScript("OnMouseDown", AddFromCursor)
+					-- The add button and column headings take dropped items too (clicking one with an item held adds the item instead of clicking it)
+					local dropButtons = {newAdd}
+					for key, heading in pairs(core.sortHeadings) do dropButtons[#dropButtons + 1] = heading end
+					for i, button in ipairs(dropButtons) do
+						local onClick = button:GetScript("OnClick")
+						button:SetScript("OnClick", function(self, ...)
+							if AddFromCursor() then return end
+							onClick(self, ...)
+						end)
+						button:SetScript("OnReceiveDrag", AddFromCursor)
+					end
+
+					-- Show the list box outline while an item is held over any part of the box (rows are hooked when they're made)
+					for i, frame in ipairs({eb, core.listChild, newID, newAdd, previewArea, previewHit}) do
+						frame:HookScript("OnEnter", ListHoverEnter)
+						frame:HookScript("OnLeave", ListHoverLeave)
+					end
+					for key, heading in pairs(core.sortHeadings) do
+						heading:HookScript("OnEnter", ListHoverEnter)
+						heading:HookScript("OnLeave", ListHoverLeave)
+					end
+
+					-- Drop an item on the search box to search for it (its name is put in quotes so only that item is shown, it flashes if it's in the list)
+					local searchBox = core.searchBox
+					local function SearchFromCursor()
+						local cursorType, itemID = GetCursorInfo()
+						if cursorType ~= "item" or not itemID then return end
+						ClearCursor()
+						local name = C_Item.GetItemInfo(itemID)
+						searchBox:SetText(name and ('"' .. name .. '"') or tostring(itemID))
+						searchBox:ClearFocus()
+						if seen[itemID] then
+							core.FlashEntry(itemID)
+						else
+							core.ShowMessage(L["That item is not in the list."])
+						end
+					end
+					searchBox:SetScript("OnReceiveDrag", SearchFromCursor)
+					searchBox:HookScript("OnMouseDown", SearchFromCursor)
+
+					-- Search box outline (holding an item over the search box shows the outline instead of the tooltip, it can be dropped there to search for it)
+					local searchGlow = MakeDropGlow(searchBox, 4, 1, 0.12)
+					searchBox:SetScript("OnEnter", function(self)
+						if GetCursorInfo() == "item" then
+							searchGlow:Show()
+						else
+							LeaPlusLC.TipSee(self, SellJunkListPanel) -- (beside the panel)
+						end
+					end)
+					searchBox:SetScript("OnLeave", function() searchGlow:Hide(); LeaPlusLC.HideTip() end)
+				end,
+				-- Import and export (importing adds items, it never removes any)
+				importExport = {
+					panelTitle = "Sell junk automatically", globref = "SellJunkImportPanel",
+					importItem = L["Import items"], exportItem = L["Export items"], importTitle = L["Import items"], exportTitle = L["Export items"],
+					countOne = L["1 item."], countMany = L["%d items."],
+					menuTip = L["Click to import a list of items or export your list."],
+					hint = L["Paste a list of item IDs here, one per line or separated by commas.|n|nAnything after an item ID on the same line is ignored (such as the item name).  For example:|n|n12345 Broken tooth|n67890 Light leather|n|nOnly junk and white items that can be sold are added.|n|nImporting adds these items to your list.  Nothing in your list is removed or changed."],
+					importTip = "Click to add the items to your list.|n|nYour list is not replaced.  Nothing in it is removed.",
+					backTip = "Click to go back to your list of exceptions.",
+					-- Export: one item per line, the item ID then the item name (in the same order as the list, so the list is easy to read)
+					Export = function()
+						local ids, texts = {}, {}
+						for n, i in ipairs(junkList.GetOrder()) do
+							local e = entries[i]
+							ids[n] = e.id; texts[n] = (GetItemDetails(e.id)) -- (nil if the item hasn't loaded yet)
+						end
+						return LeaPlusLC:MakeExportText(ids, texts)
+					end,
+					-- Import: each item is an item ID, anything after it is ignored (only junk and white items that can be sold are added, the same as adding an item)
+					-- Items the game hasn't loaded yet are added when they've loaded (see itemLoader)
+					Import = function(text)
+						local added, already, missing, unsellable, waiting, done = {}, 0, 0, 0, 0, {}
+						LeaPlusLC:ReadImportList(text, function(id, rest, part)
+							id = id or tonumber(part:match("%d+")) -- (a part that doesn't start with an item ID uses the first number in it)
+							if not id or done[id] then return end
+							done[id] = true
+							if not ValidID(id) or not ItemExists(id) then
+								missing = missing + 1
+							elseif seen[id] or pendingAdd[id] == "import" then
+								already = already + 1 -- (or still loading from an earlier import)
+							else
+								local name, quality, action = GetItemDetails(id)
+								if action == "invalid" then
+									missing = missing + 1
+								elseif action == "loading" then
+									pendingAdd[id] = "import"
+									waiting = waiting + 1
+								elseif action == "nosale" or action == "incompat" then
+									unsellable = unsellable + 1
+								else
+									seen[id] = true
+									entries[#entries + 1] = {id = id}
+									added[#added + 1] = id
+								end
+							end
+						end)
+						if #added == 0 and waiting == 0 then
+							if already > 0 then return L["Those items are already in the list."] end
+							if unsellable > 0 then return L["Only junk and white items that can be sold can be added."] end
+							if missing > 0 then return L["Those item IDs don't exist."] end
+							return L["No item IDs were found."]
+						end
+						if #added > 0 then
+							junkList.ClearSearch()
+							SaveList()
+						end
+						return function()
+							junkList.Refresh()
+							if #added > 0 then junkList.ScrollToEntries(added) end
+							junkList.ShowMessage(LeaPlusLC:ImportSummary(#added, waiting, already, unsellable, missing))
+							-- Items still loading are added when they've loaded if they can be sold (the progress is shown under the list)
+							if waiting > 0 then StartImportLoad(waiting, #added, already, unsellable, missing) end
+						end
+					end,
+				},
+				-- Help plate sections
+				HelpSections = function(core)
+					return {
+						{
+							title = "Search your list",
+							tip = "Search the items in your list by item name or item ID.  This does not search the game for new items.|n|nPut a name in double quotes to only show items with exactly that name.|n|nYou can also drop an item from your bags here to search for it.",
+							region = core.searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
+						},
+						{
+							title = "Import and export",
+							tip = "Click to import a list of items or export your list.|n|nImporting does not replace your list.  Imported items are added to it.  Nothing is deleted.|n|nExported lists can be imported again, such as on another account or by a friend.",
+							region = core.menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
+						},
+						{
+							title = "Sorting",
+							tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.",
+							points = {{"TOPLEFT", eb, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", core.menuBtn, "BOTTOMLEFT", -4, -2}}, -- (stops before the import and export button)
+						},
+						{
+							title = "Exceptions",
+							tip = "Junk items in the list are kept.  White items in the list are sold.  The action column shows what will happen to each item.|n|nClick an item to select it.  Hold control to select more than one or hold shift to select a range.  Right-click for more options.|n|nHover over an item to see its tooltip.  Drop an item from your bags anywhere on the list to add it.",
+							region = core.listScroll, insets = {2, 1, 24, 0},
+						},
+						{
+							title = "Add an item",
+							tip = "Enter an item ID and press enter or click the add button.  To add several items at once, use the import and export button at the top right of the list.|n|nItem IDs can be found in item tooltips while this panel is showing.|n|nOnly junk and white items that can be sold are added.",
+							points = {{"TOPLEFT", core.newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", core.newRow, "BOTTOMRIGHT", 23, -4}},
+						},
+					}
+				end,
+			})
 
 			-- Refresh the list when items the game hadn't loaded yet have loaded (watched while the panel is showing, and after it's
 			-- closed until imported items have finished loading)
@@ -10054,24 +11876,25 @@
 					SaveList() -- (the search is left as it is, the items are shown if they match it)
 				end
 				if SellJunkListPanel:IsShown() then
-					RefreshList()
+					junkList.Refresh()
 					UpdatePreview()
 				end
 			end
 			-- Imported items that are still loading (the progress is shown on the top hint line under the list)
 			-- If nothing loads for 10 seconds, the items still loading are left out (so the progress can't stay forever)
 			local importTimer, lastLoad -- (one timer that checks when an item last loaded, rather than a new timer for every item)
-			local dragR, dragG, dragB = dragHint:GetTextColor()
+			local topHint = junkList.topHint
+			local dragR, dragG, dragB = topHint:GetTextColor()
 			local function FinishImportLoad()
 				if importTimer then importTimer:Cancel(); importTimer = nil end
 				local notLoaded = 0
 				for id, kind in pairs(pendingAdd) do
 					if kind == "import" then pendingAdd[id] = nil; notLoaded = notLoaded + 1 end
 				end
-				dragHint:SetText(L["Drag an item from your bags onto the list to add it."])
-				dragHint:SetTextColor(dragR, dragG, dragB)
+				topHint:SetText(L["Drag an item from your bags onto the list to add it."])
+				topHint:SetTextColor(dragR, dragG, dragB)
 				local summary = LeaPlusLC:ImportSummary(importLoad.added, 0, importLoad.already, importLoad.unsellable, importLoad.missing + notLoaded) -- (the whole import)
-				if summary ~= "" then ShowMessage(summary) end
+				if summary ~= "" then junkList.ShowMessage(summary) end
 				importLoad.total, importLoad.done, importLoad.added, importLoad.already, importLoad.unsellable, importLoad.missing = 0, 0, 0, 0, 0, 0
 				if not SellJunkListPanel:IsShown() then itemLoader:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
 			end
@@ -10087,8 +11910,8 @@
 			-- Function to show the progress (or finish when every item has loaded)
 			local function ImportProgress()
 				if importLoad.done >= importLoad.total then FinishImportLoad() return end
-				dragHint:SetText(format(L["Loading imported items: %d of %d"], importLoad.done, importLoad.total))
-				dragHint:SetTextColor(1, 0.82, 0)
+				topHint:SetText(format(L["Loading imported items: %d of %d"], importLoad.done, importLoad.total))
+				topHint:SetTextColor(1, 0.82, 0)
 				lastLoad = GetTime()
 				if not importTimer then importTimer = C_Timer.NewTimer(10, CheckImportTimeout) end
 			end
@@ -10142,7 +11965,6 @@
 			end)
 			SellJunkListPanel:HookScript("OnShow", function()
 				itemLoader:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-				RefreshList()
 				UpdatePreview()
 			end)
 			SellJunkListPanel:HookScript("OnHide", function()
@@ -10151,11 +11973,8 @@
 					if kind ~= "import" then pendingAdd[id] = nil end
 				end
 				if importLoad.total == 0 then itemLoader:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
-				if listTooltip then listTooltip:Hide() end
-				rowFlashAnim:Stop(); rowFlash:Hide()
-				rowMenu:Close()
+				HideItemTooltip()
 				newID:ClearFocus()
-				searchBox:ClearFocus()
 			end)
 
 			-- Load the list on startup (the rows are made when the panel is shown)
@@ -10197,6 +12016,7 @@
 							void, void, Rarity, void, void, void, void, void, void, void, ItemPrice, classID = C_Item.GetItemInfo(CurrentItemLink)
 							-- Don't sell whitelisted items
 							local itemID = GetItemInfoFromHyperlink(CurrentItemLink)
+							local listedWhite = false -- White item in the item list (sold even if it's gear)
 							if itemID and whiteList[itemID] then
 								if Rarity == 0 then
 									-- Junk item to keep
@@ -10205,10 +12025,11 @@
 								elseif Rarity == 1 then
 									-- White item to sell
 									Rarity = 0
+									listedWhite = true
 								end
 							end
-							-- Exclude grey gear
-							if Rarity == 0 and classID and (classID == itemTypeWeapon or classID == itemTypeArmor) then -- Weapon or armor
+							-- Exclude grey gear (white gear in the item list is not grey gear, so it's still sold)
+							if Rarity == 0 and not listedWhite and classID and (classID == itemTypeWeapon or classID == itemTypeArmor) then -- Weapon or armor
 								local isSoulBound = C_Item.IsBound(ItemLocation:CreateFromBagAndSlot(BagID, BagSlot))
 								-- local isWarboundUntilEquipped = C_Item.IsBoundToAccountUntilEquip(ItemLocation:CreateFromBagAndSlot(BagID, BagSlot))
 								if not isSoulBound then
@@ -11421,14 +13242,16 @@
 				f:SetScript("OnHyperlinkEnter", ShowItemTip)
 				f:SetScript("OnHyperlinkLeave", HideItemTip)
 
-				-- Close when the cursor no longer holds the item (destroyed, put back or the game's window closed with escape)
+				-- Close when the cursor no longer holds the item (destroyed, put back or the game's window closed with escape), or
+				-- when it holds a different item (such as one swapped in from your bags), so the window never names one item while
+				-- yes destroys another (the game's own window is left showing)
 				f:SetScript("OnEvent", function(self)
-					if not CursorHasItem() then self:Hide() end
+					if not CursorHasItem() or select(3, GetCursorInfo()) ~= self.cursorLink then self:Hide() end
 				end)
 				f:SetScript("OnShow", function(self) self:RegisterEvent("CURSOR_CHANGED") end)
 				f:SetScript("OnHide", function(self)
 					self:UnregisterEvent("CURSOR_CHANGED")
-					self.dialog, self.link, self.linkType, self.location = nil, nil, nil, nil
+					self.dialog, self.link, self.linkType, self.location, self.cursorLink = nil, nil, nil, nil, nil
 					HideItemTip()
 				end)
 
@@ -11565,7 +13388,7 @@
 				f:SetHeight(math.max(height, dialog:GetHeight() or 0))
 
 				-- Remember the item for its tooltip, and which game window this one covers
-				f.link, f.linkType, f.location, f.dialog = link, linkType, location, dialog
+				f.link, f.linkType, f.location, f.dialog, f.cursorLink = link, linkType, location, dialog, select(3, GetCursorInfo())
 
 				-- Lock the Yes button for a moment if a delay is set for items of this quality, counting down on the button (so a
 				-- click meant for something else can't destroy the item; an item without a known quality is only locked when the
@@ -12010,8 +13833,8 @@
 			-- Custom sounds list (each entry is a sound file ID with a description)
 			-- Under the list is an empty row (fixed at the bottom of the box) that you can type into to add a new sound
 			-- Sounds in the list are edited in place (enter, tab or clicking away keeps the change, escape cancels it)
-			local entries, seen, selected, rows, rowOf, rowByID = {}, {}, {}, {}, {}, {} -- rowOf and rowByID give the row showing an entry (by index and by sound ID)
-			local anchorID -- Sound that was clicked last (shift click selects from here)
+			-- The list panel is built by the shared list panel (see LeaPlusLC:CreateListPanel)
+			local entries, seen = {}, {}
 			local ROW_HEIGHT = 20
 			local ID_X, NOTE_X = 8, 112 -- Position of the sound ID and description columns in each row
 			local ID_W = 92 -- Width of the sound ID boxes (room for 8 digits with the clear button showing)
@@ -12020,8 +13843,10 @@
 			local soundStatus = {} -- Whether each sound file ID could be played (true or false, nil if not checked yet, only kept for the session)
 			local playHandle, playTicker, remuteID, playID, playSource -- What is playing ("new" for the new sound row or "list" for a sound in the list)
 			local StartSoundCheck -- Function to check sounds that haven't been checked (defined further down)
-			local RefreshList -- Function to refresh the list (defined further down)
-			local listOrder = {} -- Order the list is sorted in, with every entry (indexes into entries, set when the list is refreshed and used for export)
+			local ShowPlaying, StopPlay, TogglePlay -- Functions for playing sounds (defined further down)
+			local StartEdit, FinishAllEditing, UseFileNames, RemoveSelected -- Functions for the list rows (defined further down)
+			local inline -- Box for editing a description in the list (made further down)
+			local muteList -- The list panel (made further down)
 
 			-- Function to check a sound file ID (a whole number in the range used by the game)
 			local function ValidID(id)
@@ -12111,7 +13936,8 @@
 			-- Function to load the entries from the saved list
 			-- The old list (MuteCustomList, a string where every number was a sound file ID) is imported once and then deleted
 			local function LoadList()
-				wipe(entries); wipe(seen); wipe(selected)
+				wipe(entries); wipe(seen)
+				if muteList then wipe(muteList.selected) end
 				ParseSavedList(LeaPlusLC["MuteCustomSoundList"])
 				if type(LeaPlusDB["MuteCustomList"]) == "string" then
 					ParseList(LeaPlusDB["MuteCustomList"])
@@ -12136,95 +13962,6 @@
 				return box
 			end
 
-			-- Column headings (click to sort by that column, click again to reverse)
-			-- The list is always saved in the order added, sorting only changes how it's shown (the sort is saved between sessions)
-			local sortKey, sortDesc -- Column the list is sorted by ("id" or "note") and whether it's reversed
-			local sortHeadings = {}
-
-			-- Sort is saved as a number (1 and 2 for sound ID, 3 and 4 for description, even numbers are reversed, sound ID is the default)
-			local sortKeys = {"id", "note"}
-			local sortNum = LeaPlusLC["MuteCustomSort"] or 1
-			sortKey = sortKeys[math.ceil(sortNum / 2)] or "id"
-			sortDesc = sortNum % 2 == 0
-			local function SaveSort()
-				local num = 1
-				for i, key in ipairs(sortKeys) do
-					if key == sortKey then num = i * 2 - (sortDesc and 0 or 1) end
-				end
-				LeaPlusLC["MuteCustomSort"] = num
-			end
-
-			-- Function to show the sort arrow on the column the list is sorted by
-			local function UpdateSortArrows()
-				for key, heading in pairs(sortHeadings) do
-					local arrow = heading.arrow
-					if key == sortKey then
-						if arrow.SetVertexOffset then
-							-- Triangle (made by pulling two corners of a rectangle into a point)
-							for v = 1, 4 do arrow:SetVertexOffset(v, 0, 0) end
-							if sortDesc then
-								arrow:SetVertexOffset(LOWER_LEFT_VERTEX or 2, 3.5, 0)
-								arrow:SetVertexOffset(LOWER_RIGHT_VERTEX or 4, -3.5, 0)
-							else
-								arrow:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 3.5, 0)
-								arrow:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, -3.5, 0)
-							end
-						else
-							arrow:SetTexture(sortDesc and "Interface\\Buttons\\Arrow-Down-Up" or "Interface\\Buttons\\Arrow-Up-Up")
-						end
-						arrow:Show()
-					else
-						arrow:Hide()
-					end
-				end
-			end
-
-			-- Function to create a column heading
-			local function MakeSortHeading(key, label, point, relativeTo, relativePoint, x, y)
-				local heading = CreateFrame("Button", nil, eb)
-				heading:SetPoint(point, relativeTo, relativePoint, x, y)
-				heading.text = heading:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-				heading.text:SetPoint("LEFT", 0, 0)
-				heading.text:SetText(L[label])
-				heading:SetSize(heading.text:GetStringWidth() + 14, 14)
-				heading.arrow = heading:CreateTexture(nil, "ARTWORK")
-				if heading.arrow.SetVertexOffset then
-					heading.arrow:SetSize(7, 4)
-					heading.arrow:SetColorTexture(1, 0.82, 0)
-				else
-					heading.arrow:SetSize(12, 12)
-				end
-				heading.arrow:SetPoint("LEFT", heading.text, "RIGHT", 4, 0)
-				heading.arrow:Hide()
-				heading:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-				heading:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-				heading:SetScript("OnClick", function()
-					if sortKey ~= key then
-						sortKey, sortDesc = key, false
-					else
-						sortDesc = not sortDesc
-					end
-					SaveSort()
-					UpdateSortArrows()
-					RefreshList()
-				end)
-				sortHeadings[key] = heading
-			end
-			MakeSortHeading("id", "Sound ID", "TOPLEFT", eb, "TOPLEFT", 16, -12)
-			MakeSortHeading("note", "Description", "TOPLEFT", eb, "TOPLEFT", 8 + NOTE_X, -12)
-			UpdateSortArrows()
-
-			-- List (scrolling)
-			local listScroll = CreateFrame("ScrollFrame", nil, eb, "LeaPlusConfigurationPanelScrollFrameTemplate")
-			local NEW_GAP = 22 -- Space between the list and the new sound row (the add a sound heading goes in it)
-			listScroll:SetPoint("TOPLEFT", 8, -34)
-			listScroll:SetPoint("BOTTOMRIGHT", -29, 6 + ROW_HEIGHT + NEW_GAP)
-			listScroll:SetPanExtent(ROW_HEIGHT)
-			local listChild = CreateFrame("Frame", nil, listScroll)
-			listChild:SetSize(500, 1)
-			listScroll:SetScrollChild(listChild)
-			listScroll:HookScript("OnSizeChanged", function(self, width) listChild:SetWidth(width) end)
-
 			-- Function to show the sound ID in red if the sound is invalid (such as sounds removed from the game)
 			local function SetIDColor(row, id)
 				if soundStatus[id] == false then
@@ -12232,6 +13969,193 @@
 				else
 					row.idText:SetTextColor(1, 1, 1)
 				end
+			end
+
+			-- List panel
+			muteList = LeaPlusLC:CreateListPanel({
+				panel = MuteCustomPanel, box = eb, entries = entries, seen = seen, Save = SaveList, sortVar = "MuteCustomSort",
+				columns = {{key = "id", label = "Sound ID", x = ID_X}, {key = "note", label = "Description", x = NOTE_X}},
+				text = {
+					searchHint = "Search muted sounds",
+					searchTip = "Search the sounds in your list by sound ID or description.  Only the sounds that match are shown.|n|nThis does not search the game for new sounds.  To add a sound, enter its sound ID below the list.",
+					listHint = "Right-click a sound for more options.", topHint = "Click a sound to play it and click again to stop it.",
+					alreadyInList = "That sound is already in the list.", noMatch = "No sounds match your search.",
+					addHeading = "Add a sound", removeMany = "Remove %d sounds",
+				},
+				searchLetters = 50,
+				-- The description is searched and sorted
+				GetDetails = function(e, d) d.lowerName = e.note:lower() end,
+				SortValue = function(key, e, d) if key == "note" then return d.lowerName end return e.id end,
+				MakeRow = function(row, x)
+					row.noteText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					row.noteText:SetPoint("LEFT", x.note, 0)
+					row.noteText:SetPoint("RIGHT", NOTE_RIGHT, 0)
+					row.noteText:SetJustifyH("LEFT")
+					row.noteText:SetWordWrap(false)
+				end,
+				UpdateRow = function(row, e, d, index)
+					row.noteText:SetText(e.note)
+					SetIDColor(row, e.id)
+					row.noteText:SetShown(inline.index ~= index)
+				end,
+				-- Clicking the list finishes any editing first
+				OnRowPreClick = function() FinishAllEditing() end,
+				-- Clicking a sound on its own selects it and plays it (clicking the sound that is playing stops it)
+				OnPlainClick = function(row, e) TogglePlay(e.id, "list") end,
+				-- Double-click does nothing more than the first click did (so the sound isn't stopped straight after it started)
+				-- WoW treats any two quick clicks as a double-click (such as a left-click then a right-click) so those are handled as a normal click
+				OnRowMade = function(row)
+					row:SetScript("OnDoubleClick", function(self, button)
+						if button ~= "LeftButton" or self.lastButton ~= "LeftButton" then
+							self:GetScript("OnClick")(self, button)
+							return
+						end
+						self.lastButton = nil
+					end)
+				end,
+				-- Right-click menu for a row (play, edit, set the description to the file name and remove)
+				RowMenu = function(row, e, count)
+					local items
+					if count > 1 then
+						items = {
+							{name = format(L["Set %d descriptions to file names"], count), action = function()
+								local list = {}
+								for void, x in ipairs(entries) do
+									if muteList.selected[x.id] then list[#list + 1] = x end
+								end
+								UseFileNames(list)
+							end},
+							{name = format(L["Remove %d sounds"], count), action = RemoveSelected, divider = true},
+						}
+					else
+						local index = row.index
+						items = {
+							{name = (playHandle and playSource == "list" and playID == e.id) and L["Stop"] or L["Play"], action = function() TogglePlay(e.id, "list") end},
+							{name = L["Edit description"], action = function() StartEdit(index) end},
+							{name = L["Set description to file name"], action = function() UseFileNames({e}) end},
+							{name = L["Remove"], action = RemoveSelected, divider = true},
+						}
+					end
+					return items
+				end,
+				-- Removed sounds are stopped if they're playing and unmuted (they were muted by this list)
+				OnRemove = function(e)
+					if playSource == "list" and playID == e.id then StopPlay() end
+					if LeaPlusLC["MuteGameSounds"] == "On" then UnmuteSoundFile(e.id) end
+				end,
+				-- A removed sound that is also in a checked box in the general or mounts tab is muted again
+				AfterRemove = function()
+					if LeaPlusLC["MuteGameSounds"] == "On" and LeaPlusLC.SetupMuteTables then LeaPlusLC.SetupMuteTables() end
+				end,
+				-- Rows show different sounds as the list scrolls so put the playing note on the right row
+				AfterFill = function() if ShowPlaying then ShowPlaying() end end,
+				-- Scrolling the list finishes editing a description (the row being edited shows a different sound as the list scrolls)
+				OnListScroll = function() if inline and inline.index then FinishAllEditing() end end,
+				-- Check any sounds that haven't been checked yet
+				AfterRefresh = function() StartSoundCheck() end,
+				-- The add a sound row is made further down
+				BuildAddRow = function() end,
+				-- Import and export (importing adds sounds, it never removes any)
+				importExport = {
+					panelTitle = "Mute game sounds", globref = "MuteImportPanel",
+					importItem = L["Import sounds"], exportItem = L["Export sounds"], importTitle = L["Import sounds"], exportTitle = L["Export sounds"],
+					countOne = L["1 sound."], countMany = L["%d sounds."],
+					menuTip = L["Click to import a list of sounds or export your list.|n|nYou can use this to copy your list to or from the muted sounds in Leatrix Sounds."],
+					hint = L["Paste a list of sounds here, one per line or separated by commas.|n|nEach sound is a sound ID, optionally followed by a description.  For example:|n|n12345 Door creak|n67890 Footstep|n|nImporting adds these sounds to your list.  Nothing in your list is removed or changed.|n|nYou can also paste a list of muted sounds exported from Leatrix Sounds."],
+					importTip = "Click to add the sounds to your list.|n|nYour list is not replaced.  Nothing in it is removed, and sounds already in it keep their descriptions.",
+					backTip = "Click to go back to your list of muted sounds.",
+					-- Export: one sound per line, the sound ID then the description (sounds without a description are just the sound ID)
+					Export = function()
+						local ids, texts = {}, {}
+						-- (in the same order as the list is sorted)
+						for n, i in ipairs(muteList.GetOrder()) do
+							local e = entries[i]
+							ids[n] = e.id; texts[n] = e.note ~= "-" and e.note or nil
+						end
+						return LeaPlusLC:MakeExportText(ids, texts)
+					end,
+					-- Import: each sound is a sound ID then an optional description (lists in the old format, numbers anywhere in the text, are read as before)
+					Import = function(text)
+						local first, already, done = #entries + 1, 0, {} -- (done is the sound IDs already read, each one is only counted once)
+						LeaPlusLC:ReadImportList(text, function(id, rest, part)
+							if id then
+								if not ValidID(id) or done[id] then return end
+								done[id] = true
+								if seen[id] then already = already + 1 return end
+								-- Sound file paths in the description are shortened to the file name
+								local note = rest ~= "" and CleanTypedNote((rest:gsub("[^%s\"']+", TidyFileName))) or "-"
+								seen[id] = true
+								entries[#entries + 1] = {id = id, note = note}
+							else
+								-- Old format (every number is a sound ID and the rest is the description)
+								for n in part:gmatch("%d+") do
+									local num = tonumber(n)
+									if ValidID(num) and not done[num] then
+										done[num] = true
+										if seen[num] then already = already + 1 end
+									end
+								end
+								ParseList(part)
+							end
+						end)
+						local added = #entries - first + 1
+						if added == 0 then
+							return already > 0 and L["Those sounds are already in the list."] or L["No sound IDs were found."]
+						end
+						-- New sounds are muted straight away if the option is enabled (they're checked in the background when the list is shown)
+						if LeaPlusLC["MuteGameSounds"] == "On" then
+							for i = first, #entries do MuteSoundFile(entries[i].id) end
+						end
+						muteList.ClearSearch()
+						SaveList()
+						return function()
+							muteList.Refresh()
+							if entries[first] then muteList.ScrollToEntry(entries[first].id) end -- (the first sound added)
+							muteList.ShowMessage(LeaPlusLC:ImportSummary(added, 0, already, 0, 0))
+						end
+					end,
+				},
+				-- Help plate sections (the sound finder button is added to them when it's made, see Sound finder)
+				HelpSections = function(core)
+					return {
+						{
+							title = "Search muted sounds",
+							tip = "Search the sounds in your list by sound ID or description.  This does not search the game for new sounds.",
+							region = core.searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
+						},
+						{
+							title = "Import and export",
+							tip = "Click to import a list of sounds or export your list.|n|nImporting does not replace your list.  Imported sounds are added to it, and sounds already in your list keep their descriptions.|n|nExported lists can be imported again, such as on another account or by a friend.|n|nYou can also use this to copy your list to or from the muted sounds in Leatrix Sounds.",
+							region = core.menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
+						},
+						{
+							title = "Sorting",
+							tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.|n|nWhile a sound from the list is playing, a stop button is shown here so you can stop it even if it's scrolled out of view.",
+							points = {{"TOPLEFT", eb, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", core.menuBtn, "BOTTOMLEFT", -4, -2}}, -- (stops before the menu button)
+						},
+						{
+							title = "Muted sounds",
+							tip = "Sounds in the list are muted while Mute game sounds is enabled.|n|nClick a sound to play it and click it again to stop it.  Hold control to select more than one sound or hold shift to select a range.  Right-click for more options such as editing and removing sounds.|n|nSound IDs shown in red could not be played and may have been removed from the game.",
+							region = core.listScroll, insets = {2, 1, 24, 0},
+						},
+						{
+							title = "Add a sound",
+							tip = "Enter a sound file ID and press enter to move to the description box, then press enter again to add the sound.  You can also click the add button.|n|nClick the play button to hear the sound before you add it.  Scroll the mousewheel over the sound ID box to play the neighbouring sound files.|n|nIf Leatrix Sounds is installed, the sound file name is suggested as the description.  Type your own description to replace it.",
+							points = {{"TOPLEFT", core.newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", core.newRow, "BOTTOMRIGHT", 23, -4}},
+						},
+					}
+				end,
+			})
+
+			-- Parts and functions of the list panel (used further down, the hints are also moved by the sound finder button)
+			local RefreshList, ShowMessage, ClearSearch, ShowExisting, FlashEntry = muteList.Refresh, muteList.ShowMessage, muteList.ClearSearch, muteList.ShowExisting, muteList.FlashEntry
+			local rowByID, listChild, menuBtn = muteList.rowByID, muteList.listChild, muteList.menuBtn
+			local newRow, playHint, listHint = muteList.newRow, muteList.topHint, muteList.listHint
+
+			-- Function to scroll the list so a sound can be seen (by its position in the list, such as a sound that has just been added)
+			local function ScrollToEntry(index)
+				local e = entries[index]
+				if e then muteList.ScrollToEntry(e.id) end
 			end
 
 			-- Function to update the sound ID color of a sound (only the row showing it, if there is one)
@@ -12375,8 +14299,6 @@
 				checkIndex = 1 -- (the list may have changed)
 				if MuteCustomPanel:IsShown() and SoundOn() and NextCheck() then soundChecker:Show() end
 			end
-			-- The list rows are made when the panel is shown (not at login) and refreshing starts checking any sounds that haven't been checked
-			MuteCustomPanel:HookScript("OnShow", function() RefreshList() end)
 
 			-- Function to check a sound straight away and run a function when it has been checked
 			local function CheckNow(id, func)
@@ -12390,231 +14312,10 @@
 				return soundStatus[id] == nil and SoundOn()
 			end
 
-			-- Hints shown on two lines next to the buttons at the bottom of the panel (centered on the back button)
-			local playHint = MuteCustomPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			playHint:SetPoint("BOTTOMLEFT", MuteCustomPanel, "BOTTOMLEFT", 16, 66)
-			playHint:SetPoint("BOTTOMRIGHT", MuteCustomPanel.b, "BOTTOMLEFT", -10, 13) -- (stops before the buttons)
-			playHint:SetWordWrap(false)
-			playHint:SetHeight(12)
-			playHint:SetJustifyH("LEFT")
-			playHint:SetJustifyV("MIDDLE")
-			playHint:SetText(L["Click a sound to play it and click again to stop it."])
-
-			local listHint = MuteCustomPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			listHint:SetPoint("BOTTOMLEFT", MuteCustomPanel, "BOTTOMLEFT", 16, 54)
-			listHint:SetPoint("BOTTOMRIGHT", MuteCustomPanel.b, "BOTTOMLEFT", -10, 1) -- (stops before the buttons)
-			listHint:SetWordWrap(false)
-			listHint:SetHeight(12)
-			listHint:SetJustifyH("LEFT")
-			listHint:SetJustifyV("MIDDLE")
-			listHint:SetText(L["Right-click a sound for more options."])
-
-			-- Function to show a message in the footer for a few seconds (used instead of printing to chat)
-			local hintR, hintG, hintB = listHint:GetTextColor()
-			local hintTimer
-			local function ShowMessage(text)
-				listHint:SetText(text)
-				listHint:SetTextColor(1, 0.5, 0.25)
-				if hintTimer then hintTimer:Cancel() end
-				hintTimer = C_Timer.NewTimer(3, function()
-					hintTimer = nil
-					listHint:SetText(L["Right-click a sound for more options."])
-					listHint:SetTextColor(hintR, hintG, hintB)
-				end)
-			end
-
-			-- Function to scroll the list so a sound can be seen (such as a sound that has just been added)
-			local function ScrollToEntry(index)
-				C_Timer.After(0, function()
-					local row = rowOf[index]
-					if not row then return end
-					local top, bottom = (row.pos - 1) * ROW_HEIGHT, row.pos * ROW_HEIGHT
-					local scroll, height = listScroll:GetVerticalScroll(), listScroll:GetHeight()
-					if top < scroll then
-						listScroll:SetVerticalScroll(top)
-					elseif bottom > scroll + height then
-						listScroll:SetVerticalScroll(math.min(bottom - height, listScroll:GetVerticalScrollRange()))
-					end
-				end)
-			end
-
-			-- Brief gold flash on a row so you can see a sound that has just been added (the same flash as jumping to a setting)
-			local AnchorFlash, FlashEntry
-			do
-				local rowFlash = CreateFrame("Frame", nil, listChild)
-				rowFlash:SetFrameLevel(listChild:GetFrameLevel() + 4)
-				rowFlash:Hide()
-				rowFlash.t = rowFlash:CreateTexture(nil, "OVERLAY")
-				rowFlash.t:SetAllPoints()
-				rowFlash.t:SetColorTexture(1, 0.82, 0, 0.35)
-				rowFlash.t:SetBlendMode("ADD")
-				local rowFlashAnim = rowFlash:CreateAnimationGroup()
-				for i, v in ipairs({{0, 1, 0.2}, {1, 0, 0.4}, {0, 1, 0.2}, {1, 0, 0.8}}) do
-					local a = rowFlashAnim:CreateAnimation("Alpha")
-					a:SetFromAlpha(v[1])
-					a:SetToAlpha(v[2])
-					a:SetDuration(v[3])
-					a:SetOrder(i)
-				end
-				rowFlashAnim:SetScript("OnFinished", function() rowFlash:Hide() end)
-				local flashID -- Sound ID of the row that is flashing
-
-				-- Function to keep the flash on the row showing the sound (hidden if the sound isn't shown, such as after it's removed)
-				AnchorFlash = function()
-					if not rowFlash:IsShown() then return end
-					local row = flashID and rowByID[flashID]
-					if row then
-						rowFlash:ClearAllPoints()
-						rowFlash:SetAllPoints(row)
-					else
-						rowFlashAnim:Stop()
-						rowFlash:Hide()
-					end
-				end
-
-				-- Function to flash the row showing a sound (waits a frame so the list has scrolled to it first)
-				FlashEntry = function(id)
-					flashID = id
-					C_Timer.After(0, function()
-						if flashID ~= id or not MuteCustomPanel:IsShown() then return end
-						rowFlashAnim:Stop()
-						rowFlash:Hide()
-						local row = rowByID[id]
-						if row then
-							rowFlash:ClearAllPoints()
-							rowFlash:SetAllPoints(row)
-							rowFlash:Show()
-							rowFlashAnim:Play()
-						end
-					end)
-				end
-			end
-
-			-- Function to get the number of selected entries (and the index of the last one)
-			local function GetSelected()
-				local count, index = 0, nil
-				for i, e in ipairs(entries) do
-					if selected[e.id] then count = count + 1; index = i end
-				end
-				return count, index
-			end
-
-			----------------------------------------------------------------------
-			-- Search (shows only the sounds whose sound ID or description contains the search text)
-			----------------------------------------------------------------------
-
-			local filter = ""
-			-- Search box sits on the tab row opposite the tabs (styled like the new sound row boxes)
-			local searchBox = CreateFrame("EditBox", nil, eb)
-			searchBox:SetAutoFocus(false)
-			searchBox:SetFontObject("GameFontHighlight")
-			searchBox:SetTextColor(1, 1, 1)
-			searchBox:SetMaxLetters(50)
-			searchBox:SetSize(160, ROW_HEIGHT)
-			searchBox:SetPoint("BOTTOMRIGHT", eb, "TOPRIGHT", -3, 3)
-			searchBox.bg = searchBox:CreateTexture(nil, "BACKGROUND")
-			searchBox.bg:SetPoint("TOPLEFT", -3, 0)
-			searchBox.bg:SetPoint("BOTTOMRIGHT", 3, 0)
-			searchBox.bg:SetColorTexture(1, 1, 1, 0.07)
-			searchBox:SetScript("OnEscapePressed", searchBox.ClearFocus)
-			searchBox:SetScript("OnEnterPressed", searchBox.ClearFocus)
-
-			-- Magnifying glass icon and hint so it's clear the search is for the muted sounds in the list
-			local searchIcon = searchBox:CreateTexture(nil, "OVERLAY")
-			searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-			searchIcon:SetVertexColor(0.6, 0.6, 0.6)
-			searchIcon:SetSize(14, 14)
-			searchIcon:SetPoint("LEFT", 2, -1)
-			local searchHint = searchBox:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			searchHint:SetPoint("LEFT", 19, 0)
-			searchHint:SetText(L["Search muted sounds"])
-			searchBox.tiptitle = L["Search muted sounds"]
-			searchBox.tiptext = L["Search the sounds in your list by sound ID or description.  Only the sounds that match are shown.|n|nThis does not search the game for new sounds.  To add a sound, enter its sound ID below the list."]
-			searchBox:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, MuteCustomPanel) end) -- (beside the panel)
-			searchBox:SetScript("OnLeave", LeaPlusLC.HideTip)
-
-			-- Clear button (the game's usual round cross used in search boxes, shown when there is text)
-			searchBox:SetTextInsets(19, 18, 0, 0)
-			local searchClear = CreateFrame("Button", nil, searchBox)
-			searchClear:SetSize(14, 14)
-			searchClear:SetPoint("RIGHT", -3, 0)
-			searchClear:SetFrameLevel(searchBox:GetFrameLevel() + 2)
-			searchClear.icon = searchClear:CreateTexture(nil, "OVERLAY")
-			searchClear.icon:SetSize(14, 14)
-			searchClear.icon:SetPoint("CENTER")
-			searchClear.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
-			searchClear.icon:SetAlpha(0.5)
-			searchClear:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-			searchClear:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
-			searchClear:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
-			searchClear:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER", 0, 0) end)
-			searchClear:SetScript("OnClick", function() searchBox:SetText(""); searchBox:ClearFocus() end)
-			searchClear:Hide()
-			searchBox:HookScript("OnTextChanged", function(self) searchClear:SetShown(self:GetText() ~= "") end)
-
-			-- Function to check if a sound matches the search
-			local function Matches(e)
-				if filter == "" then return true end
-				return tostring(e.id):find(filter, 1, true) or e.note:lower():find(filter, 1, true)
-			end
-
-			-- Function to clear the search (adding or showing a sound clears it so the sound is shown with the rest of the list)
-			local function ClearSearch()
-				if filter == "" then return end
-				filter = "" -- (set first so clearing the search box doesn't refresh the list again)
-				searchBox:SetText("")
-			end
-
-			-- Function to say a sound is already in the list and show it (the search is cleared, then it's selected and scrolled to)
-			local function ShowExisting(id)
-				ShowMessage(L["That sound is already in the list."])
-				for i, e in ipairs(entries) do
-					if e.id == id then
-						ClearSearch()
-						wipe(selected)
-						selected[id] = true
-						anchorID = id
-						RefreshList()
-						ScrollToEntry(i)
-						FlashEntry(id)
-						return
-					end
-				end
-			end
-
-			-- Update the list as you type (the selection is cleared so hidden sounds can't be removed by mistake)
-			searchBox:HookScript("OnTextChanged", function(self)
-				searchHint:SetShown(self:GetText() == "")
-				local text = strtrim(self:GetText()):lower()
-				if text ~= filter then
-					filter = text
-					wipe(selected)
-					anchorID = nil
-					RefreshList()
-					listScroll:SetVerticalScroll(0)
-				end
-			end)
-
-			-- Message shown when nothing matches the search
-			local noMatch = eb:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			noMatch:SetPoint("TOPLEFT", listScroll, "TOPLEFT", ID_X, -4)
-			noMatch:SetText(L["No sounds match your search."])
-			noMatch:Hide()
-
 			----------------------------------------------------------------------
 			-- New sound row (fixed under the list)
 			----------------------------------------------------------------------
 
-			-- (it's fixed at the bottom of the box under the list so it doesn't scroll, and it lines up with the list columns)
-			local newRow = CreateFrame("Frame", nil, eb)
-			newRow:SetHeight(ROW_HEIGHT)
-			newRow:SetPoint("BOTTOMLEFT", 8, 6)
-			newRow:SetPoint("BOTTOMRIGHT", -29, 6)
-
-			-- Heading for the new sound row (lined up with the column headings)
-			local newHeading = LeaPlusLC:MakeTx(eb, "Add a sound", 16, 0)
-			newHeading:ClearAllPoints()
-			newHeading:SetPoint("BOTTOMLEFT", newRow, "TOPLEFT", ID_X, 4)
 			local newID = MakeListBox(newRow)
 			newID:SetNumeric(true)
 			newID:SetMaxLetters(8)
@@ -12678,28 +14379,9 @@
 				C_Timer.After(0, function() C_Timer.After(0, function() rowClick = false end) end)
 			end
 
-			-- Clear buttons (the game's usual round cross used in search boxes, shown when there is text)
-			local function AddClearButton(box)
-				box:SetTextInsets(0, 16, 0, 0)
-				local btn = CreateFrame("Button", nil, box)
-				btn:SetSize(14, 14)
-				btn:SetPoint("RIGHT", -1, 0)
-				btn:SetFrameLevel(box:GetFrameLevel() + 2)
-				btn.icon = btn:CreateTexture(nil, "OVERLAY")
-				btn.icon:SetSize(14, 14)
-				btn.icon:SetPoint("CENTER")
-				btn.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
-				btn.icon:SetAlpha(0.5)
-				btn:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-				btn:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
-				btn:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1); RowClicked() end)
-				btn:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER", 0, 0) end)
-				btn:SetScript("OnClick", function() RowClicked(); box:SetText(""); box:SetFocus() end)
-				btn:Hide()
-				box:HookScript("OnTextChanged", function(self) btn:SetShown(self:GetText() ~= "") end)
-			end
-			AddClearButton(newID)
-			AddClearButton(newNote)
+			-- Clear buttons (the game's usual round cross used in search boxes, shown when there is text, clicking one doesn't count as leaving the row)
+			muteList.AddClearButton(newID, 0, function() RowClicked(); newID:SetText(""); newID:SetFocus() end, 16, -1, RowClicked)
+			muteList.AddClearButton(newNote, 0, function() RowClicked(); newNote:SetText(""); newNote:SetFocus() end, 16, -1, RowClicked)
 
 			----------------------------------------------------------------------
 			-- Player (the new sound row has a play button and sounds in the list are played by clicking them or from the right-click menu)
@@ -12777,29 +14459,10 @@
 			newPlay:HookScript("OnMouseDown", RowClicked)
 
 			-- Add button with a gold plus icon (between the description box and the play button)
-			local newAdd = LeaPlusLC:CreateButton("MuteCustomAddButton", newRow, "Add", "RIGHT", 0, 0, 0, 20, true, "")
+			local newAdd = muteList.MakeAddButton("MuteCustomAddButton", newRow)
 			newAdd:ClearAllPoints()
 			newAdd:SetPoint("RIGHT", newPlay, "LEFT", -6, 0)
 			newAdd.tiptext = L["Click to add the sound to the list."]
-			newAdd:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, MuteCustomPanel) end)
-			newAdd:SetScript("OnLeave", LeaPlusLC.HideTip)
-			newAdd:SetPushedTextOffset(0, 0)
-			newAdd.icon = newAdd:CreateTexture(nil, "ARTWORK") -- (empty texture that holds the plus)
-			newAdd.icon:SetSize(10, 10)
-			for i, size in ipairs({{10, 2}, {2, 10}}) do
-				local bar = newAdd:CreateTexture(nil, "ARTWORK")
-				bar:SetColorTexture(iconGold[1], iconGold[2], iconGold[3])
-				bar:SetSize(size[1], size[2])
-				bar:SetPoint("CENTER", newAdd.icon)
-			end
-			local addText = newAdd:GetFontString()
-			newAdd:SetWidth(ceil(10 + 5 + addText:GetStringWidth() + 20))
-			addText:ClearAllPoints()
-			addText:SetWidth(0)
-			addText:SetJustifyH("LEFT")
-			local addLeft = floor((newAdd:GetWidth() - (10 + 5 + addText:GetStringWidth())) / 2 + 0.5)
-			newAdd.icon:SetPoint("LEFT", newAdd, "LEFT", addLeft, 0)
-			addText:SetPoint("LEFT", newAdd.icon, "RIGHT", 5, 0)
 			newAdd:HookScript("OnMouseDown", RowClicked)
 			newNote:SetPoint("RIGHT", newAdd, "LEFT", -8, 0)
 
@@ -12835,69 +14498,6 @@
 			pulseAlpha:SetSmoothing("IN_OUT")
 			playNote:SetScript("OnShow", function(self) self.pulse:Play() end)
 			playNote:SetScript("OnHide", function(self) self.pulse:Stop() end)
-
-			-- Import and export button at the top right of the list box (importing adds sounds, it never removes any)
-			local menuBtn = LeaPlusLC:CreateImportExport(MuteCustomPanel, eb, {
-				panelTitle = "Mute game sounds", globref = "MuteImportPanel",
-				importItem = L["Import sounds"], exportItem = L["Export sounds"], importTitle = L["Import sounds"], exportTitle = L["Export sounds"],
-				countOne = L["1 sound."], countMany = L["%d sounds."],
-				menuTip = L["Click to import a list of sounds or export your list.|n|nYou can use this to copy your list to or from the muted sounds in Leatrix Sounds."],
-				hint = L["Paste a list of sounds here, one per line or separated by commas.|n|nEach sound is a sound ID, optionally followed by a description.  For example:|n|n12345 Door creak|n67890 Footstep|n|nImporting adds these sounds to your list.  Nothing in your list is removed or changed.|n|nYou can also paste a list of muted sounds exported from Leatrix Sounds."],
-				importTip = "Click to add the sounds to your list.|n|nYour list is not replaced.  Nothing in it is removed, and sounds already in it keep their descriptions.",
-				backTip = "Click to go back to your list of muted sounds.",
-				IsEmpty = function() return #entries == 0 end,
-				-- Export: one sound per line, the sound ID then the description (sounds without a description are just the sound ID)
-				Export = function()
-					local ids, texts = {}, {}
-					-- (in the same order as the list is sorted, the list is refreshed first so the order is up to date)
-					RefreshList()
-					for n, i in ipairs(listOrder) do
-						local e = entries[i]
-						ids[n] = e.id; texts[n] = e.note ~= "-" and e.note or nil
-					end
-					return LeaPlusLC:MakeExportText(ids, texts)
-				end,
-				-- Import: each sound is a sound ID then an optional description (lists in the old format, numbers anywhere in the text, are read as before)
-				Import = function(text)
-					local first, already, done = #entries + 1, 0, {} -- (done is the sound IDs already read, each one is only counted once)
-					LeaPlusLC:ReadImportList(text, function(id, rest, part)
-						if id then
-							if not ValidID(id) or done[id] then return end
-							done[id] = true
-							if seen[id] then already = already + 1 return end
-							-- Sound file paths in the description are shortened to the file name
-							local note = rest ~= "" and CleanTypedNote((rest:gsub("[^%s\"']+", TidyFileName))) or "-"
-							seen[id] = true
-							entries[#entries + 1] = {id = id, note = note}
-						else
-							-- Old format (every number is a sound ID and the rest is the description)
-							for n in part:gmatch("%d+") do
-								local num = tonumber(n)
-								if ValidID(num) and not done[num] then
-									done[num] = true
-									if seen[num] then already = already + 1 end
-								end
-							end
-							ParseList(part)
-						end
-					end)
-					local added = #entries - first + 1
-					if added == 0 then
-						return already > 0 and L["Those sounds are already in the list."] or L["No sound IDs were found."]
-					end
-					-- New sounds are muted straight away if the option is enabled (they're checked in the background when the list is shown)
-					if LeaPlusLC["MuteGameSounds"] == "On" then
-						for i = first, #entries do MuteSoundFile(entries[i].id) end
-					end
-					ClearSearch()
-					SaveList()
-					return function()
-						RefreshList()
-						ScrollToEntry(first) -- (the first sound added)
-						ShowMessage(LeaPlusLC:ImportSummary(added, 0, already, 0, 0))
-					end
-				end,
-			})
 
 			-- Stop button at the right of the column headings (only shown while a sound in the list is playing, so it can be
 			-- stopped even when its row is scrolled out of view or hidden by the search)
@@ -12958,7 +14558,7 @@
 
 			-- Function to show the new sound row play button as play or stop, and the heading stop button and the note on the sound in the list that is playing
 			local shortRows = {} -- Rows that have their description shortened to make room for the note
-			local function ShowPlaying()
+			ShowPlaying = function()
 				newPlay:SetPlaying(playHandle and playSource == "new" and true or false)
 				SetStopShown(playHandle and playSource == "list" and true or false)
 
@@ -12982,7 +14582,7 @@
 			end
 
 			-- Function to stop the sound that is playing
-			local function StopPlay()
+			StopPlay = function()
 				if playTicker then playTicker:Cancel(); playTicker = nil end
 				if playHandle then StopSound(playHandle); playHandle = nil end
 				-- Mute the sound again if it was unmuted so it could be played
@@ -13027,7 +14627,7 @@
 			end
 
 			-- Function to play or stop a sound (stops it if it's already playing from the same place)
-			local function TogglePlay(id, source)
+			TogglePlay = function(id, source)
 				if playHandle and playID == id and playSource == source then
 					StopPlay()
 				else
@@ -13203,7 +14803,7 @@
 			-- Inline editing (for sounds in the list)
 			----------------------------------------------------------------------
 
-			local inline = MakeListBox(listChild)
+			inline = MakeListBox(listChild)
 			inline:SetFrameLevel(listChild:GetFrameLevel() + 10)
 			inline:Hide()
 
@@ -13223,10 +14823,11 @@
 			end
 
 			-- Function to start editing a description (sound file IDs aren't edited, remove the sound and add the new one instead)
-			local function StartEdit(index)
+			StartEdit = function(index)
 				FinishEdit()
-				local row, e = rowOf[index], entries[index]
-				if not row or not e then return end
+				local e = entries[index]
+				local row = e and rowByID[e.id]
+				if not row then return end
 				inline.index = index
 				inline:ClearAllPoints()
 				inline:SetMaxLetters(NOTE_MAX)
@@ -13236,7 +14837,7 @@
 				inline:Show()
 				inline:SetFocus()
 				inline:HighlightText()
-				RefreshList()
+				RefreshList(true) -- (nothing in the list has changed, only the row being edited)
 			end
 
 			-- Function to cancel editing (the change is not used)
@@ -13245,7 +14846,7 @@
 				inline.index = nil
 				inline:ClearFocus()
 				inline:Hide()
-				RefreshList()
+				RefreshList(true) -- (nothing in the list has changed)
 			end
 
 			-- Enter, tab and clicking away finish editing (changes are kept), escape cancels editing
@@ -13255,7 +14856,7 @@
 			inline:SetScript("OnEditFocusLost", FinishEdit)
 
 			-- Function to finish any editing (used when clicking the list and when the panel is closed)
-			local function FinishAllEditing()
+			FinishAllEditing = function()
 				FinishEdit()
 				newID:ClearFocus()
 				newNote:ClearFocus()
@@ -13269,45 +14870,18 @@
 			end)
 
 			----------------------------------------------------------------------
-			-- Removing sounds
+			-- Removing sounds and the right-click menu
 			----------------------------------------------------------------------
 
-			-- Function to remove entries (only the ones for which the test function returns true)
-			local function RemoveWhere(test)
+			-- Function to remove the selected sounds (any editing is finished first)
+			RemoveSelected = function()
 				FinishEdit()
-				for i = #entries, 1, -1 do
-					local e = entries[i]
-					if test(e) then
-						if playSource == "list" and playID == e.id then StopPlay() end
-						-- Unmute the sound if the option is enabled (it was muted by this list)
-						if LeaPlusLC["MuteGameSounds"] == "On" then UnmuteSoundFile(e.id) end
-						seen[e.id] = nil
-						selected[e.id] = nil
-						tremove(entries, i)
-					end
-				end
-				-- A removed sound that is also in a checked box in the general or mounts tab is muted again
-				if LeaPlusLC["MuteGameSounds"] == "On" and LeaPlusLC.SetupMuteTables then LeaPlusLC.SetupMuteTables() end
-				SaveList()
-				RefreshList()
+				muteList.RemoveSelected()
 			end
-
-			-- Function to remove the selected sounds
-			local function RemoveSelected()
-				RemoveWhere(function(e) return selected[e.id] end)
-			end
-
-			----------------------------------------------------------------------
-			-- List rows
-			----------------------------------------------------------------------
-
-			-- Right-click menu for a row (uses the Leatrix Plus pop-up list instead of the game's menu, see LeaPlusLC:CreatePopupList for why)
-			local rowMenu = LeaPlusLC:CreatePopupList(MuteCustomPanel)
-			local function RunMenuEntry(entry) entry.action() end
 
 			-- Function to set the descriptions of sounds to their sound file names from Leatrix Sounds (Leatrix Sounds must be installed and enabled)
 			-- The list is saved and refreshed once when every sound has been looked up (sounds Leatrix Sounds doesn't know are left as they are)
-			local function UseFileNames(list)
+			UseFileNames = function(list)
 				local api = LeaSoundsGlobalAPI
 				if not (api and api.GetSoundFile) then
 					ShowMessage(L["This needs Leatrix Sounds to be installed and enabled."])
@@ -13343,175 +14917,6 @@
 						end
 					end)
 				end
-			end
-
-			-- Function to show the right-click menu for a row (opens under the row where it was clicked)
-			local function ShowRowMenu(row)
-				local e = entries[row.index]
-				if not e then return end
-				local items
-				local count = GetSelected()
-				if count > 1 then
-					items = {
-						{name = format(L["Set %d descriptions to file names"], count), action = function()
-							local list = {}
-							for void, x in ipairs(entries) do
-								if selected[x.id] then list[#list + 1] = x end
-							end
-							UseFileNames(list)
-						end},
-						{name = format(L["Remove %d sounds"], count), action = RemoveSelected, divider = true},
-					}
-				else
-					local index = row.index
-					items = {
-						{name = (playHandle and playSource == "list" and playID == e.id) and L["Stop"] or L["Play"], action = function() TogglePlay(e.id, "list") end},
-						{name = L["Edit description"], action = function() StartEdit(index) end},
-						{name = L["Set description to file name"], action = function() UseFileNames({e}) end},
-						{name = L["Remove"], action = RemoveSelected, divider = true},
-					}
-				end
-				local x = GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft()
-				rowMenu:Open(row, items, nil, RunMenuEntry, "TOPLEFT", "BOTTOMLEFT", x, 0) -- (nil as the entries never show a check)
-			end
-
-			-- Function to create a list row
-			local function GetRow(i)
-				if rows[i] then return rows[i] end
-				local row = CreateFrame("Button", nil, listChild)
-				row:SetHeight(ROW_HEIGHT)
-				row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
-				row:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_HEIGHT)
-				row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-				-- Hover highlight (a plain tint across the row)
-				local hover = row:CreateTexture(nil, "HIGHLIGHT")
-				hover:SetAllPoints()
-				hover:SetColorTexture(1, 1, 1, 0.08)
-
-				row.sel = row:CreateTexture(nil, "BACKGROUND")
-				row.sel:SetAllPoints()
-				row.sel:SetColorTexture(1, 0.82, 0, 0.25)
-				row.idText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.idText:SetPoint("LEFT", ID_X, 0)
-				row.idText:SetWidth(80)
-				row.idText:SetJustifyH("LEFT")
-				row.noteText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.noteText:SetPoint("LEFT", NOTE_X, 0)
-				row.noteText:SetPoint("RIGHT", NOTE_RIGHT, 0)
-				row.noteText:SetJustifyH("LEFT")
-				row.noteText:SetWordWrap(false)
-
-				-- Click selects and plays a sound, ctrl click adds or removes a sound, shift click selects a range, right-click shows the menu
-				row:SetScript("OnClick", function(self, button)
-					self.lastButton = button
-					-- Left-click closes the right-click menu (it only closes by itself when clicking somewhere other than its row)
-					if button ~= "RightButton" then rowMenu:Close() end
-					-- Finish any editing first
-					FinishAllEditing()
-					local e = entries[self.index]
-					if not e then return end
-					local id = e.id
-					if button == "RightButton" then
-						-- Right-click on a row that is not selected selects only that row
-						if not selected[id] then
-							wipe(selected)
-							selected[id] = true
-							anchorID = id
-							RefreshList()
-						end
-						ShowRowMenu(self)
-						return
-					end
-					-- Row showing the last clicked sound (there isn't one if it's hidden by the search)
-					local anchorRow = anchorID and rowByID[anchorID]
-					if IsShiftKeyDown() and anchorRow then
-						-- Shift click selects every sound shown from the last clicked sound to this one
-						wipe(selected)
-						local a, b = anchorRow.pos, self.pos
-						if a > b then a, b = b, a end
-						for p = a, b do
-							local row = rows[p]
-							if row and row:IsShown() and entries[row.index] then selected[entries[row.index].id] = true end
-						end
-					elseif IsControlKeyDown() then
-						-- Ctrl click adds the sound to the selection or removes it
-						selected[id] = not selected[id] or nil
-						anchorID = id
-					else
-						-- Click selects only this sound and plays it (clicking the sound that is playing stops it)
-						wipe(selected)
-						selected[id] = true
-						anchorID = id
-						RefreshList()
-						TogglePlay(id, "list")
-						return
-					end
-					RefreshList()
-				end)
-
-				-- Double-click does nothing more than the first click did (so the sound isn't stopped straight after it started)
-				-- WoW treats any two quick clicks as a double-click (such as a left-click then a right-click) so those are handled as a normal click
-				row:SetScript("OnDoubleClick", function(self, button)
-					if button ~= "LeftButton" or self.lastButton ~= "LeftButton" then
-						self:GetScript("OnClick")(self, button)
-						return
-					end
-					self.lastButton = nil
-				end)
-
-				rows[i] = row
-				return row
-			end
-
-			-- Function to refresh the list (only sounds that match the search are shown)
-			local order, sortValues = {}, {} -- Order the sounds are shown in (indexes into entries) and the value each sound is sorted by
-			local function SortOrder(a, b)
-				local va, vb = sortValues[a], sortValues[b]
-				if va == vb then return a < b end -- Same value so keep the order added
-				if sortDesc then return va > vb else return va < vb end
-			end
-
-			RefreshList = function()
-				wipe(rowOf)
-				wipe(rowByID)
-				wipe(order)
-				wipe(sortValues)
-				for i, e in ipairs(entries) do
-					order[i] = i
-					sortValues[i] = sortKey == "note" and e.note:lower() or e.id
-				end
-				table.sort(order, SortOrder)
-				listOrder = order
-				local r = 0
-				for _, i in ipairs(order) do
-					local e = entries[i]
-					if Matches(e) then
-						r = r + 1
-						local row = GetRow(r)
-						row.index = i
-						row.pos = r
-						rowOf[i] = row
-						rowByID[e.id] = row
-						row.idText:SetText(e.id)
-						row.noteText:SetText(e.note)
-						SetIDColor(row, e.id)
-						row.noteText:SetShown(inline.index ~= i)
-						row.sel:SetShown(selected[e.id] and true or false)
-						row:Show()
-					end
-				end
-				for i = r + 1, #rows do
-					rows[i]:Hide()
-				end
-				listChild:SetHeight(math.max(r * ROW_HEIGHT, 1))
-				-- Rows may have moved so keep the flash on the right row
-				AnchorFlash()
-				noMatch:SetShown(filter ~= "" and r == 0)
-				-- Rows may have moved so put the playing note on the right row
-				ShowPlaying()
-				-- Check any sounds that haven't been checked yet
-				StartSoundCheck()
 			end
 
 			-- Load the list on startup (the rows are made when the panel is shown)
@@ -13553,11 +14958,10 @@
 				if LeaPlusLC["MuteGameSounds"] == "On" then MuteCustomListFunc() end
 			end
 
-			-- Mute or unmute when option is clicked (custom sounds is a tab of Mute game sounds)
+			-- Unmute when the option is turned off (custom sounds is a tab of Mute game sounds; turning it on mutes the custom
+			-- sounds already, as the general and mounts tabs mute them again when the option is clicked)
 			LeaPlusCB["MuteGameSounds"]:HookScript("OnClick", function()
-				if LeaPlusLC["MuteGameSounds"] == "On" then
-					MuteCustomListFunc(false)
-				else
+				if LeaPlusLC["MuteGameSounds"] ~= "On" then
 					MuteCustomListFunc(true)
 				end
 			end)
@@ -13714,38 +15118,11 @@
 					return
 				end)
 
-				-- Help button next to the custom sounds panel title (shows gold boxes over each part of the panel with a tip for each one)
-				LeaPlusLC:CreateHelpPlate(MuteCustomPanel, {
-					{
-						title = "Search muted sounds",
-						tip = "Search the sounds in your list by sound ID or description.  This does not search the game for new sounds.",
-						region = searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
-					},
-					{
-						title = "Import and export",
-						tip = "Click to import a list of sounds or export your list.|n|nImporting does not replace your list.  Imported sounds are added to it, and sounds already in your list keep their descriptions.|n|nExported lists can be imported again, such as on another account or by a friend.|n|nYou can also use this to copy your list to or from the muted sounds in Leatrix Sounds.",
-						region = menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
-					},
-					{
-						title = "Sorting",
-						tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.|n|nWhile a sound from the list is playing, a stop button is shown here so you can stop it even if it's scrolled out of view.",
-						points = {{"TOPLEFT", eb, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", menuBtn, "BOTTOMLEFT", -4, -2}}, -- (stops before the menu button)
-					},
-					{
-						title = "Muted sounds",
-						tip = "Sounds in the list are muted while Mute game sounds is enabled.|n|nClick a sound to play it and click it again to stop it.  Hold control to select more than one sound or hold shift to select a range.  Right-click for more options such as editing and removing sounds.|n|nSound IDs shown in red could not be played and may have been removed from the game.",
-						region = listScroll, insets = {2, 1, 24, 0},
-					},
-					{
-						title = "Add a sound",
-						tip = "Enter a sound file ID and press enter to move to the description box, then press enter again to add the sound.  You can also click the add button.|n|nClick the play button to hear the sound before you add it.  Scroll the mousewheel over the sound ID box to play the neighbouring sound files.|n|nIf Leatrix Sounds is installed, the sound file name is suggested as the description.  Type your own description to replace it.",
-						points = {{"TOPLEFT", newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", newRow, "BOTTOMRIGHT", 23, -4}},
-					},
-					{
-						title = "Sound finder",
-						tip = "Click to open the sound finder.  It helps you find the file ID of a sound that is playing in the game so you can add it to the list.",
-						region = LeaPlusCB["MuteCustomFindButton"], insets = {4, 4, 4, 4}, iconSize = 22,
-					},
+				-- Add the sound finder button to the help for the custom sounds panel (the help boxes are made the first time the help is shown)
+				tinsert(muteList.helpSections, {
+					title = "Sound finder",
+					tip = "Click to open the sound finder.  It helps you find the file ID of a sound that is playing in the game so you can add it to the list.",
+					region = LeaPlusCB["MuteCustomFindButton"], insets = {4, 4, 4, 4}, iconSize = 22,
 				})
 
 				-- Add second sound finder button to the sound finder panel (same position as the first one)
@@ -15509,6 +16886,22 @@
 				UpdateRow(2)
 			end
 
+			-- Function to update only the rows showing a Blizzard bar (such as when its values change)
+			local function UpdateBar(bar)
+				for j = 1, 2 do
+					if SourceBar(j) == bar then UpdateRow(j) end
+				end
+			end
+
+			-- Function to update only the rows showing a kind of bar (such as experience when the rested state changes), including the
+			-- example bars shown while the configuration panel is showing
+			local function UpdateKind(kind)
+				for j = 1, 2 do
+					local bar = SourceBar(j)
+					if rows[j].kind == kind or (bar and barKind[bar] == kind) then UpdateRow(j) end
+				end
+			end
+
 			-- Function to place the bars on whole screen pixels
 			-- (the objective tracker can sit on a fraction of a pixel, which would make the thin border lines vanish)
 			local function SnapRows()
@@ -15754,7 +17147,7 @@
 				if barValue[bar] == value and barMin[bar] == minBar and barMax[bar] == maxBar and barLevel[bar] == level then return end
 				barValue[bar], barMin[bar], barMax[bar], barLevel[bar] = value, minBar, maxBar, level
 				local i = barRow[bar]
-				if i and rowBar[i] == bar then UpdateAll() end
+				if i and rowBar[i] == bar then UpdateBar(bar) end -- (only the row showing this bar)
 			end
 
 			-- Bar shown and hidden handlers
@@ -15846,7 +17239,10 @@
 			xpFrame:RegisterEvent("PLAYER_UPDATE_RESTING")
 			xpFrame:RegisterEvent("UPDATE_FACTION")
 			xpFrame:RegisterUnitEvent("UNIT_LEVEL", "player")
-			xpFrame:SetScript("OnEvent", UpdateAll)
+			xpFrame:SetScript("OnEvent", function(self, event)
+				-- (only the rows the event is about: reputation for faction changes, experience for the rest)
+				UpdateKind(event == "UPDATE_FACTION" and barsEnum.Reputation or barsEnum.Experience)
+			end)
 
 			-- Switch to the reputation you last gained (switches the watched faction to the one you last gained reputation with)
 			-- FACTION_STANDING_CHANGED gives the faction ID of each reputation change.  The faction's reputation is read
@@ -15996,6 +17392,8 @@
 			local killSaver = CreateFrame("Frame")
 			killSaver:RegisterEvent("PLAYER_LOGOUT")
 			killSaver:SetScript("OnEvent", function()
+				-- (nothing is saved when the settings aren't being saved, such as after resetting all settings, so the list isn't put back)
+				if not LpEvt:IsEventRegistered("PLAYER_LOGOUT") then return end
 				if LeaPlusLC["XPTipKills"] == "On" and killList[1] then
 					local list = {}
 					for j, kill in ipairs(killList) do list[j] = {name = kill.name, extra = kill.extra, samples = kill.samples} end
@@ -16274,15 +17672,17 @@
 			end)
 			LeaPlusCB["XPBarTheme"]:RegisterCallback("OnMenuClose", Layout)
 
-			-- Add the tabs to each panel (clicking a tab shows its panel, and the tab is remembered between sessions)
+			-- Add the tabs to each panel (clicking a tab shows its panel, and the tab is remembered between sessions, including a tab opened
+			-- by the options search)
 			for i, panel in ipairs(xpPanels) do
 				local tabs = {LeaPlusLC:MakePanelTabs(panel, "XPBar" .. i .. "BarTab", "Bar", "XPBar" .. i .. "StyleTab", "Style", "XPBar" .. i .. "TextTab", "Text", "XPBar" .. i .. "InfoTab", "Info")}
 				for j, tab in ipairs(tabs) do
 					LeaPlusLC:SetPanelTabStyle(tab, i == j)
 					if i ~= j then
-						tab:SetScript("OnClick", function() LeaPlusLC["XPBarTab"] = j; panel:Hide(); xpPanels[j]:Show() end)
+						tab:SetScript("OnClick", function() panel:Hide(); xpPanels[j]:Show() end)
 					end
 				end
+				panel:HookScript("OnShow", function() LeaPlusLC["XPBarTab"] = i end)
 			end
 
 			-- Show the example bars while any tab is showing and hide them when all are closed
@@ -19601,11 +21001,10 @@
 					if not C_Secrets.ShouldAurasBeSecret() then
 						for i = 1, 40 do
 							local BuffData = C_UnitAuras.GetBuffDataByIndex("player", i)
-							if BuffData then
-								local spellID = BuffData.spellId
-								if canaccessvalue(spellID) and spellID and spellID == 394009 and not UnitAffectingCombat("player") then -- Fishing For Attention
-									CancelUnitBuff("player", i)
-								end
+							if not BuffData then break end
+							local spellID = BuffData.spellId
+							if canaccessvalue(spellID) and spellID and spellID == 394009 and not UnitAffectingCombat("player") then -- Fishing For Attention
+								CancelUnitBuff("player", i)
 							end
 						end
 					end
@@ -19616,21 +21015,22 @@
 			-- Create frame for events (the events are registered while the option is enabled, see SetTransformFunc)
 			local spellFrame = CreateFrame("FRAME")
 
-			-- Function to cancel buffs
+			-- Function to cancel buffs (not during combat, they're cancelled when combat ends)
 			local function eventFunc()
-				if not C_Secrets.ShouldAurasBeSecret() then
-					for i = 1, 40 do
-						local BuffData = C_UnitAuras.GetBuffDataByIndex("player", i)
-						if BuffData then
-							local spellID = BuffData.spellId
-							if canaccessvalue(spellID) and spellID and cTable[spellID] then
-								if not UnitAffectingCombat("player") then
-									CancelUnitBuff("player", i)
-								end
-							end
-						end
+				if C_Secrets.ShouldAurasBeSecret() or UnitAffectingCombat("player") then return end
+				for i = 1, 40 do
+					local BuffData = C_UnitAuras.GetBuffDataByIndex("player", i)
+					if not BuffData then break end
+					local spellID = BuffData.spellId
+					if canaccessvalue(spellID) and spellID and cTable[spellID] then
+						CancelUnitBuff("player", i)
 					end
 				end
+			end
+
+			-- Function to cancel buffs now if the option is enabled (used when a setting is changed)
+			local function RemoveNow()
+				if LeaPlusLC["NoTransforms"] == "On" then eventFunc() end
 			end
 
 			-- Recent buffs (the last buffs put on you, newest first, shown in the Recent buffs list so a transform can be chosen after it's gone)
@@ -19664,19 +21064,21 @@
 			end
 			local function SaveRecent() LeaPlusLC["NoTransformsRecent"] = table.concat(recentBuffs, ",") end
 
-			-- Function to remember a buff that has just been put on you
+			-- Function to remember a buff that has just been put on you (returns true if the recent buffs changed)
 			local function RememberBuff(aura)
 				local id, helpful = aura.spellId, aura.isHelpful
 				if not (canaccessvalue(id) and canaccessvalue(helpful)) then return end
 				if not helpful or type(id) ~= "number" then return end
-				if AddRecent(id) then SaveRecent() end
+				return AddRecent(id)
 			end
 
 			-- Function to add the buffs you have that aren't in the recent buffs yet (returns false if the game is hiding your buffs)
 			-- (used when buffs can be read again, such as when the game stops hiding them and after logging in, when the option is turned on and when the list is opened)
+			local recentKnown = {} -- Recent buffs lookup (reused)
 			local function RememberCurrent()
 				if C_Secrets.ShouldAurasBeSecret() then return false end
-				local known, changed = {}, false
+				local known, changed = recentKnown, false
+				wipe(known)
 				for void, id in ipairs(recentBuffs) do known[id] = true end
 				for i = 1, 40 do
 					if not (C_Secrets.ShouldUnitAuraIndexBeSecret and C_Secrets.ShouldUnitAuraIndexBeSecret("player", i, "HELPFUL")) then
@@ -19702,34 +21104,23 @@
 							RememberCurrent() -- (such as after logging in or zoning)
 							eventFunc()
 						elseif canaccessvalue(updatedAuras.addedAuras) and updatedAuras.addedAuras then
-							-- (each new buff is remembered, then one scan removes every buff in the list)
-							local inList
+							-- (each new buff is remembered and saved once, then one scan removes every buff in the list)
+							local inList, changed
 							for void, aura in ipairs(updatedAuras.addedAuras) do
 								if canaccessvalue(aura.spellId) and aura.spellId then
 									if cTable[aura.spellId] then inList = true end
-									RememberBuff(aura)
+									if RememberBuff(aura) then changed = true end
 								end
 							end
+							if changed then SaveRecent() end
 							if inList then eventFunc() end
 						end
 					end
 				elseif event == "PLAYER_REGEN_ENABLED" then
 
-					-- Buffs put on you during combat are remembered now they can be read
+					-- Buffs put on you during combat are remembered now they can be read, then removed
 					RememberCurrent()
-
-					-- Traverse buffs (will only run spell was found in cTable previously)
-					if not C_Secrets.ShouldAurasBeSecret() then
-						for i = 1, 40 do
-							local BuffData = C_UnitAuras.GetBuffDataByIndex("player", i)
-							if BuffData then
-								local spellID = BuffData.spellId
-								if canaccessvalue(spellID) and spellID and cTable[spellID] then
-									CancelUnitBuff("player", i)
-								end
-							end
-						end
-					end
+					eventFunc()
 				end
 			end)
 
@@ -19760,7 +21151,7 @@
 				end]]
 				LeaPlusCB[k]:HookScript("OnClick", function()
 					UpdateList()
-					eventFunc()
+					RemoveNow()
 				end)
 			end
 
@@ -19781,7 +21172,7 @@
 					LeaPlusLC[k] = "Off"
 				end
 				UpdateList()
-				eventFunc()
+				RemoveNow()
 
 				-- Refresh panel
 				transPanel:Hide(); transPanel:Show()
@@ -19827,633 +21218,34 @@
 			-- Reset button hidden (the list is not reset)
 			TransCustomPanel.r:Hide()
 
-			-- Help button hidden (replaced by the help plate further down)
+			-- Help button hidden (the custom tab gets the help plate button when its list is built)
 			TransCustomPanel.h:Hide()
-
-			-- Declarations
-			local entries, seen = customEntries, customSeen -- (loaded further up so the spells are removed from login)
-			local selected, rows, rowByID = {}, {}, {} -- rowByID gives the row showing a spell
-			local anchorID -- Spell that was clicked last (shift click selects from here)
-			local ROW_HEIGHT = 20
-			local ID_X, NAME_X = 8, 90 -- Position of the spell ID and spell columns in each row
-			local ICON_SIZE = 16
-			local RefreshList -- Function to refresh the list (defined further down)
-			local listOrder = {} -- Order the list is sorted in, with every entry (indexes into entries, set when the list is refreshed and used for export)
-			local UpdatePreview -- Function to update the spell shown next to the new spell box (defined further down)
-
-			-- Function to see if a spell exists
-			local function SpellExists(id)
-				return ValidSpellID(id) and C_Spell.DoesSpellExist(id) and true or false
-			end
-
-			-- Function to get the name and icon of a spell (state is ok, loading or invalid)
-			local function GetSpellDetails(id)
-				if not SpellExists(id) then return nil, nil, "invalid" end
-				local name = C_Spell.GetSpellName(id)
-				local icon = C_Spell.GetSpellTexture(id)
-				if not name then
-					-- Spell isn't loaded yet (the list is refreshed when it is)
-					C_Spell.RequestLoadSpellData(id)
-					return nil, icon, "loading"
-				end
-				return name, icon, "ok"
-			end
-
-			-- Function to set a fontstring to a spell name
-			local function SetNameText(fs, name, state)
-				if state == "invalid" then
-					fs:SetText(L["Unknown spell"])
-					fs:SetTextColor(1, 0.3, 0.3)
-				elseif state == "loading" then
-					fs:SetText(L["Loading..."])
-					fs:SetTextColor(0.6, 0.6, 0.6)
-				else
-					fs:SetText(name)
-					fs:SetTextColor(1, 1, 1)
-				end
-			end
 
 			-- Function to save the list and update the spells that are removed
 			local function SaveList()
 				local list = {}
-				for i, e in ipairs(entries) do
+				for i, e in ipairs(customEntries) do
 					list[i] = e.id
 				end
 				LeaPlusLC["NoTransformsCustomList"] = table.concat(list, ",")
 				UpdateList()
 			end
 
-			-- Column headings (click to sort by that column, click again to reverse)
-			-- The list is always saved in the order added, sorting only changes how it's shown (the sort is saved between sessions)
-			local sortKeys = {"id", "name"}
-			local sortNum = LeaPlusLC["NoTransformsSort"] or 1
-			local sortKey = sortKeys[math.ceil(sortNum / 2)] or "id"
-			local sortDesc = sortNum % 2 == 0
-			local sortHeadings = {}
-			local function SaveSort()
-				local num = 1
-				for i, key in ipairs(sortKeys) do
-					if key == sortKey then num = i * 2 - (sortDesc and 0 or 1) end
-				end
-				LeaPlusLC["NoTransformsSort"] = num
-			end
-
-			-- Function to show the sort arrow on the column the list is sorted by
-			local function UpdateSortArrows()
-				for key, heading in pairs(sortHeadings) do
-					local arrow = heading.arrow
-					if key == sortKey then
-						if arrow.SetVertexOffset then
-							-- Triangle (made by pulling two corners of a rectangle into a point)
-							for v = 1, 4 do arrow:SetVertexOffset(v, 0, 0) end
-							if sortDesc then
-								arrow:SetVertexOffset(LOWER_LEFT_VERTEX or 2, 3.5, 0)
-								arrow:SetVertexOffset(LOWER_RIGHT_VERTEX or 4, -3.5, 0)
-							else
-								arrow:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 3.5, 0)
-								arrow:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, -3.5, 0)
-							end
-						else
-							arrow:SetTexture(sortDesc and "Interface\\Buttons\\Arrow-Down-Up" or "Interface\\Buttons\\Arrow-Up-Up")
-						end
-						arrow:Show()
-					else
-						arrow:Hide()
-					end
-				end
-			end
-
-			-- Function to create a column heading
-			local function MakeSortHeading(key, label, x)
-				local heading = CreateFrame("Button", nil, eb)
-				heading:SetPoint("TOPLEFT", eb, "TOPLEFT", x, -12)
-				heading.text = heading:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-				heading.text:SetPoint("LEFT", 0, 0)
-				heading.text:SetText(L[label])
-				heading:SetSize(heading.text:GetStringWidth() + 14, 14)
-				heading.arrow = heading:CreateTexture(nil, "ARTWORK")
-				if heading.arrow.SetVertexOffset then
-					heading.arrow:SetSize(7, 4)
-					heading.arrow:SetColorTexture(1, 0.82, 0)
-				else
-					heading.arrow:SetSize(12, 12)
-				end
-				heading.arrow:SetPoint("LEFT", heading.text, "RIGHT", 4, 0)
-				heading.arrow:Hide()
-				heading:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-				heading:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-				heading:SetScript("OnClick", function()
-					if sortKey ~= key then
-						sortKey, sortDesc = key, false
-					else
-						sortDesc = not sortDesc
-					end
-					SaveSort()
-					UpdateSortArrows()
-					RefreshList()
-				end)
-				sortHeadings[key] = heading
-			end
-			MakeSortHeading("id", "Spell ID", 8 + ID_X)
-			NAME_X = math.max(NAME_X, ID_X + math.ceil(sortHeadings["id"]:GetWidth()) + 8) -- (the spell column moves right if the spell ID heading is long, such as in some languages)
-			MakeSortHeading("name", "Spell", 8 + NAME_X)
-			UpdateSortArrows()
-
-			-- List (scrolling)
-			local listScroll = CreateFrame("ScrollFrame", nil, eb, "LeaPlusConfigurationPanelScrollFrameTemplate")
-			local NEW_GAP = 22 -- Space between the list and the new spell row (the add a spell heading goes in it)
-			listScroll:SetPoint("TOPLEFT", 8, -34)
-			listScroll:SetPoint("BOTTOMRIGHT", -29, 6 + ROW_HEIGHT + NEW_GAP)
-			listScroll:SetPanExtent(ROW_HEIGHT)
-			local listChild = CreateFrame("Frame", nil, listScroll)
-			listChild:SetSize(500, 1)
-			listScroll:SetScrollChild(listChild)
-			listScroll:HookScript("OnSizeChanged", function(self, width) listChild:SetWidth(width) end)
-
-			-- Message shown when the list is empty or nothing matches the search
-			local noMatch = eb:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			noMatch:SetPoint("TOPLEFT", listScroll, "TOPLEFT", ID_X, -4)
-			noMatch:Hide()
-
-			-- Hints shown on two lines at the bottom of the panel (stops before the back button)
-			local findHint = TransCustomPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			findHint:SetPoint("BOTTOMLEFT", TransCustomPanel, "BOTTOMLEFT", 16, 66)
-			findHint:SetPoint("BOTTOMRIGHT", TransCustomPanel.b, "BOTTOMLEFT", -10, 13)
-			findHint:SetWordWrap(false)
-			findHint:SetHeight(12)
-			findHint:SetJustifyH("LEFT")
-			findHint:SetJustifyV("MIDDLE")
-			findHint:SetText(L["Click Recent buffs to choose a buff, or enter a spell ID."])
-
-			local listHint = TransCustomPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-			listHint:SetPoint("BOTTOMLEFT", TransCustomPanel, "BOTTOMLEFT", 16, 54)
-			listHint:SetPoint("BOTTOMRIGHT", TransCustomPanel.b, "BOTTOMLEFT", -10, 1)
-			listHint:SetWordWrap(false)
-			listHint:SetHeight(12)
-			listHint:SetJustifyH("LEFT")
-			listHint:SetJustifyV("MIDDLE")
-			listHint:SetText(L["Right-click a spell for more options."])
-
-			-- Function to show a message in the footer for a few seconds (used instead of printing to chat)
-			local hintR, hintG, hintB = listHint:GetTextColor()
-			local hintTimer
-			local function ShowMessage(text)
-				listHint:SetText(text)
-				listHint:SetTextColor(1, 0.5, 0.25)
-				if hintTimer then hintTimer:Cancel() end
-				hintTimer = C_Timer.NewTimer(3, function()
-					hintTimer = nil
-					listHint:SetText(L["Right-click a spell for more options."])
-					listHint:SetTextColor(hintR, hintG, hintB)
-				end)
-			end
-
-			-- Function to scroll the list so a spell can be seen (such as a spell that has just been added)
-			-- (several can be given, such as spells that have just been imported, the top one is scrolled to)
-			local function ScrollToEntries(ids)
-				C_Timer.After(0, function()
-					local row
-					for i, id in ipairs(ids) do
-						local r = rowByID[id]
-						if r and (not row or r.pos < row.pos) then row = r end
-					end
-					if not row then return end
-					local top, bottom = (row.pos - 1) * ROW_HEIGHT, row.pos * ROW_HEIGHT
-					local scroll, height = listScroll:GetVerticalScroll(), listScroll:GetHeight()
-					if top < scroll then
-						listScroll:SetVerticalScroll(top)
-					elseif bottom > scroll + height then
-						listScroll:SetVerticalScroll(math.min(bottom - height, listScroll:GetVerticalScrollRange()))
-					end
-				end)
-			end
-			local function ScrollToEntry(id) ScrollToEntries({id}) end
-
-			-- Brief gold flash on a row so you can see a spell that has just been added (the same flash as jumping to a setting)
-			local rowFlash = CreateFrame("Frame", nil, listChild)
-			rowFlash:SetFrameLevel(listChild:GetFrameLevel() + 4)
-			rowFlash:Hide()
-			rowFlash.t = rowFlash:CreateTexture(nil, "OVERLAY")
-			rowFlash.t:SetAllPoints()
-			rowFlash.t:SetColorTexture(1, 0.82, 0, 0.35)
-			rowFlash.t:SetBlendMode("ADD")
-			local rowFlashAnim = rowFlash:CreateAnimationGroup()
-			for i, v in ipairs({{0, 1, 0.2}, {1, 0, 0.4}, {0, 1, 0.2}, {1, 0, 0.8}}) do
-				local a = rowFlashAnim:CreateAnimation("Alpha")
-				a:SetFromAlpha(v[1])
-				a:SetToAlpha(v[2])
-				a:SetDuration(v[3])
-				a:SetOrder(i)
-			end
-			rowFlashAnim:SetScript("OnFinished", function() rowFlash:Hide() end)
-			local flashID -- Spell ID of the row that is flashing
-
-			-- Function to put the flash on the row showing a spell (hidden if the spell isn't shown, such as after it's removed)
-			local function AnchorFlash()
-				local row = flashID and rowByID[flashID]
-				if row then
-					rowFlash:ClearAllPoints()
-					rowFlash:SetAllPoints(row)
-				else
-					rowFlashAnim:Stop()
-					rowFlash:Hide()
-				end
-			end
-
-			-- Function to flash the row showing a spell (waits a frame so the list has scrolled to it first)
-			local function FlashEntry(id)
-				flashID = id
-				C_Timer.After(0, function()
-					if flashID ~= id or not TransCustomPanel:IsShown() then return end
-					rowFlashAnim:Stop()
-					AnchorFlash()
-					if rowByID[id] then
-						rowFlash:Show()
-						rowFlashAnim:Play()
-					end
-				end)
-			end
-
-			-- Function to get the number of selected entries
-			local function GetSelected()
-				local count = 0
-				for i, e in ipairs(entries) do
-					if selected[e.id] then count = count + 1 end
-				end
-				return count
-			end
-
-			-- Search (shows only the spells whose spell ID or name contains the search text)
-			local filter = ""
-			local searchBox = CreateFrame("EditBox", nil, eb)
-			searchBox:SetAutoFocus(false)
-			searchBox:SetFontObject("GameFontHighlight")
-			searchBox:SetTextColor(1, 1, 1)
-			searchBox:SetMaxLetters(100)
-			searchBox:SetSize(160, ROW_HEIGHT)
-			searchBox:SetPoint("BOTTOMRIGHT", eb, "TOPRIGHT", -3, 3)
-			searchBox.bg = searchBox:CreateTexture(nil, "BACKGROUND")
-			searchBox.bg:SetPoint("TOPLEFT", -3, 0)
-			searchBox.bg:SetPoint("BOTTOMRIGHT", 3, 0)
-			searchBox.bg:SetColorTexture(1, 1, 1, 0.07)
-			searchBox:SetScript("OnEscapePressed", searchBox.ClearFocus)
-			searchBox:SetScript("OnEnterPressed", searchBox.ClearFocus)
-
-			local searchIcon = searchBox:CreateTexture(nil, "OVERLAY")
-			searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-			searchIcon:SetVertexColor(0.6, 0.6, 0.6)
-			searchIcon:SetSize(14, 14)
-			searchIcon:SetPoint("LEFT", 2, -1)
-			local searchHint = searchBox:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			searchHint:SetPoint("LEFT", 19, 0)
-			searchHint:SetText(L["Search your list"])
-			searchBox.tiptitle = L["Search your list"]
-			searchBox.tiptext = L["Search the spells in your list by spell name or spell ID.  Only the spells that match are shown.|n|nThis does not search the game for new spells.  To add a spell, enter its spell ID below the list or choose one from Recent buffs."]
-			searchBox:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, TransCustomPanel) end) -- (beside the panel)
-			searchBox:SetScript("OnLeave", LeaPlusLC.HideTip)
-
-			-- Clear button (the game's usual round cross used in search boxes, shown when there is text)
-			local function AddClearButton(box, left, onClick)
-				box:SetTextInsets(left, 18, 0, 0)
-				local btn = CreateFrame("Button", nil, box)
-				btn:SetSize(14, 14)
-				btn:SetPoint("RIGHT", -3, 0)
-				btn:SetFrameLevel(box:GetFrameLevel() + 2)
-				btn.icon = btn:CreateTexture(nil, "OVERLAY")
-				btn.icon:SetSize(14, 14)
-				btn.icon:SetPoint("CENTER")
-				btn.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
-				btn.icon:SetAlpha(0.5)
-				btn:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-				btn:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
-				btn:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
-				btn:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER", 0, 0) end)
-				btn:SetScript("OnClick", onClick)
-				btn:Hide()
-				box:HookScript("OnTextChanged", function(self) btn:SetShown(self:GetText() ~= "") end)
-			end
-			AddClearButton(searchBox, 19, function() searchBox:SetText(""); searchBox:ClearFocus() end)
-
-			-- Function to check if a spell matches the search
-			local function Matches(e, lowerName)
-				if filter == "" then return true end
-				return tostring(e.id):find(filter, 1, true) or (lowerName and lowerName:find(filter, 1, true))
-			end
-
-			-- Function to clear the search (adding a spell clears it so the spell is shown with the rest of the list)
-			local function ClearSearch()
-				if filter == "" then return end
-				filter = "" -- (set first so clearing the search box doesn't refresh the list again)
-				searchBox:SetText("")
-			end
-
-			-- Function to say a spell is already in the list and show it (the search is cleared, then it's selected and scrolled to)
-			local function ShowExisting(id)
-				ShowMessage(L["That spell is already in the list."])
-				ClearSearch()
-				wipe(selected)
-				selected[id] = true
-				anchorID = id
-				RefreshList()
-				ScrollToEntry(id)
-				FlashEntry(id)
-			end
-
-			-- Update the list as you type (the selection is cleared so hidden spells can't be removed by mistake)
-			searchBox:HookScript("OnTextChanged", function(self)
-				searchHint:SetShown(self:GetText() == "")
-				local text = strtrim(self:GetText()):lower()
-				if text ~= filter then
-					filter = text
-					wipe(selected)
-					anchorID = nil
-					RefreshList()
-					listScroll:SetVerticalScroll(0)
-				end
-			end)
-
-			-- New spell row (fixed under the list)
-			local newRow = CreateFrame("Frame", nil, eb)
-			newRow:SetHeight(ROW_HEIGHT)
-			newRow:SetPoint("BOTTOMLEFT", 8, 6)
-			newRow:SetPoint("BOTTOMRIGHT", -29, 6)
-
-			-- Heading for the new spell row (lined up with the column headings)
-			local newHeading = LeaPlusLC:MakeTx(eb, "Add a spell", 16, 0)
-			newHeading:ClearAllPoints()
-			newHeading:SetPoint("BOTTOMLEFT", newRow, "TOPLEFT", ID_X, 4)
-
-			-- Spell ID box (one spell at a time, several spells can be added with import)
-			local newID = CreateFrame("EditBox", nil, newRow)
-			newID:SetAutoFocus(false)
-			newID:SetFontObject("GameFontHighlight")
-			newID:SetTextColor(1, 1, 1)
-			newID:SetHeight(ROW_HEIGHT)
-			newID:SetNumeric(true)
-			newID:SetMaxLetters(8) -- (spell IDs are up to 8 digits)
-			newID:SetPoint("LEFT", ID_X, 0)
-			newID:SetWidth(100)
-			newID.bg = newID:CreateTexture(nil, "BACKGROUND")
-			newID.bg:SetPoint("TOPLEFT", -3, 0)
-			newID.bg:SetPoint("BOTTOMRIGHT", 3, 0)
-			newID.bg:SetColorTexture(1, 1, 1, 0.07)
-			local idHint = newID:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			idHint:SetPoint("LEFT", 0, 0)
-			idHint:SetText(L["Spell ID"])
-			AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
-			newID:SetScript("OnEscapePressed", newID.ClearFocus)
-			newID.tiptitle = L["Add a spell"]
-			newID.tiptext = L["Enter a spell ID, then click Add or press Enter.|n|nTo add several spells at once, use the import and export button at the top right of the list."]
-			newID.tipnotes = {L["Only buffs can be removed."]}
-			newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, TransCustomPanel) end) -- (beside the panel)
-			newID:SetScript("OnLeave", LeaPlusLC.HideTip)
-
-			-- Add button with a gold plus icon
-			local newAdd = LeaPlusLC:CreateButton("NoTransformsAddButton", newRow, "Add", "LEFT", 0, 0, 0, 20, true, "")
-			newAdd:ClearAllPoints()
-			newAdd:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-			newAdd.tiptext = L["Click to add the spell to the list."]
-			newAdd.tipnotes = {L["Only buffs can be removed."]}
-			newAdd:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, TransCustomPanel) end) -- (beside the panel)
-			newAdd:SetScript("OnLeave", LeaPlusLC.HideTip)
-			newAdd:SetPushedTextOffset(0, 0)
-			newAdd.icon = newAdd:CreateTexture(nil, "ARTWORK") -- (empty texture that holds the plus)
-			newAdd.icon:SetSize(10, 10)
-			for i, size in ipairs({{10, 2}, {2, 10}}) do
-				local bar = newAdd:CreateTexture(nil, "ARTWORK")
-				bar:SetColorTexture(1, 0.82, 0)
-				bar:SetSize(size[1], size[2])
-				bar:SetPoint("CENTER", newAdd.icon)
-			end
-			local addText = newAdd:GetFontString()
-			newAdd:SetWidth(ceil(10 + 5 + addText:GetStringWidth() + 20))
-			addText:ClearAllPoints()
-			addText:SetWidth(0)
-			addText:SetJustifyH("LEFT")
-			local addLeft = floor((newAdd:GetWidth() - (10 + 5 + addText:GetStringWidth())) / 2 + 0.5)
-			newAdd.icon:SetPoint("LEFT", newAdd, "LEFT", addLeft, 0)
-			addText:SetPoint("LEFT", newAdd.icon, "RIGHT", 5, 0)
-
-			-- Recent buffs button in the bottom right corner of the list box, lined up with the new spell row (shows your recent buffs so one can be chosen with a click)
-			local buffsBtn = LeaPlusLC:CreateButton("NoTransformsBuffsButton", eb, "Recent buffs", "LEFT", 0, 0, 0, ROW_HEIGHT, true, "Click to choose from your last 50 buffs (on any character), newest first.")
-			buffsBtn:ClearAllPoints()
-			buffsBtn:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -6, 6)
-			-- The add button sits to the left of the Recent buffs button (so the spell name is shown next to the spell ID box)
-			newAdd:ClearAllPoints()
-			newAdd:SetPoint("RIGHT", buffsBtn, "LEFT", -6, 0)
-			buffsBtn.tipnotes = {L["Buffs put on you during restricted content are added afterwards if you still have them."]}
-			buffsBtn:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, TransCustomPanel) end) -- (beside the panel)
-
-			-- Preview of the spell that has been entered (icon and name)
-			-- It has a faint background across the space between the spell ID box and the add button (fainter than the spell ID box so
-			-- it doesn't look like a box you can type in) and a grey hint while there's nothing to show
-			local previewBg = newRow:CreateTexture(nil, "BACKGROUND")
-			previewBg:SetPoint("TOPLEFT", newID, "TOPRIGHT", 7, 0)
-			previewBg:SetPoint("BOTTOMRIGHT", newAdd, "BOTTOMLEFT", -7, 0)
-			previewBg:SetColorTexture(1, 1, 1, 0.035)
-			local previewHint = newRow:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-			previewHint:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-			previewHint:SetText(L["Spell name"])
-
-			-- Hover area over the whole preview background (says the spell name is filled in automatically so nobody tries to type in it)
-			-- While a spell is showing, the spell hover area sits on top of it so the strip shows the spell tooltip instead
-			local previewArea = CreateFrame("Frame", nil, newRow)
-			previewArea:SetAllPoints(previewBg)
-			previewArea:EnableMouse(true)
-			previewArea.tiptitle = L["Spell name"]
-			previewArea.tiptext = L["The name of the spell for the spell ID you enter is shown here.  It's filled in automatically and cannot be edited.|n|nWhen a spell is shown, hover over it to see its tooltip."]
-			previewArea:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, TransCustomPanel) end) -- (beside the panel)
-			previewArea:SetScript("OnLeave", LeaPlusLC.HideTip)
-			local previewIcon = newRow:CreateTexture(nil, "ARTWORK")
-			previewIcon:SetSize(ICON_SIZE, ICON_SIZE)
-			previewIcon:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-			previewIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-			previewIcon:Hide()
-			local preview = newRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-			preview:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-			preview:SetPoint("RIGHT", newAdd, "LEFT", -10, 0)
-			preview:SetJustifyH("LEFT")
-			preview:SetWordWrap(false)
-			local previewID -- Spell ID shown in the preview (nil if there isn't one)
-
-			-- Hover area over the preview (hovering shows the spell tooltip so you can check it's the right spell before adding it)
-			-- It covers the whole preview background and is only shown while there's a spell to show (the explanation tooltip shows otherwise)
-			local previewHit = CreateFrame("Frame", nil, newRow)
-			previewHit:SetAllPoints(previewArea) -- (the whole preview background, so the strip only has one tooltip at a time)
-			previewHit:EnableMouse(true)
-			previewHit:SetFrameLevel(previewArea:GetFrameLevel() + 1) -- (above the preview background hover area)
-			previewHit:Hide()
-			-- Hover highlight (the same plain tint as the list rows, across the whole preview background)
-			previewHit.hover = previewHit:CreateTexture(nil, "BACKGROUND")
-			previewHit.hover:SetAllPoints()
-			previewHit.hover:SetColorTexture(1, 1, 1, 0.08)
-			previewHit.hover:Hide()
-
-			-- Function to show the hover area while there's a spell to show and show the hint if the preview is empty
-			-- If the mouse is already over the strip, the tooltip changes to match (spell tooltip or the explanation)
-			local function UpdatePreviewHit()
-				previewHint:SetShown((preview:GetText() or "") == "") -- (the hint shows while there's nothing in the preview)
-				if not previewID then
-					previewHit:Hide()
-					if previewArea:IsVisible() and previewArea:IsMouseOver() then previewArea:GetScript("OnEnter")(previewArea) end -- (shows the explanation)
-					return
-				end
-				previewHit:Show()
-				if previewHit:IsVisible() and previewHit:IsMouseOver() then previewHit:GetScript("OnEnter")(previewHit) end
-			end
-
-			UpdatePreview = function()
-				local text = newID:GetText()
-				idHint:SetShown(text == "")
-				previewID = nil
-				previewIcon:Hide()
-				preview:SetPoint("LEFT", newID, "RIGHT", 10, 0)
-				local id = tonumber(text)
-				if not id then preview:SetText(""); UpdatePreviewHit(); return end
-				local name, icon, state = GetSpellDetails(id)
-				if state == "invalid" then
-					preview:SetText(L["Invalid spell ID."])
-					preview:SetTextColor(1, 0.3, 0.3)
-					UpdatePreviewHit()
-					return
-				end
-				previewID = id
-				if icon then
-					previewIcon:SetTexture(icon)
-					previewIcon:Show()
-					preview:SetPoint("LEFT", previewIcon, "RIGHT", 4, 0)
-				end
-				SetNameText(preview, name, state)
-				if seen[id] then
-					preview:SetText(preview:GetText() .. "  |cff999999(" .. L["In the list"] .. ")|r")
-				end
-				UpdatePreviewHit()
-			end
-			newID:HookScript("OnTextChanged", UpdatePreview)
-
-			-- Function to add a spell to the list (returns true if it was added)
-			local function AddSpell(id)
-				if not SpellExists(id) then
-					ShowMessage(L["Invalid spell ID."])
-					return false
-				end
-				if seen[id] then
-					ShowExisting(id)
-					return false
-				end
-				seen[id] = true
-				entries[#entries + 1] = {id = id}
-				ClearSearch()
-				SaveList()
-				-- Remove the spell straight away if you have it (the same as clicking a checkbox)
-				if LeaPlusLC["NoTransforms"] == "On" then eventFunc() end
-				RefreshList()
-				UpdatePreview()
-				ScrollToEntry(id)
-				FlashEntry(id)
-				return true
-			end
-
-			-- Function to add the spell ID in the new spell box
-			-- (the box lets go of the keyboard once the spell is added, as most spells are chosen from Recent buffs, and keeps it if not so it can be corrected)
-			local function CommitNew()
-				local id = tonumber(newID:GetText())
-				if not id then
-					ShowMessage(L["Invalid spell ID."])
-					newID:SetFocus()
-					return
-				end
-				if AddSpell(id) then
-					newID:SetText("")
-					newID:ClearFocus()
-				else
-					newID:SetFocus()
-				end
-			end
-			newID:SetScript("OnEnterPressed", CommitNew)
-			newAdd:SetScript("OnClick", CommitNew)
-
-			-- The list box still moves the panel when dragged (the same as the rest of the panel)
-			local function StartPanelMove() TransCustomPanel:StartMoving() end
-			local function StopPanelMove() TransCustomPanel:GetScript("OnDragStop")(TransCustomPanel) end
-			for i, frame in ipairs({eb, listChild}) do
-				frame:EnableMouse(true)
-				frame:RegisterForDrag("LeftButton")
-				frame:SetScript("OnDragStart", StartPanelMove)
-				frame:SetScript("OnDragStop", StopPanelMove)
-			end
-
-			----------------------------------------------------------------------
-			-- Removing spells
-			----------------------------------------------------------------------
-
-			-- Function to remove the selected spells
-			local function RemoveSelected()
-				for i = #entries, 1, -1 do
-					local e = entries[i]
-					if selected[e.id] then
-						seen[e.id] = nil
-						selected[e.id] = nil
-						tremove(entries, i)
-					end
-				end
-				SaveList()
-				RefreshList()
-				UpdatePreview()
-			end
-
-			----------------------------------------------------------------------
-			-- List rows
-			----------------------------------------------------------------------
-
-			-- Right-click menu for a row (uses the Leatrix Plus pop-up list instead of the game's menu, see LeaPlusLC:CreatePopupList for why)
-			local rowMenu = LeaPlusLC:CreatePopupList(TransCustomPanel)
-
-			-- Spell tooltip for the list (our own tooltip rather than GameTooltip, made the first time it's needed)
-			local listTooltip
-			local function GetListTooltip()
-				if not listTooltip then
-					listTooltip = CreateFrame("GameTooltip", "LeaPlusTransformsListTooltip", UIParent, "GameTooltipTemplate")
-					listTooltip:SetFrameStrata("TOOLTIP")
-					listTooltip:SetClampedToScreen(true)
-				end
-				return listTooltip
-			end
-			local function RunMenuEntry(entry) entry.action() end
-
-			-- Function to show the spell tooltip beside the panel (used by the list rows and the preview in the add a spell row)
-			local function ShowSpellTooltip(owner, id)
-				if not id or not SpellExists(id) then return end
-				local tip = GetListTooltip()
-				-- Same scale as GameTooltip (so it follows the Enhance tooltip scale setting)
-				tip:SetScale(GameTooltip:GetScale())
-				tip:SetOwner(owner, "ANCHOR_NONE")
-				-- Tooltip goes on the same side of the panel as the panel's other tooltips
-				LeaPlusLC:AnchorTipToPanel(tip, TransCustomPanel)
-				tip:SetSpellByID(id)
-				tip:Show()
-			end
-
-			-- Hovering over the preview in the add a spell row shows the spell tooltip
-			previewHit:SetScript("OnEnter", function(self) LeaPlusLC.HideTip(); self.hover:Show(); ShowSpellTooltip(self, previewID) end)
-			previewHit:SetScript("OnLeave", function(self) self.hover:Hide(); if listTooltip then listTooltip:Hide() end end)
-			previewHit:SetScript("OnHide", function(self) self.hover:Hide(); if listTooltip and listTooltip:IsOwned(self) then listTooltip:Hide() end end)
-
 			-- Recent buffs list (opens above the button and over the list, buffs already in the list say so, hover a buff to see its tooltip)
 			-- The buffs you have now are added when the button is clicked, unless the game is hiding them
-			local buffMenu = LeaPlusLC:CreatePopupList(TransCustomPanel)
-			local function BuffEnter(row, entry) ShowSpellTooltip(row, entry.id) end
-			local function BuffLeave() if listTooltip then listTooltip:Hide() end end
+			local customList, buffMenu -- The spell list and the recent buffs list (made the first time it's needed)
+			local function BuffEnter(row, entry) customList.ShowSpellTooltip(row, entry.id) end
+			local function BuffLeave() customList.HideSpellTooltip() end
+
 			-- Clicking a buff puts its spell ID in the spell ID box so you can check the preview and click Add (or press Enter)
 			-- It's not added straight away as adding a spell removes it from you, and some buffs can't be got back
 			-- Clicking a buff that is already in the list shows it in the list instead
 			local function ChooseBuff(entry)
-				if seen[entry.id] then
-					ShowExisting(entry.id)
+				local existing = customList.IsInList(entry.id)
+				if existing then
+					customList.ShowExisting(existing)
 				else
-					newID:SetText(tostring(entry.id))
-					newID:SetFocus()
-					newID:SetCursorPosition(newID:GetNumLetters())
+					customList.SetSpellID(entry.id)
 				end
 			end
 
@@ -20462,312 +21254,48 @@
 				return L["Your buffs can't be read right now."]
 			end
 
-			-- Function to make the text for a buff in the list (icon, name and spell ID)
-			local function BuffText(id, name, icon)
-				return (icon and ("|T" .. icon .. ":16:16:0:0:64:64:5:59:5:59|t ") or "") .. (name or L["Unknown spell"]) .. "  |cff999999" .. id .. "|r"
-			end
-
-			-- The list shows the recent buffs, newest first (the buffs you have now are added to them first if the game lets them be read)
-			buffsBtn:SetScript("OnClick", function(self)
-				-- Clicking the button again closes the list
-				if buffMenu:IsOpenFor(self) then buffMenu:Close() return end
-				local readable = RememberCurrent()
-				if #recentBuffs == 0 then
-					buffMenu:Close()
-					ShowMessage(readable and L["You have no recent buffs."] or HiddenMessage())
-					return
-				end
-				local items = {}
-				for void, id in ipairs(recentBuffs) do
-					local name, icon, state = GetSpellDetails(id) -- (a spell the game hasn't loaded yet says so, the same as in your list)
-					local text = BuffText(id, state == "loading" and L["Loading..."] or name, icon)
-					if seen[id] then text = text .. "  |cff999999(" .. L["In the list"] .. ")|r" end -- (the same as the spell shown next to the spell ID box)
-					items[#items + 1] = {name = text, id = id, onEnter = BuffEnter, onLeave = BuffLeave}
-				end
-				-- One column of 8 at a time with Newer and Older under them (and the mouse wheel), so the list fits over the list box
-				-- If the game is hiding your buffs, a grey line under them says why (buffs put on you now are added when they can be read)
-				buffMenu:OpenPaged(self, items, ChooseBuff, "BOTTOMRIGHT", "TOPRIGHT", 0, 4, 8, not readable and HiddenMessage() or nil)
-			end)
-
-			-- Function to show the right-click menu for a row (opens under the row where it was clicked)
-			local function ShowRowMenu(row)
-				local count = GetSelected()
-				local items
-				if count > 1 then
-					items = {{name = format(L["Remove %d spells"], count), action = RemoveSelected}}
-				else
-					items = {{name = L["Remove"], action = RemoveSelected}}
-				end
-				local x = GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft()
-				rowMenu:Open(row, items, nil, RunMenuEntry, "TOPLEFT", "BOTTOMLEFT", x, 0) -- (nil as the entries never show a check)
-			end
-
-			-- Function to create a list row
-			local function GetRow(i)
-				if rows[i] then return rows[i] end
-				local row = CreateFrame("Button", nil, listChild)
-				row:SetHeight(ROW_HEIGHT)
-				row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
-				row:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_HEIGHT)
-				row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-				-- Hover highlight (a plain tint across the row)
-				local hover = row:CreateTexture(nil, "HIGHLIGHT")
-				hover:SetAllPoints()
-				hover:SetColorTexture(1, 1, 1, 0.08)
-
-				row.sel = row:CreateTexture(nil, "BACKGROUND")
-				row.sel:SetAllPoints()
-				row.sel:SetColorTexture(1, 0.82, 0, 0.25)
-				row.idText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.idText:SetPoint("LEFT", ID_X, 0)
-				row.idText:SetWidth(NAME_X - ID_X - 4)
-				row.idText:SetJustifyH("LEFT")
-				row.icon = row:CreateTexture(nil, "ARTWORK")
-				row.icon:SetSize(ICON_SIZE, ICON_SIZE)
-				row.icon:SetPoint("LEFT", NAME_X, 0)
-				row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-				row.nameText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-				row.nameText:SetPoint("LEFT", NAME_X + ICON_SIZE + 6, 0)
-				row.nameText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-				row.nameText:SetJustifyH("LEFT")
-				row.nameText:SetWordWrap(false)
-
-				-- Hovering over a row shows the spell tooltip
-				row:SetScript("OnEnter", function(self)
-					local e = entries[self.index]
-					if e then ShowSpellTooltip(self, e.id) end
-				end)
-				row:SetScript("OnLeave", function() if listTooltip then listTooltip:Hide() end end)
-
-				-- Click selects a spell, ctrl click adds or removes a spell, shift click selects a range, right-click shows the menu
-				row:SetScript("OnClick", function(self, button)
-					if button ~= "RightButton" then rowMenu:Close() end
-					local e = entries[self.index]
-					if not e then return end
-					local id = e.id
-					if button == "RightButton" then
-						-- Right-click on a row that is not selected selects only that row
-						if not selected[id] then
-							wipe(selected)
-							selected[id] = true
-							anchorID = id
-							RefreshList()
-						end
-						ShowRowMenu(self)
+			-- Spell list settings (the list is built by the shared spell list panel the first time the custom tab is shown)
+			local listSettings = {
+				panel = TransCustomPanel, box = eb,
+				entries = customEntries, seen = customSeen, Save = SaveList,
+				sortVar = "NoTransformsSort", prefix = "NoTransforms", panelTitle = "Remove transforms",
+				-- Remove the spells straight away if you have them (the same as clicking a checkbox)
+				OnAdded = RemoveNow,
+				addNotes = {L["Only buffs can be removed."]},
+				chooseLabel = "Recent buffs",
+				chooseTip = "Click to choose from your last 50 buffs (on any character), newest first.",
+				chooseNotes = {L["Buffs put on you during restricted content are added afterwards if you still have them."]},
+				chooseHelp = "Click to choose from your last 50 buffs (on any character), newest first.|n|nBuffs put on you during restricted content are added afterwards if you still have them.",
+				findHint = "Click Recent buffs to choose a buff, or enter a spell ID.",
+				searchTip = "Search the spells in your list by spell name or spell ID.  Only the spells that match are shown.|n|nThis does not search the game for new spells.  To add a spell, enter its spell ID below the list or choose one from Recent buffs.",
+				importHint = "Paste a list of spell IDs here, one per line or separated by commas.|n|nAnything after a spell ID on the same line is ignored (such as the spell name).  For example:|n|n12345 Pirate costume|n67890 Skeleton costume|n|nImporting adds these spells to your list.  Nothing in your list is removed or changed.",
+				exportBackTip = "Click to go back to your list of custom spells.",
+				listTitle = "Custom spells",
+				listTip = "Buffs in the list are removed when they are put on you (or when combat ends).|n|nClick a spell to select it.  Hold control or shift to select more.  Right-click for more options.",
+				addTip = "Enter a spell ID, then click Add or press Enter.|n|nOnly buffs can be removed.",
+				-- The list shows the recent buffs, newest first (the buffs you have now are added to them first if the game lets them be read)
+				OnChoose = function(self, list)
+					if not buffMenu then buffMenu = list.NewPopup() end
+					-- Clicking the button again closes the list
+					if buffMenu:IsOpenFor(self) then buffMenu:Close() return end
+					local readable = RememberCurrent()
+					if #recentBuffs == 0 then
+						buffMenu:Close()
+						list.ShowMessage(readable and L["You have no recent buffs."] or HiddenMessage())
 						return
 					end
-					local anchorRow = anchorID and rowByID[anchorID]
-					if IsShiftKeyDown() and anchorRow then
-						-- Shift click selects every spell shown from the last clicked spell to this one
-						wipe(selected)
-						local a, b = anchorRow.pos, self.pos
-						if a > b then a, b = b, a end
-						for p = a, b do
-							local r = rows[p]
-							if r and r:IsShown() and entries[r.index] then selected[entries[r.index].id] = true end
-						end
-					elseif IsControlKeyDown() then
-						-- Ctrl click adds the spell to the selection or removes it
-						selected[id] = not selected[id] or nil
-						anchorID = id
-					else
-						-- Click selects only this spell (clicking a selected spell on its own clears the selection)
-						if selected[id] and GetSelected() == 1 then
-							selected[id] = nil
-						else
-							wipe(selected)
-							selected[id] = true
-						end
-						anchorID = id
+					local items = {}
+					for void, id in ipairs(recentBuffs) do
+						items[#items + 1] = {name = list.SpellText(id), id = id, onEnter = BuffEnter, onLeave = BuffLeave}
 					end
-					RefreshList()
-				end)
-
-				rows[i] = row
-				return row
-			end
-
-			-- Function to refresh the list (only spells that match the search are shown)
-			local order, sortValues, details = {}, {}, setmetatable({}, {__mode = "k"}) -- Order the spells are shown in (indexes into entries), the value each spell is sorted by and the details of each spell (by entry)
-			local function SortOrder(a, b)
-				local va, vb = sortValues[a], sortValues[b]
-				if va == vb then return a < b end -- Same value so keep the order added
-				if sortDesc then return va > vb else return va < vb end
-			end
-
-			RefreshList = function()
-				wipe(rowByID)
-				wipe(order)
-				wipe(sortValues)
-				for i, e in ipairs(entries) do
-					local d = details[e] or {}
-					details[e] = d
-					d.name, d.icon, d.state = GetSpellDetails(e.id)
-					d.lowerName = d.name and d.name:lower() -- (used for sorting and searching)
-					order[i] = i
-					if sortKey == "name" then
-						sortValues[i] = d.lowerName or "~"
-					else
-						sortValues[i] = e.id
-					end
-				end
-				table.sort(order, SortOrder)
-				listOrder = order
-				local r = 0
-				for j, i in ipairs(order) do
-					local e = entries[i]
-					local d = details[e]
-					if Matches(e, d.lowerName) then
-						r = r + 1
-						local row = GetRow(r)
-						row.index = i
-						row.pos = r
-						rowByID[e.id] = row
-						row.idText:SetText(e.id)
-						row.icon:SetTexture(d.icon or 134400) -- (question mark icon if the spell has none)
-						SetNameText(row.nameText, d.name, d.state)
-						row.sel:SetShown(selected[e.id] and true or false)
-						row:Show()
-					end
-				end
-				for i = r + 1, #rows do
-					rows[i]:Hide()
-				end
-				listChild:SetHeight(math.max(r * ROW_HEIGHT, 1))
-				if r == 0 then
-					noMatch:SetText(filter ~= "" and L["No spells match your search."] or L["The list is empty."])
-					noMatch:Show()
-				else
-					noMatch:Hide()
-				end
-				-- Rows may have moved so keep the flash on the right row
-				if rowFlash:IsShown() then AnchorFlash() end
-			end
-
-			-- Refresh the list when spells the game hadn't loaded yet have loaded (only while the panel is showing)
-			local spellLoader = CreateFrame("Frame")
-			local refreshQueued
-			local function QueuedRefresh()
-				refreshQueued = nil
-				if TransCustomPanel:IsShown() then
-					RefreshList()
-					UpdatePreview()
-				end
-			end
-			spellLoader:SetScript("OnEvent", function(self, event, spellID)
-				if not (seen[spellID] or spellID == previewID) then return end
-				if not refreshQueued then
-					refreshQueued = true
-					C_Timer.After(0.1, QueuedRefresh)
-				end
-			end)
+					-- One column of 8 at a time with Newer and Older under them (and the mouse wheel), so the list fits over the list box
+					-- If the game is hiding your buffs, a grey line under them says why (buffs put on you now are added when they can be read)
+					buffMenu:OpenPaged(self, items, ChooseBuff, "BOTTOMRIGHT", "TOPRIGHT", 0, 4, 8, not readable and HiddenMessage() or nil)
+				end,
+			}
 			TransCustomPanel:HookScript("OnShow", function()
-				spellLoader:RegisterEvent("SPELL_DATA_LOAD_RESULT")
-				RefreshList()
-				UpdatePreview()
+				if not customList then customList = LeaPlusLC:CreateSpellListPanel(listSettings) end
 			end)
-			TransCustomPanel:HookScript("OnHide", function()
-				spellLoader:UnregisterEvent("SPELL_DATA_LOAD_RESULT")
-				if listTooltip then listTooltip:Hide() end
-				rowFlashAnim:Stop(); rowFlash:Hide()
-				rowMenu:Close()
-				buffMenu:Close()
-				newID:ClearFocus()
-				searchBox:ClearFocus()
-			end)
-
-			-- Import and export button at the top right of the list box (importing adds spells, it never removes any)
-			local menuBtn = LeaPlusLC:CreateImportExport(TransCustomPanel, eb, {
-				panelTitle = "Remove transforms", globref = "TransImportPanel",
-				importItem = L["Import spells"], exportItem = L["Export spells"], importTitle = L["Import spells"], exportTitle = L["Export spells"],
-				countOne = L["1 spell."], countMany = L["%d spells."],
-				menuTip = L["Click to import a list of spells or export your list."],
-				hint = L["Paste a list of spell IDs here, one per line or separated by commas.|n|nAnything after a spell ID on the same line is ignored (such as the spell name).  For example:|n|n12345 Pirate costume|n67890 Skeleton costume|n|nImporting adds these spells to your list.  Nothing in your list is removed or changed."],
-				importTip = "Click to add the spells to your list.|n|nYour list is not replaced.  Nothing in it is removed.",
-				backTip = "Click to go back to your list of custom spells.",
-				IsEmpty = function() return #entries == 0 end,
-				-- Export: one spell per line, the spell ID then the spell name (so the list is easy to read)
-				Export = function()
-					local ids, texts = {}, {}
-					-- (in the same order as the list is sorted, the list is refreshed first so the order is up to date)
-					RefreshList()
-					for n, i in ipairs(listOrder) do
-						local e = entries[i]
-						ids[n] = e.id; texts[n] = (GetSpellDetails(e.id)) -- (nil if the spell doesn't exist or hasn't loaded)
-					end
-					return LeaPlusLC:MakeExportText(ids, texts)
-				end,
-				-- Import: each spell is a spell ID, anything after it is ignored (spells that don't exist are left out)
-				Import = function(text)
-					local added, already, missing, done = {}, 0, 0, {}
-					LeaPlusLC:ReadImportList(text, function(id, rest, part)
-						id = id or tonumber(part:match("%d+")) -- (a part that doesn't start with a spell ID uses the first number in it)
-						if not id or done[id] then return end
-						done[id] = true
-						if seen[id] then
-							already = already + 1
-						elseif not SpellExists(id) then
-							missing = missing + 1
-						else
-							seen[id] = true
-							entries[#entries + 1] = {id = id}
-							added[#added + 1] = id
-						end
-					end)
-					if #added == 0 then
-						if already > 0 then return L["Those spells are already in the list."] end
-						if missing > 0 then return L["Those spell IDs don't exist."] end
-						return L["No spell IDs were found."]
-					end
-					ClearSearch()
-					SaveList()
-					-- Remove the spells straight away if you have them (the same as adding a spell)
-					if LeaPlusLC["NoTransforms"] == "On" then eventFunc() end
-					return function()
-						RefreshList()
-						ScrollToEntries(added)
-						ShowMessage(LeaPlusLC:ImportSummary(#added, 0, already, 0, missing))
-					end
-				end,
-			})
-
-			-- Help button next to the panel title (shows gold boxes over each part of the panel with a tip for each one)
-			LeaPlusLC:CreateHelpPlate(TransCustomPanel, {
-				{
-					title = "Search your list",
-					tip = "Search the spells in your list by name or spell ID.",
-					region = searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
-				},
-				{
-					title = "Recent buffs",
-					tip = "Click to choose from your last 50 buffs (on any character), newest first.|n|nBuffs put on you during restricted content are added afterwards if you still have them.",
-					region = buffsBtn, insets = {3, 3, 3, 3}, iconSize = 22,
-				},
-				{
-					title = "Import and export",
-					tip = "Click to import a list of spells or export your list.|n|nImporting adds to your list.  Nothing is removed.",
-					region = menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
-				},
-				{
-					title = "Sorting",
-					tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.",
-					points = {{"TOPLEFT", eb, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", menuBtn, "BOTTOMLEFT", -4, -2}}, -- (stops before the import and export button)
-				},
-				{
-					title = "Custom spells",
-					tip = "Buffs in the list are removed when they are put on you (or when combat ends).|n|nClick a spell to select it.  Hold control or shift to select more.  Right-click for more options.",
-					region = listScroll, insets = {2, 1, 24, 0},
-				},
-				{
-					title = "Add a spell",
-					tip = "Enter a spell ID, then click Add or press Enter.|n|nOnly buffs can be removed.",
-					points = {{"TOPLEFT", newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", newRow, "BOTTOMRIGHT", 23, -4}},
-				},
-			})
-
-			-- Save the list once on startup (tidies duplicates and anything that isn't a spell ID)
-			SaveList()
 
 			-- Show panel when options panel button is clicked (the tab that was open last time is shown)
 			LeaPlusCB["NoTransformsBtn"]:SetScript("OnClick", function()
@@ -20777,7 +21305,7 @@
 						LeaPlusLC[k] = "On"
 					end
 					UpdateList()
-					eventFunc()
+					RemoveNow()
 				else
 					if LeaPlusLC["NoTransformsTab"] == 2 then
 						TransCustomPanel:Show()
@@ -20840,6 +21368,11 @@
 						end
 						GameTooltip:Show()
 					end
+				end)
+
+				-- Hide the tooltip if the button is hidden while the tooltip is showing (such as when the trainer window closes because you walked away)
+				LeaPlusCB["TrainAllButton"]:HookScript("OnHide", function(self)
+					if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
 				end)
 
 				-- Button click handler
@@ -23743,15 +24276,17 @@
 			LeaPlusCB["TipHideInCombat"]:HookScript("OnClick", SetTipHideShiftOverrideFunc)
 			SetTipHideShiftOverrideFunc()
 
-			-- Add the tabs to each panel (clicking a tab shows its panel, and the tab is remembered between sessions)
+			-- Add the tabs to each panel (clicking a tab shows its panel, and the tab is remembered between sessions, including a tab opened
+			-- by the options search)
 			for i, panel in ipairs(tipPanels) do
 				local tabs = {LeaPlusLC:MakePanelTabs(panel, "Tip" .. i .. "ContentTab", "Content", "Tip" .. i .. "PositionTab", "Position", "Tip" .. i .. "VisibilityTab", "Visibility")}
 				for j, tab in ipairs(tabs) do
 					LeaPlusLC:SetPanelTabStyle(tab, i == j)
 					if i ~= j then
-						tab:SetScript("OnClick", function() LeaPlusLC["TipModTab"] = j; panel:Hide(); tipPanels[j]:Show() end)
+						tab:SetScript("OnClick", function() panel:Hide(); tipPanels[j]:Show() end)
 					end
 				end
+				panel:HookScript("OnShow", function() LeaPlusLC["TipModTab"] = i end)
 			end
 
 			-- Reset button handler (every tab is reset, whichever tab it is clicked on)
@@ -24051,10 +24586,13 @@
 			---------------------------------------------------------------------------------------------------------
 
 			-- Remove the right-click for frame settings instruction (UNIT_POPUP_RIGHT_CLICK)
+			-- (only if the game showed a tooltip for the unit, the same as the game does)
 			hooksecurefunc("UnitFrame_UpdateTooltip", function(self)
+				if not self.UpdateTooltip then return end -- (the game found no unit to show, so it showed no tooltip)
 				GameTooltip_SetDefaultAnchor(GameTooltip, self)
-				GameTooltip:SetUnit(self.unit, true)
-				GameTooltip:Show()
+				if GameTooltip:SetUnit(self.unit, true) then
+					GameTooltip:Show()
+				end
 			end)
 
 			-- Function to return a value only if it can be accessed (secret values return nil)
@@ -24062,9 +24600,15 @@
 				if canaccessvalue(value) then return value end
 			end
 
-			-- Function to convert a color table to a color code
+			-- Function to convert a color table to a color code (codes are cached per color table)
+			local colorCodes = setmetatable({}, {__mode = "k"})
 			local function ColorCode(col)
-				return string.format("|cff%02x%02x%02x", col.r * 255, col.g * 255, col.b * 255)
+				local code = colorCodes[col]
+				if not code then
+					code = string.format("|cff%02x%02x%02x", col.r * 255, col.g * 255, col.b * 255)
+					colorCodes[col] = code
+				end
+				return code
 			end
 
 			-- Level string
@@ -24165,7 +24709,7 @@
 				if type(equipped) ~= "number" or equipped <= 0 then return end
 				local minLevel = C_PaperDollInfo.GetMinItemLevel and Safe(C_PaperDollInfo.GetMinItemLevel())
 				if type(minLevel) == "number" and minLevel > equipped then equipped = minLevel end
-				return math.floor(equipped)
+				return math.floor(equipped), true
 			end
 
 			-- Function to get the average quality of a unit's equipped gear (shared with Show info cards, so both show the same color)
@@ -24175,6 +24719,26 @@
 			local function ItemLevelText(level, quality)
 				local col = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
 				return ilvlLabel .. (col and ColorCode(col) or "|cffffffff") .. level .. "|r"
+			end
+
+			-- Your own item level text is kept until your gear changes (the tooltip is shown again several times a second while you point
+			-- at your own unit frame, and reading every equipped item each time is slow)
+			-- (nothing is kept if it can't be read yet, or if an equipped item hasn't loaded yet, so it's read again next time)
+			local ownLevelText
+			local ownFrame = CreateFrame("Frame")
+			ownFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+			ownFrame:RegisterEvent("PLAYER_AVG_ITEM_LEVEL_UPDATE")
+			ownFrame:SetScript("OnEvent", function() ownLevelText = nil end)
+
+			-- Function to get your own item level text (nil if it can't be read)
+			local function OwnItemLevelText()
+				if ownLevelText then return ownLevelText end
+				local level, levelDone = PlayerItemLevel()
+				if not level then return end
+				local quality, complete = GearQuality("player")
+				local text = ItemLevelText(level, quality)
+				if complete and levelDone then ownLevelText = text end
+				return text
 			end
 
 			-- Function to find a unit token for a player (the pointer may have moved off them since they were inspected)
@@ -24532,9 +25096,8 @@
 					if guid then
 						local text, waiting
 						if guid == Safe(UnitGUID("player")) then
-							-- Your own item level
-							local level = PlayerItemLevel()
-							if level then text = ItemLevelText(level, GearQuality("player")) end
+							-- Your own item level (kept until your gear changes, see OwnItemLevelText)
+							text = OwnItemLevelText()
 						else
 							-- Other players (a kept item level is shown, otherwise they are inspected)
 							local entry = ilvlCache[guid]
@@ -25716,14 +26279,69 @@
 				LeaPlusDB["MuteMountSounds"] = nil
 				LeaPlusDB["MuteCustomSounds"] = nil
 
+				-- Automate quests settings split into separate accept and turn-in settings (existing settings are carried over)
+				local function CarryOver(oldvar, newvar)
+					if LeaPlusDB[oldvar] ~= nil and LeaPlusDB[newvar] == nil then LeaPlusDB[newvar] = LeaPlusDB[oldvar] end
+				end
+				CarryOver("AutoQuestRegular", "AutoQuestAcceptRegular")
+				CarryOver("AutoQuestDaily", "AutoQuestAcceptDaily")
+				CarryOver("AutoQuestWeekly", "AutoQuestAcceptWeekly")
+				-- (some game versions had one setting for accepting all quests)
+				CarryOver("AutoQuestAvailable", "AutoQuestAcceptRegular")
+				CarryOver("AutoQuestAvailable", "AutoQuestAcceptDaily")
+				CarryOver("AutoQuestAvailable", "AutoQuestAcceptWeekly")
+				CarryOver("AutoQuestAvailable", "AutoQuestAcceptTrivial")
+				CarryOver("AutoQuestShift", "AutoQuestAcceptShift")
+				CarryOver("AutoQuestKeyMenu", "AutoQuestAcceptKey")
+				CarryOver("AutoQuestCompleted", "AutoQuestTurninRegular")
+				CarryOver("AutoQuestCompleted", "AutoQuestTurninDaily")
+				CarryOver("AutoQuestCompleted", "AutoQuestTurninWeekly")
+				CarryOver("AutoQuestCompleted", "AutoQuestTurninTrivial")
+				CarryOver("AutoQuestShift", "AutoQuestTurninShift")
+				CarryOver("AutoQuestKeyMenu", "AutoQuestTurninKey")
+				-- Repeatable quests got their own settings (they used the regular settings before)
+				CarryOver("AutoQuestAcceptRegular", "AutoQuestAcceptRepeatable")
+				CarryOver("AutoQuestTurninRegular", "AutoQuestTurninRepeatable")
+				LeaPlusDB["AutoQuestAvailable"] = nil
+				LeaPlusDB["AutoQuestRegular"] = nil
+				LeaPlusDB["AutoQuestDaily"] = nil
+				LeaPlusDB["AutoQuestWeekly"] = nil
+				LeaPlusDB["AutoQuestCompleted"] = nil
+				LeaPlusDB["AutoQuestShift"] = nil
+				LeaPlusDB["AutoQuestKeyMenu"] = nil
+
 				-- Automation
 				LeaPlusLC:LoadVarChk("AutomateQuests", "Off")				-- Automate quests
-				LeaPlusLC:LoadVarChk("AutoQuestShift", "Off")				-- Automate quests requires shift
-				LeaPlusLC:LoadVarChk("AutoQuestRegular", "On")				-- Accept regular quests
-				LeaPlusLC:LoadVarChk("AutoQuestDaily", "On")				-- Accept daily quests
-				LeaPlusLC:LoadVarChk("AutoQuestWeekly", "On")				-- Accept weekly quests
-				LeaPlusLC:LoadVarChk("AutoQuestCompleted", "On")			-- Turn-in completed quests
-				LeaPlusLC:LoadVarNum("AutoQuestKeyMenu", 1, 1, 4)			-- Automate quests override key
+				LeaPlusLC:LoadVarChk("AutoQuestAcceptRegular", "On")		-- Accept regular quests
+				LeaPlusLC:LoadVarChk("AutoQuestAcceptDaily", "On")			-- Accept daily quests
+				LeaPlusLC:LoadVarChk("AutoQuestAcceptWeekly", "On")			-- Accept weekly quests
+				LeaPlusLC:LoadVarChk("AutoQuestAcceptRepeatable", "On")		-- Accept repeatable quests
+				LeaPlusLC:LoadVarChk("AutoQuestAcceptTrivial", "On")		-- Accept trivial quests
+				LeaPlusLC:LoadVarChk("AutoQuestAcceptShift", "Off")			-- Accept quests requires override key
+				LeaPlusLC:LoadVarNum("AutoQuestAcceptKey", 1, 1, 4)			-- Accept quests override key
+				LeaPlusLC:LoadVarChk("AutoQuestTurninRegular", "On")		-- Turn-in regular quests
+				LeaPlusLC:LoadVarChk("AutoQuestTurninDaily", "On")			-- Turn-in daily quests
+				LeaPlusLC:LoadVarChk("AutoQuestTurninWeekly", "On")			-- Turn-in weekly quests
+				LeaPlusLC:LoadVarChk("AutoQuestTurninRepeatable", "On")		-- Turn-in repeatable quests
+				LeaPlusLC:LoadVarChk("AutoQuestTurninTrivial", "On")		-- Turn-in trivial quests
+				LeaPlusLC:LoadVarChk("AutoQuestTurninShift", "Off")			-- Turn-in quests requires override key
+				LeaPlusLC:LoadVarNum("AutoQuestTurninKey", 1, 1, 4)			-- Turn-in quests override key
+				LeaPlusLC:LoadVarChk("AutoQuestHighlightReward", "On")		-- Highlight the best reward
+				LeaPlusLC:LoadVarNum("AutoQuestTab", 1, 1, 4)				-- Automate quests last tab
+				LeaPlusLC:LoadVarNum("AutoQuestNpcSort", 1, 1, 8)			-- Automate quests rules sort order
+				LeaPlusLC:LoadVarNum("AutoQuestRulesSort", 1, 1, 8)			-- Automate quests built-in rules sort order
+				-- Automate quests exceptions list (NPCs in the order added, each with an NPC ID and name)
+				if type(LeaPlusDB["AutoQuestNpcList"]) == "table" then
+					LeaPlusLC["AutoQuestNpcList"] = LeaPlusDB["AutoQuestNpcList"]
+				else
+					LeaPlusLC["AutoQuestNpcList"] = {}
+				end
+				-- Automate quests rules you have disabled (each with an ID and what the rule is)
+				if type(LeaPlusDB["AutoQuestRulesDisabled"]) == "table" then
+					LeaPlusLC["AutoQuestRulesDisabled"] = LeaPlusDB["AutoQuestRulesDisabled"]
+				else
+					LeaPlusLC["AutoQuestRulesDisabled"] = {}
+				end
 				LeaPlusLC:LoadVarChk("AutomateGossip", "Off")				-- Automate gossip
 				LeaPlusLC:LoadVarChk("AutoAcceptSummon", "Off")				-- Accept summon
 				LeaPlusLC:LoadVarNum("AutoAcceptSummonDelay", 10, 0, 90)		-- Accept summon delay
@@ -26182,12 +26800,26 @@
 
 			-- Automation
 			LeaPlusDB["AutomateQuests"]			= LeaPlusLC["AutomateQuests"]
-			LeaPlusDB["AutoQuestShift"]			= LeaPlusLC["AutoQuestShift"]
-			LeaPlusDB["AutoQuestRegular"]		= LeaPlusLC["AutoQuestRegular"]
-			LeaPlusDB["AutoQuestDaily"]			= LeaPlusLC["AutoQuestDaily"]
-			LeaPlusDB["AutoQuestWeekly"]		= LeaPlusLC["AutoQuestWeekly"]
-			LeaPlusDB["AutoQuestCompleted"]		= LeaPlusLC["AutoQuestCompleted"]
-			LeaPlusDB["AutoQuestKeyMenu"]		= LeaPlusLC["AutoQuestKeyMenu"]
+			LeaPlusDB["AutoQuestAcceptRegular"]	= LeaPlusLC["AutoQuestAcceptRegular"]
+			LeaPlusDB["AutoQuestAcceptDaily"]	= LeaPlusLC["AutoQuestAcceptDaily"]
+			LeaPlusDB["AutoQuestAcceptWeekly"]	= LeaPlusLC["AutoQuestAcceptWeekly"]
+			LeaPlusDB["AutoQuestAcceptRepeatable"]	= LeaPlusLC["AutoQuestAcceptRepeatable"]
+			LeaPlusDB["AutoQuestAcceptTrivial"]	= LeaPlusLC["AutoQuestAcceptTrivial"]
+			LeaPlusDB["AutoQuestAcceptShift"]	= LeaPlusLC["AutoQuestAcceptShift"]
+			LeaPlusDB["AutoQuestAcceptKey"]		= LeaPlusLC["AutoQuestAcceptKey"]
+			LeaPlusDB["AutoQuestTurninRegular"]	= LeaPlusLC["AutoQuestTurninRegular"]
+			LeaPlusDB["AutoQuestTurninDaily"]	= LeaPlusLC["AutoQuestTurninDaily"]
+			LeaPlusDB["AutoQuestTurninWeekly"]	= LeaPlusLC["AutoQuestTurninWeekly"]
+			LeaPlusDB["AutoQuestTurninRepeatable"]	= LeaPlusLC["AutoQuestTurninRepeatable"]
+			LeaPlusDB["AutoQuestTurninTrivial"]	= LeaPlusLC["AutoQuestTurninTrivial"]
+			LeaPlusDB["AutoQuestTurninShift"]	= LeaPlusLC["AutoQuestTurninShift"]
+			LeaPlusDB["AutoQuestTurninKey"]		= LeaPlusLC["AutoQuestTurninKey"]
+			LeaPlusDB["AutoQuestHighlightReward"]	= LeaPlusLC["AutoQuestHighlightReward"]
+			LeaPlusDB["AutoQuestTab"]			= LeaPlusLC["AutoQuestTab"]
+			LeaPlusDB["AutoQuestNpcSort"]		= LeaPlusLC["AutoQuestNpcSort"]
+			LeaPlusDB["AutoQuestRulesSort"]		= LeaPlusLC["AutoQuestRulesSort"]
+			LeaPlusDB["AutoQuestNpcList"]		= LeaPlusLC["AutoQuestNpcList"]
+			LeaPlusDB["AutoQuestRulesDisabled"]	= LeaPlusLC["AutoQuestRulesDisabled"]
 			LeaPlusDB["AutomateGossip"]			= LeaPlusLC["AutomateGossip"]
 			LeaPlusDB["AutoAcceptSummon"] 		= LeaPlusLC["AutoAcceptSummon"]
 			LeaPlusDB["AutoAcceptSummonDelay"] 	= LeaPlusLC["AutoAcceptSummonDelay"]
@@ -26742,6 +27374,11 @@
 			Side.scrollFrame:SetPoint("BOTTOMRIGHT", -29, 6)
 			Side.scrollFrame:SetPanExtent(20)
 
+			-- Only show the scroll bar if the panel has enough content to scroll
+			if Side.scrollFrame.ScrollBar and Side.scrollFrame.ScrollBar.SetHideIfUnscrollable then
+				Side.scrollFrame.ScrollBar:SetHideIfUnscrollable(true)
+			end
+
 			-- Set scroll list to top when shown
 			Side.scrollFrame:HookScript("OnShow", function()
 				Side.scrollFrame:SetVerticalScroll(0)
@@ -26771,11 +27408,15 @@
 	end
 
 	-- Function to give a texture a vertical gradient (bottom color then top color, works with the old and new game gradient functions)
+	local sheenBottom, sheenTop -- Colors for the new gradient function (made once and reused so changing tabs doesn't create new tables)
 	local function SetTabSheen(tex, r, g, b, bottomAlpha, topAlpha)
 		if tex.SetGradientAlpha then
 			tex:SetGradientAlpha("VERTICAL", r, g, b, bottomAlpha, r, g, b, topAlpha)
 		else
-			tex:SetGradient("VERTICAL", CreateColor(r, g, b, bottomAlpha), CreateColor(r, g, b, topAlpha))
+			if not sheenBottom then sheenBottom, sheenTop = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0) end
+			sheenBottom:SetRGBA(r, g, b, bottomAlpha)
+			sheenTop:SetRGBA(r, g, b, topAlpha)
+			tex:SetGradient("VERTICAL", sheenBottom, sheenTop)
 		end
 	end
 
@@ -26845,7 +27486,257 @@
 			fourthTab = LeaPlusLC:MakePanelTab(fourthName, panel, fourthLabel)
 			fourthTab:SetPoint("BOTTOMLEFT", thirdTab, "BOTTOMRIGHT", 2, 0)
 		end
+		LeaPlusLC:FitPanelTabs(panel, {leftTab, rightTab, thirdTab, fourthTab})
 		return leftTab, rightTab, thirdTab, fourthTab
+	end
+
+	-- Function to make a row of tabs fit the space beside the search box that list tabs have (the same space is used for every
+	-- panel of an option so the tabs look the same on each one, tabs that already fit are not changed)
+	-- If the tabs are too wide, the space either side of each label is made smaller and if they still don't fit, each tab gets
+	-- the same width and long labels are shortened (hover over a shortened tab to see the whole label)
+	function LeaPlusLC:FitPanelTabs(panel, tabs)
+		local maxWidth = panel:GetWidth() - 32 - 171 -- (the list box is 16 in from each side, the search box takes 160 and the gaps either side of it)
+		local count, textWidth, widths = 0, 0, {}
+		for i = 1, 4 do
+			local tab = tabs[i]
+			if tab then
+				count = count + 1
+				widths[count] = math.ceil(tab.text:GetStringWidth())
+				textWidth = textWidth + widths[count]
+			end
+		end
+		local space = maxWidth - (count - 1) * 2 -- (2 between each tab)
+		if textWidth + count * 30 <= space then return end
+		local pad = math.floor((space - textWidth) / count)
+		if pad >= 12 then
+			-- Smaller space either side of each label
+			for i = 1, count do tabs[i]:SetWidth(widths[i] + pad) end
+			return
+		end
+		-- Shorten the longest labels until the tabs fit (shorter labels keep their width, 12 is the smallest space around a label)
+		local limit, left = 0, count
+		table.sort(widths)
+		local remaining = space
+		for i = 1, count do
+			local share = math.floor(remaining / left)
+			if widths[i] + 12 > share then limit = share break end
+			remaining = remaining - (widths[i] + 12)
+			left = left - 1
+		end
+		if limit < 12 then limit = math.max(12, math.floor(space / count)) end -- (in case rounding means no cut-off was found)
+		for i = 1, count do
+			local tab = tabs[i]
+			local width = math.ceil(tab.text:GetStringWidth()) + 12
+			if width > limit then
+				tab:SetWidth(limit)
+				tab.text:SetWidth(limit - 12)
+				tab.text:SetWordWrap(false)
+				tab:HookScript("OnEnter", function(self)
+					if self.text.IsTruncated and self.text:IsTruncated() then
+						self.tiptitle = self.text:GetText()
+						LeaPlusLC.TipSee(self, panel)
+					end
+				end)
+				tab:HookScript("OnLeave", LeaPlusLC.HideTip)
+			else
+				tab:SetWidth(width)
+			end
+		end
+	end
+
+	-- Create a sentence with choices in it, for settings that read as a sentence (the same style as the easy item destroy
+	-- settings: the text is normal text and each choice is in gold, underlined and has a dropdown arrow, and clicking a
+	-- choice opens a list to choose from)
+	-- o.sentence is the sentence with %1, %2 and so on where the choices go (a translation can put them in any order)
+	-- o.choices is a table of choices, each {field = setting, items = {{label, value}, ...}, tiptitle = title, tiptext = text}
+	-- o.left and o.right are the left and right edges of the sentence and o.y is the middle of its first line (it carries on
+	-- to the next line between words when it doesn't fit)
+	-- o.popupPanel is the panel the list of choices is made for (closed when the panel is hidden), o.OnChange is run when
+	-- something is chosen.  The sentence is shown with the current choices each time parent is shown.
+	-- A choice with searchName set can be found with the options search (its tiptitle is the name shown in the results)
+	function LeaPlusLC:CreateSentence(parent, o)
+
+		local popup = LeaPlusLC:CreatePopupList(o.popupPanel)
+		o.popupPanel:HookScript("OnHide", function() popup:Close() end)
+
+		-- Choices (each looks like part of the sentence but is in gold, underlined and has a dropdown arrow)
+		local choices = {}
+		for i, c in ipairs(o.choices) do
+			local btn = CreateFrame("Button", nil, parent)
+			btn:SetHeight(20)
+			btn.Text = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+			btn.Text:SetPoint("LEFT")
+			btn.Arrow = btn:CreateTexture(nil, "ARTWORK")
+			btn.Arrow:SetAtlas("common-dropdown-c-button-hover-arrow", true)
+			btn.arrowWidth, btn.arrowHeight = btn.Arrow:GetSize() -- (its full size, used to put it on whole screen pixels)
+			btn.Line = btn:CreateTexture(nil, "ARTWORK")
+			btn.Line:SetHeight(1)
+			btn.Line:SetPoint("TOPLEFT", btn.Text, "BOTTOMLEFT", 0, -2)
+			btn.Line:SetPoint("TOPRIGHT", btn.Text, "BOTTOMRIGHT", 0, -2)
+			btn.field, btn.tiptitle, btn.tiptext = c.field, L[c.tiptitle], L[c.tiptext]
+			if c.searchName then LeaPlusCB[c.searchName] = btn; btn.searchLabel = btn.tiptitle end
+			btn.entries = {}
+			for j, item in ipairs(c.items) do btn.entries[j] = {name = L[item[1]], value = item[2]} end
+			-- Function to show the underline (brighter when pointed at)
+			function btn:ShowLine(bright)
+				self.Line:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, bright and 0.9 or 0.4)
+			end
+			-- Function to show the current choice (the button is sized to fit it, so it fits any translation)
+			function btn:Refresh()
+				for j = 1, #self.entries do
+					if self.entries[j].value == LeaPlusLC[self.field] then self.Text:SetText(self.entries[j].name) end
+				end
+				local textWidth = math.ceil(self.Text:GetStringWidth())
+				self.Arrow:ClearAllPoints()
+				self.Arrow:SetPoint("LEFT", self, "LEFT", textWidth + 4, -1)
+				self:SetWidth(textWidth + 4 + self.arrowWidth)
+				self:ShowLine(self:IsMouseOver())
+			end
+			btn:SetScript("OnEnter", function(self) self:ShowLine(true); LeaPlusLC.TipSee(self) end)
+			btn:SetScript("OnLeave", function(self) self:ShowLine(false); LeaPlusLC.HideTip() end)
+			choices[i] = btn
+		end
+
+		-- Split the sentence into its text and choices (a choice missing from the sentence, such as in a translation, is added
+		-- to the end so it can still be changed)
+		local pieces = {}
+		do
+			local function AddText(text)
+				text = strtrim(text)
+				if text ~= "" then tinsert(pieces, text) end
+			end
+			local sentence, pos = o.sentence, 1
+			while true do
+				local first, last, num = strfind(sentence, "%%(%d)", pos)
+				if not first then break end
+				AddText(strsub(sentence, pos, first - 1))
+				if choices[tonumber(num)] then tinsert(pieces, choices[tonumber(num)]) end
+				pos = last + 1
+			end
+			AddText(strsub(sentence, pos))
+			for i = 1, #choices do
+				if not tContains(pieces, choices[i]) then tinsert(pieces, choices[i]) end
+			end
+		end
+		local pieceWords = {} -- The words of each text piece (split once, not each time the sentence is laid out)
+		for i = 1, #pieces do
+			if type(pieces[i]) == "string" then
+				local words = {}
+				for word in string.gmatch(pieces[i], "%S+") do tinsert(words, word) end
+				pieceWords[i] = words
+			end
+		end
+		local segments = {} -- The text of the sentence, one piece for each part of a line (made when needed and reused)
+		local measure = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight") -- Used to measure text
+		measure:Hide()
+
+		-- Function to check if text starts with punctuation
+		local function StartsWithPunctuation(text)
+			local start = strsub(text, 1, 3)
+			return strfind(text, "^[%.,;:!%?]") or start == "。" or start == "、" or start == "！" or start == "？"
+		end
+
+		-- Function to lay out the sentence (text carries on to the next line between words when it doesn't fit, a choice that
+		-- doesn't fit moves to the next line and punctuation stays on the line it follows)
+		local function Arrange()
+			local left, maxX = o.left, o.right
+			local x, y, used, gap = left, o.y, 0, 5 -- (gap is the space either side of a choice)
+			local function NewLine() x, y = left, y - 24 end
+			for i = 1, #pieces do
+				local piece = pieces[i]
+				if type(piece) == "string" then
+					local words = pieceWords[i]
+					local attach = x > left and StartsWithPunctuation(piece)
+					if x > left then x = x + (attach and 1 or gap) end
+					-- (text that doesn't fit on the rest of the line but fits on a line of its own starts a new line, so it stays
+					-- together, and only text too long for a line of its own is split between lines)
+					measure:SetText(piece)
+					local fullWidth = measure:GetStringWidth()
+					if not attach and x > left and x + fullWidth > maxX and fullWidth <= maxX - left then NewLine() end
+					local w = 1
+					while w <= #words do
+						local text, count = nil, 0
+						for j = w, #words do
+							local try = text and (text .. " " .. words[j]) or words[j]
+							measure:SetText(try)
+							if x + measure:GetStringWidth() > maxX and not (j == w and (x == left or attach)) then break end
+							text, count = try, j - w + 1
+						end
+						if count == 0 then
+							NewLine()
+						else
+							used = used + 1
+							local fs = segments[used]
+							if not fs then
+								fs = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+								segments[used] = fs
+							end
+							fs:SetText(text)
+							x = math.floor(x + 0.5) -- (whole pixels, so the text is sharp)
+							fs:ClearAllPoints()
+							fs:SetPoint("LEFT", parent, "TOPLEFT", x, y)
+							fs:Show()
+							x = x + fs:GetStringWidth()
+							w, attach = w + count, false
+							if w <= #words then NewLine() end
+						end
+					end
+				else
+					-- A choice goes after the text with a little space, or on the next line if it doesn't fit
+					if x > left then
+						if x + gap + piece:GetWidth() > maxX then NewLine() else x = x + gap end
+					end
+					x = math.floor(x + 0.5)
+					piece:ClearAllPoints()
+					piece:SetPoint("LEFT", parent, "TOPLEFT", x, y)
+					x = x + piece:GetWidth()
+				end
+			end
+			for i = used + 1, #segments do segments[i]:Hide() end
+		end
+
+		local sentence = {choices = choices}
+
+		-- Function to show the sentence with the current choices
+		function sentence:Update()
+			for i = 1, #choices do choices[i]:Refresh() end
+			Arrange()
+			-- Put each arrow on whole screen pixels (an arrow part way across a pixel is drawn a pixel smaller, so every arrow
+			-- is the same full size)
+			local pixel = PixelUtil.GetPixelToUIUnitFactor()
+			for i = 1, #choices do
+				local btn = choices[i]
+				local left, top = btn:GetLeft(), btn:GetTop()
+				if left and top then
+					local px = pixel / btn:GetEffectiveScale()
+					local w = math.max(1, math.floor(btn.arrowWidth / px + 0.5)) * px
+					local h = math.max(1, math.floor(btn.arrowHeight / px + 0.5)) * px
+					local x = math.floor((left + math.ceil(btn.Text:GetStringWidth()) + 4) / px + 0.5) * px
+					local y = math.floor((top - (btn:GetHeight() - h) / 2 - 1) / px + 0.5) * px
+					btn.Arrow:SetSize(w, h)
+					btn.Arrow:ClearAllPoints()
+					btn.Arrow:SetPoint("TOPLEFT", btn, "TOPLEFT", x - left, y - top)
+				end
+			end
+		end
+		parent:HookScript("OnShow", function() sentence:Update() end)
+		sentence:Update() -- (laid out now too, so the choices have their places before the panel is first shown, such as for the options search)
+
+		-- Clicking a choice opens or closes its list (choosing one closes the list)
+		for i = 1, #choices do
+			choices[i]:SetScript("OnClick", function(self)
+				popup:Toggle(self, self.entries, function(entry)
+					return entry.value == LeaPlusLC[self.field]
+				end, function(entry)
+					LeaPlusLC[self.field] = entry.value
+					sentence:Update()
+					if o.OnChange then o.OnChange(self.field, entry.value) end
+				end, "TOPLEFT", "BOTTOMLEFT", 0, -4)
+			end)
+		end
+
+		return sentence
+
 	end
 
 	-- Define subheadings
@@ -27081,12 +27972,11 @@
 			mbtn:SetHighlightTexture("Interface\\AddOns\\Leatrix_Plus\\Leatrix_Plus.blp")
 			mbtn:GetHighlightTexture():SetTexCoord(0, 0.125, 0, 0.0625)
 
-			-- Hide the default textures
+			-- Hide the default textures (now, so buttons made while their panel is showing are right straight away)
+			-- The game's button template only changes which texture they use when the button is pressed, enabled or disabled,
+			-- it never shows them again, so they stay hidden (they're hidden again when the button is shown, in case anything else shows them)
+			mbtn.Left:Hide(); mbtn.Middle:Hide(); mbtn.Right:Hide()
 			mbtn:HookScript("OnShow", function() mbtn.Left:Hide(); mbtn.Middle:Hide(); mbtn.Right:Hide() end)
-			mbtn:HookScript("OnEnable", function() mbtn.Left:Hide(); mbtn.Middle:Hide(); mbtn.Right:Hide() end)
-			mbtn:HookScript("OnDisable", function() mbtn.Left:Hide(); mbtn.Middle:Hide(); mbtn.Right:Hide() end)
-			mbtn:HookScript("OnMouseDown", function() mbtn.Left:Hide(); mbtn.Middle:Hide(); mbtn.Right:Hide() end)
-			mbtn:HookScript("OnMouseUp", function() mbtn.Left:Hide(); mbtn.Middle:Hide(); mbtn.Right:Hide() end)
 
 		end
 
@@ -27450,13 +28340,17 @@
 			for i = 1, #entries do rows[i]:SetShown(i >= first and i <= last) end
 		end
 
+		-- Function to get how many entries come before the first entry of a page (the last page stops at the end of the list,
+		-- like a scrolling list, so it's always full and shows the last entries rather than a gap under the few that are left)
+		local function PageFirst(p) return math.max(0, math.min((p - 1) * pageSize, #entries - pageSize)) end
+
 		-- Function to get how far the entries are moved up to show a page
-		local function PageOffset(p) return (p - 1) * pageSize * rowHeight end
+		local function PageOffset(p) return PageFirst(p) * rowHeight end
 
 		-- Function to update the buttons and the text between them (Newer and Older are greyed out at the ends)
 		local function UpdatePager()
-			local count = #entries
-			pager.info:SetText(format(L["%d-%d of %d"], (page - 1) * pageSize + 1, math.min(page * pageSize, count), count))
+			local count, first = #entries, PageFirst(page)
+			pager.info:SetText(format(L["%d-%d of %d"], first + 1, math.min(first + pageSize, count), count))
 			pager.newer:SetEnabled(page > 1)
 			pager.older:SetEnabled(page < pageCount)
 		end
@@ -27466,7 +28360,7 @@
 			list:SetScript("OnUpdate", nil)
 			slideTime = nil
 			pager.strip:SetPoint("TOPLEFT", 0, PageOffset(page))
-			ShowPageRows((page - 1) * pageSize + 1, page * pageSize)
+			ShowPageRows(PageFirst(page) + 1, PageFirst(page) + pageSize)
 		end
 
 		-- Function to move the entries a little each frame while sliding (eases out so they slow into place)
@@ -27488,7 +28382,7 @@
 			UpdatePager()
 			-- Both pages are shown while sliding (the clipped area hides anything outside it)
 			local a, b = math.min(oldPage, page), math.max(oldPage, page)
-			ShowPageRows((a - 1) * pageSize + 1, b * pageSize)
+			ShowPageRows(PageFirst(a) + 1, PageFirst(b) + pageSize)
 			slideFrom, slideTo, slideTime = PageOffset(oldPage), PageOffset(page), 0
 			list:SetScript("OnUpdate", SlideStep)
 		end
@@ -27720,6 +28614,1202 @@
 		end
 
 		return popup
+
+	end
+
+	----------------------------------------------------------------------
+	-- List panels
+	----------------------------------------------------------------------
+
+	-- Build a list in a configuration panel tab (such as the exceptions in Sell junk automatically or the custom sounds in Mute game sounds)
+	-- This makes the parts every list has: column headings that sort the list, the scrolling list with rows that can be selected
+	-- (control and shift select more, right-click shows a menu), a search box, two hint lines under the list (the bottom one also
+	-- shows messages for a few seconds), a gold flash on a row, the add row under the list (its contents are made by the option),
+	-- an import and export button and an optional help plate.  Each entry in the list is a table with an id ({id = number, ...}).
+	-- The list box must already be made and set as the panel's tabAnchor (so the tabs sit flush on top of it)
+	-- The list can be built when the panel is first shown (so nothing is made for a panel that's never opened)
+	-- Settings (o):
+	--   panel, box: the configuration panel and its list box
+	--   entries, seen: the list in the order added and a lookup by ID (both are changed by the list)
+	--   Save(): saves the list (called whenever the list changes)
+	--   sortVar: name of the setting that saves the sort order (two numbers for each column, loaded with LoadVarNum)
+	--   columns: the columns in order ({key = "", label = "", x = 0, fit = true}, the first is the ID column)
+	--     x is the column's position in each row, fit moves the column right if the heading before it is too long (such as in some languages)
+	--   text: searchHint, searchTip, listHint, topHint, alreadyInList, noMatch, addHeading, removeMany (such as "Remove %d spells")
+	--     emptyList: shown when the list is empty (optional, nothing is shown if there isn't one)
+	--   searchLetters: most letters the search box takes (optional, 100 if not set)
+	--   exactSearch: true to let a name in double quotes only match that exact name (the same as the auction house)
+	--   GetDetails(e, d): fills d with an entry's details (d.lowerName is searched and sorted), returns true to remove the entry
+	--   OnAutoRemoved(count): runs after GetDetails removed entries (optional)
+	--   SortValue(key, e, d): value an entry is sorted by for a column (optional, d.lowerName for name and the ID for anything else)
+	--   Matches(e, d, filter): returns true if an entry matches the search (optional, the ID or d.lowerName contains the search)
+	--   MakeRow(row, x): adds the other columns to a new row (row.idText is made already, x has each column's position by key)
+	--   UpdateRow(row, e, d, index): shows an entry in a row (row.idText is set already)
+	--   OnRowMade(row), OnRowEnter(row, e), OnRowLeave(row): optional
+	--   OnRowPreClick(row, button): runs first when a row is clicked, returns true to do nothing more (optional)
+	--   OnPlainClick(row, e): replaces clicking a row on its own (the row is selected first) (optional)
+	--   RowMenu(row, e, count): returns the right-click menu entries (optional, Remove by default)
+	--   OnRemove(e), AfterRemove(): run for each entry removed and after removing (optional)
+	--   AfterRefresh(): runs after the list is refreshed (optional)
+	--   BuildAddRow(list): makes the add row (list.newRow is its frame)
+	--   importExport: settings for CreateImportExport (IsEmpty is added if there isn't one)
+	--   HelpSections(list): returns the help plate sections (optional, no help plate is made if there isn't one)
+	--     the sections are kept in list.helpSections, so the option can add more until the help is first shown (such as for a button made later)
+	--   saveOnBuild: true to save the list once when it's built (tidies the saved list)
+	-- Returns a table (list) with the parts of the list and the functions the option uses
+
+	function LeaPlusLC:CreateListPanel(o)
+
+		local panel, eb, text = o.panel, o.box, o.text
+		local entries, seen = o.entries, o.seen
+		local selected, rows, rowByID = {}, {}, {} -- rowByID gives the row showing an entry (only entries scrolled into view have a row)
+		local shown, posByID = {}, {} -- Entries that match the search in the order shown (indexes into entries) and the place of each in that order (by ID)
+		local anchorID -- Entry that was clicked last (shift click selects from here)
+		local ROW_HEIGHT = 20
+		local RefreshList, FillRows -- Functions to refresh the list and to fill its rows (defined further down)
+		local holdFill -- (set while the list is scrolled just before it's refreshed, so the rows aren't filled twice)
+		local listOrder = {} -- Order the list is sorted in, with every entry (indexes into entries, set when the list is refreshed and used for export)
+		local popups = {} -- Pop-up lists made for this panel (closed when the panel is hidden)
+		local list = {entries = entries, seen = seen, selected = selected, rows = rows, rowByID = rowByID, box = eb, panel = panel, ROW_HEIGHT = ROW_HEIGHT}
+
+		-- Column headings (click to sort by that column, click again to reverse)
+		-- The list is always saved in the order added, sorting only changes how it's shown (the sort is saved between sessions)
+		local sortKeys, colX = {}, {}
+		for i, col in ipairs(o.columns) do sortKeys[i] = col.key end
+		local sortNum = LeaPlusLC[o.sortVar] or 1
+		local sortKey = sortKeys[math.ceil(sortNum / 2)] or sortKeys[1]
+		local sortDesc = sortNum % 2 == 0
+		local sortHeadings = {}
+		local function SaveSort()
+			local num = 1
+			for i, key in ipairs(sortKeys) do
+				if key == sortKey then num = i * 2 - (sortDesc and 0 or 1) end
+			end
+			LeaPlusLC[o.sortVar] = num
+		end
+
+		-- Function to show the sort arrow on the column the list is sorted by
+		local function UpdateSortArrows()
+			for key, heading in pairs(sortHeadings) do
+				local arrow = heading.arrow
+				if key == sortKey then
+					if arrow.SetVertexOffset then
+						-- Triangle (made by pulling two corners of a rectangle into a point)
+						for v = 1, 4 do arrow:SetVertexOffset(v, 0, 0) end
+						if sortDesc then
+							arrow:SetVertexOffset(LOWER_LEFT_VERTEX or 2, 3.5, 0)
+							arrow:SetVertexOffset(LOWER_RIGHT_VERTEX or 4, -3.5, 0)
+						else
+							arrow:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 3.5, 0)
+							arrow:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, -3.5, 0)
+						end
+					else
+						arrow:SetTexture(sortDesc and "Interface\\Buttons\\Arrow-Down-Up" or "Interface\\Buttons\\Arrow-Up-Up")
+					end
+					arrow:Show()
+				else
+					arrow:Hide()
+				end
+			end
+		end
+
+		-- Create the column headings
+		for i, col in ipairs(o.columns) do
+			local x = col.x
+			if col.fit and i > 1 then
+				local before = o.columns[i - 1]
+				x = math.max(x, colX[before.key] + math.ceil(sortHeadings[before.key]:GetWidth()) + 8)
+			end
+			colX[col.key] = x
+			local key = col.key
+			local heading = CreateFrame("Button", nil, eb)
+			heading:SetPoint("TOPLEFT", eb, "TOPLEFT", 8 + x, -12)
+			heading.text = heading:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+			heading.text:SetPoint("LEFT", 0, 0)
+			heading.text:SetText(L[col.label])
+			heading:SetSize(heading.text:GetStringWidth() + 14, 14)
+			heading.arrow = heading:CreateTexture(nil, "ARTWORK")
+			if heading.arrow.SetVertexOffset then
+				heading.arrow:SetSize(7, 4)
+				heading.arrow:SetColorTexture(1, 0.82, 0)
+			else
+				heading.arrow:SetSize(12, 12)
+			end
+			heading.arrow:SetPoint("LEFT", heading.text, "RIGHT", 4, 0)
+			heading.arrow:Hide()
+			heading:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+			heading:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
+			heading:SetScript("OnClick", function()
+				if sortKey ~= key then
+					sortKey, sortDesc = key, false
+				else
+					sortDesc = not sortDesc
+				end
+				SaveSort()
+				UpdateSortArrows()
+				RefreshList(true) -- (only the order changes, so details aren't looked up again)
+			end)
+			sortHeadings[key] = heading
+		end
+		UpdateSortArrows()
+		list.sortHeadings, list.colX = sortHeadings, colX
+		local idKey = o.columns[1].key
+		local ID_X = colX[idKey]
+		local ID_W = o.columns[2] and (colX[o.columns[2].key] - ID_X - 4) or 80 -- Width of the ID column in each row
+
+		-- List (scrolling)
+		local listScroll = CreateFrame("ScrollFrame", nil, eb, "LeaPlusConfigurationPanelScrollFrameTemplate")
+		local NEW_GAP = 22 -- Space between the list and the add row (the add row heading goes in it)
+		listScroll:SetPoint("TOPLEFT", 8, -34)
+		listScroll:SetPoint("BOTTOMRIGHT", -29, 6 + ROW_HEIGHT + NEW_GAP)
+		listScroll:SetPanExtent(ROW_HEIGHT)
+		local listChild = CreateFrame("Frame", nil, listScroll)
+		listChild:SetSize(500, 1)
+		listScroll:SetScrollChild(listChild)
+		listScroll:HookScript("OnSizeChanged", function(self, width) listChild:SetWidth(width) end)
+		list.listScroll, list.listChild = listScroll, listChild
+
+		-- Message shown when the list is empty or nothing matches the search
+		local noMatch = eb:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+		noMatch:SetPoint("TOPLEFT", listScroll, "TOPLEFT", ID_X, -4)
+		noMatch:Hide()
+
+		-- Hints shown on two lines at the bottom of the panel (stops before the back button)
+		local function MakeHint(y, rightY, hint)
+			local fs = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+			fs:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, y)
+			fs:SetPoint("BOTTOMRIGHT", panel.b, "BOTTOMLEFT", -10, rightY)
+			fs:SetWordWrap(false)
+			fs:SetHeight(12)
+			fs:SetJustifyH("LEFT")
+			fs:SetJustifyV("MIDDLE")
+			fs:SetText(L[hint])
+			return fs
+		end
+		local topHint = MakeHint(66, 13, text.topHint)
+		local listHint = MakeHint(54, 1, text.listHint)
+		list.topHint, list.listHint = topHint, listHint
+
+		-- Function to show a message in the footer for a few seconds (used instead of printing to chat)
+		local hintR, hintG, hintB = listHint:GetTextColor()
+		local hintTimer
+		local function ShowMessage(msg)
+			listHint:SetText(msg)
+			listHint:SetTextColor(1, 0.5, 0.25)
+			if hintTimer then hintTimer:Cancel() end
+			hintTimer = C_Timer.NewTimer(3, function()
+				hintTimer = nil
+				listHint:SetText(L[text.listHint])
+				listHint:SetTextColor(hintR, hintG, hintB)
+			end)
+		end
+		list.ShowMessage = ShowMessage
+
+		-- Function to scroll the list so an entry can be seen (such as an entry that has just been added)
+		-- (by ID as refreshing the list can move the entries, several can be given and the top one is scrolled to)
+		local function ScrollToEntries(ids)
+			C_Timer.After(0, function()
+				local pos
+				for i, id in ipairs(ids) do
+					local p = posByID[id]
+					if p and (not pos or p < pos) then pos = p end
+				end
+				if not pos then return end
+				local top, bottom = (pos - 1) * ROW_HEIGHT, pos * ROW_HEIGHT
+				local scroll, height = listScroll:GetVerticalScroll(), listScroll:GetHeight()
+				if top < scroll then
+					listScroll:SetVerticalScroll(top)
+				elseif bottom > scroll + height then
+					listScroll:SetVerticalScroll(math.min(bottom - height, listScroll:GetVerticalScrollRange()))
+				end
+			end)
+		end
+		local function ScrollToEntry(id) ScrollToEntries({id}) end
+		list.ScrollToEntries, list.ScrollToEntry = ScrollToEntries, ScrollToEntry
+
+		-- Brief gold flash on a row so you can see an entry that has just been added (the same flash as jumping to a setting)
+		local rowFlash = CreateFrame("Frame", nil, listChild)
+		rowFlash:SetFrameLevel(listChild:GetFrameLevel() + 4)
+		rowFlash:Hide()
+		rowFlash.t = rowFlash:CreateTexture(nil, "OVERLAY")
+		rowFlash.t:SetAllPoints()
+		rowFlash.t:SetColorTexture(1, 0.82, 0, 0.35)
+		rowFlash.t:SetBlendMode("ADD")
+		local rowFlashAnim = rowFlash:CreateAnimationGroup()
+		for i, v in ipairs({{0, 1, 0.2}, {1, 0, 0.4}, {0, 1, 0.2}, {1, 0, 0.8}}) do
+			local a = rowFlashAnim:CreateAnimation("Alpha")
+			a:SetFromAlpha(v[1])
+			a:SetToAlpha(v[2])
+			a:SetDuration(v[3])
+			a:SetOrder(i)
+		end
+		rowFlashAnim:SetScript("OnFinished", function() rowFlash:Hide() end)
+		local flashID -- ID of the row that is flashing
+
+		-- Function to put the flash on the row showing an entry (hidden if the entry isn't shown, such as after it's removed)
+		local function AnchorFlash()
+			local row = flashID and rowByID[flashID]
+			if row then
+				rowFlash:ClearAllPoints()
+				rowFlash:SetAllPoints(row)
+			else
+				rowFlashAnim:Stop()
+				rowFlash:Hide()
+			end
+		end
+
+		-- Function to flash the row showing an entry (waits a frame so the list has scrolled to it first)
+		local function FlashEntry(id)
+			flashID = id
+			C_Timer.After(0, function()
+				if flashID ~= id or not panel:IsShown() then return end
+				rowFlashAnim:Stop()
+				AnchorFlash()
+				if rowByID[id] then
+					rowFlash:Show()
+					rowFlashAnim:Play()
+				end
+			end)
+		end
+		list.FlashEntry = FlashEntry
+
+		-- Function to get the number of selected entries
+		local function GetSelected()
+			local count = 0
+			for i, e in ipairs(entries) do
+				if selected[e.id] then count = count + 1 end
+			end
+			return count
+		end
+		list.GetSelected = GetSelected
+
+		-- Clear button (the game's usual round cross used in search boxes, shown when there is text)
+		-- (left and right are the text insets, x is the button position and onPress runs when the button is pressed, all optional)
+		local function AddClearButton(box, left, onClick, right, x, onPress)
+			box:SetTextInsets(left or 0, right or 18, 0, 0)
+			local btn = CreateFrame("Button", nil, box)
+			btn:SetSize(14, 14)
+			btn:SetPoint("RIGHT", x or -3, 0)
+			btn:SetFrameLevel(box:GetFrameLevel() + 2)
+			btn.icon = btn:CreateTexture(nil, "OVERLAY")
+			btn.icon:SetSize(14, 14)
+			btn.icon:SetPoint("CENTER")
+			btn.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+			btn.icon:SetAlpha(0.5)
+			btn:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
+			btn:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
+			btn:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1); if onPress then onPress() end end)
+			btn:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER", 0, 0) end)
+			btn:SetScript("OnClick", onClick)
+			btn:Hide()
+			box:HookScript("OnTextChanged", function(self) btn:SetShown(self:GetText() ~= "") end)
+		end
+		list.AddClearButton = AddClearButton
+
+		-- Function to make an add button with a gold plus icon (the icon and text are centered in the button)
+		function list.MakeAddButton(name, parent)
+			local btn = LeaPlusLC:CreateButton(name, parent, "Add", "LEFT", 0, 0, 0, 20, true, "")
+			btn:SetPushedTextOffset(0, 0)
+			btn:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, panel) end) -- (beside the panel)
+			btn:SetScript("OnLeave", LeaPlusLC.HideTip)
+			btn.icon = btn:CreateTexture(nil, "ARTWORK") -- (empty texture that holds the plus)
+			btn.icon:SetSize(10, 10)
+			for i, size in ipairs({{10, 2}, {2, 10}}) do
+				local bar = btn:CreateTexture(nil, "ARTWORK")
+				bar:SetColorTexture(1, 0.82, 0)
+				bar:SetSize(size[1], size[2])
+				bar:SetPoint("CENTER", btn.icon)
+			end
+			local addText = btn:GetFontString()
+			btn:SetWidth(ceil(10 + 5 + addText:GetStringWidth() + 20))
+			addText:ClearAllPoints()
+			addText:SetWidth(0)
+			addText:SetJustifyH("LEFT")
+			local addLeft = floor((btn:GetWidth() - (10 + 5 + addText:GetStringWidth())) / 2 + 0.5)
+			btn.icon:SetPoint("LEFT", btn, "LEFT", addLeft, 0)
+			addText:SetPoint("LEFT", btn.icon, "RIGHT", 5, 0)
+			return btn
+		end
+
+		-- Search (shows only the entries whose ID or name contains the search text)
+		local filter, exactName = "", nil -- (exactName is the name to match exactly, lower case, if the search is in double quotes)
+		local searchBox = CreateFrame("EditBox", nil, eb)
+		searchBox:SetAutoFocus(false)
+		searchBox:SetFontObject("GameFontHighlight")
+		searchBox:SetTextColor(1, 1, 1)
+		searchBox:SetMaxLetters(o.searchLetters or 100)
+		searchBox:SetSize(160, ROW_HEIGHT)
+		searchBox:SetPoint("BOTTOMRIGHT", eb, "TOPRIGHT", -3, 3)
+		searchBox.bg = searchBox:CreateTexture(nil, "BACKGROUND")
+		searchBox.bg:SetPoint("TOPLEFT", -3, 0)
+		searchBox.bg:SetPoint("BOTTOMRIGHT", 3, 0)
+		searchBox.bg:SetColorTexture(1, 1, 1, 0.07)
+		searchBox:SetScript("OnEscapePressed", searchBox.ClearFocus)
+		searchBox:SetScript("OnEnterPressed", searchBox.ClearFocus)
+		list.searchBox = searchBox
+
+		local searchIcon = searchBox:CreateTexture(nil, "OVERLAY")
+		searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+		searchIcon:SetVertexColor(0.6, 0.6, 0.6)
+		searchIcon:SetSize(14, 14)
+		searchIcon:SetPoint("LEFT", 2, -1)
+		local searchHint = searchBox:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+		searchHint:SetPoint("LEFT", 19, 0)
+		searchHint:SetText(L[text.searchHint])
+		searchBox.tiptitle = L[text.searchHint]
+		searchBox.tiptext = L[text.searchTip]
+		searchBox:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, panel) end) -- (beside the panel)
+		searchBox:SetScript("OnLeave", LeaPlusLC.HideTip)
+		AddClearButton(searchBox, 19, function() searchBox:SetText(""); searchBox:ClearFocus() end)
+
+		-- Function to check if an entry matches the search
+		local function Matches(e, d)
+			if filter == "" then return true end
+			if exactName then return d.lowerName == exactName end
+			if o.Matches then return o.Matches(e, d, filter) end
+			return tostring(e.id):find(filter, 1, true) or (d.lowerName and d.lowerName:find(filter, 1, true))
+		end
+
+		-- Function to clear the search (adding an entry clears it so the entry is shown with the rest of the list)
+		local function ClearSearch()
+			if filter == "" then return end
+			filter, exactName = "", nil -- (set first so clearing the search box doesn't refresh the list again)
+			searchBox:SetText("")
+		end
+		list.ClearSearch = ClearSearch
+
+		-- Function to say an entry is already in the list and show it (the search is cleared, then it's selected and scrolled to)
+		local function ShowExisting(id)
+			ShowMessage(L[text.alreadyInList])
+			if not seen[id] then return end
+			ClearSearch()
+			wipe(selected)
+			selected[id] = true
+			anchorID = id
+			RefreshList()
+			ScrollToEntry(id)
+			FlashEntry(id)
+		end
+		list.ShowExisting = ShowExisting
+
+		-- Update the list as you type (the selection is cleared so hidden entries can't be removed by mistake)
+		searchBox:HookScript("OnTextChanged", function(self)
+			searchHint:SetShown(self:GetText() == "")
+			local search = strtrim(self:GetText()):lower()
+			if search ~= filter then
+				filter = search
+				exactName = o.exactSearch and search:match('^"(.+)"$') or nil
+				wipe(selected)
+				anchorID = nil
+				holdFill = true; listScroll:SetVerticalScroll(0); holdFill = nil -- (to the top first, so the rows are only filled once)
+				RefreshList(true) -- (only which entries are shown changes, so details aren't looked up again)
+			end
+		end)
+
+		-- Add row (fixed under the list, its contents are made by the option)
+		local newRow = CreateFrame("Frame", nil, eb)
+		newRow:SetHeight(ROW_HEIGHT)
+		newRow:SetPoint("BOTTOMLEFT", 8, 6)
+		newRow:SetPoint("BOTTOMRIGHT", -29, 6)
+		list.newRow = newRow
+
+		-- Heading for the add row (lined up with the column headings)
+		local newHeading = LeaPlusLC:MakeTx(eb, text.addHeading, 16, 0)
+		newHeading:ClearAllPoints()
+		newHeading:SetPoint("BOTTOMLEFT", newRow, "TOPLEFT", ID_X, 4)
+		list.newHeading = newHeading
+
+		-- The list box still moves the panel when dragged (the same as the rest of the panel)
+		local function StartPanelMove() panel:StartMoving() end
+		local function StopPanelMove() panel:GetScript("OnDragStop")(panel) end
+		for i, frame in ipairs({eb, listChild}) do
+			frame:EnableMouse(true)
+			frame:RegisterForDrag("LeftButton")
+			frame:SetScript("OnDragStart", StartPanelMove)
+			frame:SetScript("OnDragStop", StopPanelMove)
+		end
+
+		-- Function to remove entries (only the ones for which the test function returns true)
+		local function RemoveWhere(test)
+			for i = #entries, 1, -1 do
+				local e = entries[i]
+				if test(e) then
+					if o.OnRemove then o.OnRemove(e) end
+					seen[e.id] = nil
+					selected[e.id] = nil
+					tremove(entries, i)
+				end
+			end
+			if o.AfterRemove then o.AfterRemove() end
+			o.Save()
+			RefreshList()
+		end
+		local function IsSelected(e) return selected[e.id] end
+		local function RemoveSelected() RemoveWhere(IsSelected) end
+		list.RemoveWhere, list.RemoveSelected = RemoveWhere, RemoveSelected
+
+		-- Function to make a pop-up list for the panel (closed when the panel is hidden)
+		function list.NewPopup()
+			local popup = LeaPlusLC:CreatePopupList(panel)
+			popups[#popups + 1] = popup
+			return popup
+		end
+
+		-- Right-click menu for a row (uses the Leatrix Plus pop-up list instead of the game's menu, see LeaPlusLC:CreatePopupList for why)
+		local rowMenu = list.NewPopup()
+		list.rowMenu = rowMenu
+		listScroll:HookScript("OnVerticalScroll", function() rowMenu:Close() end) -- (close the menu when the list scrolls as its row moves away)
+		local function RunMenuEntry(entry) entry.action(); return entry.keepOpen end -- (an entry with keepOpen set keeps the menu open, such as one that shows the menu again)
+
+		-- Function to show the right-click menu for a row (opens under the row where it was clicked, or where it was last time if keepPlace
+		-- is set, such as when it's shown again after a change while the pointer is over the menu)
+		local menuX = 0
+		local function ShowRowMenu(row, keepPlace)
+			local e = entries[row.index]
+			if not e then return end
+			local count = GetSelected()
+			local items = o.RowMenu and o.RowMenu(row, e, count)
+			if not items then
+				if count > 1 then
+					items = {{name = format(L[text.removeMany], count), action = RemoveSelected}}
+				else
+					items = {{name = L["Remove"], action = RemoveSelected}}
+				end
+			end
+			if not keepPlace then menuX = GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft() end
+			rowMenu:Open(row, items, nil, RunMenuEntry, "TOPLEFT", "BOTTOMLEFT", menuX, 0) -- (nil as the entries never show a check)
+		end
+		list.ShowRowMenu = ShowRowMenu -- (so the option can show the menu again after a change, such as to move an entry between headings)
+
+		-- Function to show which rows are selected (used when the selection changes, so the list isn't sorted and filled again)
+		local function ShowSelection()
+			for i = 1, #rows do
+				local row = rows[i]
+				if row:IsShown() then
+					local e = entries[row.index]
+					row.sel:SetShown(e and selected[e.id] and true or false)
+				end
+			end
+		end
+
+		-- Function to create a list row
+		local function GetRow(i)
+			if rows[i] then return rows[i] end
+			local row = CreateFrame("Button", nil, listChild)
+			row:SetHeight(ROW_HEIGHT) -- (placed where its entry is in the list each time it's filled, see FillRows)
+			row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+			-- Hover highlight (a plain tint across the row)
+			local hover = row:CreateTexture(nil, "HIGHLIGHT")
+			hover:SetAllPoints()
+			hover:SetColorTexture(1, 1, 1, 0.08)
+
+			row.sel = row:CreateTexture(nil, "BACKGROUND")
+			row.sel:SetAllPoints()
+			row.sel:SetColorTexture(1, 0.82, 0, 0.25)
+			row.idText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+			row.idText:SetPoint("LEFT", ID_X, 0)
+			row.idText:SetWidth(ID_W)
+			row.idText:SetJustifyH("LEFT")
+			o.MakeRow(row, colX)
+
+			-- Hovering over a row (such as to show a tooltip)
+			if o.OnRowEnter then
+				row:SetScript("OnEnter", function(self)
+					local e = entries[self.index]
+					if e then o.OnRowEnter(self, e) end
+				end)
+			end
+			if o.OnRowLeave then row:SetScript("OnLeave", o.OnRowLeave) end
+
+			-- Click selects an entry, ctrl click adds or removes an entry, shift click selects a range, right-click shows the menu
+			row:SetScript("OnClick", function(self, button)
+				self.lastButton = button
+				if o.OnRowPreClick and o.OnRowPreClick(self, button) then return end
+				if button ~= "RightButton" then rowMenu:Close() end
+				local e = entries[self.index]
+				if not e then return end
+				local id = e.id
+				if button == "RightButton" then
+					-- Right-click on a row that is not selected selects only that row
+					if not selected[id] then
+						wipe(selected)
+						selected[id] = true
+						anchorID = id
+						ShowSelection()
+					end
+					ShowRowMenu(self)
+					return
+				end
+				local anchorPos = anchorID and posByID[anchorID]
+				if IsShiftKeyDown() and anchorPos then
+					-- Shift click selects every entry shown from the last clicked entry to this one (including any scrolled out of view)
+					wipe(selected)
+					local a, b = anchorPos, self.pos
+					if a > b then a, b = b, a end
+					for p = a, b do
+						local e = entries[shown[p]]
+						if e then selected[e.id] = true end
+					end
+				elseif IsControlKeyDown() then
+					-- Ctrl click adds the entry to the selection or removes it
+					selected[id] = not selected[id] or nil
+					anchorID = id
+				elseif o.OnPlainClick then
+					-- Click selects only this entry then does what the option wants (such as playing a sound)
+					wipe(selected)
+					selected[id] = true
+					anchorID = id
+					ShowSelection()
+					o.OnPlainClick(self, e)
+					return
+				else
+					-- Click selects only this entry (clicking a selected entry on its own clears the selection)
+					if selected[id] and GetSelected() == 1 then
+						selected[id] = nil
+					else
+						wipe(selected)
+						selected[id] = true
+					end
+					anchorID = id
+				end
+				ShowSelection()
+			end)
+
+			if o.OnRowMade then o.OnRowMade(row) end
+			rows[i] = row
+			return row
+		end
+
+		-- Function to refresh the list (only entries that match the search are shown)
+		local order, sortValues, details = {}, {}, setmetatable({}, {__mode = "k"}) -- Order the entries are shown in (indexes into entries), the value each entry is sorted by and the details of each entry (by entry)
+		local function SortOrder(a, b)
+			local va, vb = sortValues[a], sortValues[b]
+			if va == vb then return a < b end -- Same value so keep the order added
+			if sortDesc then return va > vb else return va < vb end
+		end
+
+		-- (viewOnly is set when only the order or which entries are shown changes, such as sorting or searching, then details are only
+		-- got for entries that don't have them yet)
+		RefreshList = function(viewOnly)
+			-- Get the details of each entry (entries the option says to remove are removed)
+			local removed = 0
+			for i = #entries, 1, -1 do
+				local e = entries[i]
+				local d = details[e]
+				if not (viewOnly and d) then
+					d = d or {}
+					details[e] = d
+					if o.GetDetails(e, d) then
+						seen[e.id] = nil
+						selected[e.id] = nil
+						tremove(entries, i)
+						removed = removed + 1
+					end
+				end
+			end
+			if removed > 0 and o.OnAutoRemoved then o.OnAutoRemoved(removed) end
+			wipe(order)
+			wipe(sortValues)
+			for i, e in ipairs(entries) do
+				local d = details[e]
+				order[i] = i
+				if o.SortValue then
+					sortValues[i] = o.SortValue(sortKey, e, d)
+				elseif sortKey == "name" then
+					sortValues[i] = d.lowerName or "~"
+				else
+					sortValues[i] = e.id
+				end
+			end
+			table.sort(order, SortOrder)
+			listOrder = order
+			-- The entries that match the search, in the order shown (rows are only made for the entries scrolled into view, see FillRows)
+			wipe(shown)
+			wipe(posByID)
+			local r = 0
+			for void, i in ipairs(order) do
+				local e = entries[i]
+				if Matches(e, details[e]) then
+					r = r + 1
+					shown[r] = i
+					posByID[e.id] = r
+				end
+			end
+			-- Entries that are no longer shown (such as one whose name has arrived and no longer matches the search) are no longer
+			-- selected, so they can't be removed by mistake
+			for id in pairs(selected) do if not posByID[id] then selected[id] = nil end end
+			listChild:SetHeight(math.max(r * ROW_HEIGHT, 1))
+			-- If the list is now shorter than where it was scrolled to, it's scrolled to the end (the rows are filled below)
+			local maxScroll = math.max(r * ROW_HEIGHT - listScroll:GetHeight(), 0)
+			if listScroll:GetVerticalScroll() > maxScroll then holdFill = true; listScroll:SetVerticalScroll(maxScroll); holdFill = nil end
+			if r == 0 and (filter ~= "" or text.emptyList) then
+				noMatch:SetText(filter ~= "" and L[text.noMatch] or L[text.emptyList])
+				noMatch:Show()
+			else
+				noMatch:Hide()
+			end
+			FillRows()
+			if o.AfterRefresh then o.AfterRefresh() end
+		end
+
+		local firstShown -- (the place in the list of the entry in the top row, so scrolling only fills the rows when it changes)
+
+		-- Function to get the number of rows needed to fill the list, and the place in the list of the entry in the top row for a scroll offset
+		local function RowsInView(offset)
+			local height = listScroll:GetHeight()
+			local numRows = math.max(math.ceil(height / ROW_HEIGHT) + 1, 1) -- (one more as the top and bottom rows can be partly in view)
+			local first = math.floor(math.max(offset, 0) / ROW_HEIGHT) + 1
+			return numRows, math.max(math.min(first, #shown - numRows + 1), 1)
+		end
+		-- Function to fill the rows with the entries scrolled into view (only enough rows to fill the list are made, and they show
+		-- different entries as the list scrolls, so a long list is quick to show, sort, search and scroll)
+		-- (scrolled is set when it's run because the list scrolled, then the tooltip for the row under the pointer is shown again as
+		-- the row now shows a different entry)
+		FillRows = function(scrolled)
+			local numRows, first = RowsInView(listScroll:GetVerticalScroll())
+			firstShown = first
+			wipe(rowByID)
+			for k = 1, numRows do
+				local pos = first + k - 1
+				local i = shown[pos]
+				if i then
+					local e = entries[i]
+					local row = GetRow(k)
+					if row.pos ~= pos then
+						row:ClearAllPoints()
+						row:SetPoint("TOPLEFT", 0, -(pos - 1) * ROW_HEIGHT)
+						row:SetPoint("TOPRIGHT", 0, -(pos - 1) * ROW_HEIGHT)
+					end
+					row.index, row.pos = i, pos
+					rowByID[e.id] = row
+					row.idText:SetText(o.ShownID and o.ShownID(e) or e.id) -- (an option can show a different ID, such as a quest ID without its minus)
+					o.UpdateRow(row, e, details[e], i)
+					row.sel:SetShown(selected[e.id] and true or false)
+					row:Show()
+				elseif rows[k] then
+					rows[k]:Hide()
+					rows[k].index, rows[k].pos = nil, nil
+				end
+			end
+			for k = numRows + 1, #rows do
+				rows[k]:Hide()
+				rows[k].index, rows[k].pos = nil, nil
+			end
+			-- Rows may show different entries so keep the flash on the right row (it stops if its entry is scrolled out of view)
+			if rowFlash:IsShown() then AnchorFlash() end
+			if o.AfterFill then o.AfterFill() end
+			-- The row under the pointer shows a different entry after scrolling, so its tooltip is shown again for that entry
+			if scrolled and listScroll:IsMouseOver() then -- (only the part of the list in view, as the top and bottom rows can be partly out of view)
+				for k = 1, numRows do
+					local row = rows[k]
+					if row and row:IsShown() and row:IsMouseOver() then
+						local onEnter = row:GetScript("OnEnter")
+						if onEnter then onEnter(row) end
+						break
+					end
+				end
+			end
+		end
+
+		-- Fill the rows again when the list is scrolled to show other entries, or when its size changes (such as the first time it's shown)
+		listScroll:HookScript("OnVerticalScroll", function(self, offset)
+			if o.OnListScroll then o.OnListScroll() end
+			if holdFill then return end
+			local void, first = RowsInView(offset)
+			if first ~= firstShown then FillRows(true) end
+		end)
+		listScroll:HookScript("OnSizeChanged", function() FillRows() end)
+		list.Refresh = RefreshList
+
+		-- Function to get the order the list is shown in (indexes into entries, the list is refreshed first so the order is up to date)
+		function list.GetOrder()
+			RefreshList()
+			return listOrder
+		end
+
+		-- Refresh the list when the panel is shown, and close what's open when it's hidden
+		local function OnPanelShow() RefreshList() end
+		panel:HookScript("OnShow", OnPanelShow)
+		panel:HookScript("OnHide", function()
+			rowFlashAnim:Stop(); rowFlash:Hide()
+			for void, popup in ipairs(popups) do popup:Close() end
+			searchBox:ClearFocus()
+		end)
+
+		-- Add row (made by the option)
+		o.BuildAddRow(list)
+
+		-- Import and export button at the top right of the list box (importing adds to the list, it never removes anything)
+		local ie = o.importExport
+		if not ie.IsEmpty then ie.IsEmpty = function() return #entries == 0 end end
+		list.menuBtn = LeaPlusLC:CreateImportExport(panel, eb, ie)
+
+		-- Help button next to the panel title (shows gold boxes over each part of the panel with a tip for each one)
+		if o.HelpSections then
+			list.helpSections = o.HelpSections(list)
+			LeaPlusLC:CreateHelpPlate(panel, list.helpSections)
+		end
+
+		-- Tidy the saved list (anything that isn't valid was left out when the list was loaded)
+		if o.saveOnBuild then o.Save() end
+
+		-- The list can be built while the panel is showing (such as the first time it's shown), so show it now
+		if panel:IsShown() then OnPanelShow() end
+
+		return list
+
+	end
+
+	----------------------------------------------------------------------
+	-- Spell list panels
+	----------------------------------------------------------------------
+
+	-- Build a spell list in a configuration panel tab (such as the custom spells in Remove transforms), using the list panel above
+	-- The list has spell ID and spell columns, and the add row has a spell ID box, a preview of the spell, an add button and a button
+	-- in the bottom right corner of the list box for choosing spells (such as Recent buffs)
+	-- Settings (o):
+	--   panel, box: the configuration panel and its list box
+	--   entries, seen: the list ({id = spell ID} in the order added) and a lookup by spell ID (both are changed by the list)
+	--   Save(): saves the list (called whenever the list changes)
+	--   sortVar: name of the setting that saves the sort order (1 to 4, loaded with LoadVarNum)
+	--   prefix: unique name used for the buttons and the spell tooltip (such as "NoTransforms")
+	--   panelTitle: panel title (used for the import and export panel)
+	--   maxEntries: most spells the list can have (optional)
+	--   FindDuplicate(id): returns the spell ID of a spell in the list that counts as the same spell (optional, such as another rank)
+	--   OnAdded(): runs after spells are added (optional)
+	--   addNotes: notes shown at the bottom of the add a spell tooltips (optional)
+	--   chooseLabel, chooseTip, chooseNotes: label and tooltip for the choose button in the bottom right corner of the list box
+	--   chooseHelp: help plate tip for the choose button (optional, chooseTip is used if there isn't one)
+	--   OnChoose(button, list): runs when the choose button is clicked (list is the table returned below)
+	--   findHint: hint shown under the list (such as how to add a spell)
+	--   searchTip: tooltip for the search box
+	--   importHint, exportBackTip: hint in the empty import box and the tooltip for the back button on the import and export panel
+	--   listTitle, listTip, addTip: help plate title and tip for the list and the help plate tip for the add a spell row
+	-- Returns a table with:
+	--   Refresh(), AddSpell(id), ShowMessage(text), ShowExisting(id), SetSpellID(id), IsInList(id), SpellText(id)
+	--   ShowSpellTooltip(owner, id), HideSpellTooltip() and NewPopup()
+
+	function LeaPlusLC:CreateSpellListPanel(o)
+
+		local panel, entries, seen = o.panel, o.entries, o.seen
+		local ICON_SIZE = 16
+		local core -- The list panel (made further down)
+		local UpdatePreview -- Function to update the spell shown next to the spell ID box (defined further down)
+		local previewID -- Spell ID shown in the preview (nil if there isn't one)
+
+		-- Function to see if a spell exists
+		local function SpellExists(id)
+			return id and id >= 1 and id < 100000000 and id % 1 == 0 and C_Spell.DoesSpellExist(id) and true or false
+		end
+
+		-- Function to get the name and icon of a spell (state is ok, loading or invalid)
+		local function GetSpellDetails(id)
+			if not SpellExists(id) then return nil, nil, "invalid" end
+			local name = C_Spell.GetSpellName(id)
+			local icon = C_Spell.GetSpellTexture(id)
+			if not name then
+				-- Spell isn't loaded yet (the list is refreshed when it is)
+				C_Spell.RequestLoadSpellData(id)
+				return nil, icon, "loading"
+			end
+			return name, icon, "ok"
+		end
+
+		-- Function to see if a spell is in the list (or a spell that counts as the same spell, returns the spell ID in the list)
+		local function IsInList(id)
+			if seen[id] then return id end
+			if o.FindDuplicate then return o.FindDuplicate(id) end
+		end
+
+		-- Function to set a fontstring to a spell name
+		local function SetNameText(fs, name, state)
+			if state == "invalid" then
+				fs:SetText(L["Unknown spell"])
+				fs:SetTextColor(1, 0.3, 0.3)
+			elseif state == "loading" then
+				fs:SetText(L["Loading..."])
+				fs:SetTextColor(0.6, 0.6, 0.6)
+			else
+				fs:SetText(name)
+				fs:SetTextColor(1, 1, 1)
+			end
+		end
+
+		-- Spell tooltip for the list (our own tooltip rather than GameTooltip, made the first time it's needed)
+		local listTooltip
+		local function ShowSpellTooltip(owner, id)
+			if not id or not SpellExists(id) then return end
+			if not listTooltip then
+				listTooltip = CreateFrame("GameTooltip", "LeaPlus" .. o.prefix .. "ListTooltip", UIParent, "GameTooltipTemplate")
+				listTooltip:SetFrameStrata("TOOLTIP")
+				listTooltip:SetClampedToScreen(true)
+			end
+			-- Same scale as GameTooltip (so it follows the Enhance tooltip scale setting)
+			listTooltip:SetScale(GameTooltip:GetScale())
+			listTooltip:SetOwner(owner, "ANCHOR_NONE")
+			-- Tooltip goes on the same side of the panel as the panel's other tooltips
+			LeaPlusLC:AnchorTipToPanel(listTooltip, panel)
+			listTooltip:SetSpellByID(id)
+			listTooltip:Show()
+		end
+		local function HideSpellTooltip() if listTooltip then listTooltip:Hide() end end
+
+		-- Function to add a spell to the list (returns true if it was added)
+		local function AddSpell(id)
+			if not SpellExists(id) then
+				core.ShowMessage(L["Invalid spell ID."])
+				return false
+			end
+			local existing = IsInList(id)
+			if existing then
+				core.ShowExisting(existing)
+				return false
+			end
+			if o.maxEntries and #entries >= o.maxEntries then
+				core.ShowMessage(L["The list is full."])
+				return false
+			end
+			seen[id] = true
+			entries[#entries + 1] = {id = id}
+			core.ClearSearch()
+			o.Save()
+			if o.OnAdded then o.OnAdded() end
+			core.Refresh()
+			UpdatePreview()
+			core.ScrollToEntry(id)
+			core.FlashEntry(id)
+			return true
+		end
+
+		-- Table returned so the option can use the list (such as for the choose button)
+		local list = {AddSpell = AddSpell, IsInList = IsInList, ShowSpellTooltip = ShowSpellTooltip, HideSpellTooltip = HideSpellTooltip}
+
+		-- Function to make the text for a spell in a pop-up list (icon, name and spell ID, spells already in the list say so)
+		function list.SpellText(id)
+			local name, icon, state = GetSpellDetails(id) -- (a spell the game hasn't loaded yet says so, the same as in the list)
+			local spellText = (icon and ("|T" .. icon .. ":16:16:0:0:64:64:5:59:5:59|t ") or "") .. (state == "loading" and L["Loading..."] or name or L["Unknown spell"]) .. "  |cff999999" .. id .. "|r"
+			if IsInList(id) then spellText = spellText .. "  |cff999999(" .. L["In the list"] .. ")|r" end
+			return spellText
+		end
+
+		-- List panel
+		core = LeaPlusLC:CreateListPanel({
+			panel = panel, box = o.box, entries = entries, seen = seen, Save = o.Save, sortVar = o.sortVar, saveOnBuild = true,
+			columns = {{key = "id", label = "Spell ID", x = 8}, {key = "name", label = "Spell", x = 90, fit = true}},
+			text = {
+				searchHint = "Search your list", searchTip = o.searchTip,
+				listHint = "Right-click a spell for more options.", topHint = o.findHint,
+				alreadyInList = "That spell is already in the list.", noMatch = "No spells match your search.", emptyList = "The list is empty.",
+				addHeading = "Add a spell", removeMany = "Remove %d spells",
+			},
+			GetDetails = function(e, d)
+				d.name, d.icon, d.state = GetSpellDetails(e.id)
+				d.lowerName = d.name and d.name:lower() -- (used for sorting and searching)
+			end,
+			MakeRow = function(row, x)
+				row.icon = row:CreateTexture(nil, "ARTWORK")
+				row.icon:SetSize(ICON_SIZE, ICON_SIZE)
+				row.icon:SetPoint("LEFT", x.name, 0)
+				row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+				row.nameText = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+				row.nameText:SetPoint("LEFT", x.name + ICON_SIZE + 6, 0)
+				row.nameText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+				row.nameText:SetJustifyH("LEFT")
+				row.nameText:SetWordWrap(false)
+			end,
+			UpdateRow = function(row, e, d)
+				row.icon:SetTexture(d.icon or 134400) -- (question mark icon if the spell has none)
+				SetNameText(row.nameText, d.name, d.state)
+			end,
+			-- Hovering over a row shows the spell tooltip
+			OnRowEnter = function(row, e) ShowSpellTooltip(row, e.id) end,
+			OnRowLeave = HideSpellTooltip,
+			-- The preview says if the spell is in the list so it's updated when spells are removed
+			AfterRemove = function() if UpdatePreview then UpdatePreview() end end,
+			-- Add a spell row (spell ID box, preview of the spell, add button and the choose button)
+			BuildAddRow = function(core)
+				local newRow, eb, ID_X = core.newRow, core.box, core.colX.id
+
+				-- Spell ID box (one spell at a time, several spells can be added with import)
+				local newID = CreateFrame("EditBox", nil, newRow)
+				newID:SetAutoFocus(false)
+				newID:SetFontObject("GameFontHighlight")
+				newID:SetTextColor(1, 1, 1)
+				newID:SetHeight(core.ROW_HEIGHT)
+				newID:SetNumeric(true)
+				newID:SetMaxLetters(8) -- (spell IDs are up to 8 digits)
+				newID:SetPoint("LEFT", ID_X, 0)
+				newID:SetWidth(100)
+				newID.bg = newID:CreateTexture(nil, "BACKGROUND")
+				newID.bg:SetPoint("TOPLEFT", -3, 0)
+				newID.bg:SetPoint("BOTTOMRIGHT", 3, 0)
+				newID.bg:SetColorTexture(1, 1, 1, 0.07)
+				local idHint = newID:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+				idHint:SetPoint("LEFT", 0, 0)
+				idHint:SetText(L["Spell ID"])
+				core.AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
+				newID:SetScript("OnEscapePressed", newID.ClearFocus)
+				newID.tiptitle = L["Add a spell"]
+				newID.tiptext = L["Enter a spell ID, then click Add or press Enter.|n|nTo add several spells at once, use the import and export button at the top right of the list."]
+				newID.tipnotes = o.addNotes
+				newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, panel) end) -- (beside the panel)
+				newID:SetScript("OnLeave", LeaPlusLC.HideTip)
+
+				-- Choose button in the bottom right corner of the list box, lined up with the add row (such as Recent buffs)
+				local chooseBtn = LeaPlusLC:CreateButton(o.prefix .. "ChooseButton", eb, o.chooseLabel, "LEFT", 0, 0, 0, core.ROW_HEIGHT, true, o.chooseTip)
+				chooseBtn:ClearAllPoints()
+				chooseBtn:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -6, 6)
+				chooseBtn.tipnotes = o.chooseNotes
+				chooseBtn:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, panel) end) -- (beside the panel)
+				chooseBtn:SetScript("OnClick", function(self) o.OnChoose(self, list) end)
+				core.chooseButton = chooseBtn
+
+				-- Add button to the left of the choose button (so the spell name is shown next to the spell ID box)
+				local newAdd = core.MakeAddButton(o.prefix .. "AddButton", newRow)
+				newAdd:ClearAllPoints()
+				newAdd:SetPoint("RIGHT", chooseBtn, "LEFT", -6, 0)
+				newAdd.tiptext = L["Click to add the spell to the list."]
+				newAdd.tipnotes = o.addNotes
+
+				-- Preview of the spell that has been entered (icon and name)
+				-- It has a faint background across the space between the spell ID box and the add button (fainter than the spell ID box so
+				-- it doesn't look like a box you can type in) and a grey hint while there's nothing to show
+				local previewBg = newRow:CreateTexture(nil, "BACKGROUND")
+				previewBg:SetPoint("TOPLEFT", newID, "TOPRIGHT", 7, 0)
+				previewBg:SetPoint("BOTTOMRIGHT", newAdd, "BOTTOMLEFT", -7, 0)
+				previewBg:SetColorTexture(1, 1, 1, 0.035)
+				local previewHint = newRow:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+				previewHint:SetPoint("LEFT", newID, "RIGHT", 10, 0)
+				previewHint:SetText(L["Spell name"])
+
+				-- Hover area over the whole preview background (says the spell name is filled in automatically so nobody tries to type in it)
+				-- While a spell is showing, the spell hover area sits on top of it so the strip shows the spell tooltip instead
+				local previewArea = CreateFrame("Frame", nil, newRow)
+				previewArea:SetAllPoints(previewBg)
+				previewArea:EnableMouse(true)
+				previewArea.tiptitle = L["Spell name"]
+				previewArea.tiptext = L["The name of the spell for the spell ID you enter is shown here.  It's filled in automatically and cannot be edited.|n|nWhen a spell is shown, hover over it to see its tooltip."]
+				previewArea:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, panel) end) -- (beside the panel)
+				previewArea:SetScript("OnLeave", LeaPlusLC.HideTip)
+				local previewIcon = newRow:CreateTexture(nil, "ARTWORK")
+				previewIcon:SetSize(ICON_SIZE, ICON_SIZE)
+				previewIcon:SetPoint("LEFT", newID, "RIGHT", 10, 0)
+				previewIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+				previewIcon:Hide()
+				local preview = newRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+				preview:SetPoint("LEFT", newID, "RIGHT", 10, 0)
+				preview:SetPoint("RIGHT", newAdd, "LEFT", -10, 0)
+				preview:SetJustifyH("LEFT")
+				preview:SetWordWrap(false)
+
+				-- Hover area over the preview (hovering shows the spell tooltip so you can check it's the right spell before adding it)
+				-- It covers the whole preview background and is only shown while there's a spell to show (the explanation tooltip shows otherwise)
+				local previewHit = CreateFrame("Frame", nil, newRow)
+				previewHit:SetAllPoints(previewArea) -- (the whole preview background, so the strip only has one tooltip at a time)
+				previewHit:EnableMouse(true)
+				previewHit:SetFrameLevel(previewArea:GetFrameLevel() + 1) -- (above the preview background hover area)
+				previewHit:Hide()
+				-- Hover highlight (the same plain tint as the list rows, across the whole preview background)
+				previewHit.hover = previewHit:CreateTexture(nil, "BACKGROUND")
+				previewHit.hover:SetAllPoints()
+				previewHit.hover:SetColorTexture(1, 1, 1, 0.08)
+				previewHit.hover:Hide()
+				previewHit:SetScript("OnEnter", function(self) LeaPlusLC.HideTip(); self.hover:Show(); ShowSpellTooltip(self, previewID) end)
+				previewHit:SetScript("OnLeave", function(self) self.hover:Hide(); HideSpellTooltip() end)
+				previewHit:SetScript("OnHide", function(self) self.hover:Hide(); if listTooltip and listTooltip:IsOwned(self) then listTooltip:Hide() end end)
+
+				-- Function to show the hover area while there's a spell to show and show the hint if the preview is empty
+				-- If the mouse is already over the strip, the tooltip changes to match (spell tooltip or the explanation)
+				local function UpdatePreviewHit()
+					previewHint:SetShown((preview:GetText() or "") == "") -- (the hint shows while there's nothing in the preview)
+					if not previewID then
+						previewHit:Hide()
+						if previewArea:IsVisible() and previewArea:IsMouseOver() then previewArea:GetScript("OnEnter")(previewArea) end -- (shows the explanation)
+						return
+					end
+					previewHit:Show()
+					if previewHit:IsVisible() and previewHit:IsMouseOver() then previewHit:GetScript("OnEnter")(previewHit) end
+				end
+
+				UpdatePreview = function()
+					local idText = newID:GetText()
+					idHint:SetShown(idText == "")
+					previewID = nil
+					previewIcon:Hide()
+					preview:SetPoint("LEFT", newID, "RIGHT", 10, 0)
+					local id = tonumber(idText)
+					if not id then preview:SetText(""); UpdatePreviewHit(); return end
+					local name, icon, state = GetSpellDetails(id)
+					if state == "invalid" then
+						preview:SetText(L["Invalid spell ID."])
+						preview:SetTextColor(1, 0.3, 0.3)
+						UpdatePreviewHit()
+						return
+					end
+					previewID = id
+					if icon then
+						previewIcon:SetTexture(icon)
+						previewIcon:Show()
+						preview:SetPoint("LEFT", previewIcon, "RIGHT", 4, 0)
+					end
+					SetNameText(preview, name, state)
+					if IsInList(id) then
+						preview:SetText(preview:GetText() .. "  |cff999999(" .. L["In the list"] .. ")|r")
+					end
+					UpdatePreviewHit()
+				end
+				newID:HookScript("OnTextChanged", UpdatePreview)
+
+				-- Function to put a spell ID in the spell ID box (so the preview can be checked before clicking Add or pressing Enter)
+				function list.SetSpellID(id)
+					newID:SetText(tostring(id))
+					newID:SetFocus()
+					newID:SetCursorPosition(newID:GetNumLetters())
+				end
+
+				-- Function to add the spell ID in the spell ID box
+				-- (the box lets go of the keyboard once the spell is added and keeps it if not so it can be corrected)
+				local function CommitNew()
+					local id = tonumber(newID:GetText())
+					if not id then
+						core.ShowMessage(L["Invalid spell ID."])
+						newID:SetFocus()
+						return
+					end
+					if AddSpell(id) then
+						newID:SetText("")
+						newID:ClearFocus()
+					else
+						newID:SetFocus()
+					end
+				end
+				newID:SetScript("OnEnterPressed", CommitNew)
+				newAdd:SetScript("OnClick", CommitNew)
+
+				-- Refresh the list when spells the game hadn't loaded yet have loaded (only while the panel is showing)
+				local spellLoader = CreateFrame("Frame")
+				local refreshQueued
+				local function QueuedRefresh()
+					refreshQueued = nil
+					if panel:IsShown() then
+						core.Refresh()
+						UpdatePreview()
+					end
+				end
+				spellLoader:SetScript("OnEvent", function(self, event, spellID)
+					if not (seen[spellID] or spellID == previewID) then return end
+					if not refreshQueued then
+						refreshQueued = true
+						C_Timer.After(0.1, QueuedRefresh)
+					end
+				end)
+				local function OnShow()
+					spellLoader:RegisterEvent("SPELL_DATA_LOAD_RESULT")
+					UpdatePreview()
+				end
+				panel:HookScript("OnShow", OnShow)
+				panel:HookScript("OnHide", function()
+					spellLoader:UnregisterEvent("SPELL_DATA_LOAD_RESULT")
+					HideSpellTooltip()
+					newID:ClearFocus()
+				end)
+				if panel:IsShown() then OnShow() end
+			end,
+			-- Import and export (importing adds spells, it never removes any)
+			importExport = {
+				panelTitle = o.panelTitle, globref = o.prefix .. "ImportPanel",
+				importItem = L["Import spells"], exportItem = L["Export spells"], importTitle = L["Import spells"], exportTitle = L["Export spells"],
+				countOne = L["1 spell."], countMany = L["%d spells."],
+				menuTip = L["Click to import a list of spells or export your list."],
+				hint = L[o.importHint],
+				importTip = "Click to add the spells to your list.|n|nYour list is not replaced.  Nothing in it is removed.",
+				backTip = o.exportBackTip,
+				-- Export: one spell per line, the spell ID then the spell name (in the same order as the list, so the list is easy to read)
+				Export = function()
+					local ids, texts = {}, {}
+					for n, i in ipairs(core.GetOrder()) do
+						local e = entries[i]
+						ids[n] = e.id; texts[n] = (GetSpellDetails(e.id)) -- (nil if the spell doesn't exist or hasn't loaded)
+					end
+					return LeaPlusLC:MakeExportText(ids, texts)
+				end,
+				-- Import: each spell is a spell ID, anything after it is ignored (spells that don't exist are left out)
+				Import = function(importText)
+					local added, already, missing, full, done = {}, 0, 0, 0, {}
+					LeaPlusLC:ReadImportList(importText, function(id, rest, part)
+						id = id or tonumber(part:match("%d+")) -- (a part that doesn't start with a spell ID uses the first number in it)
+						if not id or done[id] then return end
+						done[id] = true
+						if IsInList(id) then
+							already = already + 1
+						elseif not SpellExists(id) then
+							missing = missing + 1
+						elseif o.maxEntries and #entries >= o.maxEntries then
+							full = full + 1
+						else
+							seen[id] = true
+							entries[#entries + 1] = {id = id}
+							added[#added + 1] = id
+						end
+					end)
+					if #added == 0 then
+						if full > 0 then return L["The list is full."] end
+						if already > 0 then return L["Those spells are already in the list."] end
+						if missing > 0 then return L["Those spell IDs don't exist."] end
+						return L["No spell IDs were found."]
+					end
+					core.ClearSearch()
+					o.Save()
+					if o.OnAdded then o.OnAdded() end
+					return function()
+						core.Refresh()
+						core.ScrollToEntries(added)
+						core.ShowMessage(LeaPlusLC:ImportSummary(#added, 0, already, 0, missing) .. (full > 0 and ("  " .. L["The list is full."]) or ""))
+					end
+				end,
+			},
+			-- Help plate sections
+			HelpSections = function(core)
+				return {
+					{
+						title = "Search your list",
+						tip = "Search the spells in your list by name or spell ID.",
+						region = core.searchBox, insets = {5, 3, 5, 3}, iconSize = 22,
+					},
+					{
+						title = o.chooseLabel,
+						tip = o.chooseHelp or o.chooseTip,
+						region = core.chooseButton, insets = {3, 3, 3, 3}, iconSize = 22,
+					},
+					{
+						title = "Import and export",
+						tip = "Click to import a list of spells or export your list.|n|nImporting adds to your list.  Nothing is removed.",
+						region = core.menuBtn, insets = {3, 3, 3, 3}, iconSize = 22,
+					},
+					{
+						title = "Sorting",
+						tip = "Click a column heading to sort the list by that column.  Click it again to reverse the order.",
+						points = {{"TOPLEFT", core.box, "TOPLEFT", 6, -5}, {"BOTTOMRIGHT", core.menuBtn, "BOTTOMLEFT", -4, -2}}, -- (stops before the import and export button)
+					},
+					{
+						title = o.listTitle,
+						tip = o.listTip,
+						region = core.listScroll, insets = {2, 1, 24, 0},
+					},
+					{
+						title = "Add a spell",
+						tip = o.addTip,
+						points = {{"TOPLEFT", core.newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", core.newRow, "BOTTOMRIGHT", 23, -4}},
+					},
+				}
+			end,
+		})
+
+		-- Functions from the list panel
+		list.Refresh, list.ShowMessage, list.ShowExisting, list.NewPopup = core.Refresh, core.ShowMessage, core.ShowExisting, core.NewPopup
+
+		return list
 
 	end
 
@@ -28227,7 +30317,15 @@
 	-- A part with only numbers is several IDs.  Commas split a line if each part starts with a number or if the line doesn't start with one
 	-- (such as the old sound list format), otherwise they're part of the text after the ID
 	-- func(id, rest, part) is called for each one (rest is the text after the ID, empty if there isn't any, part is the whole part)
-	function LeaPlusLC:ReadImportList(text, func)
+	-- named (optional, a table) is for lists where anything after an ID on the same line is its name: the name can have commas in it
+	-- (such as Part 1, Chapter 2), so commas only split a line if each part is an ID (the last part can have a name)
+	function LeaPlusLC:ReadImportList(text, func, named)
+		-- Function to check if text is an ID (whole is true) or starts with one
+		local function IsID(s, whole)
+			if not named then return s:match("^%d") end
+			-- (an ID is a whole number on its own or followed by a space, so a name that starts with a number, such as 2nd, isn't an ID)
+			return s:match("^%d+$") or (not whole and s:match("^%d+%s"))
+		end
 		local function ReadPart(part)
 			part = strtrim(part)
 			if part == "" then return end
@@ -28246,13 +30344,16 @@
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			line = strtrim(line)
 			if line ~= "" then
-				local split = true
+				local split, pieces = true, {}
 				for piece in (line .. ","):gmatch("([^,]*),") do
 					piece = strtrim(piece)
-					if piece ~= "" and not piece:match("^%d") then split = false break end
+					if piece ~= "" then pieces[#pieces + 1] = piece end
 				end
-				if split or not line:match("^%d") then
-					for piece in (line .. ","):gmatch("([^,]*),") do ReadPart(piece) end
+				for i, piece in ipairs(pieces) do
+					if not IsID(piece, named and i < #pieces) then split = false break end
+				end
+				if split or not IsID(line) then
+					for void, piece in ipairs(pieces) do ReadPart(piece) end
 				else
 					ReadPart(line)
 				end
@@ -30468,8 +32569,8 @@
 				-- Print gossip frame information
 				if GossipFrame:IsShown() then
 					local npcName = UnitName("npc")
-					local npcGuid = UnitGUID("npc") or nil
-					if npcName and npcGuid then
+					local npcGuid = UnitGUID("npc")
+					if canaccessvalue(npcName) and canaccessvalue(npcGuid) and npcName and npcGuid then
 						local void, void, void, void, void, npcID = strsplit("-", npcGuid)
 						if npcID then
 							LeaPlusLC:Print(npcName .. ": |cffffffff" .. npcID)
@@ -30712,12 +32813,21 @@
 				LeaPlusLC:PlayerLogout(true)					-- Reset permanent settings
 				-- Automation
 				LeaPlusDB["AutomateQuests"] = "On"				-- Automate quests
-				LeaPlusDB["AutoQuestShift"] = "Off"				-- Automate quests requires shift
-				LeaPlusDB["AutoQuestRegular"] = "On"			-- Accept regular quests
-				LeaPlusDB["AutoQuestDaily"] = "On"				-- Accept daily quests
-				LeaPlusDB["AutoQuestWeekly"] = "On"				-- Accept weekly quests
-				LeaPlusDB["AutoQuestCompleted"] = "On"			-- Turn-in completed quests
-				LeaPlusDB["AutoQuestKeyMenu"] = 1				-- Automate quests override key
+				LeaPlusDB["AutoQuestAcceptRegular"] = "On"		-- Accept regular quests
+				LeaPlusDB["AutoQuestAcceptDaily"] = "On"		-- Accept daily quests
+				LeaPlusDB["AutoQuestAcceptWeekly"] = "On"		-- Accept weekly quests
+				LeaPlusDB["AutoQuestAcceptRepeatable"] = "On"	-- Accept repeatable quests
+				LeaPlusDB["AutoQuestAcceptTrivial"] = "On"		-- Accept trivial quests
+				LeaPlusDB["AutoQuestAcceptShift"] = "Off"		-- Accept quests requires override key
+				LeaPlusDB["AutoQuestAcceptKey"] = 1				-- Accept quests override key
+				LeaPlusDB["AutoQuestTurninRegular"] = "On"		-- Turn-in regular quests
+				LeaPlusDB["AutoQuestTurninDaily"] = "On"		-- Turn-in daily quests
+				LeaPlusDB["AutoQuestTurninWeekly"] = "On"		-- Turn-in weekly quests
+				LeaPlusDB["AutoQuestTurninRepeatable"] = "On"	-- Turn-in repeatable quests
+				LeaPlusDB["AutoQuestTurninTrivial"] = "On"		-- Turn-in trivial quests
+				LeaPlusDB["AutoQuestTurninShift"] = "Off"		-- Turn-in quests requires override key
+				LeaPlusDB["AutoQuestTurninKey"] = 1				-- Turn-in quests override key
+				LeaPlusDB["AutoQuestHighlightReward"] = "On"	-- Highlight the best reward
 				LeaPlusDB["AutomateGossip"] = "On"				-- Automate gossip
 				LeaPlusDB["AutoAcceptSummon"] = "On"			-- Accept summon
 				LeaPlusDB["AutoAcceptRes"] = "On"				-- Accept resurrection
@@ -31170,6 +33280,8 @@
 								label = SliderLabel(w) or w.tiptext
 							elseif objType == "DropdownButton" then
 								label = DropdownLabel(w)
+							elseif w.searchLabel then
+								label = w.searchLabel -- (a choice in a sentence, such as the override key)
 							end
 							if label and strtrim(label) ~= "" then
 								local _, _, _, x, y = w:GetPoint()
