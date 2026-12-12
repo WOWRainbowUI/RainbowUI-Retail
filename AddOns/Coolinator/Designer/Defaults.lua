@@ -465,6 +465,7 @@ addonTable.Designer.Defaults = {
     foreground = {
       asset = "MM: Fade Bottom",
       color = {r = 0, g = 1, b = 0},
+      readyColor = GetColor("00e5e5"),
     },
     background = {
       asset = "MM: Solid White",

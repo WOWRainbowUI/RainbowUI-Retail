@@ -332,7 +332,14 @@ elseif addonTable.Constants.IsForever then
     end
   end
 
-  addonTable.Constants.WeaponOils = {3829, 3824, 20749, 20750, 20748, 20747, 20744, 20746, 20745, 287979, 23123}
+  addonTable.Constants.WeaponOils = {
+    -- Oils
+    3829, 3824, 20749, 20750, 20748, 20747, 20744, 20746, 20745, 287979, 23123,
+    -- Sharpening stones
+    18262, 12404, 7964, 2871, 2863, 287980, 2862, 23122, 287978,
+    -- Weightstone
+    3241, 12643, 3240, 7965, 3239,
+  }
   addonTable.Constants.Imbues = {}
 
   local function ImportImbue(details)
@@ -348,6 +355,12 @@ elseif addonTable.Constants.IsForever then
   elseif class == "ROGUE" then
     for _, details in ipairs(addonTable.Data.Spells.ROGUE) do
       if details.name:match(" Poison$") then
+        ImportImbue(details)
+      end
+    end
+  elseif class == "WARLOCK" then
+    for _, details in ipairs(addonTable.Data.Spells.WARLOCK) do
+      if details.name == "Create Firestone" then
         ImportImbue(details)
       end
     end
@@ -403,6 +416,7 @@ if addonTable.Constants.IsRetail then
     [1227619] = 12, -- Demon Hunter (Devourer): Soul Shards
     [192081] = 20, -- Druid (Guardian): Ironfur
     [344179] = 10, -- Shaman (Enhancement): Maelstrom Weapon
+    [54149] = 2, -- Paladin (Holy): Infusion of Light
   }
 elseif addonTable.Constants.IsForever then
   addonTable.Constants.AuraStackOverrides = {

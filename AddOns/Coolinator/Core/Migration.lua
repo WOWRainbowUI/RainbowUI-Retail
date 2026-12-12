@@ -635,6 +635,19 @@ local function GroupFadeAlphav40(group)
   end
 end
 
+local function KeepAbilityBarv41(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "bar" and entry.resource.kind == "ability" then
+      entry.keepVisible = false
+      entry.foreground.readyColor = GetColor("00e5e5")
+    end
+    if entry.kind == "group" or entry.kind == "stack" then
+      KeepAbilityBarv41(entry)
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -688,6 +701,7 @@ local steps = {
   GroupFadeAlphav40,
   GroupFadeAlphav40,
   ClassThresholdsMorev36,
+  KeepAbilityBarv41,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 
