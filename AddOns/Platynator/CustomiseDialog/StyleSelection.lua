@@ -57,6 +57,7 @@ local contextCriteria = {
 
   {title = addonTable.Locales.GROUP},
   {key = "grouped", label = addonTable.Locales.GROUPED},
+  {key = "guild", label = addonTable.Locales.GUILD},
 
   {title = addonTable.Locales.TARGET},
   {key = "is-target", label = addonTable.Locales.IS_TARGET},

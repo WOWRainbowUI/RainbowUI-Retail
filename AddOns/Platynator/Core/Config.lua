@@ -2,6 +2,8 @@
 local addonTable = select(2, ...)
 addonTable.Config = {}
 
+local SetSV, GetSV
+
 local announceChanges = true
 
 local settings = {
@@ -185,7 +187,7 @@ local addedInstalledNestedToList = {}
 local installedNested = {}
 
 function addonTable.Config.Install(name, defaultValue)
-  if PLATYNATOR_CONFIG == nil then
+  if GetSV("PLATYNATOR_CONFIG") == nil then
     error("PLATYNATOR_CONFIG not initialized")
   elseif name:find("%.") == nil then
     if addonTable.Config.CurrentProfile[name] == nil then
@@ -227,13 +229,13 @@ function addonTable.Config.ResetOne(name, announce)
 end
 
 function addonTable.Config.Reset()
-  PLATYNATOR_CONFIG = {
+  SetSV("PLATYNATOR_CONFIG", {
     Profiles = {
       DEFAULT = {},
     },
     CharacterSpecific = {},
     Version = 1,
-  }
+  })
   addonTable.Config.InitializeData()
 end
 
@@ -251,54 +253,56 @@ local function ImportDefaultsToProfile()
 end
 
 function addonTable.Config.InitializeData()
-  if PLATYNATOR_CONFIG == nil then
+  SetSV, GetSV = addonTable.Utilities.SetSV, addonTable.Utilities.GetSV
+
+  if GetSV("PLATYNATOR_CONFIG") == nil then
     addonTable.Config.Reset()
     return
   end
 
-  if PLATYNATOR_CONFIG.Profiles == nil then
-    PLATYNATOR_CONFIG = {
+  if GetSV("PLATYNATOR_CONFIG").Profiles == nil then
+    SetSV("PLATYNATOR_CONFIG", {
       Profiles = {
         DEFAULT = PLATYNATOR_CONFIG,
       },
       CharacterSpecific = {},
       Version = 1,
-    }
+    })
   end
 
-  if PLATYNATOR_CONFIG.Profiles.DEFAULT == nil then
-    PLATYNATOR_CONFIG.Profiles.DEFAULT = {}
+  if GetSV("PLATYNATOR_CONFIG").Profiles.DEFAULT == nil then
+    GetSV("PLATYNATOR_CONFIG").Profiles.DEFAULT = {}
   end
-  if PLATYNATOR_CONFIG.Profiles[PLATYNATOR_CURRENT_PROFILE] == nil then
-    PLATYNATOR_CURRENT_PROFILE = "DEFAULT"
+  if GetSV("PLATYNATOR_CONFIG").Profiles[GetSV("PLATYNATOR_CURRENT_PROFILE")] == nil then
+    SetSV("PLATYNATOR_CURRENT_PROFILE", "DEFAULT")
   end
 
-  addonTable.Config.CurrentProfile = PLATYNATOR_CONFIG.Profiles[PLATYNATOR_CURRENT_PROFILE]
+  addonTable.Config.CurrentProfile = GetSV("PLATYNATOR_CONFIG").Profiles[GetSV("PLATYNATOR_CURRENT_PROFILE")]
   ImportDefaultsToProfile()
 end
 
 function addonTable.Config.GetProfileNames()
-  return GetKeysArray(PLATYNATOR_CONFIG.Profiles)
+  return GetKeysArray(GetSV("PLATYNATOR_CONFIG").Profiles)
 end
 
 function addonTable.Config.MakeProfile(newProfileName, clone)
   assert(tIndexOf(addonTable.Config.GetProfileNames(), newProfileName) == nil, "Existing Profile")
   if clone then
-    PLATYNATOR_CONFIG.Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
+    GetSV("PLATYNATOR_CONFIG").Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
   else
-    PLATYNATOR_CONFIG.Profiles[newProfileName] = {}
+    GetSV("PLATYNATOR_CONFIG").Profiles[newProfileName] = {}
   end
   addonTable.Config.ChangeProfile(newProfileName)
 end
 
 function addonTable.Config.DeleteProfile(profileName)
-  assert(profileName ~= "DEFAULT" and profileName ~= PLATYNATOR_CURRENT_PROFILE)
+  assert(profileName ~= "DEFAULT" and profileName ~= GetSV("PLATYNATOR_CURRENT_PROFILE"))
 
-  PLATYNATOR_CONFIG.Profiles[profileName] = nil
+  GetSV("PLATYNATOR_CONFIG").Profiles[profileName] = nil
 end
 
 function addonTable.Config.DumpCurrentProfile()
-  return CopyTable(PLATYNATOR_CONFIG.Profiles[PLATYNATOR_CURRENT_PROFILE])
+  return CopyTable(GetSV("PLATYNATOR_CONFIG").Profiles[GetSV("PLATYNATOR_CURRENT_PROFILE")])
 end
 
 function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
@@ -306,7 +310,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
 
   local changedOptions = {}
   local refreshState = {}
-  local newProfile = PLATYNATOR_CONFIG.Profiles[newProfileName]
+  local newProfile = GetSV("PLATYNATOR_CONFIG").Profiles[newProfileName]
   local oldProfile = comparisonData or addonTable.Config.CurrentProfile
 
   for name, value in pairs(oldProfile) do
@@ -319,7 +323,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
   tAppendAll(changedOptions, installedNested)
 
   addonTable.Config.CurrentProfile = newProfile
-  PLATYNATOR_CURRENT_PROFILE = newProfileName
+  SetSV("PLATYNATOR_CURRENT_PROFILE", newProfileName)
 
   ImportDefaultsToProfile()
 

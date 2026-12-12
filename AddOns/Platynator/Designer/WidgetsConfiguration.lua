@@ -383,6 +383,16 @@ local energyTypes = {
       return details.powerTypes.rage
     end,
   },
+  {
+    label = addonTable.Locales.FOCUS,
+    kind = "checkbox",
+    setter = function(details, value)
+      details.powerTypes.focus = value
+    end,
+    getter = function(details)
+      return details.powerTypes.focus
+    end,
+  },
 }
 local energyMobs = {
   {

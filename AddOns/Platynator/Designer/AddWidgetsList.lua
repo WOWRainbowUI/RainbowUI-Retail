@@ -132,6 +132,7 @@ addonTable.Designer.DesignWidgets = {
         mana = false,
         rage = true,
         energy = true,
+        focus = false,
       },
       mobTypes = {
         boss = true,
@@ -374,6 +375,10 @@ addonTable.Designer.DesignWidgets = {
       showType = false,
       showSwipe = true,
       showTooltips = true,
+      pandemic = {
+        show = true,
+        color = GetColor("FFFFFF", 1),
+      },
       texts = {
         countdown = {
           anchor = {},
@@ -418,6 +423,10 @@ addonTable.Designer.DesignWidgets = {
       showType = true,
       showSwipe = true,
       showTooltips = true,
+      purgeable = {
+        show = false,
+        color = GetColor("FFFFFF", 1),
+      },
       texts = {
         countdown = {
           anchor = {},
@@ -566,6 +575,7 @@ addonTable.Designer.DesignWidgets = {
         mana = false,
         rage = true,
         energy = true,
+        focus = false,
       },
       mobTypes = {
         boss = true,

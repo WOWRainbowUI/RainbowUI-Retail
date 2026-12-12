@@ -48,7 +48,7 @@ end
 
 function addonTable.Display.HealthBarMixin:Strip()
   self:UnregisterAllEvents()
-  if self.details.animate then
+  if self.details.animate and self.statusBarCutawayAnimation then
     self.statusBarCutawayAnimation:Stop()
   end
   addonTable.Display.UnregisterForColorEvents(self)

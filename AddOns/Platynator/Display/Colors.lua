@@ -308,13 +308,9 @@ function addonTable.Display.GetColor(settings, state, unit)
         end
       end
     elseif s.kind == "guild" then
-      if UnitIsPlayer(unit) then
-        local playerGuild, _, _, playerRealm = GetGuildInfo("player")
-        local unitGuild, _, _, unitRealm = GetGuildInfo(unit)
-        if playerGuild ~= nil and playerGuild == unitGuild and playerRealm == unitRealm then
-          table.insert(colorQueue, {color = s.colors.guild})
-          break
-        end
+      if UnitIsPlayer(unit) and UnitIsInMyGuild(unit) then
+        table.insert(colorQueue, {color = s.colors.guild})
+        break
       end
     elseif s.kind == "friend" then
       if UnitIsPlayer(unit) then

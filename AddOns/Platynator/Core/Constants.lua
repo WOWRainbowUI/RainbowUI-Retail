@@ -100,6 +100,7 @@ addonTable.Constants.PowerMap = {
   [Enum.PowerType.Mana] = "mana",
   [Enum.PowerType.Rage] = "rage",
   [Enum.PowerType.Energy] = "energy",
+  [Enum.PowerType.Focus] = "focus",
 }
 
 addonTable.Constants.DefaultRange = {

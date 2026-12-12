@@ -55,6 +55,7 @@ local assignmentsPossibilities = {
   ["not-target"] = { updates = "target", check = function(state) return not state.target end },
 
   ["grouped"] = { updates = "grouped", check = function(state) return state.grouped end },
+  ["guild"] = { check = function(state) return state.guild end },
 
   ["friend"] = { updates = "alignment", check = function(state) return state.alignment == "friend" end},
   ["hostile"] = { updates = "alignment", check = function(state) return state.alignment == "hostile" end},
@@ -127,6 +128,7 @@ local function GenerateState(unit)
     delveType = GetDelveType(unit),
     resting = IsResting(),
     grouped = InParty(unit),
+    guild = UnitIsInMyGuild(unit),
 
     unit = unit,
     updates = {},

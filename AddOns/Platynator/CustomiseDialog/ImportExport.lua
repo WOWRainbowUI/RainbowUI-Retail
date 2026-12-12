@@ -1,6 +1,8 @@
 ---@class addonTablePlatynator
 local addonTable = select(2, ...)
 
+local SetSV, GetSV = addonTable.Utilities.SetSV, addonTable.Utilities.GetSV
+
 function addonTable.CustomiseDialog.ImportData(import, name, overwrite)
   if import.addon ~= "Platynator" then
     return false, 1
@@ -23,11 +25,11 @@ function addonTable.CustomiseDialog.ImportData(import, name, overwrite)
   elseif import.kind == "profile" then
     import.version = nil
     import.kind = nil
-    if overwrite and PLATYNATOR_CONFIG.Profiles[name] then
-      local oldDesigns = PLATYNATOR_CONFIG.Profiles[name].designs
+    if overwrite and GetSV("PLATYNATOR_CONFIG").Profiles[name] then
+      local oldDesigns = GetSV("PLATYNATOR_CONFIG").Profiles[name].designs
       local old = addonTable.Config.CurrentProfile
-      PLATYNATOR_CONFIG.Profiles[name] = import
-      local designs = PLATYNATOR_CONFIG.Profiles[name].designs
+      GetSV("PLATYNATOR_CONFIG").Profiles[name] = import
+      local designs = GetSV("PLATYNATOR_CONFIG").Profiles[name].designs
       for key, design in pairs(oldDesigns) do
         if designs[key] == nil then
           designs[key] = design
@@ -38,16 +40,16 @@ function addonTable.CustomiseDialog.ImportData(import, name, overwrite)
       end
       addonTable.Config.ChangeProfile(name, old)
     else
-      if PLATYNATOR_CONFIG.Profiles[name] then
+      if GetSV("PLATYNATOR_CONFIG").Profiles[name] then
         return false, 4
       end
       addonTable.Config.MakeProfile(name, false)
       local old = addonTable.Config.CurrentProfile
-      PLATYNATOR_CONFIG.Profiles[PLATYNATOR_CURRENT_PROFILE] = import
+      GetSV("PLATYNATOR_CONFIG").Profiles[GetSV("PLATYNATOR_CURRENT_PROFILE")] = import
       if import.style and not import.designs[import.style] then
         import.style = import.designs_assigned["enemy"]
       end
-      addonTable.Config.ChangeProfile(PLATYNATOR_CURRENT_PROFILE, old)
+      addonTable.Config.ChangeProfile(GetSV("PLATYNATOR_CURRENT_PROFILE"), old)
     end
   end
 

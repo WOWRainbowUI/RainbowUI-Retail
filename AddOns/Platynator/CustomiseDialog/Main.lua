@@ -86,7 +86,7 @@ local function SetupGeneral(parent)
 
     local clone = false
     local function ValidateAndCreate(profileName)
-      if profileName ~= "" and PLATYNATOR_CONFIG.Profiles[profileName] == nil then
+      if profileName ~= "" and addonTable.Utilities.GetSV("PLATYNATOR_CONFIG").Profiles[profileName] == nil then
         local oldSkin = addonTable.Config.Get(addonTable.Config.Options.CURRENT_SKIN)
         addonTable.Config.MakeProfile(profileName, clone)
         profileDropdown.DropDown:GenerateMenu()
@@ -101,11 +101,11 @@ local function SetupGeneral(parent)
       table.sort(profiles, function(a, b) return a:lower() < b:lower() end)
       for _, name in ipairs(profiles) do
         local button = rootDescription:CreateRadio(name ~= "DEFAULT" and name or LIGHTBLUE_FONT_COLOR:WrapTextInColorCode(DEFAULT), function()
-          return PLATYNATOR_CURRENT_PROFILE == name
+          return addonTable.Utilities.GetSV("PLATYNATOR_CURRENT_PROFILE") == name
         end, function()
           addonTable.Config.ChangeProfile(name)
         end)
-        if name ~= "DEFAULT" and name ~= PLATYNATOR_CURRENT_PROFILE then
+        if name ~= "DEFAULT" and name ~= addonTable.Utilities.GetSV("PLATYNATOR_CURRENT_PROFILE") then
           button:AddInitializer(function(button, description, menu)
             if InCombatLockdown() then
               return
@@ -226,12 +226,12 @@ local function SetupGeneral(parent)
         elseif import.kind == "profile" then
           addonTable.Dialogs.ShowDualChoice(addonTable.Locales.OVERWRITE_CURRENT_PROFILE, addonTable.Locales.OVERWRITE, addonTable.Locales.MAKE_NEW,
             function()
-              addonTable.CustomiseDialog.ImportData(import, PLATYNATOR_CURRENT_PROFILE, true)
+              addonTable.CustomiseDialog.ImportData(import, addonTable.Utilities.GetSV("PLATYNATOR_CURRENT_PROFILE"), true)
               profileDropdown.DropDown:GenerateMenu()
             end,
             function()
               addonTable.Dialogs.ShowEditBox(addonTable.Locales.ENTER_THE_NEW_PROFILE_NAME, OKAY, CANCEL, function(value)
-                if PLATYNATOR_CONFIG.Profiles[value] == nil then
+                if addonTable.Utilities.GetSV("PLATYNATOR_CONFIG").Profiles[value] == nil then
                   addonTable.CustomiseDialog.ImportData(import, value, false)
                   profileDropdown.DropDown:GenerateMenu()
                 else
