@@ -313,6 +313,12 @@ function ExRT.F.UnitCombatlogname(unit)
 	end
 	return name
 end
+if ExRT.isFE then
+	function ExRT.F.UnitCombatlogname(unit)
+		local name = GetUnitName(unit or "?", true)
+		return name
+	end
+end
 
 do
 	local old_types = {
@@ -2653,6 +2659,11 @@ ExRT.GDB.EncountersList = {
 	{2606,3470,3445,3497,3455,3420,3421,3429,3492},	--The Venomous Abyss:Raid
 	{2669,3513},
 }
+
+if ExRT.isFE then
+	ExRT.GDB.EncountersList[#ExRT.GDB.EncountersList+1] = {-1001,3337,3338,3339,3340,3341,3342,3343,3344,3345,3346,3347,3348,3349}
+	ExRT.GDB.EncountersList[#ExRT.GDB.EncountersList+1] = {-1002,3489,3486,3491,3483,3485,3487,3484,3490}
+end
 
 
 function ExRT.F.EJ_AutoScan()

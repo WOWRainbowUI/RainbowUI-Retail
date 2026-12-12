@@ -354,6 +354,8 @@ L.InviteListTip = "Каждое имя с новой строки"
 L.invitewordssay = "Приглашать по ключевым словам в /сказать или /крик"
 L.invitewordstooltipany = "Ключевое слово |cff00ff00ANYKEYWORD|r позволит приглашать любого, независимо от содержания сообщения"
 L.InviteMasterlootersEnable = "Автоматически менять метод распределения добычи"
+L.InviteMasterlootersTooltipFE = "Имена распределителей персональной добычи через запятую"
+L.inviteAutoPromoteTooltipFE = "Ники игроков для автоназначения помощников через запятую"
 
 L.cd2fix = "Фиксировать"
 L.cd2alpha = "Прозрачность кд"

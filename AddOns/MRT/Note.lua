@@ -570,6 +570,10 @@ do
 			local spec = GetSpecialization()
 			if spec then
 				local role = select(5,GetSpecializationInfo(spec))
+				if MRT.isFE and select(2,UnitClass'player') == "DRUID" and spec == 2 then
+					t = string_gsub(t,"{(/?)[Tt]}","{%1D}")
+					role = "DAMAGER"
+				end
 				if role ~= "HEALER" then t = string_gsub(t,"{[Hh]}.-{/[Hh]}","") end
 				if role ~= "TANK" then t = string_gsub(t,"{[Tt]}.-{/[Tt]}","") end
 				if role ~= "DAMAGER" then t = string_gsub(t,"{[Dd]}.-{/[Dd]}","") end
@@ -784,6 +788,14 @@ function module.options:Load()
 		module.db.encountersList = MRT.F.GetEncountersList(true,false,true)
 		tinsert(module.db.encountersList,MRT.F.table_find(module.db.encountersList,1582,1) or #module.db.encountersList,{EXPANSION_NAME8..": "..DUNGEONS,-1182,-1183,-1184,-1185,-1186,-1187,-1188,-1189})
 		tinsert(module.db.encountersList,MRT.F.table_find(module.db.encountersList,909,1) or #module.db.encountersList,{EXPANSION_NAME7..": "..DUNGEONS,-1012,-968,-1041,-1022,-1030,-1023,-1002,-1001,-1036,-1021})
+	elseif MRT.isFE then
+		module.db.encountersList = {}
+		tinsert(module.db.encountersList,MRT.F.table_copy2(MRT.F.table_find3(MRT.GDB.EncountersList,-1001,1)))
+		module.db.encountersList[#module.db.encountersList][1] = "Hyjal Summit"
+		tinsert(module.db.encountersList,MRT.F.table_copy2(MRT.F.table_find3(MRT.GDB.EncountersList,-1002,1)))
+		module.db.encountersList[#module.db.encountersList][1] = "The Barrow Deeps"
+		tinsert(module.db.encountersList,MRT.F.table_copy2(MRT.F.table_find3(MRT.GDB.EncountersList,248,1)))
+		module.db.encountersList[#module.db.encountersList][1] = "Onyxia's Lair"
 	else
 		module.db.encountersList = {}
 		tinsert(module.db.encountersList,MRT.F.table_copy2(MRT.F.table_find3(MRT.GDB.EncountersList,556,1)))
@@ -1371,6 +1383,9 @@ function module.options:Load()
 		self.Button:Click()
 	end)
 	self.autoLoadDropdown:SetScript("OnEnter",function(self)
+		if MRT.isFE then
+			return
+		end
 		self.Background:Show()
 
 		GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
@@ -1387,7 +1402,7 @@ function module.options:Load()
 
 		GameTooltip_Hide()
 	end)
-	if (MRT.isClassic or MRT.isFE) and not MRT.isCata then
+	if (MRT.isClassic) and not MRT.isCata then
 		self.autoLoadDropdown:Hide()
 	end
 
@@ -1987,7 +2002,9 @@ function module.options:Load()
 
 	module.options.rosteredit.CurrRoster = ELib:Button(module.options.rosteredit.frame.C,"Add from current raid/group"):Point("RIGHT",module.options.rosteredit.ExportButton,"LEFT",-5,0):Size(200,20):OnClick(function()
 		for _, name, subgroup, class, guid, rank, level, online, isDead, combatRole in MRT.F.IterateRoster, MRT.F.GetRaidDiffMaxGroup() do
-			name = MRT.F.delUnitNameServer(name)
+			if not MRT.isFE then
+				name = MRT.F.delUnitNameServer(name)
+			end
 
 			if combatRole == "NONE" then combatRole = nil end
 
@@ -2259,7 +2276,9 @@ function module.options:Load()
 			
 					if obj then
 						local cR,cG,cB = MRT.F.classColorNum(class)
-						name = MRT.F.delUnitNameServer(name)
+						if not MRT.isFE then
+							name = MRT.F.delUnitNameServer(name)
+						end
 						local colorCode = MRT.F.classColor(class)
 						obj.iconText = "||c"..colorCode..name.."||r "
 						obj.iconTextShift = name
