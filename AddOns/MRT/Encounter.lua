@@ -133,7 +133,7 @@ function module.options:Load()
 		local encounters = module.db.chachedDB or {}
 		local currDate = time()
 		
-		local minPullTime = LegacyDiffs[ newDiff ] and 0 or 30
+		local minPullTime = (LegacyDiffs[ newDiff ] or ExRT.isFE) and 0 or 30
 		
 		local totalcount = 0
 		if not module.db.chachedDB then

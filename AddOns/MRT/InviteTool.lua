@@ -47,16 +47,43 @@ if ExRT.isClassic then
 	BNGetFriendInfo = _G.BNGetFriendInfo
 end
 
-hooksecurefunc("DemoteAssistant", function (unit)
-	if not unit then
-		return
+if ExRT.isFE then
+	hooksecurefunc(C_PartyInfo,"DemoteAssistant", function (unit)
+		if not unit then
+			return
+		end
+		local name = GetUnitName(unit,true)
+		if name then
+			module.db.demotedPlayers[ name ] = true
+		end
+	end)
+else
+	if DemoteAssistant then
+		hooksecurefunc("DemoteAssistant", function (unit)
+			if not unit then
+				return
+			end
+			local name = UnitName(unit)
+			if name then
+				name = ExRT.F.delUnitNameServer(name)
+				module.db.demotedPlayers[ name ] = true
+			end
+		end)
 	end
-	local name = UnitName(unit)
-	if name then
-		name = ExRT.F.delUnitNameServer(name)
-		module.db.demotedPlayers[ name ] = true
+	if C_PartyInfo and C_PartyInfo.DemoteAssistant then
+		hooksecurefunc(C_PartyInfo,"DemoteAssistant", function (unit)
+			if not unit then
+				return
+			end
+			local name = UnitName(unit)
+			if name then
+				name = ExRT.F.delUnitNameServer(name)
+				module.db.demotedPlayers[ name ] = true
+			end
+		end)
 	end
-end)
+end
+
 
 local _InviteUnit = C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
 local function InviteUnit(name)
@@ -64,6 +91,11 @@ local function InviteUnit(name)
 		local shortName = ExRT.F.delUnitNameServer(name)
 		_InviteUnit(shortName)
 	else
+		_InviteUnit(name)
+	end
+end
+if ExRT.isFE then
+	function InviteUnit(name)
 		_InviteUnit(name)
 	end
 end
@@ -152,6 +184,9 @@ end
 local function DisbandBut()
 	local n = GetNumGroupMembers() or 0
 	local myname = UnitName("player")
+	if ExRT.isFE then
+		myname = GetUnitName("player", true)
+	end
 	for j=n,1,-1 do
 		local nown = GetNumGroupMembers() or 0
 		if nown > 0 then
@@ -237,9 +272,22 @@ local function createPromoteArray()
 		end
 	end
 end
+if ExRT.isFE then
+	function createPromoteArray()
+		if VMRT.InviteTool.PromoteNames then
+			wipe(module.db.promoteWordsArray)
+			local tmpArr = {strsplit(",",VMRT.InviteTool.PromoteNames)}
+			for i=1,#tmpArr do
+				if tmpArr[i]:trim() ~= "" then
+					module.db.promoteWordsArray[ tmpArr[i]:trim():lower() ] = true
+				end
+			end
+		end
+	end
+end
 
 local function demoteRaid()
-	if ExRT.isMN and InCombatLockdown() then
+	if (ExRT.isMN or ExRT.isFE) and InCombatLockdown() then
 		print("Not possible to demote in combat.")
 		return
 	end
@@ -262,6 +310,16 @@ local function createMastelootersArray()
 			end
 			tmpCount = tmpCount + 1
 			tmpStr = select(tmpCount,strsplit(" ",strtrim(VMRT.InviteTool.MasterLooters)))
+		end
+	end
+end
+if ExRT.isFE then
+	function createMastelootersArray()
+		if VMRT.InviteTool.MasterLooters then
+			module.db.masterlootersArray = {strsplit(",",strtrim(VMRT.InviteTool.MasterLooters))}
+			for i=1,#module.db.masterlootersArray do
+				module.db.masterlootersArray[i] = module.db.masterlootersArray[i]:trim():lower()
+			end
 		end
 	end
 end
@@ -407,7 +465,7 @@ function module.options:Load()
 	end
 
 
-	self.autoPromoteInput = ELib:Edit(self):Size(650,20):Point("TOPLEFT",self.dropDownAutoPromote,"BOTTOMLEFT",0,-5):Tooltip(L.inviteAutoPromoteTooltip):Text(VMRT.InviteTool.PromoteNames):OnChange(function(self)
+	self.autoPromoteInput = ELib:Edit(self):Size(650,20):Point("TOPLEFT",self.dropDownAutoPromote,"BOTTOMLEFT",0,-5):Tooltip(ExRT.isFE and L.inviteAutoPromoteTooltipFE or L.inviteAutoPromoteTooltip):Text(VMRT.InviteTool.PromoteNames):OnChange(function(self)
 		VMRT.InviteTool.PromoteNames = self:GetText()
 		createPromoteArray()
 	end) 
@@ -510,7 +568,7 @@ function module.options:Load()
 	self.dropDownLootMethodText = ELib:Text(self,LOOT_METHOD..":",11):Size(175,20):Point("TOPLEFT",self.dropDownLootMethod,-175,0)
 	
 	
-	self.masterlotersInput = ELib:Edit(self):Size(250,20):Point("TOPLEFT",self.dropDownLootMethod,"BOTTOMLEFT",0,-5):Tooltip(L.InviteMasterlootersTooltip):Text(VMRT.InviteTool.MasterLooters):OnChange(function(self)
+	self.masterlotersInput = ELib:Edit(self):Size(250,20):Point("TOPLEFT",self.dropDownLootMethod,"BOTTOMLEFT",0,-5):Tooltip(ExRT.isFE and L.InviteMasterlootersTooltipFE or L.InviteMasterlootersTooltip):Text(VMRT.InviteTool.MasterLooters):OnChange(function(self)
 		VMRT.InviteTool.MasterLooters = self:GetText()
 		createMastelootersArray()
 	end) 
@@ -557,7 +615,7 @@ function module.options:Load()
 
 
 
-	if ExRT.isClassic then
+	if ExRT.isClassic or ExRT.isFE then
 		self.chkRaidDiff:Hide()
 		self.dropDownRaidDiff:Hide()
 		self.dropDownRaidDiffText:Hide()
@@ -628,14 +686,14 @@ do
 		for j=1,GetNumGuildMembers() do
 			local guild_name,_,rankIndex = GetGuildRosterInfo(j)
 			if guild_name then
-				guildmembers[ExRT.F.delUnitNameServer(guild_name)] = rankIndex + 1
+				guildmembers[ExRT.isFE and guild_name or ExRT.F.delUnitNameServer(guild_name)] = rankIndex + 1
 			end
 		end
 	end
 
 	local ticker_main = nil
 	local function ticker_func(self)
-		if ExRT.isMN and InCombatLockdown() then return end
+		if (ExRT.isMN or ExRT.isFE) and InCombatLockdown() then return end
 		ticker_main = nil
 		if self then self:Cancel() end
 
@@ -643,7 +701,7 @@ do
 			local name, rank = GetRaidRosterInfo(i)
 			if name and rank == 0 then
 				local sName = ExRT.F.delUnitNameServer(name)
-				if module.db.promoteWordsArray[sName:lower()] or (name:find("%-") and module.db.promoteWordsArray[name:lower()]) then
+				if module.db.promoteWordsArray[sName:lower()] or (name:find("%-") and module.db.promoteWordsArray[name:lower()]) or (name:find(" ") and module.db.promoteWordsArray[name:lower()]) then
 					promotes[name] = true
 				elseif IsInGuild() and UnitInGuild(sName) then
 					if not guildmembers then
@@ -659,7 +717,7 @@ do
 			scheduledPromotes = ExRT.F.ScheduleTimer(function ()
 				scheduledPromotes = nil
 				for name in pairs(promotes) do
-					if not module.db.demotedPlayers[ ExRT.F.delUnitNameServer(name) ] then
+					if not module.db.demotedPlayers[ ExRT.isFE and name or ExRT.F.delUnitNameServer(name) ] then
 						if ExRT.isMN and InCombatLockdown() then
 							if not combatPromotes[name] then
 								local name1 = name
@@ -816,7 +874,7 @@ end
 local function IsRaidLeader()
 	for i = 1, GetNumGroupMembers() do
 		local name, rank = GetRaidRosterInfo(i)
-		if name and rank == 2 and name == UnitName("player") then
+		if name and rank == 2 and (name == UnitName("player") or name == GetUnitName("player",true)) then
 			return i
 		end
 	end
@@ -850,11 +908,11 @@ local function AutoRaidSetup()
 				module.db.sessionInRaid = true
 				module.db.sessionInRaidLoot = true
 
-				if not ExRT.isClassic then
+				if not ExRT.isClassic and not ExRT.isFE then
 					SetRaidDifficultyID(VMRT.InviteTool.RaidDiff)
 				end
-				if ExRT.isClassic and VMRT.InviteTool.LootMethodEnabled then
-					local name = UnitName("player")
+				if (ExRT.isClassic or ExRT.isFE) and VMRT.InviteTool.LootMethodEnabled then
+					local name = ExRT.isFE and GetUnitName("player",true) or UnitName("player")
 					SetLootMethod(TransitionLootMethodFromOpt(VMRT.InviteTool.LootMethod),name)
 					--SetLootThreshold(VMRT.InviteTool.LootThreshold)	--http://us.battle.net/wow/en/forum/topic/14610481537
 					ExRT.F.ScheduleTimer(SetLootThreshold, 2, VMRT.InviteTool.LootThreshold)
@@ -866,21 +924,21 @@ local function AutoRaidSetup()
 	else
 		if inRaid and not module.db.sessionInRaidLoot then
 			module.db.sessionInRaidLoot = true
-			if RaidLeader and ExRT.isClassic and VMRT.InviteTool.LootMethodEnabled then
-				local name = UnitName("player")
+			if RaidLeader and (ExRT.isClassic or ExRT.isFE) and VMRT.InviteTool.LootMethodEnabled then
+				local name = ExRT.isFE and GetUnitName("player",true) or UnitName("player")
 				SetLootMethod(TransitionLootMethodFromOpt(VMRT.InviteTool.LootMethod),name)
 				ExRT.F.ScheduleTimer(SetLootThreshold, 2, VMRT.InviteTool.LootThreshold)
 			end
 		end
 	end
 
-	if inRaid and RaidLeader and VMRT.InviteTool.LootMethod == "master" and VMRT.InviteTool.LootMethodEnabled and ExRT.isClassic then
+	if inRaid and RaidLeader and VMRT.InviteTool.LootMethod == "master" and VMRT.InviteTool.LootMethodEnabled and (ExRT.isClassic or ExRT.isFE) then
 		local lootMethod,_,masterlooterRaidID = GetLootMethod()
 		if lootMethod == "master" or lootMethod == 2 then
-			local masterlooterName = UnitName("raid"..masterlooterRaidID)
+			local masterlooterName =  ExRT.isFE and GetUnitName("raid"..masterlooterRaidID,true) or UnitName("raid"..masterlooterRaidID)
 			for i=1,#module.db.masterlootersArray do
 				local name = module.db.masterlootersArray[i]
-				local nameNow = UnitName(name)
+				local nameNow = ExRT.isFE and GetUnitName(name,true) or UnitName(name)
 				if nameNow then
 					if masterlooterName ~= nameNow then
 						SetLootMethod(TransitionLootMethodFromOpt("master"),name)
@@ -918,7 +976,7 @@ function module.main:GROUP_ROSTER_UPDATE()
 		promoteRosterUpdate()
 	end
 
-	if VMRT.InviteTool.AutoRaidDiff or ExRT.isClassic then
+	if VMRT.InviteTool.AutoRaidDiff or ExRT.isClassic or ExRT.isFE then
 		if not scheludedRaidUpdate then
 			scheludedRaidUpdate = ExRT.F.ScheduleTimer(AutoRaidSetup, .5)
 		end
@@ -943,13 +1001,20 @@ do
 	end
 
 	local function IsFriend(name)
+		name = ExRT.F.delUnitNameServer(name)
 		for i=1,C_FriendList.GetNumFriends() do if(GetFriendInfo(i)==name) then return true end end
 		if(IsInGuild()) then for i=1, GetNumGuildMembers() do if(ExRT.F.delUnitNameServer(GetGuildRosterInfo(i) or "?")==name) then return true end end end
 		local b,a=BNGetNumFriends() for i=1,a do local bName=select(5,BNGetFriendInfo(i)) if bName==name then return true end end
 	end
+	if ExRT.isFE then
+		function IsFriend(name)
+			for i=1,C_FriendList.GetNumFriends() do if(GetFriendInfo(i)==name) then return true end end
+			if(IsInGuild()) then for i=1, GetNumGuildMembers() do if(GetGuildRosterInfo(i)==name) then return true end end end
+			local b,a=BNGetNumFriends() for i=1,a do local bName=select(5,BNGetFriendInfo(i)) if bName==name then return true end end
+		end
+	end
 	function module.main:PARTY_INVITE_REQUEST(nameinv)
 		-- PhoenixStyle
-		nameinv = nameinv and ExRT.F.delUnitNameServer(nameinv)
 		if nameinv and (IsFriend(nameinv)) then
 			AcceptGroup()
 			for i = 1, 4 do
@@ -975,7 +1040,7 @@ do
 		local confirmationType, name = GetInviteConfirmationInfo(firstInvite)
 		local suggesterGuid, suggesterName, relationship = C_PartyInfo.GetInviteReferralInfo(firstInvite)
 		--if (suggesterName and IsFriend(ExRT.F.delUnitNameServer(suggesterName))) or (name and IsFriend(ExRT.F.delUnitNameServer(name))) then
-		if name and IsFriend(ExRT.F.delUnitNameServer(name)) then
+		if name and IsFriend(name) then
 			RespondToInviteConfirmation(firstInvite, true)
 			for i = 1, 4 do
 				local frame = _G["StaticPopup"..i]

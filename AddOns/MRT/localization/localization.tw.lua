@@ -1798,3 +1798,9 @@ L.creatureNames = {	--> Used LibBabble-CreatureType and WowHead
 
 L.TranslateBy = "三皈依-暗影之月@TW"
 L.InspectViewerOptionDisabled = "選項已停用"
+
+L.inviteAutoPromoteTooltip = "自動提升權限名單，名字之間以空格分隔"
+
+L.InviteMasterlootersTooltipFE = "拾取分配者名單，名字之間以逗號分隔"
+
+L.inviteAutoPromoteTooltipFE = "自動提升權限名單，名字之間以逗號分隔"

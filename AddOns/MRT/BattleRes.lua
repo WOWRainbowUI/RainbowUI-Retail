@@ -1,6 +1,6 @@
 local GlobalAddonName, ExRT = ...
 
-if ExRT.isClassic then
+if ExRT.isClassic or ExRT.isFE then
 	return
 end 
 

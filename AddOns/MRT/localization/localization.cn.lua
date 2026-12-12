@@ -1803,3 +1803,9 @@ L.openoptionframe = "开启MRT团队助手"
 L.optionframename = "团队助手"
 L.cd2Showedge = "显示特效边框"
 L.InspectViewerOptionDisabled = "选项已禁用"
+
+L.inviteAutoPromoteTooltip = "自动提升团队权限名单，名字之间以空格分隔"
+
+L.InviteMasterlootersTooltipFE = "拾取分配者名单，名字之间以逗号分隔"
+
+L.inviteAutoPromoteTooltipFE = "自动提升团队权限名单，名字之间以逗号分隔"
