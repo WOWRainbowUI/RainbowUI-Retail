@@ -271,7 +271,7 @@ function addonTable.Display.CooldownMixin:UpdateSpellCooldowns()
   end
 
   self:UpdateForState(state.cooldown and state.cooldown.focus or false, not state.usable)
-  if state.cooldown then
+  if state.cooldown and (state.cooldown.focus or not self.ignoreGCD) then
     self.BaseCooldown:SetCooldownFromDurationObject(state.cooldown.duration)
     self.BaseCooldown:SetHideCountdownNumbers(not self.details.texts.cooldown.visible or not state.cooldown.focus)
   else

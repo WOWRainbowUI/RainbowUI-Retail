@@ -159,7 +159,11 @@ function addonTable.Display.ActionBarsMixin:UpdateSlots()
 
   local assignments = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS_ASSIGNMENTS)
   local specID = addonTable.Utilities.GetSpecID()
-  local associations = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID][assignments[specID]]
+  local specAssociations = addonTable.Config.Get(addonTable.Config.Options.ACTION_BARS)[specID]
+  if not specAssociations then
+    return
+  end
+  local associations = specAssociations[assignments[specID]]
 
   if not associations then -- spec change
     return

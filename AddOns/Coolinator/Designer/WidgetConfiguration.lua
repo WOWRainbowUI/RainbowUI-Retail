@@ -157,6 +157,21 @@ local fullBarTextures = {
     },
   }
 }
+
+local abilityBarTextures = CopyTable(fullBarTextures)
+table.insert(abilityBarTextures.entries, 5,
+  {
+    label = addonTable.Locales.READY_COLOR,
+    kind = "colorPickerWithCheckbox",
+    setter = function(details, value)
+      details.foreground.readyColor = value.color
+      details.keepVisible = value.enabled
+    end,
+    getter = function(details)
+      return {color = details.foreground.readyColor, enabled = details.keepVisible}
+    end,
+  }
+)
 local pipBarTextures = CopyTable(fullBarTextures)
 table.insert(pipBarTextures.entries, 3, {
   label = addonTable.Locales.READY_BORDER_COLOR,
@@ -1421,7 +1436,7 @@ addonTable.Designer.WidgetConfiguration = {
           }
         },
         barIcon,
-        fullBarTextures,
+        abilityBarTextures,
         durationNameBarTexts,
       },
     },

@@ -126,7 +126,7 @@ function addonTable.Display.BaseLayoutManagerMixin:GetGroup(details)
   return wrapper
 end
 
-function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details)
+function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details, isStandalone)
   local offsetSize = addonTable.Constants.nativeSize - 4
   local step = PixelUtil.GetPixelToUIUnitFactor() / wrapper:GetEffectiveScale()
 
@@ -148,14 +148,16 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
       if self.relativeLayoutMode and self.autoSize then
         if lastChild then
           child:SetPoint("LEFT", lastChild, "RIGHT")
-        else
+        elseif isStandalone then
           if details.anchor and details.anchor[1]:match("RIGHT") then
             child:SetPoint("LEFT", wrapper, "LEFT", padding / 2 / child:GetScale(), 0)
           elseif details.anchor and details.anchor[1]:match("LEFT") then
             child:SetPoint("LEFT", wrapper, "LEFT", -padding / 2 / child:GetScale(), 0)
           else
-            child:SetPoint("LEFT", wrapper)
+            child:SetPoint("LEFT", wrapper, "LEFT", -padding / 2 / child:GetScale(), 0)
           end
+        else
+          child:SetPoint("LEFT", wrapper)
         end
         if details.alignment ~= "CENTER" then
           child:SetPoint(details.alignment, wrapper)
@@ -201,14 +203,16 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
       if self.relativeLayoutMode and self.autoSize then
         if lastChild then
           child:SetPoint("BOTTOM", lastChild, "TOP")
-        else
+        elseif isStandalone then
           if details.anchor and details.anchor[1]:match("TOP") then
             child:SetPoint("BOTTOM", wrapper, "BOTTOM", 0, padding / 2 / child:GetScale())
           elseif details.anchor and details.anchor[1]:match("BOTTOM") then
             child:SetPoint("BOTTOM", wrapper, "BOTTOM", 0, -padding / 2 / child:GetScale())
           else
-            child:SetPoint("BOTTOM", wrapper)
+            child:SetPoint("BOTTOM", wrapper, "BOTTOM", 0, -padding / 2 / child:GetScale())
           end
+        else
+          child:SetPoint("BOTTOM", wrapper)
         end
         if details.alignment ~= "CENTER" then
           child:SetPoint(details.alignment, wrapper)
@@ -239,7 +243,7 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
   else -- standalone
     for _, child in ipairs(wrapper.children) do
       if child.details.kind == "group" then
-        self:ArrangeGroup(child, child.details)
+        self:ArrangeGroup(child, child.details, true)
       end
     end
 

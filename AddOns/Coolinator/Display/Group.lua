@@ -54,7 +54,7 @@ function addonTable.Display.GroupMixin:ApplySize(width, height)
       height = Sanitise(height, step)
 
       local elementSteps = Round(elementWidth / step)
-      local stepsLeft = math.ceil(width / step - elementSteps * activeCount - padding / step * (activeCount - 1))
+      local stepsLeft = Round((width + padding) / step - elementSteps * activeCount - padding / step * activeCount)
       local bonusStep = stepsLeft / activeCount
       bonusStep = bonusStep > 0 and math.ceil(bonusStep) or math.floor(bonusStep)
       for index, w in ipairs(self.children) do

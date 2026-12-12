@@ -286,12 +286,15 @@ function addonTable.Display.GetSizingForStatusBar(frame, width, height)
   end
   local statusWidth, statusHeight = frame.rawWidth, frame.rawHeight
   local borderWidth, borderHeight = frame.borderWidth, frame.borderHeight
+  local iconPadding = 0
   local iconSize = 0
   if frame.details.icon and frame.details.icon.show then
     local step = PixelUtil.GetPixelToUIUnitFactor() / frame:GetEffectiveScale()
     if frame.details.layout == "vertical" then
       iconSize = Round(frame.rawWidth * frame.details.scale / step) * step
-      local offset = (frame.borderHeight - frame.rawHeight) / 2 + Round(1 / step) * step + iconSize
+      iconPadding = (frame.borderHeight - frame.rawHeight) / 2 + Round(1 / step) * step
+      local offset = iconPadding + iconSize
+      print(offset)
       local new = rawHeight - offset
       if new >= addonTable.Assets.BarBordersSize.width * 0.1 then
         statusHeight = new / frame.details.scale
@@ -301,7 +304,8 @@ function addonTable.Display.GetSizingForStatusBar(frame, width, height)
       end
     else
       iconSize = Round(frame.rawHeight * frame.details.scale / step) * step
-      local offset = (frame.borderWidth - frame.rawWidth) / 2 + Round(1 / step) * step + iconSize
+      iconPadding = (frame.borderWidth - frame.rawWidth) / 2 + Round(1 / step) * step
+      local offset = iconPadding + iconSize
       local new = rawWidth - offset
       if new >= addonTable.Assets.BarBordersSize.width * 0.1 then
         statusWidth = new / frame.details.scale
@@ -319,7 +323,7 @@ function addonTable.Display.GetSizingForStatusBar(frame, width, height)
     rawWidth = rawWidth, rawHeight = rawHeight,
     statusWidth = statusWidth, statusHeight = statusHeight,
     borderWidth = borderWidth, borderHeight = borderHeight,
-    iconSize = iconSize
+    iconSize = iconSize, iconPadding = iconPadding
   }
 end
 
@@ -699,5 +703,5 @@ function addonTable.Display.ModPadding(padding, step)
     return 0
   end
 
-  return math.max(1, Round(padding / step)) * step
+  return math.max(2, Round(padding / 2 / step)) * 2 * step
 end

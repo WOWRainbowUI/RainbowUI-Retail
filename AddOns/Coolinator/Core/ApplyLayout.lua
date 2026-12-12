@@ -39,25 +39,65 @@ end
 
 function addonTable.Core.GetCDMMappingAuras()
   local allAuras = {}
+  local linkCount = {}
+
+  local function CheckLinks(info)
+    local spells = {}
+    spells[info.spellID] = true
+    if info.overrideSpellID then
+      spells[info.overrideSpellID] = true
+    end
+    if info.overrideTooltipSpellID then
+      spells[info.overrideTooltipSpellID] = true
+    end
+    if info.linkedSpellIDs then
+      for _, spellID in ipairs(info.linkedSpellIDs) do
+        spells[spellID] = true
+      end
+    end
+    local count = #GetKeysArray(spells)
+    if not linkCount[info.spellID] then
+      linkCount[info.spellID] = count
+      return true
+    elseif linkCount[info.spellID] < count then
+      linkCount[info.spellID] = count
+      return true
+    end
+    return false
+  end
 
   tAppendAll(allAuras, C_CooldownViewer.GetCooldownViewerCategorySet(Enum.CooldownViewerCategory.TrackedBuff, true))
   tAppendAll(allAuras, C_CooldownViewer.GetCooldownViewerCategorySet(Enum.CooldownViewerCategory.TrackedBar, true))
   local auraMapping = {}
   for _, cdmID in ipairs(allAuras) do
     local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(cdmID)
-    auraMapping[info.spellID] = cdmID
-    auraMapping[C_Spell.GetBaseSpell(info.spellID)] = cdmID
-    if info.overrideSpellID then
-      auraMapping[info.overrideSpellID] = cdmID
-      auraMapping[C_Spell.GetBaseSpell(info.overrideSpellID)] = cdmID
-    end
-    if info.overrideTooltipSpellID then
-      auraMapping[info.overrideTooltipSpellID] = cdmID
-      auraMapping[C_Spell.GetBaseSpell(info.overrideTooltipSpellID)] = cdmID
-    end
-    for _, spellID in ipairs(info.linkedSpellIDs) do
-      if not auraMapping[spellID] then
+    if CheckLinks(info) then
+      auraMapping[info.spellID] = cdmID
+      auraMapping[C_Spell.GetBaseSpell(info.spellID)] = cdmID
+      if info.overrideSpellID then
+        auraMapping[info.overrideSpellID] = cdmID
+        auraMapping[C_Spell.GetBaseSpell(info.overrideSpellID)] = cdmID
+      end
+      if info.overrideTooltipSpellID then
+        auraMapping[info.overrideTooltipSpellID] = cdmID
+        auraMapping[C_Spell.GetBaseSpell(info.overrideTooltipSpellID)] = cdmID
+      end
+      for _, spellID in ipairs(info.linkedSpellIDs) do
         auraMapping[spellID] = cdmID
+      end
+    else
+      if info.overrideSpellID and not auraMapping[info.overrideSpellID] then
+        auraMapping[info.overrideSpellID] = cdmID
+        auraMapping[C_Spell.GetBaseSpell(info.overrideSpellID)] = cdmID
+      end
+      if info.overrideTooltipSpellID and not auraMapping[info.overrideTooltipSpellID] then
+        auraMapping[info.overrideTooltipSpellID] = cdmID
+        auraMapping[C_Spell.GetBaseSpell(info.overrideTooltipSpellID)] = cdmID
+      end
+      for _, spellID in ipairs(info.linkedSpellIDs) do
+        if not auraMapping[spellID] then
+          auraMapping[spellID] = cdmID
+        end
       end
     end
   end
@@ -67,32 +107,6 @@ function addonTable.Core.GetCDMMappingAuras()
   end
 
   return auraMapping
-end
-
-function addonTable.Core.GetCDMMappingAbilities()
-  local allAbilities = {}
-
-  tAppendAll(allAbilities, C_CooldownViewer.GetCooldownViewerCategorySet(Enum.CooldownViewerCategory.Essential, true))
-  tAppendAll(allAbilities, C_CooldownViewer.GetCooldownViewerCategorySet(Enum.CooldownViewerCategory.Utility, true))
-  local abilityMapping = {}
-  for _, cdmID in ipairs(allAbilities) do
-    local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(cdmID)
-    abilityMapping[info.spellID] = cdmID
-    abilityMapping[C_Spell.GetBaseSpell(info.spellID)] = cdmID
-    if info.overrideSpellID then
-      abilityMapping[info.overrideSpellID] = cdmID
-      abilityMapping[C_Spell.GetBaseSpell(info.overrideSpellID)] = cdmID
-    end
-    if info.overrideTooltipSpellID then
-      abilityMapping[info.overrideTooltipSpellID] = cdmID
-      abilityMapping[C_Spell.GetBaseSpell(info.overrideTooltipSpellID)] = cdmID
-    end
-    for _, spellID in ipairs(info.linkedSpellIDs) do
-      abilityMapping[spellID] = cdmID
-    end
-  end
-
-  return abilityMapping
 end
 
 function addonTable.Core.GetCDMOrderAurasOnly(layout)
