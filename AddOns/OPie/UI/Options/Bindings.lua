@@ -12,7 +12,9 @@ local OBC_Profile = XU:Create("DropDown", nil, frame)
 local bindSet = XU:Create("DropDown", nil, frame)
 	bindSet:SetPoint("LEFT", OBC_Profile, "RIGHT", 44, 0)
 	bindSet:SetWidth(300)
-local bindLines, bindLines2, bindZone, bindZoneOrigin = {}, {}, CreateFrame("Frame", nil, frame) do
+local bindZone, bindLines, bindLines2, bindZoneOrigin, bindZoneBar = CreateFrame("Frame", nil, frame), {}, {} do
+	local baseFrameLevel = bindZone:GetFrameLevel()
+	bindZoneBar = XU:Create("ScrollBar", nil, frame)
 	bindZone:SetClipsChildren(true)
 	bindZone:SetHitRectInsets(0, -22, 0, 0)
 	bindZoneOrigin = CreateFrame("Frame", nil, bindZone)
@@ -21,6 +23,10 @@ local bindLines, bindLines2, bindZone, bindZoneOrigin = {}, {}, CreateFrame("Fra
 	bindZoneOrigin:SetPoint("TOPRIGHT")
 	bindZoneOrigin:Hide()
 	bindZone.clipContainer, bindZone.bindingContainerFrame = bindZone, frame
+	bindZoneBar:SetFrameLevel(baseFrameLevel+2)
+	bindZoneBar:SetPoint("TOPLEFT", bindZone, "TOPRIGHT", 1, 14)
+	bindZoneBar:SetPoint("BOTTOMLEFT", bindZone, "BOTTOMRIGHT", 1, -10)
+	bindZone:SetFrameLevel(baseFrameLevel+4)
 	for i=1,19 do
 		local bind = config.createBindingButton(bindZone, 170)
 		bind:SetPoint("TOPLEFT", bindZoneOrigin, "TOPLEFT", 220, 22-24*i)
@@ -37,18 +43,15 @@ local bindLines, bindLines2, bindZone, bindZoneOrigin = {}, {}, CreateFrame("Fra
 		bind.warn:SetPoint("RIGHT", bind, "LEFT", -3, 0)
 		bindLines[i], bind.label, bindLines2[i] = bind, label, bind2
 	end
+	bindZoneBar:SetWindowRange(#bindLines-1)
+	bindZoneBar:SetStepsPerPage(#bindLines-5, 6)
+	bindZoneBar:SetCoverTarget(bindZone)
+	bindZoneBar:SetWheelScrollTarget(bindZone)
 	bindZone:SetPoint("TOP", OBC_Profile, "BOTTOM", 0, -4)
 	bindZone:SetPoint("LEFT", 15, 0)
 	bindZone:SetPoint("RIGHT", -30, 0)
 	bindZone:SetHeight((#bindLines-1)*24+3)
 end
-local bindZoneBar = XU:Create("ScrollBar", nil, frame)
-	bindZoneBar:SetPoint("TOPLEFT", bindZone, "TOPRIGHT", 1, 14)
-	bindZoneBar:SetPoint("BOTTOMLEFT", bindZone, "BOTTOMRIGHT", 1, -10)
-	bindZoneBar:SetWindowRange(#bindLines-1)
-	bindZoneBar:SetStepsPerPage(#bindLines-5, 6)
-	bindZoneBar:SetCoverTarget(bindZone)
-	bindZoneBar:SetWheelScrollTarget(bindZone)
 
 local ringBindings = {map={}, name=L"Ring Bindings"}
 function ringBindings:refresh()

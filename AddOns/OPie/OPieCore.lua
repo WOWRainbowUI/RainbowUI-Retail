@@ -1,4 +1,4 @@
-local MAJ, REV, SVREV, ADDON, T = 4, 149, 148, ...
+local MAJ, REV, SVREV, ADDON, T = 4, 150, 148, ...
 T.BadCore = "E0: An error occurred while loading OPie. Restart World of Warcraft. If this message continues to appear, try disabling all other addons."
 C_Timer.After(1, function()
 	if T.BadCore then
@@ -60,6 +60,7 @@ local WR, AB, KR, RW = T.Ware, T.ActionBook:compatible(2,54), T.ActionBook:compa
 	end)
 end
 
+local function nop() end
 local function assert(condition, text, level, ...)
 	return condition or error(tostring(text):format(...), 1 + (level or 1))((0)[0])
 end
@@ -112,12 +113,17 @@ local function createPrivateButton(namePrefix, parent, templates)
 	local f = CreateFrame("Button", name, parent, templates or "SecureActionButtonTemplate")
 	GetClickFrame(name)
 	f:Hide()
+	f.GetName, _G[name] = nop, nil
 	return name, f
+end
+local function createSecFrame()
+	local f = CreateFrame("Frame", nil, nil, "SecureFrameTemplate")
+	f:Hide()
+	return f
 end
 
 local registerExtAction do
 	local cf, df = {}, {}
-	local function nop() end
 	local function createExtAction(ident, ...)
 		return (cf[ident] or nop)(ident, ...)
 	end
@@ -131,7 +137,17 @@ local registerExtAction do
 	end
 end
 
-local coreName, OR_SecCore = createPrivateButton("OPieRT", UIParent, "SecureActionButtonTemplate,SecureHandlerAttributeTemplate,SecureHandlerMouseWheelTemplate")
+local OPieCC = CreateFrame("Frame", nil, nil, "SecureFrameTemplate") do
+	OPieCC:Hide()
+	function OPieCC:throw(err)
+		return error(err, 2)
+	end
+	function OPieCC.NoOnOpenForMacros()
+		print("|cffe84010Cannot execute on-open actions when using |cffffffff/click ORLOpen|r.")
+	end
+	OPieCC.BadLizardError = GenerateClosure(error, "bad lizard", 2)
+end
+local coreName, OR_SecCore = createPrivateButton("OPieRT", UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
 local coreEnvW = WR.GetRestrictedEnvironment(OR_SecCore)
 local OR_OpenProxy = CreateFrame("Button", "ORLOpen", nil, "SecureActionButtonTemplate")
 local SLICE_BIND_PATTERN = "^CLICK " .. coreName:gsub("[-.*+()%[%]?%%]", "%%%0") .. ":slice(%d+)b?$"
@@ -142,30 +158,39 @@ OR_SecCore:SetSize(2^15, 2^15)
 OR_SecCore:SetFrameStrata("FULLSCREEN_DIALOG")
 OR_SecCore:RegisterForClicks("AnyUp", "AnyDown")
 OR_SecCore:EnableMouseWheel(true)
-coreEnvW.AB, coreEnvW.KR, coreEnvW.RW, _G[coreName] = AB:seclib(), KR:seclib(), RW:seclib(), nil
-local OR_RingBindingProxy do -- + Click dispatcher
-	local lchName, lowCH = createPrivateButton("OPieLBC")
+OR_SecCore.Execute, OR_SecCore.WrapScript = nop, nop -- external code should never modify this environment
+coreEnvW.AB, coreEnvW.KR, coreEnvW.RW = AB:seclib(), KR:seclib(), RW:seclib()
+local OR_WrapScript, OR_SetFrameRef do -- (self, script, pre[, post[, overhead]])
+	local wrap, ref = SecureHandlerWrapScript, SecureHandlerSetFrameRef
+	function OR_WrapScript(self, script, pre, post, overhead)
+		return wrap(self, script, overhead or OR_SecCore, pre, post)
+	end
+	function OR_SetFrameRef(id, frame)
+		return ref(OR_SecCore, id, frame)
+	end
+end
+local OR_RingBindingProxy, OR_GetRingProxy = createSecFrame(), nil do -- + Click dispatcher
+	local _lchName, lowCH = createPrivateButton("OPieLBC")
 	lowCH:SetFrameStrata("BACKGROUND")
 	lowCH:SetFrameLevel(1)
 	lowCH:RegisterForClicks("AnyDown", "AnyUp")
 	lowCH:SetAllPoints()
-	coreEnvW.lowCH, _G[lchName] = lowCH, nil
-	OR_SecCore:WrapScript(lowCH, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
-	OR_RingBindingProxy = CreateFrame("Frame", nil, nil, "SecureFrameTemplate")
+	coreEnvW.lowCH, coreEnvW.hiCH = lowCH, OR_SecCore
+	OR_WrapScript(lowCH, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
 	coreEnvW.bindProxy = OR_RingBindingProxy
-	coreEnvW.sliceProxy = CreateFrame("Frame", nil, nil, "SecureFrameTemplate")
-	coreEnvW.overProxy = CreateFrame("Frame", nil, nil, "SecureFrameTemplate")
-	coreEnvW.SCREEN = CreateFrame("Frame", nil, nil, "SecureFrameTemplate")
+	coreEnvW.sliceProxy = createSecFrame()
+	coreEnvW.overProxy = createSecFrame()
+	coreEnvW.SCREEN = createSecFrame()
 	coreEnvW.CC_TOL_X, coreEnvW.CC_TOL_Y = 1e-6, 1e-6
-	local closeProxy = CreateFrame("Button", "CloseOPieRing", nil, "SecureFrameTemplate")
-	closeProxy:Hide()
-	coreEnvW.BL_PENDING_HIDE = CI_4E and WR.newtable or nil
+	local OR_CloseProxy = CreateFrame("Button", "CloseOPieRing", nil, "SecureFrameTemplate")
+	OR_CloseProxy:Hide()
+	coreEnvW.BL_PENDING_HIDE = (CI_4E or MODERN) and WR.newtable or nil
 	do -- Motion Trap
 		local trap, secMT = CreateFrame("Frame", nil, nil, "SecureFrameTemplate"), WR.newtable(coreEnvW, "MOTION_TRAP")
 		trap:SetFrameStrata("TOOLTIP")
 		trap:SetAllPoints()
 		trap:Hide()
-		OR_SecCore:WrapScript(trap, "OnEnter", "return owner:Run(ORL_SetMotionTrapArmed, false, true)")
+		OR_WrapScript(trap, "OnEnter", "return owner:Run(ORL_SetMotionTrapArmed, false, true)")
 		trap:SetMouseClickEnabled(false)
 		secMT[0] = trap
 		for i=1,6 do
@@ -175,14 +200,14 @@ local OR_RingBindingProxy do -- + Click dispatcher
 				f:SetFrameLevel(9001)
 				f:SetMouseMotionEnabled(true)
 			else
-				OR_SecCore:WrapScript(f, "OnEnter", "return owner:Run(ORL_SetMotionTrapArmed, false, true)")
+				OR_WrapScript(f, "OnEnter", "return owner:Run(ORL_SetMotionTrapArmed, false, true)")
 			end
 			f:SetMouseClickEnabled(false)
 			secMT[i] = f
 		end
 	end
-	OR_SecCore:Execute([=[-- OR_SecCore_Init 
-		UIParent = self:GetParent()
+	coreEnvW.UIParent, coreEnvW.OPieCC = UIParent, OPieCC
+	WR.Run(coreEnvW, [=[-- OR_SecCore_Init 
 		ORL_GlobalOptions, ORL_RingData, ORL_RingDataN = newtable(), newtable(), newtable()
 		ORL_KnownCollections, ORL_StoredCA, ORL_OverSAB = newtable(), newtable(), nil
 		POL_RUN_ONOPEN_ON_SWITCH, POL_RUN_ONOPEN_ON_REOPEN, POL_JUMP_COUNT_LIMIT = true, true, 50
@@ -202,7 +227,6 @@ local OR_RingBindingProxy do -- + Click dispatcher
 		AI_ClickStack, AI_ClickStackIndex = newtable(), 0
 		CENTERED_CURSOR_YPOS = 0.6
 		SCREEN:SetAllPoints()
-		SCREEN:Hide()
 		pmode_RotationModeMap = newtable() do
 			local m = pmode_RotationModeMap
 			m[20] = "cycle"
@@ -225,11 +249,12 @@ local OR_RingBindingProxy do -- + Click dispatcher
 		]==]
 		ORL_SetMotionTrapArmed = [==[-- ORL_SetMotionTrapArmed 
 			local arm, armFC = ...
+			(BL_PENDING_HIDE or emptyTable).MotionTrap = nil
 			if not arm then
 				MOTION_TRAP[0]:Hide()
 				AI_MotionArmed, AI_MotionArmedFC = false, false
 				if armFC and AI_LeftAction then
-					bindProxy:SetBindingClick(true, "BUTTON1", owner, "BUTTON1")
+					bindProxy:SetBindingClick(true, "BUTTON1", hiCH, "BUTTON1")
 					lowCH:Hide()
 				end
 				return
@@ -299,14 +324,18 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			AIP_Binding, AIP_Key, AIP_Modifier, AIP_Handler, AIP_VirtualKey = nil
 			if not shouldKeepOwner then
 				if BL_PENDING_HIDE and selSliceAction then
-					BL_PENDING_HIDE[owner] = true
+					BL_PENDING_HIDE[hiCH] = true
 				else
-					owner:Hide()
+					hiCH:Hide()
 				end
 			end
-			self:Run(ORL_SetMotionTrapArmed, false)
+			if BL_PENDING_HIDE and selSliceAction then
+				BL_PENDING_HIDE.MotionTrap = true
+			else
+				owner:Run(ORL_SetMotionTrapArmed, false)
+			end
 			lowCH:Hide()
-			owner:CallMethod("NotifyState", "close", old.name, old.action, selSliceIndex, selSliceAction)
+			OPieCC:CallMethod("NotifyState", "close", old.name, old.action, selSliceIndex, selSliceAction)
 		]]
 		ORL_RegisterVariations = [[-- ORL_RegisterVariations 
 			local binding, mapkey, downmix, skipKey = ...
@@ -322,7 +351,7 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			local lA, lC, lS, lM = binding:match("ALT%-") and 1 or 0, binding:match("CTRL%-") and 1 or 0, binding:match("SHIFT%-") and 1 or 0, binding:match("META%-") and 1 or 0
 			hA, hC, hS, hM = hA < lA and lA or hA, hC < lC and lC or hC, hS < lS and lS or hS, hM < lM and lM or hM
 			for alt=lA,hA do for ctrl=lC,hC do for shift=lS,hS do for meta=lM,hM do
-				self:SetBindingClick(true, (alt == 1 and "ALT-" or "") .. (ctrl == 1 and "CTRL-" or "") .. (shift == 1 and "SHIFT-" or "") .. (meta == 1 and "META-" or "") .. bindKey, owner, mapkey)
+				self:SetBindingClick(true, (alt == 1 and "ALT-" or "") .. (ctrl == 1 and "CTRL-" or "") .. (shift == 1 and "SHIFT-" or "") .. (meta == 1 and "META-" or "") .. bindKey, hiCH, mapkey)
 			end end end end
 		]]
 		ORL_CheckSliceBindings = [==[-- ORL_CheckSliceBindings 
@@ -404,9 +433,9 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			end
 			lowCH[AI_LeftAction and "Show" or "Hide"](lowCH)
 			if AI_RightAction and AIP_Binding ~= "BUTTON2" and not AI_NoPointer then
-				bindProxy:SetBindingClick(true, "BUTTON2", owner, "BUTTON2")
+				bindProxy:SetBindingClick(true, "BUTTON2", hiCH, "BUTTON2")
 			end
-			bindProxy:SetBindingClick(true, "ESCAPE", owner, "close")
+			bindProxy:SetBindingClick(true, "ESCAPE", hiCH, "close")
 		]==]
 		ORL_OpenRing = [==[-- ORL_OpenRing 
 			local ring, ringID, openCause, ocIndex = ORL_RingData[...], ...
@@ -422,7 +451,7 @@ local OR_RingBindingProxy do -- + Click dispatcher
 				return false, owner:Run(ORL_CloseActiveRing)
 			elseif activeRing and not fastSwitch then
 				-- If the click-capturing overlay gets the binding DOWN event, only *it* will be notified of the corresponding UP.
-				owner:Run(ORL_CloseActiveRing, self == owner)
+				owner:Run(ORL_CloseActiveRing, self == hiCH)
 			end
 			local blockOnOpenAction
 			AI_NoPointer = ring.NoPointer
@@ -457,24 +486,24 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			fastClick = not AI_NoPointer and fastClick ~= 0 and fastClick or nil
 			fastClickCA = fastClick and ring.CenterAction
 
-			owner:SetScale(ring.scale)
-			owner:SetPoint('CENTER', ring.ofs, ring.ofsx/owner:GetEffectiveScale(), ring.ofsy/owner:GetEffectiveScale())
+			hiCH:SetScale(ring.scale)
+			hiCH:SetPoint('CENTER', ring.ofs, ring.ofsx/hiCH:GetEffectiveScale(), ring.ofsy/hiCH:GetEffectiveScale())
 			owner:RunFor(self, ORL_UpdateInteractionBindings, setToVirtualKey)
 			if ring.ClickPriority and not AI_NoPointer then
-				owner:Show()
+				hiCH:Show()
 				lowCH:Hide()
 				if BL_PENDING_HIDE then
-					BL_PENDING_HIDE[owner] = nil
+					BL_PENDING_HIDE[hiCH] = nil
 				end
 			end
 
 			local armMotionFC = fastClick and ring.MotionAction and true
 			local needMotionTrap = armMotionFC or AI_LeftAction or AI_MotionArmed
-			owner:CallMethod("NotifyState", "open", ring.name, ring.action, fastClick, fastSwitch and true, modLockState)
+			OPieCC:CallMethod("NotifyState", "open", ring.name, ring.action, fastClick, fastSwitch and true, modLockState)
 			owner:Run(ORL_SetMotionTrapArmed, needMotionTrap, armMotionFC)
 			if openCollection[0] and (POL_RUN_ONOPEN_ON_REOPEN or not fastSwitch) then
 				if blockOnOpenAction then
-					owner:CallMethod("NoOnOpenForMacros")
+					OPieCC:CallMethod("NoOnOpenForMacros")
 				else
 					return owner:RunFor(self, ORL_PerformSliceAction, 0, false, true, "on-open")
 				end
@@ -486,7 +515,7 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			local ringID = ORL_KnownCollections[colID]
 			local col, ring = collections[colID], ORL_RingData[ringID]
 			if not col then
-				owner:CallMethod("throw", "Cannot switch to unknown collection " .. tostring(colID))
+				OPieCC:CallMethod("throw", "Cannot switch to unknown collection " .. tostring(colID))
 				return false
 			end
 			local ring2 = ring or activeRing -- non-ring collections inherit preferences
@@ -523,7 +552,7 @@ local OR_RingBindingProxy do -- + Click dispatcher
 				end
 			end
 			owner:RunFor(self, ORL_UpdateInteractionBindings, nil)
-			owner:CallMethod("NotifyState", "switch", ring and ring.name, openCollectionID, fastClick, true, modLockState)
+			OPieCC:CallMethod("NotifyState", "switch", ring and ring.name, openCollectionID, fastClick, true, modLockState)
 			if openCollection[0] and POL_RUN_ONOPEN_ON_SWITCH and (ORL_JumpCount or 0) < POL_JUMP_COUNT_LIMIT then
 				return owner:RunFor(self, ORL_PerformSliceAction, 0, false, true, "switch-onopen")
 			end
@@ -558,7 +587,7 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			if AI_MotionArmedFC then
 				return fastClick, true
 			end
-			local x, y = owner:GetMousePosition()
+			local x, y = hiCH:GetMousePosition()
 			x, y = x - 0.5, y - 0.5
 			local radius, segAngle = (x*x*sizeSq + y*y*sizeSq)^0.5, 360/#openCollection
 			if radius >= 40 then
@@ -742,11 +771,16 @@ local OR_RingBindingProxy do -- + Click dispatcher
 				AB:RunAttribute("NotifyPostUse", cs[3])
 			end
 			if bad or (cs[2] or 0) < (RW:GetAttribute("execPending") or 0) then
-				owner:CallMethod("BadLizardError")
+				OPieCC:CallMethod("BadLizardError")
 			end
-			if BL_PENDING_HIDE and (oi == 1 or bad) and BL_PENDING_HIDE[owner] then
-				BL_PENDING_HIDE[owner] = nil
-				owner:Hide()
+			if BL_PENDING_HIDE and (oi == 1 or bad) then
+				if BL_PENDING_HIDE[hiCH] then
+					BL_PENDING_HIDE[hiCH] = nil
+					hiCH:Hide()
+				end
+				if BL_PENDING_HIDE.MotionTrap then
+					owner:Run(ORL_SetMotionTrapArmed, false)
+				end
 			end
 		]]
 		ORL_OpenClick = [[-- ORL_OpenClick 
@@ -762,9 +796,8 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			return ...
 		]]
 	]=])
-	OR_SecCore.Execute = nil
-	OR_SecCore:SetAttribute("_onmousewheel", [=[-- ORL_OnMouseWheel 
-		local wheelDirection, winDelta, winLength = delta == 1 and "UP" or "DOWN"
+	OR_WrapScript(OR_SecCore, "OnMouseWheel", [=[-- ORL_OnMouseWheel 
+		local wheelDirection, winDelta, winLength = offset == 1 and "UP" or "DOWN"
 		for i=1, #NESTED_SCROLL_BIND_OPTS do
 			local bind = ORL_GlobalOptions[NESTED_SCROLL_BIND_OPTS[i]]
 			if bind and bind:match("MOUSEWHEEL([UPDOWN]+)$") == wheelDirection
@@ -777,10 +810,10 @@ local OR_RingBindingProxy do -- + Click dispatcher
 			return self:Run(ORL_OnWheel, winDelta)
 		end
 	]=])
-	OR_SecCore:WrapScript(OR_SecCore, "OnClick", "return self:Run(ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
-	OR_SecCore:WrapScript(OR_OpenProxy, "OnClick", "return owner:RunFor(self, ORL_OpenClick, button)", "owner:RunFor(self, ORL_PostClick, message)")
-	OR_SecCore:WrapScript(closeProxy, "OnClick", "return false, activeRing and owner:Run(ORL_CloseActiveRing)")
-	OR_SecCore:WrapScript(OR_RingBindingProxy, "OnAttributeChanged", [[-- ORL.BindProxy-OnAttributeChanged 
+	OR_WrapScript(OR_SecCore, "OnClick", "return self:Run(ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
+	OR_WrapScript(OR_OpenProxy, "OnClick", "return owner:RunFor(self, ORL_OpenClick, button)", "owner:RunFor(self, ORL_PostClick, message)")
+	OR_WrapScript(OR_CloseProxy, "OnClick", "return false, activeRing and owner:Run(ORL_CloseActiveRing)")
+	OR_WrapScript(OR_RingBindingProxy, "OnAttributeChanged", [[-- ORL.BindProxy-OnAttributeChanged 
 		local rid, bv, data = (name or ""):match("^binding%-r(%d+)(b?)$")
 		data = ORL_RingData[rid and rid+0]
 		if data then
@@ -803,14 +836,27 @@ local OR_RingBindingProxy do -- + Click dispatcher
 		ClearOverrideBindings(coreEnvW.overProxy)
 		WR.wipe(coreEnvW.bindOverrides)
 	end
-	function OR_SecCore:throw(err)
-		return error(err, 2)
+	local ringProxies = {}
+	function OR_GetRingProxy(id, ringName)
+		local r = ringProxies[id]
+		if not r and ringName ~= false then
+			r = CreateFrame("Button", "ORL_RProxy" .. id, nil, "SecureActionButtonTemplate")
+			r:RegisterForClicks("AnyUp", "AnyDown")
+			OR_WrapScript(r, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
+			OR_SetFrameRef("proxy" .. id, r)
+			ringProxies[id] = r
+		end
+		if ringName then
+			local bk, lab = "BINDING_NAME_CLICK ORL_RProxy" .. id .. ":r" .. id, (L"OPie ring: %s"):format(ringName)
+			_G[bk], _G[bk .. "b"] = lab, lab
+		end
+		return r
 	end
 end
 do -- KR:[opieduckbind]
 	local duckWatch = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")
 	KR:SetStateConditionalValue("opieduckbind", false)
-	OR_SecCore:WrapScript(duckWatch, "OnHide", [[-- ORL_DuckBind_WatchH 
+	OR_WrapScript(duckWatch, "OnHide", [[-- ORL_DuckBind_WatchH 
 		if self:GetParent() ~= UIParent then
 			self:SetParent(UIParent)
 		end
@@ -821,7 +867,7 @@ do -- KR:[opieduckbind]
 			KR:RunAttribute("UpdateStateConditional", "opieduckbind", "*")
 		end
 	]])
-	OR_SecCore:WrapScript(duckWatch, "OnShow", [[-- ORL_DuckBind_WatchS 
+	OR_WrapScript(duckWatch, "OnShow", [[-- ORL_DuckBind_WatchS 
 		KR:RunAttribute("UpdateStateConditional", "opieduckbind", nil, "*")
 	]])
 	coreEnvW.DuckWatch = duckWatch
@@ -876,7 +922,7 @@ local function OR_DeleteRingRE(name, internalId, actionId)
 	coreEnvW.ORL_KnownCollections[actionId] = nil
 	coreEnvW.ORL_RingData[internalId] = nil
 	coreEnvW.ORL_RingDataN[name] = nil
-	local clickProxy = GetFrameHandleFrame(OR_SecCore:GetAttribute("frameref-proxy" .. internalId))
+	local clickProxy = OR_GetRingProxy(internalId, false)
 	if clickProxy then
 		KR:UnregisterBindingDriver(clickProxy, "r" .. internalId)
 		KR:UnregisterBindingDriver(clickProxy, "r" .. internalId .. "b")
@@ -927,24 +973,12 @@ local OR_SyncRingBinding do -- Binding management
 		   props.currentBindingDuck == duck then
 			return
 		end
-		local clickProxy = GetFrameHandleFrame(OR_SecCore:GetAttribute("frameref-proxy" .. id))
-		if not clickProxy then
-			clickProxy = CreateFrame("Button", "ORL_RProxy" .. id, nil, "SecureActionButtonTemplate")
-			clickProxy:RegisterForClicks("AnyUp", "AnyDown")
-			OR_SecCore:WrapScript(clickProxy, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", 'owner:RunFor(self, ORL_PostClick, message)')
-			OR_SecCore:SetFrameRef("proxy" .. id, clickProxy)
-			local bk, lab = "BINDING_NAME_CLICK ".. clickProxy:GetName() .. ":r" .. id, (L"OPie ring: %s"):format(props.name or "?")
-			_G[bk], _G[bk .. "b"] = lab, lab
-		end
+		local clickProxy = OR_GetRingProxy(id, props.name or "?")
 		props.currentBindingConditional, props.currentBindingConditional2 = hotkey, hotkey2
 		props.currentBindingSoft, props.currentBindingDuck = isSoftBinding, duck
 		local pri1, pri2 = isSoftBinding and -2600 or -2100, 20-2100
 		KR:RegisterBindingDriver(clickProxy, "r" .. id, wrapBindingDuck(hotkey, duck), pri1, OR_RingBindingProxy)
 		KR:RegisterBindingDriver(clickProxy, "r" .. id .. "b", wrapBindingDuck(hotkey2, duck), pri2, OR_RingBindingProxy)
-	end
-	OR_SecCore.BadLizardError = GenerateClosure(error, "bad lizard", 2)
-	function OR_SecCore.NoOnOpenForMacros()
-		print("|cffe84010Cannot execute on-open actions when using |cffffffff/click ORLOpen|r.")
 	end
 end
 local function OR_SyncRingRE(name, props)
@@ -1228,7 +1262,7 @@ local function OR_SyncScreenInfo()
 	local pw, ph = GetPhysicalScreenSize()
 	coreEnvW.CC_TOL_X, coreEnvW.CC_TOL_Y = 1.25/pw/pw, 1.25/ph/ph
 end
-function OR_SecCore:NotifyState(state, _ringName, collection, ...)
+function OPieCC:NotifyState(state, _ringName, collection, ...)
 	if state == "open" then
 		local fastClick, fastOpen, ms = ...
 		OR_ActiveCollectionID, OR_ActiveRingName, OR_ActiveSliceCount, OR_ModifierLockState = collection, coreEnvW.activeRing.name, #coreEnvW.openCollection, ms
