@@ -99,6 +99,7 @@ Design.STYLES = {
         cornerStyle = "square",
         buttonStyle = "square",
         headerStyle = "square",
+        titleFrom = "accent",   -- card titles use the mod's secondary colour, so both brand colours are visible
         colors = {
             surface    = {0.086, 0.086, 0.110},
             background = {0.055, 0.055, 0.071},
