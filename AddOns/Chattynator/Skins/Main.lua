@@ -101,7 +101,7 @@ function addonTable.Skins.RegisterSkin(label, key, initializer, skinner, constan
 end
 
 function addonTable.Skins.IsAddOnLoading(name)
-  local character = UnitName("player")
+  local character = UnitGUID("player")
   if C_AddOns.GetAddOnEnableState(name, character) ~= Enum.AddOnEnableState.All or not C_AddOns.IsAddOnLoadable(name) then
     return false
   end

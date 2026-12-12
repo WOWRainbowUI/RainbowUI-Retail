@@ -837,25 +837,58 @@ local function SetupFormatting(parent)
     table.insert(allFrames, showItemIcons)
   end
 
-  local hideLastOrServerNameLocale = addonTable.Constants.IsForever and addonTable.Locales.HIDE_LAST_NAMES or addonTable.Locales.HIDE_SERVER_NAMES
-  local hideLastOrServerNameDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, hideLastOrServerNameLocale, function(value)
-    return addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES) == value
-  end, function(value)
-    addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_OR_SERVER_NAMES, value)
-  end)
-  hideLastOrServerNameDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
-  do
-    local entries = {
-    addonTable.Locales.NONE,
-    addonTable.Locales.SELF,
-    addonTable.Locales.EVERYONE,
-    }
-    local values = {
-      "none",
-      "self",
-      "everyone",
-    }
-    hideLastOrServerNameDropdown:Init(entries, values)
+  if addonTable.Constants.IsForever then
+    local hideLastNameDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.HIDE_LAST_NAMES, function(value)
+      return addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES) == value
+    end, function(value)
+      addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_NAMES, value)
+    end)
+    hideLastNameDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+    do
+      local entries = {
+      addonTable.Locales.NONE,
+      addonTable.Locales.SELF,
+      addonTable.Locales.EVERYONE,
+      }
+      local values = {
+        "none",
+        "self",
+        "everyone",
+      }
+      hideLastNameDropdown:Init(entries, values)
+    end
+    table.insert(allFrames, hideLastNameDropdown)
+  else
+    local hideRealmDuringEncounter
+    local realmDisplayDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.REALM_DISPLAY, function(value)
+    return addonTable.Config.Get(addonTable.Config.Options.REALM_DISPLAY) == value
+    end, function(value)
+      addonTable.Config.Set(addonTable.Config.Options.REALM_DISPLAY, value)
+    end)
+    realmDisplayDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+    do
+      local entries = {
+      addonTable.Locales.FULL,
+      addonTable.Locales.NONE,
+      addonTable.Locales.SHORT,
+      addonTable.Locales.ABBREVIATED,
+      }
+      local values = {
+        "full",
+        "none",
+        "short",
+        "abbreviated",
+      }
+      realmDisplayDropdown:Init(entries, values)
+    end
+    table.insert(allFrames, realmDisplayDropdown)
+    
+    local colorRealmByChatType = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.COLOR_REALM_BY_CHAT_TYPE, 28, function(state)
+      addonTable.Config.Set(addonTable.Config.Options.COLOR_REALM_BY_CHAT_TYPE, state)
+    end)
+    colorRealmByChatType.option = addonTable.Config.Options.COLOR_REALM_BY_CHAT_TYPE
+    colorRealmByChatType:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+    table.insert(allFrames, colorRealmByChatType)
   end
 
   container:SetScript("OnShow", function()

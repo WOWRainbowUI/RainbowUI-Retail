@@ -14,7 +14,7 @@ local Locales = {
   itIT = {},
 }
 
-CHATTYNATOR_LOCALES = Locales
+addonTable.AllLocales = Locales
 
 local L = Locales.enUS
 
@@ -123,7 +123,12 @@ L["USE_CLASS_COLORS"] = "Use class colors"
 L["SHOW_PLAYER_LEVEL"] = "Show player level"
 L["SHOW_ITEM_ICONS"] = "Show item icons"
 L["HIDE_LAST_NAMES"] = "Hide last names"
-L["HIDE_SERVER_NAMES"] = "Hide server names"
+L["REALM_DISPLAY"] = "Realm display"
+L["COLOR_REALM_BY_CHAT_TYPE"] = "Color realm by chat type"
+
+L["FULL"] = "Full"
+L["SHORT"] = "Short (open world only)"
+L["ABBREVIATED"] = "Abbreviated (open world only)"
 L["SELF"] = "Self"
 L["EVERYONE"] = "Everyone"
 L["LEFT"] = "Left"
@@ -661,9 +666,17 @@ Locales.zhTW["SHOW_DEBUG_TOOLTIP"] = "顯示除錯提示"
 Locales.zhCN["SHOW_DEBUG_TOOLTIP"] = "显示调试提示"
 Locales.zhTW["ENABLE_SLUG_FLAG"] = "啟用 slug 字型旗標"
 Locales.zhCN["ENABLE_SLUG_FLAG"] = "启用 slug 字体标记"
-Locales.zhTW["HIDE_SERVER_NAMES"] = "隱藏伺服器名稱"
-Locales.zhCN["HIDE_SERVER_NAMES"] = "隐藏服务器名称"
 Locales.zhTW["HIDE_INACTIVE_TAB_BG"] = "隱藏非使用中分頁背景"
 Locales.zhCN["HIDE_INACTIVE_TAB_BG"] = "隐藏非活动标签背景"
 Locales.zhTW["ACTIVE_TAB_OPAQUE"] = "使用中分頁保持不透明"
 Locales.zhCN["ACTIVE_TAB_OPAQUE"] = "活动标签保持不透明"
+Locales.zhTW["REALM_DISPLAY"] = "伺服器名稱顯示"
+Locales.zhCN["REALM_DISPLAY"] = "服务器名称显示"
+Locales.zhTW["COLOR_REALM_BY_CHAT_TYPE"] = "依聊天類型著色伺服器名稱"
+Locales.zhCN["COLOR_REALM_BY_CHAT_TYPE"] = "按聊天类型为服务器名称着色"
+Locales.zhTW["FULL"] = "完整"
+Locales.zhCN["FULL"] = "完整"
+Locales.zhTW["SHORT"] = "簡短（僅限野外）"
+Locales.zhCN["SHORT"] = "简短（仅限野外）"
+Locales.zhTW["ABBREVIATED"] = "縮寫（僅限野外）"
+Locales.zhCN["ABBREVIATED"] = "缩写（仅限野外）"

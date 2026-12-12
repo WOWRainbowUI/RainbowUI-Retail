@@ -121,7 +121,9 @@ local settings = {
   CLASS_COLORS = {key = "class_colors", default = true, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   SHOW_LEVEL = {key = "show_level", default = true, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   ITEM_ICONS = {key = "item_icons", default = false, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
-  HIDE_LAST_OR_SERVER_NAMES = {key = "hide_last_or_server_names", default = "none", refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
+  HIDE_LAST_NAMES = {key = "hide_last_names", default = "none", refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
+  REALM_DISPLAY = {key = "realm_display", default = "full", refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
+  COLOR_REALM_BY_CHAT_TYPE = {key = "color_realm_by_chat_type_2", default = false, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   LINK_URLS = {key = "link_urls", default = true, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
   REDUCE_REDUNDANT_TEXT = {key = "reduce_redundant_text", default = false, refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
 
