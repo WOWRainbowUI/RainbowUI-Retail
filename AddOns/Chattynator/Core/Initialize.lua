@@ -54,6 +54,16 @@ function addonTable.Core.MigrateSettings()
     end
     addonTable.Config.Set(addonTable.Config.Options.COMBAT_LOG_MIGRATION, 1)
   end
+  if addonTable.Constants.IsForever then
+    local values = {
+      "none",
+      "self",
+      "everyone",
+    }
+    if tIndexOf(values, addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES)) == nil then
+      addonTable.Config.Set(addonTable.Config.Options.HIDE_LAST_NAMES, "none")
+    end
+  end
   addonTable.Skins.InstallOptions()
 end
 
@@ -140,6 +150,9 @@ function addonTable.Core.Initialize()
     worldmap = false,
   }
 
+  if ChattynatorHyperlinkHandler.AddRoleset then
+    ChattynatorHyperlinkHandler:AddRoleset("chat")
+  end
   ChattynatorHyperlinkHandler:SetScript("OnHyperlinkEnter", function(_, hyperlink)
     local type = hyperlink:match("^(.-):")
     if validLinks[type] then
@@ -210,6 +223,7 @@ function addonTable.Core.Initialize()
   addonTable.Modifiers.InitializeClassColors()
   addonTable.Modifiers.InitializeLevels()
   addonTable.Modifiers.InitializeHideLastNames()
+  addonTable.Modifiers.InitializeRealmDisplay()
   addonTable.Modifiers.InitializeURLs()
   addonTable.Modifiers.InitializeItemIcons()  
   addonTable.Modifiers.InitializeRedundantText()

@@ -14,7 +14,7 @@ local Locales = {
   itIT = {},
 }
 
-CHATTYNATOR_LOCALES = Locales
+addonTable.AllLocales = Locales
 
 local L = Locales.enUS
 
@@ -123,7 +123,12 @@ L["USE_CLASS_COLORS"] = "Use class colors"
 L["SHOW_PLAYER_LEVEL"] = "Show player level"
 L["SHOW_ITEM_ICONS"] = "Show item icons"
 L["HIDE_LAST_NAMES"] = "Hide last names"
-L["HIDE_SERVER_NAMES"] = "Hide server names"
+L["REALM_DISPLAY"] = "Realm display"
+L["COLOR_REALM_BY_CHAT_TYPE"] = "Color realm by chat type"
+
+L["FULL"] = "Full"
+L["SHORT"] = "Short (open world only)"
+L["ABBREVIATED"] = "Abbreviated (open world only)"
 L["SELF"] = "Self"
 L["EVERYONE"] = "Everyone"
 L["LEFT"] = "Left"

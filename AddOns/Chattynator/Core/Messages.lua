@@ -512,16 +512,16 @@ function addonTable.MessagesMonitorMixin:OnEvent(eventName, ...)
   else
     local text, playerArg, _, _, _, _, channelID, channelIndex, _, _, lineID, playerGUID = ...
     local channelName = self.channelMap[channelIndex]
-    local playerClass, playerRace, playerSex, playerLevel, _
+    local playerClass, playerRace, playerSex, playerRealm, playerLevel, _
     if not issecretvalue(playerGUID) and playerGUID then
-      _, playerClass, _, playerRace, playerSex, _, _, playerLevel = GetPlayerInfoByGUID(playerGUID)
+      _, playerClass, _, playerRace, playerSex, _, playerRealm, playerLevel = GetPlayerInfoByGUID(playerGUID)
     elseif issecretvalue(playerArg) or type(playerArg) ~= "string" or playerArg == "" then
       playerArg = nil
     end
     self:SetIncomingType({
       type = ChatTypeGroupInverted[eventName] or "NONE",
       event = eventName,
-      player = playerArg and {name = Ambiguate(playerArg, "none"), class = playerClass, race = playerRace, sex = playerSex, level = playerLevel},
+      player = playerArg and {name = Ambiguate(playerArg, "none"), class = playerClass, race = playerRace, sex = playerSex, realm = playerRealm, level = playerLevel},
       channel = channelName and {name = channelName, index = channelIndex, isDefault = self.defaultChannels[channelName], zoneID = channelID} or nil,
     })
     self.lineID = lineID
@@ -910,6 +910,10 @@ local function GetDecoratedSenderName(event, ...)
 
   local decoratedPlayerName = senderName;
 
+  if addonTable.Constants.IsForever and addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES) == "everyone" then
+    decoratedPlayerName = UnitName(senderName)
+  end
+  
   if chatType == "GUILD" then
     decoratedPlayerName = Ambiguate(decoratedPlayerName, "guild");
   else
@@ -932,7 +936,17 @@ local function GetDecoratedSenderName(event, ...)
   end
 
   if senderGUID and ChatTypeInfo[chatType] then
-    local _, englishClass, _, _, _, _, _, playerLevel = GetPlayerInfoByGUID(senderGUID);
+    local _, englishClass, _, _, _, playerName, playerRealm, playerLevel = GetPlayerInfoByGUID(senderGUID);
+    if not addonTable.Constants.IsForever then
+      local colorRealmByChatType = addonTable.Config.Get(addonTable.Config.Options.COLOR_REALM_BY_CHAT_TYPE)
+      local hideRealm = addonTable.Config.Get(addonTable.Config.Options.REALM_DISPLAY) == "none"
+      if issecretvalue(playerRealm) and (hideRealm or colorRealmByChatType) then
+        decoratedPlayerName = playerName
+        if not hideRealm and colorRealmByChatType and playerRealm ~= nil then
+          decoratedPlayerName = decoratedPlayerName .. C_StringUtil.WrapString(playerRealm, "|r-")
+        end
+      end
+    end
 
     if issecretvalue(playerLevel) and addonTable.Config.Get(addonTable.Config.Options.SHOW_LEVEL) then
       decoratedPlayerName = playerLevel .. ":" .. decoratedPlayerName
