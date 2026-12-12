@@ -164,3 +164,12 @@ select(2, ...).L = setmetatable({
         end
     end
 })
+-- RainbowUI: aura flag audit messages.
+local L = select(2, ...).L
+L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"
+L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"
+L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"] = "Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"
+L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "Custom buff \"%s\": %d spells (cast only by me: %s)"
+L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."
+L["Yes"] = "Yes"
+L["No"] = "No"

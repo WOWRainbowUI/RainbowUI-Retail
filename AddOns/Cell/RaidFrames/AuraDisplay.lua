@@ -4875,6 +4875,7 @@ end
 -- (plain strings; overwritten each run) and a summary is printed. Read-only otherwise.
 -- ============================================================
 function AD.FlagAudit()
+    local L = Cell.L
     local S, UA = C_Spell or {}, C_UnitAuras or {}
     local VT = Enum and Enum.SpellAuraVisibilityType
     local inCombatVis = VT and VT.RaidInCombat or 0
@@ -4987,15 +4988,15 @@ function AD.FlagAudit()
         end
         return n, table.concat(names, "、")
     end
-    p(("容器：共 %d、看得見 %d、其中帶法術 ID 名單（玩家旗標一變就整個重掃）%d"):format(total, visible, storm))
+    p((L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"]):format(total, visible, storm))
     local n, names = miss(audit.externals, "ext")
-    p(("外部減傷清單 %d 個法術，暴雪沒標成外部防禦的 %d 個%s"):format(#audit.externals, n, n > 0 and ("：" .. names) or ""))
+    p((L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"]):format(#audit.externals, n, n > 0 and ("：" .. names) or ""))
     n, names = miss(audit.defensives, "big")
-    p(("自身減傷清單 %d 個法術，暴雪沒標成主要防禦的 %d 個%s"):format(#audit.defensives, n, n > 0 and ("：" .. names) or ""))
+    p((L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"]):format(#audit.defensives, n, n > 0 and ("：" .. names) or ""))
     for _, c in ipairs(audit.custom) do
-        p(("自訂增益「%s」%d 個法術（只看我放的：%s）"):format(tostring(c.name), #c.spells, c.castBy == "me" and "是" or "否"))
+        p((L["Custom buff \"%s\": %d spells (cast only by me: %s)"]):format(tostring(c.name), #c.spells, c.castBy == "me" and L["Yes"] or L["No"]))
     end
-    p("完整結果已存進 CellDB.auraFlagAudit，/reload 之後就寫進存檔。")
+    p(L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."])
 end
 
 SLASH_CELLAURACONTAINER1 = "/cab"

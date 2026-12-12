@@ -1080,3 +1080,12 @@ L["Minutes:Seconds (%s)"] = "分:秒（%s）"
 -- fix from MiliUI: 永恆的名字显示姓氏
 L["Show surnames in names"] = "名字显示姓氏"
 L["Adds the surname after every name. Turn it off if names get cut short; players with a nickname still show only the nickname."] = "所有名字后面都会接上姓氏。名字被截断的话可以关掉；有昵称的人照样只显示昵称。"
+
+-- RainbowUI: aura flag audit messages.
+L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "容器：共 %d、可见 %d、其中带法术 ID 列表（玩家旗标一变就全部重新扫描）%d"
+L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "外部减伤列表 %d 个法术，暴雪未标为外部防御的 %d 个%s"
+L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"] = "自身减伤列表 %d 个法术，暴雪未标为主要防御的 %d 个%s"
+L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "自定义增益“%s”%d 个法术（只看我施放的：%s）"
+L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "完整结果已保存到 CellDB.auraFlagAudit，/reload 后便会写入存档。"
+L["Yes"] = "是"
+L["No"] = "否"
