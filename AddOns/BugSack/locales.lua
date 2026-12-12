@@ -1,3 +1,4 @@
+
 local addonName, addon = ...
 
 local L = {}
@@ -13,7 +14,6 @@ L["Chatframe output"] = "Chatframe output"
 L["Current session"] = "Current session"
 L["%d bugs have been sent to %s. He must have BugSack to be able to examine them."] = "%d bugs have been sent to %s. He must have BugSack to be able to examine them."
 L["Failure to deserialize incoming data from %s."] = "Failure to deserialize incoming data from %s."
-L["Filter"] = "Filter"
 L["Filter addon mistakes"] = "Filter addon mistakes"
 L["filterDesc"] = "Whether BugSack should treat ADDON_ACTION_BLOCKED and ADDON_ACTION_FORBIDDEN events as bugs or not. If that doesn't make sense, just ignore this option."
 L["Font size"] = "Font size"
@@ -44,8 +44,6 @@ L["Throttle at excessive amount"] = "Throttle at excessive amount"
 L["throttleDesc"] = "Sometimes addons can generate hundreds of bugs per second, which can lock up the game. Enabling this option will throttle bug grabbing, preventing lockup when this happens."
 L["Today"] = "Today"
 L["Toggle the minimap icon."] = "Toggle the minimap icon."
-L.quickTipsDoubleClick = "|cff44ff44Double-click|r to filter bug reports. After you are done with the search results, return to the full sack by selecting a tab at the bottom."
-L.quickTipsLeftClick = "|cff44ff44Left-click|r and drag to move the window."
 L["wipeDesc"] = "Exterminates all stored bugs from the database."
 L["Wipe saved bugs"] = "Wipe saved bugs"
 L["X-Large"] = "X-Large"
@@ -55,12 +53,14 @@ L.useMaster = "Use 'Master' sound channel"
 L.useMasterDesc = "Play the chosen error sound over the 'Master' sound channel instead of the default one."
 L.addonCompartment = "Addon compartment icon"
 L.addonCompartment_desc = "Creates a menu entry in the 'Addon Compartment' for BugSack."
+L.highlight = "Highlight"
+L.sendFiltered = "Send the %d matching |4bug:bugs; in the sack to the player specified below."
+
 
 L["BugSack"] = "BugSack"
-L.highlight = "Highlight"
-
 local locale = GetLocale()
 if locale == "zhCN" then
+	L.sendFiltered = "将袋中符合搜索条件的 %d 个错误发送给下方指定的玩家。"
 	L.highlight = "选中文字"
 	L["%d bugs have been sent to %s. He must have BugSack to be able to examine them."] = "%d个错误已经发送给%s。他必须安装 BugSack 插件才能查看错误信息。"
 	L.minimapHint = "|cffeda55f点击|r打开 BugSack 及最后一错误信息。|cffeda55fShift-点击|r重新加载用户界面。|cffeda55f右击|r 打开选项。"
@@ -75,7 +75,6 @@ if locale == "zhCN" then
 	L["chatFrameDesc"] = "当发生错误的时，在聊天栏中显示。不是整个错误，只是一个提醒！"
 	L["Current session"] = "目前会话"
 	L["Failure to deserialize incoming data from %s."] = "反序列化失败输入数据来自 %s。"
-	L["Filter"] = "过滤"
 	L["Filter addon mistakes"] = "过滤插件错误"
 	L["filterDesc"] = "不论 BugSack 可能对 ADDON_ACTION_BLOCKED 和 ADDON_ACTION_FORBIDDEN 事件认为错误与否。如果这样做没有意义，忽略这个选项。"
 	L["Font size"] = "字体尺寸"
@@ -114,10 +113,8 @@ if locale == "zhCN" then
 	L.useMasterDesc = "通过“主”声道而不是默认声道播放所选的错误音效。"
 	L.addonCompartment = "插件抽屉图标"
 	L.addonCompartment_desc = "在“插件抽屉”中为 BugSack 创建一个菜单。"
-
-	L.quickTipsDoubleClick = "|cff44ff44双击|r可以筛选错误报告。查看完搜索结果后，点击底部标签页返回完整列表。"
-	L.quickTipsLeftClick = "|cff44ff44左键点击|r并拖动可移动窗口。"
 elseif locale == "zhTW" then
+	L.sendFiltered = "將袋中符合搜尋條件的 %d 個錯誤傳送給下方指定的玩家。"
 	L.highlight = "反白文字"
 	L["%d bugs have been sent to %s. He must have BugSack to be able to examine them."] = "%d 個錯誤已經傳送給 %s。他必須使用 BugSack 插件查看錯誤訊息。"
 	L.minimapHint = "|cffeda55f左鍵:|r 顯示最新的錯誤訊息。\n|cffeda55fShift+左鍵:|r 重新載入介面。\n|cffeda55f右鍵:|r 設定選項。"
@@ -132,7 +129,6 @@ elseif locale == "zhTW" then
 	L["chatFrameDesc"] = "當發生錯誤時輸出提醒到聊天框架。不是輸出所有錯誤訊息，只是一個提醒!"
 	L["Current session"] = "這次"
 	L["Failure to deserialize incoming data from %s."] = "從%s傳來的資料反序列化失敗。"
-	L["Filter"] = "過濾"
 	L["Filter addon mistakes"] = "過濾插件錯誤"
 	L["filterDesc"] = "不論錯誤訊息袋可能對 ADDON_ACTION_BLOCKED 和 ADDON_ACTION_FORBIDDEN 事件認為是錯誤與否。如果這樣做沒有意義，只要忽略這個設定。"
 	L["Font size"] = "字型大小"
@@ -173,8 +169,6 @@ elseif locale == "zhTW" then
 	L.addonCompartment_desc = "在 '插件選單' 建立錯誤訊息袋 BugSack 的選單項目。"
 	
 	L["BugSack"] = "錯誤訊息"
-	L.quickTipsDoubleClick = "|cff44ff44點兩下|r可以篩選錯誤報告。查看完搜尋結果後，點擊底部標籤頁返回完整列表。"
-	L.quickTipsLeftClick = "|cff44ff44左鍵點擊|r並拖曳可移動視窗。"
 
 end
 
