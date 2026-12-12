@@ -32,6 +32,12 @@ Cell.AuraDisplay = AD
 local ACC = Cell.AuraContainerCore
 ---@type CellFuncs
 local F = Cell.funcs
+
+-- 除錯指令（/cell aura …）的輸出出口：進除錯主控台的視窗，不印聊天框。主控台那支檔案
+-- 萬一沒載入才退回聊天框，免得指令看起來沒反應。
+function AD.Say(...)
+    if F.LogCommand then F.LogCommand("aura", ...) else print("|cff33ff99[Cell 光環]|r", ...) end
+end
 ---@type CellIndicatorFuncs
 local I = Cell.iFuncs
 
@@ -314,24 +320,27 @@ local function BuildRecordsRaw(opts)
         local rb = opts.effectBands
         if type(rb) == "table" and (opts.customStyle == "rect" or opts.customStyle == "block"
             or opts.customStyle == "bar") then
-            local function csig(c)
-                return string.format("%.3f,%.3f,%.3f,%.3f", tonumber(c[1]) or 1, tonumber(c[2]) or 1,
-                    tonumber(c[3]) or 1, tonumber(c[4]) or 1)
+            -- one companion slot per TYPE, however many thresholds it has: they are steps
+            -- of one colour curve. The whole list goes into the key.
+            local function listKey(list)
+                local parts = {}
+                for i, b in ipairs(list) do
+                    local c = b.color
+                    parts[i] = string.format("%s=%.3f,%.3f,%.3f,%.3f", tostring(b.thr), tonumber(c[1]) or 1,
+                        tonumber(c[2]) or 1, tonumber(c[3]) or 1, tonumber(c[4]) or 1)
+                end
+                return table.concat(parts, ";")
             end
             local recs = { main }
-            if type(rb.pct) == "table" and type(rb.pct.color) == "table" then
-                recs[#recs + 1] = {
-                    key = "band_pct:" .. tostring(rb.pct.frac) .. ":" .. csig(rb.pct.color), filter = f,
-                    candidateFilters = { includeSpellIDs = ids },
-                    band = { kind = "pct", threshold = rb.pct.frac, color = rb.pct.color },
-                }
-            end
-            if type(rb.sec) == "table" and type(rb.sec.color) == "table" then
-                recs[#recs + 1] = {
-                    key = "band_sec:" .. tostring(rb.sec.secs) .. ":" .. csig(rb.sec.color), filter = f,
-                    candidateFilters = { includeSpellIDs = ids },
-                    band = { kind = "sec", threshold = rb.sec.secs, color = rb.sec.color },
-                }
+            for _, kind in ipairs({ "pct", "sec" }) do
+                local list = rb[kind]
+                if type(list) == "table" and #list > 0 then
+                    recs[#recs + 1] = {
+                        key = "band_" .. kind .. ":" .. listKey(list), filter = f,
+                        candidateFilters = { includeSpellIDs = ids },
+                        band = { kind = kind, list = list },
+                    }
+                end
             end
             return recs
         end
@@ -965,54 +974,159 @@ end
 
 local BuildBandSlot
 do  -- local-budget block: the band helpers are only reachable through BuildBandSlot
-    -- plain white (Cell/Media/white.tga is 128x128). The |T texWidth/texHeight and the uv
-    -- rect only say "the whole image", so any consistent size works for a solid fill.
-    local BAND_TEX = "Interface\\AddOns\\Cell\\Media\\white"
-    local BAND_TEX_SIZE = 128
-    -- How big to ask for the |T. An inline texture does NOT render at the size it is asked
-    -- for, and the factor is not even stable: DandersFrames measured ~0.75x in its setup,
-    -- a live rect here (2026-09-29, Cell's pixel-perfect sizing) came out at ~0.5x of the
-    -- inner box when asked for 0.75x. So no ratio is baked in at all: the escape asks for
-    -- several times the inner box and the holder CLIPS it (SetClipsChildren) to exactly
-    -- the box. Whatever the engine's factor is, the fill is edge to edge.
+    -- HOW A BAND IS DRAWN (2026-12-11; the |T fill this used to be stopped rendering on
+    -- 12.1.7 -- the binding was accepted, nothing was drawn, no error):
+    -- the FontString's TEXT is constant, a row of solid squares from our own font
+    -- (Media/Fonts/band.ttf: every digit is a filled box, see .claude/scripts/
+    -- cell-band-font.py), and the engine picks its COLOUR through SetDurationText's
+    -- textColor curve -- the same binding the countdown number's colour-by-time uses. The
+    -- curve is a step per threshold (most urgent = smallest first) and alpha 0 above the
+    -- largest one, so all thresholds of one type live on ONE companion slot.
+    -- Everything below was measured in game, one build at a time; do not "simplify":
+    --  * the row is centred on the box, drawn at the size asked, and tiles seamlessly along
+    --    the line; a line break in the formatter's text does nothing (one row, always). So
+    --    height comes from the font size alone (1.6x the box) and width from the column
+    --    count (3x the box); the holder clips the rest.
+    --  * RemainingPercent's scale is undocumented, so the curve answers for both 0-1 and
+    --    0-100 (see BandCurve).
+    --  * the font must NOT be loaded inside initializeFrame (see BandFont).
+    --  * levels and anchors come from the MAIN slot's button (see BuildBandSlot).
+    local BAND_FONT = "Interface\\AddOns\\Cell\\Media\\Fonts\\band.ttf"
     local BAND_OVERSCAN = 3
+    local ceil, max, min, format = math.ceil, math.max, math.min, string.format
 
-    local floor, max, format = math.floor, math.max, string.format
-
-    local function C255(v)
-        v = tonumber(v) or 1
-        if v < 0 then v = 0 elseif v > 1 then v = 1 end
-        return floor(v * 255 + 0.5)
+    -- ⚠ The font is NEVER loaded from inside initializeFrame. In game a
+    -- FontString:SetFont(band.ttf) made there at login returned false on every button,
+    -- and so did the first load of a Font object -- the file only becomes usable a moment
+    -- later. So it is loaded here, at addon load, into one Font object per size, and a
+    -- band FontString only ever does SetFontObject: it follows its font object, so a load
+    -- that lands late still reaches buttons bound while it was missing. A size that
+    -- failed is retried on the next ask and by the timers below.
+    local bandFonts = {}
+    local BAND_FONT_MIN, BAND_FONT_MAX = 8, 96
+    local function BandFont(size)
+        local f = bandFonts[size]
+        if not f then
+            f = CreateFont("CellBandFont" .. size)
+            bandFonts[size] = f
+        end
+        if not f._cellLoaded then
+            local ok, loaded = pcall(f.SetFont, f, BAND_FONT, size, "")
+            f._cellLoaded = (ok and loaded) and true or false
+        end
+        return f, f._cellLoaded
+    end
+    local function LoadBandFonts()
+        local n = 0
+        for size = BAND_FONT_MIN, BAND_FONT_MAX do
+            local _, ok = BandFont(size)
+            if ok then n = n + 1 end
+        end
+        return n, BAND_FONT_MAX - BAND_FONT_MIN + 1
+    end
+    AD.LoadBandFonts = LoadBandFonts
+    LoadBandFonts()
+    if C_Timer and C_Timer.After then
+        for _, t in ipairs({ 0, 1, 2, 5, 10, 30 }) do C_Timer.After(t, LoadBandFonts) end
     end
 
-    -- |Tpath:height:width:offX:offY:texW:texH:left:right:top:bottom:r:g:b|t -- r/g/b 0-255
-    -- vertex colour. No alpha slot: the band's alpha goes on the FontString instead.
-    local function BandEscape(w, h, color)
-        return format("|T%s:%d:%d:0:0:%d:%d:0:%d:0:%d:%d:%d:%d|t", BAND_TEX, h, w,
-            BAND_TEX_SIZE, BAND_TEX_SIZE, BAND_TEX_SIZE, BAND_TEX_SIZE,
-            C255(color[1]), C255(color[2]), C255(color[3]))
+    -- ONE ROW of squares, taller than the box and three times its width. A box taller than
+    -- BAND_FONT_MAX / 1.6 (a long vertical bar) is covered in its middle only.
+    local function BlockText(innerW, innerH)
+        local size = max(BAND_FONT_MIN, min(BAND_FONT_MAX, ceil(innerH * 1.6)))
+        local cols = min(120, ceil(innerW * BAND_OVERSCAN / (size * 0.94)) + 2) -- 0.94 = the font's advance
+        return string.rep("0", cols), size
     end
 
-    -- Own cache, NOT ACC's duration-formatter cache: a different key space. Shared across
-    -- buttons the same way ACC shares the countdown formatter.
-    local cache = {}
-    local function BandFormatter(band, thr, w, h)
-        local c = band.color
-        local key = format("%s:%s:%d:%d:%d,%d,%d", band.kind, tostring(thr), w, h,
-            C255(c[1]), C255(c[2]), C255(c[3]))
-        local cached = cache[key]
+    local blockCache = {}
+    local function BlockFormatter(text)
+        local cached = blockCache[text]
         if cached ~= nil then return cached end
-        cache[key] = false
+        blockCache[text] = false
         local ok, f = pcall(function()
-            local down = Enum.NumericRuleFormatRounding.Down
             local fmt = C_StringUtil.CreateNumericRuleFormatter()
-            -- [0, thr) -> the fill; [thr, inf) -> nothing
-            fmt:AddBreakpoint({ threshold = 0, step = 1, rounding = down, min = 1, format = BandEscape(w, h, c) })
-            fmt:AddBreakpoint({ threshold = thr, step = 1, rounding = down, format = "" })
+            fmt:AddBreakpoint({ threshold = 0, step = 1, rounding = Enum.NumericRuleFormatRounding.Down, format = text })
             return fmt
         end)
-        if ok and f then cache[key] = f end
-        return cache[key]
+        if ok and f then blockCache[text] = f end
+        return blockCache[text]
+    end
+
+    -- a DurationTextBinding whose expired text is the squares (see EXPIRED TEXT in
+    -- BuildBandSlot); only ever used as a template, the button copies it
+    local bindingCache = {}
+    local function BandBinding(text)
+        local cached = bindingCache[text]
+        if cached ~= nil then return cached end
+        bindingCache[text] = false
+        if not (C_DurationUtil and C_DurationUtil.CreateDurationTextBinding) then return false end
+        local ok, b = pcall(function()
+            local binding = C_DurationUtil.CreateDurationTextBinding()
+            binding:SetExpiredText(text)
+            return binding
+        end)
+        if ok and b then bindingCache[text] = b end
+        return bindingCache[text]
+    end
+
+    -- list = { {thr =, color =}, ... } smallest threshold first. The curve is
+    --   [0, t1] = c1   (t1, t2] = c2   ...   (tN, inf) = alpha 0
+    -- with close-point pairs so it switches instead of fading (same recipe as
+    -- BuildCountdownColorCurve).
+    -- pct = true (the percent band): the same steps are repeated at 100x past 1, for the
+    -- 0-100 reading of RemainingPercent. On a 0-1 scale no sample ever exceeds 1, so the
+    -- copy is never reached; on a 0-100 scale it IS the band, and the only flaw is that the
+    -- stretch below 1% of the duration reads through the 0-1 steps (lit as the most urgent
+    -- colour up to t1, dark between tN and 1 -- a blink at the very end, at worst).
+    local curveCache = {}
+    local function BandCurve(list, pct)
+        local parts = { pct and "p" or "s" }
+        for i, b in ipairs(list) do
+            local c = b.color
+            parts[i + 1] = format("%s=%.3f,%.3f,%.3f,%.3f", tostring(b.thr), tonumber(c[1]) or 1,
+                tonumber(c[2]) or 1, tonumber(c[3]) or 1, tonumber(c[4]) or 1)
+        end
+        local key = table.concat(parts, ";")
+        local cached = curveCache[key]
+        if cached ~= nil then return cached end
+        curveCache[key] = false
+        if not (C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor) then return false end
+        local ok, curve = pcall(function()
+            local cv = C_CurveUtil.CreateColorCurve()
+            local function steps(from, scale, eps)
+                local prev, off = from, nil
+                for _, b in ipairs(list) do
+                    local c = b.color
+                    local r, g, bl, a = tonumber(c[1]) or 1, tonumber(c[2]) or 1, tonumber(c[3]) or 1, tonumber(c[4]) or 1
+                    local thr = b.thr * scale
+                    if thr > prev then
+                        local on = CreateColor(r, g, bl, a)
+                        cv:AddPoint(prev, on)
+                        cv:AddPoint(thr, on)
+                        prev = thr + eps
+                        off = CreateColor(r, g, bl, 0)
+                    end
+                end
+                if off then cv:AddPoint(prev, off) end
+                return prev, off
+            end
+            local last, off
+            if pct then
+                last, off = steps(0, 1, 0.0001)
+                if off and last < 1 then
+                    cv:AddPoint(1, off)
+                    local last2, off2 = steps(1.001, 100, 0.01)
+                    if off2 then last, off = last2, off2 end
+                end
+            else
+                last, off = steps(0, 1, 0.01)
+            end
+            if not off then error("no usable threshold") end
+            cv:AddPoint(last + 86400, off)
+            return cv
+        end)
+        if ok and curve then curveCache[key] = curve end
+        return curveCache[key]
     end
 
     local function Err(handle, msg)
@@ -1021,26 +1135,28 @@ do  -- local-budget block: the band helpers are only reachable through BuildBand
     end
 
     -- A companion slot carries nothing but its band: no fill, no border, no countdown, no
-    -- stack. Everything is created in the initializeFrame window and bound ONCE; threshold,
-    -- colour and size all live in the record key / config, so a change is a fresh button.
+    -- stack. Everything is created in the initializeFrame window and bound ONCE; thresholds,
+    -- colours and size all live in the record key / config, so a change is a fresh button.
     function BuildBandSlot(handle, button, cfg, band)
         if not button.dfBandHolder then
             local holder = CreateFrame("Frame", nil, button)
             -- inset by the border like the Pandemic fill: a band never covers the box's edge
             holder:SetPoint("TOPLEFT", button, "TOPLEFT", CELL_BORDER_SIZE, -CELL_BORDER_SIZE)
             holder:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -CELL_BORDER_SIZE, CELL_BORDER_SIZE)
-            -- the oversized |T below is cut to this box; this is what makes the size exact
+            -- the oversized row below is cut to this box; this is what makes the size exact
             holder:SetClipsChildren(true)
             button.dfBandHolder = holder
             local fs = holder:CreateFontString(nil, "OVERLAY", "CELL_FONT_STATUS")
-            -- no size given: a FontString does not clip, and the |T is centred on the box
             fs:SetPoint("CENTER", holder, "CENTER", 0, 0)
             fs:SetJustifyH("CENTER")
             fs:SetWordWrap(false)
             fs:SetShadowOffset(0, 0) -- CELL_FONT_STATUS carries a 1,-1 text shadow
             button.dfBand = fs
         end
-        button.dfBandHolder:SetFrameLevel(button:GetFrameLevel() + (EFFECT_LAYER[band.kind] or 2))
+        -- Levelled from the MAIN slot's button, not from this one: every band is its own
+        -- slot button and nothing says they share a level. In game the percent band covered
+        -- the seconds band -- the more urgent one must be on top.
+        button.dfBandHolder:SetFrameLevel((handle._mainSlotLevel or button:GetFrameLevel()) + (EFFECT_LAYER[band.kind] or 2))
         -- bar: the band covers the REMAINING span of the main slot's bar, not the box. The
         -- main slot is the first record, so its bar is already built when this companion
         -- is styled (AddAuraSlot creates its frame synchronously; Restyle walks the buttons
@@ -1053,51 +1169,87 @@ do  -- local-budget block: the band helpers are only reachable through BuildBand
             else
                 Err(handle, "band " .. tostring(band.kind) .. ": bar not built before its band")
             end
+        elseif handle._mainSlotButton then
+            -- rect / block: the box the band covers is the MAIN slot's, so anchor to that
+            -- button, not to this companion's. The slot buttons are placed (and pixel
+            -- snapped) one by one; in game the percent band left a hairline of the fill
+            -- showing along one edge and the seconds band along the opposite one.
+            -- With the main slot's border copy on top (BandEdgeOverlay) the band covers the
+            -- whole box and its rim is hidden; without one it stays inside the border.
+            local holder, main = button.dfBandHolder, handle._mainSlotButton
+            -- Half the border, not 0: in game the clip edge strayed OUTSIDE the box as well
+            -- (a rim of the band past the frame line), so it is aimed at the middle of the
+            -- border, with half a border of slack either way under the copy.
+            local inset = main._bandEdgeOn and (CELL_BORDER_SIZE / 2) or CELL_BORDER_SIZE
+            pcall(function()
+                holder:ClearAllPoints()
+                holder:SetPoint("TOPLEFT", main, "TOPLEFT", inset, -inset)
+                holder:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -inset, inset)
+            end)
         end
 
-        -- the |T is asked for at inner box x overscan and clipped by the holder; sizes come
-        -- from config, never from the button
+        -- sizes come from config, never from the button
         local innerW = (cfg.size or 11) - 2 * CELL_BORDER_SIZE
         local innerH = (cfg.sizeH or cfg.size or 4) - 2 * CELL_BORDER_SIZE
-        local w = max(4, floor(innerW * BAND_OVERSCAN + 0.5))
-        local h = max(4, floor(innerH * BAND_OVERSCAN + 0.5))
         local fs = button.dfBand
-        -- A FIXED font, never the user's Cell font: the string only ever holds the |T, and
-        -- whatever part of the inline-texture factor might follow the font must not move
-        -- when the player picks another one. The size just sets the line box the |T sits in
-        -- (>= the asked height so nothing folds); it is clipped with the rest anyway.
-        if STANDARD_TEXT_FONT then fs:SetFont(STANDARD_TEXT_FONT, max(8, h), "") end
-        fs:SetAlpha(tonumber(band.color[4]) or 1) -- |T has no alpha field; region alpha instead
+        local P = Enum and Enum.DurationTextBindingProperty
 
-        if button._boundBand or not button.SetDurationText then return end
+        -- constant squares, colour (and alpha) from the engine's curve. The FontString's
+        -- alpha is the engine's from the moment it is bound -- never set here.
+        local text, fontSize = BlockText(max(1, innerW), max(1, innerH))
+        -- font object, never a file load here (see BandFont). A restyle pass on an
+        -- already-bound button may be refused (forbidden subtree): not an error.
+        local fontObj, loaded = BandFont(fontSize)
+        local okF, errF = pcall(fs.SetFontObject, fs, fontObj)
+        if button._boundBand then return end
+        if not okF then
+            Err(handle, "band " .. tostring(band.kind) .. " SetFontObject: " .. tostring(errF))
+            return
+        end
+        -- not loaded YET is not fatal: bind anyway, the FontString follows the font object
+        -- when a retry gets the file in
+        if not loaded then
+            Err(handle, "band " .. tostring(band.kind) .. ": band.ttf not loaded yet (size " .. tostring(fontSize) .. ")")
+        end
+        pcall(fs.SetSpacing, fs, 0)
+        if not button.SetDurationText then return end
         local caps = ACC.GetCaps()
-        if not (caps and caps.numericFormatter) then return end
-        -- colors[2] stores a fraction (0.5); RemainingPercent is taken as 0-100 here, the scale
-        -- DandersFrames' 30% default uses. ⚠ UNVERIFIED: if the 50% band only lights at the
-        -- very end, the property is 0-1 and this multiplier must go.
-        local thr = tonumber(band.threshold) or 0
-        if band.kind == "pct" then thr = thr * 100 end
-        if thr <= 0 then return end   -- "< 0" can never fire; do not bind an empty band
-
-        local o
+        if not (caps and caps.numericFormatter and P) then return end
+        local list = band.list
+        if type(list) ~= "table" or #list == 0 then return end
+        local prop = P.RemainingDuration
         if band.kind == "pct" then
-            -- no RemainingPercent property = no percent band. Falling back to a plain
-            -- textFormatter would compare SECONDS against the percent threshold.
-            local P = Enum and Enum.DurationTextBindingProperty
-            if not (P and P.RemainingPercent) then
+            if not P.RemainingPercent then
                 Err(handle, "band pct: no RemainingPercent property")
                 return
             end
-            local fmt = BandFormatter(band, thr, w, h)
-            if not fmt then Err(handle, "band pct: formatter refused"); return end
-            o = { textFormat = { formatString = "{}", components = {
-                { property = P.RemainingPercent, formatter = fmt } } } }
-        else
-            local fmt = BandFormatter(band, thr, w, h)
-            if not fmt then Err(handle, "band sec: formatter refused"); return end
-            o = { textFormatter = fmt }
+            prop = P.RemainingPercent
         end
-        local ok, err = pcall(button.SetDurationText, button, fs, o)
+        local fmt = BlockFormatter(text)
+        local curve = BandCurve(list, band.kind == "pct")
+        if not fmt then Err(handle, "band " .. tostring(band.kind) .. ": formatter refused"); return end
+        if not curve then Err(handle, "band " .. tostring(band.kind) .. ": colour curve refused"); return end
+        -- EXPIRED TEXT: when the aura runs out, the binding swaps its text for the "expired"
+        -- one -- empty by default -- a moment before the button itself goes, and in game
+        -- the box flashed back to its normal colour right at the end. A binding of our own
+        -- with the squares as its expired text is handed in (options.binding: the button
+        -- copies it, then applies the formatter and the curve on top), so the most urgent
+        -- colour stays until the button is hidden. Zero-duration text is left alone: a
+        -- permanent aura must not light a band.
+        local opts = { textFormatter = fmt, textColor = { curve = curve, property = prop } }
+        local seed = BandBinding(text)
+        local ok, err
+        if seed then
+            opts.binding = seed
+            ok, err = pcall(button.SetDurationText, button, fs, opts)
+            if not ok then
+                Err(handle, "band " .. tostring(band.kind) .. " binding refused: " .. tostring(err))
+                opts.binding = nil
+            end
+        end
+        if not ok then
+            ok, err = pcall(button.SetDurationText, button, fs, opts)
+        end
         if ok then
             button._boundBand = true
         else
@@ -1145,6 +1297,33 @@ local function BuildPandemicFill(handle, button, cfg, parentFrame)
     end
 end
 
+-- A second copy of the box's border, drawn ABOVE the colour bands (rect / block with bands).
+-- The bands are other slot buttons' frames clipped to the box, and no anchoring made their
+-- edge land exactly on the border's inner edge -- in game (2026-12-11) a hairline of the fill
+-- kept showing along one side, whatever they were anchored to. So the bands now cover the
+-- WHOLE box and this copy -- same frame, same backdrop, same colour as the real border, so
+-- it rasterises identically -- hides their rim.
+-- Opaque borders only: over a translucent one the band would show through the copy, so
+-- there the bands stay inset (button.dfBandEdge is what BuildBandSlot checks).
+local function BandEdgeOverlay(button, cfg, base, r, g, b, a)
+    if not cfg.effectBands or (a or 1) < 1 then
+        if button.dfBandEdge then button.dfBandEdge:Hide() end
+        button._bandEdgeOn = nil
+        return
+    end
+    local o = button.dfBandEdge
+    if not o then
+        o = CreateFrame("Frame", nil, button, "BackdropTemplate")
+        o:SetAllPoints(button)
+        o:SetBackdrop({ edgeFile = Cell.vars.whiteTexture, edgeSize = CELL_BORDER_SIZE })
+        button.dfBandEdge = o
+    end
+    o:SetFrameLevel(base + EFFECT_LAYER.swipe)
+    o:SetBackdropBorderColor(r, g, b, a)
+    o:Show()
+    button._bandEdgeOn = true
+end
+
 local function BuildEffectRect(handle, button, cfg)
     local holder = button.dfEffHolder
     if not holder then
@@ -1160,6 +1339,7 @@ local function BuildEffectRect(handle, button, cfg)
     button.dfEffTex:SetColorTexture(fr, fg, fb, fa)
     local br, bg, bb, ba = ColorOr(colors and colors[4], 0, 0, 0, 1)
     holder:SetBackdropBorderColor(br, bg, bb, ba)
+    BandEdgeOverlay(button, cfg, button:GetFrameLevel(), br, bg, bb, ba)
 
     -- Pandemic fill (12.1.5): a second fill over the normal one that the ENGINE shows while
     -- the aura is in its Pandemic window. See the EFFECT SLOTS note for the rules.
@@ -1520,6 +1700,12 @@ local function StyleButton(handle, button)
         BuildBandSlot(handle, button, cfg, button._adBand)
         return
     end
+    -- the main slot's level, for its band companions (styled after it, see BuildBandSlot)
+    if cfg.effectBands then
+        local okL, lvl = pcall(button.GetFrameLevel, button)
+        if okL and type(lvl) == "number" then handle._mainSlotLevel = lvl end
+        handle._mainSlotButton = button
+    end
     local effBuild = cfg.customStyle and EFFECT_BUILDERS[cfg.customStyle]
     if effBuild then
         effBuild(handle, button, cfg)
@@ -1577,6 +1763,7 @@ local function StyleButton(handle, button)
             button.dfBlockBorder:SetFrameLevel(base + EFFECT_LAYER.border)
             local br, bg, bb, ba = ColorOr(cfg.blockBorderColor, 0, 0, 0, 1)
             button.dfBlockBorder:SetBackdropBorderColor(br, bg, bb, ba)
+            BandEdgeOverlay(button, cfg, base, br, bg, bb, ba)
 
             -- Pandemic fill: the engine shows it while the aura is in its Pandemic window
             if cfg.pandemicOn and button.AddPandemicRegion then BuildPandemicFill(handle, button, cfg, button) end
@@ -3727,7 +3914,7 @@ end
 
 function AD.Test(filter, cf, minimal)
     if filter and AuraUtil and AuraUtil.IsValidFilterString and not AuraUtil.IsValidFilterString(filter) then
-        print("|cff33ff99[Cell 光環]|r invalid filter string:", filter)
+        AD.Say("invalid filter string:", filter)
         return
     end
     local n = 0
@@ -3759,7 +3946,7 @@ function AD.Test(filter, cf, minimal)
         end
         cfDesc = " cf{" .. table.concat(keys, ",") .. "}"
     end
-    print("|cff33ff99[Cell 光環]|r central containers -> " .. (filter and (filter .. cfDesc) or "(restored to normal records)") .. " (" .. n .. " rebuilt; OOC only)")
+    AD.Say("central containers -> " .. (filter and (filter .. cfDesc) or "(restored to normal records)") .. " (" .. n .. " rebuilt; OOC only)")
 end
 
 -- The player's own dispel schools, i.e. the candidateFilter spelling of what the
@@ -3797,19 +3984,19 @@ local function StepTest()
         -- ⚠ never fall through to a bare HARMFUL: that shows EVERY debuff and reads as
         -- "the candidateFilter works", which is the exact opposite of what happened.
         if not v then
-            print("|cffff5555[Cell 光環 測試]|r 這個專精沒有可驅散學派,第" .. testStep .. "步跳過(不改動容器)")
+            AD.Say("[測試] 這個專精沒有可驅散學派,第" .. testStep .. "步跳過(不改動容器)")
             return
         end
         cf = { [s.cfKey] = v }
     end
     AD.Test(s.f, cf, s.minimal)
-    print("|cffffcc00[Cell 光環 測試 " .. testStep .. "/" .. #TEST_STEPS .. "]|r " .. s.desc)
+    AD.Say("[測試 " .. testStep .. "/" .. #TEST_STEPS .. "] " .. s.desc)
     -- auto-surface any styling/bind errors captured during the rebuild
     if C_Timer and C_Timer.After then
         C_Timer.After(1.5, function()
             for h in pairs(AD._instances or {}) do
                 if not h.config.mode and h._errors and #h._errors > 0 then
-                    for _, e in ipairs(h._errors) do print("|cffff5555[Cell 光環 錯誤]|r " .. e) end
+                    for _, e in ipairs(h._errors) do AD.Say("[錯誤] " .. e) end
                     return -- one instance's errors are representative
                 end
             end
@@ -3821,10 +4008,9 @@ end
 -- DIAGNOSTICS  ->  /cab
 -- ============================================================
 
--- 玩家自己下的 /cab 指令：照舊印聊天框，同時進除錯主控台的光環分類
+-- 玩家自己下的 /cab 指令：只進除錯主控台的光環分類（視窗會自己打開），不印聊天框
 local function p(...)
-    print("|cff33ff99[Cell 光環]|r", ...)
-    F.Log("aura", ...)
+    AD.Say(...)
 end
 
 function AD.Debug()
@@ -4347,8 +4533,7 @@ AD._probe = {
 }
 do
     local P = AD._probe
-    local PREFIX = "|cff33ff99[Cell 光環]|r "
-    local function say(s) print(PREFIX .. s) end
+    local function say(s) AD.Say(s) end
 
     local function NoteErr(handle, tag, err)
         local e = handle and handle._errors
@@ -4736,6 +4921,12 @@ SlashCmdList["CELLAURACONTAINER"] = function(msg)
         else
             p("C_Secrets.ShouldSpellAuraBeSecret 不存在")
         end
+    elseif cmd == "band" then
+        -- /cab band  -> is the colour bands' font in? (see BandFont above BuildBandSlot)
+        local n, total = 0, 0
+        if AD.LoadBandFonts then n, total = AD.LoadBandFonts() end
+        p(("色帶字型 band.ttf：%d/%d 個字級已載入"):format(n, total))
+        if CellDB then CellDB["auraBandMode"] = nil end -- 舊的切換開關，已經沒有第二種畫法
     elseif cmd == "bounce" then
         -- /cab bounce on|off  -> the BOUNCE_IN_COMBAT experiment, saved in CellDB
         local v = arg and strtrim(arg):lower() or ""
