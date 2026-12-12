@@ -1,13 +1,13 @@
 local _, T = ...
 
 function T.WhatsNewData(vh, uv, li)
-	vh("v8.10.5")
-	uv("<tt>[spec:1/p]</tt> and <tt>[spec:2/s]</tt> can now be used to query for Primary/Secondary talents in OPie macros or conditions on Forever.")
-	uv("Compatibility improvements for WoW: Forever.")
+	vh("v8.10.6")
+	uv("Compatibility improvements for WoW: Forever and patch 12.1.7.")
 	vh("v8.10")
 	uv("<tt>/pingspell</tt> and <tt>/pingitem</tt> now provide feedback when used in OPie macros.")
 	li("Added additional hints throughout OPie's Options UI.")
 	li("<tt>[game:forever]</tt> is satisfied on Forever realms.")
+	uv("<tt>[spec:1/p]</tt> and <tt>[spec:2/s]</tt> can now be used to query for Primary/Secondary talents in OPie macros or conditions on Forever.")
 	vh("v8.8")
 	uv("You can now add slices to rings by dragging actions from the spell book, bags, toy box, mount journal, etc, onto the slice list in the <tt>/opie rings</tt> editor.")
 	li("<b>Path of the Seasoned Hero</b> updated for Midnight Season 2.")

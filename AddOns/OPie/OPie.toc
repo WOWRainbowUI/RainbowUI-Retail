@@ -1,6 +1,6 @@
-## Interface: 11509, 20506, 50504, 16001, 120105
+## Interface: 11509, 20506, 50504, 16001, 120107
 ## Title: OPie
-## Version: 8.10.5a
+## Version: 8.10.6
 ## License: All rights reserved. Do not redistribute, in whole or in part, without explicit prior permission from the author.
 ## Author: foxlit
 ## Notes: Group abilities into rings that appear when you hold down a binding.
