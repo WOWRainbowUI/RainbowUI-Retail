@@ -1,7 +1,7 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: Random Hearthstone
 ## Author: JamienAU
-## Version: r37
+## Version: r38
 ## Notes: Uses a random hearthstone toy
 ## SavedVariables: rhDB
 ## IconTexture: Interface\Icons\Inv_misc_rune_01
