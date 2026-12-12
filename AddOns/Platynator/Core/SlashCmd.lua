@@ -51,7 +51,7 @@ function addonTable.SlashCmd.Config(optionName, value1, ...)
 end
 
 function addonTable.SlashCmd.Reset()
-  PLATYNATOR_CONFIG = nil
+  addonTable.Utilities.SetSV("PLATYNATOR_CONFIG", nil)
   ReloadUI()
 end
 

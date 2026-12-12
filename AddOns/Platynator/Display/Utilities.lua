@@ -654,21 +654,21 @@ do
     local inDelve = addonTable.Display.Utilities.IsInRelevantInstance({delve = true})
 
     local _, _, _, _, _, _, _, _, _, lfgDungeonID = GetInstanceInfo()
-    if PLATYNATOR_LAST_INSTANCE == nil
-      or inInstance ~= PLATYNATOR_LAST_INSTANCE.inInstance
-      or PLATYNATOR_LAST_INSTANCE.lastLFGInstanceID ~= lfgDungeonID
+    if addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE") == nil
+      or inInstance ~= addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").inInstance
+      or addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").lastLFGInstanceID ~= lfgDungeonID
       or not inInstance then
-      PLATYNATOR_LAST_INSTANCE = {
+      addonTable.Utilities.SetSV("PLATYNATOR_LAST_INSTANCE", {
         lastLFGInstanceID = lfgDungeonID,
         inInstance = inInstance,
         inRaid = inRaid,
         inDelve = inDelve,
         inDungeon = inDungeon,
-      }
+      })
       if lfgDungeonID and addonTable.Display.Utilities.IsInRelevantInstance({dungeon = true}) then
-        PLATYNATOR_LAST_INSTANCE.level = maxLevel
+        addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level = maxLevel
       else
-        PLATYNATOR_LAST_INSTANCE.level = UnitEffectiveLevel("player")
+        addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level = UnitEffectiveLevel("player")
       end
     end
   end)
@@ -693,14 +693,14 @@ do
       ["minus"] = true,
     }
     levelTracker:SetScript("OnEvent", function(_, event, unit)
-      if unit:match("nameplate%d+") and (PLATYNATOR_LAST_INSTANCE.inDelve and not delveInvalid[UnitClassification(unit)] or PLATYNATOR_LAST_INSTANCE.inDungeon and UnitClassification(unit) == "elite") and
+      if unit:match("nameplate%d+") and (addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").inDelve and not delveInvalid[UnitClassification(unit)] or addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").inDungeon and UnitClassification(unit) == "elite") and
         not (UnitIsPlayer(unit) or UnitTreatAsPlayerForDisplay and UnitTreatAsPlayerForDisplay(unit))
         and not UnitIsFriend("player", unit)
       then
         local level = UnitLevel(unit)
-        local prev = PLATYNATOR_LAST_INSTANCE.level
+        local prev = addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level
         if level < prev and level > 0 then
-          PLATYNATOR_LAST_INSTANCE.level = level
+          addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level = level
           addonTable.CallbackRegistry:TriggerEvent("DungeonLevelUpdate")
         end
       end
@@ -711,7 +711,7 @@ do
       local classification = UnitClassification(unit)
       if classification == "elite" then
         local level = UnitEffectiveLevel(unit)
-        local dungeonLevel = PLATYNATOR_LAST_INSTANCE.level
+        local dungeonLevel = addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level
         if level == dungeonLevel + 1 and enabled.miniboss then
           return "miniboss"
         elseif ((level == dungeonLevel + 2) or level == -1) and enabled.boss then
@@ -729,7 +729,7 @@ do
       local classification = UnitClassification(unit)
       if classification == "elite" then
         local level = UnitEffectiveLevel(unit)
-        local dungeonLevel = PLATYNATOR_LAST_INSTANCE.level
+        local dungeonLevel = addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level
         if (level == -1 or UnitIsBossMob and UnitIsBossMob(unit)) and enabled.boss then
           return "boss"
         elseif level >= dungeonLevel + 2 and enabled.miniboss then
@@ -774,7 +774,7 @@ do
   end
 
   function addonTable.Display.Utilities.GetEliteType(...)
-    if PLATYNATOR_LAST_INSTANCE.inRaid then
+    if addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").inRaid then
       return GetRaidEliteType(...)
     else
       return GetDungeonEliteType(...)
@@ -786,7 +786,7 @@ do
     local classification = UnitClassification(unit)
     if classification == "elite" then
       local level = UnitEffectiveLevel(unit)
-      local dungeonLevel = PLATYNATOR_LAST_INSTANCE.level
+      local dungeonLevel = addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level
       local isRetail = addonTable.Constants.IsRetail
       if (isRetail and level == dungeonLevel + 2 or level == -1) and enabled.boss then
         return "boss"
@@ -917,13 +917,13 @@ do
       rounding = Enum.NumericRuleFormatRounding.Down,
     },
     {
-      threshold = 60,
-      format = COOLDOWN_DURATION_MIN,
+      threshold = 90,
+      format = MINUTE_ONELETTER_ABBR:gsub(" ", ""),
       components = {
         {
           div = 60,
           step = 1,
-          rounding = Enum.NumericRuleFormatRounding.Down,
+          rounding = Enum.NumericRuleFormatRounding.Up,
         }
       }
     }
@@ -938,13 +938,13 @@ do
       rounding = Enum.NumericRuleFormatRounding.Down,
     },
     {
-      threshold = 60,
-      format = COOLDOWN_DURATION_MIN,
+      threshold = 90,
+      format = MINUTE_ONELETTER_ABBR:gsub(" ", ""),
       components = {
         {
           div = 60,
           step = 1,
-          rounding = Enum.NumericRuleFormatRounding.Down,
+          rounding = Enum.NumericRuleFormatRounding.Up,
         }
       }
     }

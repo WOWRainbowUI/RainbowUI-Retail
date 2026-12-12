@@ -63,3 +63,25 @@ else
     return false
   end
 end
+
+if addonTable.Constants.IsMidnightNext then
+  function addonTable.Utilities.GetSV(key)
+    return addonTable[key]
+  end
+
+  function addonTable.Utilities.SetSV(key, data)
+    addonTable[key] = data
+  end
+else
+  function addonTable.Utilities.GetSV(key)
+    return addonTable[key] or _G[key]
+  end
+
+  function addonTable.Utilities.SetSV(key, data)
+    if addonTable[key] then
+      addonTable[key] = data
+    else
+      _G[key] = data
+    end
+  end
+end

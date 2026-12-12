@@ -9,6 +9,11 @@ function addonTable.Display.EnergyTextMixin:PostInit()
   else
     self.pattern = "%d"
   end
+
+  self.forceShow = true
+  for _, value in pairs(self.details.mobTypes) do
+    self.forceShow = self.forceShow and not value
+  end
 end
 
 function addonTable.Display.EnergyTextMixin:SetUnit(unit)
@@ -24,7 +29,7 @@ function addonTable.Display.EnergyTextMixin:SetUnit(unit)
     local isDelveRelevant = addonTable.Display.Utilities.IsInRelevantInstance({delve = true}) and self.details.mobTypes[addonTable.Display.Utilities.GetDelveType(self.unit)]
     local isDungeonOrRaidRelevant = addonTable.Display.Utilities.IsInRelevantInstance({dungeon = true, raid = true}) and self.details.mobTypes[addonTable.Display.Utilities.GetEliteType(self.unit)]
 
-    if self.details.powerTypes[addonTable.Constants.PowerMap[numKind]] and (isDelveRelevant or isDungeonOrRaidRelevant) then
+    if self.details.powerTypes[addonTable.Constants.PowerMap[numKind]] and (self.forceShow or isDelveRelevant or isDungeonOrRaidRelevant) then
       self.powerKind = numKind
 
       self:RegisterUnitEvent("UNIT_POWER_UPDATE", self.unit)

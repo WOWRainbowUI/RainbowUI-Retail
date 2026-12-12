@@ -875,6 +875,53 @@ local function UpgradeDesignv32(design)
   end
 end
 
+local function UpgradeDesignv33(design)
+  local function UpdateAutoColorsv33(autoColors, alpha)
+    for _, ac in ipairs(autoColors) do
+      if ac.kind == "energy" then
+        ac.colors.focus = GetColor("FF7A30", alpha)
+      end
+    end
+  end
+  for _, bar in ipairs(design.bars) do
+    if bar.kind == "energy" then
+      bar.powerTypes.focus = false
+    end
+    if bar.autoColors then
+      UpdateAutoColorsv33(bar.autoColors)
+    end
+  end
+  for _, text in ipairs(design.texts) do
+    if text.kind == "energy" then
+      text.powerTypes.focus = false
+    end
+    if text.autoColors then
+      UpdateAutoColorsv33(text.autoColors)
+    end
+  end
+  for _, highlight in ipairs(design.highlights) do
+    if highlight.autoColors then
+      UpdateAutoColorsv33(highlight.autoColors, 1)
+    end
+  end
+end
+
+local function UpgradeDesignv34(design)
+  for _, auras in ipairs(design.auras) do
+    if auras.kind == "buffs" then
+      auras.purgeable = auras.purgeable or {
+        show = false,
+        color = GetColor("FFFFFF", 1),
+      }
+    elseif auras.kind == "debuffs" then
+      auras.pandemic = auras.pandemic or {
+        show = true,
+        color = GetColor("FFFFFF", 1),
+      }
+    end
+  end
+end
+
 local designUpgrades = {
   UpgradeDesignv1,
   UpgradeDesignv2,
@@ -909,6 +956,8 @@ local designUpgrades = {
   UpgradeDesignv30,
   UpgradeDesignv31,
   UpgradeDesignv32,
+  UpgradeDesignv33,
+  UpgradeDesignv34,
 }
 
 function addonTable.Core.UpgradeDesign(design)

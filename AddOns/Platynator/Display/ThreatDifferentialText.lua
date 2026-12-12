@@ -103,7 +103,7 @@ function addonTable.Display.ThreatDifferentialTextMixin:Update()
 
     local final = (absolute or 0) - max
     
-    local display = tostring(AbbreviateLargeNumbers(math.abs(final)))
+    local display = AbbreviateLargeNumbers(math.abs(final))
     if final > 0 then
       display = "+" .. display
     elseif final < 0 then
