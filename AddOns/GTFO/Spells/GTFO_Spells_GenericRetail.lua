@@ -21,6 +21,10 @@ Sample:
 		tankSoundChallenge = 2; -- Overrides sound in Mythic+/Challenge Mode while in tank mode
 		soundChallengeMinimumKeyLevel = 10; -- Current code uses the Mythic+/Challenge override at or above this keystone level
 		trivialLevel = 80; -- Suppresses registration at or above this level unless Trivial Mode is enabled (ignored during Timewalking)
+		mapTrivial = true; -- Use the current outdoor map's trivial level
+		instanceTrivial = true; -- Use the current dungeon's trivial level
+		mapTrivialOverrides = { [1413] = false }; -- Map-specific level or false for never trivial
+		instanceTrivialOverrides = { [189] = 60 }; -- Instance-specific level or false for never trivial
 		excludeTimewalking = true; -- Prevents the spell from being registered during Timewalking
 		test = true; -- Registers only while Test Mode is enabled
 		instance = 123; -- Registers the spell while the player is in this instance ID

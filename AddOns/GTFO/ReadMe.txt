@@ -2535,3 +2535,12 @@ Change Log:
 6.12.5
 * Updated for patch 12.1.7
 * Added Forever alerts for Shadowfang Keep
+
+6.13
+* Added map and instance-based trivial-level alerts
+* Fixed tank detection in Forever
+* Fixed alerts when joining or leaving a group in Retail and Forever
+* Added Forever spells (world)
+* Added Forever alerts for Onyxia's Lair
+* Added Forever alerts for Hyjal Summit 
+* Added Forever alerts for The Barrow Deeps

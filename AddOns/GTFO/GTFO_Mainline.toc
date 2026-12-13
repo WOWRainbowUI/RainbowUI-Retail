@@ -2,7 +2,7 @@
 ## Title: GTFO
 ## Notes: GTFO, you're dying!
 ## Author: Zensunim of Dragonblight
-## Version: 6.12.5
+## Version: 6.13
 ## DefaultState: Enabled
 ## SavedVariables: GTFOData
 ## Category: Combat
@@ -21,6 +21,7 @@ Localization\zhTW.lua
 Localization\Boss.lua
 GTFO.lua
 Spells\GTFO_Ignore.lua
+Spells\GTFO_Trivial_Retail.lua
 Spells\GTFO_Spells_GenericRetail.lua
 Spells\GTFO_Spells_Vanilla.lua
 Spells\GTFO_Spells_BC.lua

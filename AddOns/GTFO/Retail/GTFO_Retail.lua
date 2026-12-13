@@ -30,6 +30,18 @@ function GTFO.GetVersionSenderIdentity(sender)
 	return sender;
 end
 
+-- Return whether the tank sound status changed
+function GTFO.UpdateTankMode()
+	GTFO.TankMode = GTFO_CheckTankMode();
+	if (GTFO.PendingTankModeRefresh and GTFO.IsAuraSoundRegistrationRestricted()) then
+		return false;
+	end
+
+	local previous = GTFO.TankAlertMode;
+	GTFO.TankAlertMode = GTFO.TankMode or not IsInGroup();
+	return GTFO.TankAlertMode ~= previous;
+end
+
 function GTFO_OnEvent(self, event, ...)
 	if (event == "VARIABLES_LOADED") then
 		C_ChatInfo.RegisterAddonMessagePrefix("GTFO");
@@ -107,7 +119,7 @@ function GTFO_OnEvent(self, event, ...)
 		end
 		GTFO.Users[playerName] = GTFO.VersionNumber;
 		GTFO_GetSounds();
-		GTFO.TankMode = GTFO_CheckTankMode();
+		GTFO.UpdateTankMode();
 		GTFO_SendUpdateRequest();
 	
 		-- Load Encounter and Instance cache data
@@ -133,7 +145,7 @@ function GTFO_OnEvent(self, event, ...)
 	end
 	if (event == "PLAYER_ENTERING_WORLD") then
 		-- Refresh mode status just in case
-		GTFO.TankMode = GTFO_CheckTankMode();
+		GTFO.UpdateTankMode();
 		GTFO.HandleAFKAlert(event, ...);
 		GTFO_ActivateMod();
 		return;
@@ -141,6 +153,11 @@ function GTFO_OnEvent(self, event, ...)
 	if (event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA") then
 		GTFO.RefreshRegisteredMapSounds();
 		GTFO.RefreshRegisteredInstanceSounds();
+		return;
+	end
+	if (event == "PLAYER_LEVEL_UP") then
+		GTFO.PendingPlayerLevel = ...;
+		GTFO.RefreshRegisteredSounds();
 		return;
 	end
 	if (event == "PLAYER_STARTED_MOVING") then
@@ -272,23 +289,13 @@ function GTFO_OnEvent(self, event, ...)
 			end
 		end
 		GTFO.RaidMembers = RaidMembers;		
-
-		local wasTankMode = GTFO.TankMode;
-		GTFO.TankMode = GTFO_CheckTankMode();
-		if (GTFO.TankMode ~= wasTankMode) then
-			GTFO.RefreshRegisteredSounds();
-		end
-		return;
 	end
-	if (event == "PLAYER_SPECIALIZATION_CHANGED") then
-		local msgUnit = ...;
-		if (GTFO.SafeUnitIsUnit(msgUnit, "player")) then
-			--GTFO_DebugPrint("Spec changed, check tank mode");
-			local wasTankMode = GTFO.TankMode;
-			GTFO.TankMode = GTFO_CheckTankMode();
-			if (GTFO.TankMode ~= wasTankMode) then
-				GTFO.RefreshRegisteredSounds();
-			end
+	if (event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ROLES_ASSIGNED" or event == "PLAYER_SPECIALIZATION_CHANGED" or event == "ACTIVE_COMBAT_CONFIG_CHANGED") then
+		if (event == "PLAYER_SPECIALIZATION_CHANGED" and not GTFO.SafeUnitIsUnit(..., "player")) then
+			return;
+		end
+		if (GTFO.UpdateTankMode()) then
+			GTFO.RefreshRegisteredSounds();
 		end
 		return;
 	end
@@ -310,13 +317,12 @@ function GTFO_OnEvent(self, event, ...)
 			if (GTFO.PendingEncounterUnregister) then
 				GTFO.TryUnregisterEncounter();
 			end
+			if (GTFO.PendingTankModeRefresh and GTFO.UpdateTankMode()) then
+				GTFO.PendingSoundRefresh = true;
+			end
 			if (GTFO.PendingSoundRefresh) then
 				GTFO.PendingSoundRefresh = nil;
-				GTFO.PendingMapRefresh = nil;
 				GTFO.RefreshRegisteredSounds();
-			elseif (GTFO.PendingMapRefresh) then
-				GTFO.PendingMapRefresh = nil;
-				GTFO.RefreshRegisteredMapSounds();
 			end
 		end
 		return;
@@ -366,13 +372,7 @@ function GTFO.RefreshRegisteredMapSounds()
 		return;
 	end
 
-	if (GTFO.IsAuraSoundRegistrationRestricted()) then
-		GTFO.PendingMapRefresh = true;
-		return;
-	end
-
-	GTFO.UnregisterMap();
-	GTFO.RegisterMap();
+	GTFO.RefreshRegisteredSounds();
 end
 
 function GTFO.RefreshRegisteredInstanceSounds()
@@ -380,19 +380,13 @@ function GTFO.RefreshRegisteredInstanceSounds()
 		return;
 	end
 
-	local _, _, _, _, _, _, _, currentInstanceId = GetInstanceInfo();
+	local _, instanceType, _, _, _, _, _, currentInstanceId = GetInstanceInfo();
 	currentInstanceId = currentInstanceId or 0;
-	if (currentInstanceId == GTFO.CurrentInstanceId) then
+	if (currentInstanceId == GTFO.CurrentInstanceId and instanceType == GTFO.CurrentInstanceType) then
 		return;
 	end
 
-	if (GTFO.IsAuraSoundRegistrationRestricted()) then
-		GTFO.PendingSoundRefresh = true;
-		return;
-	end
-
-	GTFO.UnregisterInstance();
-	GTFO.RegisterInstance();
+	GTFO.RefreshRegisteredSounds();
 end
 
 function GTFO.SafeUnitIsUnit(unit1, unit2)
@@ -512,6 +506,7 @@ end
 function GTFO.RegisterInstance()
 	local name, instanceType, difficultyID, difficultyName, maxPlayers, dynamicDifficulty, isDynamic, instanceID, instanceGroupSize, LfgDungeonID = GetInstanceInfo();
 	GTFO.CurrentInstanceId = instanceID or 0;
+	GTFO.CurrentInstanceType = instanceType;
 
 	if (instanceID) then
 		GTFO_DebugPrint("Register for instance "..tostring(instanceID));
@@ -530,15 +525,13 @@ function GTFO.UnregisterInstance()
 	end
 	GTFO.InstanceRegistration = { SoundIds = { }, SpellIds = { } };
 	GTFO.CurrentInstanceId = nil;
+	GTFO.CurrentInstanceType = nil;
 	return;
 end
 
 function GTFO.RegisterMap()
 	local currentMapId, mapChain = GTFO.GetCurrentMapChain();
-	if (not currentMapId or not mapChain or #mapChain == 0) then
-		return;
-	end
-
+	mapChain = mapChain or { };
 	GTFO.CurrentMapId = currentMapId;
 	GTFO_DebugPrint("Register for map "..tostring(currentMapId));
 
@@ -698,14 +691,59 @@ function GTFO.IsSeasonalMythicDungeon()
 	return nil;
 end
 
+function GTFO.GetEffectiveTrivialLevel(spell, instanceType, instanceID, mapChain)
+	if (instanceType == "none" and spell.mapTrivial and mapChain) then
+		if (spell.mapTrivialOverrides) then
+			for _, mapId in ipairs(mapChain) do
+				local level = spell.mapTrivialOverrides[mapId];
+				if (level ~= nil) then
+					return level;
+				end
+			end
+		end
+		for _, mapId in ipairs(mapChain) do
+			local level = GTFO.MapTrivialLevels[mapId];
+			if (level ~= nil) then
+				return level;
+			end
+		end
+	elseif (instanceType == "party" and spell.instanceTrivial and instanceID and instanceID > 0) then
+		if (spell.instanceTrivialOverrides) then
+			local level = spell.instanceTrivialOverrides[instanceID];
+			if (level ~= nil) then
+				return level;
+			end
+		end
+		local level = GTFO.InstanceTrivialLevels[instanceID];
+		if (level ~= nil) then
+			return level;
+		end
+	end
+	return spell.trivialLevel;
+end
+
 function GTFO.RegisterSpellList(spells, registration)
 	-- 12.0 only supports private auras; 12.1's AddAuraSound also supports non-private auras
 	local requirePrivateAura = (not C_UnitAuras.AddAuraSound);
 	local isTimewalking = GTFO.IsTimewalking();
 	local isSeasonalMythicDungeon = GTFO.IsSeasonalMythicDungeon();
+	local _, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo();
+	local mapChain;
+	if (instanceType == "none") then
+		mapChain = select(2, GTFO.GetCurrentMapChain());
+	end
+	local playerLevel = UnitLevel("player");
+	if (GTFO.PendingPlayerLevel) then
+		if (playerLevel < GTFO.PendingPlayerLevel) then
+			playerLevel = GTFO.PendingPlayerLevel;
+		else
+			GTFO.PendingPlayerLevel = nil;
+		end
+	end
 	for i, spellIdText in pairs(spells) do
 		local spell = GTFO.SpellID[spellIdText];
 		local spellId = tonumber(spellIdText);
+		local trivialLevel = spell and GTFO.GetEffectiveTrivialLevel(spell, instanceType, instanceID, mapChain);
 		if not (spellId) then
 			-- Spell is not a valid number
 			GTFO_ErrorPrint("Invalid Spell ID '"..tostring(spellId).."'");
@@ -721,7 +759,7 @@ function GTFO.RegisterSpellList(spells, registration)
 		elseif (isTimewalking and spell.excludeTimewalking == true) then
 			-- Spell is excluded while Timewalking
 			--GTFO_DebugPrint("Won't alert "..GTFO.SpellTooltip(spellId).." - Excluded during Timewalking");
-		elseif (not isTimewalking and not isSeasonalMythicDungeon and spell.trivialLevel and not GTFO.Settings.TrivialMode and spell.trivialLevel <= UnitLevel("player")) then
+		elseif (not isTimewalking and not isSeasonalMythicDungeon and trivialLevel and not GTFO.Settings.TrivialMode and trivialLevel <= playerLevel) then
 			-- Spell is trivial for the player's level (trivialLevel is ignored while Timewalking and active seasonal Mythic dungeons)
 			--GTFO_DebugPrint("Won't alert "..GTFO.SpellTooltip(spellId).." - Trivial level");
 		else
@@ -747,18 +785,24 @@ end
 function GTFO_OnLoad()
 	GTFOFrame:RegisterEvent("VARIABLES_LOADED");
 	GTFOFrame:RegisterEvent("GROUP_ROSTER_UPDATE");
-	GTFOFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED");
 	GTFOFrame:RegisterEvent("CHAT_MSG_ADDON");
 	GTFOFrame:RegisterEvent("MIRROR_TIMER_START");
 	GTFOFrame:RegisterEvent("MIRROR_TIMER_STOP");
 	GTFOFrame:RegisterEvent("ENCOUNTER_START");
 	GTFOFrame:RegisterEvent("ENCOUNTER_END");
 	GTFOFrame:RegisterEvent("PLAYER_ENTERING_WORLD");
+	GTFOFrame:RegisterEvent("PLAYER_LEVEL_UP");
 	GTFOFrame:RegisterEvent("ZONE_CHANGED");
 	GTFOFrame:RegisterEvent("ZONE_CHANGED_INDOORS");
 	GTFOFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA");
 	GTFOFrame:RegisterEvent("PLAYER_REGEN_ENABLED");
 	GTFOFrame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED");
+	if (GTFO.ForeverMode) then
+		GTFOFrame:RegisterEvent("PLAYER_ROLES_ASSIGNED");
+		GTFOFrame:RegisterEvent("ACTIVE_COMBAT_CONFIG_CHANGED");
+	else
+		GTFOFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED");
+	end
 	SlashCmdList["GTFO"] = GTFO_Command;
 	SLASH_GTFO1 = "/GTFO";
 end
@@ -1401,15 +1445,7 @@ function GTFO_GetAlertID(alert, useStackSound)
 	local tankPrefix = useStackSound and "tankStackSound" or "tankSound";
 
 	local alertLevel;
-	local tankAlert = nil;
-
-	if (alert[tankPrefix] or alert[tankPrefix.."LFR"] or alert[tankPrefix.."Challenge"] or alert[tankPrefix.."Mythic"] or alert[tankPrefix.."Heroic"]) then
-		-- TankSound alert present, check for tank mode
-		if (GTFO.TankMode or (GTFO.RaidMembers == 0 and GTFO.PartyMembers == 0)) then
-			-- Tank or soloing
-			tankAlert = true;
-		end
-	end
+	local tankAlert = GTFO.TankAlertMode;
 	
 	if (tankAlert and alert[tankPrefix]) then
 		alertLevel = alert[tankPrefix];

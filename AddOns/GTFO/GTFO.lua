@@ -29,10 +29,10 @@ GTFO = {
 		IgnoreTimeAmount = .2;
 		AFKAlertMode = nil;
 	};
-	Version = "6.12.5"; -- Version number (text format)
+	Version = "6.13"; -- Version number (text format)
 	VersionNumber = 0; -- Numeric version number for checking out-of-date clients (placeholder until client is detected)
-	RetailVersionNumber = 61205; -- Numeric version number for checking out-of-date clients (retail)
-	ForeverVersionNumber = 61205; -- Numeric version number for checking out-of-date clients (WoW: Forever)
+	RetailVersionNumber = 61300; -- Numeric version number for checking out-of-date clients (retail)
+	ForeverVersionNumber = 61300; -- Numeric version number for checking out-of-date clients (WoW: Forever)
 	ClassicVersionNumber = 60602; -- Numeric version number for checking out-of-date clients (Vanilla classic)
 	BurningCrusadeVersionNumber = 60602; -- Numeric version number for checking out-of-date clients (TBC classic)
 	WrathVersionNumber = 60602; -- Numeric version number for checking out-of-date clients (Wrath classic)
@@ -1438,6 +1438,17 @@ end
 
 -- Detect if the player is tanking or not
 function GTFO_CheckTankMode()
+	if (GTFO.ForeverMode) then
+		-- Forever tank mode: check assigned group role
+		local role = UnitGroupRolesAssigned("player");
+		if (issecretvalue and issecretvalue(role)) then
+			GTFO.PendingTankModeRefresh = true;
+			return GTFO.TankMode;
+		end
+		GTFO.PendingTankModeRefresh = nil;
+		return role == "TANK" or nil;
+	end
+	
 	if (GTFO.RetailMode) then
 		-- Retail tank mode: go by tank specialization only
 		local spec = GTFO_GetSpecIndex();
