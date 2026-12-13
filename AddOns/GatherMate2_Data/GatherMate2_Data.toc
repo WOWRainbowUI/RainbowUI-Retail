@@ -1,12 +1,12 @@
-## Interface: 120105, 120107, 16001
+## Interface: 120107, 120200, 16001
 ## Notes: Wowhead Data dump for GatherMate2
 ## Title: GatherMate2Data
 ## Author: kagaro, Xinhuan
 ## X-Category: Map
 ## Group: GatherMate2
 ## X-Email: sal.scotto@gmail.com
-## Version: v42.0
-## X-Generated-Version: 220
+## Version: v43.0
+## X-Generated-Version: 221
 ## LoadOnDemand: 1
 ## Dependencies: GatherMate2
 ## X-Curse-Project-ID: 26737
