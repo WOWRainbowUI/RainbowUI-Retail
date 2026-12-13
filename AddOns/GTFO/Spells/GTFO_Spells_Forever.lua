@@ -14,10 +14,25 @@ if (GTFO.ForeverMode) then
 
 GTFO.SpellID["18399"] = {
   --desc = "Flamestrike";
-  instances = {
-    289, -- Scholomance
-    2999, -- Ruins of Lordaeron
-  };
+  map = 0; -- Global
+  mapTrivial = true;
+  instanceTrivial = true;
+  sound = 1;
+};
+
+GTFO.SpellID["1300329"] = {
+  --desc = "Blizzard";
+  map = 0; -- Global
+  sound = 1;
+  mapTrivial = true;
+  instanceTrivial = true;
+};
+
+GTFO.SpellID["1301404"] = {
+  --desc = "Lightning Cloud";
+  map = 0; -- Global
+  mapTrivial = true;
+  instanceTrivial = true;
   sound = 1;
 };
 
@@ -164,5 +179,244 @@ GTFO.SpellID["12468"] = {
   encounter = 3589;
   sound = 1;
 };
+
+--- ***************************
+--- * The Barrow Deeps (3052) *
+--- ***************************
+
+GTFO.SpellID["1295490"] = {
+  --desc = "Putrescent Aura (Fungal Abomination)";
+  instance = 3052;
+  sound = 2;
+  tankSound = 0;
+};
+
+GTFO.SpellID["1305338"] = {
+  --desc = "Snowdrift (Chillhowl)";
+  instance = 3052;
+  encounter = 3491;
+  sound = 1;
+};
+
+
+GTFO.SpellID["1306262"] = {
+  --desc = "Unstable Amethyst (Amethrax)";
+  instance = 3052;
+  encounter = 3484;
+  sound = 1;
+};
+
+GTFO.SpellID["1297904"] = {
+  --desc = "Overflowing Mana (Del'lynar Songwood)";
+  instance = 3052;
+  encounter = 3487;
+  sound = 1;
+  test = true; -- Verify the player gains this aura on entering a pool and loses it on exit
+};
+
+--[=[
+TODO: Need to test if FF alerts would even work
+GTFO.SpellID["1295651"] = {
+  --desc = "Runic Tempest (Del'lynar Songwood)";
+  instance = 3052;
+  encounter = 3487;
+  sound = 4;
+  test = true; -- Verify this aura applies only to the rune carrier and triggers the warning
+};
+]=]
+
+--- ***********************
+--- * Hyjal Summit (2981) *
+--- ***********************
+
+GTFO.SpellID["1323243"] = {
+  --desc = "Rain of Arrows (Blackthorne Ranger)";
+  instance = 2981;
+  sound = 1;
+};
+
+GTFO.SpellID["1313148"] = {
+  --desc = "Fel Fire (Vaelorian)";
+  instance = 2981;
+  encounter = 3339;
+  sound = 1;
+};
+
+GTFO.SpellID["1291383"] = {
+  --desc = "Arcane Bloom (Astraea)";
+  instance = 2981;
+  encounter = 3339;
+  sound = 1;
+};
+
+GTFO.SpellID["1272606"] = {
+  --desc = "Rain of Arrows (Sylvestris Dusksong)";
+  instance = 2981;
+  encounter = 3340;
+  sound = 1;
+};
+
+GTFO.SpellID["1294914"] = {
+  --desc = "Umbral Collapse (Umbral Void)";
+  instance = 2981;
+  encounter = 3341;
+  sound = 1;
+};
+
+GTFO.SpellID["1271414"] = {
+  --desc = "Collapsing Star (Anara Chillwind)";
+  instance = 2981;
+  encounter = 3341;
+  sound = 1;
+  test = true; -- Check whether brief contact after a successful dispel causes excessive alerts
+};
+
+GTFO.SpellID["1300821"] = {
+  --desc = "Lucent Beam (Huntress Aelandra and Huntress Sylandris)";
+  instance = 2981;
+  encounter = 3342;
+  sound = 1;
+};
+
+GTFO.SpellID["1294444"] = {
+  --desc = "Freezing Trap (Tracker Stillwind)";
+  instance = 2981;
+  encounter = 3343;
+  sound = 1;
+  test = true; -- Verify ice alerts remain useful during Howling Wind and brief crossings
+};
+
+GTFO.SpellID["1263738"] = {
+  --desc = "Rotting Spit (Gharalis the Abyssal)";
+  instance = 2981;
+  encounter = 3345;
+  sound = 1;
+};
+
+GTFO.SpellID["1328846"] = {
+  --desc = "Boiling Water (Gharalis the Abyssal)";
+  instance = 2981;
+  encounter = 3345;
+  sound = 1;
+  test = true; -- Verify the self-applied buff alerts without excessive repeats during brief water contact
+};
+
+GTFO.SpellID["1289433"] = {
+  --desc = "Shadow Vent (Kathris the Haunted)";
+  instance = 2981;
+  encounter = 3346;
+  sound = 1;
+  test = true; -- Verify moving out removes the aura and stops the damage
+};
+
+GTFO.SpellID["1289130"] = {
+  --desc = "Hurricane (Elder Sendariel)";
+  instance = 2981;
+  encounter = 3347;
+  sound = 1;
+};
+
+GTFO.SpellID["1335345"] = {
+  --desc = "Arcane Weakness (Lady Starsong)";
+  instance = 2981;
+  encounter = 3347;
+  sound = 1;
+};
+
+GTFO.SpellID["1269532"] = {
+  --desc = "Assimilation (The Wild King)";
+  instance = 2981;
+  encounter = 3349;
+  sound = 1;
+};
+
+--[=[
+TODO: Need to test if FF alerts would even work
+
+GTFO.SpellID["1289531"] = {
+  --desc = "Blooming Rot (Rotting Keeper)";
+  instance = 2981;
+  sound = 4;
+  test = true; -- Verify carriers have time to separate before further spread
+};
+
+GTFO.SpellID["1289532"] = {
+  --desc = "Blooming Rot";
+  instance = 2981;
+  sound = 4;
+  test = true; -- Verify secondary carriers benefit from a separate warning
+};
+
+GTFO.SpellID["1250387"] = {
+  --desc = "Heaven's Wrath (Bandalar, Summit Guardian)";
+  instance = 2981;
+  encounter = 3337;
+  sound = 4;
+};
+
+GTFO.SpellID["1290793"] = {
+  --desc = "Chaos Brand (Vaelorian)";
+  instance = 2981;
+  encounter = 3339;
+  sound = 4;
+};
+
+GTFO.SpellID["1290729"] = {
+  --desc = "Fel Kindling (Vaelorian)";
+  instance = 2981;
+  encounter = 3339;
+  sound = 4;
+};
+
+GTFO.SpellID["1313330"] = {
+  --desc = "Arcane Bloom (Astraea)";
+  instance = 2981;
+  encounter = 3339;
+  sound = 4;
+};
+
+GTFO.SpellID["1270650"] = {
+  --desc = "Lunar Fire (Anara Chillwind)";
+  instance = 2981;
+  encounter = 3341;
+  sound = 4;
+};
+
+GTFO.SpellID["1270651"] = {
+  --desc = "Umbral Fire (Anara Chillwind)";
+  instance = 2981;
+  encounter = 3341;
+  sound = 4;
+};
+
+GTFO.SpellID["1298627"] = {
+  --desc = "Reeking Miasma (Gharalis the Abyssal)";
+  instance = 2981;
+  encounter = 3345;
+  sound = 4;
+};
+
+GTFO.SpellID["1269555"] = {
+  --desc = "Soul Rip (Kathris the Haunted)";
+  instance = 2981;
+  encounter = 3346;
+  sound = 4;
+};
+
+GTFO.SpellID["1286298"] = {
+  --desc = "Soul Rip (Kathris the Haunted)";
+  instance = 2981;
+  encounter = 3346;
+  sound = 4;
+};
+
+GTFO.SpellID["1286299"] = {
+  --desc = "Soul Rip (Kathris the Haunted)";
+  instance = 2981;
+  encounter = 3346;
+  sound = 4;
+};
+]=]
+
 
 end
