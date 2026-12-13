@@ -233,9 +233,7 @@ function BaganatorItemViewCommonBackpackViewMixin:UpdateForCharacter(character, 
     return Syndicator.API.GetCharacter(Syndicator.API.GetCurrentCharacter()).bags
   end, Syndicator.Constants.AllBagIndexes)
 
-  if self.refreshState[addonTable.Constants.RefreshReason.ItemData] then
-    self.BagSlots:Update(self.lastCharacter, self.isLive)
-  end
+  self.BagSlots:Update(self.lastCharacter, self.isLive)
 
   local sideSpacing, topSpacing = addonTable.Utilities.GetSpacing()
 

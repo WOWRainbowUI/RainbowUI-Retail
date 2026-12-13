@@ -9,6 +9,7 @@ local event_drivers = {
   TRADE_SKILL_CLOSE = { option = "tradeskill", isOpen = false, default = false },
   SOCKET_INFO_UPDATE = { option = "sockets", isOpen = true, default = false },
   SOCKET_INFO_CLOSE = { option = "sockets", isOpen = false, default = false },
+  CURRENT_SPELL_CAST_CHANGED = { option = "spell_targets_item", isOpen = function() return SpellCanTargetItem() end, default = true},
 }
 local interactions = {
   [IT.GuildBanker] = { option = "guild_bank", default = false },
@@ -106,7 +107,16 @@ function BaganatorOpenCloseMixin:OnEvent(eventName, ...)
       return
     end
     self:ApplyState(details, eventName == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
-  else
+  elseif eventName == "CURRENT_SPELL_CAST_CHANGED" then
+    local details = event_drivers["CURRENT_SPELL_CAST_CHANGED"]
+    if not self.wasCasting and details.isOpen() and not self.autoOpened then
+      self:ApplyState(details, true)
+      self.wasCasting = true
+    elseif self.wasCasting and not details.isOpen() then
+      self:ApplyState(details, false)
+      self.wasCasting = false
+    end
+  elseif eventName ~= "PLAYER_ENTERING_WORLD" then
     local details = event_drivers[eventName]
     self:ApplyState(details, details.isOpen)
   end

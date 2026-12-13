@@ -2,6 +2,8 @@
 local addonTable = select(2, ...)
 addonTable.Config = {}
 
+local SetSV, GetSV
+
 local Refresh = addonTable.Constants.RefreshReason
 local Zone = addonTable.Constants.RefreshZone
 local settings = {
@@ -154,8 +156,8 @@ local function RawSet(name, value)
     local oldValue
     if addonTable.Config.IsCharacterSpecific[name] then
       local characterName = Syndicator.API.GetCurrentCharacter()
-      oldValue = BAGANATOR_CONFIG.CharacterSpecific[name][characterName]
-      BAGANATOR_CONFIG.CharacterSpecific[name][characterName] = value
+      oldValue = GetSV("BAGANATOR_CONFIG").CharacterSpecific[name][characterName]
+      GetSV("BAGANATOR_CONFIG").CharacterSpecific[name][characterName] = value
     else
       oldValue = addonTable.Config.CurrentProfile[name]
       addonTable.Config.CurrentProfile[name] = value
@@ -219,7 +221,7 @@ local addedInstalledNestedToList = {}
 local installedNested = {}
 
 function addonTable.Config.Install(name, defaultValue)
-  if BAGANATOR_CONFIG == nil then
+  if GetSV("BAGANATOR_CONFIG") == nil then
     error("BAGANATOR_CONFIG not initialized")
   elseif name:find("%.") == nil then
     if addonTable.Config.CurrentProfile[name] == nil then
@@ -257,20 +259,20 @@ function addonTable.Config.ResetOne(name)
 end
 
 function addonTable.Config.Reset()
-  BAGANATOR_CONFIG = {
+  SetSV("BAGANATOR_CONFIG",  {
     Profiles = {
       DEFAULT = {},
     },
     CharacterSpecific = {},
     Version = 1,
-  }
+  })
   addonTable.Config.InitializeData()
 end
 
 local function ImportDefaultsToProfile()
   for option, value in pairs(addonTable.Config.Defaults) do
-    if addonTable.Config.IsCharacterSpecific[option] and BAGANATOR_CONFIG.CharacterSpecific[option] == nil then
-      BAGANATOR_CONFIG.CharacterSpecific[option] = {}
+    if addonTable.Config.IsCharacterSpecific[option] and GetSV("BAGANATOR_CONFIG").CharacterSpecific[option] == nil then
+      GetSV("BAGANATOR_CONFIG").CharacterSpecific[option] = {}
     elseif addonTable.Config.CurrentProfile[option] == nil then
       if type(value) == "table" then
         addonTable.Config.CurrentProfile[option] = CopyTable(value)
@@ -282,54 +284,56 @@ local function ImportDefaultsToProfile()
 end
 
 function addonTable.Config.InitializeData()
-  if BAGANATOR_CONFIG == nil then
+  SetSV, GetSV = addonTable.Utilities.SetSV, addonTable.Utilities.GetSV
+
+  if GetSV("BAGANATOR_CONFIG") == nil then
     addonTable.Config.Reset()
     return
   end
 
-  if BAGANATOR_CONFIG.Profiles == nil then
-    BAGANATOR_CONFIG = {
+  if GetSV("BAGANATOR_CONFIG").Profiles == nil then
+    SetSV("BAGANATOR_CONFIG",  {
       Profiles = {
-        DEFAULT = BAGANATOR_CONFIG,
+        DEFAULT = GetSV("BAGANATOR_CONFIG"),
       },
       CharacterSpecific = {},
       Version = 1,
-    }
+    })
   end
 
-  if BAGANATOR_CONFIG.Profiles.DEFAULT == nil then
-    BAGANATOR_CONFIG.Profiles.DEFAULT = {}
+  if GetSV("BAGANATOR_CONFIG").Profiles.DEFAULT == nil then
+    GetSV("BAGANATOR_CONFIG").Profiles.DEFAULT = {}
   end
-  if BAGANATOR_CONFIG.Profiles[BAGANATOR_CURRENT_PROFILE] == nil then
-    BAGANATOR_CURRENT_PROFILE = "DEFAULT"
+  if GetSV("BAGANATOR_CONFIG").Profiles[GetSV("BAGANATOR_CURRENT_PROFILE")] == nil then
+    SetSV("BAGANATOR_CURRENT_PROFILE", "DEFAULT")
   end
 
-  addonTable.Config.CurrentProfile = BAGANATOR_CONFIG.Profiles[BAGANATOR_CURRENT_PROFILE]
+  addonTable.Config.CurrentProfile = GetSV("BAGANATOR_CONFIG").Profiles[GetSV("BAGANATOR_CURRENT_PROFILE")]
   ImportDefaultsToProfile()
 end
 
 function addonTable.Config.GetProfileNames()
-  return GetKeysArray(BAGANATOR_CONFIG.Profiles)
+  return GetKeysArray(GetSV("BAGANATOR_CONFIG").Profiles)
 end
 
 function addonTable.Config.MakeProfile(newProfileName, clone)
   assert(tIndexOf(addonTable.Config.GetProfileNames(), newProfileName) == nil, "Existing Profile")
   if clone then
-    BAGANATOR_CONFIG.Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
+    GetSV("BAGANATOR_CONFIG").Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
   else
-    BAGANATOR_CONFIG.Profiles[newProfileName] = {}
+    GetSV("BAGANATOR_CONFIG").Profiles[newProfileName] = {}
   end
   addonTable.Config.ChangeProfile(newProfileName)
 end
 
 function addonTable.Config.DeleteProfile(profileName)
-  assert(profileName ~= "DEFAULT" and profileName ~= BAGANATOR_CURRENT_PROFILE)
+  assert(profileName ~= "DEFAULT" and profileName ~= GetSV("BAGANATOR_CURRENT_PROFILE"))
 
-  BAGANATOR_CONFIG.Profiles[profileName] = nil
+  GetSV("BAGANATOR_CONFIG").Profiles[profileName] = nil
 end
 
 function addonTable.Config.DumpCurrentProfile()
-  local tmp = CopyTable(BAGANATOR_CONFIG.Profiles[BAGANATOR_CURRENT_PROFILE])
+  local tmp = CopyTable(GetSV("BAGANATOR_CONFIG").Profiles[GetSV("BAGANATOR_CURRENT_PROFILE")])
   for key in pairs(addonTable.Config.IsCharacterSpecific) do
     tmp[key] = nil
   end
@@ -341,7 +345,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
 
   local changedOptions = {}
   local refreshState = {}
-  local newProfile = BAGANATOR_CONFIG.Profiles[newProfileName]
+  local newProfile = GetSV("BAGANATOR_CONFIG").Profiles[newProfileName]
   local oldProfile = comparisonData or addonTable.Config.CurrentProfile
 
   for name, value in pairs(oldProfile) do
@@ -354,7 +358,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
   tAppendAll(changedOptions, installedNested)
 
   addonTable.Config.CurrentProfile = newProfile
-  BAGANATOR_CURRENT_PROFILE = newProfileName
+  SetSV("BAGANATOR_CURRENT_PROFILE", newProfileName)
 
   ImportDefaultsToProfile()
 
@@ -374,7 +378,7 @@ function addonTable.Config.Get(name, characterName)
     return addonTable.Config.Defaults[name]
   elseif name:find("%.") == nil then
     if addonTable.Config.IsCharacterSpecific[name] then
-      local value = BAGANATOR_CONFIG.CharacterSpecific[name][characterName or Syndicator.API.GetCurrentCharacter()]
+      local value = GetSV("BAGANATOR_CONFIG").CharacterSpecific[name][characterName or Syndicator.API.GetCurrentCharacter()]
       if value == nil then
         return addonTable.Config.Defaults[name]
       else
