@@ -29,6 +29,7 @@ select(2, ...).L = setmetatable({
     ["bossBadgeTips"] = "A small yellow \"!\" with a black outline in the top-left corner|of every Boss/Role Debuffs icon.",
     ["dispelBadge"] = "Mark dispellable debuffs with \"+\"",
     ["dispelBadgeTips"] = "Debuffs your current spec can dispel get a small white \"+\"|with a black outline in the top-right corner.|Applies to every category shown here.",
+    ["showTooltipTips"] = "Hover an icon to see that aura's tooltip.|Drawn by the game itself, so it works in combat too.|The icons stay click-through.",
     -- fix from MiliUI: Important Debuffs duration options
     ["shortDebuffsTips"] = "NPC debuffs Blizzard left out of every category above\nthat last no longer than the set seconds (bomb markers and the like).\nShown first, one icon at most.\nThe Debuffs indicator keeps showing them too.",
     ["durationLimitTips"] = "Boss/Role and Priority debuffs lasting longer than the set seconds,\nor with no duration, are left out of this indicator.\nCrowd controls and dispellable debuffs are never limited.\nWhile on, the Debuffs indicator shows every Boss/Role and Priority debuff.",
@@ -164,12 +165,12 @@ select(2, ...).L = setmetatable({
         end
     end
 })
--- RainbowUI: aura flag audit messages.
+-- RainbowUI: retain existing audit locale lookups.
 local L = select(2, ...).L
-L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"
-L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"
 L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"] = "Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"
 L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "Custom buff \"%s\": %d spells (cast only by me: %s)"
-L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."
 L["Yes"] = "Yes"
+L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"
 L["No"] = "No"
+L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."
+L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"
