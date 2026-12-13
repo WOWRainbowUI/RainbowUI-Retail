@@ -37,6 +37,7 @@ function addonTable.Display.EnergyBarMixin:SetUnit(unit)
       self.powerKind = numKind
 
       self:RegisterUnitEvent("UNIT_POWER_UPDATE", self.unit)
+      self:RegisterUnitEvent("UNIT_POWER_FREQUENT", self.unit)
       self:RegisterUnitEvent("UNIT_MAXPOWER", self.unit)
       self:UpdateValue()
 
@@ -87,6 +88,8 @@ function addonTable.Display.EnergyBarMixin:Strip()
 end
 
 function addonTable.Display.EnergyBarMixin:UpdateValue()
+  self:SetScript("OnUpdate", nil)
+
   local maxPower = UnitPowerMax(self.unit, self.powerKind)
   local currentPower = UnitPower(self.unit, self.powerKind)
 
@@ -99,5 +102,5 @@ function addonTable.Display.EnergyBarMixin:UpdateValue()
 end
 
 function addonTable.Display.EnergyBarMixin:OnEvent()
-  self:UpdateValue()
+  self:SetScript("OnUpdate", self.UpdateValue)
 end

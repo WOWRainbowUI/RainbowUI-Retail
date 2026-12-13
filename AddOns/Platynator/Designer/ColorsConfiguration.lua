@@ -1128,6 +1128,7 @@ addonTable.Designer.ColorsConfig = {
         energy = GetColor("fff700"),
         mana = GetColor("00aaff"),
         rage = GetColor("ff5500"),
+        focus = GetColor("FF7A30"),
       }
     },
     entries = {
@@ -1159,6 +1160,16 @@ addonTable.Designer.ColorsConfig = {
         end,
         getter = function(details)
           return details.colors.mana
+        end,
+      },
+      {
+        label = addonTable.Locales.FOCUS,
+        kind = "colorPicker",
+        setter = function(details, value)
+          details.colors.focus = value
+        end,
+        getter = function(details)
+          return details.colors.focus
         end,
       },
     },
