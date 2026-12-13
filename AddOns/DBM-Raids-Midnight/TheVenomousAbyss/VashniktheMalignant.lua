@@ -1,7 +1,7 @@
 local mod	= DBM:NewMod(2882, "DBM-Raids-Midnight", 1, 1320)
 --local L		= mod:GetLocalizedStrings()--Nothing to localize for blank mods
 
-mod:SetRevision("20261026012050")
+mod:SetRevision("20261211051903")
 mod:SetCreatureID(259181)
 mod:SetEncounterID(3455)
 --mod:SetHotfixNoticeRev(20250823000000)
@@ -215,7 +215,7 @@ do
 		local timerExact = eventInfo.duration
 		local timer = math.floor(timerExact + 0.5)
 		if not badStateDetected then
-			if self:IsNormal() then
+			if self:IsEasy() then
 				timersNormal(self, timer, timerExact, eventID)
 			else
 				timersHard(self, timer, timerExact, eventID)

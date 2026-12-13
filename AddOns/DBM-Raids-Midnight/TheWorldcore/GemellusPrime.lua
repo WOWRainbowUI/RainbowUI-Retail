@@ -1,6 +1,9 @@
+if DBM:GetTOC() < 120200 then return end
+
 local mod = DBM:NewMod(2907, "DBM-Raids-Midnight", 5, 1327)
 
-mod:SetRevision("20261207035227")
+mod:SetRevision("20261213020350")
+mod.logsNeeded = true
 mod:SetEncounterID(3545)
 mod:SetZone(3051)
 
