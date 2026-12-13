@@ -50,10 +50,6 @@ addonTable.Utilities.OnAddonLoaded("Baganator", function()
     return
   end
 
-  if SYNDICATOR_DATA then
-    BAGANATOR_DATA = nil
-  end
-
   addonTable.Config.InitializeData()
   addonTable.SlashCmd.Initialize()
 

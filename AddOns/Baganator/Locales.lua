@@ -191,6 +191,7 @@ L["FORGE_OF_BONDS"] = "Forge of Bonds"
 L["CHARACTER_PANEL"] = "Character Panel"
 L["ITEM_UPGRADE"] = "Item Upgrade"
 L["CATALYST"] = "Catalyst"
+L["SPELL_TARGETING_ITEM"] = "Spell Targeting Item"
 
 L["TRANSFER"] = "Transfer"
 L["TRANSFER_BANK_VIEW_TOOLTIP_TEXT"] = "Move searched for items out from the bank into the bags."
@@ -464,6 +465,7 @@ L["TOGGLE"] = "Toggle"
 L["CLEAR_RECENTS"] = "Clear Recents"
 
 local L = Locales.zhTW
+L["SPELL_TARGETING_ITEM"] = "對物品施放法術"
 L["SECTION_KEYRING"] = "鑰匙圈"
 L["TOGGLE"] = "切換"
 L["CLEAR_RECENTS"] = "清除最近項目"
@@ -875,6 +877,7 @@ L["LEGACY_SKIN"] = "你有舊的外觀插件 "
 L["NO_LONGER_NEEDED"] = " 已經不再需要了，請將它刪除。多角色背包本身現已包含外觀。"
 
 local L = Locales.zhCN
+L["SPELL_TARGETING_ITEM"] = "对物品施放法术"
 L["SECTION_KEYRING"] = "钥匙链"
 L["TOGGLE"] = "切换"
 L["CLEAR_RECENTS"] = "清除最近项目"

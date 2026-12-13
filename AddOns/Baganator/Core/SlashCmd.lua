@@ -51,7 +51,7 @@ function addonTable.SlashCmd.Config(optionName, value1, ...)
 end
 
 function addonTable.SlashCmd.Reset()
-  BAGANATOR_CONFIG = nil
+  addonTable.Utilities.SetSV("BAGANATOR_CONFIG", nil)
   ReloadUI()
 end
 
