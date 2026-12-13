@@ -24,6 +24,9 @@ local GetBagItems = ConsumableMemory.GetBagItems
 local IsCategoryVisibleForContent = BR.Visibility.IsCategoryVisibleForContent
 local HandSlot = BR.HandSlot
 local IsFreeConsumableVisible = BR.Visibility.IsFreeConsumableVisible
+local GetContentType = GameContext.GetContentType
+local NarrowedContent = BR.NarrowedContent
+local ChargeCountText = BR.ChargeCountText
 local Auras = BR.Auras
 local UnitHasBuff = Auras.Has
 local PlayerAuraByIcon = Auras.PlayerAuraByIcon
@@ -231,11 +234,22 @@ end
 ---@field visible boolean
 ---@field visibleNoReadyCheck boolean
 ---@field freeVisible boolean
----@field freeContentVisible boolean
 ---@field delveFoodOnly? boolean
+---@field contentType ContentType
+---@field narrowed? table<string, ConsumableContent>
 
 ---@type ConsumableRefresh
-local refresh = { visible = false, visibleNoReadyCheck = false, freeVisible = false, freeContentVisible = false }
+local refresh = { visible = false, visibleNoReadyCheck = false, freeVisible = false, contentType = "openWorld" }
+
+-- A scenario reads the dungeon row of a grid, so the narrowing matches the content type, not the row.
+---@type table<ConsumableContent, table<ContentType, true>>
+local NARROWED_CONTENT = {}
+for content, rows in pairs(BR.CONSUMABLE_CONTENT_ROWS) do
+    NARROWED_CONTENT[content] = {}
+    for _, row in ipairs(rows) do
+        NARROWED_CONTENT[content][row] = true
+    end
+end
 
 ---@type CategoryHandler
 local handler = {
@@ -244,25 +258,30 @@ local handler = {
     prepare = function(ctx)
         local db = ctx.db
         refresh.visible = IsCategoryVisibleForContent("consumable")
-        -- Delve food ignores the consumable ready-check-only filter (still respects content gates)
         local visibleNoReadyCheck = IsCategoryVisibleForContent("consumable", true)
         refresh.visibleNoReadyCheck = visibleNoReadyCheck
-        refresh.delveFoodOnly = db.defaults and db.defaults.delveFoodOnly and GameContext.IsInDelve()
-        local freeMode = db.defaults and db.defaults.freeConsumableMode or "override"
-        refresh.freeVisible = freeMode == "override" and IsFreeConsumableVisible(db) or false
-        -- In follow mode, healthstones use consumable category content gates (without ready check)
-        refresh.freeContentVisible = freeMode == "follow" and visibleNoReadyCheck or false
+        refresh.delveFoodOnly = db.defaults.delveFoodOnly and GameContext.IsInDelve()
+        refresh.contentType = GetContentType()
+        refresh.narrowed = db.consumableContent
+        if db.defaults.freeConsumableMode == "override" then
+            refresh.freeVisible = IsFreeConsumableVisible(db)
+        else
+            refresh.freeVisible = visibleNoReadyCheck
+        end
     end,
     ---@param buff ConsumableBuff
     gate = function(buff)
-        local catVisible = buff.ignoresReadyCheckFilter and refresh.visibleNoReadyCheck or refresh.visible
-        if
-            not (
-                catVisible
-                or (refresh.freeVisible and IsFreeConsumable(buff))
-                or (buff.freeConsumable and refresh.freeContentVisible)
-            )
-        then
+        local visible
+        if IsFreeConsumable(buff) then
+            visible = refresh.freeVisible
+        else
+            visible = buff.ignoresReadyCheckFilter and refresh.visibleNoReadyCheck or refresh.visible
+            local content = NarrowedContent(refresh.narrowed, buff.groupId or buff.key)
+            if content and not NARROWED_CONTENT[content][refresh.contentType] then
+                return false
+            end
+        end
+        if not visible then
             return false
         end
         return (not buff.casterClass or HasCasterForBuff(buff.casterClass))
@@ -277,15 +296,9 @@ local handler = {
         end
         if shouldShow then
             out.state = "missing"
-        elseif
-            buff.key == "healthstone"
-            and buff.itemMaxCharges
-            and itemCount
-            and db.defaults
-            and db.defaults.healthstoneLowStock
-        then
-            if itemCount <= (db.defaults.healthstoneThreshold or 1) then
-                out.state, out.text = "lowStock", itemCount .. "/" .. buff.itemMaxCharges
+        elseif buff == BR.CHARGED_CONSUMABLE and itemCount and db.defaults.healthstoneLowStock then
+            if itemCount <= db.defaults.healthstoneThreshold then
+                out.state, out.text = "lowStock", ChargeCountText(itemCount, buff.itemMaxCharges)
             end
         else
             out.state, out.remaining = "present", remainingTime

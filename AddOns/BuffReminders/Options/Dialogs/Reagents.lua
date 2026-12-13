@@ -9,7 +9,7 @@ end
 -- ============================================================================
 -- REAGENT EDITOR (inline section)
 -- ============================================================================
--- One count stepper per reagent, grouped by class in two columns. A reagent that
+-- One count field per reagent, grouped by class in two columns. A reagent that
 -- two classes use shows in both groups and stores one count.
 
 local L = BR.L
@@ -27,7 +27,7 @@ local GROUP_GAP = 10
 local COLUMN_GAP = 16
 local RESET_GAP = 6
 local RESET_HEIGHT = 22
-local STEPPER_MAX = 200
+local COUNT_MAX = 200
 
 ---@param reagent ForeverReagent
 ---@return string
@@ -93,7 +93,7 @@ local function BuildInline(parent, opts)
             return BR.Config.Get("defaults.reagentRestedOnly") ~= false
         end,
         disabledReason = L["DisabledReason.ReagentDropWarning"],
-        tooltip = { title = dropLabel, desc = L["Options.Reagent.DropWarning.Desc"]:format(seconds) },
+        tooltip = { title = dropLabel, desc = L["Options.Reagent.DropWarning.Desc"] },
         onChange = function(checked)
             BR.Config.Set("defaults.reagentDropWarning", checked)
         end,
@@ -111,8 +111,9 @@ local function BuildInline(parent, opts)
     local gridTop = y - CHECKBOX_HEIGHT * 2 - NOTE_GAP - noteH - NOTE_GAP
     local colWidth = (width - COLUMN_GAP) / 2
     local columnY = { gridTop, gridTop }
-    local stepperWidth = 32 + 30 + 16
-    local labelWidth = colWidth - stepperWidth
+    -- The fields end on the right of their column.
+    local fieldRoom = Components.NumberFieldWidth(0, { L["Common.Off"], tostring(COUNT_MAX) })
+    local labelWidth = colWidth - fieldRoom - Components.LABEL_GAP
 
     for _, group in ipairs(ClassGroups()) do
         -- Each group goes to the shorter column.
@@ -129,14 +130,14 @@ local function BuildInline(parent, opts)
 
         for _, reagent in ipairs(group.reagents) do
             local rank = reagent.ranks[1]
-            local holder = Components.NumericStepper(parent, {
+            local holder = Components.NumberField(parent, {
                 label = ReagentLabel(rank),
                 labelWidth = labelWidth,
                 min = 0,
-                max = STEPPER_MAX,
+                max = COUNT_MAX,
                 step = 1,
                 formatValue = function(val)
-                    return val == 0 and L["Options.Reagent.Off"] or tostring(val)
+                    return val == 0 and L["Common.Off"] or tostring(val)
                 end,
                 get = function()
                     return BR.Config.Get(ThresholdPath(reagent)) or reagent.warnBelow
@@ -144,7 +145,7 @@ local function BuildInline(parent, opts)
                 onChange = function(val)
                     -- The default stays nil in the DB, so a later change of warnBelow applies.
                     BR.Config.Set(ThresholdPath(reagent), val ~= reagent.warnBelow and val or nil)
-                    -- A shared reagent has a stepper in each of its class groups.
+                    -- A shared reagent has a field in each of its class groups.
                     if #reagent.classes > 1 then
                         Components.RefreshAll()
                     end
@@ -162,7 +163,7 @@ local function BuildInline(parent, opts)
 
     local gridBottom = math.min(columnY[1], columnY[2]) + GROUP_GAP
 
-    local resetBtn = CreateButton(parent, L["Options.Reagent.Reset"], function()
+    local resetBtn = CreateButton(parent, L["Common.ResetToDefault"], function()
         for _, reagent in ipairs(BR.REAGENTS) do
             if BR.Config.Get(ThresholdPath(reagent)) ~= nil then
                 BR.Config.Set(ThresholdPath(reagent), nil)

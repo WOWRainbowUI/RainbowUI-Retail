@@ -34,6 +34,7 @@ local BR = ns
 
 local tinsert = table.insert
 local GetTime = GetTime
+local OverlayTextOf = BR.OverlayTextOf
 
 local TargetMemory = BR.TargetMemory
 local GameContext = BR.GameContext
@@ -171,11 +172,11 @@ end
 ---@param db BRProfile
 ---@return boolean
 function BuffGates.PassesReadyCheck(buff, db)
-    local mode = buff.readyCheckMode
+    local settingKey = buff.readyCheckSetting
+    local mode = settingKey and db.defaults[settingKey] or buff.readyCheckMode
     if not mode or GameContext.IsInReadyCheck() then
         return true
     end
-    mode = BuffGates.Resolve(mode)
     if mode == "always" then
         return true
     end
@@ -361,6 +362,9 @@ end
 -- Item charges change with no event of their own, so the low-stock warning looks
 -- again on this cadence while it shows.
 local CHARGE_RECHECK = 3
+-- A low stock glows like a buff that runs out.
+---@type GlowKind
+Reminders.LOW_STOCK_GLOW = "expiring"
 
 ---Seconds until the earliest time-driven display change found by the last
 ---refresh, or nil when nothing tracked expires.
@@ -464,7 +468,7 @@ local function EmitEntry(entry, buff)
     end
     if state == "glow" then
         if BuffGates.GlowShows(buff) then
-            SetEntryText(entry, buff.overlayTextFn and buff.overlayTextFn() or buff.overlayText)
+            SetEntryText(entry, OverlayTextOf(buff))
         end
     elseif state == "missing" then
         local ready, readyIn
@@ -475,7 +479,7 @@ local function EmitEntry(entry, buff)
             end
         end
         if ready ~= false then
-            local text = out.text or (buff.overlayTextFn and buff.overlayTextFn() or buff.overlayText)
+            local text = out.text or OverlayTextOf(buff)
             SetEntryText(entry, text)
             if lead then
                 NoteTimedChange(out.remaining, lead, out.nextSlack)
@@ -486,7 +490,7 @@ local function EmitEntry(entry, buff)
         entry.displayType = "count"
         entry.countText = out.text
         if state == "lowStock" then
-            entry.glowKindOverride = "expiring"
+            entry.glowKindOverride = Reminders.LOW_STOCK_GLOW
             -- A refill keeps the stone in its slot, so no bag event fires.
             NoteChangeIn(CHARGE_RECHECK)
         elseif lead then

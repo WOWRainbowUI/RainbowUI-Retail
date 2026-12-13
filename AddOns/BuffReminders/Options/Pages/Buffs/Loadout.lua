@@ -9,8 +9,8 @@ end
 -- ============================================================================
 -- LOADOUT REMINDERS PAGE
 -- ============================================================================
--- The rule-list editor of the loadout reminders. The styling of the category is on its
--- Categories tab.
+-- The rule-list editor of the loadout reminders. The styling of the category is on the
+-- Categories page.
 
 local L = BR.L
 local Components = BR.Components
@@ -100,7 +100,7 @@ local function FillRowBody(body, key, rule, onEdit, onDelete)
     deleteBtn:SetSize(ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT)
     deleteBtn:SetPoint("RIGHT", 0, 0)
 
-    local editBtn = CreateButton(body, L["CustomBuff.EditShort"], onEdit)
+    local editBtn = CreateButton(body, L["Common.Edit"], onEdit)
     editBtn:SetSize(ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT)
     editBtn:SetPoint("RIGHT", deleteBtn, "LEFT", -ACTION_BUTTON_GAP, 0)
 

@@ -71,15 +71,17 @@ local INSTANCE_CONTENT = {
     keystones = true,
 }
 
+local DEMONS = BR.WarlockDemons
+
 ---@type PetSpells
 local PET_SPELLS = {
     callPet = { 883, 83242, 83243, 83244, 83245 },
     stableSlots = true,
     demonFlyout = 10,
-    demonChoices = { "imp", "voidwalker", "felhunter", "sayaad" },
+    demonChoices = { DEMONS.imp, DEMONS.voidwalker, DEMONS.felhunter, DEMONS.sayaad },
     -- Felhunter first for its interrupt.
-    demonPreference = { "felhunter", "imp", "voidwalker", "sayaad" },
-    felguard = 30146,
+    demonPreference = { DEMONS.felhunter, DEMONS.imp, DEMONS.voidwalker, DEMONS.sayaad },
+    felguard = DEMONS.felguard.spellID,
     unbreakableBond = 1223323,
     felDomination = 333889,
 }
@@ -283,7 +285,7 @@ local BUFF_TABLES = {
             levelRequired = 13,
             overlayText = L["Overlay.NoSoulstone"],
             chatRequestable = true,
-            readyCheckMode = BR.BuffGateSettings.SoulstoneReadyCheck,
+            readyCheckSetting = "soulstoneVisibility",
             target = "ally",
             copies = "own",
             expiryWarning = "never",
@@ -674,7 +676,7 @@ local BUFF_TABLES = {
         {
             icons = { textures = { 135862 } }, -- Summon Water Elemental
             key = "frostMagePet",
-            name = L["Buff.WaterElemental"],
+            name = L["Pet.WaterElemental"],
             class = "MAGE",
             overlayText = L["Overlay.NoPet"],
             requireSpecId = Spec.MageFrost,
@@ -726,6 +728,7 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoRune"],
             groupId = "rune",
             consumableCategory = "rune",
+            ownContentGate = "reusable",
             disabledInCompetitivePvP = true,
         },
         -- Delve food, from Brann or Valeera inside a delve
@@ -740,6 +743,7 @@ local BUFF_TABLES = {
                 return defaults and defaults.delveFoodTimer and "only" or nil
             end,
             entryWindow = "delve",
+            ownContentGate = "delve",
             expiryWarning = "never", -- The 10-minute buff is too short for the expiration thresholds.
             visibilityCondition = function()
                 return BR.GameContext.IsInDelve()
@@ -807,7 +811,7 @@ local BUFF_TABLES = {
             groupId = "healthstone",
             icons = { textures = { 538745 } }, -- Healthstone icon
             freeConsumable = true,
-            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
+            readyCheckSetting = "healthstoneVisibility",
             chatRequestable = true,
             clickMacro = function()
                 local spellID = (GetNumGroupMembers() > 0 and IsInInstance()) and 29893 or 6201
@@ -836,12 +840,6 @@ local BUFF_TABLES = {
             visibilityCondition = function()
                 local ct = BR.GameContext.GetContentType()
                 if ct == "openWorld" or ct == "housing" then
-                    return false
-                end
-                local filter = BR.Config.Get("defaults.mageFoodContent", "all")
-                if filter == "dungeon" and ct ~= "dungeon" then
-                    return false
-                elseif filter == "raid" and ct ~= "raid" then
                     return false
                 end
                 return BR.GameContext.GetPlayerRole() == "HEALER"
