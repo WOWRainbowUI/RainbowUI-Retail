@@ -331,3 +331,10 @@ L["FIT_TEXT_DESC"] = "将设置的文字大小视为上限，并在小图标上�
 
 L["ForeverAuras"] = "ForeverAuras"
 L["FOREVERAURAS_DESC"] = "设置 ForeverAuras 图标及克隆图标的倒计时样式。倒计时显示与扫掠动画仍由 ForeverAuras 控制。"
+
+L["Debuffs Directly Below the Frame"] = "减益效果紧贴框体下方"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "在暴雪目标和焦点框体正下方，以独立的一行排列减益效果。"
+L["Buff Placement"] = "增益效果位置"
+L["Follow Blizzard's Setting"] = "跟随暴雪设置"
+L["Always Above the Frame"] = "始终位于框体上方"
+L["Below Debuffs"] = "减益效果下方"

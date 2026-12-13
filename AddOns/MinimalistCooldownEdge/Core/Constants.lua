@@ -50,6 +50,12 @@ C.Categories = {
     PartyRaidRetired = "partyRaidRetired",
 }
 
+C.UnitFrameBuffPlacement = {
+    Blizzard = "blizzard",
+    Above = "above",
+    BelowDebuffs = "belowDebuffs",
+}
+
 C.CooldownManagerViewers = {
     Essential = "essential",
     Utility = "utility",
@@ -209,6 +215,8 @@ C.Defaults = {
         -- no longer applies; these mirror its historical default.
         OnlyMineDebuffs = true,
         OnlyMineBuffs = false,
+        DebuffsBelowFrame = false,
+        BuffPlacement = C.UnitFrameBuffPlacement.Blizzard,
         -- Blizzard anchors the Target/Focus spell bar under its own aura
         -- container, which MiniCE suppresses. Re-anchor it below the MiniCE
         -- aura rows so it stops overlapping them.

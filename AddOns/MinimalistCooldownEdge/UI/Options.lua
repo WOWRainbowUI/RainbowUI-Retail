@@ -79,6 +79,7 @@ local ANCHOR_OPTIONS = {
 }
 
 local PLAYER_AURA_TYPE = C.PlayerAuraTypes
+local UNIT_FRAME_BUFF_PLACEMENT = C.UnitFrameBuffPlacement
 
 -- =========================================================================
 -- HELPERS  – DRY accessor builders to eliminate repetitive get/set closures
@@ -467,6 +468,11 @@ end
 
 local function IsCategoryStylingBlocked(key)
     return MCE:IsCategoryBlockedByAddonConflict(key)
+end
+
+local function IsUnitFrameDebuffLayoutHidden()
+    local adapter = MCE:GetModule("UnitFrameAdapter", true)
+    return not adapter or not adapter:SupportsDebuffLayout()
 end
 
 local function GetCategoryConflictWarning(key)
@@ -1150,6 +1156,29 @@ local function CreateCategoryOptions(order, name, key, desc)
                         desc = L["UNITFRAME_ONLY_MINE_BUFFS_DESC"],
                         get = CatGet(key, "onlyMineBuffs", false),
                         set = CatSet(key, "onlyMineBuffs"),
+                    },
+                    debuffsBelowFrame = {
+                        type = "toggle", order = 3, width = "full",
+                        name = L["Debuffs Directly Below the Frame"],
+                        desc = L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"],
+                        get = CatGet(key, "debuffsBelowFrame", C.Defaults.Unitframe.DebuffsBelowFrame),
+                        set = CatSet(key, "debuffsBelowFrame"),
+                        hidden = IsUnitFrameDebuffLayoutHidden,
+                    },
+                    buffPlacement = {
+                        type = "select", order = 4, width = "full",
+                        name = L["Buff Placement"],
+                        values = {
+                            [UNIT_FRAME_BUFF_PLACEMENT.Blizzard] = L["Follow Blizzard's Setting"],
+                            [UNIT_FRAME_BUFF_PLACEMENT.Above] = L["Always Above the Frame"],
+                            [UNIT_FRAME_BUFF_PLACEMENT.BelowDebuffs] = L["Below Debuffs"],
+                        },
+                        get = CatGet(key, "buffPlacement", C.Defaults.Unitframe.BuffPlacement),
+                        set = CatSet(key, "buffPlacement"),
+                        hidden = function()
+                            return IsUnitFrameDebuffLayoutHidden()
+                                or MCE.db.profile.categories[key].debuffsBelowFrame ~= true
+                        end,
                     },
                 },
             } or nil,

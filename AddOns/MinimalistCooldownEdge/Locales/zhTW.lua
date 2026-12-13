@@ -381,3 +381,10 @@ L["FIT_TEXT_DESC"] = "將設定的文字大小視為上限，並在小圖示上�
 
 L["ForeverAuras"] = "ForeverAuras"
 L["FOREVERAURAS_DESC"] = "設定 ForeverAuras 圖示與複製圖示的倒數樣式。倒數顯示與掃掠動畫仍由 ForeverAuras 控制。"
+
+L["Debuffs Directly Below the Frame"] = "減益效果緊貼框架下方"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "在暴雪目標和焦點框架正下方，以獨立的一列排列減益效果。"
+L["Buff Placement"] = "增益效果位置"
+L["Follow Blizzard's Setting"] = "跟隨暴雪設定"
+L["Always Above the Frame"] = "固定在框架上方"
+L["Below Debuffs"] = "減益效果下方"

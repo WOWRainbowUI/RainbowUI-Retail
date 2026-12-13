@@ -1,3 +1,8 @@
+## 4.7.9 - Target and Focus Debuff Rows
+
+- Added a Unit Frames option for a dedicated debuff row directly below Blizzard's target and focus frames.
+- Added buff placement choices for the new layout (follow Blizzard, always above the frame, or below debuffs).
+
 ## 4.7.8 - Action Bar Cooldowns in Combat Fix
 
 - Fixed action bar cooldowns staying blank in combat with Bartender4, ElvUI, Dominos and BetterBlizzFrames on WoW 12.1.7.
