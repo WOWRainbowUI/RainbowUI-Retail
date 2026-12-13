@@ -1,7 +1,9 @@
 # GatherMate2
 
-## [1.52.7](https://github.com/Nevcairiel/GatherMate2/tree/1.52.7) (2026-11-13)
-[Full Changelog](https://github.com/Nevcairiel/GatherMate2/compare/1.52.6...1.52.7) [Previous Releases](https://github.com/Nevcairiel/GatherMate2/releases)
+## [1.52.8](https://github.com/Nevcairiel/GatherMate2/tree/1.52.8) (2026-12-12)
+[Full Changelog](https://github.com/Nevcairiel/GatherMate2/compare/1.52.7...1.52.8) [Previous Releases](https://github.com/Nevcairiel/GatherMate2/releases)
 
-- Tweak import dialog  
-- Add Forever-exclusive nodes  
+- Update TOC  
+- Add Chunk of Amber for Forever  
+    Fixes #72  
+- Slightly upscale the GatherMate2 icon  

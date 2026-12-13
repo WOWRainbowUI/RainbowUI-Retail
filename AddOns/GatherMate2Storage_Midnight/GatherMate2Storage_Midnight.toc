@@ -1,11 +1,11 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## Title: GatherMate2: Storage for Midnight
 ## Author: nevcairiel
 ## Group: GatherMate2
 ## IconTexture: Interface\AddOns\GatherMate2\Artwork\Icon.tga
 ## Dependencies: GatherMate2
 ## AllowLoadGameType: standard
-## Version: 1.52.7
+## Version: 1.52.8
 ## X-Category: Map
 ## LoadSavedVariablesFirst: 1
 ## SavedVariables: GatherMate2HerbDBMN, GatherMate2MineDBMN, GatherMate2FishDBMN, GatherMate2GasDBMN, GatherMate2TreasureDBMN, GatherMate2ArchaeologyDBMN, GatherMate2LoggingDBMN
@@ -16,6 +16,5 @@
 ## Notes-zhTW: GatherMate2: Storage for Midnight |n|n儲存至暗之夜的採集資料。
 ## Category-zhTW: 專業
 ## DefaultState: disabled
-
 
 ..\GatherMate2\LoadAddOnStorage.lua
