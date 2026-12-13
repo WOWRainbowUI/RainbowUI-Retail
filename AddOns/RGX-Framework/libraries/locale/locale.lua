@@ -73,7 +73,7 @@ function Locale:NewLocale(addonName, locale, isDefault)
     -- Reload idempotency: reuse the existing table for a (addon, locale)
     -- pair so SafeLoad-style re-registration does not wipe translations.
     if bucket[locale] ~= nil then
-        return bucket[locale]
+        return bucket[locale] or nil
     end
 
     local t

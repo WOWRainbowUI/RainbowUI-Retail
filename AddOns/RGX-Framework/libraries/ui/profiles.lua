@@ -61,9 +61,12 @@ function UI:CreateProfilesPanel(parent, opts)
     -- Name dialog for Create/Rename: small framework dialog with an editbox
     -- and confirm. Errors and empty names report through the panel status.
     local nameDialog, nameInput, nameCommit
-    local function openNameDialog(title, commit)
-        if not nameDialog then
+    local function showNameDialog(title, commit)
+        local appearance = self:_PopupAppearanceKey()
+        if not nameDialog or nameDialog._appearance ~= appearance then
+            if nameDialog then nameDialog:Hide() end
             nameDialog = self:CreateConfigDialog(parent, { title = title, width = 320, height = 130 })
+            nameDialog._appearance = appearance
             nameDialog:SetPoint("CENTER", parent, "CENTER", 0, 0)
             nameInput = CreateFrame("EditBox", nil, nameDialog, "InputBoxTemplate")
             nameInput:SetSize(220, 26)
@@ -109,6 +112,9 @@ function UI:CreateProfilesPanel(parent, opts)
         nameCommit = commit
         card._nameDialog = nameDialog
         nameDialog:Show()
+    end
+    local function openNameDialog(title, commit)
+        self:_WithPopupTheme(parent, function() showNameDialog(title, commit) end)
     end
     card.openNameDialog = openNameDialog
 
@@ -190,12 +196,15 @@ function UI:CreateProfilesPanel(parent, opts)
     local profileLabel = self:CreateLabel(content, { text = "Profile", color = "accent" })
     profileLabel:SetPoint("TOPLEFT", highlight, "TOPRIGHT", 8, 0)
     local deleteDialog, pendingDelete
-    local function requestDelete(name)
+    local function showDeleteDialog(name)
         if name == "Default" then return end
         if type(RGX.SafeCloseDropDownMenus) == "function" then RGX:SafeCloseDropDownMenus() end
         pendingDelete = name
-        if not deleteDialog then
+        local appearance = self:_PopupAppearanceKey()
+        if not deleteDialog or deleteDialog._appearance ~= appearance then
+            if deleteDialog then deleteDialog:Hide() end
             deleteDialog = self:CreateConfigDialog(parent, { title = "Delete Profile", width = 320, height = 140 })
+            deleteDialog._appearance = appearance
             deleteDialog:SetFrameStrata("FULLSCREEN_DIALOG")
             deleteDialog:SetPoint("CENTER", parent, "CENTER", 0, 0)
             deleteDialog.message = self:CreateLabel(deleteDialog, { text = "", width = 288 })
@@ -218,6 +227,9 @@ function UI:CreateProfilesPanel(parent, opts)
         end
         deleteDialog.message:SetText("Delete profile \"" .. name .. "\"?")
         deleteDialog:Show()
+    end
+    local function requestDelete(name)
+        self:_WithPopupTheme(parent, function() showDeleteDialog(name) end)
     end
     -- Reference-styled dropdown trigger from the shared dropdowns module.
     local picker = dropdowns:CreateNestedDropdown(content, {

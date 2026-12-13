@@ -914,8 +914,66 @@ function UI:CreateAddonHeader(parent, opts)
     end
 
     local leftX, rightX = opts.icon and 62 or 14, -14
+    local action = opts.headerAction
+    local defaultDebug = false
+    -- Every addon panel carries a header debug/bug action, even before the
+    -- addon wires its own diagnostics. Consumers replace it by passing
+    -- headerAction (or onDebug) and can suppress it with debugAction = false.
+    if action == nil and opts.debugAction ~= false then
+        action = {
+            icon = opts.debugIcon or "Interface\\AddOns\\RGX-Framework\\media\\debug.tga",
+            tooltip = opts.debugTooltip or "Debug",
+            onClick = type(opts.onDebug) == "function" and opts.onDebug or function()
+                if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+                    DEFAULT_CHAT_FRAME:AddMessage("|cff8b1538RGX|r Debug is not wired for this addon yet.")
+                end
+            end,
+        }
+        opts.headerAction = action
+        defaultDebug = true
+    end
+    local hasAction = type(action) == "table" and type(action.onClick) == "function"
+    if hasAction then
+        local anchor = CreateFrame("Frame", nil, header)
+        local actionX = opts.hasCloseButton and -26 or rightX
+        anchor:SetSize(14, 14)
+        anchor:SetPoint("RIGHT", header, "TOPRIGHT", actionX, -16)
+        header.actionButton = self:CreateConfigButton(anchor, {
+            point = "CENTER", relativePoint = "CENTER", x = 0, y = 0,
+            width = 14, height = 14, icon = action.icon, texCoords = action.texCoords,
+            desaturate = action.desaturate, tooltip = action.tooltip, onClick = action.onClick,
+        })
+        rightX = actionX - 20
+        if defaultDebug then
+            header.debugButton = header.actionButton
+        end
+    end
+
+    -- Left-hand text is anchored to the right column only after that column
+    -- has been built: reserving the header centre clipped long subtitles with
+    -- an ellipsis even when the right column was one short version string.
+    local pendingLeftTexts = {}
+    local function PlaceHeaderText(text, side, y)
+        if side == "LEFT" then
+            text:SetPoint("LEFT", header, "TOPLEFT", leftX, y)
+            if hasAction then
+                pendingLeftTexts[#pendingLeftTexts + 1] = { text = text, y = y }
+            end
+        else
+            -- Right column: anchor the right edge only. Single-line text is
+            -- drawn from the string's left edge, so pairing it with a left
+            -- anchor at the header centre made "by ..." and "RGX Mods" end
+            -- short of the version instead of flush right.
+            text:SetPoint("RIGHT", header, "TOPRIGHT", rightX, y)
+        end
+        if hasAction then
+            text:SetJustifyH(side)
+            text:SetWordWrap(false)
+        end
+    end
+
     local title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("LEFT", header, "TOPLEFT", leftX, -16)
+    PlaceHeaderText(title, "LEFT", -16)
     title:SetJustifyV("MIDDLE")
     local function TitleText()
         if type(opts.title) == "function" then
@@ -932,7 +990,7 @@ function UI:CreateAddonHeader(parent, opts)
 
     if opts.subtitle then
         local sub = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        sub:SetPoint("LEFT", header, "TOPLEFT", leftX, -30)
+        PlaceHeaderText(sub, "LEFT", -30)
         sub:SetJustifyV("MIDDLE")
         sub:SetText(opts.subtitle)
         sub:SetTextColor(D:Unpack("subtext"))
@@ -962,7 +1020,7 @@ function UI:CreateAddonHeader(parent, opts)
 
     if website then
         local site = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        site:SetPoint("LEFT", header, "TOPLEFT", leftX, -44)
+        PlaceHeaderText(site, "LEFT", -44)
         site:SetJustifyV("MIDDLE")
         site:SetText(website)
         site:SetTextColor(D:Unpack("text"))
@@ -974,7 +1032,7 @@ function UI:CreateAddonHeader(parent, opts)
     if version ~= "" then
         if not version:match("^v") then version = "v" .. version end
         local ver = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        ver:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -16)
+        PlaceHeaderText(ver, "RIGHT", -16)
         ver:SetJustifyV("MIDDLE")
         ver:SetJustifyH("RIGHT")
         ver:SetText(version)
@@ -992,7 +1050,7 @@ function UI:CreateAddonHeader(parent, opts)
 
     if author then
         local auth = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        auth:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -30)
+        PlaceHeaderText(auth, "RIGHT", -30)
         auth:SetJustifyV("MIDDLE")
         auth:SetJustifyH("RIGHT")
         auth:SetText("by " .. tostring(author))
@@ -1003,12 +1061,31 @@ function UI:CreateAddonHeader(parent, opts)
 
     if brand then
         local mark = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        mark:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -44)
+        PlaceHeaderText(mark, "RIGHT", -44)
         mark:SetJustifyV("MIDDLE")
         mark:SetJustifyH("RIGHT")
         mark:SetText(brand)
         ApplyDefaultFont(mark)
         header._brandLink = LinkifyHeaderText(mark, brandUrl, "RGX Mods", copyPanel)
+    end
+
+    if hasAction then
+        -- Reserve exactly what the right column occupies (plus a small gap).
+        -- The previous hard-coded centre anchor shortened the title/subtitle
+        -- with "..." on every panel that used a header action.
+        local reserve = 0
+        for _, rightText in ipairs({ header.version, header._authorLink, header._brandLink }) do
+            if type(rightText) == "table" and type(rightText.GetStringWidth) == "function" then
+                local ok, width = pcall(rightText.GetStringWidth, rightText)
+                if ok and type(width) == "number" then
+                    reserve = math.max(reserve, width)
+                end
+            end
+        end
+        local bound = rightX - math.max(24, reserve + 10)
+        for _, entry in ipairs(pendingLeftTexts) do
+            entry.text:SetPoint("RIGHT", header, "TOPRIGHT", bound, entry.y)
+        end
     end
 
     header._copyPanel = copyPanel
@@ -1056,13 +1133,16 @@ local function CreateOptionsPanel(UI, opts)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
-    local _sidebarIcon  = opts.icon or GetMeta(tAddonName, "IconTexture")
-    local _sidebarTitle = opts.sidebarTitle or (type(opts.title) == "string" and opts.title) or tAddonName
-    local _sidebarName  = _sidebarIcon
-        and format("|T%s:16:16:0:0|t %s", _sidebarIcon, _sidebarTitle)
-        or  _sidebarTitle
-    panel.name = _sidebarName
-    panel.settingsCategoryName = _sidebarName
+    local sidebarName = opts.sidebarTitle or (type(opts.title) == "string" and opts.title) or tAddonName
+    if opts.sidebarIcon ~= false then
+        local sidebarIcon = opts.icon or GetMeta(tAddonName, "IconTexture")
+        if sidebarIcon then
+            -- Settings draws the texture inline in its category label.
+            sidebarName = format("|T%s:16:16:0:-6|t %s", sidebarIcon, sidebarName)
+        end
+    end
+    panel.name = sidebarName
+    panel.settingsCategoryName = sidebarName
     panel.tabs     = {}
     panel.contents = {}
     panel.theme    = opts.theme or opts.colors
@@ -1092,11 +1172,14 @@ local function CreateOptionsPanel(UI, opts)
         author = opts.author, authorEmail = opts.authorEmail,
         brand = opts.brand, brandUrl = opts.brandUrl,
         version = opts.version, style = opts.style,
+        onVersionClick = opts.onVersionClick, headerAction = opts.headerAction,
+        hasCloseButton = opts.closeButton ~= false and not opts.openInSettings,
     })
     panel._accentLine = header._accentLine
     panel._titleText = header._titleText
     panel._titleResolver = header._titleResolver
     panel._versionText = header._versionText
+    panel.headerActionButton = header.actionButton
     panel._websiteLink = header._websiteLink
     panel._authorLink = header._authorLink
     panel._brandLink = header._brandLink
@@ -1268,13 +1351,19 @@ end
         local run = fn
         if panel.style and D and type(D.WithStyle) == "function" and type(D.GetStyleId) == "function"
             and D:GetStyleId() ~= panel.style then
-            run = function() D:WithStyle(panel.style, fn) end
+            run = function() return D:WithStyle(panel.style, fn) end
         end
         if type(panel.theme) == "table" then
-            D:WithTheme(panel.theme, run)
+            return D:WithTheme(panel.theme, run)
         else
-            run()
+            return run()
         end
+    end
+    panel._withPopupTheme = function(fn)
+        if not panel._brand and type(D.WithAddonTheme) == "function" then
+            return D:WithAddonTheme(panel.theme, panel.style, fn)
+        end
+        return withPanelTheme(fn)
     end
 
     local bannerQueued = false

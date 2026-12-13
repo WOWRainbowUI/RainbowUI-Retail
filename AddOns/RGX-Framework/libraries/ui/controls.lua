@@ -1408,9 +1408,11 @@ function UI:CreateConfigButton(anchor, opts)
     button:SetPoint(point, relativeTo, relativePoint, opts.x or 6, opts.y or 0)
     local gear = button:CreateTexture(nil, "ARTWORK")
     gear:SetAllPoints()
-    gear:SetTexture("Interface\\WorldMap\\Gear_64.png")
-    gear:SetTexCoord(0, 0.5, 0, 0.5)
-    gear:SetDesaturated(true)
+    gear:SetTexture(opts.icon or "Interface\\WorldMap\\Gear_64.png")
+    local texCoords = opts.texCoords or (opts.icon and { 0, 1, 0, 1 }) or { 0, 0.5, 0, 0.5 }
+    gear:SetTexCoord(unpack(texCoords))
+    local desaturate = opts.desaturate ~= false
+    gear:SetDesaturated(desaturate)
     button.gear = gear
     button:SetScript("OnEnter", function(self)
         gear:SetDesaturated(false)
@@ -1421,7 +1423,7 @@ function UI:CreateConfigButton(anchor, opts)
         end
     end)
     button:SetScript("OnLeave", function()
-        gear:SetDesaturated(true)
+        gear:SetDesaturated(desaturate)
         if GameTooltip then GameTooltip:Hide() end
     end)
     local onClick = opts.onClick
@@ -1439,12 +1441,37 @@ function UI:CreateConfigButton(anchor, opts)
     return button
 end
 
+-- Deferred dialogs resolve the owner again at open time so suite overrides and
+-- changes made since the panel was built use the same scope as panel content.
+function UI:_WithPopupTheme(owner, build)
+    while owner do
+        if owner._withPopupTheme then
+            return owner._withPopupTheme(build)
+        end
+        if owner._brand and type(owner._brand.Build) == "function" then
+            return owner._brand:Build(build)
+        end
+        owner = type(owner.GetParent) == "function" and owner:GetParent() or nil
+    end
+    return build()
+end
+
+function UI:_PopupAppearanceKey()
+    local D = RGX:GetDesign()
+    if not D then return "" end
+    local primaryR, primaryG, primaryB = D:Unpack("primary")
+    local accentR, accentG, accentB = D:Unpack("accent")
+    return string.format("%s:%s:%.17g:%.17g:%.17g:%.17g:%.17g:%.17g",
+        type(D.GetStyleId) == "function" and D:GetStyleId() or "",
+        D.cornerStyle or "", primaryR, primaryG, primaryB, accentR, accentG, accentB)
+end
+
 -- Titled configuration dialog for a control's advanced settings: design-skinned
 -- frame with the framework close button and an optional Reset action.
 -- opts: title (required), width/height (default 420x260), onReset (function),
 -- onShow (function), strata (default "FULLSCREEN_DIALOG"), hidden (bool).
 -- Consumers populate the returned frame; show it from a CreateConfigButton.
-function UI:CreateConfigDialog(parent, opts)
+local function CreateConfigDialog(self, parent, opts)
     opts = opts or {}
     local D = RGX:GetDesign()
     local dialog
@@ -1530,23 +1557,32 @@ function UI:CreateConfigDialog(parent, opts)
     return dialog
 end
 
--- Themed StaticPopup replacement: one shared confirm dialog with a message
+function UI:CreateConfigDialog(parent, opts)
+    return self:_WithPopupTheme(parent, function()
+        return CreateConfigDialog(self, parent, opts)
+    end)
+end
+
+-- Themed StaticPopup replacement: one visible confirm dialog with a message
 -- plus Confirm/Cancel, ESC-closable, reconfigured on every call so a popup
 -- never needs a consumer-side StaticPopupDialogs table.
 -- UI:Confirm({ title = "Reset", message = "Are you sure?",
 --     confirm = "Yes", cancel = "No", onConfirm = fn,
 --     width = 340, height = 160 })
-function UI:Confirm(opts)
-    opts = opts or {}
+local function ShowConfirm(self, opts)
     local width, height = opts.width or 340, opts.height or 160
-    local dialog = self._confirmDialog
-    if not dialog then
-        dialog = self:CreateConfigDialog(UIParent, {
-            name = "RGXConfirmDialog",
-            title = opts.title or "Confirm",
-            width = width, height = height,
-        })
-        dialog:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    local host = self._confirmHost
+    if not host then
+        host = CreateFrame("Frame", "RGXConfirmDialog", UIParent)
+        host:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        host:SetSize(1, 1)
+        host:SetScript("OnHide", function()
+            if self._confirmDialog and self._confirmDialog:IsShown() then
+                self._confirmDialog:Hide()
+            end
+        end)
+        self._confirmHost = host
+        self._confirmDialogs = {}
         if type(UISpecialFrames) == "table" then
             local listed = false
             for _, name in ipairs(UISpecialFrames) do
@@ -1554,15 +1590,26 @@ function UI:Confirm(opts)
             end
             if not listed then table.insert(UISpecialFrames, "RGXConfirmDialog") end
         end
+    end
+
+    local appearance = self:_PopupAppearanceKey()
+    local dialog = self._confirmDialogs[appearance]
+    if not dialog then
+        dialog = CreateConfigDialog(self, host, {
+            title = opts.title or "Confirm",
+            width = width, height = height,
+        })
+        dialog:SetPoint("CENTER", host, "CENTER", 0, 0)
         dialog.message = self:CreateLabel(dialog, {
-            text = "", width = math.max(1, (opts.width or 340) - 32),
+            text = "", width = math.max(1, width - 32),
         })
         dialog.message:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, -44)
         dialog.confirmButton = self:CreateButton(dialog, {
             text = opts.confirm or "Confirm", width = 84, height = 22,
             onClick = function()
-                dialog:Hide()
                 local cb = dialog._onConfirm
+                dialog._onConfirm = nil
+                dialog:Hide()
                 if type(cb) == "function" then
                     local ok, err = pcall(cb)
                     if not ok and RGX and type(RGX.Error) == "function" then
@@ -1575,8 +1622,16 @@ function UI:Confirm(opts)
             text = opts.cancel or "Cancel", width = 84, height = 22,
             onClick = function() dialog:Hide() end,
         })
-        self._confirmDialog = dialog
+        self._confirmDialogs[appearance] = dialog
+        dialog:HookScript("OnHide", function()
+            if self._confirmDialog == dialog and host:IsShown() then host:Hide() end
+        end)
     end
+    if self._confirmDialog and self._confirmDialog ~= dialog then
+        self._confirmDialog:Hide()
+        self._confirmDialog._onConfirm = nil
+    end
+    self._confirmDialog = dialog
     dialog:SetSize(width, height)
     if dialog.titleText then dialog.titleText:SetText(opts.title or "Confirm") end
     dialog.message:SetWidth(math.max(1, width - 32))
@@ -1594,8 +1649,16 @@ function UI:Confirm(opts)
     dialog.cancelButton:ClearAllPoints()
     dialog.cancelButton:SetPoint("LEFT", dialog.confirmButton, "RIGHT", 8, 0)
     dialog._onConfirm = opts.onConfirm
+    host:Show()
     dialog:Show()
     return dialog
+end
+
+function UI:Confirm(opts)
+    opts = opts or {}
+    return self:_WithPopupTheme(opts.parent, function()
+        return ShowConfirm(self, opts)
+    end)
 end
 
 --[[============================================================================
