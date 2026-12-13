@@ -23,6 +23,7 @@ local Plain = BR.Secret.Plain
 local ResolveAnchorFrame = BR.ResolveAnchorFrame
 
 local GetCategorySettings = BR.Helpers.GetCategorySettings
+local ContainerAnchor = BR.Display.ContainerAnchor
 local IsCategorySplit = BR.Helpers.IsCategorySplit
 local IsIconDetached = BR.Helpers.IsIconDetached
 
@@ -108,7 +109,6 @@ local ANCHOR_TO_CENTER = {
 
 -- InitializeMovers sets these at runtime.
 local ResolveAnchorParent
-local EXT_DIRECTION_ANCHORS
 
 local EDIT_MODE_DIM_ALPHA = 0.3
 
@@ -171,17 +171,7 @@ local function SavePosition(catKey, x, y)
 
     local container = catKey == "main" and BR.Display.mainFrame or BR.Display.categoryFrames[catKey]
     if container then
-        local settings = GetCategorySettings(catKey)
-        local direction = settings.growDirection
-        local anchor = DIRECTION_ANCHORS[direction]
-        container:ClearAllPoints()
-        local extFrame, extPoint = ResolveAnchorParent(catKey)
-        if extFrame then
-            local extAnchor = EXT_DIRECTION_ANCHORS[extPoint] and EXT_DIRECTION_ANCHORS[extPoint][direction] or anchor
-            container:SetPoint(extAnchor, extFrame, extPoint, x, y)
-        else
-            container:SetPoint(anchor, UIParent, "CENTER", x, y)
-        end
+        BR.Display.AnchorContainer(container, catKey, x, y)
     end
 
     PositionMoverFrame(catKey)
@@ -286,17 +276,14 @@ end
 ---@return Frame relativeTo
 ---@return string relativePoint
 local function CategoryMoverOffsets(mover, catKey)
-    local direction = GetCategorySettings(catKey).growDirection
-    local anchor = DIRECTION_ANCHORS[direction]
-
-    local extFrame, extPoint = ResolveAnchorParent(catKey)
-    if extFrame then
-        local extAnchor = EXT_DIRECTION_ANCHORS[extPoint] and EXT_DIRECTION_ANCHORS[extPoint][direction] or anchor
+    local extAnchor, extFrame, extPoint = ContainerAnchor(catKey)
+    if extFrame and extPoint then
         local x, y = AnchoredOffsets(mover, extAnchor, extFrame, extPoint)
         if x and y then
             return x, y, extAnchor, extFrame, extPoint
         end
     end
+    local anchor = DIRECTION_ANCHORS[GetCategorySettings(catKey).growDirection]
 
     -- With no anchor frame, or one with no rect, the offsets are relative to UIParent.
     local px, py = UIParent:GetCenter()
@@ -1305,8 +1292,8 @@ end
 local function CreateMoverFrame(catKey, displayName)
     local ApplyFont = BR.DisplayFonts.Apply
     local catSettings = GetCategorySettings(catKey)
-    local iconSize = catSettings.iconSize or 64
-    local iconWidth = catSettings.iconWidth or iconSize
+    local iconSize = catSettings.iconSize
+    local iconWidth = catSettings.iconWidth
 
     local mover = CreateFrame("Frame", nil, UIParent)
     mover:SetSize(iconWidth, iconSize)
@@ -1338,23 +1325,15 @@ local function CreateMoverFrame(catKey, displayName)
     -- re-applies the label font on every VisualsRefresh.
     function mover:UpdateSize()
         local settings = GetCategorySettings(catKey)
-        local size = settings.iconSize or 64
-        self:SetSize(settings.iconWidth or size, size)
+        local size = settings.iconSize
+        self:SetSize(settings.iconWidth, size)
         ApplyFont(self.label, 11)
         ApplyFont(self.anchorText, 11)
     end
 
     local pos = GetSavedPosition(catKey)
-    local initDirection = GetCategorySettings(catKey).growDirection
-    local initAnchor = DIRECTION_ANCHORS[initDirection]
-    local extFrame, extPoint = ResolveAnchorParent(catKey)
-    if extFrame then
-        local extAnchor = EXT_DIRECTION_ANCHORS[extPoint] and EXT_DIRECTION_ANCHORS[extPoint][initDirection]
-            or initAnchor
-        mover:SetPoint(extAnchor, extFrame, extPoint, pos.x, pos.y)
-    else
-        mover:SetPoint(initAnchor, UIParent, "CENTER", pos.x, pos.y)
-    end
+    local point, extFrame, extPoint = ContainerAnchor(catKey)
+    mover:SetPoint(point, extFrame or UIParent, extPoint or "CENTER", pos.x, pos.y)
 
     BR.SetupTooltip(mover, L["Mover.BuffAnchor"], L["Mover.DragTooltip"])
 
@@ -1405,17 +1384,9 @@ PositionMoverFrame = function(catKey)
         return
     end
     local pos = GetSavedPosition(catKey)
-    local settings = GetCategorySettings(catKey)
-    local direction = settings.growDirection
-    local anchor = DIRECTION_ANCHORS[direction]
+    local point, extFrame, extPoint = ContainerAnchor(catKey)
     mover:ClearAllPoints()
-    local extFrame, extPoint = ResolveAnchorParent(catKey)
-    if extFrame then
-        local extAnchor = EXT_DIRECTION_ANCHORS[extPoint] and EXT_DIRECTION_ANCHORS[extPoint][direction] or anchor
-        mover:SetPoint(extAnchor, extFrame, extPoint, pos.x, pos.y)
-    else
-        mover:SetPoint(anchor, UIParent, "CENTER", pos.x, pos.y)
-    end
+    mover:SetPoint(point, extFrame or UIParent, extPoint or "CENTER", pos.x, pos.y)
     if coordPopup and not coordPopup.xEdit:HasFocus() and not coordPopup.yEdit:HasFocus() then
         -- Keep the text that the user edits.
         SyncPopupCoords(catKey, pos.x, pos.y)
@@ -1502,16 +1473,9 @@ local function CreateDetachedMover(key, displayName)
 
     local ApplyFont = BR.DisplayFonts.Apply
     local buffFrame = BR.Display.frames[key]
-    local effectiveCat = "main"
-    if buffFrame then
-        local cat = buffFrame.buffCategory
-        if IsCategorySplit(cat) or BR.Config.HasCustomAppearance(cat) then
-            effectiveCat = cat
-        end
-    end
-    local catSettings = GetCategorySettings(effectiveCat)
-    local iconSize = catSettings.iconSize or 64
-    local iconWidth = catSettings.iconWidth or iconSize
+    local catSettings = GetCategorySettings(buffFrame and buffFrame.buffCategory or "main")
+    local iconSize = catSettings.iconSize
+    local iconWidth = catSettings.iconWidth
 
     local mover = CreateFrame("Frame", nil, UIParent)
     mover:SetSize(iconWidth, iconSize)
@@ -1544,16 +1508,9 @@ local function CreateDetachedMover(key, displayName)
     -- re-applies the label font on every VisualsRefresh.
     function mover:UpdateSize()
         local bf = BR.Display.frames[key]
-        local eCat = "main"
-        if bf then
-            local c = bf.buffCategory
-            if IsCategorySplit(c) or BR.Config.HasCustomAppearance(c) then
-                eCat = c
-            end
-        end
-        local s = GetCategorySettings(eCat)
-        local sz = s.iconSize or 64
-        self:SetSize(s.iconWidth or sz, sz)
+        local s = GetCategorySettings(bf and bf.buffCategory or "main")
+        local sz = s.iconSize
+        self:SetSize(s.iconWidth, sz)
         ApplyFont(self.label, 11)
         ApplyFont(self.anchorText, 11)
     end
@@ -1605,7 +1562,6 @@ end
 
 local function InitializeMovers()
     ResolveAnchorParent = BR.Display.ResolveAnchorParent
-    EXT_DIRECTION_ANCHORS = BR.EXT_DIRECTION_ANCHORS
 
     moverFrames["main"] = CreateMoverFrame("main", GetMainFrameLabel())
     lastDirection["main"] = GetCategorySettings("main").growDirection
@@ -1715,8 +1671,8 @@ local function ConvertDirectionPositions()
             local oldAnchor = DIRECTION_ANCHORS[oldDir]
             local newAnchor = DIRECTION_ANCHORS[dir]
             local pos = GetSavedPosition(catKey)
-            local size = settings.iconSize or 64
-            local w = settings.iconWidth or size
+            local size = settings.iconSize
+            local w = settings.iconWidth
             local nx, ny = ConvertPosition(oldAnchor, newAnchor, pos.x, pos.y, w, size)
             SavePosition(catKey, nx, ny)
         end

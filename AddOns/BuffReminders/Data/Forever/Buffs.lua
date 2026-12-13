@@ -26,26 +26,14 @@ local REPAIR_LABEL = L["Overlay.RepairLabel"]
 local REAGENT_LABEL = L["Overlay.ReagentLabel"]
 local REAGENTS_TEXT = L["Overlay.Reagents"]
 
--- Forever has no housing, scenarios or arenas, and all its dungeons have one difficulty.
--- The raid map holds the raid difficultyIDs that Forever raids use.
+-- Forever has no housing, scenarios or arenas. Each of its dungeons and raids has one difficulty.
 ---@type InstanceContent
 local INSTANCE_CONTENT = {
     contentTypes = { "openWorld", "dungeon", "raid", "pvp" },
-    difficulties = {
-        raid = { "raid40", "raid20" },
-    },
-    difficultyIDs = {
-        raid = {
-            [9] = "raid40",
-            [186] = "raid40",
-            [148] = "raid20",
-            [185] = "raid20",
-            [226] = "raid20",
-        },
-    },
+    difficulties = {},
+    difficultyIDs = {},
     titles = {
         dungeon = L["Content.AnyDungeon"],
-        pvp = L["Content.Battlegrounds"],
     },
     legacyLoot = false,
     keystones = false,
@@ -71,17 +59,19 @@ local DEFAULT_POISON_PREFERENCES = {
 
 ---@type PoisonColumn[]
 local POISON_COLUMNS = {
-    { key = "mainHand", label = L["Options.PoisonMainHand"] },
-    { key = "offHand", label = L["Options.PoisonOffHand"] },
+    { key = "mainHand", label = L["Common.MainHand"] },
+    { key = "offHand", label = L["Common.OffHand"] },
 }
+
+local DEMONS = BR.WarlockDemons
 
 ---@type PetSpells
 local PET_SPELLS = {
     callPet = { 883 },
     demonSummons = { 688, 697, 712, 713, 691 }, -- Imp, Voidwalker, Succubus, Incubus, Felhunter
-    demonChoices = { "imp", "voidwalker", "succubus", "incubus", "felhunter" },
+    demonChoices = { DEMONS.imp, DEMONS.voidwalker, DEMONS.succubus, DEMONS.incubus, DEMONS.felhunter },
     -- Voidwalker first for solo play. Felhunter is learned at level 30, Imp at level 1.
-    demonPreference = { "voidwalker", "felhunter", "imp", "succubus", "incubus" },
+    demonPreference = { DEMONS.voidwalker, DEMONS.felhunter, DEMONS.imp, DEMONS.succubus, DEMONS.incubus },
     felDomination = 18708,
 }
 
@@ -527,7 +517,7 @@ local BUFF_TABLES = {
             levelRequired = 18, -- Create Soulstone (Minor)
             overlayText = L["Overlay.NoSoulstone"],
             chatRequestable = true,
-            readyCheckMode = BR.BuffGateSettings.SoulstoneReadyCheck,
+            readyCheckSetting = "soulstoneVisibility",
             target = "allyOrSelf", -- solo, a warlock stones itself
             copies = "own",
             castSpellID = CREATE_SOULSTONE,
@@ -874,6 +864,10 @@ local BUFF_TABLES = {
                 17627, -- Distilled Wisdom
                 17628, -- Supreme Power
                 17629, -- Chromatic Resistance
+                1293740, -- Natural Accuracy
+                1293741, -- Natural Aggression
+                1293742, -- Natural Precision
+                1293743, -- Natural Swiftness
                 17624, -- Petrification
             },
             icons = { spells = { 17626, 17627, 17628, 17629 } },
@@ -914,7 +908,6 @@ local BUFF_TABLES = {
                 18191, -- Increased Stamina (Windblossom Berries)
                 18125, -- Blessed Sunfruit
                 18141, -- Blessed Sunfruit Juice
-                15852, -- Dragonbreath Chili
             },
             buffIconID = 136000,
             icons = { textures = { 133943 } },
@@ -951,7 +944,7 @@ local BUFF_TABLES = {
             groupId = "healthstone",
             icons = { textures = { 135230 } },
             freeConsumable = true,
-            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
+            readyCheckSetting = "healthstoneVisibility",
             chatRequestable = true,
             clickMacro = function()
                 return CastHighestKnownMacro(CREATE_HEALTHSTONE)
@@ -970,7 +963,7 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoGem"],
             icons = { textures = { 134128 } },
             freeConsumable = true,
-            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
+            readyCheckSetting = "manaGemVisibility",
             visibilityCondition = function()
                 return BR.GameContext.PLAYER_CLASS == "MAGE"
                     and BR.GameContext.Spells.FirstKnown(CONJURE_MANA_GEM) ~= nil
@@ -979,6 +972,7 @@ local BUFF_TABLES = {
                 return CastHighestKnownMacro(CONJURE_MANA_GEM)
             end,
         },
+        Take("misc"),
         Take("scroll"),
         -- Create Soulstone has no cooldown, so a stone can wait in the bags while the last one is on a target.
         {

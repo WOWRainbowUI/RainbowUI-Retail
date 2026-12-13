@@ -5,8 +5,8 @@ local BR = ns
 -- ============================================================================
 -- CUSTOM BUFFS PAGE
 -- ============================================================================
--- The entry-list editor of the custom buffs. The styling of the category is on its
--- Categories tab.
+-- The entry-list editor of the custom buffs. The styling of the category is on the
+-- Categories page.
 
 local L = BR.L
 local Components = BR.Components
@@ -73,7 +73,7 @@ local function FillRowBody(body, key, buff, onEdit, onDelete)
     deleteBtn:SetSize(ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT)
     deleteBtn:SetPoint("RIGHT", 0, 0)
 
-    local editBtn = CreateButton(body, L["CustomBuff.EditShort"], onEdit)
+    local editBtn = CreateButton(body, L["Common.Edit"], onEdit)
     editBtn:SetSize(ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT)
     editBtn:SetPoint("RIGHT", deleteBtn, "LEFT", -ACTION_BUTTON_GAP, 0)
 
@@ -121,7 +121,7 @@ local function Build(content, scrollFrame)
             BR.Options.Dialogs.CustomBuff.Show(nil, render)
         end,
         secondaryButton = {
-            label = L["CustomBuff.Share.Import"],
+            label = L["Common.Import"],
             width = 90,
             onClick = function(render)
                 BR.Options.Dialogs.CustomBuffShare.ShowImport(render)
@@ -156,6 +156,5 @@ end
 
 BR.Options.Pages.custom = {
     title = L["Category.CustomBuffs"],
-    showMasqueBanner = true,
     Build = Build,
 }

@@ -32,8 +32,6 @@ local BR = ns
 ---@field normal? boolean
 ---@field heroic? boolean
 ---@field mythic? boolean
----@field raid40? boolean
----@field raid20? boolean
 
 ---@class ScenarioDifficulty
 ---@field delves? boolean
@@ -44,19 +42,20 @@ local BR = ns
 ---@field bg? boolean
 
 ---@class ContentVisibility
----@field openWorld boolean
----@field dungeon boolean
----@field scenario boolean
----@field raid boolean
----@field housing boolean
----@field pvp boolean
+---@field openWorld? boolean
+---@field dungeon? boolean
+---@field scenario? boolean
+---@field raid? boolean
+---@field housing? boolean
+---@field pvp? boolean
 ---@field hideInPvPMatch? boolean
 ---@field pvpType? PvPType
 ---@field scenarioDifficulty? ScenarioDifficulty
 ---@field dungeonDifficulty? DungeonDifficulty
 ---@field raidDifficulty? RaidDifficulty
 
----@alias CategoryVisibility table<CategoryName, ContentVisibility>
+---@alias ContentVisibilityLeaf ContentType|"hideInPvPMatch"
+---@alias DifficultyTableKey "pvpType"|"scenarioDifficulty"|"dungeonDifficulty"|"raidDifficulty"
 
 ---@class BuffRemindersDB
 ---@field dbVersion? integer
@@ -107,24 +106,8 @@ BR.SHADOWFORM_SPELL_ID = BR.ByClient({ retail = 232698, forever = 15473 })
 -- Icon of the eating channel aura, the same for all food types.
 BR.EATING_AURA_ICON = BR.ByClient({ retail = 133950, forever = 134062 })
 
----@type ReadyCheckMode
-BR.SOULSTONE_DEFAULT_VISIBILITY = BR.ByClient({ retail = "readyCheck", forever = "readyCheckSolo" })
-
 -- Each function reads a user setting into the value of a gate field of a buff definition.
 BR.BuffGateSettings = {}
-
----@return ReadyCheckMode
-function BR.BuffGateSettings.SoulstoneReadyCheck()
-    local defaults = BR.profile.defaults
-    return defaults and defaults.soulstoneVisibility or BR.SOULSTONE_DEFAULT_VISIBILITY
-end
-
----@return ReadyCheckMode
-function BR.BuffGateSettings.HealthstoneReadyCheck()
-    local defaults = BR.profile.defaults
-    local mode = defaults and defaults.healthstoneVisibility or "readyCheck"
-    return (mode == "readyCheck" or mode == "casterOnly") and mode or "always"
-end
 
 ---@return CombatVisibility?
 function BR.BuffGateSettings.RepairCombat()
@@ -153,13 +136,16 @@ function BR.Client.GetSpecID()
     return GetSpecializationInfo(specIndex), specIndex
 end
 
----The specializations of the player class, in spec index order. Empty on WoW Forever.
+---The specializations of the player class, in spec index order. On WoW Forever, the two talent groups.
 ---@return { index: number, name: string }[]
 function BR.Client.ListPlayerSpecs()
-    local specs = {}
     if BR.CLIENT == BR.ClientType.Forever then
-        return specs
+        return {
+            { index = 1, name = BR.L["Core.TalentGroup.Primary"] },
+            { index = 2, name = BR.L["Core.TalentGroup.Secondary"] },
+        }
     end
+    local specs = {}
     for i = 1, GetNumSpecializations() do
         local _, name = GetSpecializationInfo(i)
         if name then
@@ -394,6 +380,7 @@ local RootSettings = {
     druidIgnoreTravelForm = "DisplayRefresh", -- recompute wrong-form state, then render
     requestBuffInChat = "DisplayRefresh", -- A request reminder shows only while requests are on
     chatRequestCooldown = false, -- Read live
+    showLoginMessages = false,
 }
 
 -- Per-category settings (path = categorySettings.{category}.{key})
@@ -401,11 +388,11 @@ local RootSettings = {
 local CategorySettingKeys = {
     -- Appearance (visual properties)
     iconSize = "VisualsRefresh",
+    squareIcon = "VisualsRefresh",
     iconWidth = "VisualsRefresh",
     iconZoom = "VisualsRefresh",
     borderSize = "VisualsRefresh",
     countTextSize = "VisualsRefresh",
-    missingTextSize = "VisualsRefresh",
     iconAlpha = "VisualsRefresh",
     textAlpha = "VisualsRefresh",
     textColor = "VisualsRefresh",
@@ -413,18 +400,52 @@ local CategorySettingKeys = {
     expirationThreshold = "DisplayRefresh",
     spacing = "LayoutRefresh",
     layoutDirection = "LayoutRefresh",
+    iconsPerRow = "LayoutRefresh",
+    wrapDirection = "LayoutRefresh",
+    lineSpacing = "LayoutRefresh",
     anchorFrame = "LayoutRefresh",
     anchorPoint = "LayoutRefresh",
     -- Layout
     priority = "LayoutRefresh",
+    -- Icon labels
+    showCount = "VisualsRefresh",
+    countZone = "VisualsRefresh",
+    countX = "VisualsRefresh",
+    countY = "VisualsRefresh",
+    showTimer = "VisualsRefresh",
+    timerTextSize = "VisualsRefresh",
+    timerZone = "VisualsRefresh",
+    timerX = "VisualsRefresh",
+    timerY = "VisualsRefresh",
+    showStatusWord = "VisualsRefresh",
+    statusWordTextSize = "VisualsRefresh",
+    statusWordZone = "VisualsRefresh",
+    statusWordX = "VisualsRefresh",
+    statusWordY = "VisualsRefresh",
+    showCaption = "VisualsRefresh",
+    captionContent = "VisualsRefresh",
+    captionTextSize = "VisualsRefresh",
+    captionZone = "VisualsRefresh",
+    captionX = "VisualsRefresh",
+    captionY = "VisualsRefresh",
+    showStackCount = "VisualsRefresh",
+    stackCountTextSize = "VisualsRefresh",
+    stackCountZone = "VisualsRefresh",
+    stackCountX = "VisualsRefresh",
+    stackCountY = "VisualsRefresh",
+    showItemDetails = "VisualsRefresh",
+    itemDetailsTextSize = "VisualsRefresh",
+    itemDetailsZone = "VisualsRefresh",
+    itemDetailsX = "VisualsRefresh",
+    itemDetailsY = "VisualsRefresh",
+    showBadge = "VisualsRefresh",
+    badgeTextSize = "VisualsRefresh",
+    badgeZone = "VisualsRefresh",
+    badgeX = "VisualsRefresh",
+    badgeY = "VisualsRefresh",
+    showQualityIcon = "VisualsRefresh",
     -- Behavior
-    showBuffReminder = "VisualsRefresh",
-    showText = "VisualsRefresh",
     showDescriptionTooltips = "VisualsRefresh", -- Toggles hover capture vs click-through
-    -- Toggles
-    useCustomAppearance = "VisualsRefresh",
-    useCustomGlow = "VisualsRefresh",
-    useCustomInteraction = "VisualsRefresh",
     -- Per-category glow style overrides (expiring)
     glowType = "VisualsRefresh",
     glowColor = "VisualsRefresh",
@@ -460,9 +481,10 @@ local CategorySettingKeys = {
     missingGlowYOffset = "VisualsRefresh",
     split = "FramesReparent",
     position = false, -- No auto-refresh, saved directly by movers
-    clickable = false,
+    clickable = "VisualsRefresh",
     clickableHighlight = false,
     showOnlyOnReadyCheck = "DisplayRefresh",
+    subIconSide = "LayoutRefresh",
 }
 
 -- Defaults settings (path = defaults.{key})
@@ -470,18 +492,31 @@ local CategorySettingKeys = {
 local DefaultSettingKeys = {
     -- Appearance
     iconSize = "VisualsRefresh",
+    squareIcon = "VisualsRefresh",
     iconWidth = "VisualsRefresh",
     iconZoom = "VisualsRefresh",
     borderSize = "VisualsRefresh",
     iconStyle = "VisualsRefresh",
-    countTextSize = "VisualsRefresh",
-    missingTextSize = "VisualsRefresh",
-    captionTextSize = "VisualsRefresh",
     iconAlpha = "VisualsRefresh",
     textAlpha = "VisualsRefresh",
     textColor = "VisualsRefresh",
     spacing = "LayoutRefresh",
-    growDirection = "LayoutRefresh",
+    -- Icon labels
+    showTimer = "VisualsRefresh",
+    timerTextSize = "VisualsRefresh",
+    timerZone = "VisualsRefresh",
+    timerX = "VisualsRefresh",
+    timerY = "VisualsRefresh",
+    showStatusWord = "VisualsRefresh",
+    statusWordTextSize = "VisualsRefresh",
+    statusWordZone = "VisualsRefresh",
+    statusWordX = "VisualsRefresh",
+    statusWordY = "VisualsRefresh",
+    showCaption = "VisualsRefresh",
+    captionTextSize = "VisualsRefresh",
+    captionZone = "VisualsRefresh",
+    captionX = "VisualsRefresh",
+    captionY = "VisualsRefresh",
     -- Behavior
     showExpirationGlow = "VisualsRefresh",
     expirationThreshold = "DisplayRefresh",
@@ -489,7 +524,7 @@ local DefaultSettingKeys = {
     countdownStyle = "VisualsRefresh",
     roundMinutesUp = "VisualsRefresh",
     showDescriptionTooltips = "VisualsRefresh", -- Toggles hover capture vs click-through
-    clickable = false,
+    clickable = "VisualsRefresh",
     clickableHighlight = false,
     preKeyThreshold = "DisplayRefresh",
     glowType = "VisualsRefresh",
@@ -525,16 +560,16 @@ local DefaultSettingKeys = {
     missingGlowProcUseCustomColor = "VisualsRefresh",
     missingGlowXOffset = "VisualsRefresh",
     missingGlowYOffset = "VisualsRefresh",
-    showConsumablesWithoutItems = "DisplayRefresh",
-    showWithoutItemsOnlyOnReadyCheck = "DisplayRefresh",
+    missingItems = "DisplayRefresh",
+    showOnlyOnReadyCheck = "DisplayRefresh",
     delveFoodOnly = "DisplayRefresh",
     delveFoodTimer = "DisplayRefresh",
-    mageFoodContent = "DisplayRefresh",
     freeConsumableMode = "DisplayRefresh",
     freeConsumableVisibility = "DisplayRefresh",
     healthstoneVisibility = "DisplayRefresh",
     healthstoneLowStock = "DisplayRefresh",
     healthstoneThreshold = "DisplayRefresh",
+    manaGemVisibility = "DisplayRefresh",
     repairThreshold = "DisplayRefresh",
     repairHideInCombat = "VisibilityRefresh",
     reagentRestedOnly = "DisplayRefresh",
@@ -542,7 +577,7 @@ local DefaultSettingKeys = {
     campLightFire = "DisplayRefresh",
     ammoThresholdStacks = "DisplayRefresh",
     ammoThresholdShots = "DisplayRefresh",
-    groupCastMin = false, -- read at click time
+    groupCastMode = "DisplayRefresh",
     driveByAllowPvP = "DisplayRefresh",
     driveByGreeting = false, -- read when a drive-by cast succeeds
     driveByWhisper = false,
@@ -555,12 +590,9 @@ local DefaultSettingKeys = {
     -- Consumable display mode
     consumableDisplayMode = "DisplayRefresh",
     consumableBadgeOnSubIcons = "DisplayRefresh",
-    itemTextSize = "VisualsRefresh",
-    hideConsumableLabels = "VisualsRefresh",
     tooltipModifier = false, -- Read at hover time
     rightClickMenu = "DisplayRefresh", -- Re-wires the type2 attribute of the click overlays
     subIconReveal = "DisplayRefresh",
-    subIconSide = "LayoutRefresh",
     hideLegacyConsumables = "DisplayRefresh",
     preferReusableRunes = "DisplayRefresh",
     ignoredConsumableItems = "DisplayRefresh",
@@ -569,8 +601,6 @@ local DefaultSettingKeys = {
     foodMacroAfter = "DisplayRefresh",
     -- Pet display mode
     petDisplayMode = "DisplayRefresh",
-    petLabels = "DisplayRefresh",
-    petLabelSize = "DisplayRefresh",
     petSpecIconOnHover = "DisplayRefresh",
     useFelDomination = "DisplayRefresh",
     warlockWrongDemon = "DisplayRefresh",
@@ -643,12 +673,11 @@ end
 ---@type table<string, RefreshEvent|false>
 local DynamicRoots = {
     enabledBuffs = "DisplayRefresh",
-    categoryVisibility = "DisplayRefresh",
     readyCheckOnlyOverrides = "DisplayRefresh",
+    consumableContent = "DisplayRefresh",
     detachedIcons = "FramesReparent",
     loadoutReminders = "LoadoutRulesChanged",
     customBuffs = "CustomBuffsChanged",
-    groupCast = false,
     chatRequestMessages = false,
     -- One event for the whole subtree: AuraButton styling is creation-window-only,
     -- so every tracker change takes the same reconfigure-or-defer path.
@@ -687,14 +716,6 @@ local function ValidatePath(segments)
             end
             return false, nil
         end
-        -- defaults.textPositions.<item>.<field> (zone | offsetX | offsetY)
-        if segments[2] == "textPositions" and #segments == 4 then
-            return true, "VisualsRefresh"
-        end
-        -- defaults.textSizes.<item>. A nil value clears the override.
-        if segments[2] == "textSizes" and #segments == 3 then
-            return true, "VisualsRefresh"
-        end
         -- defaults.reagentThresholds.<reagent>. A nil value restores the reagent default.
         if segments[2] == "reagentThresholds" and #segments == 3 then
             return true, "DisplayRefresh"
@@ -705,6 +726,10 @@ local function ValidatePath(segments)
         end
         -- defaults.<grid>.<row>.<choice>
         if ContentGridKeys[segments[2]] and #segments == 4 then
+            return true, "DisplayRefresh"
+        end
+        -- defaults.<visibility>.<leaf>[.<difficulty>]
+        if (segments[2] == "contentVisibility" or segments[2] == "freeConsumableVisibility") and #segments <= 4 then
             return true, "DisplayRefresh"
         end
         return false, nil
@@ -727,6 +752,10 @@ local function ValidatePath(segments)
                 return true, CategorySettingKeys[setting]
             end
             return false, nil
+        end
+        -- categorySettings.<category>.contentVisibility.<leaf>[.<difficulty>]
+        if segments[3] == "contentVisibility" and #segments <= 5 then
+            return true, "DisplayRefresh"
         end
         return false, nil
     end
@@ -790,6 +819,43 @@ function BR.Config.Set(path, value)
     end
 end
 
+---The value at a dotted key under t, or nil where a step is not a table.
+---@param t any
+---@param key string For example "iconSize" or "contentVisibility.raidDifficulty.lfr"
+---@return any
+function BR.Config.ValueAt(t, key)
+    for segment in key:gmatch("[^.]+") do
+        if type(t) ~= "table" then
+            return nil
+        end
+        t = t[segment]
+    end
+    return t
+end
+
+---Remove each empty table on the path of a dotted key under t, from the deepest up. t stays.
+---@param t table
+---@param key string For example "contentVisibility.raidDifficulty.lfr"
+function BR.Config.PruneEmptyTables(t, key)
+    local tables, segments = { t }, {}
+    for segment in key:gmatch("[^.]+") do
+        segments[#segments + 1] = segment
+    end
+    for i = 1, #segments - 1 do
+        local child = tables[i][segments[i]]
+        if type(child) ~= "table" then
+            break
+        end
+        tables[i + 1] = child
+    end
+    for i = #tables, 2, -1 do
+        if next(tables[i]) ~= nil then
+            return
+        end
+        tables[i - 1][segments[i - 1]] = nil
+    end
+end
+
 ---@param path string Dot-separated path like "main.iconSize"
 ---@param default? any Default value if not found
 ---@return any
@@ -799,18 +865,11 @@ function BR.Config.Get(path, default)
         return default
     end
 
-    local current = db
-    for segment in path:gmatch("[^.]+") do
-        if type(current) ~= "table" then
-            return default
-        end
-        current = current[segment]
-        if current == nil then
-            return default
-        end
+    local value = BR.Config.ValueAt(db, path)
+    if value == nil then
+        return default
     end
-
-    return current
+    return value
 end
 
 ---Each refresh event fires once for the whole batch.
@@ -905,117 +964,241 @@ end
 -- ============================================================================
 -- CATEGORY SETTING INHERITANCE
 -- ============================================================================
--- Each key group reads from defaults until the category turns on the override of the group.
 
--- Read from defaults while useCustomAppearance is false.
-local AppearanceKeys = {
-    iconSize = true,
-    iconWidth = true,
-    countTextSize = true,
-    missingTextSize = true,
-    iconAlpha = true,
-    textAlpha = true,
-    textColor = true,
-    spacing = true,
-    iconZoom = true,
-    borderSize = true,
+local CONTENT_VISIBILITY_LEAVES = {
+    openWorld = true,
+    dungeon = true,
+    scenario = true,
+    raid = true,
+    housing = true,
+    pvp = true,
+    hideInPvPMatch = true,
 }
--- expirationThreshold is not an appearance key: it falls back per key, whatever the override says.
+local DIFFICULTY_TABLE_KEYS =
+    { pvpType = true, scenarioDifficulty = true, dungeonDifficulty = true, raidDifficulty = true }
 
--- Read from defaults while useCustomGlow is false. The override owns the enable flags too.
-local GlowKeys = {
-    showExpirationGlow = true,
-    showMissingGlow = true,
-    glowType = true,
-    glowColor = true,
-    glowSize = true,
-    glowPixelLines = true,
-    glowPixelFrequency = true,
-    glowPixelLength = true,
-    glowAutocastParticles = true,
-    glowAutocastFrequency = true,
-    glowAutocastScale = true,
-    glowBorderFrequency = true,
-    glowProcDuration = true,
-    glowProcStartAnim = true,
-    glowProcUseCustomColor = true,
-    glowXOffset = true,
-    glowYOffset = true,
-    missingGlowType = true,
-    missingGlowColor = true,
-    missingGlowSize = true,
-    missingGlowPixelLines = true,
-    missingGlowPixelFrequency = true,
-    missingGlowPixelLength = true,
-    missingGlowAutocastParticles = true,
-    missingGlowAutocastFrequency = true,
-    missingGlowAutocastScale = true,
-    missingGlowBorderFrequency = true,
-    missingGlowProcDuration = true,
-    missingGlowProcStartAnim = true,
-    missingGlowProcUseCustomColor = true,
-    missingGlowXOffset = true,
-    missingGlowYOffset = true,
-}
+---The key of a content visibility leaf under a scope table, for the cascade helpers of the options.
+---@param key ContentVisibilityLeaf|DifficultyTableKey
+---@param diffKey? string A difficulty of the difficulty table `key`
+---@return string
+function BR.Config.VisibilityKey(key, diffKey)
+    if diffKey then
+        return "contentVisibility." .. key .. "." .. diffKey
+    end
+    return "contentVisibility." .. key
+end
 
--- Read from defaults while useCustomInteraction is false.
-local InteractionKeys = {
-    clickable = true,
-    clickableHighlight = true,
-    showDescriptionTooltips = true,
-}
+---The parts of a key from BR.Config.VisibilityKey, or nil for any other key.
+---@param key string
+---@return (ContentVisibilityLeaf|DifficultyTableKey)? key
+---@return string? diffKey
+function BR.Config.ParseVisibilityKey(key)
+    local leaf, diffKey = key:match("^contentVisibility%.([^.]+)%.?([^.]*)$")
+    if not leaf then
+        return nil
+    end
+    if diffKey == "" then
+        if CONTENT_VISIBILITY_LEAVES[leaf] then
+            return leaf
+        end
+    elseif DIFFICULTY_TABLE_KEYS[leaf] then
+        return leaf, diffKey
+    end
+    return nil
+end
 
+---@alias FrameLayoutKey "layoutDirection"|"iconsPerRow"|"wrapDirection"|"lineSpacing"
+
+---@type table<FrameLayoutKey, true>
+local FRAME_LAYOUT_KEYS = { layoutDirection = true, iconsPerRow = true, wrapDirection = true, lineSpacing = true }
+
+---True for a key that All categories stores on the main frame, not in defaults.
+---@param key string
+---@return boolean
+function BR.Config.IsFrameLayoutKey(key)
+    return FRAME_LAYOUT_KEYS[key] ~= nil
+end
+
+---The saved path of the value of All categories for a key.
+---@param key string A setting key, or a key from BR.Config.VisibilityKey
+---@return string
+function BR.Config.AllSettingPath(key)
+    if FRAME_LAYOUT_KEYS[key] then
+        return "categorySettings.main." .. key
+    end
+    return "defaults." .. key
+end
+
+---The key whose value of All categories the path stores, or nil for another path.
+---@param path string
+---@return string?
+function BR.Config.AllSettingKey(path)
+    local key = path:match("^defaults%.(.+)$") or path:match("^categorySettings%.main%.(.+)$")
+    if key and BR.Config.AllSettingPath(key) == path then
+        return key
+    end
+    return nil
+end
+
+---True when a category value of the key falls back to a shared value: the global default,
+---or the main frame value for a frame layout key. The custom and loadout categories have no
+---content visibility and no ready check choice. A category inherits no key of a label that
+---its icons never draw.
+---@param category CategoryName
+---@param key string A setting key, or a key from BR.Config.VisibilityKey
+---@return boolean
+function BR.Config.IsInheritedKey(category, key)
+    if key == "showOnlyOnReadyCheck" or BR.Config.ParseVisibilityKey(key) then
+        return not BR.VIRTUAL_CATEGORIES[category]
+    end
+    if not BR.TextPositions.UsesKey(category, key) then
+        return false
+    end
+    return FRAME_LAYOUT_KEYS[key] ~= nil or (CategorySettingKeys[key] ~= nil and DefaultSettingKeys[key] ~= nil)
+end
+
+---The value of a category, or the global default where the category stores none.
 ---@param category string
 ---@param key string
----@return any value The effective value, after inheritance from defaults
+---@return any
 function BR.Config.GetCategorySetting(category, key)
     local db = BR.profile
     if not db then
         return nil
     end
-
-    local catSettings = db.categorySettings and db.categorySettings[category]
-    if not catSettings then
-        return db.defaults and db.defaults[key]
-    end
-
-    if AppearanceKeys[key] then
-        if not catSettings.useCustomAppearance then
-            return db.defaults and db.defaults[key]
-        end
-        -- Under the override, a nil value does not inherit. Callers supply their own default.
-        return catSettings[key]
-    end
-
-    if GlowKeys[key] then
-        if not catSettings.useCustomGlow then
-            return db.defaults and db.defaults[key]
-        end
-        return catSettings[key]
-    end
-
-    if InteractionKeys[key] then
-        if not catSettings.useCustomInteraction then
-            return db.defaults and db.defaults[key]
-        end
-        return catSettings[key]
-    end
-
-    local value = catSettings[key]
+    local catSettings = db.categorySettings[category]
+    local value = catSettings and catSettings[key]
     if value ~= nil then
         return value
     end
-    return db.defaults and db.defaults[key]
+    return db.defaults[key]
 end
 
+-- The display mode setting of each category whose icons hold an item row.
+---@type table<CategoryName, string>
+BR.ITEM_ROW_MODE_KEYS = { consumable = "consumableDisplayMode", pet = "petDisplayMode" }
+
+---@alias ContentGridRow "world"|"dungeon"|"raid"|"pvp"
+
+-- Content type -> row of a per-content grid setting. Other content uses the world row.
+---@type table<ContentType, ContentGridRow>
+BR.CONTENT_GRID_ROWS = { dungeon = "dungeon", scenario = "dungeon", raid = "raid", pvp = "pvp" }
+
+-- The grid rows that a narrowed consumable shows in, in the order of the content bar.
+---@type table<ConsumableContent, ContentGridRow[]>
+BR.CONSUMABLE_CONTENT_ROWS = { instance = { "dungeon", "raid" }, dungeon = { "dungeon" }, raid = { "raid" } }
+
+---Whether the display mode of a category shows its items as a row of sub-icons.
 ---@param category string
 ---@return boolean
-function BR.Config.HasCustomAppearance(category)
-    local db = BR.profile
-    if not db or not db.categorySettings or not db.categorySettings[category] then
-        return false
+function BR.Config.ItemRowOpens(category)
+    local modeKey = BR.ITEM_ROW_MODE_KEYS[category]
+    return modeKey ~= nil and BR.profile.defaults[modeKey] == "sub_icons"
+end
+
+---Whether the settings let the icons of a category open a row of sub-icons. A choice row only
+---casts, so it needs click-to-cast.
+---@param category string
+---@return boolean
+function BR.Config.CanOpenRow(category)
+    if BR.Config.ItemRowOpens(category) then
+        return true
     end
-    return db.categorySettings[category].useCustomAppearance == true
+    return BR.CHOICE_ROW_CATEGORIES[category] == true and BR.Config.GetCategorySetting(category, "clickable") == true
+end
+
+---@param visibility any A stored content visibility table
+---@param key ContentVisibilityLeaf|DifficultyTableKey
+---@param diffKey? string
+---@return any
+local function VisibilityLeaf(visibility, key, diffKey)
+    if type(visibility) ~= "table" then
+        return nil
+    end
+    local value = visibility[key]
+    if diffKey then
+        -- An imported string can hold a value that is not a table.
+        if type(value) ~= "table" then
+            return nil
+        end
+        return value[diffKey]
+    end
+    return value
+end
+
+---Only a stored false hides content, so an absent leaf shows it.
+---@param stored any
+---@return boolean
+local function ShowsContent(stored)
+    return stored ~= false
+end
+
+---A content visibility leaf of a category: its own value, else the value of All categories.
+---@param category? CategoryName nil reads All categories
+---@param key ContentVisibilityLeaf|DifficultyTableKey
+---@param diffKey? string A difficulty of the difficulty table `key`
+---@return boolean
+function BR.Config.GetCategoryVisibility(category, key, diffKey)
+    local db = BR.profile
+    local value = nil
+    if category then
+        local own = db.categorySettings[category]
+        value = VisibilityLeaf(own and own.contentVisibility, key, diffKey)
+    end
+    if value == nil then
+        value = VisibilityLeaf(db.defaults.contentVisibility, key, diffKey)
+    end
+    return ShowsContent(value)
+end
+
+---The value that a scope uses for a key: its own value, else the value of All categories.
+---@param category? CategoryName nil reads All categories
+---@param key string A setting key, or a key from BR.Config.VisibilityKey
+---@return any
+function BR.Config.GetScopeSetting(category, key)
+    local leaf, diffKey = BR.Config.ParseVisibilityKey(key)
+    if leaf then
+        return BR.Config.GetCategoryVisibility(category, leaf, diffKey)
+    end
+    if FRAME_LAYOUT_KEYS[key] then
+        return BR.Config.GetFrameLayoutSetting(category or "main", key)
+    end
+    if category then
+        return BR.Config.GetCategorySetting(category, key)
+    end
+    return BR.profile.defaults[key]
+end
+
+---The value that All categories uses for a key, from the value that it stores at its path.
+---@param key string A setting key, or a key from BR.Config.VisibilityKey
+---@param stored any
+---@return any
+function BR.Config.AllSettingFromStored(key, stored)
+    if BR.Config.ParseVisibilityKey(key) then
+        return ShowsContent(stored)
+    end
+    return stored
+end
+
+---A frame layout value of a category frame. An own frame follows the main frame until it stores its own.
+---@param category string
+---@param key FrameLayoutKey
+---@return any
+function BR.Config.GetFrameLayoutSetting(category, key)
+    local categorySettings = BR.profile.categorySettings
+    local stored = categorySettings[category]
+    local own = stored and stored[key]
+    if own ~= nil then
+        return own
+    end
+    return categorySettings.main[key]
+end
+
+---True for a direction that grows the icons along the vertical axis.
+---@param direction LayoutDirection
+---@return boolean
+function BR.Config.IsVerticalDirection(direction)
+    return direction == "UP" or direction == "DOWN"
 end
 
 -- ============================================================================

@@ -7,6 +7,7 @@ if BR.CLIENT ~= BR.ClientType.Forever then
 end
 
 -- The food list holds every food of any level that gives a food buff.
+-- Dragonbreath Chili is absent: its aura stacks with Well Fed.
 ---@type table<string, table<number, ConsumableItemInfo|boolean>>
 local ITEMS = {
     food = {
@@ -66,7 +67,6 @@ local ITEMS = {
         [12214] = true, -- Mystery Stew
         [12215] = true, -- Heavy Kodo Stew
         [12216] = true, -- Spiced Chili Crab
-        [12217] = true, -- Dragonbreath Chili
         [12218] = true, -- Monster Omelet
         [12224] = true, -- Crispy Bat Wing
         [13810] = true, -- Blessed Sunfruit
@@ -139,6 +139,10 @@ local ITEMS = {
         [13511] = true, -- Flask of Distilled Wisdom
         [13512] = true, -- Flask of Supreme Power
         [13513] = true, -- Flask of Chromatic Resistance
+        [274273] = true, -- Flask of Natural Accuracy
+        [274274] = true, -- Flask of Natural Aggression
+        [274275] = true, -- Flask of Natural Precision
+        [274276] = true, -- Flask of Natural Swiftness
     },
     weapon = {
         -- Sharpening stones. Elemental and Consecrated fit any melee weapon.
@@ -170,74 +174,99 @@ local ITEMS = {
 }
 
 -- Highest item level first. The Bloodkelp elixirs come last: dodge and resistance suit few fights.
+-- An elixir with no beneficiaries key helps every class through at least one stat.
+---@type { [1]: number, [2]?: BeneficiaryKey }[]
 local ELIXIRS_BEST_FIRST = {
-    20004, -- Major Troll's Blood Elixir
-    13454, -- Greater Arcane Elixir
-    13452, -- Elixir of the Mongoose
-    13453, -- Elixir of Brute Force
-    250328, -- Elixir of Cunning
-    250329, -- Elixir of the Phalanx
-    250333, -- Greater Cleric's Elixir
-    250335, -- Elixir of Greater Fortitude
-    250336, -- Elixir of Wicked Regeneration
-    250337, -- Elixir of the Owl
-    250338, -- Elixir of Sages
-    250341, -- Greater Mageblood Elixir
-    250343, -- Elixir of Nature Power
-    250347, -- Elixir of Greater Spirit
-    250348, -- Elixir of the Whale
-    250350, -- Elixir of Ferocity
-    250351, -- Elixir of the Grizzly
-    13445, -- Elixir of Greater Defense
-    9264, -- Elixir of Shadow Power
-    20007, -- Mageblood Elixir
-    21546, -- Elixir of Holy Power
-    9187, -- Elixir of Greater Agility
-    9206, -- Elixir of Greater Strength
-    9155, -- Arcane Elixir
-    9179, -- Elixir of Greater Intellect
-    250332, -- Cleric's Elixir
-    250334, -- Elixir of Fortitude
-    250346, -- Elixir of Spirit
-    250349, -- Elixir of Strength
-    250354, -- Elixir of Intellect
-    13447, -- Elixir of the Sages
-    8951, -- Elixir of Defense
-    17708, -- Elixir of Frost Power
-    217398, -- Lesser Arcane Elixir
-    8949, -- Elixir of Agility
-    3826, -- Troll's Blood Elixir
-    3825, -- Elixir of Lesser Fortitude
-    3391, -- Elixir of Ogre Strength
-    3390, -- Elixir of Lesser Agility
-    6373, -- Elixir of Fire Power
-    3389, -- Elixir of Lesser Defense
-    3388, -- Lesser Troll's Blood Elixir
-    250331, -- Lesser Cleric's Elixir
-    250340, -- Lesser Mageblood Elixir
-    250342, -- Lesser Arcane Elixir
-    250345, -- Elixir of Lesser Spirit
-    250353, -- Elixir of Lesser Intellect
-    3383, -- Elixir of Wisdom
-    2457, -- Elixir of Minor Agility
-    2458, -- Elixir of Minor Fortitude
-    3382, -- Minor Troll's Blood Elixir
-    2454, -- Elixir of Minor Strength
-    5997, -- Elixir of Minor Defense
-    247754, -- Minor Arcane Elixir
-    247755, -- Elixir of Minor Force
-    250330, -- Minor Cleric's Elixir
-    250339, -- Minor Mageblood Elixir
-    250344, -- Elixir of Minor Spirit
-    22192, -- Bloodkelp Elixir of Dodging
-    22193, -- Bloodkelp Elixir of Resistance
+    { 20004 }, -- Major Troll's Blood Elixir
+    { 13454, "intellect" }, -- Greater Arcane Elixir
+    { 13452 }, -- Elixir of the Mongoose
+    { 13453 }, -- Elixir of Brute Force
+    { 250328 }, -- Elixir of Cunning
+    { 250329 }, -- Elixir of the Phalanx
+    { 250333, "intellect" }, -- Greater Cleric's Elixir
+    { 250335 }, -- Elixir of Greater Fortitude
+    { 250336 }, -- Elixir of Wicked Regeneration
+    { 250337 }, -- Elixir of the Owl
+    { 250338 }, -- Elixir of Sages
+    { 250341, "intellect" }, -- Greater Mageblood Elixir
+    { 250343, "intellect" }, -- Elixir of Nature Power
+    { 250347, "spirit" }, -- Elixir of Greater Spirit
+    { 250348 }, -- Elixir of the Whale
+    { 250350, "attackPower" }, -- Elixir of Ferocity
+    { 250351 }, -- Elixir of the Grizzly
+    { 13445 }, -- Elixir of Greater Defense
+    { 9264, "intellect" }, -- Elixir of Shadow Power
+    { 20007, "intellect" }, -- Mageblood Elixir
+    { 21546, "intellect" }, -- Elixir of Holy Power
+    { 9187, "attackPower" }, -- Elixir of Greater Agility
+    { 9206, "attackPower" }, -- Elixir of Greater Strength
+    { 9155, "intellect" }, -- Arcane Elixir
+    { 9179, "intellect" }, -- Elixir of Greater Intellect
+    { 250332, "intellect" }, -- Cleric's Elixir
+    { 250334 }, -- Elixir of Fortitude
+    { 250346, "spirit" }, -- Elixir of Spirit
+    { 250349, "attackPower" }, -- Elixir of Strength
+    { 250354, "intellect" }, -- Elixir of Intellect
+    { 13447, "intellect" }, -- Elixir of the Sages
+    { 8951 }, -- Elixir of Defense
+    { 17708, "intellect" }, -- Elixir of Frost Power
+    { 217398, "intellect" }, -- Lesser Arcane Elixir
+    { 8949, "attackPower" }, -- Elixir of Agility
+    { 3826 }, -- Troll's Blood Elixir
+    { 3825 }, -- Elixir of Lesser Fortitude
+    { 3391, "attackPower" }, -- Elixir of Ogre Strength
+    { 3390, "attackPower" }, -- Elixir of Lesser Agility
+    { 6373, "intellect" }, -- Elixir of Fire Power
+    { 3389 }, -- Elixir of Lesser Defense
+    { 3388 }, -- Lesser Troll's Blood Elixir
+    { 250331, "intellect" }, -- Lesser Cleric's Elixir
+    { 250340, "intellect" }, -- Lesser Mageblood Elixir
+    { 250342, "intellect" }, -- Lesser Arcane Elixir
+    { 250345, "spirit" }, -- Elixir of Lesser Spirit
+    { 250353, "intellect" }, -- Elixir of Lesser Intellect
+    { 3383, "intellect" }, -- Elixir of Wisdom
+    { 2457, "attackPower" }, -- Elixir of Minor Agility
+    { 2458 }, -- Elixir of Minor Fortitude
+    { 3382 }, -- Minor Troll's Blood Elixir
+    { 2454, "attackPower" }, -- Elixir of Minor Strength
+    { 5997 }, -- Elixir of Minor Defense
+    { 247754, "intellect" }, -- Minor Arcane Elixir
+    { 247755, "attackPower" }, -- Elixir of Minor Force
+    { 250330, "intellect" }, -- Minor Cleric's Elixir
+    { 250339, "intellect" }, -- Minor Mageblood Elixir
+    { 250344, "spirit" }, -- Elixir of Minor Spirit
+    { 22192 }, -- Bloodkelp Elixir of Dodging
+    { 22193 }, -- Bloodkelp Elixir of Resistance
 }
 
-local elixirs = {}
-for rank, itemID in ipairs(ELIXIRS_BEST_FIRST) do
-    elixirs[itemID] = { priority = rank }
+---@param bestFirst { [1]: number, [2]?: BeneficiaryKey }[]
+---@return table<number, ConsumableItemInfo>
+local function RankItems(bestFirst)
+    local items = {}
+    for rank, entry in ipairs(bestFirst) do
+        items[entry[1]] = { priority = rank, beneficiaries = entry[2] }
+    end
+    return items
 end
-ITEMS.elixir = elixirs
+
+ITEMS.elixir = RankItems(ELIXIRS_BEST_FIRST)
+
+---@type { [1]: number, [2]?: BeneficiaryKey }[]
+local MISC_BEST_FIRST = {
+    { 20079 }, -- Spirit of Zanza
+    { 12451, "attackPower" }, -- Juju Power
+    { 12460, "attackPower" }, -- Juju Might
+    { 12820, "attackPower" }, -- Winterfall Firewater
+    { 246948, "attackPower" }, -- Distilled Firewater
+    { 9088 }, -- Gift of Arthas
+    { 21151 }, -- Rumsey Rum Black Label
+    { 21114 }, -- Rumsey Rum Dark
+    { 287972 }, -- Rumsey Rum Dark
+    { 17048 }, -- Rumsey Rum
+    { 18269 }, -- Gordok Green Grog
+    { 20709 }, -- Rumsey Rum Light
+}
+ITEMS.misc = RankItems(MISC_BEST_FIRST)
 
 -- Petrification is a short stun shield, not the flask that the player runs.
 local UNREMEMBERED_FLASKS = {
@@ -248,11 +277,21 @@ local UNREMEMBERED_FLASKS = {
 BR.ConsumableData = {
     items = ITEMS,
     unrememberedFlasks = UNREMEMBERED_FLASKS,
-    previewTextures = {
-        flask = { 134842, 134877, 134821 }, -- Titans, Distilled Wisdom, Supreme Power
-        food = { 132804, 134020 }, -- Nightfin Soup, Smoked Desert Dumplings
-        oil = 134727, -- Brilliant Wizard Oil
+    badgeColors = {},
+    previewItems = {
+        flask = {
+            { itemID = 13510, count = 2, icon = 134842 }, -- Flask of the Titans
+            { itemID = 13511, count = 1, icon = 134877 }, -- Flask of Distilled Wisdom
+            { itemID = 13512, count = 3, icon = 134821 }, -- Flask of Supreme Power
+        },
+        food = {
+            { itemID = 13931, count = 6, icon = 132804 }, -- Nightfin Soup
+            { itemID = 20452, count = 4, icon = 134020 }, -- Smoked Desert Dumplings
+        },
+        weapon = {
+            { itemID = 12404, count = 2, icon = 135252 }, -- Dense Sharpening Stone
+        },
     },
     -- Forever items have no crafted quality, stat labels, Delve food or legacy tier.
-    features = { itemLabels = false, delveFood = false, legacyItems = false },
+    features = { itemLabels = false, delveFood = false, legacyItems = false, placedItems = false },
 }

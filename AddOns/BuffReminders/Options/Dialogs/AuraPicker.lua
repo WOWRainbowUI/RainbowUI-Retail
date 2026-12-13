@@ -21,10 +21,11 @@ local Theme = BR.Theme
 
 local DIALOG_W = 600
 local DIALOG_H = 440
-local MARGIN = 16
+local MARGIN = BR.Options.Constants.DIALOG_MARGIN
 local COLUMNS_TOP = 48
 local LIST_TOP = 64
-local FOOTER_H = 44
+local FOOTER_H = BR.Options.Constants.DIALOG_FOOTER_H
+local FOOTER_INSET = BR.Options.Constants.DIALOG_FOOTER_INSET
 local LIST_W = DIALOG_W - MARGIN * 2
 local ROW_W = LIST_W - 24
 local ROW_H = 24
@@ -299,8 +300,8 @@ local FILTERS = {
 }
 
 local TABLE_COLUMNS = {
-    { key = "AuraPicker.SpellID", right = true },
-    { key = "AuraPicker.Name" },
+    { key = "Common.SpellID", right = true },
+    { key = "Common.Name" },
     { key = "AuraPicker.Stacks", right = true },
     { key = "AuraPicker.Source" },
     { key = "AuraPicker.Time", right = true },
@@ -514,8 +515,8 @@ local function EnsureShell()
     title:SetPoint("TOP", 0, -12)
     BR.AddCloseButton(shell)
 
-    ColumnHeader(shell, "AuraPicker.SpellID"):SetPoint("TOPLEFT", MARGIN + ID_X, -COLUMNS_TOP)
-    ColumnHeader(shell, "AuraPicker.Name"):SetPoint("TOPLEFT", MARGIN + NAME_X, -COLUMNS_TOP)
+    ColumnHeader(shell, "Common.SpellID"):SetPoint("TOPLEFT", MARGIN + ID_X, -COLUMNS_TOP)
+    ColumnHeader(shell, "Common.Name"):SetPoint("TOPLEFT", MARGIN + NAME_X, -COLUMNS_TOP)
     timeColumn = ColumnHeader(shell, "AuraPicker.Time", TIME_W)
     local sourceColumn = ColumnHeader(shell, "AuraPicker.Source", SOURCE_W)
     sourceColumn:SetPoint("RIGHT", timeColumn, "LEFT", -COLUMN_GAP, 0)
@@ -575,7 +576,7 @@ local function EnsureShell()
         ApplyView()
     end)
     refreshBtn:SetSize(72, 22)
-    refreshBtn:SetPoint("BOTTOMRIGHT", -MARGIN, 12)
+    refreshBtn:SetPoint("BOTTOMRIGHT", -MARGIN, FOOTER_INSET)
 
     copyAllBtn = CreateButton(shell, L["AuraPicker.CopyAll"], function()
         state.showAll = not state.showAll
