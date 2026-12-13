@@ -24,6 +24,7 @@ local RunNextFrame = addon.RunNextFrame
 
 local CATEGORY = C.Categories
 local UF = C.Adapter.UnitFrames
+local BUFF_PLACEMENT = C.UnitFrameBuffPlacement
 local MINIAURAS_PREFIX = C.Classifier.MiniAurasNamePrefix
 local frameState = addon.frameState
 
@@ -46,27 +47,25 @@ local CUSTOM_GROUPS = {
     },
 }
 
--- These tables are immutable after declaration and are never mutated after
--- being passed to AuraContainer. Structural changes therefore do not allocate
--- four new layout tables on every application.
-for _, group in ipairs(CUSTOM_GROUPS) do
-    group.friendlyLayout = {
+local function CreateGroupLayout(size, index, forceNewLine)
+    return {
         elementSpacing = 3,
         lineSpacing = 3,
         groupLineSpacing = 3,
-        forceNewLine = group.key == "DebuffMine",
-        elementWidth = group.size,
-        elementHeight = group.size,
-        layoutIndex = group.friendlyIndex,
+        forceNewLine = forceNewLine,
+        elementWidth = size,
+        elementHeight = size,
+        layoutIndex = index,
     }
-    group.hostileLayout = {
-        elementSpacing = 3,
-        lineSpacing = 3,
-        groupLineSpacing = 3,
-        forceNewLine = group.key == "BuffMine",
-        elementWidth = group.size,
-        elementHeight = group.size,
-        layoutIndex = group.hostileIndex,
+end
+
+-- Cache the layouts passed to AuraContainer and keep them immutable.
+for _, group in ipairs(CUSTOM_GROUPS) do
+    group.layouts = {
+        friendly = CreateGroupLayout(group.size, group.friendlyIndex, group.key == "DebuffMine"),
+        hostile = CreateGroupLayout(group.size, group.hostileIndex, group.key == "BuffMine"),
+        -- Either buff group can be the first visible one after the debuffs.
+        debuffsFirst = CreateGroupLayout(group.size, group.hostileIndex, group.helpful),
     }
 end
 
@@ -94,6 +93,7 @@ for _, definition in ipairs(HOST_DEFINITIONS) do
         name = definition.name,
         unit = definition.unit,
         groupCounts = {},
+        upperBuffCounts = {},
     }
     hostsByName[host.name] = host
 end
@@ -616,16 +616,48 @@ local function GetHostFriendlyState(host)
     return ok and GetAccessibleBoolean(result) == true or false
 end
 
-local function BuildHostConfigurationSignature(host, config, friendly, maxBuffs, maxDebuffs, buffsOnTop)
-    return format("%s|%s|%s|%d|%d|%s|%s|%s",
-        host.name,
-        host.unit,
-        friendly and "1" or "0",
+local function BuildHostConfigurationSignature(config, layout, maxBuffs, maxDebuffs, primaryAbove, useUpperBuffs)
+    return format("%s|%d|%d|%s|%s|%s|%s",
+        layout,
         maxBuffs,
         maxDebuffs,
         config.onlyMineBuffs == true and "1" or "0",
         config.onlyMineDebuffs == true and "1" or "0",
-        buffsOnTop and "1" or "0")
+        primaryAbove and "1" or "0",
+        useUpperBuffs and "1" or "0")
+end
+
+local function AnchorAuraContainer(container, anchor, above)
+    local point = above and "BOTTOMLEFT" or "TOPLEFT"
+    local relativePoint = above and "TOPLEFT" or "BOTTOMLEFT"
+    local verticalDirection = above and AnchorUtil.FlowDirection.Up or AnchorUtil.FlowDirection.Down
+    local offsetY = above and -6 or 9
+
+    container:SetFlowLayoutAnchorPoint(point)
+    container:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right, verticalDirection)
+    container:ClearAllPoints()
+    container:SetPoint(point, anchor, relativePoint, 5, offsetY)
+end
+
+local function SetUpperBuffsActive(host, active)
+    if (host.upperBuffsActive == true) == active then return end
+
+    local container = host.upperBuffContainer
+    if active then
+        container:SetEnabled(true)
+        container:Show()
+    else
+        SafeCall(container, "SetEnabled", false)
+        SafeCall(container, "Hide")
+    end
+    host.upperBuffsActive = active
+end
+
+local function ApplyGroupCount(container, counts, groupKey, count)
+    if counts[groupKey] ~= count then
+        container:SetAuraGroupMaxFrameCount(groupKey, count)
+        counts[groupKey] = count
+    end
 end
 
 local function ApplyHostConfigurationIfDirty(host, force)
@@ -635,13 +667,19 @@ local function ApplyHostConfigurationIfDirty(host, force)
     if not config then return false end
 
     local root = host.root
-    local friendly = GetHostFriendlyState(host)
     local maxBuffs = GetConfiguredMaxCount(root, "maxBuffs", 32)
     local maxDebuffs = GetConfiguredMaxCount(root, "maxDebuffs", 16)
     local buffsOnTop = GetAccessibleBoolean(MCE:SafeTableGet(root, "buffsOnTop")) == true
+    local separateDebuffs = config.debuffsBelowFrame == true
+    local primaryAbove = buffsOnTop and not separateDebuffs
+    local placement = config.buffPlacement
+    local useUpperBuffs = separateDebuffs and (placement == BUFF_PLACEMENT.Above
+        or (placement ~= BUFF_PLACEMENT.BelowDebuffs and buffsOnTop))
+    local layout = separateDebuffs and "debuffsFirst"
+        or (GetHostFriendlyState(host) and "friendly" or "hostile")
     local anchor = GetCustomContainerAnchor(root)
     local signature = BuildHostConfigurationSignature(
-        host, config, friendly, maxBuffs, maxDebuffs, buffsOnTop)
+        config, layout, maxBuffs, maxDebuffs, primaryAbove, useUpperBuffs)
 
     if not force
        and host.configurationSignature == signature
@@ -650,12 +688,17 @@ local function ApplyHostConfigurationIfDirty(host, force)
         return false
     end
 
-    if force or host.appliedFriendly ~= friendly then
+    if force or host.appliedLayout ~= layout then
         for _, group in ipairs(CUSTOM_GROUPS) do
-            host.container:SetAuraGroupLayout(
-                group.key, friendly and group.friendlyLayout or group.hostileLayout)
+            host.container:SetAuraGroupLayout(group.key, group.layouts[layout])
         end
-        host.appliedFriendly = friendly
+        host.appliedLayout = layout
+    end
+
+    if (host.useUpperBuffs == true) ~= useUpperBuffs then
+        -- Refresh both sources after ownership of the helpful groups changes.
+        host.dataRefreshPending = true
+        if not useUpperBuffs then SetUpperBuffsActive(host, false) end
     end
 
     for _, group in ipairs(CUSTOM_GROUPS) do
@@ -667,29 +710,26 @@ local function ApplyHostConfigurationIfDirty(host, force)
             maxCount = 0
         end
 
-        if force or host.groupCounts[group.key] ~= maxCount then
-            host.container:SetAuraGroupMaxFrameCount(group.key, maxCount)
-            host.groupCounts[group.key] = maxCount
+        local useUpperGroup = group.helpful and useUpperBuffs
+        ApplyGroupCount(host.container, host.groupCounts, group.key, useUpperGroup and 0 or maxCount)
+        if useUpperGroup then
+            ApplyGroupCount(host.upperBuffContainer, host.upperBuffCounts, group.key, maxCount)
         end
     end
 
     if force
-       or host.appliedBuffsOnTop ~= buffsOnTop
+       or host.appliedPrimaryAbove ~= primaryAbove
        or host.configurationAnchor ~= anchor then
-        local point = buffsOnTop and "BOTTOMLEFT" or "TOPLEFT"
-        local relativePoint = buffsOnTop and "TOPLEFT" or "BOTTOMLEFT"
-        local verticalDirection = buffsOnTop
-            and AnchorUtil.FlowDirection.Up or AnchorUtil.FlowDirection.Down
-        local offsetY = buffsOnTop and -6 or 9
-
-        host.container:SetFlowLayoutAnchorPoint(point)
-        host.container:SetFlowLayoutGrowthDirection(
-            AnchorUtil.FlowDirection.Right, verticalDirection)
-        host.container:ClearAllPoints()
-        host.container:SetPoint(point, anchor, relativePoint, 5, offsetY)
-        host.appliedBuffsOnTop = buffsOnTop
+        AnchorAuraContainer(host.container, anchor, primaryAbove)
+        host.appliedPrimaryAbove = primaryAbove
     end
 
+    if useUpperBuffs and host.upperBuffAnchor ~= anchor then
+        AnchorAuraContainer(host.upperBuffContainer, anchor, true)
+        host.upperBuffAnchor = anchor
+    end
+
+    host.useUpperBuffs = useUpperBuffs
     host.configurationSignature = signature
     host.configurationAnchor = anchor
     host.configurationDirty = nil
@@ -736,6 +776,7 @@ end
 local function RefreshHostData(host)
     if not host.created or not host.active or not host.container then return false end
     host.container:UpdateAllAuras()
+    if host.upperBuffsActive then host.upperBuffContainer:UpdateAllAuras() end
     return true
 end
 
@@ -745,6 +786,7 @@ local function ActivateHost(host)
         if host.nativeSuppressionDirty then
             SuppressNativeContainer(host, true)
         end
+        SetUpperBuffsActive(host, host.useUpperBuffs)
         return false
     end
 
@@ -753,6 +795,7 @@ local function ActivateHost(host)
     host.container:SetEnabled(true)
     host.container:Show()
     host.active = true
+    SetUpperBuffsActive(host, host.useUpperBuffs)
 
     -- A disabled container can miss changes. Reactivation performs one explicit
     -- parse; steady-state aura churn is entirely Blizzard-driven afterward.
@@ -762,6 +805,7 @@ end
 
 local function DeactivateHost(host, restoreNative)
     if host.created and host.active then
+        SetUpperBuffsActive(host, false)
         SafeCall(host.container, "SetEnabled", false)
         SafeCall(host.container, "Hide")
         host.active = nil
@@ -782,6 +826,14 @@ local function HostAPIsAvailable()
        and SupportsNativeDurationText()
 end
 
+function Adapter:SupportsDebuffLayout()
+    if not HostAPIsAvailable() then return false end
+    for _, definition in ipairs(HOST_DEFINITIONS) do
+        if GetNativeAuraContainer(_G[definition.name]) then return true end
+    end
+    return false
+end
+
 local function UpdateRegenEventRegistration()
     local eventFrame = Adapter.eventFrame
     if not eventFrame then return end
@@ -800,6 +852,26 @@ local function UpdateRegenEventRegistration()
     else
         eventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
     end
+end
+
+local function CreateAuraContainer(parent, unit)
+    local container = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+    container:SetSize(1, 1)
+    container:SetUnit(unit)
+    container:SetEnabled(false)
+    container:Hide()
+    container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
+    container:SetFlowLayoutPadding(0, 0, 0, 0)
+    container:SetFlowLayoutMaximumLineSize(122)
+    return container
+end
+
+local function AddAuraGroup(container, host, group, filter)
+    container:AddAuraGroup(group.key, filter, {
+        maxFrameCount = group.maxCount,
+        layout = group.layouts.friendly,
+        initializeFrame = CreateAuraButtonInitializer(host, group),
+    })
 end
 
 local function EnsureHost(host)
@@ -847,23 +919,13 @@ local function EnsureHost(host)
         groupFilters[group.key] = filterString
     end
 
-    local container = CreateFrame(
-        "AuraContainer", nil, parent, "CustomAuraContainerTemplate")
-
     host.root = root
     host.native = native
     host.nativeWasEnabled = nativeEnabled
     host.nativeMaxBuffs = GetConfiguredMaxCount(root, "maxBuffs", 32)
     host.nativeMaxDebuffs = GetConfiguredMaxCount(root, "maxDebuffs", 16)
-    host.container = container
-
-    container:SetSize(1, 1)
-    container:SetUnit(host.unit)
-    container:SetEnabled(false)
-    container:Hide()
-    container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
-    container:SetFlowLayoutPadding(0, 0, 0, 0)
-    container:SetFlowLayoutMaximumLineSize(122)
+    host.container = CreateAuraContainer(parent, host.unit)
+    host.upperBuffContainer = CreateAuraContainer(parent, host.unit)
 
     -- AddAuraGroup stamps UntrustedLayoutScriptExecution onto AuraContainer.
     -- Seed the spell-bar dependency first so the aspect can propagate through
@@ -873,11 +935,11 @@ local function EnsureHost(host)
     for _, group in ipairs(CUSTOM_GROUPS) do
         -- Declare full topology once while safely out of combat. Runtime
         -- visibility is controlled by SetAuraGroupMaxFrameCount.
-        container:AddAuraGroup(group.key, groupFilters[group.key], {
-            maxFrameCount = group.maxCount,
-            layout = group.friendlyLayout,
-            initializeFrame = CreateAuraButtonInitializer(host, group),
-        })
+        local filter = groupFilters[group.key]
+        AddAuraGroup(host.container, host, group, filter)
+        if group.helpful then
+            AddAuraGroup(host.upperBuffContainer, host, group, filter)
+        end
     end
 
     host.created = true
@@ -998,11 +1060,11 @@ end
 AnchorCastBar = function(host)
     if castBarAnchoring[host.name] then return end
 
-    -- With buffs on top the container grows away from the spell bar, so
+    -- When the primary container is above, it grows away from the spell bar, so
     -- Blizzard's own placement below the frame is already correct.
     if not IsCastBarRepositionEnabled()
        or not host.created or not host.active or not host.container
-       or host.appliedBuffsOnTop then
+       or host.appliedPrimaryAbove then
         ReleaseCastBar(host)
         return
     end
@@ -1014,8 +1076,10 @@ AnchorCastBar = function(host)
     end
 
     castBarOwned[host.name] = true
-    TryCastBarPoint(host, spellBar, "TOPLEFT", host.container, "BOTTOMLEFT",
-        CASTBAR_ANCHOR_X, CASTBAR_ANCHOR_Y)
+    if not TryCastBarPoint(host, spellBar, "TOPLEFT", host.container, "BOTTOMLEFT",
+        CASTBAR_ANCHOR_X, CASTBAR_ANCHOR_Y) then
+        ReleaseCastBar(host)
+    end
 end
 
 -- Blizzard re-points the spell bar every time a cast starts. Reassert the
