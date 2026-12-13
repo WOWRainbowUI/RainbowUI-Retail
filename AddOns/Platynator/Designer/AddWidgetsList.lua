@@ -129,17 +129,17 @@ addonTable.Designer.DesignWidgets = {
         CopyTable(addonTable.Designer.ColorsConfig["energy"].default),
       },
       powerTypes = {
-        mana = false,
+        mana = true,
         rage = true,
         energy = true,
-        focus = false,
+        focus = true,
       },
       mobTypes = {
-        boss = true,
-        miniboss = true,
+        boss = false,
+        miniboss = false,
       },
       marker = {
-        asset = "none",
+        asset = "MM: Transparency",
         applyColor = true,
         color = GetColor("FFFFFF"),
       },
@@ -570,14 +570,14 @@ addonTable.Designer.DesignWidgets = {
 
       showPercentSymbol = true,
       powerTypes = {
-        mana = false,
+        mana = true,
         rage = true,
         energy = true,
-        focus = false,
+        focus = true,
       },
       mobTypes = {
-        boss = true,
-        miniboss = true,
+        boss = false,
+        miniboss = false,
       },
     },
   },

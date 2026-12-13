@@ -19,7 +19,7 @@ end
 function addonTable.Display.EnergyTextMixin:SetUnit(unit)
   self.unit = unit
   if self.unit then
-    if UnitIsPlayer(unit) or UnitTreatAsPlayerForDisplay and UnitTreatAsPlayerForDisplay(unit) then
+    if not self.forceShow and (UnitIsPlayer(unit) or UnitTreatAsPlayerForDisplay and UnitTreatAsPlayerForDisplay(unit)) then
       self:Hide()
       return
     end
@@ -33,6 +33,7 @@ function addonTable.Display.EnergyTextMixin:SetUnit(unit)
       self.powerKind = numKind
 
       self:RegisterUnitEvent("UNIT_POWER_UPDATE", self.unit)
+      self:RegisterUnitEvent("UNIT_POWER_FREQUENT", self.unit)
       self:RegisterUnitEvent("UNIT_MAXPOWER", self.unit)
       self:UpdateValue()
 
@@ -60,12 +61,11 @@ function addonTable.Display.EnergyTextMixin:Strip()
 end
 
 function addonTable.Display.EnergyTextMixin:UpdateValue()
+  self:SetScript("OnUpdate", nil)
   local percent = UnitPowerPercent(self.unit, self.powerKind, nil, CurveConstants.ScaleTo100)
   self.text:SetText(string.format(self.pattern, percent))
 end
 
 function addonTable.Display.EnergyTextMixin:OnEvent()
-  if self.unit then
-    self:UpdateValue()
-  end
+  self:SetScript("OnUpdate", self.UpdateValue)
 end

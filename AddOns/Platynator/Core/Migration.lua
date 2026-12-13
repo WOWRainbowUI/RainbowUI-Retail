@@ -879,7 +879,7 @@ local function UpgradeDesignv33(design)
   local function UpdateAutoColorsv33(autoColors, alpha)
     for _, ac in ipairs(autoColors) do
       if ac.kind == "energy" then
-        ac.colors.focus = GetColor("FF7A30", alpha)
+        ac.colors.focus = ac.colors.focus or GetColor("FF7A30", alpha)
       end
     end
   end
@@ -958,6 +958,7 @@ local designUpgrades = {
   UpgradeDesignv32,
   UpgradeDesignv33,
   UpgradeDesignv34,
+  UpgradeDesignv33, -- rerun
 }
 
 function addonTable.Core.UpgradeDesign(design)
