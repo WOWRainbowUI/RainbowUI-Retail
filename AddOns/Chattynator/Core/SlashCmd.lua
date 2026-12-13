@@ -52,7 +52,7 @@ function addonTable.SlashCmd.Config(optionName, value1, ...)
 end
 
 function addonTable.SlashCmd.Reset()
-  CHATTYNATOR_CONFIG = nil
+  addonTable.Utilities.SetSV("CHATTYNATOR_CONFIG", nil)
   ReloadUI()
 end
 

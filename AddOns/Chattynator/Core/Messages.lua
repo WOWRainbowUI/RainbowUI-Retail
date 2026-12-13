@@ -1,6 +1,8 @@
 ---@class addonTableChattynator
 local addonTable = select(2, ...)
 
+local GetSV, SetSV = addonTable.Utilities.GetSV, addonTable.Utilities.SetSV
+
 ---@class MessagesMonitorMixin: Frame
 addonTable.MessagesMonitorMixin ={}
 
@@ -23,8 +25,8 @@ end
 
 local function ConvertFormat()
   if not addonTable.Config.Get(addonTable.Config.Options.APPLIED_MESSAGE_IDS) then
-    local idRoot = #CHATTYNATOR_MESSAGE_LOG.historical + 1
-    for index, entry in ipairs(CHATTYNATOR_MESSAGE_LOG.current) do
+    local idRoot = #GetSV("CHATTYNATOR_MESSAGE_LOG").historical + 1
+    for index, entry in ipairs(GetSV("CHATTYNATOR_MESSAGE_LOG").current) do
       if entry.id == nil then
         entry.id = "r" .. idRoot .. "_" .. index
       end
@@ -32,15 +34,15 @@ local function ConvertFormat()
     local frame = CreateFrame("Frame")
     local historicalIndex = 1
     frame:SetScript("OnUpdate", function()
-      if CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex] then
-        if type(CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex].data) == "string" and C_EncodingUtil then
-          local resolved = C_EncodingUtil.DeserializeJSON(CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex].data)
+      if GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex] then
+        if type(GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex].data) == "string" and C_EncodingUtil then
+          local resolved = C_EncodingUtil.DeserializeJSON(GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex].data)
           for index, entry in ipairs(resolved) do
             if entry.id == nil then
               entry.id = "r" .. historicalIndex .. "_" .. index
             end
           end
-          CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex].data = C_EncodingUtil.SerializeJSON(resolved)
+          GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex].data = C_EncodingUtil.SerializeJSON(resolved)
         end
         historicalIndex = historicalIndex + 1
       else
@@ -50,7 +52,7 @@ local function ConvertFormat()
     end)
   end
   if not addonTable.Config.Get(addonTable.Config.Options.APPLIED_PLAYER_TABLE) then
-    for _, entry in ipairs(CHATTYNATOR_MESSAGE_LOG.current) do
+    for _, entry in ipairs(GetSV("CHATTYNATOR_MESSAGE_LOG").current) do
       if type(entry.typeInfo.player) == "string" then
         entry.typeInfo.player = {name = entry.typeInfo.player, class = entry.typeInfo.playerClass}
         entry.player = nil
@@ -61,9 +63,9 @@ local function ConvertFormat()
     local frame = CreateFrame("Frame")
     local historicalIndex = 1
     frame:SetScript("OnUpdate", function()
-      if CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex] then
-        if type(CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex].data) == "string" and C_EncodingUtil then
-          local resolved = C_EncodingUtil.DeserializeJSON(CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex].data)
+      if GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex] then
+        if type(GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex].data) == "string" and C_EncodingUtil then
+          local resolved = C_EncodingUtil.DeserializeJSON(GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex].data)
           for _, entry in ipairs(resolved) do
             if type(entry.typeInfo.player) == "string" then
               entry.typeInfo.player = {name = entry.typeInfo.player, class = entry.typeInfo.playerClass}
@@ -72,7 +74,7 @@ local function ConvertFormat()
               entry.typeInfo.player = nil
             end
           end
-          CHATTYNATOR_MESSAGE_LOG.historical[historicalIndex].data = C_EncodingUtil.SerializeJSON(resolved)
+          GetSV("CHATTYNATOR_MESSAGE_LOG").historical[historicalIndex].data = C_EncodingUtil.SerializeJSON(resolved)
         end
         historicalIndex = historicalIndex + 1
       else
@@ -101,19 +103,19 @@ function addonTable.MessagesMonitorMixin:OnLoad()
   self.sizingFontString:SetWordWrap(true)
   self.sizingFontString:Hide()
 
-  CHATTYNATOR_MESSAGE_LOG = CHATTYNATOR_MESSAGE_LOG or GetNewLog()
-  if CHATTYNATOR_MESSAGE_LOG.version ~= 1 then
-    CHATTYNATOR_MESSAGE_LOG = GetNewLog()
+  SetSV("CHATTYNATOR_MESSAGE_LOG", GetSV("CHATTYNATOR_MESSAGE_LOG") or GetNewLog())
+  if GetSV("CHATTYNATOR_MESSAGE_LOG").version ~= 1 then
+    SetSV("CHATTYNATOR_MESSAGE_LOG", GetNewLog())
   end
 
   ConvertFormat()
 
-  CHATTYNATOR_MESSAGE_LOG.cleanIndex = CHATTYNATOR_MESSAGE_LOG.cleanIndex or 0
-  CHATTYNATOR_MESSAGE_LOG.cleanIndex = self:CleanStore(CHATTYNATOR_MESSAGE_LOG.current, CHATTYNATOR_MESSAGE_LOG.cleanIndex)
+  GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex = GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex or 0
+  GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex = self:CleanStore(GetSV("CHATTYNATOR_MESSAGE_LOG").current, GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex)
 
   self:ConfigureStore()
 
-  self.messages = CopyTable(CHATTYNATOR_MESSAGE_LOG.current)
+  self.messages = CopyTable(GetSV("CHATTYNATOR_MESSAGE_LOG").current)
   self.newMessageStartPoint = #self.messages + 1
   self.formatters = {}
   self.messagesProcessed = {}
@@ -352,14 +354,14 @@ end
 
 function addonTable.MessagesMonitorMixin:ConfigureStore()
   if addonTable.Config.Get(addonTable.Config.Options.STORE_MESSAGES) then
-    self.store = CHATTYNATOR_MESSAGE_LOG.current
+    self.store = GetSV("CHATTYNATOR_MESSAGE_LOG").current
     self:PurgeOldMessages()
   else
-    CHATTYNATOR_MESSAGE_LOG = GetNewLog()
+    SetSV("CHATTYNATOR_MESSAGE_LOG", GetNewLog())
     self.store = {} -- fake store to hide that messages aren't being saved
   end
   self.storeCount = #self.store
-  self.storeIDRoot = #CHATTYNATOR_MESSAGE_LOG.historical
+  self.storeIDRoot = #GetSV("CHATTYNATOR_MESSAGE_LOG").historical
 
   self:UpdateStores()
 end
@@ -666,9 +668,9 @@ function addonTable.MessagesMonitorMixin:GetMessageRaw(reverseIndex)
 end
 
 function addonTable.MessagesMonitorMixin:PurgeOldMessages()
-  if addonTable.Config.Get(addonTable.Config.Options.REMOVE_OLD_MESSAGES) and #CHATTYNATOR_MESSAGE_LOG.historical > batchLimit then
-    for i = 1, #CHATTYNATOR_MESSAGE_LOG.historical - batchLimit do
-      CHATTYNATOR_MESSAGE_LOG.historical[i].data = {}
+  if addonTable.Config.Get(addonTable.Config.Options.REMOVE_OLD_MESSAGES) and #GetSV("CHATTYNATOR_MESSAGE_LOG").historical > batchLimit then
+    for i = 1, #GetSV("CHATTYNATOR_MESSAGE_LOG").historical - batchLimit do
+      GetSV("CHATTYNATOR_MESSAGE_LOG").historical[i].data = {}
     end
   end
 end
@@ -686,21 +688,21 @@ function addonTable.MessagesMonitorMixin:UpdateStores()
   for i = 1, self.storeCount - conversionThreshold / 2 - 1 do
     table.insert(newStore, CopyTable(self.store[i]))
   end
-  if CHATTYNATOR_MESSAGE_LOG.cleanIndex <= #newStore then
-    self:CleanStore(newStore, CHATTYNATOR_MESSAGE_LOG.cleanIndex)
+  if GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex <= #newStore then
+    self:CleanStore(newStore, GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex)
   end
   local newCurrent = {}
   for i = self.storeCount - conversionThreshold / 2, self.storeCount do
     table.insert(newCurrent, self.store[i])
   end
-  CHATTYNATOR_MESSAGE_LOG.cleanIndex = math.max(0, math.floor(CHATTYNATOR_MESSAGE_LOG.cleanIndex - conversionThreshold / 2))
-  table.insert(CHATTYNATOR_MESSAGE_LOG.historical, {
+  GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex = math.max(0, math.floor(GetSV("CHATTYNATOR_MESSAGE_LOG").cleanIndex - conversionThreshold / 2))
+  table.insert(GetSV("CHATTYNATOR_MESSAGE_LOG").historical, {
     startTimestamp = newStore[1].timestamp,
     endTimestamp = newStore[#newStore].timestamp,
     data = C_EncodingUtil and C_EncodingUtil.SerializeJSON(newStore) or {}
   })
-  self.storeIDRoot = #CHATTYNATOR_MESSAGE_LOG.historical
-  CHATTYNATOR_MESSAGE_LOG.current = newCurrent
+  self.storeIDRoot = #GetSV("CHATTYNATOR_MESSAGE_LOG").historical
+  GetSV("CHATTYNATOR_MESSAGE_LOG").current = newCurrent
   self.store = newCurrent
   self.storeCount = #self.store
   self:PurgeOldMessages()
@@ -909,9 +911,12 @@ local function GetDecoratedSenderName(event, ...)
   end
 
   local decoratedPlayerName = senderName;
-
-  if addonTable.Constants.IsForever and addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES) == "everyone" then
-    decoratedPlayerName = UnitName(senderName)
+  
+  if addonTable.Constants.IsForever and issecretvalue(senderName) and addonTable.Config.Get(addonTable.Config.Options.HIDE_LAST_NAMES) == "everyone" then
+    local firstName = UnitName(senderName)
+    if firstName then
+      decoratedPlayerName = firstName
+    end
   end
   
   if chatType == "GUILD" then
@@ -931,7 +936,7 @@ local function GetDecoratedSenderName(event, ...)
   end
 
   -- Add timerunning icon when necessary based on player guid
-  if senderGUID and (not issecretvalue or not issecretvalue(senderGUID)) and C_ChatInfo.IsTimerunningPlayer(senderGUID) then
+  if senderGUID and not issecretvalue(senderGUID) and C_ChatInfo.IsTimerunningPlayer(senderGUID) then
     decoratedPlayerName = TimerunningUtil.AddSmallIcon(decoratedPlayerName);
   end
 

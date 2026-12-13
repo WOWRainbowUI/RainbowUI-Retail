@@ -108,7 +108,7 @@ function addonTable.Core.ApplyOverrides()
   }
   local allowedEventsFrame1 = {
     "CHAT_MSG_WHISPER",
-    "CHAT_MSG_BN_WHISPER",
+    --"CHAT_MSG_BN_WHISPER",
     "CAUTIONARY_CHAT_MESSAGE",
   }
 
