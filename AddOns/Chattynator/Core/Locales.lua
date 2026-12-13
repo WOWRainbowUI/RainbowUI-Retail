@@ -8,6 +8,6 @@ for key, translation in pairs(addonTable.AllLocales.enUS) do
 end
 for key, translation in pairs(addonTable.Locales) do
   if key:match("^BINDING") then
-    _G["CHATTYNATOR_NAME_BAGANATOR_" .. key:match("BINDING_(.*)")] = translation
+    _G["BINDING_NAME_CHATTYNATOR_" .. key:match("BINDING_(.*)")] = translation
   end
 end

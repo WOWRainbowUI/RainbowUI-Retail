@@ -1,7 +1,8 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## Title: Chattynator
-## Version: 248
+## Version: 249
 ## Author: plusmouse
+## PrivateSavedVariables: 1
 ## IconTexture: Interface\AddOns\Chattynator\Assets\Logo.png
 ## AddonCompartmentFunc: Chattynator_AddonCompartmentCallback
 ## SavedVariables: CHATTYNATOR_CONFIG, CHATTYNATOR_MESSAGE_LOG

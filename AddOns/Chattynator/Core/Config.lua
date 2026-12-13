@@ -2,6 +2,8 @@
 local addonTable = select(2, ...)
 addonTable.Config = {}
 
+local SetSV, GetSV
+
 function addonTable.Config.GetEmptyTabConfig(name)
   return {
     name = name,
@@ -245,7 +247,7 @@ local addedInstalledNestedToList = {}
 local installedNested = {}
 
 function addonTable.Config.Install(name, defaultValue)
-  if CHATTYNATOR_CONFIG == nil then
+  if GetSV("CHATTYNATOR_CONFIG") == nil then
     error("CHATTYNATOR_CONFIG not initialized")
   elseif name:find("%.") == nil then
     if addonTable.Config.CurrentProfile[name] == nil then
@@ -283,13 +285,13 @@ function addonTable.Config.ResetOne(name)
 end
 
 function addonTable.Config.Reset()
-  CHATTYNATOR_CONFIG = {
+  SetSV("CHATTYNATOR_CONFIG", {
     Profiles = {
       DEFAULT = {},
     },
     CharacterSpecific = {},
     Version = 1,
-  }
+  })
   addonTable.Config.InitializeData()
 end
 
@@ -306,57 +308,59 @@ local function ImportDefaultsToProfile()
 end
 
 function addonTable.Config.InitializeData()
-  if CHATTYNATOR_CONFIG == nil then
+  SetSV, GetSV = addonTable.Utilities.SetSV, addonTable.Utilities.GetSV
+
+  if GetSV("CHATTYNATOR_CONFIG") == nil then
     addonTable.Config.Reset()
     return
   end
 
-  if CHATTYNATOR_CONFIG.Profiles == nil then
-    CHATTYNATOR_CONFIG = {
+  if GetSV("CHATTYNATOR_CONFIG").Profiles == nil then
+    SetSV("CHATTYNATOR_CONFIG", {
       Profiles = {
-        DEFAULT = CHATTYNATOR_CONFIG,
+        DEFAULT = GetSV("CHATTYNATOR_CONFIG"),
       },
       CharacterSpecific = {},
       Version = 1,
-    }
+    })
   end
 
-  if CHATTYNATOR_CONFIG.Profiles.DEFAULT == nil then
-    CHATTYNATOR_CONFIG.Profiles.DEFAULT = {}
+  if GetSV("CHATTYNATOR_CONFIG").Profiles.DEFAULT == nil then
+    GetSV("CHATTYNATOR_CONFIG").Profiles.DEFAULT = {}
   end
-  if CHATTYNATOR_CONFIG.Profiles[CHATTYNATOR_CURRENT_PROFILE] == nil then
-    CHATTYNATOR_CURRENT_PROFILE = "DEFAULT"
+  if GetSV("CHATTYNATOR_CONFIG").Profiles[GetSV("CHATTYNATOR_CURRENT_PROFILE")] == nil then
+    SetSV("CHATTYNATOR_CURRENT_PROFILE", "DEFAULT")
   end
 
-  addonTable.Config.CurrentProfile = CHATTYNATOR_CONFIG.Profiles[CHATTYNATOR_CURRENT_PROFILE]
+  addonTable.Config.CurrentProfile = GetSV("CHATTYNATOR_CONFIG").Profiles[GetSV("CHATTYNATOR_CURRENT_PROFILE")]
   ImportDefaultsToProfile()
 end
 
 function addonTable.Config.GetProfileNames()
-  return GetKeysArray(CHATTYNATOR_CONFIG.Profiles)
+  return GetKeysArray(GetSV("CHATTYNATOR_CONFIG").Profiles)
 end
 
 function addonTable.Config.MakeProfile(newProfileName, clone)
   assert(tIndexOf(addonTable.Config.GetProfileNames(), newProfileName) == nil, "Existing Profile")
   if clone then
-    CHATTYNATOR_CONFIG.Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
+    GetSV("CHATTYNATOR_CONFIG").Profiles[newProfileName] = CopyTable(addonTable.Config.CurrentProfile)
   else
-    CHATTYNATOR_CONFIG.Profiles[newProfileName] = {}
+    GetSV("CHATTYNATOR_CONFIG").Profiles[newProfileName] = {}
     for key in pairs(transferToProfile) do
-      CHATTYNATOR_CONFIG.Profiles[newProfileName][key] = addonTable.Config.Get(key)
+      GetSV("CHATTYNATOR_CONFIG").Profiles[newProfileName][key] = addonTable.Config.Get(key)
     end
   end
   addonTable.Config.ChangeProfile(newProfileName)
 end
 
 function addonTable.Config.DeleteProfile(profileName)
-  assert(profileName ~= "DEFAULT" and profileName ~= CHATTYNATOR_CURRENT_PROFILE)
+  assert(profileName ~= "DEFAULT" and profileName ~= GetSV("CHATTYNATOR_CURRENT_PROFILE"))
 
-  CHATTYNATOR_CONFIG.Profiles[profileName] = nil
+  GetSV("CHATTYNATOR_CONFIG").Profiles[profileName] = nil
 end
 
 function addonTable.Config.DumpCurrentProfile()
-  return CopyTable(CHATTYNATOR_CONFIG.Profiles[CHATTYNATOR_CURRENT_PROFILE])
+  return CopyTable(GetSV("CHATTYNATOR_CONFIG").Profiles[GetSV("CHATTYNATOR_CURRENT_PROFILE")])
 end
 
 function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
@@ -364,7 +368,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
 
   local changedOptions = {}
   local refreshState = {}
-  local newProfile = CHATTYNATOR_CONFIG.Profiles[newProfileName]
+  local newProfile = GetSV("CHATTYNATOR_CONFIG").Profiles[newProfileName]
   local oldProfile = comparisonData or addonTable.Config.CurrentProfile
 
   for name, value in pairs(oldProfile) do
@@ -377,7 +381,7 @@ function addonTable.Config.ChangeProfile(newProfileName, comparisonData)
   tAppendAll(changedOptions, installedNested)
 
   addonTable.Config.CurrentProfile = newProfile
-  CHATTYNATOR_CURRENT_PROFILE = newProfileName
+  SetSV("CHATTYNATOR_CURRENT_PROFILE", newProfileName)
 
   ImportDefaultsToProfile()
 

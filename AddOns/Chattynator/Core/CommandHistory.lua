@@ -1,6 +1,8 @@
 ---@class addonTableChattynator
 local addonTable = select(2, ...)
 
+local GetSV, SetSV = addonTable.Utilities.GetSV, addonTable.Utilities.SetSV
+
 local function GetCurrent(editBox)
 	local text = "";
 	local type = editBox:GetAttribute("chatType");
@@ -33,16 +35,16 @@ local commandBlacklist = {
 }
 
 function addonTable.Core.InitializeChatCommandLogging()
-  CHATTYNATOR_COMMAND_HISTORY = CHATTYNATOR_COMMAND_HISTORY or {}
-  if #CHATTYNATOR_COMMAND_HISTORY > historyLimit then
+  SetSV("CHATTYNATOR_COMMAND_HISTORY", GetSV("CHATTYNATOR_COMMAND_HISTORY") or {})
+  if #GetSV("CHATTYNATOR_COMMAND_HISTORY") > historyLimit then
     local newHistory = {}
-    for i = #CHATTYNATOR_COMMAND_HISTORY - historyLimit, #CHATTYNATOR_COMMAND_HISTORY do
-      table.insert(newHistory, CHATTYNATOR_COMMAND_HISTORY[i])
+    for i = #GetSV("CHATTYNATOR_COMMAND_HISTORY") - historyLimit, #GetSV("CHATTYNATOR_COMMAND_HISTORY") do
+      table.insert(newHistory, GetSV("CHATTYNATOR_COMMAND_HISTORY")[i])
     end
-    CHATTYNATOR_COMMAND_HISTORY = newHistory
+    SetSV("CHATTYNATOR_COMMAND_HISTORY", newHistory)
   end
 
-  local lines = CHATTYNATOR_COMMAND_HISTORY
+  local lines = GetSV("CHATTYNATOR_COMMAND_HISTORY")
   local index = #lines + 1
   local top
 
