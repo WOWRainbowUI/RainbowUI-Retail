@@ -1,11 +1,10 @@
-## Interface: 120107, 16001, 50504, 38002, 20506, 11509
+## Interface: 120107, 120200, 16001, 50504, 38002, 20506, 11509
 ## Author: p3lim
-## Version: 120100.152-Release
+## Version: 120107.153-Release
 ## Title: Molinari
 ## Notes: One-click Milling, Prospecting, Disenchanting, Lockpicking, and more!
 ## IconTexture: Interface\Icons\ability_miling
 ## SavedVariables: MolinariDB2, MolinariDB3
-
 ## X-Curse-Project-ID: 20338
 ## X-WoWI-ID: 13188
 ## X-Wago-ID: WqKQQEKx
@@ -23,6 +22,7 @@ utils.lua
 addon.lua
 settings.lua
 
+data.lua
 data\[Game]\cooking.lua [AllowLoadGameType standard]
 data\[Game]\comprehensible.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard, classic]
 data\[Game]\crushable.lua [AllowLoadGameType standard]
