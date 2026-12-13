@@ -1,15 +1,17 @@
-## Interface: 120107, 50504, 20506, 16001, 11509
+## Interface: 120107, 120200, 50504, 38002, 20506, 16001, 11509
 ## Title: tullaRange
 ## Author: Tuller
 ## Category: Action Bars
 ## Notes: Out of range coloring based on RedRange
 ## Notes-ruRU: Аддон, который позволяет полностью менять цвет кнопок действий
-## Version: 12.2.1
+## Version: 12.2.2
 ## SavedVariables: TULLARANGE_COLORS
 ## IconTexture: Interface/Icons/Inv_misc_punchcards_red
+## AllowAddOnTableAccess: 1
+## X-Website: https://tullamods.com/tullaRange
 
 ## Title-zhTW: |cff00CCFF[快捷列]|r 射程著色
-## Notes-zhTW:  tullaRange |n|n超出射程時，快捷列圖示會顯示紅色。能量不足時顯示藍色，技能無法使用時顯示灰色。|n|n|cffffd200使用方法: |r從Esc>選項>插件>快捷列-著色，進行設定。
+## Notes-zhTW: tullaRange |n|n超出射程時，快捷列圖示會顯示紅色。能量不足時顯示藍色，技能無法使用時顯示灰色。|n|n|cffffd200使用方法: |r從Esc>選項>插件>快捷列-著色，進行設定。
 ## Category-zhTW: 快捷列
 
 attackFlash.lua
