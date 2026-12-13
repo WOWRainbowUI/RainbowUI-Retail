@@ -1,6 +1,7 @@
 local mod = DBM:NewMod(2914, "DBM-Party-Midnight", 10, 1329)
 
-mod:SetRevision("20261203183615")
+mod:SetRevision("20261213020419")
+mod.logsNeeded = true
 mod:SetEncounterID(3554)
 mod:SetZone(3062)
 

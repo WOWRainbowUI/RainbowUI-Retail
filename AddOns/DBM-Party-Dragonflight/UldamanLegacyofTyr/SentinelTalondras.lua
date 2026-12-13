@@ -1,7 +1,8 @@
 local mod	= DBM:NewMod(2484, "DBM-Party-Dragonflight", 2, 1197)
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20261204072614")
+mod:SetRevision("20261213020419")
+mod.logsNeeded = true
 mod:SetCreatureID(184124)
 mod:SetEncounterID(2557)
 --mod:SetHotfixNoticeRev(20220322000000)

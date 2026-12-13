@@ -3,7 +3,8 @@ local L		= mod:GetLocalizedStrings()
 
 mod.statTypes = "normal,heroic,timewalker"
 
-mod:SetRevision("20261204072614")
+mod:SetRevision("20261213020419")
+mod.logsNeeded = true
 mod:SetCreatureID(43214)
 mod:SetEncounterID(1059)
 mod:SetZone(725)

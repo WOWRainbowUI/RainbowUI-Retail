@@ -4,7 +4,8 @@ local L		= mod:GetLocalizedStrings()
 mod.statTypes = "normal,heroic,mythic,challenge,timewalker"
 mod.upgradedMPlus = true
 
-mod:SetRevision("20261204072614")
+mod:SetRevision("20261213020419")
+mod.logsNeeded = true
 mod:SetCreatureID(81297, 81305)
 mod:SetEncounterID(1749)
 mod:SetBossHPInfoToHighest(false)

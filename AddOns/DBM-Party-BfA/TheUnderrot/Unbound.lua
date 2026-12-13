@@ -1,7 +1,8 @@
 local mod	= DBM:NewMod(2158, "DBM-Party-BfA", 8, 1022)
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20261204072614")
+mod:SetRevision("20261213020419")
+mod.logsNeeded = true
 mod:SetCreatureID(133007)
 mod:SetEncounterID(2123)
 mod:SetHotfixNoticeRev(20230528000000)

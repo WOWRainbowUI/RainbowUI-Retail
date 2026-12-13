@@ -1,7 +1,8 @@
 local mod	= DBM:NewMod(2421, "DBM-Party-Shadowlands", 8, 1189)
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20261204072614")
+mod:SetRevision("20261213020419")
+mod.logsNeeded = true
 mod:SetCreatureID(162102)
 mod:SetEncounterID(2362)
 mod:SetZone(2284)

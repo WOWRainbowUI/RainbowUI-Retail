@@ -36,7 +36,7 @@
 ## X-DBM-Mod-MapID: 1182, 1175, 1208, 1195, 1279, 1176, 1209, 1358
 ## X-DBM-Mod-MinCoreRevision: 20260522000000
 ## X-Curse-Project-ID: 314994
-## Version: r274
+## Version: r275
 ## X-DBM-Mod-MinExpansion: 5
 
 ## Title-zhTW: |cffffe00a<|r|cffff7d0aDBM Mod|r|cffffe00a>|r |cffc030c0隊伍首領-德拉諾之霸|r
