@@ -64,23 +64,37 @@ Rep._renown       = {}   -- [factionID]  = { level }
 Rep._covenantRenown = {} -- ["covenant_<id>"] = { level, name }
 Rep._pendingScan  = false
 Rep._eventsInit   = false
+Rep._watching     = false
+Rep._subscribers  = 0
 
 Rep._onRankUp    = {}
 Rep._onGain      = {}
 Rep._onRenownUp  = {}
 
+local StartWatching, StopWatching
+
 -- ── Callback helpers ──────────────────────────────────────────────────────────
 
+-- Every callback list shares the same reputation event group. The first
+-- subscriber acquires UPDATE_FACTION/PLAYER_ENTERING_WORLD and the renown
+-- events; the last disposer releases them and clears the cache.
 local function AddCb(list, fn)
     if type(fn) ~= "function" then return nil end
     table.insert(list, fn)
+    Rep._subscribers = Rep._subscribers + 1
+    if Rep._subscribers == 1 then StartWatching() end
+    local disposed = false
     return function()
+        if disposed then return end
+        disposed = true
         for i = #list, 1, -1 do
             if list[i] == fn then
                 table.remove(list, i)
-                return
+                break
             end
         end
+        Rep._subscribers = math.max(0, Rep._subscribers - 1)
+        if Rep._subscribers == 0 then StopWatching() end
     end
 end
 
@@ -248,10 +262,11 @@ function Rep:_QueueCheck()
   -- Prefer RGX timer API for framework budget/diagnostics
   local function run()
     self._pendingScan = false
+    self._checkTimer = nil
     self:CheckChanges()
   end
   if RGX and type(RGX.After) == "function" then
-    RGX:After(SCAN_DELAY, run, "Reputation:_QueueCheck")
+    self._checkTimer = RGX:After(SCAN_DELAY, run, "Reputation:_QueueCheck")
   elseif C_Timer and C_Timer.After then
     C_Timer.After(SCAN_DELAY, run)
   else
@@ -263,6 +278,7 @@ end
 
 -- Returns array of all known factions: { id, name, standing, rankName, value }
 function Rep:GetAll()
+    if not self._watching then self:Scan() end
     local result = {}
     for id, data in pairs(self._factionsById) do
         table.insert(result, {
@@ -278,13 +294,16 @@ function Rep:GetAll()
     return result
 end
 
--- Returns data for a single faction by numeric ID
+-- Returns data for a single faction by numeric ID. State-only callers do not
+-- acquire watchers; the scan is a direct read of the current client state.
 function Rep:Get(factionID)
+    if not self._watching then self:Scan() end
     return self._factionsById[factionID]
 end
 
 -- Case-insensitive name lookup
 function Rep:GetByName(name)
+    if not self._watching then self:Scan() end
     local lower = string.lower(name)
     for fname, data in pairs(self._factions) do
         if string.lower(fname) == lower then
@@ -295,33 +314,38 @@ function Rep:GetByName(name)
 end
 
 function Rep:IsMaxed(factionID)
-    local d = self._factionsById[factionID]
+    local d = self:Get(factionID)
     return d and d.standing == 8
 end
 
 -- Returns all renown data: { [factionID] = { level, name } }
 function Rep:GetRenown()
+    if not self._watching then self:Scan() end
     return self._renown
 end
 
--- ── Init ──────────────────────────────────────────────────────────────────────
+-- ── Demand lifecycle ─────────────────────────────────────────────────────────
 
-function Rep:Init()
-    if self._eventsInit then return end
-    self._eventsInit = true
+StartWatching = function()
+    if Rep._watching then return end
+    Rep._watching, Rep._eventsInit = true, true
+
+    -- Seed a baseline before the first UPDATE_FACTION so the first event is a
+    -- real delta, not a spurious gain from an empty cache.
+    Rep:Scan()
 
     RGX:RegisterEvent("UPDATE_FACTION", function()
         Rep:_QueueCheck()
-    end)
+    end, "RGXReputation_Update")
 
     RGX:RegisterEvent("PLAYER_ENTERING_WORLD", function()
         Rep:Scan()
-    end)
+    end, "RGXReputation_Login")
 
     if RGX:HasCapability("renown") then
         RGX:RegisterEvent("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", function()
             Rep:_QueueCheck()
-        end)
+        end, "RGXReputation_Renown")
 
         if RGX:HasEvent("COVENANT_SANCTUM_RENOWN_LEVEL_CHANGED") then
             RGX:RegisterEvent("COVENANT_SANCTUM_RENOWN_LEVEL_CHANGED", function(_, newLevel, oldLevel)
@@ -332,9 +356,35 @@ function Rep:Init()
                     Rep._covenantRenown[key] = { level = newLevel, name = name }
                     Fire(Rep._onRenownUp, name, key, oldLevel, newLevel)
                 end
-            end)
+            end, "RGXReputation_Covenant")
         end
     end
+end
+
+StopWatching = function()
+    if not Rep._watching then return end
+    Rep._watching, Rep._eventsInit = false, false
+
+    for event, id in pairs({
+        UPDATE_FACTION = "RGXReputation_Update",
+        PLAYER_ENTERING_WORLD = "RGXReputation_Login",
+        MAJOR_FACTION_RENOWN_LEVEL_CHANGED = "RGXReputation_Renown",
+        COVENANT_SANCTUM_RENOWN_LEVEL_CHANGED = "RGXReputation_Covenant",
+    }) do
+        RGX:UnregisterEvent(event, id)
+    end
+
+    if Rep._checkTimer and RGX.CancelTimer then RGX:CancelTimer(Rep._checkTimer) end
+    Rep._checkTimer, Rep._pendingScan = nil, false
+    Rep._factions, Rep._factionsById = {}, {}
+    Rep._renown, Rep._covenantRenown = {}, {}
+end
+
+-- Eager startup is retired. The group is acquired by the first callback
+-- subscriber and released by the last. Explicit legacy callers that only call
+-- Init no longer force a startup scan; they subscribe through OnGain/OnRankUp.
+function Rep:Init()
+    if self._subscribers > 0 then StartWatching() end
 end
 
 -- ── Wire into framework ───────────────────────────────────────────────────────

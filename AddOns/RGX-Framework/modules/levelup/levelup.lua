@@ -12,13 +12,24 @@ local LevelUp = {
 
 local function AddCb(list, fn)
     if type(fn) ~= "function" then return nil end
-    list[#list + 1] = fn
+    -- A distinct entry and disposer belong to each subscription, even when
+    -- two consumers pass the same function.
+    local entry = function(...) return fn(...) end
+    list[#list + 1] = entry
+    LevelUp:Init()
+    local disposed = false
     return function()
+        if disposed then return end
+        disposed = true
         for i = #list, 1, -1 do
-            if list[i] == fn then
+            if list[i] == entry then
                 table.remove(list, i)
-                return
+                break
             end
+        end
+        if #list == 0 then
+            RGX:UnregisterEvent("PLAYER_LEVEL_UP", "RGXLevelUp_Player")
+            LevelUp._eventsInit = false
         end
     end
 end

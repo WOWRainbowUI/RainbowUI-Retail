@@ -62,13 +62,13 @@ end
 -- ── Public API ────────────────────────────────────────────────────────────────
 
 function DB:NewDataObject(name, attrs)
-    if self._objects[name] then
-        -- Update existing object attrs
-        local raw = self._raw[name]
+    local existing = self._objects[name]
+    if existing then
+        -- Re-registration has the same notification semantics as direct writes.
         for k, v in pairs(attrs or {}) do
-            raw[k] = v
+            existing[k] = v
         end
-        return self._objects[name]
+        return existing
     end
 
     local raw   = {}

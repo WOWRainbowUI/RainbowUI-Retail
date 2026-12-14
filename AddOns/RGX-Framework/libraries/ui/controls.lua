@@ -1981,6 +1981,266 @@ function UI:CreateSwitch(parent, options)
 end
 
 --[[============================================================================
+    DEBUG PAGE — the family diagnostics page
+
+    Every RGX addon's debug page is this page, so the layout and the options
+    read the same everywhere. Geometry follows BLU's debug page: a 44px page
+    band carrying the icon, title, one-line hint, ON/OFF status and the master
+    switch, then a "Debug Scopes" card with two centred columns of tick boxes
+    and a description under every one of them.
+
+    UI:CreateDebugPage(parent, options)
+        title           band title                       ("Debug Options")
+        description     band hint                        ("Choose diagnostic messages printed to chat")
+        scopesTitle     scopes card title                ("Debug Scopes")
+        icon            band, card and status icon       (gear)
+        scopes          { { key, label, description, default }, ... } in display order
+        state           table holding the master switch  (required for a live switch)
+        masterKey       key in state for the master switch ("enabled")
+        scopeStorage    table holding every scope flag   (default: state)
+        scopeDefault    scope value when neither the scope entry nor scopeStorage sets one (true)
+        onMasterChange  function(value) after the master switch changed
+        onScopeChange   function(key, value) after a scope changed
+        inset           page inset inside its host (10)
+        scopesHeight    fixed card height in pixels      (fitted to the rows by default)
+
+    Returns the page frame with .header, .title, .description, .status,
+    .masterSwitch, .scopes (the card), .scopeRows, .Refresh() and .SetMaster(on).
+    Consumers host the page inside their options panel, exactly like Terrain
+    Indicator: the header bug icon selects the page, nothing pops out.
+============================================================================]]
+
+local DEBUG_PAGE = {
+    inset = 10,
+    bandHeight = 44,
+    iconSize = 24,
+    iconInset = 10,
+    titleGap = 8,
+    hintGap = 16,
+    statusRight = -60,
+    switchRight = -10,
+    switchWidth = 44,
+    switchHeight = 20,
+    knobSize = 18,
+    cardGap = 12,
+    scopeTop = 4,
+    rowStep = 40,
+    scopeWidth = 226,
+    detailWidth = 200,
+    detailGap = 26,
+    columnGap = 24,
+    cardTopInset = 42,
+    cardBottomInset = 12,
+}
+
+-- The master switch is BLU's: an 18px knob on a 44px track, the whole track a
+-- hit area, the track in the building addon's primary colour while it is on.
+local function CreateDebugSwitch(parent, initial, onToggle)
+    local D = RGX:GetDesign()
+    local pr, pg, pb = 0.02, 0.87, 0.98
+    if D then pr, pg, pb = D:Unpack("primary") end
+
+    local track = CreateFrame("Frame", nil, parent)
+    track:SetSize(DEBUG_PAGE.switchWidth, DEBUG_PAGE.switchHeight)
+
+    local trackBg = track:CreateTexture(nil, "BACKGROUND")
+    trackBg:SetAllPoints()
+    trackBg:SetTexture("Interface\\Buttons\\WHITE8x8")
+
+    local button = CreateFrame("Button", nil, track)
+    -- A button sized to the knob alone makes most of the visible switch dead,
+    -- which reads as "the toggle does nothing".
+    button:SetAllPoints(track)
+    button:EnableMouse(true)
+
+    local knob = button:CreateTexture(nil, "ARTWORK")
+    knob:SetSize(DEBUG_PAGE.knobSize, DEBUG_PAGE.knobSize)
+    knob:SetTexture("Interface\\Buttons\\WHITE8x8")
+    knob:SetVertexColor(0.92, 0.92, 0.92, 1)
+
+    local function Paint(on)
+        knob:ClearAllPoints()
+        if on then
+            knob:SetPoint("RIGHT", track, "RIGHT", -1, 0)
+            trackBg:SetVertexColor(pr, pg, pb, 1)
+        else
+            knob:SetPoint("LEFT", track, "LEFT", 1, 0)
+            trackBg:SetVertexColor(0.3, 0.3, 0.3, 1)
+        end
+    end
+    Paint(initial == true)
+
+    button:SetScript("OnClick", function()
+        if type(onToggle) == "function" then onToggle() end
+    end)
+
+    track.button, track.knob, track.track, track.Paint = button, knob, trackBg, Paint
+    return track
+end
+
+function UI:CreateDebugPage(parent, options)
+    options = options or {}
+    local D = RGX:GetDesign()
+    local scopes = options.scopes or {}
+    local state = type(options.state) == "table" and options.state or {}
+    local scopeStorage = type(options.scopeStorage) == "table" and options.scopeStorage or state
+    local masterKey = options.masterKey or "enabled"
+    local scopeDefault = options.scopeDefault
+    if scopeDefault == nil then scopeDefault = true end
+    local icon = options.icon or "Interface\\Icons\\INV_Misc_Gear_03"
+
+    local function Unpack(role)
+        if D and type(D.Unpack) == "function" then return D:Unpack(role) end
+        return 1, 1, 1
+    end
+    local pr, pg, pb = Unpack("primary")
+    local br, bg, bb = Unpack("background")
+    local sr, sg, sb = Unpack("subtext")
+
+    local inset = options.inset or DEBUG_PAGE.inset
+    local content = CreateFrame("Frame", nil, parent)
+    content:SetPoint("TOPLEFT", parent, "TOPLEFT", inset, -inset)
+    content:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
+
+    local pageBg = content:CreateTexture(nil, "BACKGROUND")
+    pageBg:SetAllPoints()
+    pageBg:SetColorTexture(br, bg, bb, 0.35)
+
+    -- Page band. With the global theme override off it keeps the family's
+    -- neutral band so branding lives on the title and never on the edge.
+    local band = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    band:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
+    band:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, 0)
+    band:SetHeight(DEBUG_PAGE.bandHeight)
+    if D and type(D.ApplyBackdrop) == "function" then
+        D:ApplyBackdrop(band, "solid", 0.95)
+    else
+        band:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1,
+        })
+    end
+    if D and type(D.IsThemeOverride) == "function" and not D:IsThemeOverride() then
+        band:SetBackdropColor(0.06, 0.10, 0.16, 0.95)
+        band:SetBackdropBorderColor(0.14, 0.20, 0.28, 1)
+    elseif D and type(D.GetColor) == "function" then
+        local fill, edge = D:GetColor("headerFill"), D:GetColor("border")
+        band:SetBackdropColor(fill[1], fill[2], fill[3], 0.95)
+        band:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+    else
+        band:SetBackdropColor(br, bg, bb, 0.95)
+        band:SetBackdropBorderColor(0.14, 0.20, 0.28, 1)
+    end
+
+    local bandIcon = band:CreateTexture(nil, "ARTWORK")
+    bandIcon:SetSize(DEBUG_PAGE.iconSize, DEBUG_PAGE.iconSize)
+    bandIcon:SetPoint("LEFT", DEBUG_PAGE.iconInset, 0)
+    bandIcon:SetTexture(icon)
+
+    local title = band:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    ApplyDefaultFont(title)
+    title:SetPoint("LEFT", bandIcon, "RIGHT", DEBUG_PAGE.titleGap, 0)
+    title:SetJustifyV("MIDDLE")
+    title:SetText(options.title or "Debug Options")
+    title:SetTextColor(pr, pg, pb)
+
+    local status = band:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    status:SetPoint("RIGHT", band, "RIGHT", DEBUG_PAGE.statusRight, 0)
+
+    local hint = band:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ApplyDefaultFont(hint)
+    hint:SetPoint("LEFT", title, "RIGHT", DEBUG_PAGE.hintGap, 0)
+    hint:SetPoint("RIGHT", status, "LEFT", -10, 0)
+    hint:SetJustifyH("RIGHT")
+    hint:SetJustifyV("MIDDLE")
+    hint:SetWordWrap(false)
+    hint:SetTextColor(sr, sg, sb)
+    hint:SetText(options.description or "Choose diagnostic messages printed to chat")
+
+    local function MasterOn()
+        return state[masterKey] == true
+    end
+
+    local switch
+    local function PaintMaster()
+        local on = MasterOn()
+        if switch then switch.Paint(on) end
+        status:SetText(on and "|cff00ff00ON|r" or "|cffff0000OFF|r")
+    end
+    switch = CreateDebugSwitch(band, MasterOn(), function()
+        local value = not MasterOn()
+        state[masterKey] = value
+        PaintMaster()
+        if type(options.onMasterChange) == "function" then options.onMasterChange(value) end
+    end)
+    switch:SetPoint("RIGHT", band, "RIGHT", DEBUG_PAGE.switchRight, 0)
+    PaintMaster()
+
+    local rows = math.max(1, math.ceil(#scopes / 2))
+    local card = self:CreateCard(content, {
+        title = options.scopesTitle or "Debug Scopes",
+        icon = icon,
+        columns = 2,
+        -- Pinned to BLU's row width and gap: the two columns centre as one
+        -- block, the left one's descriptions end on the page centre and the
+        -- right one's start just past it.
+        columnWidth = DEBUG_PAGE.scopeWidth,
+        columnGap = DEBUG_PAGE.columnGap,
+        height = options.scopesHeight
+            or (DEBUG_PAGE.cardTopInset + DEBUG_PAGE.scopeTop + rows * DEBUG_PAGE.rowStep + DEBUG_PAGE.cardBottomInset),
+    })
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, -DEBUG_PAGE.cardGap)
+    card:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, -DEBUG_PAGE.cardGap)
+
+    local columns = card.columns or { card.content, card.content }
+    local scopeRows = {}
+    for index, scope in ipairs(scopes) do
+        local column = columns[((index - 1) % 2) + 1] or card.content
+        local row = math.floor((index - 1) / 2)
+        local y = -DEBUG_PAGE.scopeTop - row * DEBUG_PAGE.rowStep
+
+        local value = scopeStorage[scope.key]
+        if value == nil then value = scope.default end
+        if value == nil then value = scopeDefault end
+
+        local key = scope.key
+        local checkbox = self:CreateCheckbox(column, scope.label or key, {
+            storage = scopeStorage, key = key, default = value,
+            onChange = function(checked)
+                if type(options.onScopeChange) == "function" then options.onScopeChange(key, checked) end
+            end,
+        })
+        checkbox:SetWidth(DEBUG_PAGE.scopeWidth)
+        checkbox:SetPoint("TOPLEFT", column, "TOPLEFT", 0, y)
+
+        local detail = column:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        ApplyDefaultFont(detail)
+        detail:SetPoint("TOPLEFT", checkbox, "BOTTOMLEFT", DEBUG_PAGE.detailGap, -1)
+        detail:SetWidth(DEBUG_PAGE.detailWidth)
+        detail:SetJustifyH("LEFT")
+        detail:SetTextColor(sr, sg, sb)
+        detail:SetText(scope.description or "")
+
+        scopeRows[#scopeRows + 1] = { key = key, checkbox = checkbox, detail = detail, scope = scope }
+    end
+
+    content.header = band
+    content.title = title
+    content.description = hint
+    content.status = status
+    content.masterSwitch = switch
+    content.scopes = card
+    content.scopeRows = scopeRows
+    content.Refresh = PaintMaster
+    content.SetMaster = function(on)
+        state[masterKey] = on and true or false
+        PaintMaster()
+    end
+    return content
+end
+
+--[[============================================================================
     COLUMNS — centered multi-column page layout
 
     UI:CreateColumns(parent, count, options)

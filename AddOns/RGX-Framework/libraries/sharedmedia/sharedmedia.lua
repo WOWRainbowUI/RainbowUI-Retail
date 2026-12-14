@@ -22,6 +22,7 @@
 --   SM:ListPacks(mediaType)                          -- sorted array of pack names
 --   SM:Scan()                                        -- trigger full re-scan
 --   SM:QueueScan(delay)                              -- deduped delayed scan
+--   SM:RegisterProvider(addonNameOrTable)            -- opt in to a foreign addon's export helpers
 --=====================================================================================
 
 local addonName, RGX = ...
@@ -49,6 +50,13 @@ SM._didGenericScan = false
 -- those paths. Keyed by lowercased folder name. The framework's own folder is
 -- always excluded.
 SM.excludedFolders = SM.excludedFolders or { ["rgx-framework"] = true }
+
+-- Explicit providers. Reading another addon's data tables is automatic, but
+-- calling its public export helpers (an initializer such as ScanSoundFiles, or
+-- a List/AuraSound catalog pair) is opt-in here: a scan only calls functions
+-- on an AddOn the consumer registered.
+SM._providerNames = SM._providerNames or {}
+SM._providerTables = SM._providerTables or {}
 
 -- ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -380,6 +388,27 @@ function SM:ExcludeFolder(folderName)
     self.excludedFolders[string.lower(folderName)] = true
 end
 
+-- Explicitly allow one AddOn's public export helpers to be called during a
+-- scan. Pass the AddOn folder name or its public table. Data-only discovery of
+-- installed AddOn tables stays automatic; this opt-in covers only function
+-- calls into a foreign addon. Idempotent.
+function SM:RegisterProvider(provider)
+    if type(provider) == "string" and provider ~= "" then
+        self._providerNames[string.lower(provider)] = true
+        return true
+    end
+    if type(provider) == "table" then
+        self._providerTables[provider] = true
+        return true
+    end
+    return false
+end
+
+function SM:_IsExplicitProvider(name, root)
+    if self._providerTables[root] then return true end
+    return type(name) == "string" and self._providerNames[string.lower(name)] == true
+end
+
 function SM:_IsExcludedPath(lowerPath)
     for folder in pairs(self.excludedFolders) do
         if string.find(lowerPath, "interface\\addons\\" .. folder .. "\\", 1, true) then
@@ -511,6 +540,8 @@ end
 
 -- Bounded discovery over loaded addon roots and public export protocols, not
 -- a whole-_G crawl. No pack-name allowlist and no filesystem/path guessing.
+-- Reading exported data is automatic; calling a foreign addon's helper
+-- functions requires SM:RegisterProvider.
 local function ScanProviders(self)
     local count = 0
     local function bridge(asset, pack, label, priority)
@@ -562,34 +593,38 @@ local function ScanProviders(self)
                 or rawget(_G, string.gsub(name, "[^%w_]", "_"))
             if type(candidate) == "table" then
                 roots[#roots + 1] = candidate
-                -- Some providers publish a lazy soundFiles export. Use their
-                -- public initializer instead of reconstructing their private
-                -- filenames or making the player open that addon's browser.
-                local initialize = rawget(candidate, "ScanSoundFiles")
-                local soundFiles = rawget(candidate, "soundFiles")
-                if type(initialize) == "function" and type(soundFiles) == "table" and next(soundFiles) == nil then
-                    pcall(initialize, candidate)
-                end
-                -- Public catalog/resolver shape: ask for resolved file assets.
-                -- Relative/private catalog strings are deliberately not expanded.
-                local list, resolve = rawget(candidate, "List"), rawget(candidate, "AuraSound")
-                if type(list) == "function" and type(resolve) == "function" then
-                    local listed, records = pcall(list, "aura")
-                    if listed then
-                        local examined = 0
-                        ForEachSafe(records, function(_, record)
-                            examined = examined + 1
-                            if type(record) == "table" then
-                                local key, label = rawget(record, "key"), rawget(record, "label")
-                                if type(key) == "string" and type(label) == "string" then
-                                    local resolved, asset = pcall(resolve, key)
-                                    if resolved and type(asset) == "table" then
-                                        bridge(rawget(asset, "soundFileName") or rawget(asset, "soundFileID"), name, label, 3)
+                -- Public export helpers are foreign function calls: only an
+                -- explicitly registered provider opts into them.
+                if self:_IsExplicitProvider(name, candidate) then
+                    -- Some providers publish a lazy soundFiles export. Use their
+                    -- public initializer instead of reconstructing their private
+                    -- filenames or making the player open that addon's browser.
+                    local initialize = rawget(candidate, "ScanSoundFiles")
+                    local soundFiles = rawget(candidate, "soundFiles")
+                    if type(initialize) == "function" and type(soundFiles) == "table" and next(soundFiles) == nil then
+                        pcall(initialize, candidate)
+                    end
+                    -- Public catalog/resolver shape: ask for resolved file assets.
+                    -- Relative/private catalog strings are deliberately not expanded.
+                    local list, resolve = rawget(candidate, "List"), rawget(candidate, "AuraSound")
+                    if type(list) == "function" and type(resolve) == "function" then
+                        local listed, records = pcall(list, "aura")
+                        if listed then
+                            local examined = 0
+                            ForEachSafe(records, function(_, record)
+                                examined = examined + 1
+                                if type(record) == "table" then
+                                    local key, label = rawget(record, "key"), rawget(record, "label")
+                                    if type(key) == "string" and type(label) == "string" then
+                                        local resolved, asset = pcall(resolve, key)
+                                        if resolved and type(asset) == "table" then
+                                            bridge(rawget(asset, "soundFileName") or rawget(asset, "soundFileID"), name, label, 3)
+                                        end
                                     end
                                 end
-                            end
-                            if examined >= MAX_SOUNDS_PER_SCAN then return false end
-                        end)
+                                if examined >= MAX_SOUNDS_PER_SCAN then return false end
+                            end)
+                        end
                     end
                 end
             end

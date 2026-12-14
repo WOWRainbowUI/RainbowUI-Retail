@@ -140,6 +140,13 @@ L["UI_COLORPICKER_NOT_LOADED"]    = "RGX ColorPicker not loaded"
 L["UI_COLOR_DEFAULT_LABEL"]       = "Color"
 L["UI_SLIDER_DEFAULT_LABEL"]      = "Slider"
 
+-- Database import/export dialogs (core/systems/database.lua)
+L["DB_EXPORT_TITLE"]              = "Copy profile data:"
+L["DB_EXPORT_DEFAULT_TITLE"]      = "Copy this data:"
+L["DB_IMPORT_TITLE"]              = "Paste profile data:"
+L["DB_IMPORT_DEFAULT_TITLE"]      = "Paste data to import:"
+L["DB_IMPORT_BUTTON"]             = "Import"
+
 -- Reputation module (modules/reputation/reputation.lua)
 L["REP_RANK_1"]                   = "Hated"
 L["REP_RANK_2"]                   = "Hostile"

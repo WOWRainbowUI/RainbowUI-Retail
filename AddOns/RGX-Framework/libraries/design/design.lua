@@ -431,18 +431,14 @@ local function PixelSize(frame)
     return type(scale) == "number" and scale > 0 and factor / scale or nil
 end
 
-local function BuildNineSlice(frame, layer, slice, inset, color, alpha, texture)
-    local function t()
-        local tx = frame:CreateTexture(nil, layer)
-        tx:SetTexture(texture or Design.PANEL_TEX)
-        tx:SetVertexColor(color[1], color[2], color[3], alpha or 1)
-        if tx.SetSnapToPixelGrid then tx:SetSnapToPixelGrid(false) end
-        if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
-        return tx
-    end
+-- Nine-slice chrome is reconciled, not reallocated: a frame keeps one set of
+-- nine textures per slot, and a restyle re-lays and re-tints them. Frames and
+-- their regions cannot be destroyed, so creating a set on every retheme leaked
+-- a whole chrome layer per theme change (B5).
+local function LayoutNineSlice(group)
+    local frame, pieces, slice, inset = group.frame, group.pieces, group.slice, group.inset
+    local tl, tr, bl, br, tm, bm, ml, mr, c = unpack(pieces)
     local i = inset
-    local tl, tr, bl, br = t(), t(), t(), t()
-    local tm, bm, ml, mr, c = t(), t(), t(), t(), t()
     tl:SetSize(slice, slice); tl:SetPoint("TOPLEFT", i, -i); tl:SetTexCoord(0, PANEL_TC, 0, PANEL_TC)
     tr:SetSize(slice, slice); tr:SetPoint("TOPRIGHT", -i, -i); tr:SetTexCoord(1 - PANEL_TC, 1, 0, PANEL_TC)
     bl:SetSize(slice, slice); bl:SetPoint("BOTTOMLEFT", i, i); bl:SetTexCoord(0, PANEL_TC, 1 - PANEL_TC, 1)
@@ -452,32 +448,100 @@ local function BuildNineSlice(frame, layer, slice, inset, color, alpha, texture)
     ml:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); ml:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT"); ml:SetTexCoord(0, PANEL_TC, PANEL_TC, 1 - PANEL_TC)
     mr:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); mr:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT"); mr:SetTexCoord(1 - PANEL_TC, 1, PANEL_TC, 1 - PANEL_TC)
     c:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); c:SetPoint("BOTTOMRIGHT", br, "TOPLEFT"); c:SetTexCoord(PANEL_TC, 1 - PANEL_TC, PANEL_TC, 1 - PANEL_TC)
-    local function AlignCorners()
-        local pixel = PixelSize(frame)
-        if not pixel or not frame.GetRect then return end
-        local l, b, w, h = frame:GetRect()
-        if type(l) ~= "number" or type(b) ~= "number"
-            or type(w) ~= "number" or type(h) ~= "number" then return end
-        local function delta(value)
-            return math.floor(value / pixel + 0.5) * pixel - value
-        end
-        local edgeInset = inset * pixel
-        tl:ClearAllPoints()
-        tr:ClearAllPoints()
-        bl:ClearAllPoints()
-        br:ClearAllPoints()
-        tl:SetPoint("TOPLEFT", delta(l) + edgeInset, delta(b + h) - edgeInset)
-        tr:SetPoint("TOPRIGHT", delta(l + w) - edgeInset, delta(b + h) - edgeInset)
-        bl:SetPoint("BOTTOMLEFT", delta(l) + edgeInset, delta(b) + edgeInset)
-        br:SetPoint("BOTTOMRIGHT", delta(l + w) - edgeInset, delta(b) + edgeInset)
+    local pixel = PixelSize(frame)
+    if not pixel or not frame.GetRect then return end
+    local l, b, w, h = frame:GetRect()
+    if type(l) ~= "number" or type(b) ~= "number"
+        or type(w) ~= "number" or type(h) ~= "number" then return end
+    local function delta(value)
+        return math.floor(value / pixel + 0.5) * pixel - value
     end
-    if frame.HookScript then
-        frame:HookScript("OnSizeChanged", AlignCorners)
-        frame:HookScript("OnShow", AlignCorners)
-    end
-    AlignCorners()
-    return { tl, tr, bl, br, tm, bm, ml, mr, c }
+    local edgeInset = inset * pixel
+    tl:ClearAllPoints()
+    tr:ClearAllPoints()
+    bl:ClearAllPoints()
+    br:ClearAllPoints()
+    tl:SetPoint("TOPLEFT", delta(l) + edgeInset, delta(b + h) - edgeInset)
+    tr:SetPoint("TOPRIGHT", delta(l + w) - edgeInset, delta(b + h) - edgeInset)
+    bl:SetPoint("BOTTOMLEFT", delta(l) + edgeInset, delta(b) + edgeInset)
+    br:SetPoint("BOTTOMRIGHT", delta(l + w) - edgeInset, delta(b) + edgeInset)
 end
+
+local function TintNineSlice(group, color, alpha, texture)
+    group.texture = texture or Design.PANEL_TEX
+    for _, tx in ipairs(group.pieces) do
+        tx:SetTexture(group.texture)
+        tx:SetVertexColor(color[1], color[2], color[3], alpha or 1)
+    end
+end
+
+local function AcquireNineSlice(frame, slot, layer, texture)
+    local pool = frame._rgxNineSlices
+    if type(pool) ~= "table" then
+        pool = {}
+        frame._rgxNineSlices = pool
+    end
+    local wanted = texture or Design.PANEL_TEX
+    local group = pool[slot]
+    if group and (group.layer ~= layer or group.texture ~= wanted) then
+        -- A texture cannot move between draw layers; replace that slot once.
+        for _, tx in ipairs(group.pieces) do tx:Hide() end
+        pool[slot] = nil
+        group = nil
+    end
+    if not group then
+        local pieces = {}
+        for index = 1, 9 do
+            local tx = frame:CreateTexture(nil, layer)
+            if tx.SetSnapToPixelGrid then tx:SetSnapToPixelGrid(false) end
+            if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
+            pieces[index] = tx
+        end
+        group = { frame = frame, layer = layer, texture = wanted, pieces = pieces }
+        pool[slot] = group
+        local function AlignCorners() LayoutNineSlice(group) end
+        if frame.HookScript then
+            frame:HookScript("OnSizeChanged", AlignCorners)
+            frame:HookScript("OnShow", AlignCorners)
+        end
+    end
+    return group
+end
+
+local function BuildNineSlice(frame, slot, layer, slice, inset, color, alpha, texture)
+    local group = AcquireNineSlice(frame, slot, layer, texture)
+    group.slice, group.inset = slice, inset
+    TintNineSlice(group, color, alpha, texture)
+    LayoutNineSlice(group)
+    for _, tx in ipairs(group.pieces) do tx:Show() end
+    return group.pieces
+end
+
+-- Hide a frame's own chrome, either one slot or every slot, without dropping
+-- the textures a later restyle reuses.
+local function HideNineSlices(frame, slot)
+    local pool = frame._rgxNineSlices
+    if type(pool) ~= "table" then return end
+    if slot then
+        local group = pool[slot]
+        if group then
+            for _, tx in ipairs(group.pieces) do tx:Hide() end
+        end
+        return
+    end
+    for _, group in pairs(pool) do
+        for _, tx in ipairs(group.pieces) do tx:Hide() end
+    end
+end
+
+-- Take a frame's shaped chrome off without discarding it, so a later restyle
+-- in a shaped style reuses the same textures instead of allocating another set.
+function Design:HidePanelChrome(frame)
+    HideNineSlices(frame)
+    local fill = frame._rgxClientFill
+    if type(fill) == "table" or type(fill) == "userdata" then fill:Hide() end
+end
+
 
 -- Layered palette -------------------------------------------------------------------------------------
 -- One brand colour becomes a set of surfaces in layers of depth, the way a well-built game window reads: a
@@ -1052,6 +1116,7 @@ end
 -- at inset 1, both nine-sliced from the rounded texture.
 function Design:ApplyPanel(frame, opts)
     opts = opts or {}
+    self:HidePanelChrome(frame)
     if opts.role and self:ApplyBlizzardFrame(frame, opts.role, opts) then return frame end
     local art = FRAME_ART[(self.styleOptions or {}).frameArt or ""]
     -- With frame art the corner size is the art's, capped by the control's own radius, so a small box or
@@ -1062,12 +1127,15 @@ function Design:ApplyPanel(frame, opts)
     local fillAlpha = opts.bgAlpha
     local tex = art and art.tex or nil
 
-    frame._panelBorder = BuildNineSlice(frame, "BACKGROUND", slice, 0, borderColor, 1, tex)
-    frame._panelFill   = BuildNineSlice(frame, "BORDER", slice, art and art.frame or 1, fill, fillAlpha, tex)
+    frame._panelBorder = BuildNineSlice(frame, "border", "BACKGROUND", slice, 0, borderColor, 1, tex)
+    frame._panelFill   = BuildNineSlice(frame, "fill", "BORDER", slice, art and art.frame or 1, fill, fillAlpha, tex)
     if art and (opts.line ~= false) then
         -- The inner line: the frame's second, finer outline, a lighter shade of the ring.
         local line = { math.min(1, borderColor[1] * 1.35 + 0.04), math.min(1, borderColor[2] * 1.35 + 0.04), math.min(1, borderColor[3] * 1.35 + 0.04) }
-        frame._panelLine = BuildNineSlice(frame, "ARTWORK", slice, art.lineInset, line, 0.55, art.line)
+        frame._panelLine = BuildNineSlice(frame, "line", "ARTWORK", slice, art.lineInset, line, 0.55, art.line)
+    else
+        HideNineSlices(frame, "line")
+        frame._panelLine = nil
     end
 
     function frame:SetPanelColor(fillColor, borderColor, alpha)
@@ -1342,10 +1410,15 @@ function Design:CreateSectionHeader(parent, text, icon)
         header = CreateFrame("Frame", nil, parent, "BackdropTemplate")
         header:SetHeight(32)
         self:ApplyBackdrop(header, "solid", 0.95)
-        -- Section headers frame in a muted version of the theme's primary color:
-        -- the primary token dimmed down, never the full-brightness variant, so
-        -- every addon gets a subdued frame that follows its theme.
-        header:SetBackdropBorderColor(self:Unpack("mainBorder"))
+        if self:IsThemeOverride() then
+            header:SetBackdropBorderColor(self:Unpack("mainBorder"))
+        else
+            -- Match BLU's native Solid band. Branding belongs on the title,
+            -- not the edge: dark primaries otherwise disappear into the card.
+            header:SetBackdropColor(0.06, 0.10, 0.16, 0.95)
+            header:SetBackdropBorderColor(0.14, 0.20, 0.28, 1)
+            header.familyBand = true
+        end
     end
 
     local leftInset = 10
@@ -1362,13 +1435,18 @@ function Design:CreateSectionHeader(parent, text, icon)
     label:SetPoint("LEFT", leftInset, 0)
     label:SetText(text)
     local titleTheme = self:TitleColor(opts.titleFrom)
+    if header.familyBand == true then
+        local r, g, b = self:Unpack("primary")
+        local lift = math.max(0, 0.58 - (0.299 * r + 0.587 * g + 0.114 * b))
+        titleTheme = { math.min(1, r + lift), math.min(1, g + lift), math.min(1, b + lift) }
+    end
     if header.clientBar then titleTheme = { 1, 1, 1 } end   -- the game's header bars carry a white title
     if titleTheme then
         label:SetTextColor(titleTheme[1], titleTheme[2], titleTheme[3])
     else
         label:SetTextColor(self:Unpack("primary"))
     end
-    ApplyDefaultFont(label)
+    if header.familyBand ~= true then ApplyDefaultFont(label) end
     header.label = label
 
     return header
@@ -1388,7 +1466,7 @@ function Design:CreateSection(parent, title, icon, opts)
     local section = self:CreateFrame(parent, { color = "panelAlt", square = opts.square, role = "card" })
 
     if title then
-        local header = self:CreateSectionHeader(section, title, icon)
+        local header = self:CreateSectionHeader(section, title, icon or "Interface\\Icons\\INV_Misc_Gear_08")
         header:SetPoint("TOPLEFT",  10, -8)
         header:SetPoint("TOPRIGHT", -10, -8)
         section.header = header

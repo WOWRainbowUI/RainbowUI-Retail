@@ -17,16 +17,26 @@ local Quest = {
 
 local PROGRESS_COOLDOWN_SECONDS = 0.25
 
-local function AddCb(list, fn)
+local StartAccepted, StopAccepted
+local StartComplete, StopComplete
+local StartTurnedIn, StopTurnedIn
+local StartProgress, StopProgress
+
+local function AddCb(list, fn, start, stop)
     if type(fn) ~= "function" then return nil end
     list[#list + 1] = fn
+    start()
+    local disposed = false
     return function()
+        if disposed then return end
+        disposed = true
         for i = #list, 1, -1 do
             if list[i] == fn then
                 table.remove(list, i)
-                return
+                break
             end
         end
+        if #list == 0 then stop() end
     end
 end
 
@@ -109,10 +119,10 @@ function Quest:RefreshObjectiveCache()
     self._objectiveCache = refreshed
 end
 
-function Quest:OnAccepted(fn) return AddCb(self._onAccepted, fn) end
-function Quest:OnComplete(fn) return AddCb(self._onComplete, fn) end
-function Quest:OnTurnedIn(fn) return AddCb(self._onTurnedIn, fn) end
-function Quest:OnProgress(fn) return AddCb(self._onProgress, fn) end
+function Quest:OnAccepted(fn) return AddCb(self._onAccepted, fn, StartAccepted, StopAccepted) end
+function Quest:OnComplete(fn) return AddCb(self._onComplete, fn, StartComplete, StopComplete) end
+function Quest:OnTurnedIn(fn) return AddCb(self._onTurnedIn, fn, StartTurnedIn, StopTurnedIn) end
+function Quest:OnProgress(fn) return AddCb(self._onProgress, fn, StartProgress, StopProgress) end
 
 -- Returns true when the progress event fired, false when the cooldown
 -- suppressed it. A suppressed fire must NOT consume an already-advanced
@@ -133,21 +143,38 @@ function Quest:_FireProgress(questID, source, prebuilt)
     return true
 end
 
-function Quest:Init()
-    if self._eventsInit then return end
-    self._eventsInit = true
-
+StartAccepted = function()
+    if Quest._acceptedWatching then return end
+    Quest._acceptedWatching = true
     RGX:RegisterEvent("QUEST_ACCEPTED", function(_, questID)
         if type(questID) == "number" and questID > 0 then
             Quest._objectiveCache[questID] = BuildObjectiveSnapshot(questID)
         end
         Fire(Quest._onAccepted, questID)
     end, "RGXQuest_Accepted")
+end
 
+StopAccepted = function()
+    RGX:UnregisterEvent("QUEST_ACCEPTED", "RGXQuest_Accepted")
+    Quest._acceptedWatching = false
+end
+
+StartComplete = function()
+    if Quest._completeWatching then return end
+    Quest._completeWatching = true
     RGX:RegisterEvent("QUEST_COMPLETE", function(...)
         Fire(Quest._onComplete, ...)
     end, "RGXQuest_Complete")
+end
 
+StopComplete = function()
+    RGX:UnregisterEvent("QUEST_COMPLETE", "RGXQuest_Complete")
+    Quest._completeWatching = false
+end
+
+StartTurnedIn = function()
+    if Quest._turnedInWatching then return end
+    Quest._turnedInWatching = true
     RGX:RegisterEvent("QUEST_TURNED_IN", function(_, questID, xpReward, moneyReward)
         if type(questID) == "number" and questID > 0 then
             Quest._objectiveCache[questID] = nil
@@ -155,6 +182,16 @@ function Quest:Init()
         end
         Fire(Quest._onTurnedIn, questID, xpReward, moneyReward)
     end, "RGXQuest_TurnedIn")
+end
+
+StopTurnedIn = function()
+    RGX:UnregisterEvent("QUEST_TURNED_IN", "RGXQuest_TurnedIn")
+    Quest._turnedInWatching = false
+end
+
+StartProgress = function()
+    if Quest._progressWatching then return end
+    Quest._progressWatching = true
 
     RGX:RegisterEvent("QUEST_WATCH_UPDATE", function(_, questID)
         Quest:_FireProgress(questID, "QUEST_WATCH_UPDATE")
@@ -170,11 +207,6 @@ function Quest:Init()
                 local previous = Quest._objectiveCache[questID]
                 local progressed = current and previous and DidProgressIncrease(previous, current)
                 if progressed then
-                    -- _FireProgress checks the cooldown before this call
-                    -- advances the cache: a suppressed fire (rapid successive
-                    -- QUEST_LOG_UPDATE within the 0.25s window) leaves the
-                    -- cache at the pre-increment snapshot so the increment
-                    -- is delivered late instead of being dropped.
                     if not Quest:_FireProgress(questID, "QUEST_LOG_UPDATE", current) then
                         Quest._objectiveCache[questID] = previous
                     end
@@ -185,7 +217,24 @@ function Quest:Init()
         end
     end, "RGXQuest_LogUpdate")
 
-    self:RefreshObjectiveCache()
+    Quest:RefreshObjectiveCache()
+end
+
+StopProgress = function()
+    RGX:UnregisterEvent("QUEST_WATCH_UPDATE", "RGXQuest_WatchUpdate")
+    RGX:UnregisterEvent("QUEST_LOG_UPDATE", "RGXQuest_LogUpdate")
+    Quest._progressWatching = false
+    Quest._objectiveCache = {}
+    Quest._progressCooldowns = {}
+end
+
+-- Explicit legacy callers still acquire the groups they subscribed to.
+-- Normal framework startup no longer invokes this eagerly.
+function Quest:Init()
+    if #self._onAccepted > 0 then StartAccepted() end
+    if #self._onComplete > 0 then StartComplete() end
+    if #self._onTurnedIn > 0 then StartTurnedIn() end
+    if #self._onProgress > 0 then StartProgress() end
 end
 
 _G.RGXQuest = Quest

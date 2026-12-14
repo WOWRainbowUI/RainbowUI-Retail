@@ -133,10 +133,16 @@ local function StyleChromeBoxInner(frame, D, colorKey, borderKey, fillOnly)
     if fillOnly and UsesShapedChrome(D) and type(D.UsesClientArt) == "function" and D:UsesClientArt() then
         -- The game's frames: the settings window already frames the page (the outer frame), so the outer box
         -- is a plain fill; the header and the tab content area are inner (inset) frames, the cards sit inside.
+        -- The fill is reused across restyles: one texture per frame, recoloured in place.
+        local fill = frame._rgxClientFill
+        if not fill then
+            fill = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+            fill:SetAllPoints(frame)
+            frame._rgxClientFill = fill
+        end
         local r, g, b = D:Unpack(colorKey)
-        local fill = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-        fill:SetAllPoints(frame)
         fill:SetColorTexture(r, g, b, 0.95)
+        fill:Show()
         frame._rgxShapedChrome = true
         return
     end
@@ -148,6 +154,7 @@ local function StyleChromeBoxInner(frame, D, colorKey, borderKey, fillOnly)
     end
     -- Route square chrome through the same pixel-snapped backdrop path as shaped panels and buttons, so a
     -- card at a fractional position cannot lose an edge between physical pixels (#74).
+    if type(D.HidePanelChrome) == "function" then D:HidePanelChrome(frame) end
     if type(D.SetPixelBackdrop) == "function" then
         D:SetPixelBackdrop(frame, SQUARE_BOX)
     else
@@ -182,6 +189,7 @@ local function ClearChrome(frame)
         if obj.Hide then obj:Hide() end
     end
     frame._rgxChromeSet = nil
+    if frame._rgxClientFill then frame._rgxClientFill:Hide() end
     if frame.SetBackdrop and frame.backdropInfo then frame:SetBackdrop(nil) end
     frame._panelBorder, frame._panelFill, frame._panelLine, frame._blizzardFrame = nil, nil, nil, nil
     frame._rgxShapedChrome = nil
@@ -1118,8 +1126,12 @@ local function CreateOptionsPanel(UI, opts)
     -- A page with one tab can hide the tab row so the content starts right under the header (opts.hideTabRow).
     -- One tab is no choice at all, so a lone tab (usually "General") no longer draws a button row by default;
     -- opts.hideTabRow = false keeps the old affordance for consumers that want it.
+    -- An explicit boolean is a contract: consumers that draw their own navigation (a custom nav block) pass
+    -- hideTabRow = true and need the framework's strip gone even though they register many tabs.
     local function ShouldHideTabRow(count)
-        return singlePage or (count == 1 and opts.hideTabRow ~= false)
+        if singlePage then return true end
+        if type(opts.hideTabRow) == "boolean" then return opts.hideTabRow end
+        return count == 1
     end
     local hideTabRow = ShouldHideTabRow(#tabs)
     local maxPerRow  = opts.maxPerRow or 6
@@ -1173,6 +1185,10 @@ local function CreateOptionsPanel(UI, opts)
         brand = opts.brand, brandUrl = opts.brandUrl,
         version = opts.version, style = opts.style,
         onVersionClick = opts.onVersionClick, headerAction = opts.headerAction,
+        -- Forward the debug/header-action inputs too. Without them a consumer that passes onDebug,
+        -- debugAction, debugIcon or debugTooltip silently got the framework's "not wired" default.
+        onDebug = opts.onDebug, debugAction = opts.debugAction,
+        debugIcon = opts.debugIcon, debugTooltip = opts.debugTooltip,
         hasCloseButton = opts.closeButton ~= false and not opts.openInSettings,
     })
     panel._accentLine = header._accentLine
@@ -1241,6 +1257,7 @@ local function CreateOptionsPanel(UI, opts)
     if hideTabRow then tabBg:Hide() end
 
     -- ── Build tabs and content frames ─────────────────────────────────────────
+    panel._tabStyleKey = panel.style or "default"
     for i, tabInfo in ipairs(tabs) do
         local row = math.ceil(i / maxPerRow)
         local col = ((i - 1) % maxPerRow) + 1
@@ -1443,9 +1460,8 @@ end
                                         RGX:Debug(string.format("[RGXOptions] %s tab built in %.0fms", tostring(tabInfo.text), spent))
                                     end
                                 end
-                                if ok then
-                                    content._built = true
-                                else
+                                content._built = ok
+                                if not ok then
                                     RGX:Error("[RGXOptions] " .. tostring(tabInfo.text) .. " tab build failed: " .. tostring(err))
                                     ClearContent(content)
                                 end
@@ -1571,6 +1587,16 @@ end
         end
     end
 
+    -- A sidebar title may carry an inline icon ("|Tpath:16:16|t Name"). The
+    -- client stores that markup in the category name but does not always match
+    -- it when opening the category by name, so keep a plain form for lookups.
+    local function PlainCategoryName(name)
+        if type(name) ~= "string" then return nil end
+        local plain = name:gsub("|T[^|]*|t%s*", "")
+        plain = plain:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        return plain ~= "" and plain or nil
+    end
+
     function panel:ResolveCategoryID()
         if self._categoryID ~= nil then
             return self._categoryID
@@ -1585,6 +1611,7 @@ end
         if Settings and type(Settings.GetCategory) == "function" then
             local names = {
                 self.settingsCategoryName,
+                PlainCategoryName(self.settingsCategoryName),
                 self.name,
                 opts.categoryName,
                 opts.title,
@@ -1696,20 +1723,65 @@ end
             local categoryID = self:ResolveCategoryID()
             if clock then local now = clock(); timings.category = now - mark; mark = now end
             local categoryName = self.settingsCategoryName or self.name
+            local canOpenCategory = Settings and type(Settings.OpenToCategory) == "function"
 
-            if Settings and type(Settings.OpenToCategory) == "function" and categoryID ~= nil then
+            if canOpenCategory and categoryID ~= nil then
                 opened = TryOpenToCategory(categoryID)
             end
 
-            if Settings and type(Settings.OpenToCategory) == "function" and not opened and categoryName then
+            -- A category id can go stale when the client rebuilds its settings
+            -- list (observed on Classic Era after the window is closed). Drop the
+            -- cached id and resolve once more before falling back to names.
+            if canOpenCategory and not opened and categoryID ~= nil then
+                self._category, self._categoryID = nil, nil
+                local fresh = self:ResolveCategoryID()
+                if fresh ~= nil and fresh ~= categoryID then
+                    opened = TryOpenToCategory(fresh)
+                end
+            end
+
+            if canOpenCategory and not opened and categoryName then
                 opened = TryOpenToCategory(categoryName)
             end
 
-            if not (Settings and type(Settings.OpenToCategory) == "function") and not opened then
+            -- The sidebar title carries inline icon markup; the client does not
+            -- always match that name, so retry with the plain title.
+            if canOpenCategory and not opened then
+                local plain = PlainCategoryName(categoryName)
+                if plain and plain ~= categoryName then
+                    opened = TryOpenToCategory(plain)
+                end
+            end
+
+            if canOpenCategory and not opened then
+                local host = _G.SettingsPanel or _G.InterfaceOptionsFrame
+                if type(host) == "table" and type(host.IsShown) == "function" then
+                    -- The call can report failure while the page did open, or
+                    -- leave the host closed after it was dismissed. Show the host
+                    -- that owns this page rather than opening nothing at all.
+                    if host:IsShown() then
+                        opened = true
+                    elseif type(host.Show) == "function" then
+                        -- Only a page parented under the host renders when it
+                        -- shows; a detached panel keeps the standalone path.
+                        local node, embedded = self, false
+                        while node do
+                            if node == host then embedded = true break end
+                            node = node.GetParent and node:GetParent() or nil
+                        end
+                        if embedded then
+                            host:Show()
+                            opened = host:IsShown() and true or false
+                        end
+                    end
+                end
+            end
+
+            if not canOpenCategory and not opened then
                 opened = TryLegacyOpen(self)
             end
 
-            if Settings and type(Settings.OpenToCategory) == "function" and not opened then
+            if canOpenCategory and not opened then
                 RGX:Debug("[RGXOptions] Settings.OpenToCategory failed for", categoryName or categoryID)
                 return false
             end
@@ -1778,7 +1850,7 @@ end
         tabArea:SetHeight(rowHidden and 1 or GetTabContainerHeight(GetRowCount(panel.tabs, maxPerRow)))
         if rowHidden then tabBg:Hide() else tabBg:Show() end
         local styleKey = (D and type(D.GetStyleId) == "function" and D:GetStyleId()) or "default"
-        local oldKey = panel._tabStyleKey or styleKey
+        local oldKey = panel._tabStyleKey
         panel._tabPool[oldKey] = panel._tabPool[oldKey] or {}
         for i, old in ipairs(panel.tabs) do panel._tabPool[oldKey][i] = old end
         local pool = panel._tabPool[styleKey] or {}
@@ -1845,7 +1917,12 @@ end
 
     if opts.registerInSettings == false then
         panel._category = panel
-    elseif Settings and Settings.RegisterCanvasLayoutCategory then
+    elseif type(Settings) == "table"
+        and type(Settings.RegisterCanvasLayoutCategory) == "function"
+        and type(Settings.RegisterAddOnCategory) == "function" then
+        -- Both calls are required: registering a canvas without its category
+        -- leaves the panel unreachable, so a partial Settings API falls back
+        -- to the legacy registration path below instead.
         local cat = Settings.RegisterCanvasLayoutCategory(panel, panel.settingsCategoryName)
         Settings.RegisterAddOnCategory(cat)
         panel._category = cat

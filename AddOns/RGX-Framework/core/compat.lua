@@ -59,6 +59,15 @@ local function HasEvent(name)
     return true
 end
 
+local function HasFrameEvent(name)
+    if not HasEvent(name) then return false end
+    if HasFunction(C_EventUtils, "IsCallbackEvent") then
+        local ok, callbackOnly = pcall(C_EventUtils.IsCallbackEvent, name)
+        return ok and callbackOnly == false
+    end
+    return true
+end
+
 RGX.Capabilities = {
     events = HasFunction(C_EventUtils, "IsEventValid"),
     modernAuras = HasFunction(C_UnitAuras, "GetAuraDataByIndex"),
@@ -82,11 +91,13 @@ RGX.Capabilities = {
     housing = HasEvent("CURRENT_HOUSE_INFO_RECIEVED") and (type(C_Housing) == "table" or type(C_HousingDecor) == "table"),
     tradingPost = HasFunction(C_PerksProgram, "GetCurrencyAmount") and HasEvent("PERKS_PROGRAM_CURRENCY_REFRESH"),
     prey = HasFunction(C_QuestLog, "GetActivePreyQuest") and HasEvent("UPDATE_UI_WIDGET"),
-    -- Interface 12 clients reject addon-side CLEU registration even when the
-    -- product flavor reports Classic. Event documentation does not describe
-    -- registration safety, so retain the explicit interface capability gate.
+    -- The legacy parser requires frame-event delivery. Forever 1.60.1.71139
+    -- (d9c22e32cb24, CombatLogDocumentation.lua:130-135) classifies CLEU as a
+    -- restricted callback event; live Frame:RegisterEvent is rejected there.
+    -- IsEventValid alone does not establish the dispatch type or permission.
     combatLogEvent = RGX.interfaceVersion < 120000
-        and (RGX.isClassicEra or RGX.isTBC or RGX.isWrath or RGX.isCata or RGX.isMists),
+        and (RGX.isClassicEra or RGX.isTBC or RGX.isWrath or RGX.isCata or RGX.isMists or RGX.isForever)
+        and HasFrameEvent("COMBAT_LOG_EVENT_UNFILTERED"),
     settings = HasFunction(Settings, "RegisterCanvasLayoutCategory") and HasFunction(Settings, "RegisterAddOnCategory") and HasFunction(Settings, "OpenToCategory"),
     menuUtil = HasFunction(MenuUtil, "CreateContextMenu"),
 }

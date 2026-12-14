@@ -89,10 +89,23 @@ end
 --   ok=true                     registered (verified when verifiable)
 --   ok=false, permanent=true    known-invalid on this client; never retry
 --   ok=false                    transient (unsafe stack / rejected attempt)
+local function supportsFrameEvent(event)
+    if C_EventUtils and type(C_EventUtils.IsCallbackEvent) == "function" then
+        local ok, callbackOnly = pcall(C_EventUtils.IsCallbackEvent, event)
+        return ok and callbackOnly == false
+    end
+    return true
+end
+
 local function safeRegisterFrameEvent(frame, event)
     if not frame or type(event) ~= "string" or event == "" then
         return false, true
     end
+
+    -- A valid event can be callback-only. Never try the frame registrar for
+    -- that contract (or when its classification is unavailable): its rejection
+    -- raises ADDON_ACTION_FORBIDDEN, which pcall cannot make safe.
+    if not supportsFrameEvent(event) then return false, true end
 
     if C_EventUtils and type(C_EventUtils.IsEventValid) == "function"
         and C_EventUtils.IsEventValid(event) ~= true then
@@ -189,6 +202,132 @@ local function safeUnregisterFrameEvent(frame, event)
         RGX.registeredFrameEvents[event] = nil
     end
     return ok
+end
+
+-- ── Native unit filtering ────────────────────────────────────────────────────
+-- A plain (wide) handler always wins: the event must be delivered for every
+-- unit. When only unit handlers remain, the frame registers the union of their
+-- unit tokens natively (WoW supports at most two per RegisterUnitEvent). The
+-- dispatcher still filters per handler, so a client without native unit
+-- registration falls back to a wide frame event without changing delivery.
+
+RGX.nativeUnitFilters = RGX.nativeUnitFilters or {}
+
+local function nativeUnitFilterFor(rgx, event)
+    local plain = rgx.events and rgx.events[event]
+    if plain and next(plain) ~= nil then return nil end
+
+    local bucket = rgx.unitEvents and rgx.unitEvents[event]
+    if not bucket then return nil end
+
+    local seen, units = {}, {}
+    for _, entry in pairs(bucket) do
+        local list = entry.units
+        if type(list) ~= "table" then return nil end
+        for _, unit in ipairs(list) do
+            if not seen[unit] then
+                seen[unit] = true
+                units[#units + 1] = unit
+            end
+        end
+    end
+
+    if #units == 0 or #units > 2 then return nil end
+    return units
+end
+
+local function sameUnitFilter(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" or #a ~= #b then return false end
+    local counts = {}
+    for _, unit in ipairs(a) do counts[unit] = (counts[unit] or 0) + 1 end
+    for _, unit in ipairs(b) do
+        local count = counts[unit]
+        if not count or count <= 0 then return false end
+        counts[unit] = count - 1
+    end
+    return true
+end
+
+local function syncFrameEventRegistration(rgx, event)
+    local frame = rgx.eventFrame
+    if type(event) ~= "string" or event == "" then return end
+
+    if not hasAnyEventHandlers(rgx, event) then
+        if rgx.nativeUnitFilters[event] or rgx.registeredFrameEvents[event] then
+            safeUnregisterFrameEvent(frame, event)
+        end
+        rgx.nativeUnitFilters[event] = nil
+        unqueuePendingFrameEvent(rgx, event)
+        return
+    end
+
+    local units = nativeUnitFilterFor(rgx, event)
+    if units and type(frame.RegisterUnitEvent) ~= "function" then
+        units = nil
+    end
+
+    if units then
+        if sameUnitFilter(rgx.nativeUnitFilters[event], units)
+            and rgx.registeredFrameEvents[event] then
+            unqueuePendingFrameEvent(rgx, event)
+            return
+        end
+
+        if rgx.registeredFrameEvents[event] then
+            safeUnregisterFrameEvent(frame, event)
+        end
+        rgx.nativeUnitFilters[event] = nil
+
+        if not canRegisterFrameEventsNow() then
+            queuePendingFrameEvent(rgx, event)
+            return
+        end
+
+        local args = { event }
+        for _, unit in ipairs(units) do args[#args + 1] = unit end
+        local ok = pcall(frame.RegisterUnitEvent, frame, unpack(args))
+        if ok and (type(frame.IsEventRegistered) ~= "function"
+            or frame:IsEventRegistered(event)) then
+            rgx.registeredFrameEvents[event] = true
+            rgx.nativeUnitFilters[event] = { unpack(units) }
+            unqueuePendingFrameEvent(rgx, event)
+        else
+            -- A rejected unit registration is not a permanent event failure:
+            -- fall back to wide delivery and let the dispatcher filter.
+            rgx.nativeUnitFilters[event] = nil
+            if canRegisterFrameEventsNow() then
+                local wideOk, permanent = safeRegisterFrameEvent(frame, event)
+                if wideOk or permanent then
+                    unqueuePendingFrameEvent(rgx, event)
+                else
+                    queuePendingFrameEvent(rgx, event)
+                end
+            else
+                queuePendingFrameEvent(rgx, event)
+            end
+        end
+        return
+    end
+
+    -- Wide delivery.
+    if rgx.nativeUnitFilters[event] then
+        safeUnregisterFrameEvent(frame, event)
+        rgx.nativeUnitFilters[event] = nil
+    end
+    if rgx.registeredFrameEvents[event] then
+        unqueuePendingFrameEvent(rgx, event)
+        return
+    end
+    if not canRegisterFrameEventsNow() then
+        queuePendingFrameEvent(rgx, event)
+        return
+    end
+    local ok, permanent = safeRegisterFrameEvent(frame, event)
+    if ok or permanent then
+        unqueuePendingFrameEvent(rgx, event)
+    else
+        queuePendingFrameEvent(rgx, event)
+    end
 end
 
 local function makeHandlerId(callback, id)
@@ -506,9 +645,8 @@ flushPendingFrameEvents = function(rgx)
             unqueuePendingFrameEvent(rgx, event)
             changed = true
         else
-            local ok, permanent = safeRegisterFrameEvent(rgx.eventFrame, event)
-            if ok or permanent then
-                unqueuePendingFrameEvent(rgx, event)
+            syncFrameEventRegistration(rgx, event)
+            if not rgx.pendingFrameEvents[event] then
                 changed = true
             else
                 local attempts = (rgx.pendingFrameEventAttempts[event] or 0) + 1
@@ -582,30 +720,22 @@ RGX.eventFrame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 function RGX:RegisterEvent(event, callback, id, owner, options)
-    local created = not hasAnyEventHandlers(self, event)
+    if type(event) ~= "string" or event == "" or not supportsFrameEvent(event) then
+        return false
+    end
     local handlerId = registerHandler(self.events, event, callback, id, owner, self, options)
     if not handlerId then
         return false
     end
 
-    if created then
-        if canRegisterFrameEventsNow() then
-            if not safeRegisterFrameEvent(self.eventFrame, event) then
-                queuePendingFrameEvent(self, event)
-            end
-        else
-            queuePendingFrameEvent(self, event)
-        end
-    end
-
+    syncFrameEventRegistration(self, event)
     return handlerId
 end
 
 function RGX:UnregisterEvent(event, id)
     local removed = unregisterHandler(self.events, event, id)
-    if removed and not hasAnyEventHandlers(self, event) then
-        unqueuePendingFrameEvent(self, event)
-        safeUnregisterFrameEvent(self.eventFrame, event)
+    if removed then
+        syncFrameEventRegistration(self, event)
     end
 
     return removed
@@ -621,11 +751,10 @@ function RGX:UnregisterAllEvents(id)
       removed = true
     end
 
-    if not hasAnyEventHandlers(self, event) then
+    if not next(bucket) then
       self.events[event] = nil
-      unqueuePendingFrameEvent(self, event)
-      safeUnregisterFrameEvent(self.eventFrame, event)
     end
+    syncFrameEventRegistration(self, event)
   end
 
   return removed
@@ -642,6 +771,7 @@ end
 -- second argument, matching WoW's native unit event signature.
 function RGX:RegisterUnitEvent(event, unit, callback, id, owner, options)
   if not canAccessValue(event) or type(event) ~= "string" or event == "" then return false end
+  if not supportsFrameEvent(event) then return false end
 
   local units
   if type(unit) == "table" then
@@ -662,31 +792,20 @@ function RGX:RegisterUnitEvent(event, unit, callback, id, owner, options)
     return false
   end
 
-  local created = not hasAnyEventHandlers(self, event)
   local handlerId = registerHandler(self.unitEvents, event, callback, id, owner, self, options)
   if not handlerId then return false end
 
   local entry = self.unitEvents[event][handlerId]
   entry.units = units
 
-  if created then
-    if canRegisterFrameEventsNow() then
-      if not safeRegisterFrameEvent(self.eventFrame, event) then
-        queuePendingFrameEvent(self, event)
-      end
-    else
-      queuePendingFrameEvent(self, event)
-    end
-  end
-
+  syncFrameEventRegistration(self, event)
   return handlerId
 end
 
 function RGX:UnregisterUnitEvent(event, id)
   local removed = unregisterHandler(self.unitEvents, event, id)
-  if removed and not hasAnyEventHandlers(self, event) then
-    unqueuePendingFrameEvent(self, event)
-    safeUnregisterFrameEvent(self.eventFrame, event)
+  if removed then
+    syncFrameEventRegistration(self, event)
   end
   return removed
 end
@@ -711,10 +830,7 @@ function RGX:UnregisterAllUnitEvents(id)
   end
 
   for event in pairs(touched) do
-    if not hasAnyEventHandlers(self, event) then
-      unqueuePendingFrameEvent(self, event)
-      safeUnregisterFrameEvent(self.eventFrame, event)
-    end
+    syncFrameEventRegistration(self, event)
   end
 
   return removed

@@ -56,16 +56,49 @@ local LEVEL_COOLDOWN = 1.0  -- seconds between level-up fires for the same slot
     CALLBACK REGISTRATION
 ============================================================================]]
 
-local function addCallback(list, fn)
+local StartLevel, StopLevel
+local StartCapture, StopCapture
+local StartBattleStart, StopBattleStart
+local StartBattleEnd, StopBattleEnd
+local StartPetChanged, StopPetChanged
+
+PetBattles._groupRefs = PetBattles._groupRefs or {}
+
+local function AcquireGroup(name, start)
+    local refs = PetBattles._groupRefs
+    local count = (refs[name] or 0) + 1
+    refs[name] = count
+    if count == 1 and type(start) == "function" then start() end
+end
+
+local function ReleaseGroup(name, stop)
+    local refs = PetBattles._groupRefs
+    local count = (refs[name] or 0) - 1
+    if count > 0 then
+        refs[name] = count
+        return
+    end
+    refs[name] = nil
+    if type(stop) == "function" then stop() end
+end
+
+local function addCallback(list, fn, group, start, stop)
     if type(fn) ~= "function" then return nil end
+    local wasEmpty = #list == 0
     list[#list + 1] = fn
+    if group and wasEmpty then AcquireGroup(group, start) end
+
+    local disposed = false
     return function()
+        if disposed then return end
+        disposed = true
         for i = #list, 1, -1 do
             if list[i] == fn then
                 table.remove(list, i)
-                return
+                break
             end
         end
+        if #list == 0 and group then ReleaseGroup(group, stop) end
     end
 end
 
@@ -79,23 +112,23 @@ local function fireCallbacks(list, ...)
 end
 
 function PetBattles:OnLevelUp(fn)
-    return addCallback(self._callbacks.levelup, fn)
+    return addCallback(self._callbacks.levelup, fn, "level", StartLevel, StopLevel)
 end
 
 function PetBattles:OnCapture(fn)
-    return addCallback(self._callbacks.capture, fn)
+    return addCallback(self._callbacks.capture, fn, "capture", StartCapture, StopCapture)
 end
 
 function PetBattles:OnBattleStart(fn)
-    return addCallback(self._callbacks.battlestart, fn)
+    return addCallback(self._callbacks.battlestart, fn, "battlestart", StartBattleStart, StopBattleStart)
 end
 
 function PetBattles:OnBattleEnd(fn)
-    return addCallback(self._callbacks.battleend, fn)
+    return addCallback(self._callbacks.battleend, fn, "battleend", StartBattleEnd, StopBattleEnd)
 end
 
 function PetBattles:OnPetChanged(fn)
-    return addCallback(self._callbacks.petchanged, fn)
+    return addCallback(self._callbacks.petchanged, fn, "petchanged", StartPetChanged, StopPetChanged)
 end
 
 --[[============================================================================
@@ -125,11 +158,19 @@ function PetBattles:GetPetInfoByID(petID)
 end
 
 function PetBattles:GetPetLevel(petID)
+    if petID and self:IsAvailable() then
+        local ok, _, _, level = pcall(C_PetJournal.GetPetInfoByPetID, petID)
+        if ok and type(level) == "number" then return level end
+    end
     return self._lastLevel[petID]
 end
 
 function PetBattles:IsInBattle()
-    return self._inBattle
+    if type(C_PetBattles) == "table" and type(C_PetBattles.IsInBattle) == "function" then
+        local ok, inBattle = pcall(C_PetBattles.IsInBattle)
+        if ok and type(inBattle) == "boolean" then return inBattle end
+    end
+    return self._inBattle == true
 end
 
 --[[============================================================================
@@ -257,21 +298,84 @@ end
     INITIALIZATION
 ============================================================================]]
 
-function PetBattles:Init()
-    if self._eventsInit then return end
-    self._eventsInit = true
+local petChangedUsers = 0
 
-    RGX:RegisterEvent("PET_BATTLE_LEVEL_CHANGED", function(...) self:_OnLevelChanged(...) end)
-    RGX:RegisterEvent("PET_BATTLE_PET_CHANGED",   function(...) self:_OnPetChanged(...)   end)
-    RGX:RegisterEvent("PET_BATTLE_CAPTURED",       function(...) self:_OnPetCaptured(...)  end)
-    RGX:RegisterEvent("PET_BATTLE_OPENING_START",  function(...) self:_OnBattleStart(...)  end)
-    RGX:RegisterEvent("PET_BATTLE_CLOSE",          function(...) self:_OnBattleEnd(...)    end)
+local function AcquirePetChanged()
+    petChangedUsers = petChangedUsers + 1
+    if petChangedUsers == 1 then
+        RGX:RegisterEvent("PET_BATTLE_PET_CHANGED", function(...)
+            PetBattles:_OnPetChanged(...)
+        end, "RGXPetBattles_PetChanged")
+    end
+end
 
+local function ReleasePetChanged()
+    petChangedUsers = math.max(0, petChangedUsers - 1)
+    if petChangedUsers == 0 then
+        RGX:UnregisterEvent("PET_BATTLE_PET_CHANGED", "RGXPetBattles_PetChanged")
+    end
+end
+
+StartLevel = function()
+    PetBattles:ScanPetLevels()
+    RGX:RegisterEvent("PET_BATTLE_LEVEL_CHANGED", function(...)
+        PetBattles:_OnLevelChanged(...)
+    end, "RGXPetBattles_LevelChanged")
     RGX:RegisterEvent("PLAYER_LOGIN", function()
-        self:ScanPetLevels()
-    end)
+        PetBattles:ScanPetLevels()
+    end, "RGXPetBattles_LoginScan")
+    AcquirePetChanged()
+end
 
-    RGX:Debug("PetBattles: module initialized")
+StopLevel = function()
+    RGX:UnregisterEvent("PET_BATTLE_LEVEL_CHANGED", "RGXPetBattles_LevelChanged")
+    RGX:UnregisterEvent("PLAYER_LOGIN", "RGXPetBattles_LoginScan")
+    ReleasePetChanged()
+    PetBattles._lastLevel = {}
+end
+
+StartCapture = function()
+    RGX:RegisterEvent("PET_BATTLE_CAPTURED", function(...)
+        PetBattles:_OnPetCaptured(...)
+    end, "RGXPetBattles_Captured")
+end
+
+StopCapture = function()
+    RGX:UnregisterEvent("PET_BATTLE_CAPTURED", "RGXPetBattles_Captured")
+end
+
+StartBattleStart = function()
+    RGX:RegisterEvent("PET_BATTLE_OPENING_START", function(...)
+        PetBattles:_OnBattleStart(...)
+    end, "RGXPetBattles_BattleStart")
+end
+
+StopBattleStart = function()
+    RGX:UnregisterEvent("PET_BATTLE_OPENING_START", "RGXPetBattles_BattleStart")
+end
+
+StartBattleEnd = function()
+    RGX:RegisterEvent("PET_BATTLE_CLOSE", function(...)
+        PetBattles:_OnBattleEnd(...)
+    end, "RGXPetBattles_BattleEnd")
+end
+
+StopBattleEnd = function()
+    RGX:UnregisterEvent("PET_BATTLE_CLOSE", "RGXPetBattles_BattleEnd")
+end
+
+StartPetChanged = function()
+    AcquirePetChanged()
+end
+
+StopPetChanged = function()
+    ReleasePetChanged()
+end
+
+-- Explicit legacy startup is demand-driven: registering a callback starts its
+-- group, so Init has no eager events or journal scans to perform.
+function PetBattles:Init()
+    self._eventsInit = true
 end
 
 RGX:RegisterModule("petbattles", PetBattles, { category = "game" })

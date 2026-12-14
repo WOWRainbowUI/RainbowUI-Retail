@@ -80,6 +80,7 @@ Combat._onEncounterVictory = {}
 Combat._onPvPVictory       = {}
 
 Combat._prevHealthPct   = {}  -- ["player"|"target"] pct at last fire
+Combat._prevPowerState  = { capped = false, low = false, powerType = nil }
 Combat._groupMembers    = {}  -- accessible GUID -> { name, groupType }
 Combat._hadLust         = nil
 Combat._hadPowerInfusion = nil
@@ -93,16 +94,61 @@ local RESOURCE_LOW_PCT  = 0.20
 
 -- ── Callback helpers ──────────────────────────────────────────────────────────
 
-local function AddCb(list, fn)
+-- Demand-group starts/stops are assigned below, after the event wiring
+-- helpers they reference. Forward locals keep callback registration able to
+-- acquire a group before the tail of this file runs.
+local StartEnter, StopEnter
+local StartLeave, StopLeave
+local StartEncounterStart, StopEncounterStart
+local StartEncounterEnd, StopEncounterEnd
+local StartPvPVictory, StopPvPVictory
+local StartLowHealth, StopLowHealth
+local StartExecuteWindow, StopExecuteWindow
+local StartTargetLost, StopTargetLost
+local StartPower, StopPower
+local StartPlayerDied, StopPlayerDied
+local StartGroupMemberDied, StopGroupMemberDied
+local StartCombatLog, StopCombatLog
+local StartInterrupt, StopInterrupt
+local StartAuraWatch, StopAuraWatch
+
+Combat._groupRefs = Combat._groupRefs or {}
+
+local function AcquireGroup(name, start)
+    local refs = Combat._groupRefs
+    local count = (refs[name] or 0) + 1
+    refs[name] = count
+    if count == 1 and type(start) == "function" then start() end
+end
+
+local function ReleaseGroup(name, stop)
+    local refs = Combat._groupRefs
+    local count = (refs[name] or 0) - 1
+    if count > 0 then
+        refs[name] = count
+        return
+    end
+    refs[name] = nil
+    if type(stop) == "function" then stop() end
+end
+
+local function AddCb(list, fn, group, start, stop)
     if type(fn) ~= "function" then return nil end
+    local wasEmpty = #list == 0
     table.insert(list, fn)
+    if group and wasEmpty then AcquireGroup(group, start) end
+
+    local disposed = false
     return function()
+        if disposed then return end
+        disposed = true
         for i = #list, 1, -1 do
             if list[i] == fn then
                 table.remove(list, i)
-                return
+                break
             end
         end
+        if #list == 0 and group then ReleaseGroup(group, stop) end
     end
 end
 
@@ -113,12 +159,25 @@ local function Fire(list, ...)
     end
 end
 
+local function CanAccessValue(value)
+    if type(value) == "nil" then return false end
+    local api = RGX and RGX.API
+    if api and type(api.CanAccessValue) == "function" then
+        return api.CanAccessValue(value) == true
+    end
+    return true
+end
+
 local function IsUnitBelowThreshold(unit, valueFunc, maxFunc, threshold)
     local ok, isBelow = pcall(function()
         if type(valueFunc) ~= "function" or type(maxFunc) ~= "function" then return nil end
+        local value = valueFunc(unit)
         local max = maxFunc(unit)
-        if not max or max <= 0 then return nil end
-        return ((valueFunc(unit) or 0) / max) < threshold
+        -- A pcall can contain a Lua error, but it cannot undo secret-value
+        -- taint. Check access before either comparison or arithmetic.
+        if not CanAccessValue(value) or not CanAccessValue(max) then return nil end
+        if max <= 0 then return nil end
+        return (value / max) < threshold
     end)
     if ok and type(isBelow) == "boolean" then
         return isBelow
@@ -127,119 +186,157 @@ local function IsUnitBelowThreshold(unit, valueFunc, maxFunc, threshold)
 end
 
 local function GetUnitPowerState(unit)
-    local ok, capped, low = pcall(function()
+    local ok, capped, low, powerType, pct = pcall(function()
         if type(UnitPower) ~= "function" or type(UnitPowerMax) ~= "function" then return nil, nil end
+        local power = UnitPower(unit)
         local max = UnitPowerMax(unit)
-        if not max or max <= 0 then return nil, nil end
-        local pct = (UnitPower(unit) or 0) / max
-        return pct >= 1.0, pct < RESOURCE_LOW_PCT
+        if not CanAccessValue(power) or not CanAccessValue(max) then return nil, nil end
+        if max <= 0 then return nil, nil end
+        local currentPowerType, powerToken
+        if type(UnitPowerType) == "function" then
+            currentPowerType, powerToken = UnitPowerType(unit)
+        end
+        pct = power / max
+        return pct >= 1.0, pct < RESOURCE_LOW_PCT, powerToken or currentPowerType, pct
     end)
     if ok then
-        return capped, low
+        return capped, low, powerType, pct
     end
-    return nil, nil
+    return nil, nil, nil, nil
+end
+
+local function SeedUnitPowerState(unit)
+    local capped, low, powerType = GetUnitPowerState(unit)
+    if capped == nil or low == nil then return end
+    Combat._prevPowerState = { capped = capped, low = low, powerType = powerType }
+end
+
+local function CheckUnitPowerState(unit)
+    local capped, low, powerType, pct = GetUnitPowerState(unit)
+    if capped == nil or low == nil then return end
+
+    local previous = Combat._prevPowerState
+    if previous.powerType ~= powerType then
+        -- A form/spec change introduces a new primary resource. Seed it without
+        -- reporting a synthetic cap/low crossing from the previous resource.
+        SeedUnitPowerState(unit)
+        return
+    end
+
+    if capped and not previous.capped then
+        Fire(Combat._onResourceCapped)
+    elseif low and not previous.low then
+        Fire(Combat._onResourceLow, pct)
+    end
+    previous.capped = capped
+    previous.low = low
 end
 
 -- ── Public callback registration ─────────────────────────────────────────────
 
 -- Fired when the player enters combat (PLAYER_REGEN_DISABLED)
-function Combat:OnEnter(fn)   return AddCb(self._onEnter, fn)         end
+function Combat:OnEnter(fn)   return AddCb(self._onEnter, fn, "enter", StartEnter, StopEnter) end
 
 -- Fired when the player leaves combat (PLAYER_REGEN_ENABLED)
-function Combat:OnLeave(fn)   return AddCb(self._onLeave, fn)         end
+function Combat:OnLeave(fn)   return AddCb(self._onLeave, fn, "leave", StartLeave, StopLeave) end
 
 -- Fired when the player delivers a killing blow.
 -- fn(victimName, victimGUID, victimIsPlayer)
-function Combat:OnKill(fn)    return AddCb(self._onKill, fn)          end
+function Combat:OnKill(fn)    return AddCb(self._onKill, fn, "combatlog", StartCombatLog, StopCombatLog) end
 Combat.OnKillingBlow = Combat.OnKill
 
 -- Fired when the player dies.
-function Combat:OnPlayerDied(fn) return AddCb(self._onPlayerDied, fn) end
+function Combat:OnPlayerDied(fn) return AddCb(self._onPlayerDied, fn, "playerDied", StartPlayerDied, StopPlayerDied) end
 
 -- Fired when another party or raid member dies. groupType is "party" or "raid".
 -- fn(name, guid, groupType); name may be nil when the client restricts it.
-function Combat:OnGroupMemberDied(fn) return AddCb(self._onGroupMemberDied, fn) end
+function Combat:OnGroupMemberDied(fn) return AddCb(self._onGroupMemberDied, fn, "groupDied", StartGroupMemberDied, StopGroupMemberDied) end
 
 -- Fired when a Bloodlust-class aura or its exhaustion debuff appears on the player.
 -- fn(spellID) identifies the matching aura/debuff.
-function Combat:OnBloodlust(fn) return AddCb(self._onBloodlust, fn) end
+function Combat:OnBloodlust(fn) return AddCb(self._onBloodlust, fn, "aura", StartAuraWatch, StopAuraWatch) end
 
 -- Fired when Power Infusion appears on the player.
-function Combat:OnPowerInfusion(fn) return AddCb(self._onPowerInfusion, fn) end
+function Combat:OnPowerInfusion(fn) return AddCb(self._onPowerInfusion, fn, "aura", StartAuraWatch, StopAuraWatch) end
 
 -- Fired when the player or their pet successfully interrupts a target.
 -- fn(spellID, unit) identifies the interrupt spell and interrupted unit.
-function Combat:OnInterrupt(fn) return AddCb(self._onInterrupt, fn) end
+function Combat:OnInterrupt(fn) return AddCb(self._onInterrupt, fn, "interrupt", StartInterrupt, StopInterrupt) end
 
 -- Fired when the player takes damage.
 -- fn(amount, spellName, school)
-function Combat:OnPlayerDamaged(fn) return AddCb(self._onPlayerDamaged, fn) end
+function Combat:OnPlayerDamaged(fn) return AddCb(self._onPlayerDamaged, fn, "combatlog", StartCombatLog, StopCombatLog) end
 
 -- Fired when the player receives a heal.
 -- fn(amount, spellName, overheal)
-function Combat:OnPlayerHealed(fn) return AddCb(self._onPlayerHealed, fn) end
+function Combat:OnPlayerHealed(fn) return AddCb(self._onPlayerHealed, fn, "combatlog", StartCombatLog, StopCombatLog) end
 
 -- Fired when the player scores a critical hit.
 -- fn(amount, spellName, isMelee)
-function Combat:OnCrit(fn)    return AddCb(self._onCrit, fn)          end
+function Combat:OnCrit(fn)    return AddCb(self._onCrit, fn, "combatlog", StartCombatLog, StopCombatLog) end
 
 -- Fired when the player scores a critical heal.
 -- fn(amount, spellName)
-function Combat:OnCritHeal(fn) return AddCb(self._onCritHeal, fn)     end
+function Combat:OnCritHeal(fn) return AddCb(self._onCritHeal, fn, "combatlog", StartCombatLog, StopCombatLog) end
 
--- Fired when a heal crits ON the player (destination is the player).
+-- Fired when a heal from any source crits ON the player.
 -- fn(amount, spellName, sourceName)
-function Combat:OnCritHealReceived(fn) return AddCb(self._onCritHealReceived, fn) end
+function Combat:OnCritHealReceived(fn) return AddCb(self._onCritHealReceived, fn, "combatlog", StartCombatLog, StopCombatLog) end
 
 -- Fired when the player's health drops below 35% (threshold crossing only).
 -- fn(pct)  where pct is 0..1
-function Combat:OnLowHealth(fn)       return AddCb(self._onLowHealth,      fn) end
+function Combat:OnLowHealth(fn)       return AddCb(self._onLowHealth,      fn, "lowHealth", StartLowHealth, StopLowHealth) end
 
 -- Fired when the target's health drops below 20% (threshold crossing only).
 -- fn(pct)
-function Combat:OnExecuteWindow(fn)   return AddCb(self._onExecuteWindow,  fn) end
+function Combat:OnExecuteWindow(fn)   return AddCb(self._onExecuteWindow,  fn, "executeWindow", StartExecuteWindow, StopExecuteWindow) end
 
 -- Fired when the player's primary resource reaches 100%.
 -- fn()
-function Combat:OnResourceCapped(fn)  return AddCb(self._onResourceCapped, fn) end
+function Combat:OnResourceCapped(fn)  return AddCb(self._onResourceCapped, fn, "power", StartPower, StopPower) end
 
 -- Fired when the player's primary resource drops below 20% (threshold crossing only).
 -- fn(pct)
-function Combat:OnResourceLow(fn)     return AddCb(self._onResourceLow,    fn) end
+function Combat:OnResourceLow(fn)     return AddCb(self._onResourceLow,    fn, "power", StartPower, StopPower) end
 
 -- Fired when the player's target is cleared (PLAYER_TARGET_CHANGED, no unit).
 -- fn()
-function Combat:OnTargetLost(fn)      return AddCb(self._onTargetLost,     fn) end
+function Combat:OnTargetLost(fn)      return AddCb(self._onTargetLost,     fn, "targetLost", StartTargetLost, StopTargetLost) end
 
 -- Fired when a buff/proc aura is gained on the player (UNIT_AURA).
 -- fn()
-function Combat:OnProc(fn)            return AddCb(self._onProc,           fn) end
+function Combat:OnProc(fn)            return AddCb(self._onProc,           fn, "aura", StartAuraWatch, StopAuraWatch) end
+
+-- Fired at the start of a raid/dungeon encounter (boss pull).
+-- fn(encounterID, encounterName, difficultyID, groupSize)
+function Combat:OnEncounterStart(fn) return AddCb(self._onEncounterStart, fn, "encounterStart", StartEncounterStart, StopEncounterStart) end
 
 -- Fired at the end of a raid/dungeon encounter (any outcome).
 -- fn(encounterID, encounterName, difficultyID, groupSize, success)
--- Fired at the start of a raid/dungeon encounter.
--- fn(encounterID, encounterName, difficultyID, groupSize)
-function Combat:OnEncounterStart(fn)  return AddCb(self._onEncounterStart,   fn) end
-
-function Combat:OnEncounterEnd(fn)    return AddCb(self._onEncounterEnd,     fn) end
+function Combat:OnEncounterEnd(fn)    return AddCb(self._onEncounterEnd,     fn, "encounterEnd", StartEncounterEnd, StopEncounterEnd) end
 
 -- Fired at the end of a raid/dungeon encounter when the group wins.
 -- fn(encounterID, encounterName, difficultyID, groupSize)
-function Combat:OnEncounterVictory(fn) return AddCb(self._onEncounterVictory, fn) end
+function Combat:OnEncounterVictory(fn) return AddCb(self._onEncounterVictory, fn, "encounterEnd", StartEncounterEnd, StopEncounterEnd) end
 
 -- Fired when a PvP match completes and the player is on the winning side.
 -- fn()
-function Combat:OnPvPVictory(fn)      return AddCb(self._onPvPVictory,      fn) end
+function Combat:OnPvPVictory(fn)      return AddCb(self._onPvPVictory,      fn, "pvpVictory", StartPvPVictory, StopPvPVictory) end
 
 -- ── State queries ─────────────────────────────────────────────────────────────
 
 function Combat:IsInCombat()
-    return self._inCombat
+    if type(InCombatLockdown) == "function" then
+        local ok, value = pcall(InCombatLockdown)
+        if ok and type(value) == "boolean" then return value end
+    end
+    return self._inCombat == true
 end
 
 -- True when combat-log payload callbacks (OnKill, OnCrit, OnCritHeal,
--- OnPlayerDamaged, OnPlayerHealed) can fire on this client. False on Retail
--- 12.x, where addon registration of COMBAT_LOG_EVENT_UNFILTERED is rejected.
+-- OnCritHealReceived, OnPlayerDamaged, OnPlayerHealed) can fire on this client.
+-- False on Retail 12.x and clients that expose CLEU only as a restricted
+-- callback event rather than the legacy frame-event contract.
 function Combat:HasCombatLogEvents()
     return RGX:HasCapability("combatLogEvent")
 end
@@ -253,13 +350,14 @@ end
 --
 -- COMBAT_LOG_EVENT_UNFILTERED is registered ONLY on flavors where the client
 -- accepts addon-side CLEU registration (Classic Era, TBC, Wrath/Titan,
--- Cataclysm, Mists). Retail 12.x rejects it via the protection layer, so the
--- event is never requested there. Callbacks that depend on combat-log payload
--- data (OnKill/OnKillingBlow, OnCrit, OnCritHeal, OnPlayerDamaged,
--- OnPlayerHealed) degrade to never firing on clients without the capability;
--- query Combat:HasCombatLogEvents() to detect that. All other Combat features
--- (combat state, health/resource thresholds, target/proc, encounter, PvP)
--- work independently of CLEU.
+-- Cataclysm, Mists and legacy Forever surfaces). Retail 12.x and callback-only
+-- Forever surfaces cannot use this legacy frame-event parser,
+-- so the event is never requested there. Callbacks that depend on combat-log payload
+-- data (OnKill/OnKillingBlow, OnCrit, OnCritHeal, OnCritHealReceived,
+-- OnPlayerDamaged, OnPlayerHealed) degrade to never firing on clients without the capability;
+-- query Combat:HasCombatLogEvents() to detect that. Payloads are filtered by the
+-- player's GUID rather than combat state, so self-heals and periodic effects still
+-- count outside combat. All other Combat features work independently of CLEU.
 
 local PLAYER_GUID
 
@@ -288,15 +386,6 @@ local LUST_DEBUFF_IDS = {
     [390435] = true, -- Exhaustion (Fury of the Aspects)
 }
 local POWER_INFUSION_SPELL_ID = 10060
-
-local function CanAccessValue(value)
-    if value == nil then return false end
-    local api = RGX and RGX.API
-    if api and type(api.CanAccessValue) == "function" then
-        return api.CanAccessValue(value) == true
-    end
-    return true
-end
 
 local function FindPlayerAura(spellIDs)
     if type(RGX.GetAuras) ~= "function" then return nil end
@@ -454,13 +543,8 @@ handlers["SPELL_HEAL"] = function(...)
           spellId, spellName, spellSchool,
           amount, overheal, absorbed, critical = ...
 
-    if critical then
-        if sourceGUID == GetPlayerGUID() then
-            Fire(Combat._onCritHeal, amount, spellName)
-        end
-        if destGUID == GetPlayerGUID() then
-            Fire(Combat._onCritHealReceived, amount, spellName, sourceName)
-        end
+    if sourceGUID == GetPlayerGUID() and critical then
+        Fire(Combat._onCritHeal, amount, spellName)
     end
 end
 handlers["SPELL_PERIODIC_HEAL"] = handlers["SPELL_HEAL"]
@@ -498,110 +582,118 @@ local function OnCombatLogEvent()
         end
 
         if subEvent == "SPELL_HEAL" or subEvent == "SPELL_PERIODIC_HEAL" then
-            -- Heal payload: 15 amount, 16 overheal, 17 absorbed. The old
-            -- code selected 16 into a throwaway and passed the absorbed
+            -- Heal payload: 15 amount, 16 overheal, 17 absorbed, 18 critical.
+            -- The old code selected 16 into a throwaway and passed the absorbed
             -- amount (17) to consumers as overheal.
             Fire(Combat._onPlayerHealed, info[15], info[13], info[16])
+            if info[18] then
+                Fire(Combat._onCritHealReceived, info[15], info[13], info[5])
+            end
         end
     end
 end
 
 -- ── Framework event wiring ────────────────────────────────────────────────────
 
-function Combat:Init()
-    if self._eventsInit then return end
-    self._eventsInit = true
-
-    -- If we're in combat, defer to PLAYER_REGEN_ENABLED.
-    if InCombatLockdown and InCombatLockdown() then
-        self._eventsInit = false
-        RGX:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-            self:Init()
-        end, "RGXCombat_Retry")
-        return
-    end
-
-    PLAYER_GUID = nil  -- reset so it's fetched after login
-    UpdateGroupRoster()
-    RefreshSpecialAuras() -- seed aura state without emitting historical gains
-
+StartEnter = function()
     RGX:RegisterEvent("PLAYER_REGEN_DISABLED", function()
         Combat._inCombat = true
         Combat._combatStartTime = GetTime and GetTime() or 0
+        Combat._prevHealthPct = {}
         Fire(Combat._onEnter)
-    end)
+    end, "RGXCombat_Enter")
+end
 
+StopEnter = function()
+    RGX:UnregisterEvent("PLAYER_REGEN_DISABLED", "RGXCombat_Enter")
+    Combat._inCombat = false
+    Combat._prevHealthPct = {}
+end
+
+StartLeave = function()
     RGX:RegisterEvent("PLAYER_REGEN_ENABLED", function()
         Combat._inCombat = false
+        Combat._prevHealthPct = {}
         Fire(Combat._onLeave)
-    end)
+    end, "RGXCombat_Leave")
+end
 
-    RGX:RegisterEvent("PLAYER_DEAD", function()
-        Fire(Combat._onPlayerDied)
-    end)
+StopLeave = function()
+    RGX:UnregisterEvent("PLAYER_REGEN_ENABLED", "RGXCombat_Leave")
+end
 
-    RGX:RegisterEvent("UNIT_DIED", function(_, unitGUID)
-        OnUnitDied(unitGUID)
-    end)
+StartEncounterStart = function()
+    RGX:RegisterEvent("ENCOUNTER_START", function(_, encounterID, encounterName, difficultyID, groupSize)
+        Fire(Combat._onEncounterStart, encounterID, encounterName, difficultyID, groupSize)
+    end, "RGXCombat_EncounterStart")
+end
 
-    RGX:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
-        OnSpellcastSucceeded(unit, spellID)
-    end)
+StopEncounterStart = function()
+    RGX:UnregisterEvent("ENCOUNTER_START", "RGXCombat_EncounterStart")
+end
 
-    RGX:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", function(_, unit, _, spellID, interruptedBy)
-        OnSpellcastStopped(unit, spellID, interruptedBy)
-    end)
-
-    RGX:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", function(_, unit, _, spellID, interruptedBy)
-        OnSpellcastStopped(unit, spellID, interruptedBy)
-    end)
-
-    RGX:RegisterEvent("GROUP_ROSTER_UPDATE", function()
-        UpdateGroupRoster()
-    end)
-
-    RGX:RegisterEvent("PLAYER_ENTERING_WORLD", function()
-        UpdateGroupRoster()
-        RefreshSpecialAuras()
-    end)
-
-    if RGX:HasCapability("combatLogEvent") then
-        RGX:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED", function(...)
-            if not Combat._inCombat then return end
-            OnCombatLogEvent(...)
-        end)
-    end
-
-    RGX:RegisterEvent("PLAYER_LOGIN", function()
-        PLAYER_GUID = UnitGUID and UnitGUID("player") or ""
-        UpdateGroupRoster()
-        RefreshSpecialAuras()
-    end)
-
-    -- Health threshold crossings
-    RGX:RegisterEvent("UNIT_HEALTH", function(_, unit)
-        if unit ~= "player" and unit ~= "target" then return end
-
-        if unit == "player" then
-            local isBelow = IsUnitBelowThreshold("player", UnitHealth, UnitHealthMax, LOW_HEALTH_PCT)
-            if isBelow == nil then return end
-            local prev = Combat._prevHealthPct["player"]
-            if isBelow and prev ~= true then
-                Fire(Combat._onLowHealth)
-            end
-            Combat._prevHealthPct["player"] = isBelow
-        elseif unit == "target" then
-            local isBelow = IsUnitBelowThreshold("target", UnitHealth, UnitHealthMax, EXECUTE_PCT)
-            if isBelow == nil then return end
-            local prev = Combat._prevHealthPct["target"]
-            if isBelow and prev ~= true then
-                Fire(Combat._onExecuteWindow)
-            end
-            Combat._prevHealthPct["target"] = isBelow
+StartEncounterEnd = function()
+    RGX:RegisterEvent("ENCOUNTER_END", function(_, encounterID, encounterName, difficultyID, groupSize, success)
+        Fire(Combat._onEncounterEnd, encounterID, encounterName, difficultyID, groupSize, success)
+        if success == 1 then
+            Fire(Combat._onEncounterVictory, encounterID, encounterName, difficultyID, groupSize)
         end
-    end)
+    end, "RGXCombat_EncounterEnd")
+end
 
-    -- Target lost
+StopEncounterEnd = function()
+    RGX:UnregisterEvent("ENCOUNTER_END", "RGXCombat_EncounterEnd")
+end
+
+StartPvPVictory = function()
+    RGX:RegisterEvent("PVP_MATCH_COMPLETE", function(_, winner)
+        if winner ~= nil and GetBattlefieldArenaFaction then
+            if winner == GetBattlefieldArenaFaction() then
+                Fire(Combat._onPvPVictory)
+            end
+        end
+    end, "RGXCombat_PvPVictory")
+end
+
+StopPvPVictory = function()
+    RGX:UnregisterEvent("PVP_MATCH_COMPLETE", "RGXCombat_PvPVictory")
+end
+
+StartLowHealth = function()
+    RGX:RegisterUnitEvent("UNIT_HEALTH", "player", function()
+        local isBelow = IsUnitBelowThreshold("player", UnitHealth, UnitHealthMax, LOW_HEALTH_PCT)
+        if isBelow == nil then return end
+        local prev = Combat._prevHealthPct["player"]
+        if isBelow and prev ~= true then
+            Fire(Combat._onLowHealth)
+        end
+        Combat._prevHealthPct["player"] = isBelow
+    end, "RGXCombat_LowHealth")
+end
+
+StopLowHealth = function()
+    RGX:UnregisterUnitEvent("UNIT_HEALTH", "RGXCombat_LowHealth")
+    Combat._prevHealthPct["player"] = nil
+end
+
+StartExecuteWindow = function()
+    RGX:RegisterUnitEvent("UNIT_HEALTH", "target", function()
+        local isBelow = IsUnitBelowThreshold("target", UnitHealth, UnitHealthMax, EXECUTE_PCT)
+        if isBelow == nil then return end
+        local prev = Combat._prevHealthPct["target"]
+        if isBelow and prev ~= true then
+            Fire(Combat._onExecuteWindow)
+        end
+        Combat._prevHealthPct["target"] = isBelow
+    end, "RGXCombat_ExecuteWindow")
+end
+
+StopExecuteWindow = function()
+    RGX:UnregisterUnitEvent("UNIT_HEALTH", "RGXCombat_ExecuteWindow")
+    Combat._prevHealthPct["target"] = nil
+end
+
+StartTargetLost = function()
     RGX:RegisterEvent("PLAYER_TARGET_CHANGED", function()
         if not UnitExists("target") then
             Combat._prevHealthPct["target"] = nil
@@ -609,70 +701,142 @@ function Combat:Init()
         else
             Combat._prevHealthPct["target"] = nil
         end
-    end)
+    end, "RGXCombat_TargetLost")
+end
 
-    -- Resource capped / low
-    RGX:RegisterEvent("UNIT_POWER_UPDATE", function(_, unit)
+StopTargetLost = function()
+    RGX:UnregisterEvent("PLAYER_TARGET_CHANGED", "RGXCombat_TargetLost")
+    Combat._prevHealthPct["target"] = nil
+end
+
+StartPower = function()
+    SeedUnitPowerState("player")
+    local function OnPowerChanged(_, unit)
         if unit ~= "player" then return end
-        local capped, low = GetUnitPowerState("player")
-        if capped then
-            Fire(Combat._onResourceCapped)
-        elseif low then
-            Fire(Combat._onResourceLow)
-        end
-    end)
+        CheckUnitPowerState("player")
+    end
+    RGX:RegisterUnitEvent("UNIT_POWER_UPDATE", "player", OnPowerChanged, "RGXCombat_PowerUpdate")
+    RGX:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player", OnPowerChanged, "RGXCombat_PowerFrequent")
+end
 
-    -- Procs / auras. RGXAuras owns registration, payload validation and the
-    -- accessible-only cache. Full snapshots deliberately emit no historical
-    -- callbacks; delta notifications preserve the existing proc semantics.
+StopPower = function()
+    RGX:UnregisterUnitEvent("UNIT_POWER_UPDATE", "RGXCombat_PowerUpdate")
+    RGX:UnregisterUnitEvent("UNIT_POWER_FREQUENT", "RGXCombat_PowerFrequent")
+    Combat._prevPowerState = { capped = false, low = false, powerType = nil }
+end
+
+StartPlayerDied = function()
+    RGX:RegisterEvent("PLAYER_DEAD", function()
+        Fire(Combat._onPlayerDied)
+    end, "RGXCombat_PlayerDied")
+end
+
+StopPlayerDied = function()
+    RGX:UnregisterEvent("PLAYER_DEAD", "RGXCombat_PlayerDied")
+end
+
+StartGroupMemberDied = function()
+    UpdateGroupRoster()
+    RGX:RegisterEvent("GROUP_ROSTER_UPDATE", function()
+        UpdateGroupRoster()
+    end, "RGXCombat_Roster")
+    RGX:RegisterEvent("UNIT_DIED", function(_, unitGUID)
+        OnUnitDied(unitGUID)
+    end, "RGXCombat_UnitDied")
+end
+
+StopGroupMemberDied = function()
+    RGX:UnregisterEvent("GROUP_ROSTER_UPDATE", "RGXCombat_Roster")
+    RGX:UnregisterEvent("UNIT_DIED", "RGXCombat_UnitDied")
+    Combat._groupMembers = {}
+end
+
+StartCombatLog = function()
+    if not RGX:HasCapability("combatLogEvent") then return end
+    RGX:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED", function(...)
+        OnCombatLogEvent(...)
+    end, "RGXCombat_Log")
+end
+
+StopCombatLog = function()
+    RGX:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED", "RGXCombat_Log")
+end
+
+StartInterrupt = function()
+    RGX:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", { "player", "pet" }, function(_, unit, _, spellID)
+        OnSpellcastSucceeded(unit, spellID)
+    end, "RGXCombat_CastSucceeded")
+
+    RGX:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", function(_, unit, _, spellID, interruptedBy)
+        OnSpellcastStopped(unit, spellID, interruptedBy)
+    end, "RGXCombat_CastInterrupted")
+
+    RGX:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", function(_, unit, _, spellID, interruptedBy)
+        OnSpellcastStopped(unit, spellID, interruptedBy)
+    end, "RGXCombat_ChannelStop")
+end
+
+StopInterrupt = function()
+    RGX:UnregisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "RGXCombat_CastSucceeded")
+    RGX:UnregisterEvent("UNIT_SPELLCAST_INTERRUPTED", "RGXCombat_CastInterrupted")
+    RGX:UnregisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", "RGXCombat_ChannelStop")
+    Combat._interruptSourceGUID = nil
+    Combat._interruptSpellID = nil
+end
+
+local auraStopCallbacks
+
+StartAuraWatch = function()
+    if type(RGX.GetAuras) ~= "function" then return end
+    local Auras = RGX:GetAuras()
+    if not Auras then return end
+
+    Combat._auraStateInitialized = false
+    RefreshSpecialAuras() -- seed without emitting historical gains
+
+    if type(Auras.WatchUnit) == "function" then
+        Auras:WatchUnit("player")
+    end
+
+    if type(Auras.OnApplied) ~= "function" then return end
+    local function OnAuraChanged(unit)
+        if unit ~= "player" then return end
+        RefreshSpecialAuras()
+        Fire(Combat._onProc)
+    end
+
+    local disposers = {}
+    disposers[#disposers + 1] = Auras:OnApplied(OnAuraChanged)
+    disposers[#disposers + 1] = Auras:OnUpdated(OnAuraChanged)
+    disposers[#disposers + 1] = Auras:OnRemoved(OnAuraChanged)
+    auraStopCallbacks = disposers
+end
+
+StopAuraWatch = function()
+    if type(auraStopCallbacks) == "table" then
+        for _, dispose in ipairs(auraStopCallbacks) do
+            if type(dispose) == "function" then dispose() end
+        end
+    end
+    auraStopCallbacks = nil
+
     if type(RGX.GetAuras) == "function" then
         local Auras = RGX:GetAuras()
-        if Auras and type(Auras.WatchUnit) == "function" then
-            Auras:WatchUnit("player")
-            local function OnAuraChanged(unit)
-                if unit ~= "player" then return end
-                RefreshSpecialAuras()
-                Fire(Combat._onProc)
-            end
-            Auras:OnApplied(OnAuraChanged)
-            Auras:OnUpdated(OnAuraChanged)
-            Auras:OnRemoved(OnAuraChanged)
+        if Auras and type(Auras.UnwatchUnit) == "function" then
+            Auras:UnwatchUnit("player")
         end
     end
 
-    -- Encounter start
-    RGX:RegisterEvent("ENCOUNTER_START", function(_, encounterID, encounterName, difficultyID, groupSize)
-        Fire(Combat._onEncounterStart, encounterID, encounterName, difficultyID, groupSize)
-    end)
+    Combat._auraStateInitialized = false
+    Combat._hadLust = nil
+    Combat._hadPowerInfusion = nil
+end
 
-    -- Encounter end
-    RGX:RegisterEvent("ENCOUNTER_END", function(_, encounterID, encounterName, difficultyID, groupSize, success)
-        Fire(Combat._onEncounterEnd, encounterID, encounterName, difficultyID, groupSize, success)
-        if success == 1 then
-            Fire(Combat._onEncounterVictory, encounterID, encounterName, difficultyID, groupSize)
-        end
-    end)
-
-    -- PvP victory. PVP_MATCH_COMPLETE passes the winning team index
-    -- (Retail/Forever; the event is absent on Classic flavors). The
-    -- outcome pattern is the one Blizzard ships in Blizzard_PVPMatch: the
-    -- player's team index is GetBattlefieldArenaFaction(); the enemy is
-    -- the opposite index; anything else is a draw and fires nothing.
-    RGX:RegisterEvent("PVP_MATCH_COMPLETE", function(_, winner)
-        if winner ~= nil and GetBattlefieldArenaFaction then
-            if winner == GetBattlefieldArenaFaction() then
-                Fire(Combat._onPvPVictory)
-            end
-        end
-    end)
-
-    -- Reset health tracking on combat transitions
-    RGX:RegisterEvent("PLAYER_REGEN_DISABLED", function()
-        Combat._prevHealthPct = {}
-    end)
-    RGX:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-        Combat._prevHealthPct = {}
-    end)
+-- Explicit legacy startup is satisfied by demand acquisition: registering a
+-- callback already starts its group, so Init has no eager work to do. It
+-- remains a safe no-op for consumers that call it before registering.
+function Combat:Init()
+    self._eventsInit = true
 end
 
 -- ── Wire into framework ───────────────────────────────────────────────────────

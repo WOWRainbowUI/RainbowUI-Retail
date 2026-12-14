@@ -94,19 +94,36 @@ end
 
 -- Callbacks receive the native event name and payload. The existing emitter
 -- owns snapshots, mutation and failure isolation; no parallel callback registry.
+local StartInventory, StopInventory
+
 function Inventory:OnChanged(fn)
     if type(fn) ~= "function" then return nil end
-    self:Init()
+    self._changedSubscribers = (self._changedSubscribers or 0) + 1
+    if self._changedSubscribers == 1 then StartInventory() end
     local id = changed:RegisterCallback("changed", function(_, event, ...)
         fn(event, ...)
     end)
-    return function() changed:UnregisterCallback("changed", id) end
+    local disposed = false
+    return function()
+        if disposed then return end
+        disposed = true
+        changed:UnregisterCallback("changed", id)
+        self._changedSubscribers = math.max(0, (self._changedSubscribers or 0) - 1)
+        if self._changedSubscribers == 0 then StopInventory() end
+    end
 end
 
 function Inventory:Init()
+    self._initialized = true
+    if (self._changedSubscribers or 0) > 0 then StartInventory() end
+end
+
+StartInventory = function()
+    local self = Inventory
     if self._eventsInit then return end
     self._eventsInit = true
     local event = RGX:HasEvent("BAG_UPDATE_DELAYED") and "BAG_UPDATE_DELAYED" or "BAG_UPDATE"
+    self._bagEvent = event
     if RGX:HasEvent(event) then
         RGX:RegisterEvent(event, function(name, ...)
             changed:Fire("changed", name, ...)
@@ -119,6 +136,15 @@ function Inventory:Init()
             if success == true then changed:Fire("changed", name, itemID, success) end
         end, "RGXInventory_Items")
     end
+end
+
+StopInventory = function()
+    local self = Inventory
+    if not self._eventsInit then return end
+    if self._bagEvent then RGX:UnregisterEvent(self._bagEvent, "RGXInventory_Bags") end
+    RGX:UnregisterEvent("GET_ITEM_INFO_RECEIVED", "RGXInventory_Items")
+    self._bagEvent = nil
+    self._eventsInit = false
 end
 
 RGX:RegisterModule("inventory", Inventory, { category = "game" })

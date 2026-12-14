@@ -242,6 +242,6 @@ RGX:RegisterEvent("PLAYER_LOGIN", function()
             end
             return tabs
         end)(),
-        registerInSettings = true,
+        registerInSettings = false,
     })
 end, "RGX_GUIDE_PANEL")

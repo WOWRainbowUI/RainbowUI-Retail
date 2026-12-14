@@ -50,8 +50,12 @@
         btn:PlaceAtAngle()     — reposition from saved angle (call after Show)
         btn:GetAngle()
         btn:SetAngle(deg)
+        btn:SetIcon(icon)      — path string or fileID
         btn:IsShown()
         btn.frame              — the raw WoW Button frame
+
+    LibDBIcon migration (one call, existing saved table):
+        RGX:GetMinimap():CreateFromDataObject(name, object, db)
 --]]
 
 local Minimap = {}
@@ -198,7 +202,9 @@ function Button:SetVisible(show)
         self:Hide()
     end
     -- Persist enabled state
-    if self._storage and self._enabledKey then
+    if type(self._setVisible) == "function" then
+        self._setVisible(show)
+    elseif self._storage and self._enabledKey then
         self._storage[self._enabledKey] = show and true or false
     end
     if type(self._onVisibilityChanged) == "function" then
@@ -207,10 +213,20 @@ function Button:SetVisible(show)
 end
 
 function Button:GetEnabled()
+    if type(self._getVisible) == "function" then
+        return self._getVisible() ~= false
+    end
     if self._storage and self._enabledKey then
         local v = self._storage[self._enabledKey]
         return v ~= false
     end
+    return true
+end
+
+function Button:SetIcon(icon)
+    local kind = type(icon)
+    if kind ~= "string" and kind ~= "number" then return false end
+    if self.frame.icon then self.frame.icon:SetTexture(icon) end
     return true
 end
 
@@ -231,6 +247,20 @@ end
 
 local function ShowTooltip(btn, opts, owner, anchor)
     if not GameTooltip then return end
+
+    -- LibDataBroker/LibDBIcon data objects expose OnTooltipShow(tooltip).
+    -- Accept that shape without changing the declarative line-based tooltip.
+    if type(opts.onTooltip) == "function" then
+        GameTooltip:SetOwner(owner or btn.frame, anchor or "ANCHOR_LEFT")
+        GameTooltip:ClearLines()
+        local ok, err = pcall(opts.onTooltip, GameTooltip, btn)
+        if not ok then
+            pcall(function() RGX:Debug("[RGXMinimap] onTooltip error: " .. tostring(err)) end)
+        end
+        GameTooltip:Show()
+        return
+    end
+
     local tt = opts.tooltip
     if not tt then return end
 
@@ -363,6 +393,9 @@ end
         -- Storage (custom callbacks, override storage)
         getAngle       (fn() -> number)
         setAngle       (fn(number))
+        getVisible     (fn() -> boolean)
+        setVisible     (fn(boolean))
+        getLocked      (fn() -> boolean) — true blocks drag
 
         -- Tooltip
         tooltip        (table)
@@ -370,6 +403,7 @@ end
             .icon        (string)
             .description (string)
             .lines       ({ left, right } or { text })
+        onTooltip      (fn(tooltip, btn)) — replaces the line builder; used by CreateFromDataObject
 
         -- Click handlers
         onLeftClick    (fn(btn))       — left click (not during drag)
@@ -386,7 +420,11 @@ end
 function Minimap:Create(opts)
     assert(type(opts) == "table", "RGXMinimap:Create requires an options table")
     assert(type(opts.name) == "string" and opts.name ~= "", "RGXMinimap:Create requires opts.name")
-    assert(type(opts.icon) == "string" and opts.icon ~= "", "RGXMinimap:Create requires opts.icon")
+    local iconKind = type(opts.icon)
+    assert(
+        (iconKind == "string" and opts.icon ~= "") or iconKind == "number",
+        "RGXMinimap:Create requires opts.icon (path string or fileID)"
+    )
 
     if not _G.Minimap then
         RGX:Debug("RGXMinimap: Minimap frame not available yet")
@@ -466,6 +504,9 @@ function Minimap:Create(opts)
     btn._enabledKey    = opts.enabledKey or "minimapEnabled"
     btn._getAngle      = opts.getAngle
     btn._setAngle      = opts.setAngle
+    btn._getVisible    = opts.getVisible
+    btn._setVisible    = opts.setVisible
+    btn._getLocked     = opts.getLocked
     btn._onVisibilityChanged = opts.onVisibilityChanged
 
     local onLeftClick  = opts.onLeftClick
@@ -515,6 +556,8 @@ function Minimap:Create(opts)
 
     frame:SetScript("OnDragStart", function()
         if secure and InCombatLockdown() then return end
+        if opts.locked then return end
+        if type(opts.getLocked) == "function" and opts.getLocked() then return end
         frame.isDragging = true
         if GameTooltip then GameTooltip:Hide() end
         frame:SetScript("OnUpdate", function()
@@ -538,6 +581,76 @@ function Minimap:Create(opts)
 
     RegisterCompartment(btn, opts)
 
+    return btn
+end
+
+--[[
+    LibDBIcon-shaped entry point.
+
+    An addon that currently calls
+        LibDBIcon:Register(name, object, db)
+    can migrate with one call:
+        RGX:GetMinimap():CreateFromDataObject(name, object, db)
+
+    object is a LibDataBroker data object (icon, OnClick, OnTooltipShow).
+    db is the existing LibDBIcon saved table (minimapPos, hide, lock), so the
+    player keeps the icon position and visibility they already had.
+]]
+function Minimap:CreateFromDataObject(name, object, db)
+    assert(type(name) == "string" and name ~= "",
+        "RGXMinimap:CreateFromDataObject requires a name")
+    assert(type(object) == "table",
+        "RGXMinimap:CreateFromDataObject requires a data object")
+
+    local existing = self._buttons[name]
+    if existing then return existing end
+
+    db = type(db) == "table" and db or {}
+
+    local icon = object.icon
+    if icon == nil then
+        icon = "Interface\\Icons\\INV_Misc_QuestionMark"
+    end
+
+    local onClick = object.OnClick
+    local onTooltipShow = object.OnTooltipShow
+
+    local btn = self:Create({
+        name = name,
+        icon = icon,
+        -- LibDBIcon never adds an Addons-menu entry; keep the migrated button
+        -- faithful unless the caller opts into the compartment explicitly.
+        compartment = false,
+        defaultAngle = tonumber(db.minimapPos) or 225,
+        getAngle = function() return tonumber(db.minimapPos) end,
+        setAngle = function(deg) db.minimapPos = deg end,
+        getVisible = function() return db.hide ~= true end,
+        setVisible = function(show) db.hide = not show end,
+        getLocked = function() return db.lock == true end,
+        onLeftClick = onClick and function(b) onClick(b.frame, "LeftButton") end or nil,
+        onRightClick = onClick and function(b) onClick(b.frame, "RightButton") end or nil,
+        onTooltip = onTooltipShow and function(tooltip) onTooltipShow(tooltip) end or nil,
+    })
+    if not btn then return nil end
+
+    -- LibDBIcon watches icon attribute changes and repaints the button. Mirror
+    -- that behaviour from the RGX registry so a state-dependent launcher icon
+    -- keeps updating after migration.
+    local broker = RGX.GetDataBroker and RGX:GetDataBroker()
+    if broker and type(broker.OnAttributeChanged) == "function" then
+        broker:OnAttributeChanged(function(changedName, key, value)
+            if changedName == name and key == "icon" then
+                btn:SetIcon(value)
+            end
+        end)
+    end
+
+    btn:PlaceAtAngle()
+    if db.hide then
+        btn.frame:Hide()
+    else
+        btn.frame:Show()
+    end
     return btn
 end
 

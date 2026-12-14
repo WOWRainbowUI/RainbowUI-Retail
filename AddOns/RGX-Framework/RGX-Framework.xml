@@ -42,6 +42,7 @@
 <Script file="libraries/ui/profiles.lua" />
  <Script file="libraries/ui/guide.lua" />
 <Script file="libraries/minimap/minimap.lua" />
+<Script file="libraries/timers/bars.lua" />
 <Script file="libraries/timers/timers.lua" />
   <Script file="libraries/triggers/triggers.lua" />
   <Script file="libraries/sharedmedia/sharedmedia.lua" />
@@ -51,6 +52,7 @@
   <Script file="modules/auras/auras.lua" />
   <Script file="libraries/tooltip/tooltip.lua" />
   <Script file="libraries/databroker/databroker.lua" />
+  <Script file="libraries/databroker/ldb.lua" />
   <Script file="libraries/sound/sound.lua" />
   <Script file="modules/achievement/achievement.lua" />
   <Script file="modules/levelup/levelup.lua" />

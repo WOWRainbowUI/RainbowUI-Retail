@@ -41,6 +41,8 @@ Auras._onUpdated  = {}
 Auras._generations = {}
 Auras._callbackQueue = {}
 Auras._dispatchingCallbacks = false
+Auras._explicit = {}          -- [unit] = true when WatchUnit owns the watch
+Auras._implicit = {}          -- [unit] = true when a callback group owns the watch
 
 -- ── Callback helpers (house pattern: AddCb returns an unsubscribe closure) ────
 
@@ -460,6 +462,12 @@ local function EnsureRestrictedEventGuard()
     return true
 end
 
+local function ReleaseRestrictedEventGuard()
+    if not Auras._restrictedEventGuard then return end
+    RGX:UnregisterEvent("UNIT_AURA", "RGXAuras_RestrictedGuard")
+    Auras._restrictedEventGuard = nil
+end
+
 local function IsAuraEventAccessible()
     local predicate = RGX.API and RGX.API.ShouldAurasBeSecret
     return type(predicate) == "function" and predicate() == false
@@ -578,25 +586,60 @@ local function HandleUnitAura(unit, updateInfo)
     QueueCallbacks(unit, generation, actions)
 end
 
--- Watch a unit: keeps an incremental aura cache and fires
--- OnApplied/OnRemoved/OnUpdated for it. Idempotent per unit.
-function Auras:WatchUnit(unit)
-    if type(unit) == "nil" then return false end
-    unit = NormalizeUnit(unit)
-    if type(unit) == "nil" then return false end
-    if self._watched[unit] then return true end
+-- Internal watch acquisition shared by explicit and callback ownership.
+local function AcquireWatch(unit)
+    if Auras._watched[unit] then return true end
     if not EnsureRestrictedEventGuard() then return false end
-    self._watched[unit] = true
+    Auras._watched[unit] = true
 
     RebuildUnitCache(unit)
     local handlerID = RGX:RegisterUnitEvent("UNIT_AURA", unit, function(_, _, updateInfo)
         HandleUnitAura(unit, updateInfo)
     end, "RGXAuras_" .. unit)
     if type(handlerID) ~= "string" then
-        self._watched[unit] = nil
-        self._cache[unit] = nil
+        Auras._watched[unit] = nil
+        Auras._cache[unit] = nil
+        if not next(Auras._watched) then ReleaseRestrictedEventGuard() end
         return false
     end
+    return true
+end
+
+local function ReleaseWatch(unit)
+    if not Auras._watched[unit] then return false end
+    Auras._watched[unit] = nil
+    NextGeneration(unit)
+    Auras._cache[unit] = nil
+    RGX:UnregisterUnitEvent("UNIT_AURA", "RGXAuras_" .. unit)
+    if not next(Auras._watched) then ReleaseRestrictedEventGuard() end
+    return true
+end
+
+local function AcquireImplicitWatch(unit)
+    if Auras._implicit[unit] then return true end
+    if not Auras._explicit[unit] then
+        if not AcquireWatch(unit) then return false end
+    end
+    Auras._implicit[unit] = true
+    return true
+end
+
+local function ReleaseImplicitWatch(unit)
+    if not Auras._implicit[unit] then return end
+    Auras._implicit[unit] = nil
+    if not Auras._explicit[unit] then ReleaseWatch(unit) end
+end
+
+-- Watch a unit explicitly: keeps an incremental aura cache and fires
+-- OnApplied/OnRemoved/OnUpdated for it. Idempotent per unit. Callback
+-- disposal never releases an explicit watch.
+function Auras:WatchUnit(unit)
+    if type(unit) == "nil" then return false end
+    unit = NormalizeUnit(unit)
+    if type(unit) == "nil" then return false end
+    if self._explicit[unit] then return true end
+    if not self._watched[unit] and not AcquireWatch(unit) then return false end
+    self._explicit[unit] = true
     return true
 end
 
@@ -604,12 +647,10 @@ function Auras:UnwatchUnit(unit)
     if type(unit) == "nil" then return false end
     unit = NormalizeUnit(unit)
     if type(unit) == "nil" then return false end
-    if not self._watched[unit] then return false end
-    self._watched[unit] = nil
-    NextGeneration(unit)
-    self._cache[unit] = nil
-    RGX:UnregisterUnitEvent("UNIT_AURA", "RGXAuras_" .. unit)
-    return true
+    if not self._explicit[unit] then return false end
+    self._explicit[unit] = nil
+    if self._implicit[unit] then return true end
+    return ReleaseWatch(unit)
 end
 
 -- Cached lookup for a watched unit (falls back to a live scan when unwatched).
@@ -652,9 +693,28 @@ end
 
 -- ── Change callbacks (fire only for watched units) ────────────────────────────
 
-function Auras:OnApplied(fn) return AddCb(self._onApplied, fn) end
-function Auras:OnRemoved(fn) return AddCb(self._onRemoved, fn) end
-function Auras:OnUpdated(fn) return AddCb(self._onUpdated, fn) end
+-- Change callbacks own an implicit player watch only while at least one
+-- callback exists. The watch is released when the last callback disposes.
+local function Subscribe(list, fn)
+    local wasEmpty = (#Auras._onApplied + #Auras._onRemoved + #Auras._onUpdated) == 0
+    local stop = AddCb(list, fn)
+    if not stop then return nil end
+    if wasEmpty then AcquireImplicitWatch("player") end
+
+    local disposed = false
+    return function()
+        if disposed then return end
+        disposed = true
+        stop()
+        if (#Auras._onApplied + #Auras._onRemoved + #Auras._onUpdated) == 0 then
+            ReleaseImplicitWatch("player")
+        end
+    end
+end
+
+function Auras:OnApplied(fn) return Subscribe(self._onApplied, fn) end
+function Auras:OnRemoved(fn) return Subscribe(self._onRemoved, fn) end
+function Auras:OnUpdated(fn) return Subscribe(self._onUpdated, fn) end
 
 -- ── Init ──────────────────────────────────────────────────────────────────────
 
@@ -662,9 +722,12 @@ function Auras:Init()
     if self._eventsInit then return end
     self._eventsInit = true
 
-    -- Player is watched by default. Restricted events are suppressed, while the
-    -- dedicated player spell lookup remains available for non-secret auras.
-    self:WatchUnit("player")
+    -- No eager player watch: callback groups acquire the implicit watch on
+    -- first subscription and release it on the last dispose. Explicit
+    -- WatchUnit owners keep their watch independently.
+    if #self._onApplied + #self._onRemoved + #self._onUpdated > 0 then
+        AcquireImplicitWatch("player")
+    end
 end
 
 -- ── Wire into framework ───────────────────────────────────────────────────────

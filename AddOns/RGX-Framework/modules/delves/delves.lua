@@ -23,16 +23,46 @@ local Delves = {
 local DELVE_LIVES_SPELL_ID = 458103
 local DELVE_LIVES_RECHECK_DELAY_SECONDS = 0.10
 
-local function AddCb(list, fn)
+local StartCompanion, StopCompanion
+local StartLives, StopLives
+
+Delves._groupRefs = Delves._groupRefs or {}
+
+local function AcquireGroup(name, start)
+    local refs = Delves._groupRefs
+    local count = (refs[name] or 0) + 1
+    refs[name] = count
+    if count == 1 and type(start) == "function" then start() end
+end
+
+local function ReleaseGroup(name, stop)
+    local refs = Delves._groupRefs
+    local count = (refs[name] or 0) - 1
+    if count > 0 then
+        refs[name] = count
+        return
+    end
+    refs[name] = nil
+    if type(stop) == "function" then stop() end
+end
+
+local function AddCb(list, fn, group, start, stop)
     if type(fn) ~= "function" then return nil end
+    local wasEmpty = #list == 0
     list[#list + 1] = fn
+    if group and wasEmpty then AcquireGroup(group, start) end
+
+    local disposed = false
     return function()
+        if disposed then return end
+        disposed = true
         for i = #list, 1, -1 do
             if list[i] == fn then
                 table.remove(list, i)
-                return
+                break
             end
         end
+        if #list == 0 and group then ReleaseGroup(group, stop) end
     end
 end
 
@@ -56,9 +86,9 @@ local function GetAuraStackCount(aura)
     return 0
 end
 
-function Delves:OnCompanionLevelUp(fn) return AddCb(self._onCompanionLevelUp, fn) end
-function Delves:OnLifeLost(fn) return AddCb(self._onLifeLost, fn) end
-function Delves:OnLifeGained(fn) return AddCb(self._onLifeGained, fn) end
+function Delves:OnCompanionLevelUp(fn) return AddCb(self._onCompanionLevelUp, fn, "companion", StartCompanion, StopCompanion) end
+function Delves:OnLifeLost(fn) return AddCb(self._onLifeLost, fn, "lives", StartLives, StopLives) end
+function Delves:OnLifeGained(fn) return AddCb(self._onLifeGained, fn, "lives", StartLives, StopLives) end
 
 function Delves:GetCompanionFactionID()
     if not C_DelvesUI then return nil end
@@ -134,17 +164,17 @@ end
 function Delves:QueueLivesRefresh(delay)
     if self.pendingLivesRefresh then return end
     self.pendingLivesRefresh = true
-    RGX:After(delay or DELVE_LIVES_RECHECK_DELAY_SECONDS, function()
+    local timer = RGX:After(delay or DELVE_LIVES_RECHECK_DELAY_SECONDS, function()
         self.pendingLivesRefresh = false
+        self.livesRefreshTimer = nil
         Delves:RefreshLives()
     end, "RGXDelves:LivesRefresh")
+    self.livesRefreshTimer = timer
 end
 
-function Delves:Init()
-    if self._eventsInit then return end
-    self._eventsInit = true
+StartCompanion = function()
     if not RGX:HasCapability("delves") then return end
-
+    Delves:UpdateCompanionCache()
     RGX:RegisterEvent("FACTION_STANDING_CHANGED", function(_, factionID)
         Delves:CheckCompanionLevel(factionID)
     end, "RGXDelves_Faction")
@@ -158,14 +188,38 @@ function Delves:Init()
             Delves:CheckCompanionLevel(factionID)
         end
     end, "RGXDelves_Renown")
+end
 
+StopCompanion = function()
+    RGX:UnregisterEvent("FACTION_STANDING_CHANGED", "RGXDelves_Faction")
+    RGX:UnregisterEvent("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "RGXDelves_Renown")
+    Delves.cachedCompanionFactionID = nil
+    Delves.lastCompanionLevel = nil
+end
+
+StartLives = function()
+    if not RGX:HasCapability("delves") then return end
+    Delves.cachedLivesRemaining = Delves:GetLivesRemaining()
     RGX:RegisterUnitEvent("UNIT_AURA", "player", function()
         Delves:RefreshLives()
         Delves:QueueLivesRefresh()
     end, "RGXDelves_Lives")
+end
 
-    self:UpdateCompanionCache()
-    self.cachedLivesRemaining = self:GetLivesRemaining()
+StopLives = function()
+    RGX:UnregisterUnitEvent("UNIT_AURA", "RGXDelves_Lives")
+    if Delves.livesRefreshTimer and RGX.CancelTimer then
+        RGX:CancelTimer(Delves.livesRefreshTimer)
+    end
+    Delves.livesRefreshTimer = nil
+    Delves.pendingLivesRefresh = false
+    Delves.cachedLivesRemaining = nil
+end
+
+-- Explicit legacy startup is demand-driven: callback registration starts the
+-- group, so Init has no eager events or cache seeds to perform.
+function Delves:Init()
+    self._eventsInit = true
 end
 
 _G.RGXDelves = Delves

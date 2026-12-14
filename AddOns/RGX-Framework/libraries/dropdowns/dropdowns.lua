@@ -713,6 +713,10 @@ function Dropdowns:CreateNestedDropdown_MenuUtil(parent, opts)
     holder.label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     holder.label:SetPoint("TOPLEFT", 0, 0)
     holder.label:SetText(opts.label or "Select")
+    -- Field labels follow the theme's primary colour instead of the client's
+    -- gold GameFontNormal default, matching section titles and brand labels.
+    local labelDesign = RGX.GetDesign and RGX:GetDesign()
+    if labelDesign then holder.label:SetTextColor(labelDesign:Unpack("primary")) end
 
     holder.value = opts.value
 
@@ -890,6 +894,10 @@ function Dropdowns:CreateNestedDropdown_Legacy(parent, opts)
     holder.label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     holder.label:SetPoint("TOPLEFT", 0, 0)
     holder.label:SetText(opts.label or "Select")
+    -- Field labels follow the theme's primary colour instead of the client's
+    -- gold GameFontNormal default, matching section titles and brand labels.
+    local labelDesign = RGX.GetDesign and RGX:GetDesign()
+    if labelDesign then holder.label:SetTextColor(labelDesign:Unpack("primary")) end
 
     holder.value = opts.value
 

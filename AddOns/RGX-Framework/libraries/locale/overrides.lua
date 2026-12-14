@@ -48,6 +48,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Fraktion %d"
     L["REP_UNKNOWN"]                  = "Unbekannt"
     L["REP_COVENANT"]                 = "Pakt"
+    L["DB_EXPORT_TITLE"]   = "Profildaten kopieren:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Diese Daten kopieren:"
+    L["DB_IMPORT_TITLE"]   = "Profildaten einfügen:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Daten zum Importieren einfügen:"
+    L["DB_IMPORT_BUTTON"]  = "Importieren"
 end
 
 -- ── esES ────────────────────────────────────────────────────────────────────
@@ -80,6 +85,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Facción %d"
     L["REP_UNKNOWN"]                  = "Desconocido"
     L["REP_COVENANT"]                 = "Curia"
+    L["DB_EXPORT_TITLE"]   = "Copiar datos del perfil:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Copiar estos datos:"
+    L["DB_IMPORT_TITLE"]   = "Pegar datos del perfil:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Pegar datos para importar:"
+    L["DB_IMPORT_BUTTON"]  = "Importar"
 end
 
 -- ── esMX ────────────────────────────────────────────────────────────────────
@@ -116,6 +126,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Facción %d"
     L["REP_UNKNOWN"]                  = "Desconocido"
     L["REP_COVENANT"]                 = "Curia"
+    L["DB_EXPORT_TITLE"]   = "Copiar datos del perfil:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Copiar estos datos:"
+    L["DB_IMPORT_TITLE"]   = "Pegar datos del perfil:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Pegar datos para importar:"
+    L["DB_IMPORT_BUTTON"]  = "Importar"
 end
 
 -- ── frFR ────────────────────────────────────────────────────────────────────
@@ -148,6 +163,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Faction %d"
     L["REP_UNKNOWN"]                  = "Inconnu"
     L["REP_COVENANT"]                 = "Congrégation"
+    L["DB_EXPORT_TITLE"]   = "Copier les données du profil :"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Copier ces données :"
+    L["DB_IMPORT_TITLE"]   = "Coller les données du profil :"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Coller les données à importer :"
+    L["DB_IMPORT_BUTTON"]  = "Importer"
 end
 
 -- ── itIT ────────────────────────────────────────────────────────────────────
@@ -180,6 +200,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Fazione %d"
     L["REP_UNKNOWN"]                  = "Sconosciuto"
     L["REP_COVENANT"]                 = "Congrega"
+    L["DB_EXPORT_TITLE"]   = "Copia i dati del profilo:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Copia questi dati:"
+    L["DB_IMPORT_TITLE"]   = "Incolla i dati del profilo:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Incolla i dati da importare:"
+    L["DB_IMPORT_BUTTON"]  = "Importa"
 end
 
 -- ── koKR ────────────────────────────────────────────────────────────────────
@@ -212,6 +237,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "진영 %d"
     L["REP_UNKNOWN"]                  = "알 수 없음"
     L["REP_COVENANT"]                 = "성약의 단"
+    L["DB_EXPORT_TITLE"]   = "프로필 데이터 복사:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "이 데이터 복사:"
+    L["DB_IMPORT_TITLE"]   = "프로필 데이터 붙여넣기:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "가져올 데이터 붙여넣기:"
+    L["DB_IMPORT_BUTTON"]  = "가져오기"
 end
 
 -- ── ptBR ────────────────────────────────────────────────────────────────────
@@ -244,6 +274,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Facção %d"
     L["REP_UNKNOWN"]                  = "Desconhecido"
     L["REP_COVENANT"]                 = "Pacto"
+    L["DB_EXPORT_TITLE"]   = "Copiar dados do perfil:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Copiar estes dados:"
+    L["DB_IMPORT_TITLE"]   = "Colar dados do perfil:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Colar dados para importar:"
+    L["DB_IMPORT_BUTTON"]  = "Importar"
 end
 
 -- ── ptPT ────────────────────────────────────────────────────────────────────
@@ -276,6 +311,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Facção %d"
     L["REP_UNKNOWN"]                  = "Desconhecido"
     L["REP_COVENANT"]                 = "Congregação"
+    L["DB_EXPORT_TITLE"]   = "Copiar dados do perfil:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Copiar estes dados:"
+    L["DB_IMPORT_TITLE"]   = "Colar dados do perfil:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Colar dados para importar:"
+    L["DB_IMPORT_BUTTON"]  = "Importar"
 end
 
 -- ── ruRU ────────────────────────────────────────────────────────────────────
@@ -308,6 +348,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "Фракция %d"
     L["REP_UNKNOWN"]                  = "Неизвестно"
     L["REP_COVENANT"]                 = "Ковенант"
+    L["DB_EXPORT_TITLE"]   = "Скопировать данные профиля:"
+    L["DB_EXPORT_DEFAULT_TITLE"] = "Скопировать эти данные:"
+    L["DB_IMPORT_TITLE"]   = "Вставить данные профиля:"
+    L["DB_IMPORT_DEFAULT_TITLE"] = "Вставить данные для импорта:"
+    L["DB_IMPORT_BUTTON"]  = "Импорт"
 end
 
 -- ── zhCN ────────────────────────────────────────────────────────────────────
@@ -340,6 +385,11 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "阵营 %d"
     L["REP_UNKNOWN"]                  = "未知"
     L["REP_COVENANT"]                 = "盟约"
+    L["DB_EXPORT_TITLE"]   = "复制配置数据："
+    L["DB_EXPORT_DEFAULT_TITLE"] = "复制这些数据："
+    L["DB_IMPORT_TITLE"]   = "粘贴配置数据："
+    L["DB_IMPORT_DEFAULT_TITLE"] = "粘贴要导入的数据："
+    L["DB_IMPORT_BUTTON"]  = "导入"
 end
 
 -- ── zhTW ────────────────────────────────────────────────────────────────────
@@ -372,4 +422,9 @@ if L then
     L["REP_FACTION_FALLBACK_FORMAT"]  = "陣營 %d"
     L["REP_UNKNOWN"]                  = "未知"
     L["REP_COVENANT"]                 = "誓盟"
+    L["DB_EXPORT_TITLE"]   = "複製設定檔資料："
+    L["DB_EXPORT_DEFAULT_TITLE"] = "複製這些資料："
+    L["DB_IMPORT_TITLE"]   = "貼上設定檔資料："
+    L["DB_IMPORT_DEFAULT_TITLE"] = "貼上要匯入的資料："
+    L["DB_IMPORT_BUTTON"]  = "匯入"
 end

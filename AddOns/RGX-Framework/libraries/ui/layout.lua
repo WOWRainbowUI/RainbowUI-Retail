@@ -603,6 +603,7 @@ function UI:CreateCard(parent, opts)
     opts = opts or {}
     local card = UI:CreateSection(parent, {
         title = opts.title or "",
+        icon = opts.icon,
         height = opts.height or 120,
     })
 
@@ -651,7 +652,12 @@ function UI:CreateCard(parent, opts)
     card.flows = {}
     if opts.columns then
         assert(opts.columns == 1 or opts.columns == 2, "RGX UI: cards support one or two columns")
-        card.columns = { UI:CreateColumns(card.content, opts.columns, { gap = opts.columnGap or DEFAULT_GAP, card = false }) }
+        -- columnWidth pins the block instead of sharing the card evenly, so a
+        -- page that needs one fixed column size (the debug scopes) keeps the
+        -- same centred geometry at every panel width.
+        card.columns = { UI:CreateColumns(card.content, opts.columns, {
+            gap = opts.columnGap or DEFAULT_GAP, card = false, colWidth = opts.columnWidth,
+        }) }
         for i, column in ipairs(card.columns) do
             card.flows[i] = UI:CreateFlowLayout(column, { gap = opts.gap or DEFAULT_GAP })
         end

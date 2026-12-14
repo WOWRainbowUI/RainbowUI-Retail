@@ -37,6 +37,7 @@ local _, RGX = ...
 
 local PROTECTED_PROFILE = "Default"
 local SERIAL_PREFIX = "RGX_DB_v1:"
+local STRING_KEY_PREFIX = "RGX_DB_v2:"
 
 -- Deep-merge: source fills in missing keys in target.
 local function MergeTable(target, source)
@@ -54,6 +55,28 @@ local function MergeTable(target, source)
         end
     end
 end
+-- Dotted paths are strings, but legacy saves and array-style tables may store
+-- the same segment as a number: the wire format has always decoded numeric
+-- keys as numbers. A string segment falls back to its canonical number key
+-- when the literal string key is absent; a table path keeps the caller's exact
+-- keys. New dotted writes create string keys, so the saved format does not
+-- silently change.
+local function NumericKey(key)
+    if type(key) ~= "string" then return nil end
+    local number = tonumber(key)
+    if number ~= nil and number > -math.huge and number < math.huge and tostring(number) == key then
+        return number
+    end
+end
+
+local function ResolveKey(node, key, allowNumeric)
+    if allowNumeric and type(node) == "table" and type(key) == "string" and node[key] == nil then
+        local numeric = NumericKey(key)
+        if numeric ~= nil and node[numeric] ~= nil then return numeric end
+    end
+    return key
+end
+
 -- Read a nested key from a table using a dot-path string or array of keys.
 local function GetPath(tbl, path, fallback)
     if not path then return tbl end
@@ -67,7 +90,7 @@ local function GetPath(tbl, path, fallback)
     elseif type(path) == "string" then
         for key in path:gmatch("[^%.]+") do
             if type(node) ~= "table" then return fallback end
-            node = node[key]
+            node = node[ResolveKey(node, key, true)]
             if node == nil then return fallback end
         end
     else
@@ -76,27 +99,53 @@ local function GetPath(tbl, path, fallback)
     return node
 end
 
+-- Deep copy with a cycle guard, used to run a migration step away from the
+-- caller's saved table.
+local function DetachedCopy(value, seen)
+    if type(value) ~= "table" then return value end
+    seen = seen or {}
+    if seen[value] then return seen[value] end
+    local copy = {}
+    seen[value] = copy
+    for key, entry in pairs(value) do
+        copy[DetachedCopy(key, seen)] = DetachedCopy(entry, seen)
+    end
+    return setmetatable(copy, getmetatable(value))
+end
+
+-- Move a completed step's contents back into the caller's root table. The root
+-- object is never replaced, so references the caller already holds stay valid.
+local function CommitContents(target, source)
+    for key in pairs(target) do target[key] = nil end
+    for key, value in pairs(source) do
+        target[key] = value == source and target or value
+    end
+end
+
 -- Write a nested key in a table. Creates intermediate tables as needed.
 local function SetPath(tbl, path, value)
     if not path then return false end
-    local keys
+    local keys, stringPath
     if type(path) == "table" then
         keys = path
     elseif type(path) == "string" then
         keys = {}
+        stringPath = true
         for key in path:gmatch("[^%.]+") do
             keys[#keys + 1] = key
         end
     else
         return false
     end
+    if #keys == 0 then return false end
     local node = tbl
     for i = 1, #keys - 1 do
-        local key = keys[i]
+        local key = ResolveKey(node, keys[i], stringPath)
         if type(node[key]) ~= "table" then node[key] = {} end
         node = node[key]
     end
-    node[keys[#keys]] = value
+    local key = ResolveKey(node, keys[#keys], stringPath)
+    node[key] = value
     return true
 end
 
@@ -130,19 +179,35 @@ end
 function RGX:MigrateDB(db, name, currentVersion, migrations)
     if type(currentVersion) ~= "number" or currentVersion < 1 then return end
     if type(migrations) ~= "table" then return end
-    local stored = db._dbVersion or 0
+    local stored = db._dbVersion
+    if stored == nil then stored = 0 end
+    if type(stored) == "string" then stored = tonumber(stored) end
+    -- An unknown checkpoint is not a fresh database. Replaying migrations
+    -- from zero could apply non-idempotent changes twice.
+    if type(stored) ~= "number" or stored < 0 or stored % 1 ~= 0 then
+        self:Error("Invalid stored DB version for " .. tostring(name) .. "; migrations skipped")
+        return
+    end
     if stored >= currentVersion then return end
     for v = stored + 1, currentVersion do
-        if type(migrations[v]) == "function" then
-            local ok, err = pcall(migrations[v], db)
+        local step = migrations[v]
+        if type(step) == "function" then
+            -- Run the step against a detached copy. A step that fails partway
+            -- through would otherwise leave half of its writes in the saved
+            -- table, and those writes would be visible after the retry.
+            local working = DetachedCopy(db)
+            local ok, err = pcall(step, working)
             if not ok then
-                -- Each completed step already persisted above; a failing step
+                -- Each completed step was committed above; a failing step
                 -- must not re-run earlier migrations on the next login.
                 self:Error(string.format("DB migration %s v%d failed: %s", name, v, tostring(err)))
                 return
             end
+            working._dbVersion = v
+            CommitContents(db, working)
+        else
+            db._dbVersion = v
         end
-        db._dbVersion = v
     end
 end
 
@@ -192,7 +257,7 @@ local function UnescapeSequences(s)
     return table.concat(out)
 end
 
-local function SerializeValue(val)
+local function SerializeValue(val, wire)
     local t = type(val)
     if t == "string" then
         return "S" .. EscapeSequences(val)
@@ -204,13 +269,16 @@ local function SerializeValue(val)
         local parts = {}
         for k, v in pairs(val) do
             if type(k) == "string" or type(k) == "number" then
-                local sv = SerializeValue(v)
+                local sv = SerializeValue(v, wire)
                 if sv then
-                    -- Keys share the value escape map: a key containing '='
-                    -- or ';' previously corrupted the T{...} parse. A key
-                    -- that is a pure numeric string still round-trips as a
-                    -- number key (legacy wire compatibility).
-                    table.insert(parts, EscapeSequences(tostring(k)) .. "=" .. sv)
+                    local key = EscapeSequences(tostring(k))
+                    -- Match the v1 reader's full tonumber grammar, including
+                    -- padded IDs. Literal backslashes are already doubled.
+                    if type(k) == "string" and tonumber(key) ~= nil then
+                        wire.prefix = STRING_KEY_PREFIX
+                        key = "\\k" .. key
+                    end
+                    table.insert(parts, key .. "=" .. sv)
                 end
             end
         end
@@ -219,7 +287,7 @@ local function SerializeValue(val)
     end
 end
 
-local function DeserializeValue(str)
+local function DeserializeValue(str, stringKeys)
     if not str or str == "" then return nil end
     local prefix = str:sub(1, 1)
     local body = str:sub(2)
@@ -241,11 +309,10 @@ local function DeserializeValue(str)
             local eq = content:find("=", pos)
             if not eq then break end
             local k = content:sub(pos, eq - 1)
-            local kNumber = tonumber(k)
-            if kNumber then
-                k = kNumber
+            if stringKeys and k:sub(1, 2) == "\\k" then
+                k = UnescapeSequences(k:sub(3))
             else
-                k = UnescapeSequences(k)
+                k = tonumber(k) or UnescapeSequences(k)
             end
 
             pos = eq + 1
@@ -280,7 +347,7 @@ local function DeserializeValue(str)
                 end
             end
             if valStr then
-                t[k] = DeserializeValue(valStr)
+                t[k] = DeserializeValue(valStr, stringKeys)
             end
         end
         return t
@@ -288,15 +355,20 @@ local function DeserializeValue(str)
 end
 
 function RGX:SerializeTable(t)
-    local res = SerializeValue(t)
-    return res and (SERIAL_PREFIX .. res) or ""
+    local wire = { prefix = SERIAL_PREFIX }
+    local res = SerializeValue(t, wire)
+    return res and (wire.prefix .. res) or ""
 end
 
 function RGX:DeserializeTable(str)
-    if type(str) ~= "string" or str:sub(1, #SERIAL_PREFIX) ~= SERIAL_PREFIX then
-        return nil
+    if type(str) ~= "string" then return nil end
+    if str:sub(1, #STRING_KEY_PREFIX) == STRING_KEY_PREFIX then
+        return DeserializeValue(str:sub(#STRING_KEY_PREFIX + 1), true)
     end
-    return DeserializeValue(str:sub(#SERIAL_PREFIX + 1))
+    if str:sub(1, #SERIAL_PREFIX) == SERIAL_PREFIX then
+        return DeserializeValue(str:sub(#SERIAL_PREFIX + 1), false)
+    end
+    return nil
 end
 
 -- ── Export / Import popups ─────────────────────────────────────────────────────
@@ -310,11 +382,19 @@ local function PopupEditBox(popup)
     return nil
 end
 
+-- Resolve a framework-owned string at call time. The locale library loads
+-- after this file, so the lookup cannot be cached at load.
+local function LocaleString(key, fallback)
+    local locale = RGX.GetModule and RGX:GetModule("locale")
+    local value = locale and type(locale.L) == "table" and locale.L[key]
+    return value or fallback
+end
+
 function RGX:ShowExportDialog(title, data)
     if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return end
     StaticPopupDialogs["RGX_EXPORT"] = {
-        text = title or "Copy this data:",
-        button1 = "Close",
+        text = title or LocaleString("DB_EXPORT_DEFAULT_TITLE", "Copy this data:"),
+        button1 = _G.CLOSE or "Close",
         hasEditBox = true,
         editBoxWidth = 350,
         OnShow = function(self)
@@ -335,9 +415,9 @@ function RGX:ShowImportDialog(title, onImport)
     if type(onImport) ~= "function" then return end
     if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return end
     StaticPopupDialogs["RGX_IMPORT"] = {
-        text = title or "Paste data to import:",
-        button1 = "Import",
-        button2 = "Cancel",
+        text = title or LocaleString("DB_IMPORT_DEFAULT_TITLE", "Paste data to import:"),
+        button1 = LocaleString("DB_IMPORT_BUTTON", "Import"),
+        button2 = _G.CANCEL or "Cancel",
         hasEditBox = true,
         editBoxWidth = 350,
         OnAccept = function(self)
@@ -508,6 +588,16 @@ end
 
 -- ── Ensure the protected "Default" profile always exists ──────────────────────
 
+local function NormalizeStores(raw)
+    if type(raw.profiles) ~= "table" then raw.profiles = {} end
+    if type(raw.global) ~= "table" then raw.global = {} end
+    if type(raw.char) ~= "table" then raw.char = {} end
+    -- Invalid entries must not remain selectable after recovering Default.
+    for name, profile in pairs(raw.profiles) do
+        if type(profile) ~= "table" then raw.profiles[name] = nil end
+    end
+end
+
 local function EnsureDefault(self)
     local raw = self._raw
     raw.profiles = raw.profiles or {}
@@ -568,9 +658,7 @@ function DB:Adopt()
 
     self._raw = g
     if self._legacyFlat then MigrateFlatProfile(g) end
-    if type(g.profiles) ~= "table" then g.profiles = {} end
-    if type(g.global) ~= "table" then g.global = {} end
-    if type(g.char) ~= "table" then g.char = {} end
+    NormalizeStores(g)
 
     if type(self._globalDefaults) == "table" then
         MergeTable(g.global, self._globalDefaults)
@@ -749,11 +837,11 @@ end
 
 function DB:ShowExportDialog(name)
     local data = self:SerializeProfile(name)
-    RGX:ShowExportDialog("Copy profile data:", data)
+    RGX:ShowExportDialog(LocaleString("DB_EXPORT_TITLE", "Copy profile data:"), data)
 end
 
 function DB:ShowImportDialog()
-    RGX:ShowImportDialog("Paste profile data:", function(str)
+    RGX:ShowImportDialog(LocaleString("DB_IMPORT_TITLE", "Paste profile data:"), function(str)
         local profile = self:DeserializeProfile(str)
         -- Only a profile table is stored: anything else would become the active profile and break every later login.
         if type(profile) == "table" then
@@ -833,9 +921,7 @@ function RGX:NewDatabase(globalName, defaults, opts)
     _G[globalName] = _G[globalName] or {}
     local raw = _G[globalName]
     if opts.legacyFlat == true then MigrateFlatProfile(raw) end
-    raw.profiles = raw.profiles or {}
-    raw.global = raw.global or {}
-    raw.char = raw.char or {}
+    NormalizeStores(raw)
 
     -- Step 2: build the proxy table
     local db = setmetatable({

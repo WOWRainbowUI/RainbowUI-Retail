@@ -156,9 +156,9 @@ RGX:RegisterEvent("ADDON_LOADED", function(_, addon)
         TryInit("auras", "RGXAuras")
         TryInit("tooltip", "RGXTooltip")
         TryInit("achievement", "RGXAchievement")
-        TryInit("levelup", "RGXLevelUp")
         TryInit("quest", "RGXQuest")
-        TryInit("honor", "RGXHonor")
+        -- Profession, LevelUp and Honor acquire watcher groups on subscription.
+        -- Do not activate them merely because the module is installed.
         TryInit("delves", "RGXDelves")
         TryInit("housing", "RGXHousing")
         TryInit("tradingpost", "RGXTradingPost")
