@@ -873,13 +873,13 @@ VUHDO_I18N_TT.K713 = "Select how aura bar or icon colors are determined.";
 VUHDO_I18N_TT.K714 = "Select how aura icons are displayed.";
 VUHDO_I18N_TT.K715 = "Select how stack counts are displayed on auras.";
 VUHDO_I18N_TT.K716 = "Maximum number of columns before wrapping to the next row.";
-VUHDO_I18N_TT.K717 = "Maximum overflow layers per fixed anchor position for straight and diagonal layouts.";
+VUHDO_I18N_TT.K717 = "Maximum number of rows. For the straight and diagonal layouts: maximum overflow layers per fixed anchor position. 0 = no limit.";
 VUHDO_I18N_TT.K718 = "Width of aura bars as percentage of health bar width.";
 VUHDO_I18N_TT.K719 = "Height of aura bars as percentage of health bar height.";
 VUHDO_I18N_TT.K720 = "Check to orient aura bars vertically instead of horizontally.";
 VUHDO_I18N_TT.K721 = "Check to rotate the bar fill direction by 180 degrees.";
 VUHDO_I18N_TT.K722 = "Check to invert the bar fill direction.";
-VUHDO_I18N_TT.K723 = "Check to reserve fixed slots for auras based on max columns and rows.";
+VUHDO_I18N_TT.K723 = "Check to reserve fixed slots for auras based on max columns and rows. Without fixed slots some bouquets can show more than one icon.";
 VUHDO_I18N_TT.K724 = "Click to configure the font for stack count text.";
 VUHDO_I18N_TT.K725 = "Click to configure the font for timer text.";
 VUHDO_I18N_TT.K726 = "Click to remove this entry from the list.";
@@ -1080,6 +1080,8 @@ VUHDO_I18N_TT.K921 = "Global aura ignore list";
 VUHDO_I18N_TT.K922 = "Configure aura anchors for this panel";
 VUHDO_I18N_TT.K923 = "Setup sharing / communication properties for transmitting data from other VuhDo users.";
 VUHDO_I18N_TT.K924 = "Enable data sharing to be able to receive profile etc. data from other VuhDo users.";
+VUHDO_I18N_TT.K925 = "Maximum number of auras to display.";
+VUHDO_I18N_TT.K926 = "Check to show auras in exact list order when Fixed Slots is off.";
 
 VUHDO_I18N_DEFAULT_PROFILE = "Стандартный\nпрофиль";
 VUHDO_I18N_DEFAULT_LAYOUT = "Станд.\nраскладка";
@@ -2074,3 +2076,5 @@ VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE = "No deleted default key layouts t
 VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "Are you sure that you want to reset all default key layouts of your class to the latest version?";
 
 VUHDO_I18N_IMPORT_STRING_PASTED = "[ %d characters pasted ]";
+
+VUHDO_I18N_AURA_GROUP_STRICT_ORDER = "Strict\nOrder";

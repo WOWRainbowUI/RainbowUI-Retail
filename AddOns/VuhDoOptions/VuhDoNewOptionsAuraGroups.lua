@@ -44,6 +44,7 @@ VUHDO_AURA_GROUPS_CAN_GLOW_BAR = false;
 VUHDO_AURA_GROUPS_GLOW_BAR_STYLE = "none";
 VUHDO_AURA_GROUPS_SOUND = nil;
 VUHDO_AURA_GROUPS_ENABLED = true;
+VUHDO_AURA_GROUPS_STRICT_ORDER = false;
 VUHDO_AURA_GROUPS_IGNORE_COMBO_MODEL = { };
 VUHDO_AURA_GROUPS_IGNORE_SELECTED = "";
 
@@ -1553,6 +1554,8 @@ do
 				tListEntriesPanel:Show();
 				VUHDO_auraGroupsRefreshListEntries();
 
+				VUHDO_auraGroupsRefreshStrictOrderCheck(tGroup, tIsBuiltIn);
+
 				tAddSpellButton = _G["VuhDoNewOptionsAuraGroupsStorePanelListEntriesPanelNewEntryPanelAddSpellButton"];
 				tNewBouquetCombo = _G["VuhDoNewOptionsAuraGroupsStorePanelListEntriesPanelNewEntryPanelNewBouquetCombo"];
 				tAddBouquetButton = _G["VuhDoNewOptionsAuraGroupsStorePanelListEntriesPanelNewEntryPanelAddBouquetButton"];
@@ -2875,6 +2878,54 @@ function VUHDO_auraGroupsGlowColorChanged(aColorSwatch)
 	VUHDO_markAuraGroupChanged(sSelectedGroupId, false, false);
 
 	VUHDO_timeRegisterBouquets(0.3);
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tCheckButton;
+	function VUHDO_auraGroupsRefreshStrictOrderCheck(aGroup, anIsBuiltIn)
+
+		tCheckButton = _G["VuhDoNewOptionsAuraGroupsStorePanelListEntriesPanelStrictOrderCheckButton"];
+
+		VUHDO_AURA_GROUPS_STRICT_ORDER = aGroup["strictOrder"] == true;
+		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
+
+		if anIsBuiltIn then
+			tCheckButton:Disable();
+			tCheckButton:SetAlpha(0.5);
+		else
+			tCheckButton:Enable();
+			tCheckButton:SetAlpha(1);
+		end
+
+		return;
+
+	end
+end
+
+
+
+--
+function VUHDO_auraGroupsStrictOrderChanged(aParent, aValue)
+
+	if sRefreshDepth > 0 then
+		return;
+	end
+
+	if not sSelectedGroupId or VUHDO_isBuiltInAuraGroup(sSelectedGroupId)
+		or not VUHDO_CONFIG["AURA_GROUPS"] or not VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId] then
+
+		return;
+	end
+
+	VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId]["strictOrder"] = aValue and true or nil;
+
+	VUHDO_markAuraGroupChanged(sSelectedGroupId, true, true);
 
 	return;
 

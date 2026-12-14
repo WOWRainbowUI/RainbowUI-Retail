@@ -778,13 +778,13 @@ VUHDO_I18N_TT.K713 = "Sélectionnez comment les couleurs des icônes/barres d'au
 VUHDO_I18N_TT.K714 = "Sélectionnez le style d'affichage des icônes d'auras.";
 VUHDO_I18N_TT.K715 = "Sélectionnez comment afficher le nombre de cumuls sur les auras.";
 VUHDO_I18N_TT.K716 = "Nombre maximum de colonnes avant de passer à la ligne suivante.";
-VUHDO_I18N_TT.K717 = "Nombre maximum de couches de débordement par position d'ancrage fixe pour les dispositions droites et diagonales.";
+VUHDO_I18N_TT.K717 = "Maximum number of rows. For the straight and diagonal layouts: maximum overflow layers per fixed anchor position. 0 = no limit.";
 VUHDO_I18N_TT.K718 = "Largeur des barres d'auras en pourcentage de la largeur de la barre de vie.";
 VUHDO_I18N_TT.K719 = "Hauteur des barres d'auras en pourcentage de la hauteur de la barre de vie.";
 VUHDO_I18N_TT.K720 = "Cochez pour orienter les barres d'auras verticalement.";
 VUHDO_I18N_TT.K721 = "Cochez pour faire pivoter le sens de remplissage de la barre de 180 degrés.";
 VUHDO_I18N_TT.K722 = "Cochez pour inverser le sens de remplissage de la barre.";
-VUHDO_I18N_TT.K723 = "Cochez pour réserver des emplacements fixes selon le max de colonnes et lignes.";
+VUHDO_I18N_TT.K723 = "Check to reserve fixed slots for auras based on max columns and rows. Without fixed slots some bouquets can show more than one icon.";
 VUHDO_I18N_TT.K724 = "Cliquez pour configurer la police du nombre de cumuls.";
 VUHDO_I18N_TT.K725 = "Cliquez pour configurer la police du chrono.";
 VUHDO_I18N_TT.K726 = "Cliquez pour retirer cette entrée de la liste.";
@@ -985,6 +985,8 @@ VUHDO_I18N_TT.K921 = "Liste d'ignorance globale des auras";
 VUHDO_I18N_TT.K922 = "Configurer les ancrages d'auras pour ce panneau";
 VUHDO_I18N_TT.K923 = "Configure les paramètres de partage / communication pour transmettre des données depuis d'autres utilisateurs de VuhDo.";
 VUHDO_I18N_TT.K924 = "Active le partage de données pour pouvoir recevoir des profils, etc. d'autres utilisateurs de VuhDo.";
+VUHDO_I18N_TT.K925 = "Maximum number of auras to display.";
+VUHDO_I18N_TT.K926 = "Check to show auras in exact list order when Fixed Slots is off.";
 
 VUHDO_I18N_DEFAULT_PROFILE = "Profil\npar défaut";
 VUHDO_I18N_DEFAULT_LAYOUT = "Disposition \npar défaut";
@@ -1916,3 +1918,5 @@ VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE = "No deleted default key layouts t
 VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "Are you sure that you want to reset all default key layouts of your class to the latest version?";
 
 VUHDO_I18N_IMPORT_STRING_PASTED = "[ %d characters pasted ]";
+
+VUHDO_I18N_AURA_GROUP_STRICT_ORDER = "Strict\nOrder";

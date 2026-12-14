@@ -3,6 +3,7 @@ local _;
 local pairs = pairs;
 local ipairs = ipairs;
 local tinsert = table.insert;
+local tremove = table.remove;
 local tconcat = table.concat;
 local tsort = table.sort;
 local twipe = table.wipe;
@@ -236,9 +237,11 @@ local sPendingContainerBuilds = { };
 local sPendingClassColors = { };
 local sClassColorsToApply = { };
 local sHasPendingBuilds = false;
-local sSeenAnchors = { };
+local sSeenContainerKeys = { };
 local sDirtyAnchorPanels = { };
 local sContainerClassColorBars = { };
+local sAuraContainerClipHosts = { };
+local sAuraContainerClipHostPool = { };
 
 local sAuraBarIconLayouts = {
 	[0] = {
@@ -2290,6 +2293,56 @@ end
 
 do
 	--
+	local tClipHost;
+	function VUHDO_acquireAuraContainerClipHost(aParent)
+
+		tClipHost = tremove(sAuraContainerClipHostPool);
+
+		if tClipHost then
+			tClipHost:SetParent(aParent);
+		else
+			tClipHost = CreateFrame("Frame", nil, aParent);
+
+			tClipHost:SetClipsChildren(true);
+		end
+
+		tClipHost:Show();
+
+		return tClipHost;
+
+	end
+end
+
+
+
+do
+	--
+	local tClipHost;
+	function VUHDO_releaseAuraContainerClipHost(aContainer)
+
+		tClipHost = sAuraContainerClipHosts[aContainer];
+
+		if not tClipHost then
+			return;
+		end
+
+		sAuraContainerClipHosts[aContainer] = nil;
+
+		tClipHost:Hide();
+		tClipHost:ClearAllPoints();
+		tClipHost:SetParent(nil);
+
+		tinsert(sAuraContainerClipHostPool, tClipHost);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
 	function VUHDO_pixelSnapCoverFrame(aFrame, aTargetFrame)
 
 		VUHDO_PixelUtil.ClearAllPoints(aFrame);
@@ -2337,6 +2390,8 @@ do
 	local tLevelBase;
 	local tOffsetX;
 	local tOffsetY;
+	local tClip;
+	local tClipHost;
 	function VUHDO_applyAuraContainerAnchor(aContainer, anAnchor, aParent)
 
 		aContainer:ClearAllPoints();
@@ -2348,6 +2403,8 @@ do
 		end
 
 		tMode = anAnchor["mode"];
+		tClip = anAnchor["clip"];
+		tClipHost = sAuraContainerClipHosts[aContainer];
 
 		if tMode == "healthBarCover" then
 			tRelFrame = VUHDO_getAuraAnchorHost(aParent) or aParent;
@@ -2371,7 +2428,15 @@ do
 
 				tYOff = tPoint["y"] or 0;
 
-				VUHDO_PixelUtil.SetPoint(aContainer, tPoint["point"] or "TOPLEFT", tRelFrame, tPoint["relativePoint"] or tPoint["point"] or "TOPLEFT", tPoint["x"] or 0, tYOff);
+				if tClip and tClipHost then
+					tClipHost:ClearAllPoints();
+
+					VUHDO_PixelUtil.SetSize(tClipHost, tClip["width"], tClip["height"]);
+					VUHDO_PixelUtil.SetPoint(tClipHost, "TOPLEFT", tRelFrame, tPoint["relativePoint"] or tPoint["point"] or "TOPLEFT", (tPoint["x"] or 0) + tClip["x"], tYOff + tClip["y"]);
+					VUHDO_PixelUtil.SetPoint(aContainer, tPoint["point"] or "TOPLEFT", tClipHost, "TOPLEFT", (tClip["shiftX"] or 0) - tClip["x"], (tClip["shiftY"] or 0) - tClip["y"]);
+				else
+					VUHDO_PixelUtil.SetPoint(aContainer, tPoint["point"] or "TOPLEFT", tRelFrame, tPoint["relativePoint"] or tPoint["point"] or "TOPLEFT", tPoint["x"] or 0, tYOff);
+				end
 			end
 		elseif tMode == "topEdge" then
 			VUHDO_PixelUtil.SetPoint(aContainer, "TOPLEFT", anAnchor["target"] or aParent, "TOPLEFT", 0, 0);
@@ -2384,6 +2449,10 @@ do
 
 		if anAnchor["frameLevelOffset"] then
 			tLevelBase = anAnchor["levelBase"] or aParent;
+
+			if tClipHost then
+				tClipHost:SetFrameLevel(tLevelBase:GetFrameLevel() + anAnchor["frameLevelOffset"]);
+			end
 
 			aContainer:SetFrameLevel(tLevelBase:GetFrameLevel() + anAnchor["frameLevelOffset"]);
 		end
@@ -2409,6 +2478,7 @@ do
 
 	--
 	local tFadeParent;
+	local tReparentFrame;
 	function VUHDO_applyAuraContainerFadeParent(aContainer, aButton, aContainerTemplate)
 
 		if not aContainer or not aButton or not aContainerTemplate then
@@ -2425,8 +2495,10 @@ do
 
 		tFadeParent = VUHDO_getAuraRangeFadeParent(aButton, aContainerTemplate["rangeFade"]);
 
-		if aContainer:GetParent() ~= tFadeParent then
-			aContainer:SetParent(tFadeParent);
+		tReparentFrame = sAuraContainerClipHosts[aContainer] or aContainer;
+
+		if tReparentFrame:GetParent() ~= tFadeParent then
+			tReparentFrame:SetParent(tFadeParent);
 
 			VUHDO_applyAuraContainerAnchor(aContainer, aContainerTemplate["anchor"], aButton);
 		end
@@ -2704,11 +2776,20 @@ do
 	local tNeedsProcessAuraPolicy;
 	local tGroupCandidateFilters;
 	local tSlotCandidateFilters;
+	local tClipHost;
 	function VUHDO_buildManagedAuraContainer(aContainerTemplate)
 
 		tParent = aContainerTemplate["parent"];
 
-		tContainer = CreateFrame("AuraContainer", nil, tParent, aContainerTemplate["chainHasBaseline"] and VUHDO_FILL_CHAIN_CONTAINER_TEMPLATE or VUHDO_AURA_CONTAINER_TEMPLATE);
+		if aContainerTemplate["anchor"] and aContainerTemplate["anchor"]["clip"] then
+			tClipHost = VUHDO_acquireAuraContainerClipHost(tParent);
+		else
+			tClipHost = nil;
+		end
+
+		tContainer = CreateFrame("AuraContainer", nil, tClipHost or tParent, aContainerTemplate["chainHasBaseline"] and VUHDO_FILL_CHAIN_CONTAINER_TEMPLATE or VUHDO_AURA_CONTAINER_TEMPLATE);
+
+		sAuraContainerClipHosts[tContainer] = tClipHost;
 
 		tContainerLayout = aContainerTemplate["containerLayout"];
 
@@ -2719,21 +2800,17 @@ do
 
 			tContainer:SetFlowLayoutGrowthDirection(tContainerLayout["horizontalDir"] or AnchorUtil.FlowDirection.Right, tContainerLayout["verticalDir"] or AnchorUtil.FlowDirection.Down);
 
-			tContainer:SetFlowLayoutPadding(tContainerLayout["paddingLeft"] or 0, tContainerLayout["paddingRight"] or 0, tContainerLayout["paddingTop"] or 0, tContainerLayout["paddingBottom"] or 0);
+			tContainer:SetFlowLayoutPadding(0, 0, 0, 0);
 
-			if (tContainerLayout["maxColumns"] or 1) <= 1 then
+			if tContainerLayout["isSingleLine"] or (tContainerLayout["maxColumns"] or 1) <= 1 then
 				tContainer:SetFlowLayoutMaximumLineSize(nil);
 			elseif AnchorUtil.FlowLayoutAxis.Vertical == tContainerLayout["layoutAxis"] and tContainerLayout["elementHeight"] then
 				tMaxLineSize = (tContainerLayout["maxColumns"] or 1) * (tContainerLayout["elementHeight"] + (tContainerLayout["spacing"] or 0));
-
-				tMaxLineSize = tMaxLineSize - (tContainerLayout["leadingSpacing"] or 0);
 				tMaxLineSize = max(tMaxLineSize, tContainerLayout["elementHeight"]);
 
 				tContainer:SetFlowLayoutMaximumLineSize(tMaxLineSize);
 			elseif tContainerLayout["elementWidth"] then
 				tMaxLineSize = (tContainerLayout["maxColumns"] or 1) * (tContainerLayout["elementWidth"] + (tContainerLayout["spacing"] or 0));
-
-				tMaxLineSize = tMaxLineSize - (tContainerLayout["leadingSpacing"] or 0);
 				tMaxLineSize = max(tMaxLineSize, tContainerLayout["elementWidth"]);
 
 				tContainer:SetFlowLayoutMaximumLineSize(tMaxLineSize);
@@ -3203,6 +3280,7 @@ do
 	--
 	local tContainerLayout;
 	local tButtonSetup;
+	local tClip;
 	local function VUHDO_appendAuraContainerBuildSignatureParts(aSignatureParts, aContainerTemplate)
 
 		tinsert(aSignatureParts, aContainerTemplate["isOverlay"] and "1" or "0");
@@ -3217,6 +3295,18 @@ do
 			tinsert(aSignatureParts, format("%d", aContainerTemplate["anchor"]["frameLevelOffset"] or 0));
 			tinsert(aSignatureParts, format("%d", aContainerTemplate["anchor"]["offsetX"] or 0));
 			tinsert(aSignatureParts, format("%d", aContainerTemplate["anchor"]["offsetY"] or 0));
+
+			tClip = aContainerTemplate["anchor"]["clip"];
+
+			if tClip then
+				tinsert(aSignatureParts, "clip");
+				tinsert(aSignatureParts, format("%d", tClip["x"]));
+				tinsert(aSignatureParts, format("%d", tClip["y"]));
+				tinsert(aSignatureParts, format("%d", tClip["width"]));
+				tinsert(aSignatureParts, format("%d", tClip["height"]));
+				tinsert(aSignatureParts, format("%d", tClip["shiftX"] or 0));
+				tinsert(aSignatureParts, format("%d", tClip["shiftY"] or 0));
+			end
 		end
 
 		tContainerLayout = aContainerTemplate["containerLayout"];
@@ -3230,11 +3320,12 @@ do
 			tinsert(aSignatureParts, format("%d", tContainerLayout["elementHeight"] or 0));
 			tinsert(aSignatureParts, format("%d", tContainerLayout["maxColumns"] or 0));
 			tinsert(aSignatureParts, format("%d", tContainerLayout["maxRows"] or 0));
+			tinsert(aSignatureParts, format("%d", tContainerLayout["maxFlowRows"] or 0));
 			tinsert(aSignatureParts, format("%d", tContainerLayout["spacing"] or 0));
 			tinsert(aSignatureParts, format("%d", tContainerLayout["layoutAxis"] or 0));
 			tinsert(aSignatureParts, format("%d", tContainerLayout["horizontalDir"] or 0));
 			tinsert(aSignatureParts, format("%d", tContainerLayout["verticalDir"] or 0));
-			tinsert(aSignatureParts, format("%d", tContainerLayout["leadingSpacing"] or 0));
+			tinsert(aSignatureParts, tContainerLayout["isSingleLine"] and "1" or "0");
 		end
 
 		for _, tSlot in ipairs(aContainerTemplate["slots"] or sEmpty) do
@@ -3287,6 +3378,12 @@ do
 				tinsert(aSignatureParts, tGroup["layout"]["forceNewLine"] and "1" or "0");
 				tinsert(aSignatureParts, format("%d", tGroup["layout"]["layoutIndex"] or 0));
 				tinsert(aSignatureParts, format("%d", tGroup["layout"]["groupSpacing"] or 0));
+			end
+
+			if tGroup["isListRun"] then
+				tinsert(aSignatureParts, format("%d", tGroup["maxFrameCount"] or 0));
+				tinsert(aSignatureParts, format("%d", tGroup["sortMethod"] or 0));
+				tinsert(aSignatureParts, format("%d", tGroup["sortDir"] or 0));
 			end
 
 			tButtonSetup = tGroup["buttonSetup"];
@@ -4085,6 +4182,8 @@ do
 
 		tContainer:Hide();
 		tContainer:SetParent(nil);
+
+		VUHDO_releaseAuraContainerClipHost(tContainer);
 
 		aContainerData["container"] = nil;
 
@@ -5068,18 +5167,20 @@ end
 
 
 
---
-local tContainerTemplate;
-function VUHDO_createAuraContainer(aButton, anAnchorIndex, anAnchorConfig)
+do
+	--
+	local tContainerTemplate;
+	function VUHDO_createAuraContainer(aButton, anAnchorIndex, anAnchorConfig)
 
-	tContainerTemplate = VUHDO_buildAnchorContainerTemplate(aButton, anAnchorIndex, anAnchorConfig);
+		tContainerTemplate = VUHDO_buildAnchorContainerTemplate(aButton, anAnchorIndex, anAnchorConfig);
 
-	if not tContainerTemplate then
-		return nil;
+		if not tContainerTemplate then
+			return nil;
+		end
+
+		return VUHDO_acquireAuraContainer(aButton, tContainerTemplate, "anchorDirect");
+
 	end
-
-	return VUHDO_acquireAuraContainer(aButton, tContainerTemplate, "anchorDirect");
-
 end
 
 
@@ -5167,149 +5268,166 @@ end
 
 
 
---
-local tButtonName;
-local tUnit;
-local tPanelAnchors;
-local tContainerData;
-local tBuildSignature;
-local tFilterSignature;
-local tFilterContainer;
-local tContainerTemplate;
-local tVolatileAction;
-local tBuildReason;
-function VUHDO_initAuraContainersForButton(aButton, aPanelNum)
+do
+	--
+	local tContainerData;
+	local tBuildSignature;
+	local tFilterSignature;
+	local tFilterContainer;
+	local tVolatileAction;
+	local tBuildReason;
+	local function VUHDO_reconcileAnchorContainer(aButton, aButtonName, aPanelNum, aContainerKey, anAnchorIndex, aContainerTemplate)
 
-	if not aButton or not aPanelNum then
+		sSeenContainerKeys[aContainerKey] = true;
+		tBuildSignature = VUHDO_getAuraContainerBuildSignature(aContainerTemplate);
+		tContainerData = VUHDO_AURA_CONTAINERS[aButtonName][aContainerKey];
+
+		if tContainerData and tContainerData["container"] and tContainerData["buildSignature"] == tBuildSignature and tContainerData["panelNum"] == aPanelNum then
+			tContainerData["containerTemplate"] = aContainerTemplate;
+			tContainerData["ownerButton"] = aButton;
+			tContainerData["panelNum"] = aPanelNum;
+			tContainerData["anchorIndex"] = anAnchorIndex;
+			tContainerData["staticSlots"] = aContainerTemplate["staticSlots"] or VUHDO_collectStaticSlotsFromTemplate(aContainerTemplate);
+			tContainerData["lastSlotSuppress"] = nil;
+			tContainerData["lastGroupSuppress"] = nil;
+			tContainerData["groupsSuppressed"] = nil;
+			tContainerData["lastContainerSuppressed"] = nil;
+			tContainerData["appliedSlotCandidateSuppress"] = nil;
+
+			VUHDO_applyAuraContainerAnchor(tContainerData["container"], aContainerTemplate["anchor"], aButton);
+
+			VUHDO_applyAuraContainerFadeParent(tContainerData["container"], aButton, aContainerTemplate);
+
+			tFilterSignature = VUHDO_getAuraContainerFilterSignature(aContainerTemplate);
+			tFilterContainer = tContainerData["container"];
+
+			if tFilterContainer and tContainerData["filterSignature"] ~= tFilterSignature then
+				VUHDO_applyAuraContainerFilterPass(tFilterContainer, tContainerData, aContainerTemplate);
+
+				tContainerData["filterSignature"] = tFilterSignature;
+			end
+
+			tVolatileAction = VUHDO_reconcileAuraContainerVolatilePass(tFilterContainer, tContainerData, aContainerTemplate);
+
+			if VUHDO_AURA_VOLATILE_PASS_REBUILD == tVolatileAction then
+				VUHDO_retireAuraContainer(aButton, tContainerData);
+
+				tContainerData = VUHDO_acquireAuraContainer(aButton, aContainerTemplate, "anchorVolatile");
+
+				if tContainerData then
+					VUHDO_AURA_CONTAINERS[aButtonName][aContainerKey] = tContainerData;
+
+					VUHDO_applyAuraContainerFadeParent(tContainerData["container"], aButton, aContainerTemplate);
+				end
+			elseif VUHDO_AURA_VOLATILE_PASS_DEFER == tVolatileAction then
+				VUHDO_deferVolatilePassForButton(aButton);
+			end
+		else
+			if not tContainerData then
+				tBuildReason = "anchorNew";
+			elseif tContainerData["buildSignature"] ~= tBuildSignature then
+				tBuildReason = "anchorSignature";
+				VUHDO_AURA_CONTAINER_METRICS["runtime"]["lastRebuildOldSignature"] = tContainerData["buildSignature"];
+				VUHDO_AURA_CONTAINER_METRICS["runtime"]["lastRebuildNewSignature"] = tBuildSignature;
+			else
+				tBuildReason = "anchorPanel";
+			end
+
+			if tContainerData then
+				VUHDO_retireAuraContainer(aButton, tContainerData);
+			end
+
+			tContainerData = VUHDO_acquireAuraContainer(aButton, aContainerTemplate, tBuildReason);
+
+			if tContainerData then
+				VUHDO_AURA_CONTAINERS[aButtonName][aContainerKey] = tContainerData;
+
+				VUHDO_applyAuraContainerFadeParent(tContainerData["container"], aButton, aContainerTemplate);
+			end
+		end
+
 		return;
+
 	end
 
-	if not aButton:CanBeAccessedInContext() then
-		sPendingContainerBuilds[aButton] = aPanelNum;
 
-		sHasPendingBuilds = true;
 
-		return;
-	end
+	--
+	local tButtonName;
+	local tUnit;
+	local tPanelAnchors;
+	local tContainerTemplate;
+	function VUHDO_initAuraContainersForButton(aButton, aPanelNum)
 
-	sPendingContainerBuilds[aButton] = nil;
+		if not aButton or not aPanelNum then
+			return;
+		end
 
-	tPanelAnchors = VUHDO_PANEL_SETUP[aPanelNum] and VUHDO_PANEL_SETUP[aPanelNum]["AURA_ANCHORS"];
+		if not aButton:CanBeAccessedInContext() then
+			sPendingContainerBuilds[aButton] = aPanelNum;
 
-	if not tPanelAnchors then
-		return;
-	end
+			sHasPendingBuilds = true;
 
-	tButtonName = aButton:GetName();
+			return;
+		end
 
-	if not tButtonName then
-		return;
-	end
+		sPendingContainerBuilds[aButton] = nil;
 
-	if not VUHDO_AURA_CONTAINERS[tButtonName] then
-		VUHDO_AURA_CONTAINERS[tButtonName] = { };
-	end
+		tPanelAnchors = VUHDO_PANEL_SETUP[aPanelNum] and VUHDO_PANEL_SETUP[aPanelNum]["AURA_ANCHORS"];
 
-	twipe(sSeenAnchors);
+		if not tPanelAnchors then
+			return;
+		end
 
-	for tAnchorIndex, tAnchorConfig in pairs(tPanelAnchors) do
-		if tAnchorConfig and tAnchorConfig["enabled"] ~= false then
-			tContainerTemplate = VUHDO_buildAnchorContainerTemplate(aButton, tAnchorIndex, tAnchorConfig);
+		tButtonName = aButton:GetName();
 
-			if tContainerTemplate then
-				sSeenAnchors[tAnchorIndex] = true;
-				tBuildSignature = VUHDO_getAuraContainerBuildSignature(tContainerTemplate);
-				tContainerData = VUHDO_AURA_CONTAINERS[tButtonName][tAnchorIndex];
+		if not tButtonName then
+			return;
+		end
 
-				if tContainerData and tContainerData["container"] and tContainerData["buildSignature"] == tBuildSignature and tContainerData["panelNum"] == aPanelNum then
-					tContainerData["containerTemplate"] = tContainerTemplate;
-					tContainerData["ownerButton"] = aButton;
-					tContainerData["panelNum"] = aPanelNum;
-					tContainerData["anchorIndex"] = tAnchorIndex;
-					tContainerData["staticSlots"] = tContainerTemplate["staticSlots"] or VUHDO_collectStaticSlotsFromTemplate(tContainerTemplate);
-					tContainerData["lastSlotSuppress"] = nil;
-					tContainerData["lastGroupSuppress"] = nil;
-					tContainerData["groupsSuppressed"] = nil;
-					tContainerData["lastContainerSuppressed"] = nil;
-					tContainerData["appliedSlotCandidateSuppress"] = nil;
+		if not VUHDO_AURA_CONTAINERS[tButtonName] then
+			VUHDO_AURA_CONTAINERS[tButtonName] = { };
+		end
 
-					VUHDO_applyAuraContainerAnchor(tContainerData["container"], tContainerTemplate["anchor"], aButton);
+		twipe(sSeenContainerKeys);
 
-					VUHDO_applyAuraContainerFadeParent(tContainerData["container"], aButton, tContainerTemplate);
+		for tAnchorIndex, tAnchorConfig in pairs(tPanelAnchors) do
+			if tAnchorConfig and tAnchorConfig["enabled"] ~= false then
+				tContainerTemplate = VUHDO_buildAnchorContainerTemplate(aButton, tAnchorIndex, tAnchorConfig);
 
-					tFilterSignature = VUHDO_getAuraContainerFilterSignature(tContainerTemplate);
-					tFilterContainer = tContainerData["container"];
+				if tContainerTemplate then
+					VUHDO_reconcileAnchorContainer(aButton, tButtonName, aPanelNum, tAnchorIndex, tAnchorIndex, tContainerTemplate);
 
-					if tFilterContainer and tContainerData["filterSignature"] ~= tFilterSignature then
-						VUHDO_applyAuraContainerFilterPass(tFilterContainer, tContainerData, tContainerTemplate);
-
-						tContainerData["filterSignature"] = tFilterSignature;
-					end
-
-					tVolatileAction = VUHDO_reconcileAuraContainerVolatilePass(tFilterContainer, tContainerData, tContainerTemplate);
-
-					if VUHDO_AURA_VOLATILE_PASS_REBUILD == tVolatileAction then
-						VUHDO_retireAuraContainer(aButton, tContainerData);
-
-						tContainerData = VUHDO_acquireAuraContainer(aButton, tContainerTemplate, "anchorVolatile");
-
-						if tContainerData then
-							VUHDO_AURA_CONTAINERS[tButtonName][tAnchorIndex] = tContainerData;
-
-							VUHDO_applyAuraContainerFadeParent(tContainerData["container"], aButton, tContainerTemplate);
-						end
-					elseif VUHDO_AURA_VOLATILE_PASS_DEFER == tVolatileAction then
-						VUHDO_deferVolatilePassForButton(aButton);
-					end
-				else
-					if not tContainerData then
-						tBuildReason = "anchorNew";
-					elseif tContainerData["buildSignature"] ~= tBuildSignature then
-						tBuildReason = "anchorSignature";
-						VUHDO_AURA_CONTAINER_METRICS["runtime"]["lastRebuildOldSignature"] = tContainerData["buildSignature"];
-						VUHDO_AURA_CONTAINER_METRICS["runtime"]["lastRebuildNewSignature"] = tBuildSignature;
-					else
-						tBuildReason = "anchorPanel";
-					end
-
-					if tContainerData then
-						VUHDO_retireAuraContainer(aButton, tContainerData);
-					end
-
-					tContainerData = VUHDO_acquireAuraContainer(aButton, tContainerTemplate, tBuildReason);
-
-					if tContainerData then
-						VUHDO_AURA_CONTAINERS[tButtonName][tAnchorIndex] = tContainerData;
-
-						VUHDO_applyAuraContainerFadeParent(tContainerData["container"], aButton, tContainerTemplate);
+					for tExtraWindowCnt, tExtraWindowTemplate in ipairs(tContainerTemplate["extraWindowTemplates"] or sEmpty) do
+						VUHDO_reconcileAnchorContainer(aButton, tButtonName, aPanelNum, tAnchorIndex .. ":" .. tExtraWindowCnt, tAnchorIndex, tExtraWindowTemplate);
 					end
 				end
 			end
 		end
-	end
 
-	for tAnchorIndex, tContainerData in pairs(VUHDO_AURA_CONTAINERS[tButtonName]) do
-		if not sSeenAnchors[tAnchorIndex] then
-			VUHDO_retireAuraContainer(aButton, tContainerData);
+		for tContainerKey, tButtonContainerData in pairs(VUHDO_AURA_CONTAINERS[tButtonName]) do
+			if not sSeenContainerKeys[tContainerKey] then
+				VUHDO_retireAuraContainer(aButton, tButtonContainerData);
 
-			VUHDO_AURA_CONTAINERS[tButtonName][tAnchorIndex] = nil;
+				VUHDO_AURA_CONTAINERS[tButtonName][tContainerKey] = nil;
+			end
 		end
-	end
 
-	for _, tContainerData in pairs(VUHDO_AURA_CONTAINERS[tButtonName]) do
-		if tContainerData and tContainerData["staticSlots"] and next(tContainerData["staticSlots"]) then
-			VUHDO_precomputeStaticBouquetSlotsForButton(aButton, tContainerData);
+		for _, tButtonContainerData in pairs(VUHDO_AURA_CONTAINERS[tButtonName]) do
+			if tButtonContainerData and tButtonContainerData["staticSlots"] and next(tButtonContainerData["staticSlots"]) then
+				VUHDO_precomputeStaticBouquetSlotsForButton(aButton, tButtonContainerData);
+			end
 		end
+
+		tUnit = aButton["raidid"] or aButton:GetAttribute("unit");
+
+		if tUnit then
+			VUHDO_syncAuraContainersForButton(aButton, tUnit);
+		end
+
+		return;
+
 	end
-
-	tUnit = aButton["raidid"] or aButton:GetAttribute("unit");
-
-	if tUnit then
-		VUHDO_syncAuraContainersForButton(aButton, tUnit);
-	end
-
-	return;
-
 end
 
 

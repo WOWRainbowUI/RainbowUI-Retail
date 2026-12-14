@@ -983,7 +983,7 @@
 					<OnLoad>
 						VUHDO_panelAurasAnchorControlSetModel(self, "maxDisplay");
 						VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_MAX_DISPLAY, 1, 40, "", 1);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K622);
+						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K925);
 					</OnLoad>
 				</Scripts>
 			</Frame>

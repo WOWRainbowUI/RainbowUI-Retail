@@ -11,6 +11,9 @@ local strsub = string.sub;
 local twipe = table.wipe;
 local tinsert = table.insert;
 local floor = math.floor;
+local ceil = math.ceil;
+local max = math.max;
+local min = math.min;
 local format = string.format;
 
 local GetSpellName = C_Spell.GetSpellName;
@@ -712,7 +715,6 @@ do
 		twipe(tBranchSeen);
 		tBranchTokens = { strsplit("|", aBaseFilterString) };
 		tBranchFilterString = "";
-		tBranchHasCategory = false;
 
 		for _, tToken in ipairs(tBranchTokens) do
 			tBranchUpper = strupper(tToken);
@@ -726,10 +728,6 @@ do
 					tBranchSeen[tBranchEmit] = true;
 
 					tBranchFilterString = tBranchFilterString == "" and tBranchEmit or (tBranchFilterString .. "|" .. tBranchEmit);
-
-					if tBranchBase == "HELPFUL" or tBranchBase == "HARMFUL" then
-						tBranchHasCategory = true;
-					end
 				end
 			end
 		end
@@ -1932,98 +1930,125 @@ end
 
 do
 	--
-	local tGroups;
-	local tPendingSpacing;
-	local tLeadingSpacing;
-	local function VUHDO_applyListPendingSpacing(aGroupLayout)
+	local function VUHDO_getListEntryRunKey(aGroup, anEntry)
 
-		if tPendingSpacing > 0 then
-			if #tGroups == 0 then
-				tLeadingSpacing = tLeadingSpacing + tPendingSpacing;
-			else
-				aGroupLayout["groupSpacing"] = tPendingSpacing;
-			end
+		if aGroup["strictOrder"] or anEntry["glowIcon"] == true or (anEntry["colorIcon"] and anEntry["colorIconColor"])
+			or (anEntry["colorOnPandemic"] == 1 and anEntry["pandemicColor"]) then
 
-			tPendingSpacing = 0;
+			return nil;
 		end
 
-		return;
+		return format("%s|%s|%s|%s|%s|%s|%s|%s",
+			VUHDO_resolveListEntrySlotFilter(aGroup, anEntry),
+			tostring(anEntry["durationMode"] or VUHDO_SPELL_DURATION_MODE_THRESHOLD),
+			tostring(anEntry["timerThreshold"] or 9.99),
+			tostring(VUHDO_getTriStateBool(anEntry, "showTimer", nil)),
+			tostring(VUHDO_getTriStateBool(anEntry, "showStacks", nil)),
+			tostring(VUHDO_getTriStateBool(anEntry, "showClock", nil)),
+			tostring(VUHDO_getTriStateBool(anEntry, "colorOnPandemic", nil)),
+			tostring(VUHDO_getTriStateBool(anEntry, "flashOnPandemic", nil)));
 
 	end
 
 
 
 	--
+	local function VUHDO_hasSharedSpellId(aSpellIds, anOtherSpellIds)
+
+		for tCandidateSpellId, _ in pairs(anOtherSpellIds) do
+			if aSpellIds[tCandidateSpellId] then
+				return true;
+			end
+		end
+
+		return false;
+
+	end
+
+
+
+	--
+	local tGroups;
 	local tGroupTemplate;
 	local tGroupLayout;
 	local tExcludeIds;
 	local tSlotButtonSetup;
 	local tSlotCandidateFilters;
 	local tBouquetSlotTemplate;
-	local tLayoutAxis;
-	local tSpacerSize;
 	local tMixedSlotTemplates;
 	local tMixedSlotTemplate;
 	local tEntryLayoutIndex;
 	local tEntryGroupCnt;
-	function VUHDO_buildListAnchorEntryGroups(aGroup, anAnchorConfig, aPixelWidth, aPixelHeight, aSpacing, aMaxFrameCount, aTemplateName, aAnchorButtonSetup, anIsBar)
+	local tEntryRunKey;
+	local tOpenRunKey;
+	local tOpenRunGroupTemplate;
+	local tOpenRunLength;
+	function VUHDO_buildListAnchorEntryGroups(aGroup, anAnchorConfig, aPixelWidth, aPixelHeight, aSpacing, aTemplateName, aAnchorButtonSetup, anIsBar, aMaxDisplay, aSortMethod, aSortDir)
 
 		tGroups = { };
-		tPendingSpacing = 0;
-		tLeadingSpacing = 0;
+		tOpenRunKey = nil;
 
 		if not aGroup then
-			return tGroups, 0;
+			return tGroups;
 		end
-
-		tLayoutAxis, _, _ = VUHDO_resolveAnchorFlowDirections(anAnchorConfig["growthDir"] or "RIGHT", anAnchorConfig["wrapDir"] or "DOWN", anAnchorConfig["maxColumns"] or 5);
 
 		tExcludeIds = VUHDO_resolveGroupExcludeSpellIDs(aGroup);
 
 		for tEntryIndex, tEntry in ipairs(aGroup["entries"] or sEmpty) do
-			if tEntryIndex > aMaxFrameCount then
-				break;
-			end
-
-			if tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_EMPTY then
-				if AnchorUtil.FlowLayoutAxis.Vertical == tLayoutAxis then
-					tSpacerSize = aPixelHeight + aSpacing;
-				else
-					tSpacerSize = aPixelWidth + aSpacing;
-				end
-
-				tPendingSpacing = tPendingSpacing + tSpacerSize;
-			elseif tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_SPELL then
+			if tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_SPELL then
 				tSlotButtonSetup, tSlotCandidateFilters = VUHDO_buildListEntrySlotButtonSetup(aGroup, tEntry, aAnchorButtonSetup, anIsBar, tExcludeIds);
 
 				if tSlotButtonSetup then
-					tGroupLayout = {
-						["elementWidth"] = aPixelWidth,
-						["elementHeight"] = aPixelHeight,
-						["elementSpacing"] = aSpacing,
-						["lineSpacing"] = aSpacing,
-						["layoutIndex"] = tEntryIndex * VUHDO_AURA_LIST_LAYOUT_INDEX_STRIDE,
-					};
+					tEntryRunKey = VUHDO_getListEntryRunKey(aGroup, tEntry);
 
-					VUHDO_applyListPendingSpacing(tGroupLayout);
+					if tEntryRunKey and tEntryRunKey == tOpenRunKey
+						and not VUHDO_hasSharedSpellId(tOpenRunGroupTemplate["candidateFilters"]["includeSpellIDs"], tSlotCandidateFilters["includeSpellIDs"]) then
 
-					tGroupTemplate = {
-						["key"] = "entry" .. tEntryIndex,
-						["filterString"] = VUHDO_resolveListEntrySlotFilter(aGroup, tEntry),
-						["candidateFilters"] = tSlotCandidateFilters,
-						["isHarmful"] = aGroup["isHarmful"] == true,
-						["maxFrameCount"] = 1,
-						["templateName"] = aTemplateName,
-						["layout"] = tGroupLayout,
-						["buttonSetup"] = tSlotButtonSetup,
-					};
+						tOpenRunLength = tOpenRunLength + 1;
 
-					VUHDO_applyAuraGroupScopeFlags(tGroupTemplate, aGroup);
+						for tRunSpellId, _ in pairs(tSlotCandidateFilters["includeSpellIDs"]) do
+							tOpenRunGroupTemplate["candidateFilters"]["includeSpellIDs"][tRunSpellId] = true;
+						end
 
-					tinsert(tGroups, tGroupTemplate);
+						tOpenRunGroupTemplate["maxFrameCount"] = min(tOpenRunLength, aMaxDisplay);
+						tOpenRunGroupTemplate["sortMethod"] = aSortMethod;
+						tOpenRunGroupTemplate["sortDir"] = aSortDir;
+					else
+						tGroupLayout = {
+							["elementWidth"] = aPixelWidth,
+							["elementHeight"] = aPixelHeight,
+							["elementSpacing"] = aSpacing,
+							["lineSpacing"] = aSpacing,
+							["layoutIndex"] = tEntryIndex * VUHDO_AURA_LIST_LAYOUT_INDEX_STRIDE,
+						};
+
+						tGroupTemplate = {
+							["key"] = "entry" .. tEntryIndex,
+							["filterString"] = VUHDO_resolveListEntrySlotFilter(aGroup, tEntry),
+							["candidateFilters"] = tSlotCandidateFilters,
+							["isHarmful"] = aGroup["isHarmful"] == true,
+							["isListRun"] = true,
+							["maxFrameCount"] = 1,
+							["templateName"] = aTemplateName,
+							["layout"] = tGroupLayout,
+							["buttonSetup"] = tSlotButtonSetup,
+						};
+
+						VUHDO_applyAuraGroupScopeFlags(tGroupTemplate, aGroup);
+
+						tinsert(tGroups, tGroupTemplate);
+
+						tOpenRunKey = tEntryRunKey;
+						tOpenRunGroupTemplate = tGroupTemplate;
+						tOpenRunLength = 1;
+					end
 				end
+			elseif tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_EMPTY then
+				tOpenRunKey = nil;
 			elseif tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_BOUQUET and VUHDO_classifyBouquetRestrictedMode(tEntry["value"]) == VUHDO_BOUQUET_RESTRICTED_AURA_CONTAINER
 				and not VUHDO_isBouquetContainerGroupExpressible(tEntry["value"]) then
+
+				tOpenRunKey = nil;
 
 				tMixedSlotTemplates = VUHDO_buildMixedBouquetListSlotTemplates(tEntry["value"], tEntryIndex, 0, 0, aPixelWidth, aPixelHeight, aTemplateName, aAnchorButtonSetup, aGroup, anIsBar);
 
@@ -2043,8 +2068,6 @@ do
 							["lineSpacing"] = aSpacing,
 							["layoutIndex"] = tEntryLayoutIndex + tEntryGroupCnt,
 						};
-
-						VUHDO_applyListPendingSpacing(tGroupLayout);
 
 						tGroupTemplate = {
 							["key"] = format("entry%d:%d", tEntryIndex, tEntryGroupCnt),
@@ -2073,6 +2096,8 @@ do
 					end
 				end
 			elseif tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_BOUQUET and VUHDO_classifyBouquetRestrictedMode(tEntry["value"]) == VUHDO_BOUQUET_RESTRICTED_AURA_CONTAINER then
+				tOpenRunKey = nil;
+
 				tBouquetSlotTemplate = VUHDO_buildListEntryContainerGroupTemplate(tEntry["value"]);
 
 				if tBouquetSlotTemplate then
@@ -2085,8 +2110,6 @@ do
 						["lineSpacing"] = aSpacing,
 						["layoutIndex"] = tEntryIndex * VUHDO_AURA_LIST_LAYOUT_INDEX_STRIDE,
 					};
-
-					VUHDO_applyListPendingSpacing(tGroupLayout);
 
 					tGroupTemplate = {
 						["key"] = "entry" .. tEntryIndex,
@@ -2106,7 +2129,351 @@ do
 			end
 		end
 
-		return tGroups, tLeadingSpacing;
+		return tGroups;
+
+	end
+end
+
+
+
+do
+	--
+	local tHorizontalSign;
+	local tVerticalSign;
+	local tStartX;
+	local tEndX;
+	local tStartY;
+	local tEndY;
+	local tStartMarginX;
+	local tEndMarginX;
+	local tStartMarginY;
+	local tEndMarginY;
+	local tAnchorPoint;
+	local tElementLeft;
+	local tElementBottom;
+	local tLeft;
+	local tRight;
+	local tBottom;
+	local tTop;
+	function VUHDO_buildAnchorClipRect(aContainerLayout, aPixelWidth, aPixelHeight, aPrimaryStart, aPrimaryEnd, aCrossStart, aCrossEnd, aPrimaryStartMargin, aPrimaryEndMargin, aCrossStartMargin, aCrossEndMargin)
+
+		tHorizontalSign = AnchorUtil.FlowDirection.Left == aContainerLayout["horizontalDir"] and -1 or 1;
+		tVerticalSign = AnchorUtil.FlowDirection.Up == aContainerLayout["verticalDir"] and 1 or -1;
+
+		if AnchorUtil.FlowLayoutAxis.Vertical == aContainerLayout["layoutAxis"] then
+			tStartX, tEndX = tHorizontalSign * aCrossStart, tHorizontalSign * aCrossEnd;
+			tStartY, tEndY = tVerticalSign * aPrimaryStart, tVerticalSign * aPrimaryEnd;
+
+			tStartMarginX, tEndMarginX = aCrossStartMargin, aCrossEndMargin;
+			tStartMarginY, tEndMarginY = aPrimaryStartMargin, aPrimaryEndMargin;
+		else
+			tStartX, tEndX = tHorizontalSign * aPrimaryStart, tHorizontalSign * aPrimaryEnd;
+			tStartY, tEndY = tVerticalSign * aCrossStart, tVerticalSign * aCrossEnd;
+
+			tStartMarginX, tEndMarginX = aPrimaryStartMargin, aPrimaryEndMargin;
+			tStartMarginY, tEndMarginY = aCrossStartMargin, aCrossEndMargin;
+		end
+
+		tAnchorPoint = aContainerLayout["anchorPoint"] or "TOPLEFT";
+
+		if strfind(tAnchorPoint, "LEFT", 1, true) then
+			tElementLeft = 0;
+		elseif strfind(tAnchorPoint, "RIGHT", 1, true) then
+			tElementLeft = -aPixelWidth;
+		else
+			tElementLeft = -aPixelWidth * 0.5;
+		end
+
+		if strfind(tAnchorPoint, "TOP", 1, true) then
+			tElementBottom = -aPixelHeight;
+		elseif strfind(tAnchorPoint, "BOTTOM", 1, true) then
+			tElementBottom = 0;
+		else
+			tElementBottom = -aPixelHeight * 0.5;
+		end
+
+		tLeft = tElementLeft + min(tStartX, tEndX) - (tHorizontalSign > 0 and tStartMarginX or tEndMarginX);
+		tRight = tElementLeft + aPixelWidth + max(tStartX, tEndX) + (tHorizontalSign > 0 and tEndMarginX or tStartMarginX);
+		tBottom = tElementBottom + min(tStartY, tEndY) - (tVerticalSign > 0 and tStartMarginY or tEndMarginY);
+		tTop = tElementBottom + aPixelHeight + max(tStartY, tEndY) + (tVerticalSign > 0 and tEndMarginY or tStartMarginY);
+
+		return {
+			["x"] = tLeft,
+			["y"] = tTop,
+			["width"] = tRight - tLeft,
+			["height"] = tTop - tBottom,
+		};
+
+	end
+end
+
+
+
+do
+	--
+	local tIsVertical;
+	local tCellStep;
+	local tCrossCellStep;
+	local tCellsPerLine;
+	local tIsWrapping;
+	local tLineCount;
+	local tFirstLineCellCount;
+	local tOpenEdgeMargin;
+	local tNeighborEdgeMargin;
+	function VUHDO_buildAnchorMaxDisplayClip(aContainerLayout, aPixelWidth, aPixelHeight, aSpacing, aMaxDisplay, aFrameCapacity)
+
+		if aMaxDisplay >= aFrameCapacity then
+			return nil;
+		end
+
+		tIsVertical = AnchorUtil.FlowLayoutAxis.Vertical == aContainerLayout["layoutAxis"];
+		tCellStep = (tIsVertical and aPixelHeight or aPixelWidth) + aSpacing;
+		tCrossCellStep = (tIsVertical and aPixelWidth or aPixelHeight) + aSpacing;
+
+		tCellsPerLine = aContainerLayout["maxColumns"] or 1;
+		tIsWrapping = tCellsPerLine > 1;
+
+		if tIsWrapping then
+			tLineCount = ceil(aMaxDisplay / tCellsPerLine);
+			tFirstLineCellCount = min(aMaxDisplay, tCellsPerLine);
+		else
+			tLineCount = 1;
+			tFirstLineCellCount = aMaxDisplay;
+		end
+
+		tOpenEdgeMargin = max(aPixelWidth, aPixelHeight);
+		tNeighborEdgeMargin = max(aSpacing - 1, 0);
+
+		return VUHDO_buildAnchorClipRect(aContainerLayout, aPixelWidth, aPixelHeight,
+			0, (tFirstLineCellCount - 1) * tCellStep,
+			0, (tLineCount - 1) * tCrossCellStep,
+			tOpenEdgeMargin, (not tIsWrapping or tFirstLineCellCount < tCellsPerLine) and tNeighborEdgeMargin or tOpenEdgeMargin,
+			tOpenEdgeMargin, (tIsWrapping and aFrameCapacity > tLineCount * tCellsPerLine) and tNeighborEdgeMargin or tOpenEdgeMargin);
+
+	end
+end
+
+
+
+do
+	--
+	local tEntries;
+	local tHasEmptyCell;
+	local tWindowClips;
+	local tWindowClip;
+	local tIsVertical;
+	local tCellStep;
+	local tCrossCellStep;
+	local tCellsPerLine;
+	local tPlacedFrameCount;
+	local tCellRunLength;
+	local tCellRunStart;
+	local tIsEmptyCell;
+	local tCellRunLinePosition;
+	local tCrossOffset;
+	local tOpenEdgeMargin;
+	local tNeighborEdgeMargin;
+	local tPrimaryShift;
+	local tPrimarySign;
+	local tCrossSign;
+	function VUHDO_buildAnchorWindowClips(aContainerLayout, aGroup, aPixelWidth, aPixelHeight, aSpacing, aMaxDisplay, aFrameCapacity)
+
+		tEntries = aGroup["entries"] or sEmpty;
+		tHasEmptyCell = false;
+
+		for tCellIdx = 1, aMaxDisplay do
+			if (tEntries[tCellIdx] or sEmpty)["entryType"] == VUHDO_AURA_LIST_ENTRY_EMPTY then
+				tHasEmptyCell = true;
+
+				break;
+			end
+		end
+
+		if not tHasEmptyCell then
+			return nil;
+		end
+
+		tIsVertical = AnchorUtil.FlowLayoutAxis.Vertical == aContainerLayout["layoutAxis"];
+		tCellStep = (tIsVertical and aPixelHeight or aPixelWidth) + aSpacing;
+		tCrossCellStep = (tIsVertical and aPixelWidth or aPixelHeight) + aSpacing;
+
+		tCellsPerLine = (aContainerLayout["maxColumns"] or 1) > 1 and aContainerLayout["maxColumns"] or aMaxDisplay;
+
+		tOpenEdgeMargin = max(aPixelWidth, aPixelHeight);
+		tNeighborEdgeMargin = max(aSpacing - 1, 0);
+
+		if tIsVertical then
+			tPrimarySign = AnchorUtil.FlowDirection.Up == aContainerLayout["verticalDir"] and 1 or -1;
+			tCrossSign = AnchorUtil.FlowDirection.Left == aContainerLayout["horizontalDir"] and -1 or 1;
+		else
+			tPrimarySign = AnchorUtil.FlowDirection.Left == aContainerLayout["horizontalDir"] and -1 or 1;
+			tCrossSign = AnchorUtil.FlowDirection.Up == aContainerLayout["verticalDir"] and 1 or -1;
+		end
+
+		tWindowClips = { };
+		tPlacedFrameCount = 0;
+		tCellRunLength = 0;
+
+		for tCellIdx = 1, aMaxDisplay do
+			if tPlacedFrameCount >= aFrameCapacity then
+				break;
+			end
+
+			tIsEmptyCell = (tEntries[tCellIdx] or sEmpty)["entryType"] == VUHDO_AURA_LIST_ENTRY_EMPTY;
+
+			if not tIsEmptyCell then
+				if tCellRunLength == 0 then
+					tCellRunStart = tCellIdx - 1;
+				end
+
+				tCellRunLength = tCellRunLength + 1;
+			end
+
+			if tCellRunLength > 0 and (tIsEmptyCell or tCellIdx % tCellsPerLine == 0 or tCellIdx == aMaxDisplay or tPlacedFrameCount + tCellRunLength >= aFrameCapacity) then
+				tCellRunLinePosition = tCellRunStart % tCellsPerLine;
+				tCrossOffset = floor(tCellRunStart / tCellsPerLine) * tCrossCellStep;
+
+				tWindowClip = VUHDO_buildAnchorClipRect(aContainerLayout, aPixelWidth, aPixelHeight,
+					tCellRunLinePosition * tCellStep, (tCellRunLinePosition + tCellRunLength - 1) * tCellStep,
+					tCrossOffset, tCrossOffset,
+					tPlacedFrameCount > 0 and tNeighborEdgeMargin or tOpenEdgeMargin,
+					tPlacedFrameCount + tCellRunLength < aFrameCapacity and tNeighborEdgeMargin or tOpenEdgeMargin,
+					tOpenEdgeMargin, tOpenEdgeMargin);
+
+				tPrimaryShift = (tCellRunLinePosition - tPlacedFrameCount) * tCellStep;
+
+				if tIsVertical then
+					tWindowClip["shiftX"] = tCrossSign * tCrossOffset;
+					tWindowClip["shiftY"] = tPrimarySign * tPrimaryShift;
+				else
+					tWindowClip["shiftX"] = tPrimarySign * tPrimaryShift;
+					tWindowClip["shiftY"] = tCrossSign * tCrossOffset;
+				end
+
+				tinsert(tWindowClips, tWindowClip);
+
+				tPlacedFrameCount = tPlacedFrameCount + tCellRunLength;
+				tCellRunLength = 0;
+			end
+		end
+
+		return tWindowClips;
+
+	end
+end
+
+
+
+do
+	--
+	local tFrameCapacity;
+	local tWindowClips;
+	function VUHDO_applyAnchorClipLayout(aContainerLayout, aGroup, aPixelWidth, aPixelHeight, aSpacing, aMaxDisplay, aGroupTemplates)
+
+		tFrameCapacity = 0;
+
+		for tGroupCnt = 1, #aGroupTemplates do
+			tFrameCapacity = tFrameCapacity + aGroupTemplates[tGroupCnt]["maxFrameCount"];
+		end
+
+		tWindowClips = VUHDO_buildAnchorWindowClips(aContainerLayout, aGroup, aPixelWidth, aPixelHeight, aSpacing, aMaxDisplay, tFrameCapacity);
+
+		if not tWindowClips then
+			aContainerLayout["clip"] = VUHDO_buildAnchorMaxDisplayClip(aContainerLayout, aPixelWidth, aPixelHeight, aSpacing, aMaxDisplay, tFrameCapacity);
+		elseif #tWindowClips == 0 then
+			twipe(aGroupTemplates);
+		else
+			aContainerLayout["isSingleLine"] = true;
+			aContainerLayout["windowClips"] = tWindowClips;
+			aContainerLayout["clip"] = tWindowClips[1];
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tExtraWindowTemplates;
+	local tWindowTemplate;
+	local tWindowAnchor;
+	function VUHDO_buildAnchorExtraWindowTemplates(aTemplate, aWindowClips)
+
+		if not aWindowClips or #aWindowClips < 2 then
+			return nil;
+		end
+
+		tExtraWindowTemplates = { };
+
+		for tWindowCnt = 2, #aWindowClips do
+			tWindowAnchor = { };
+
+			for tAnchorField, tAnchorFieldValue in pairs(aTemplate["anchor"]) do
+				tWindowAnchor[tAnchorField] = tAnchorFieldValue;
+			end
+
+			tWindowAnchor["clip"] = aWindowClips[tWindowCnt];
+
+			tWindowTemplate = {
+				["anchor"] = tWindowAnchor,
+				["containerLayout"] = aTemplate["containerLayout"],
+				["groups"] = aTemplate["groups"],
+				["slots"] = aTemplate["slots"],
+				["rangeFade"] = aTemplate["rangeFade"],
+			};
+
+			VUHDO_finalizeCachedAuraContainerTemplate(tWindowTemplate);
+
+			tinsert(tExtraWindowTemplates, tWindowTemplate);
+		end
+
+		return tExtraWindowTemplates;
+
+	end
+end
+
+
+
+do
+	--
+	local function VUHDO_copyAnchorTemplateForButton(aTemplate, aButton, aPanelNum, anAnchorIndex)
+
+		return {
+			["parent"] = aButton,
+			["anchor"] = aTemplate["anchor"],
+			["containerLayout"] = aTemplate["containerLayout"],
+			["groups"] = aTemplate["groups"],
+			["slots"] = aTemplate["slots"],
+			["buildSignature"] = aTemplate["buildSignature"],
+			["staticSlots"] = aTemplate["staticSlots"],
+			["usesDispelTextures"] = aTemplate["usesDispelTextures"],
+			["rangeFade"] = aTemplate["rangeFade"],
+			["panelNum"] = aPanelNum,
+			["anchorIndex"] = anAnchorIndex,
+		};
+
+	end
+
+
+
+	--
+	local tInstanceTemplate;
+	function VUHDO_buildAnchorInstanceTemplate(aTemplate, aButton, aPanelNum, anAnchorIndex)
+
+		tInstanceTemplate = VUHDO_copyAnchorTemplateForButton(aTemplate, aButton, aPanelNum, anAnchorIndex);
+
+		if aTemplate["extraWindowTemplates"] then
+			tInstanceTemplate["extraWindowTemplates"] = { };
+
+			for tWindowCnt = 1, #aTemplate["extraWindowTemplates"] do
+				tInstanceTemplate["extraWindowTemplates"][tWindowCnt] = VUHDO_copyAnchorTemplateForButton(aTemplate["extraWindowTemplates"][tWindowCnt], aButton, aPanelNum, anAnchorIndex);
+			end
+		end
+
+		return tInstanceTemplate;
 
 	end
 end
@@ -2387,7 +2754,6 @@ do
 	local tBranchFilterStrings;
 	local tBranchCandidate;
 	local tGroupKey;
-	local tLeadingSpacing;
 	function VUHDO_buildAnchorContainerTemplate(aButton, anAnchorIndex, anAnchorConfig)
 
 		tGroup = VUHDO_getAuraGroup(anAnchorConfig["groupId"]);
@@ -2405,23 +2771,16 @@ do
 				tCachedTemplate = tCachedEntry["template"];
 
 				if not tCachedEntry["instanceTemplate"] then
-					tCachedEntry["instanceTemplate"] = {
-						["parent"] = aButton,
-						["anchor"] = tCachedTemplate["anchor"],
-						["containerLayout"] = tCachedTemplate["containerLayout"],
-						["groups"] = tCachedTemplate["groups"],
-						["slots"] = tCachedTemplate["slots"],
-						["buildSignature"] = tCachedTemplate["buildSignature"],
-						["staticSlots"] = tCachedTemplate["staticSlots"],
-						["usesDispelTextures"] = tCachedTemplate["usesDispelTextures"],
-						["rangeFade"] = tCachedTemplate["rangeFade"],
-						["panelNum"] = tPanelNum,
-						["anchorIndex"] = anAnchorIndex,
-					};
+					tCachedEntry["instanceTemplate"] = VUHDO_buildAnchorInstanceTemplate(tCachedTemplate, aButton, tPanelNum, anAnchorIndex);
 				end
 
 				tCachedEntry["instanceTemplate"]["parent"] = aButton;
 				tCachedEntry["instanceTemplate"]["rangeFade"] = tCachedTemplate["rangeFade"];
+
+				for _, tWindowInstanceTemplate in ipairs(tCachedEntry["instanceTemplate"]["extraWindowTemplates"] or sEmpty) do
+					tWindowInstanceTemplate["parent"] = aButton;
+					tWindowInstanceTemplate["rangeFade"] = tCachedTemplate["rangeFade"];
+				end
 
 				return tCachedEntry["instanceTemplate"];
 			end
@@ -2450,6 +2809,11 @@ do
 		tContainerLayout["useFixedSlots"] = tUseFixedSlots;
 
 		tMaxFrameCount = anAnchorConfig["maxDisplay"] or 5;
+
+		if not tIsFixedLayout and (anAnchorConfig["maxFlowRows"] or 0) > 0 then
+			tContainerLayout["maxFlowRows"] = anAnchorConfig["maxFlowRows"];
+			tMaxFrameCount = min(tMaxFrameCount, (tContainerLayout["maxColumns"] or 5) * anAnchorConfig["maxFlowRows"]);
+		end
 
 		tHealthBarWidthPx = tPanelNum and VUHDO_getHealthBarWidth(tPanelNum) or 80;
 		tHealthBarHeightPx = tPanelNum and VUHDO_getHealthBarHeight(tPanelNum) or 40;
@@ -2527,27 +2891,17 @@ do
 
 						tinsert(tGroups, tGroupTemplate);
 					end
+
+					if tContainerLayout["maxFlowRows"] and #tGroups > 1 then
+						VUHDO_applyAnchorClipLayout(tContainerLayout, sEmpty, tPixelWidth, tPixelHeight, tSpacing, tMaxFrameCount, tGroups);
+					end
 				end
 			end
 		elseif tGroup then
 			if VUHDO_isListCollapseEligible(tGroup, tUseFixedSlots, tIsFixedLayout) then
-				tGroups, tLeadingSpacing = VUHDO_buildListAnchorEntryGroups(tGroup, anAnchorConfig, tPixelWidth, tPixelHeight, tSpacing, tMaxFrameCount, tTemplateName, tAnchorButtonSetup, tIsBar);
+				tGroups = VUHDO_buildListAnchorEntryGroups(tGroup, anAnchorConfig, tPixelWidth, tPixelHeight, tSpacing, tTemplateName, tAnchorButtonSetup, tIsBar, tMaxFrameCount, tSortMethod, tSortDir);
 
-				if tLeadingSpacing > 0 then
-					tContainerLayout["leadingSpacing"] = tLeadingSpacing;
-
-					if AnchorUtil.FlowLayoutAxis.Horizontal == tContainerLayout["layoutAxis"] then
-						if AnchorUtil.FlowDirection.Right == tContainerLayout["horizontalDir"] then
-							tContainerLayout["paddingLeft"] = tLeadingSpacing;
-						else
-							tContainerLayout["paddingRight"] = tLeadingSpacing;
-						end
-					elseif AnchorUtil.FlowDirection.Down == tContainerLayout["verticalDir"] then
-						tContainerLayout["paddingTop"] = tLeadingSpacing;
-					else
-						tContainerLayout["paddingBottom"] = tLeadingSpacing;
-					end
-				end
+				VUHDO_applyAnchorClipLayout(tContainerLayout, tGroup, tPixelWidth, tPixelHeight, tSpacing, tMaxFrameCount, tGroups);
 			else
 				tSlots = VUHDO_buildListAnchorSlots(tGroup, anAnchorConfig, tPixelWidth, tPixelHeight, tSpacing, tMaxCols, tMaxFrameCount, tTemplateName, tAnchorButtonSetup, tIsBar, tGrowthDir, tWrapDir, tIsFixedLayout, tFixedRadioValue, tHealthBarWidthPx, tHealthBarHeightPx);
 			end
@@ -2566,6 +2920,7 @@ do
 			} or {
 				["mode"] = "anchorpos",
 				["frameLevelOffset"] = 10,
+				["clip"] = tContainerLayout["clip"],
 				["points"] = {
 					{
 						["point"] = tAnchorPoint,
@@ -2584,6 +2939,8 @@ do
 
 		VUHDO_finalizeCachedAuraContainerTemplate(tCachedTemplate);
 
+		tCachedTemplate["extraWindowTemplates"] = VUHDO_buildAnchorExtraWindowTemplates(tCachedTemplate, tContainerLayout["windowClips"]);
+
 		if tPanelNum then
 			if not VUHDO_AURA_CONTAINER_TEMPLATE_CACHE[tPanelNum] then
 				VUHDO_AURA_CONTAINER_TEMPLATE_CACHE[tPanelNum] = { };
@@ -2592,35 +2949,11 @@ do
 			VUHDO_AURA_CONTAINER_TEMPLATE_CACHE[tPanelNum][anAnchorIndex] = {
 				["version"] = VUHDO_AURA_CONTAINER_TEMPLATE_CACHE_VERSION,
 				["template"] = tCachedTemplate,
-				["instanceTemplate"] = {
-					["parent"] = aButton,
-					["anchor"] = tCachedTemplate["anchor"],
-					["containerLayout"] = tContainerLayout,
-					["groups"] = tGroups,
-					["slots"] = tSlots,
-					["buildSignature"] = tCachedTemplate["buildSignature"],
-					["staticSlots"] = tCachedTemplate["staticSlots"],
-					["usesDispelTextures"] = tCachedTemplate["usesDispelTextures"],
-					["rangeFade"] = tCachedTemplate["rangeFade"],
-					["panelNum"] = tPanelNum,
-					["anchorIndex"] = anAnchorIndex,
-				},
+				["instanceTemplate"] = VUHDO_buildAnchorInstanceTemplate(tCachedTemplate, aButton, tPanelNum, anAnchorIndex),
 			};
 		end
 
-		return {
-			["parent"] = aButton,
-			["anchor"] = tCachedTemplate["anchor"],
-			["containerLayout"] = tContainerLayout,
-			["groups"] = tGroups,
-			["slots"] = tSlots,
-			["buildSignature"] = tCachedTemplate["buildSignature"],
-			["staticSlots"] = tCachedTemplate["staticSlots"],
-			["usesDispelTextures"] = tCachedTemplate["usesDispelTextures"],
-			["rangeFade"] = tCachedTemplate["rangeFade"],
-			["panelNum"] = tPanelNum,
-			["anchorIndex"] = anAnchorIndex,
-		};
+		return VUHDO_buildAnchorInstanceTemplate(tCachedTemplate, aButton, tPanelNum, anAnchorIndex);
 
 	end
 end

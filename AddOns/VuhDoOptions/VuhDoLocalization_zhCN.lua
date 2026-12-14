@@ -770,13 +770,13 @@ VUHDO_I18N_TT.K713 = "选择光环血条或图标的颜色确定方式。";
 VUHDO_I18N_TT.K714 = "选择光环图标的显示方式。";
 VUHDO_I18N_TT.K715 = "选择光环层数的显示方式。";
 VUHDO_I18N_TT.K716 = "换到下一行之前允许显示的最大列数。";
-VUHDO_I18N_TT.K717 = "直线和对角线布局中，每个固定锚点位置允许溢出的最大层数。";
+VUHDO_I18N_TT.K717 = "Maximum number of rows. For the straight and diagonal layouts: maximum overflow layers per fixed anchor position. 0 = no limit.";
 VUHDO_I18N_TT.K718 = "光环血条宽度占生命值条宽度的百分比。";
 VUHDO_I18N_TT.K719 = "光环血条高度占生命值条高度的百分比。";
 VUHDO_I18N_TT.K720 = "勾选后，光环血条将改为垂直显示。";
 VUHDO_I18N_TT.K721 = "勾选后，将血条填充方向旋转 180 度。";
 VUHDO_I18N_TT.K722 = "勾选后，反转血条填充方向。";
-VUHDO_I18N_TT.K723 = "勾选后，根据最大行数和列数为光环预留固定位置。";
+VUHDO_I18N_TT.K723 = "Check to reserve fixed slots for auras based on max columns and rows. Without fixed slots some bouquets can show more than one icon.";
 VUHDO_I18N_TT.K724 = "点击配置层数文字的字体。";
 VUHDO_I18N_TT.K725 = "点击配置计时文字的字体。";
 VUHDO_I18N_TT.K726 = "点击从列表中移除此条目。";
@@ -977,6 +977,8 @@ VUHDO_I18N_TT.K921 = "Global aura ignore list";
 VUHDO_I18N_TT.K922 = "Configure aura anchors for this panel";
 VUHDO_I18N_TT.K923 = "Setup sharing / communication properties for transmitting data from other VuhDo users.";
 VUHDO_I18N_TT.K924 = "Enable data sharing to be able to receive profile etc. data from other VuhDo users.";
+VUHDO_I18N_TT.K925 = "Maximum number of auras to display.";
+VUHDO_I18N_TT.K926 = "Check to show auras in exact list order when Fixed Slots is off.";
 
 VUHDO_I18N_DEFAULT_PROFILE = "预设存档";
 VUHDO_I18N_DEFAULT_LAYOUT = "预设按键配置";
@@ -1904,3 +1906,5 @@ VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE = "No deleted default key layouts t
 VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "Are you sure that you want to reset all default key layouts of your class to the latest version?";
 
 VUHDO_I18N_IMPORT_STRING_PASTED = "[ %d characters pasted ]";
+
+VUHDO_I18N_AURA_GROUP_STRICT_ORDER = "Strict\nOrder";

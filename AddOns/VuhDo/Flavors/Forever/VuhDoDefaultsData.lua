@@ -172,7 +172,7 @@ VUHDO_DEFAULT_AURA_GROUPS_FLAVOR_ENTRIES = {
 		["type"] = 2,
 		["entries"] = {
 			{ ["entryType"] = 1, ["value"] = 139, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
-			{ ["entryType"] = 1, ["value"] = 17, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
+			{ ["entryType"] = 2, ["value"] = VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL_ICONS },
 			{ ["entryType"] = 1, ["value"] = 14893, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
 		},
 		["displayName"] = nil,
@@ -191,7 +191,7 @@ VUHDO_DEFAULT_AURA_GROUPS_FLAVOR_ENTRIES = {
 		["type"] = 2,
 		["entries"] = {
 			{ ["entryType"] = 1, ["value"] = 139, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
-			{ ["entryType"] = 1, ["value"] = 17, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
+			{ ["entryType"] = 2, ["value"] = VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL_ICONS },
 			{ ["entryType"] = 1, ["value"] = 401877, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
 			{ ["entryType"] = 1, ["value"] = 14893, ["isNameMatch"] = true, ["mine"] = true, ["others"] = false },
 		},

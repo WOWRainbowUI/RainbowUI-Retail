@@ -4,7 +4,7 @@
 
 	<Frame name="VuhDoAuraGroupListEntryTemplate" virtual="true">
 		<Size>
-			<AbsDimension x="422" y="22" />
+			<AbsDimension x="402" y="22" />
 		</Size>
 		<Frames>
 
@@ -30,7 +30,7 @@
 
 			<Frame name="$parentValueLabel" inherits="VuhDoLabelFrameTemplate">
 				<Size>
-					<AbsDimension x="216" y="18" />
+					<AbsDimension x="196" y="18" />
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT">
@@ -488,7 +488,7 @@
 
 					<Frame name="$parentListEntriesPanel" hidden="true">
 						<Size>
-							<AbsDimension x="422" y="176" />
+							<AbsDimension x="402" y="176" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT" relativeTo="$parentEnabledCheckButton" relativePoint="BOTTOMLEFT">
@@ -501,7 +501,7 @@
 
 							<ScrollFrame name="$parentEntryScroll" inherits="VuhDoScrollPanelTemplate2">
 								<Size>
-									<AbsDimension x="422" y="110" />
+									<AbsDimension x="402" y="110" />
 								</Size>
 								<Anchors>
 									<Anchor point="TOPLEFT">
@@ -513,11 +513,32 @@
 								<ScrollChild>
 									<Frame name="$parentEntryScrollChild">
 										<Size>
-											<AbsDimension x="422" y="110" />
+											<AbsDimension x="402" y="110" />
 										</Size>
 									</Frame>
 								</ScrollChild>
 							</ScrollFrame>
+
+							<CheckButton name="$parentStrictOrderCheckButton" text="VUHDO_I18N_AURA_GROUP_STRICT_ORDER" inherits="VuhDoCheckButtonTemplate">
+								<Size>
+									<AbsDimension x="80" y="36" />
+								</Size>
+								<Anchors>
+									<Anchor point="TOPLEFT" relativeTo="$parentEntryScroll" relativePoint="TOPRIGHT">
+										<Offset>
+											<AbsDimension x="17" y="0" />
+										</Offset>
+									</Anchor>
+								</Anchors>
+								<Scripts>
+									<OnLoad>
+										VUHDO_lnfSetModel(self, "VUHDO_AURA_GROUPS_STRICT_ORDER");
+										VUHDO_lnfCheckButtonOnLoad(self);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K926);
+										self:SetAttribute("custom_function_post", VUHDO_auraGroupsStrictOrderChanged);
+									</OnLoad>
+								</Scripts>
+							</CheckButton>
 
 							<Frame name="$parentNewEntryPanel">
 								<Size>
