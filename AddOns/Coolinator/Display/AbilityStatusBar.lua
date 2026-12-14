@@ -43,6 +43,8 @@ end
 function addonTable.Display.AbilityStatusBarMixin:Setup(details)
   addonTable.Display.BaseDurationStatusBarMixin.Setup(self, details)
 
+  self.progressStyle = details.progressStyle == "fill" and Enum.StatusBarTimerDirection.ElapsedTime or Enum.StatusBarTimerDirection.RemainingTime
+
   self.ignoreGCD = details.resource.spellID ~= addonTable.Constants.GCD and not addonTable.Config.Get(addonTable.Config.Options.SHOW_GCD_SWIPE)
   local spellID = addonTable.Utilities.IsAbilitySpellKnown(details.resource.spellID, details.resource.rank) or details.resource.spellID
   self:UpdateSpellByID(spellID)
@@ -62,7 +64,7 @@ function addonTable.Display.AbilityStatusBarMixin:UpdateSpellByID(spellID)
   self:SetShown(state.cooldown and (state.cooldown.focus or not self.ignoreGCD) or self.details.keepVisible)
 
   if state.cooldown and (state.cooldown.focus or not self.ignoreGCD) then
-    self.statusBar:SetTimerDuration(state.cooldown.duration, nil, Enum.StatusBarTimerDirection.RemainingTime)
+    self.statusBar:SetTimerDuration(state.cooldown.duration, nil, self.progressStyle)
 
     self.DurationBinding:SetDuration(state.cooldown.duration)
     self.DurationBinding:Enable()

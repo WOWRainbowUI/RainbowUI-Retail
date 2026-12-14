@@ -84,7 +84,7 @@ function addonTable.Display.ActionBarsMixin:Layout()
     return
   end
 
-  local actionStart = _G[mapping[actionButtons[1].widgetPrefix] .. "1"]:CalculateAction()
+  local actionStart = _G[(mapping[actionButtons[1].widgetPrefix] or actionButtons[1].widgetPrefix) .. "1"]:CalculateAction()
   if actionStart ~= 1 then
     local hit
     for i = #bonusActionButtons, 1, -1 do
@@ -112,9 +112,11 @@ function addonTable.Display.ActionBarsMixin:Layout()
 
   for i = 2, #actionButtons do
     local info = actionButtons[i]
-    for j = info.start, info.start + info.count - 1 do
-      if self.slotsToWidget[j] then
-        self.slotsToWidget[j]:Show()
+    if info.widgetPrefix then
+      for j = info.start, info.start + info.count - 1 do
+        if self.slotsToWidget[j] then
+          self.slotsToWidget[j]:Show()
+        end
       end
     end
   end
@@ -187,6 +189,8 @@ function addonTable.Display.ActionBarsMixin:UpdateSlots()
 
         if actionType then
           self.actionCache[action] = actionType .. "$$" .. tostring(id)
+        else
+          self.actionCache[action] = nil
         end
 
         if details then

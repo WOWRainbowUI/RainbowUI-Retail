@@ -28,6 +28,7 @@ local visibilityCriteria = {
   {key = "no-target-assist", label = addonTable.Locales.NO_TARGET_ASSIST},
 }
 
+local seenForms = {}
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function(_, event, isLogin)
@@ -38,7 +39,6 @@ frame:SetScript("OnEvent", function(_, event, isLogin)
   frame:UnregisterEvent("UNIT_AURA")
   frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
   table.insert(visibilityCriteria, { title = addonTable.Locales.SHAPESHIFT })
-  local seenForms = {}
   if GetNumShapeshiftForms() > 0 then
     for i = 1, GetNumShapeshiftForms() do
       local spellID = select(4, GetShapeshiftFormInfo(i))
