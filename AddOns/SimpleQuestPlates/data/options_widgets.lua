@@ -609,11 +609,11 @@ end
 -- Section card with optional above-chaining; built on the framework section
 -- factory so every options card uses the same skin.
 local cardIcons = {
-    General = "Interface\\Icons\\Achievement_General",
-    Display = "Interface\\Icons\\INV_Misc_Eye_01",
-    Font = "Interface\\Icons\\INV_Inscription_Tradeskill01",
-    Animation = "Interface\\Icons\\Spell_Arcane_Blink",
-    ["Quest Toast"] = "Interface\\Icons\\INV_Misc_Bell_01",
+    [SQP.L["General"]] = "Interface\\Icons\\Achievement_General",
+    [SQP.L["Display"]] = "Interface\\Icons\\INV_Misc_Eye_01",
+    [SQP.L["Font"]] = "Interface\\Icons\\INV_Inscription_Tradeskill01",
+    [SQP.L["Animation"]] = "Interface\\Icons\\Spell_Arcane_Blink",
+    [SQP.L["Quest Toast"]] = "Interface\\Icons\\INV_Misc_Bell_01",
 }
 
 function SQP:CreateCard(host, title, opts)
