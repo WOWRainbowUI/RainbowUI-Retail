@@ -2,7 +2,7 @@
 ## X-Wago-ID: ANz0AwK4
 ## Title: |cff58be81S|r|cffffffffimple|r |cff58be81Q|r|cffffffffuest|r |cff58be81P|r|cfffffffflates|r|cff58be81!|r
 ## Notes: Displays quest progress icons on enemy nameplates.|nType |cff58be81/sqp|r for options.
-## Version: 2.2.3
+## Version: 2.2.6
 ## X-WoWI-ID: 26957
 ## Author: DonnieDice
 ## Category: RealmGX
@@ -11,7 +11,7 @@
 ## IconTexture: Interface\AddOns\SimpleQuestPlates\media\logo.tga
 ## DefaultState: Enabled
 ## RequiredDeps: RGX-Framework
-## X-RGX-Framework-MinVersion: 2.19.0
+## X-RGX-Framework-MinVersion: 2.28.4
 
 ## X-Category: UI Media, Questing & Leveling, Miscellaneous
 ## X-Localizations: enUS, enGB, deDE, esES, esMX, frFR, itIT, koKR, ptBR, ptPT, ruRU, zhCN, zhTW
