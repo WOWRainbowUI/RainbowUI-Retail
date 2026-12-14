@@ -230,6 +230,7 @@ L["WHEN_INACTIVE"] = "When inactive"
 L["ACTIVE"] = "Active"
 L["RANGE_CHECKING"] = "Range checking"
 L["SPELL_RANK"] = "Spell rank"
+L["EXACT_MATCHES_NO_LINKED_SPELLS"] = "Exact matches (no linked spells)"
 L["MAX"] = "Max"
 L["ROTATE"] = "Rotate"
 L["ONLY_SHOW_FOR_AURAS_FROM_YOU"] = "Only show for auras from you"
@@ -242,6 +243,9 @@ L["SPELL_COST_X"] = "Spell cost %d"
 L["STACK_COSTS"] = "Stack costs"
 L["TARGET_WIDTH"] = "Target width"
 L["TARGET_HEIGHT"] = "Target height"
+L["PROGRESS_STYLE"] = "Progress style"
+L["FILL"] = "Fill"
+L["EMPTY"] = "Empty"
 
 L["SETTING_CHANGED_THAT_REQUIRES_A_RELOAD"] = "Setting changed that requires a reload."
 
@@ -337,6 +341,10 @@ L["COOLINATOR_AURA_CHANGES_DIDNT_APPLY"] = "Coolinator aura changes didn't apply
 L["THANKS_FOR_USING_COOLINATOR_DONATE"] = "Thanks for using Coolinator. Consider donating to support development"
 
 local L = Locales.zhTW
+L["EXACT_MATCHES_NO_LINKED_SPELLS"] = "完全符合（不使用關聯法術）"
+L["PROGRESS_STYLE"] = "進度樣式"
+L["FILL"] = "填滿"
+L["EMPTY"] = "清空"
 L["SHOW_HARMFUL_TYPE_BORDER"] = "顯示減益類型邊框"
 
 L["ROTATE"] = "旋轉"
@@ -620,6 +628,10 @@ L["WHEN_MISSING_RESOURCES"] = "資源不足時"
 L["FADE_TRANSPARENCY"] = "淡出透明度"
 L["HIT_DELAY"] = "受擊延遲"
 local L = Locales.zhCN
+L["EXACT_MATCHES_NO_LINKED_SPELLS"] = "完全匹配（不使用关联法术）"
+L["PROGRESS_STYLE"] = "进度样式"
+L["FILL"] = "填满"
+L["EMPTY"] = "清空"
 L["SHOW_HARMFUL_TYPE_BORDER"] = "显示减益类型边框"
 
 L["ROTATE"] = "旋转"

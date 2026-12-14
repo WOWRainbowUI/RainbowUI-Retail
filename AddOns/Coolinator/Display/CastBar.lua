@@ -129,6 +129,9 @@ end
 function addonTable.Display.CastBarMixin:Setup(details)
   self.details = details
 
+  self.channelDirection = details.progressStyle == "fill" and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime
+  self.castDirection = details.progressStyle == "fill" and Enum.StatusBarTimerDirection.ElapsedTime or Enum.StatusBarTimerDirection.RemainingTime
+
   self.rawWidth, self.rawHeight, self.borderWidth, self.borderHeight, self.lowerScale = addonTable.Display.ApplyStatusBar(details, self.statusBar, self.border, self.borderMask, self.background)
 
   self.flash:SetTexture(self.statusBar:GetStatusBarTexture():GetTexture())
@@ -225,8 +228,7 @@ function addonTable.Display.CastBarMixin:UpdateForCast(delayed)
 
   self.statusBar:SetTimerDuration(
     duration, nil,
-    isChanneled and not isEmpowered and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime
-  )
+    isChanneled and not isEmpowered and self.channelDirection or self.castDirection)
   self.TextsContainer.Duration:Show()
   self.DurationBinding:SetDuration(duration)
   self.DurationBinding:Enable()

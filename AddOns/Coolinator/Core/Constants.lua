@@ -49,6 +49,7 @@ addonTable.Constants.Events = {
   "Designer.Close",
   "Designer.Options",
   "Designer.Options.SavePreset",
+  "Designer.Options.Hide",
   "Designer.Layout",
   "Designer.Reanchor",
   "Designer.SelectAbility",
@@ -454,12 +455,6 @@ addonTable.Constants.ActionButtonsRemapping = {
     ["MultiBar5Button"] = "BT4Button",
   },
   Default = {
-    ["ActionButton"] = "ActionButton",
-    ["MultiBarBottomLeftButton"] = "MultiBarBottomLeftButton",
-    ["MultiBarBottomRightButton"] = "MultiBarBottomRightButton",
-    ["MultiBarRightButton"] = "MultiBarRightButton",
-    ["MultiBarLeftButton"] = "MultiBarLeftButton",
-    ["MultiBar5Button"] = "MultiBar5Button",
   }
 }
 
@@ -471,8 +466,8 @@ addonTable.Constants.ActionButtons = {
   { widgetPrefix = "MultiBarRightButton", bindingPrefix = "MULTIACTIONBAR3BUTTON%d", count = 12, start = 25},
   { widgetPrefix = "MultiBarLeftButton", bindingPrefix = "MULTIACTIONBAR4BUTTON%d", count = 12, start = 37},
   { widgetPrefix = "MultiBar5Button", bindingPrefix = "MULTIACTIONBAR5BUTTON%d", count = 12, start = 145},
-  { widgetPrefix = nil, bindingPrefix = "MULTIACTIONBAR6BUTTON%d", count = 12, start = 157},
-  { widgetPrefix = nil, bindingPrefix = "MULTIACTIONBAR7BUTTON%d", count = 12, start = 169},
+  { widgetPrefix = "MultiBar6Button", bindingPrefix = "MULTIACTIONBAR6BUTTON%d", count = 12, start = 157},
+  { widgetPrefix = "MultiBar7Button", bindingPrefix = "MULTIACTIONBAR7BUTTON%d", count = 12, start = 169},
 
   -- ElvUI extra bar
   { widgetPrefix = "ElvUI_Bar2Button", bindingPrefix = "ELVUIBAR2BUTTON%d", count = 12, start = 13},

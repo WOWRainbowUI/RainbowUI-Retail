@@ -24,6 +24,7 @@ function addonTable.Display.SwingBarMixin:Disable(details)
 end
 
 function addonTable.Display.SwingBarMixin:Setup(details)
+  self.progressStyle = details.progressStyle == "fill" and Enum.StatusBarTimerDirection.ElapsedTime or Enum.StatusBarTimerDirection.RemainingTime
   addonTable.Display.BaseDurationStatusBarMixin.Setup(self, details)
 
   if details.resource.weapon == "off-hand" then
@@ -50,7 +51,7 @@ end
 
 function addonTable.Display.SwingBarMixin:UpdateForDuration()
   local duration = addonTable.Display.GetSwingDuration(self.swingType)
-  self.statusBar:SetTimerDuration(duration, nil, Enum.StatusBarTimerDirection.ElapsedTime)
+  self.statusBar:SetTimerDuration(duration, nil, self.progressStyle)
 
   self.DurationBinding:SetDuration(duration)
   self.DurationBinding:Enable()

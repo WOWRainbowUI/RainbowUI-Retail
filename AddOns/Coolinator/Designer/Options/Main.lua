@@ -306,6 +306,7 @@ function addonTable.Designer.GenerateOptionsFromDetails(detailsList)
   end)
 
   frame:SetScript("OnHide", function()
+    addonTable.CallbackRegistry:TriggerEvent("Designer.Options.Hide")
     for kind, c in pairs(containers) do
       c:Hide()
     end

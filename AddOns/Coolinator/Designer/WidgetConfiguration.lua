@@ -667,6 +667,34 @@ local barIcon = {
   }
 }
 
+local barFillStyle = {
+  label = addonTable.Locales.BAR,
+  entries = {
+    {
+      label = addonTable.Locales.PROGRESS_STYLE,
+      kind = "dropdown",
+      getInitData = function()
+        return {
+          addonTable.Locales.FILL,
+          addonTable.Locales.EMPTY,
+        }, {
+          "fill",
+          "empty"
+        }
+      end,
+      setter = function(details, value)
+        details.progressStyle = value
+      end,
+      getter = function(details)
+        return details.progressStyle
+      end,
+    },
+    { kind = "spacer" },
+  }
+}
+local barIconFillStyle = CopyTable(barFillStyle)
+tAppendAll(barIconFillStyle.entries, barIcon.entries)
+
 local valueBarTexts = {
   label = addonTable.Locales.TEXTS,
   entries = {
@@ -910,6 +938,16 @@ local auraGeneralSelf = {
       end,
     },
     {
+      label = addonTable.Locales.EXACT_MATCHES_NO_LINKED_SPELLS,
+      kind = "checkbox",
+      setter = function(details, value)
+        details.resource.exact = value
+      end,
+      getter = function(details)
+        return details.resource.exact
+      end,
+    },
+    {
       label = addonTable.Locales.INDEX,
       kind = "slider",
       min = 1, max = 10,
@@ -925,6 +963,7 @@ local auraGeneralSelf = {
 }
 
 local auraIconSelf = CopyTable(auraGeneralSelf)
+table.insert(auraIconSelf.entries, { kind = "spacer" })
 table.insert(auraIconSelf.entries, {
   label = addonTable.Locales.SHOW_HARMFUL_TYPE_BORDER,
   kind = "checkbox",
@@ -1422,7 +1461,7 @@ addonTable.Designer.WidgetConfiguration = {
     ["aura"] = {
       ["*"] = {
         auraGeneralSelf,
-        barIcon,
+        barIconFillStyle,
         fullBarTextures,
         durationNameBarTexts,
       },
@@ -1435,7 +1474,7 @@ addonTable.Designer.WidgetConfiguration = {
             spellRank,
           }
         },
-        barIcon,
+        barIconFillStyle,
         abilityBarTextures,
         durationNameBarTexts,
       },
@@ -1670,7 +1709,7 @@ addonTable.Designer.WidgetConfiguration = {
     },
     ["cast"] = {
       ["*"] = {
-        barIcon,
+        barIconFillStyle,
         barTextureNoForegroundColor,
         durationNameBarTexts,
         {
@@ -1789,6 +1828,7 @@ addonTable.Designer.WidgetConfiguration = {
     ["swing"] = {
       ["*"] = {
         fullBarTextures,
+        barFillStyle,
         durationNameBarTexts,
       }
     }

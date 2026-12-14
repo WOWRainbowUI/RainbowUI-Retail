@@ -20,7 +20,6 @@ function addonTable.Display.AuraStatusBarNextMixin:OnLoad()
     auraButton:SetIgnoringChildrenForBounds(true)
     auraButton.statusBar = CreateFrame("StatusBar", nil, auraButton)
     auraButton.statusBar:SetPoint("CENTER")
-    auraButton:SetDurationBar(auraButton.statusBar, {direction = Enum.StatusBarTimerDirection.RemainingTime})
 
     auraButton.background = auraButton.statusBar:CreateTexture(nil, "BACKGROUND")
     auraButton.background:SetAllPoints(auraButton.statusBar)
@@ -56,6 +55,9 @@ function addonTable.Display.AuraStatusBarNextMixin:OnLoad()
 
   self.StyleButton = function(auraButton, details, durationFormat)
     auraButton:SetCollapsesLayout(addonTable.Config.Get(addonTable.Config.Options.COMPRESS_LAYOUT))
+
+    auraButton:SetDurationBar(auraButton.statusBar, {direction = self.progressStyle})
+
     auraButton.details = details
     auraButton.rawWidth, auraButton.rawHeight, auraButton.borderWidth, auraButton.borderHeight, auraButton.lowerScale = addonTable.Display.ApplyStatusBar(details, auraButton.statusBar, auraButton.border, auraButton.borderMask, auraButton.background)
     auraButton.borderWrapper:SetFrameLevel(auraButton.statusBar:GetFrameLevel() + 2)
@@ -132,6 +134,8 @@ function addonTable.Display.AuraStatusBarNextMixin:Setup(details)
   self.details = details
 
   self.sizingWidth, self.sizingHeight = nil, nil
+
+  self.progressStyle = details.progressStyle == "fill" and Enum.StatusBarTimerDirection.ElapsedTime or Enum.StatusBarTimerDirection.RemainingTime
 
   local format = "{}"
   local components = {}
