@@ -1,3 +1,29 @@
+Version 3.226  
+  
+  
+Known issues:  
+-- Midnight add-on restrictions mean some features are not yet available:  
+--   Overheal text provider and Life Text highlight are not yet working  
+--   Many Hitpoints option (e.g. Show Effective) are not yet working  
+--   Raid Icon bar and text color filtring are not yet working  
+--   Emergency Operation Modes other than 'Neutral' are not yet working  
+--   Incoming Spell Trace (i.e. targeted spells) is not yet working  
+-- Blizzard continues to have a bug that breaks proper spell targeting.  
+--   Under 'Game Menu > Options > Gameplay > Combat' deselect 'Auto Self Cast'  
+--   and set 'Self Cast Key' to 'None'  
+  
+  
+Bugfixes:  
+-- Fixed aura anchor 'Max Display' setting when 'Fixed Slots' is off  
+-- Fixed relog in restricted content (e.g. raid combat, M+ runs, PvP instances)  
+  
+  
+Improvements:  
+-- Added 'Strict Order' option for list-type aura groups when 'Fixed Slots' is off  
+-- Added 'PW:S & Weakened Soul (Icons)' bouquet to default Priest aura groups (Forever)  
+  
+  
+--------------------------------------------------------------  
 Version 3.225  
   
   

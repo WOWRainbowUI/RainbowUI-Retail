@@ -6,6 +6,10 @@ local tsort = table.sort;
 local pairs = pairs;
 local ipairs = ipairs;
 local format = string.format;
+local floor = math.floor;
+local ceil = math.ceil;
+
+local VUHDO_PANEL_AURAS_MAX_DISPLAY_LIMIT = 40;
 
 VUHDO_PANEL_AURAS_SELECTED_ANCHOR = nil;
 VUHDO_PANEL_AURAS_ANCHOR_COMBO_MODEL = { };
@@ -120,6 +124,8 @@ local sLastAuraAnchorStyle = nil;
 local sPendingCopyPanelNum;
 local sPendingCopyAnchorKey;
 local sPendingCopySourceGroupId;
+local sLastMaxDisplay;
+local sEmpty = { };
 
 
 
@@ -209,12 +215,154 @@ end
 
 
 
+do
+	--
+	local tPanelAnchors;
+	local tAnchorData;
+	local tGroup;
+	local tContainerLayout;
+	local tMaxDisplay;
+	local tMaxColumns;
+	local tSnappedMaxDisplay;
+	local tInnerSlider;
+	function VUHDO_panelAurasSnapMaxDisplay(anIsMaxDisplayChange)
+
+		if not VUHDO_PANEL_AURAS_SELECTED_ANCHOR or not DESIGN_MISC_PANEL_NUM then
+			return;
+		end
+
+		tPanelAnchors = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"];
+		tAnchorData = tPanelAnchors and tPanelAnchors[tostring(VUHDO_PANEL_AURAS_SELECTED_ANCHOR)];
+
+		if not tAnchorData then
+			return;
+		end
+
+		tMaxDisplay = tAnchorData["maxDisplay"] or 5;
+		tMaxColumns = tAnchorData["maxColumns"] or 5;
+		tGroup = VUHDO_getAuraGroup(tAnchorData["groupId"]);
+		tContainerLayout = VUHDO_resolveAnchorLayout(tAnchorData);
+
+		if tMaxColumns <= 1 or tMaxDisplay <= tMaxColumns
+			or not tGroup or (tGroup["type"] or 1) ~= VUHDO_AURA_GROUP_TYPE_LIST
+			or not VUHDO_isListCollapseEligible(tGroup, tAnchorData["fixedSlots"] == true, tContainerLayout["isFixedLayout"]) then
+			sLastMaxDisplay = tMaxDisplay;
+
+			return;
+		end
+
+		if anIsMaxDisplayChange and sLastMaxDisplay and not IsMouseButtonDown("LeftButton") then
+			tSnappedMaxDisplay = (tMaxDisplay > sLastMaxDisplay and ceil or floor)(tMaxDisplay / tMaxColumns) * tMaxColumns;
+		else
+			tSnappedMaxDisplay = floor(tMaxDisplay / tMaxColumns + 0.5) * tMaxColumns;
+		end
+
+		if tSnappedMaxDisplay > VUHDO_PANEL_AURAS_MAX_DISPLAY_LIMIT then
+			tSnappedMaxDisplay = floor(VUHDO_PANEL_AURAS_MAX_DISPLAY_LIMIT / tMaxColumns) * tMaxColumns;
+		end
+
+		if (tAnchorData["maxFlowRows"] or 0) > 0 and tSnappedMaxDisplay > tMaxColumns * tAnchorData["maxFlowRows"] then
+			tSnappedMaxDisplay = tMaxColumns * tAnchorData["maxFlowRows"];
+		end
+
+		sLastMaxDisplay = tSnappedMaxDisplay;
+
+		if tSnappedMaxDisplay ~= tMaxDisplay then
+			tInnerSlider = _G["VuhDoNewOptionsPanelAurasMainPanelAnchorContentPanelMaxDisplaySliderSlider"];
+			tInnerSlider:SetValue(tSnappedMaxDisplay);
+		end
+
+		return;
+
+	end
+end
+
+
+
+--
+local function VUHDO_panelAurasMaxDisplayChanged(aParent, aValue)
+
+	if aValue ~= sLastMaxDisplay then
+		VUHDO_panelAurasSnapMaxDisplay(true);
+	end
+
+	return;
+
+end
+
+
+
+--
+local function VUHDO_panelAurasLayoutSettingChanged()
+
+	VUHDO_panelAurasSnapMaxDisplay(false);
+
+	return;
+
+end
+
+
+
+do
+	--
+	local tSelectedAnchorKey;
+	local tPanelAnchors;
+	local tAnchorData;
+	local tSlider;
+	local tInnerSlider;
+	local tRowsField;
+	local tMinRows;
+	function VUHDO_panelAurasBindMaxRowsSlider(aContentPanel, anIsFixedLayout)
+
+		if not VUHDO_PANEL_AURAS_SELECTED_ANCHOR or not DESIGN_MISC_PANEL_NUM then
+			return;
+		end
+
+		tSelectedAnchorKey = tostring(VUHDO_PANEL_AURAS_SELECTED_ANCHOR);
+		tPanelAnchors = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"];
+		tAnchorData = tPanelAnchors and tPanelAnchors[tSelectedAnchorKey];
+
+		if not tAnchorData then
+			return;
+		end
+
+		if anIsFixedLayout then
+			tRowsField = "maxRows";
+			tMinRows = 1;
+		else
+			tRowsField = "maxFlowRows";
+			tMinRows = 0;
+		end
+
+		tSlider = _G[aContentPanel:GetName() .. "MaxRowsSlider"];
+		tInnerSlider = _G[tSlider:GetName() .. "Slider"];
+
+		tSlider:SetAttribute("model", nil);
+		tSlider:SetAttribute("custom_function_post", nil);
+
+		tInnerSlider:SetMinMaxValues(tMinRows, 10);
+		tInnerSlider:SetValue(tAnchorData[tRowsField] or tMinRows);
+
+		VUHDO_lnfSetModel(tSlider, format("VUHDO_PANEL_SETUP.#PNUM#.AURA_ANCHORS.%s.%s", tSelectedAnchorKey, tRowsField));
+
+		tSlider:SetAttribute("custom_function_post", VUHDO_panelAurasLayoutSettingChanged);
+
+		VUHDO_setControlEnabled(aContentPanel, "MaxRowsSlider", true);
+
+		return;
+
+	end
+end
+
+
+
 --
 function VUHDO_panelAurasGroupIdChanged(aCombo, aValue)
 
 	VUHDO_panelAurasResetUnsupportedFixedLayout();
 	VUHDO_panelAurasUpdateFixedSlotsEnabled();
 	VUHDO_panelAurasUpdateFixedLayoutRadiosEnabled();
+	VUHDO_panelAurasSnapMaxDisplay(false);
 
 	VUHDO_rebuildCanColorBarGroupsCache();
 
@@ -613,9 +761,10 @@ function VUHDO_panelAurasUpdateOffsetSlidersEnabled(aParent, aRadioValue)
 
 	VUHDO_setControlEnabled(tContentPanel, "OffsetXSlider", tEnabled);
 	VUHDO_setControlEnabled(tContentPanel, "OffsetYSlider", tEnabled);
-	VUHDO_setControlEnabled(tContentPanel, "MaxRowsSlider", tFixedLayout);
+	VUHDO_panelAurasBindMaxRowsSlider(tContentPanel, tFixedLayout);
 
 	VUHDO_panelAurasUpdateFixedLayoutRadiosEnabled();
+	VUHDO_panelAurasSnapMaxDisplay(false);
 
 	return;
 
@@ -1143,7 +1292,7 @@ function VUHDO_panelAurasRebindContentPanel()
 
 		VUHDO_setControlEnabled(tContentPanel, "OffsetXSlider", tEnabled);
 		VUHDO_setControlEnabled(tContentPanel, "OffsetYSlider", tEnabled);
-		VUHDO_setControlEnabled(tContentPanel, "MaxRowsSlider", tFixedLayout);
+		VUHDO_panelAurasBindMaxRowsSlider(tContentPanel, tFixedLayout);
 
 		VUHDO_panelAurasUpdateFixedLayoutRadiosEnabled();
 	end
@@ -1153,7 +1302,6 @@ function VUHDO_panelAurasRebindContentPanel()
 		{ "OffsetYSlider", "offsetY" },
 		{ "MaxDisplaySlider", "maxDisplay" },
 		{ "MaxColumnsSlider", "maxColumns" },
-		{ "MaxRowsSlider", "maxRows" },
 		{ "SizeSlider", "size" },
 		{ "SpacingSlider", "spacing" },
 	};
@@ -1162,6 +1310,8 @@ function VUHDO_panelAurasRebindContentPanel()
 		tSlider = _G[tContentPanel:GetName() .. tEntry[1]];
 
 		if tSlider then
+			tSlider:SetAttribute("custom_function_post", nil);
+
 			tModel = format("VUHDO_PANEL_SETUP.#PNUM#.AURA_ANCHORS.%s.%s", tAnchorKey, tEntry[2]);
 			VUHDO_lnfSetModel(tSlider, tModel);
 
@@ -1185,6 +1335,20 @@ function VUHDO_panelAurasRebindContentPanel()
 				end
 			end
 		end
+	end
+
+	sLastMaxDisplay = ((VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"] or sEmpty)[tAnchorKey] or sEmpty)["maxDisplay"];
+
+	tSlider = _G[tContentPanel:GetName() .. "MaxDisplaySlider"];
+
+	if tSlider then
+		tSlider:SetAttribute("custom_function_post", VUHDO_panelAurasMaxDisplayChanged);
+	end
+
+	tSlider = _G[tContentPanel:GetName() .. "MaxColumnsSlider"];
+
+	if tSlider then
+		tSlider:SetAttribute("custom_function_post", VUHDO_panelAurasLayoutSettingChanged);
 	end
 
 	tComboNames = {
@@ -1303,6 +1467,8 @@ function VUHDO_panelAurasRebindContentPanel()
 
 		VUHDO_lnfSetModel(tFixedSlotsCheck, tModel);
 		VUHDO_lnfCheckButtonInitFromModel(tFixedSlotsCheck);
+
+		tFixedSlotsCheck:SetAttribute("custom_function_post", VUHDO_panelAurasLayoutSettingChanged);
 
 		VUHDO_panelAurasUpdateFixedSlotsEnabled();
 	end

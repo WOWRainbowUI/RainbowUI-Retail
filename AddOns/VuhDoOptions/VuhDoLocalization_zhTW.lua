@@ -771,13 +771,13 @@ VUHDO_I18N_TT.K713 = "選擇光環條或圖示顏色的決定方式。";
 VUHDO_I18N_TT.K714 = "選擇光環圖示的顯示方式。";
 VUHDO_I18N_TT.K715 = "選擇光環堆疊數的顯示方式。";
 VUHDO_I18N_TT.K716 = "在換行前的最大列數。";
-VUHDO_I18N_TT.K717 = "每個固定錨點位置在直向與對角線版面配置下的最大溢出層數。";
+VUHDO_I18N_TT.K717 = "最大列數。直線及對角線配置時，表示每個固定錨點允許溢出的最大層數。0 = 不限制。";
 VUHDO_I18N_TT.K718 = "光環條寬度佔血量條寬度的百分比。";
 VUHDO_I18N_TT.K719 = "光環條高度佔血量條高度的百分比。";
 VUHDO_I18N_TT.K720 = "勾選以將光環條垂直顯示而非水平。";
 VUHDO_I18N_TT.K721 = "勾選以將條填充方向旋轉 180 度。";
 VUHDO_I18N_TT.K722 = "勾選以反轉條填充方向。";
-VUHDO_I18N_TT.K723 = "勾選以依最大列數與行數保留固定光環欄位。";
+VUHDO_I18N_TT.K723 = "勾選後，根據最大行數和列數為光環預留固定位置。不使用固定位置時，部分狀態群組可以顯示多個圖示。";
 VUHDO_I18N_TT.K724 = "點擊以設定堆疊數文字的字型。";
 VUHDO_I18N_TT.K725 = "點擊以設定計時文字的字型。";
 VUHDO_I18N_TT.K726 = "點擊以從清單移除此項目。";
@@ -1889,3 +1889,8 @@ VUHDO_I18N_RESTORED_DEFAULT_KEY_LAYOUTS = "已還原 %d 個預設按鍵配置。
 VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE = "沒有可還原的已刪除預設按鍵配置。";
 VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "確定要將此職業的所有預設按鍵配置重設為最新版本嗎？";
 VUHDO_I18N_IMPORT_STRING_PASTED = "[ 已貼上 %d 個字元 ]";
+VUHDO_I18N_TT.K925 = "最多顯示的光環數量。";
+
+VUHDO_I18N_TT.K926 = "未啟用固定位置時，勾選可依清單的確切順序顯示光環。";
+
+VUHDO_I18N_AURA_GROUP_STRICT_ORDER = "嚴格\n順序";

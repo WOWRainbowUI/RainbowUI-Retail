@@ -1701,7 +1701,7 @@ local tTokens;
 local tName;
 local tKey;
 local tAmbiguousNames;
-local tAmbiguousMsg;
+local tTankUnit;
 local function VUHDO_slashCmdPrivateTanks(aArgument)
 
 	if aArgument then
@@ -1719,14 +1719,12 @@ local function VUHDO_slashCmdPrivateTanks(aArgument)
 			tName = strtrim(tToken);
 
 			if not InCombatLockdown() then
-				tUnit, tAmbiguousNames = VUHDO_getUnitByPrivateTankName(tName);
+				tTankUnit, tAmbiguousNames = VUHDO_getUnitByPrivateTankName(tName);
 
 				if tAmbiguousNames then
-					tAmbiguousMsg = format(VUHDO_I18N_PT_NAME_AMBIGUOUS, table.concat(tAmbiguousNames, ", "));
-
-					VUHDO_Msg(tAmbiguousMsg, 1, 0.4, 0.4);
-				elseif tUnit then
-					tKey = VUHDO_getPrivateTankKey(tUnit);
+					VUHDO_Msg(format(VUHDO_I18N_PT_NAME_AMBIGUOUS, table.concat(tAmbiguousNames, ", ")), 1, 0.4, 0.4);
+				elseif tTankUnit then
+					tKey = VUHDO_getPrivateTankKey(tTankUnit);
 
 					if tKey then
 						VUHDO_PLAYER_TARGETS[tKey] = true;
@@ -1740,8 +1738,8 @@ local function VUHDO_slashCmdPrivateTanks(aArgument)
 		return;
 	end
 
-	tUnit = VUHDO_getPrivateTankUnitFromTarget();
-	tKey = tUnit and VUHDO_getPrivateTankKey(tUnit);
+	tTankUnit = VUHDO_getPrivateTankUnitFromTarget();
+	tKey = tTankUnit and VUHDO_getPrivateTankKey(tTankUnit);
 
 	if not InCombatLockdown() and tKey then
 		if VUHDO_PLAYER_TARGETS[tKey] then
@@ -2291,34 +2289,37 @@ end
 
 
 
---
-function VUHDO_loadVariables(anIsProfileSwitch)
+do
+	--
+	local tSecondPart;
+	function VUHDO_loadVariables(anIsProfileSwitch)
 
-	_, VUHDO_PLAYER_CLASS = UnitClass("player");
-	VUHDO_PLAYER_NAME, tSecond = UnitName("player");
-	VUHDO_PLAYER_FULL_NAME = VUHDO_buildUnitFullName(VUHDO_PLAYER_NAME, tSecond);
+		_, VUHDO_PLAYER_CLASS = UnitClass("player");
+		VUHDO_PLAYER_NAME, tSecondPart = UnitName("player");
+		VUHDO_PLAYER_FULL_NAME = VUHDO_buildUnitFullName(VUHDO_PLAYER_NAME, tSecondPart);
 
-	VUHDO_loadDefaultConfig();
-	VUHDO_setDeferredRedrawEnabled(VUHDO_CONFIG["USE_DEFERRED_REDRAW"], true);
-	VUHDO_loadSpellArray();
-	VUHDO_loadDefaultPanelSetup();
+		VUHDO_loadDefaultConfig();
+		VUHDO_setDeferredRedrawEnabled(VUHDO_CONFIG["USE_DEFERRED_REDRAW"], true);
+		VUHDO_loadSpellArray();
+		VUHDO_loadDefaultPanelSetup();
 
-	for tLayoutName, tLayout in pairs(VUHDO_SPELL_LAYOUTS) do
-		VUHDO_migrateKeyLayoutToAuras(tLayout);
+		for _, tLayout in pairs(VUHDO_SPELL_LAYOUTS) do
+			VUHDO_migrateKeyLayoutToAuras(tLayout);
+		end
+
+		VUHDO_initBuffSettings();
+		VUHDO_loadDefaultBouquets(anIsProfileSwitch);
+		VUHDO_panelRedrawInitLocalOverrides();
+		VUHDO_initClassColors();
+		VUHDO_initTextProviderConfig();
+
+		VUHDO_lnfPatchFont(VuhDoOptionsTooltipText, "Text");
+
+		VUHDO_clearSaneValueCache();
+
+		return;
+
 	end
-
-	VUHDO_initBuffSettings();
-	VUHDO_loadDefaultBouquets(anIsProfileSwitch);
-	VUHDO_panelRedrawInitLocalOverrides();
-	VUHDO_initClassColors();
-	VUHDO_initTextProviderConfig();
-
-	VUHDO_lnfPatchFont(VuhDoOptionsTooltipText, "Text");
-
-	VUHDO_clearSaneValueCache();
-
-	return;
-
 end
 
 

@@ -37,32 +37,56 @@ end
 
 
 
---
-local tRaid;
-function VUHDO_clearAllUnitInfoSecrets()
+do
+	--
+	local tSavedRaid;
+	function VUHDO_clearAllUnitInfoSecrets()
 
-	tRaid = _G["VUHDO_RAID"];
+		tSavedRaid = _G["VUHDO_RAID"];
 
-	if not tRaid then
+		if not tSavedRaid then
+			return;
+		end
+
+		for _, tInfo in pairs(tSavedRaid) do
+			tInfo["blizzardClassColor"] = nil;
+			tInfo["hasSecretClass"] = nil;
+			tInfo["hasSecretHealth"] = nil;
+			tInfo["hasSecretHealthMax"] = nil;
+			tInfo["hasSecretPower"] = nil;
+			tInfo["hasSecretName"] = nil;
+			tInfo["hasSecretIdentity"] = nil;
+			tInfo["hasSecretCharmed"] = nil;
+			tInfo["hasSecretRaidIcon"] = nil;
+			tInfo["hasSecretRange"] = nil;
+			tInfo["hasSecretThreat"] = nil;
+
+			-- secret values are written to SavedVariables as nil
+			if type(tInfo["health"]) ~= "number" then
+				tInfo["health"] = 0;
+			end
+
+			if type(tInfo["healthmax"]) ~= "number" then
+				tInfo["healthmax"] = 0;
+			end
+
+			if type(tInfo["power"]) ~= "number" then
+				tInfo["power"] = 0;
+			end
+
+			if type(tInfo["powermax"]) ~= "number" then
+				tInfo["powermax"] = 0;
+			end
+
+			if not tInfo["name"] then
+				tInfo["hasSecretIdentity"] = true;
+				tInfo["fullName"] = nil;
+			end
+		end
+
 		return;
+
 	end
-
-	for _, tInfo in pairs(tRaid) do
-		tInfo["blizzardClassColor"] = nil;
-		tInfo["hasSecretClass"] = nil;
-		tInfo["hasSecretHealth"] = nil;
-		tInfo["hasSecretHealthMax"] = nil;
-		tInfo["hasSecretPower"] = nil;
-		tInfo["hasSecretName"] = nil;
-		tInfo["hasSecretIdentity"] = nil;
-		tInfo["hasSecretCharmed"] = nil;
-		tInfo["hasSecretRaidIcon"] = nil;
-		tInfo["hasSecretRange"] = nil;
-		tInfo["hasSecretThreat"] = nil;
-	end
-
-	return;
-
 end
 
 

@@ -499,6 +499,14 @@ end
 
 
 --
+local tEntry;
+local tNativeR;
+local tNativeG;
+local tNativeB;
+local tNativeA;
+local tColors;
+local tBg;
+local tBorder;
 function VUHDO_lnfSkinStyleListEntry(aPanel, anIsSelected)
 
 	if not aPanel or not aPanel.SetBackdropColor then
@@ -512,10 +520,10 @@ function VUHDO_lnfSkinStyleListEntry(aPanel, anIsSelected)
 
 	if not tEntry and aPanel.GetBackdropColor then
 		tNativeR, tNativeG, tNativeB, tNativeA = aPanel:GetBackdropColor();
-		tBorder = { tNativeR, tNativeG, tNativeB, tNativeA };
+		tBg = { tNativeR, tNativeG, tNativeB, tNativeA };
 		tNativeR, tNativeG, tNativeB, tNativeA = aPanel:GetBackdropBorderColor();
 		tEntry = {
-			["bg"] = tBorder,
+			["bg"] = tBg,
 			["border"] = { tNativeR, tNativeG, tNativeB, tNativeA },
 		};
 		sNative["backdrops"][aPanel] = tEntry;
@@ -609,11 +617,6 @@ end
 
 
 --
-local tEntry;
-local tNativeR;
-local tNativeG;
-local tNativeB;
-local tNativeA;
 local function VUHDO_lnfSkinSnapshotTexture(aTexture)
 
 	if not aTexture then
@@ -1048,6 +1051,8 @@ end
 --
 local tTabNative;
 local tGlyph;
+local tNormal;
+local tPushed;
 local function VUHDO_lnfSkinSnapshotTab(aButton)
 
 	if not aButton then
@@ -1152,6 +1157,7 @@ end
 
 --
 local tSliderPoints;
+local tParent;
 local function VUHDO_lnfSkinRestoreSliderAnchors(aSlider)
 
 	tSliderPoints = VUHDO_lnfSkinSnapshotSlider(aSlider);
@@ -1348,7 +1354,6 @@ end
 --
 local tBackdrop;
 local tOriginal;
-local tColors;
 function VUHDO_lnfSkinSnapshotBackdrops()
 
 	if sHooked["backdropsSnapshotted"] then
@@ -1420,8 +1425,6 @@ end
 
 
 --
-local tBg;
-local tBorder;
 local function VUHDO_lnfSkinApplyBackdropColors(aFrame, aColorKey)
 
 	if not aFrame or not aFrame.SetBackdropColor then
@@ -1550,8 +1553,6 @@ end
 
 
 --
-local tNormal;
-local tPushed;
 local tDisabled;
 local function VUHDO_lnfSkinApplyButtonTextures(aButton)
 
@@ -1857,7 +1858,6 @@ end
 
 
 --
-local tParent;
 local tParentName;
 local function VUHDO_lnfSkinIsComboBody(aFrame)
 
@@ -1961,6 +1961,7 @@ end
 
 
 --
+local tRegion;
 function VUHDO_lnfSkinStyleComboItemCheck(aComboItem)
 
 	if not sSkinReady or not aComboItem then
@@ -2005,6 +2006,8 @@ end
 
 --
 local tComboParent;
+local tComboItemColors;
+local tComboItemColor;
 local function VUHDO_lnfSkinApplyComboItemBackdrop(aComboItem)
 
 	if not aComboItem or not aComboItem.SetBackdropColor then
@@ -2052,7 +2055,6 @@ end
 
 do
 	--
-	local tComboItemColors;
 	local tAutoCompleteRowColor;
 	function VUHDO_lnfSkinApplyAutoCompleteRowBackdrop(aRow)
 
@@ -2166,8 +2168,6 @@ end
 
 
 --
-local tComboItemColors;
-local tComboItemColor;
 local function VUHDO_lnfSkinOnComboItemOnEnter(aComboItem)
 
 	if not sSkinReady or not aComboItem then
@@ -2577,7 +2577,6 @@ end
 local tSwatch;
 local tActiveSwatch;
 local tCheckMark;
-local tRegion;
 local tCheckFaceEntry;
 --
 function VUHDO_lnfSkinStyleColorSwatch(aFrame)
@@ -2855,6 +2854,7 @@ local tSlider;
 local tSliderStyle;
 local tArrowColor;
 local tIsVertical;
+local tLabel;
 function VUHDO_lnfSkinDecorateSlider(aFrame)
 
 	if not aFrame then
@@ -3035,6 +3035,9 @@ end
 
 
 --
+local tTabStyle;
+local tTabPanel;
+local tTabIcons;
 local function VUHDO_lnfSkinApplyTabLabelColor(aButton)
 
 	if not aButton or not aButton["tabPanel"] then
@@ -3134,7 +3137,7 @@ end
 --
 local tAccentColor;
 local tGlyphColor;
-local tLabel;
+local tColor;
 local tButton;
 local function VUHDO_lnfSkinApplyTabGlyphAccent(aButton)
 
@@ -3369,9 +3372,6 @@ end
 
 
 --
-local tTabStyle;
-local tTabPanel;
-local tTabIcons;
 local tIconPath;
 function VUHDO_lnfSkinDecorateTab(aButton)
 

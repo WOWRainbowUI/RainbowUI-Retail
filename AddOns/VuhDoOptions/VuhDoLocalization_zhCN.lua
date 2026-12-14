@@ -770,13 +770,13 @@ VUHDO_I18N_TT.K713 = "Select how aura bar or icon colors are determined.";
 VUHDO_I18N_TT.K714 = "Select how aura icons are displayed.";
 VUHDO_I18N_TT.K715 = "Select how stack counts are displayed on auras.";
 VUHDO_I18N_TT.K716 = "Maximum number of columns before wrapping to the next row.";
-VUHDO_I18N_TT.K717 = "Maximum overflow layers per fixed anchor position for straight and diagonal layouts.";
+VUHDO_I18N_TT.K717 = "最大行数。直线和对角线布局中，表示每个固定锚点位置允许溢出的最大层数。0 = 不限制。";
 VUHDO_I18N_TT.K718 = "Width of aura bars as percentage of health bar width.";
 VUHDO_I18N_TT.K719 = "Height of aura bars as percentage of health bar height.";
 VUHDO_I18N_TT.K720 = "Check to orient aura bars vertically instead of horizontally.";
 VUHDO_I18N_TT.K721 = "Check to rotate the bar fill direction by 180 degrees.";
 VUHDO_I18N_TT.K722 = "Check to invert the bar fill direction.";
-VUHDO_I18N_TT.K723 = "Check to reserve fixed slots for auras based on max columns and rows.";
+VUHDO_I18N_TT.K723 = "勾选后，根据最大行数和列数为光环预留固定位置。不使用固定位置时，部分状态组可以显示多个图标。";
 VUHDO_I18N_TT.K724 = "Click to configure the font for stack count text.";
 VUHDO_I18N_TT.K725 = "Click to configure the font for timer text.";
 VUHDO_I18N_TT.K726 = "Click to remove this entry from the list.";
@@ -1909,3 +1909,8 @@ VUHDO_I18N_RESTORED_DEFAULT_KEY_LAYOUTS = "已恢复 %d 个默认按键配置。
 VUHDO_I18N_NO_DEFAULT_KEY_LAYOUTS_TO_RESTORE = "没有可恢复的已删除默认按键配置。";
 VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "确定要将此职业的所有默认按键配置重置为最新版本吗？";
 VUHDO_I18N_IMPORT_STRING_PASTED = "[ 已粘贴 %d 个字符 ]";
+VUHDO_I18N_TT.K925 = "最多显示的光环数量。";
+
+VUHDO_I18N_TT.K926 = "未启用固定位置时，勾选可依照列表的确切顺序显示光环。";
+
+VUHDO_I18N_AURA_GROUP_STRICT_ORDER = "严格\n顺序";
