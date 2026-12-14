@@ -552,12 +552,19 @@ end
 -- The preview selectors own the per-type pages; the tab row stays global.
 -- One shared geometry rule for pages with headers: cards live in an inset
 -- below the header, so they can never draw over it.
+local PAGE_PAD = 14 -- RGX-Framework CONTENT_PAD_CLIENT_ART: shared page inset
+
 function SQP:CreatePageArea(content, title)
     local header = SQP:CreatePageHeader(content, title)
+    -- Declarative framework pages are padded 14px, so custom pages use the
+    -- same inset and their cards line up with every other RGX options panel.
+    header:ClearAllPoints()
+    header:SetPoint("TOPLEFT", content, "TOPLEFT", PAGE_PAD, 0)
+    header:SetPoint("TOPRIGHT", content, "TOPRIGHT", -PAGE_PAD, 0)
     local inset = CreateFrame("Frame", nil, content)
     -- Header is 32px; the 8px gap matches every other page transition.
-    inset:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -40)
-    inset:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+    inset:SetPoint("TOPLEFT", content, "TOPLEFT", PAGE_PAD, -40)
+    inset:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -PAGE_PAD, 0)
     return inset, header
 end
 

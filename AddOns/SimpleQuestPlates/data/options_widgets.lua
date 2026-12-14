@@ -608,10 +608,20 @@ end
 
 -- Section card with optional above-chaining; built on the framework section
 -- factory so every options card uses the same skin.
+local cardIcons = {
+    General = "Interface\\Icons\\Achievement_General",
+    Display = "Interface\\Icons\\INV_Misc_Eye_01",
+    Font = "Interface\\Icons\\INV_Inscription_Tradeskill01",
+    Animation = "Interface\\Icons\\Spell_Arcane_Blink",
+    ["Quest Toast"] = "Interface\\Icons\\INV_Misc_Bell_01",
+}
+
 function SQP:CreateCard(host, title, opts)
     opts = opts or {}
     local UI = assert(_G.RGXUI, "SQP: RGXUI unavailable")
-    local frame = UI:CreateCard(host, { title = title, height = 200 })
+    local frame = UI:CreateCard(host, {
+        title = title, height = 200, icon = opts.icon or cardIcons[title] or SQP.ICON_TEXTURE,
+    })
     frame:ClearAllPoints()
     if opts.above then
         frame:SetPoint("TOPLEFT", opts.above, "BOTTOMLEFT", 0, -8)
