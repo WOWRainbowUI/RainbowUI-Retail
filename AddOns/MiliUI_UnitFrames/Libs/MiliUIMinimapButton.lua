@@ -25,6 +25,8 @@
 -- 跟 MiliUI_Minimap 收納袋的契約（Map/Buttons.lua）：按鈕有全域名（當設定鍵）、是 Button、寬 ≥ 18、
 -- 圖示在 `.icon`；另外標 `btn.miliuiMinimapButton = true` 讓它不用猜。被收進袋子之後父層不是
 -- Minimap：那時候**不拖、也不重新定位**（SetPoint 回小地圖邊緣等於把它從袋子裡拽出來，格子留一個洞）。
+-- 袋子裡拖曳時，袋子會把正在拖的那顆停用（＋關掉滑鼠點擊）到那一下放開派送完：點擊走 OnClick，
+-- 停用就不會來 —— 所以**點擊不能改回在 OnMouseUp 判**（停用的 Button 照樣收得到 OnMouseUp）。
 --
 -- 順手登記一筆 LibDataBroker 的 launcher（RegisterBroker）：按鈕本身照舊手刻，但資訊列類的顯示器、
 -- 主設定視窗右緣的圖示欄、別的整合包的啟動器清單都是列 LDB 物件，登記了它們才看得到我們。
@@ -35,7 +37,7 @@ local addonName, ns = ...
 
 local M = {}
 ns.MiliUIMinimapButton = M
-M.VERSION = 2
+M.VERSION = 3
 
 local type, pcall, tonumber = type, pcall, tonumber
 local rad, deg, cos, sin, atan2, abs = math.rad, math.deg, math.cos, math.sin, math.atan2 or math.atan, math.abs
@@ -140,9 +142,13 @@ local function Build(self)
     btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel(8)
     btn:SetSize(M.SIZE, M.SIZE)
+    -- 點擊走暴雪的 OnClick：「停用的不算」「在別處按下、拖過來放上來的不算」「按下後移出去才放開的
+    -- 不算」暴雪都判好了。⚠ 不要改成在 OnMouseUp 自己判 —— OnMouseUp 只是「有個鍵在我身上放開」，
+    -- 上面三種都會進來（2026-12-14 收納袋拖曳排序時，被擠到游標底下的冷卻管理器、記事本跳出視窗）。
     -- 不用 RegisterForDrag：WoW 只要按下時滑鼠微移就判定成拖曳、把 OnClick 吃掉，
-    -- 快速點／觸控板常「點了沒反應」。改成自己量距離＋最短按住時間，點擊統一在 OnMouseUp 判斷
-    btn:RegisterForClicks()
+    -- 快速點／觸控板常「點了沒反應」。拖曳改成自己量距離＋最短按住時間（OnMouseDown 掛 OnUpdate）；
+    -- 拖完放開時游標若還在按鈕上，OnClick 照樣會來 —— 由 dragging 擋掉。
+    btn:RegisterForClicks("AnyUp")
 
     local icon = btn:CreateTexture(nil, "BACKGROUND")
     btn.icon = icon                       -- 收納袋照 .icon 找圖
@@ -174,8 +180,8 @@ local function Build(self)
         local sx, sy = GetCursorPosition()
         local downAt = GetTime()
         b:SetScript("OnUpdate", function()
-            -- 游標移出按鈕才放開時 OnMouseUp 不一定進得來 —— 自己看鍵放開了沒。
-            -- ⚠ dragging **不在這裡清**：同一幀 OnMouseUp 還要靠它分辨「拖完」與「點一下」，
+            -- 鍵放開了就收（游標移出按鈕才放開時，這顆收不到任何放開的事件）。
+            -- ⚠ dragging **不在這裡清**：OnClick 可能在這之後才到，還要靠它分辨「拖完」與「點一下」；
             --   下一次 OnMouseDown 會重設
             if not IsMouseButtonDown("LeftButton") then
                 b:SetScript("OnUpdate", nil)
@@ -195,12 +201,11 @@ local function Build(self)
         end)
     end)
 
-    btn:SetScript("OnMouseUp", function(b, button)
-        b:SetScript("OnUpdate", nil)
-        local wasDragging = b.dragging
+    btn:SetScript("OnClick", function(b, button)
+        local dragged = b.dragging
         b.dragging = false
-        Log(self, "minimap UP button=%s dragging=%s", tostring(button), tostring(wasDragging))
-        if wasDragging then return end
+        Log(self, "minimap CLICK button=%s dragged=%s", tostring(button), tostring(dragged))
+        if dragged then return end              -- 這一下是沿小地圖邊緣拖完的放開
         if opts.onClick then opts.onClick(button, b) end
     end)
 
@@ -209,13 +214,8 @@ local function Build(self)
         if opts.tooltip then opts.tooltip(GameTooltip, self:OnMinimap()) end
         GameTooltip:Show()
     end)
-    -- 游標移出按鈕才放開時，OnMouseUp 不會進來 → 清掉拖曳狀態，避免卡住
     btn:SetScript("OnLeave", function(b)
         if GameTooltip:IsOwned(b) then GameTooltip:Hide() end
-        if not IsMouseButtonDown("LeftButton") then
-            b:SetScript("OnUpdate", nil)
-            b.dragging = false
-        end
     end)
 
     if opts.portrait then
