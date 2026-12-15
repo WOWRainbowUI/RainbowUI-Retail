@@ -33,6 +33,7 @@ function addonTable.Display.ActionBarsMixin:OnLoad()
   self:RegisterEvent("UPDATE_OVERRIDE_ACTIONBAR")
   self:RegisterEvent("PET_BATTLE_OPENING_START")
   self:RegisterEvent("PET_BATTLE_OVER")
+  self:RegisterEvent("CVAR_UPDATE")
 
   self:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 
@@ -257,6 +258,16 @@ function addonTable.Display.ActionBarsMixin:OnEvent(eventName, data)
     local actionType, id, _subType = GetActionInfo(data)
     if self.actionCache[data] ~= (actionType and actionType .. "$$" .. tostring(id)) then
       self:UpdateSlots()
+      self:Layout()
     end
+  elseif eventName == "CVAR_UPDATE" and data == "enableMultiActionBars" then
+    C_Timer.After(0, function()
+      if addonTable.Utilities.IsAurasRestricted() then
+        return
+      end
+
+      self:UpdateSlots()
+      self:Layout()
+    end)
   end
 end

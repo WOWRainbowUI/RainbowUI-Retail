@@ -27,6 +27,7 @@ addonTable.Designer.ActionBarsMixin = {}
 
 function addonTable.Designer.ActionBarsMixin:OnLoad()
   self:SetScript("OnEvent", self.OnEvent)
+  self.seenDetails = {}
 
   self.pools = {
     icon = addonTable.Display.GeneratePool(addonTable.Designer.IconMixin, ""),
@@ -72,6 +73,11 @@ function addonTable.Designer.ActionBarsMixin:OnLoad()
     self:UnregisterEvent("UPDATE_BONUS_ACTIONBAR")
     self.open = false
   end)
+  addonTable.CallbackRegistry:RegisterCallback("Designer.Options", function(_, selected)
+    if not self.seenDetails[selected[1]] then
+      self.selectedMarkerOnEdit:Hide()
+    end
+  end)
 end
 
 addonTable.Designer.ActionBarsMixin.GetStack = addonTable.Display.BaseLayoutManagerMixin.GetStack
@@ -98,6 +104,8 @@ function addonTable.Designer.ActionBarsMixin:Layout()
     end
   end
 
+  self.seenDetails = {}
+
   for _, info in pairs(actionButtons) do
     for index = 1, info.count do
       local buttonWidget = info.widgetPrefix and _G[(mapping[info.widgetPrefix] or info.widgetPrefix) .. (index + (useActionsAsIndex and info.start - 1 or 0))]
@@ -116,6 +124,7 @@ function addonTable.Designer.ActionBarsMixin:Layout()
         local width = buttonWidget:GetWidth()
         local scale = width * buttonWidget:GetEffectiveScale() / UIParent:GetEffectiveScale() / (addonTable.Constants.nativeSize - 4)
         if details then
+          self.seenDetails[details] = true
           if details.kind == "icon" then
             widget = self:GetIcon(details)
           elseif details.kind == "stack" then
