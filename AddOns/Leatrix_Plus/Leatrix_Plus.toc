@@ -1,10 +1,11 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## Title: Leatrix Plus
 ## Notes: curseforge.com/wow/addons/leatrix-plus
-## Version: 12.1.24
+## Version: 12.1.25
 ## Author: Leatrix
 ## SavedVariables: LeaPlusDB
 ## LoadSavedVariablesFirst: true
+## BindingsFile:
 ## AddonCompartmentFunc:LeaPlusGlobalMiniBtnClickFunc
 ## IconTexture: Interface\HELPFRAME\ReportLagIcon-Movement
 ## X-Curse-Project-ID: 94855

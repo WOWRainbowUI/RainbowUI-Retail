@@ -1,5 +1,5 @@
 ----------------------------------------------------------------------
--- 	Leatrix Plus 12.1.24 (11th December 2026)
+-- 	Leatrix Plus 12.1.25 (14th December 2026)
 ----------------------------------------------------------------------
 
 --	01:Functions 02:Locks,  03:Restart 40:Player
@@ -18,7 +18,7 @@
 	local void
 
 	-- Version
-	LeaPlusLC["AddonVer"] = "12.1.24"
+	LeaPlusLC["AddonVer"] = "12.1.25"
 
 	-- Get locale table
 	local void, Leatrix_Plus = ...
@@ -34,7 +34,7 @@
 			end)
 			return
 		end
-		if gametocversion and gametocversion >= 120107 then -- 12.1.7
+		if gametocversion and gametocversion >= 120200 then -- 12.2.0
 			LeaPlusLC.NewPatch = true
 		end
 	end
@@ -97,7 +97,7 @@
 	-- Add a note to the bottom of an item's tooltip (a note can have its own colour code)
 	function LeaPlusLC:AddTipNote(item, note)
 		item.tipnotes = item.tipnotes or {}
-		tinsert(item.tipnotes, note)
+		table.insert(item.tipnotes, note)
 	end
 
 	-- Hide configuration panels
@@ -119,19 +119,26 @@
 		return btn
 	end
 
-	-- Decline a shared quest if needed
+	-- Decline a shared quest if needed (returns true if the quest was declined; the result is kept for the rest of the frame, as both
+	-- this option and automate quests check the same quest when it's shown)
+	local sharedQuestTime, sharedQuestDeclined
 	function LeaPlusLC:CheckIfQuestIsSharedAndShouldBeDeclined()
-		if LeaPlusLC["NoSharedQuests"] == "On" then
-			local npcName = UnitName("questnpc")
-			if not canaccessvalue(npcName) then return end
-			if npcName and UnitIsPlayer(npcName) then
-				if UnitInParty(npcName) or UnitInRaid(npcName) then
-					if not LeaPlusLC:FriendCheck(npcName) then
-						DeclineQuest()
-						return true
-					end
-				end
-			end
+		if LeaPlusLC["NoSharedQuests"] ~= "On" then return end
+		local now = GetTime()
+		if now == sharedQuestTime then return sharedQuestDeclined end
+		sharedQuestTime, sharedQuestDeclined = now, nil
+		-- The player sharing the quest (with their realm if they're from another realm, so they can be found in your group)
+		local npcName, npcRealm = UnitName("questnpc")
+		if not canaccessvalue(npcName) or not canaccessvalue(npcRealm) then return end
+		if not npcName then return end
+		local fullName = npcRealm and npcRealm ~= "" and (npcName .. "-" .. npcRealm) or npcName
+		if not UnitIsPlayer(fullName) then return end
+		local inGroup, guid = UnitInParty(fullName) or UnitInRaid(fullName), UnitGUID("questnpc")
+		if not canaccessvalue(inGroup) or not canaccessvalue(guid) then return end
+		if inGroup and not LeaPlusLC:FriendCheck(npcName, guid) then
+			DeclineQuest()
+			sharedQuestDeclined = true
+			return true
 		end
 	end
 
@@ -293,7 +300,7 @@
 			t:SetPoint(p1)
 			t:SetPoint(p2)
 			t.horizontal = horizontal
-			tinsert(optTip.edges, t)
+			table.insert(optTip.edges, t)
 		end
 		Edge("TOPLEFT", "TOPRIGHT", true)
 		Edge("BOTTOMLEFT", "BOTTOMRIGHT", true)
@@ -543,12 +550,11 @@
 
 	-- Check if player is in LFG queue
 	function LeaPlusLC:IsInLFGQueue()
-		if 	GetLFGMode(LE_LFG_CATEGORY_LFD) or
-			GetLFGMode(LE_LFG_CATEGORY_LFR) or
-			GetLFGMode(LE_LFG_CATEGORY_RF) or
-			GetLFGMode(LE_LFG_CATEGORY_SCENARIO) or
-			GetLFGMode(LE_LFG_CATEGORY_FLEXRAID) then
-			return true
+		-- Every group finder queue (Dungeon Finder, Raid Finder, scenarios and the rest), including being in a group finder group
+		for category = 1, NUM_LE_LFG_CATEGORYS do
+			if GetLFGMode(category) then
+				return true
+			end
 		end
 	end
 
@@ -585,26 +591,30 @@
 		end
 	end
 
-	-- Check if a name is in your friends list, guild or community (does not check realm as realm is unknown for some checks)
+	-- Function to check that two GUIDs match (only if both are known, so a character with the same name on another realm doesn't count)
+	local function SameGUID(guid, otherGUID)
+		return not guid or not otherGUID or guid == otherGUID
+	end
+
+	-- Check if a name is in your friends list, guild or community (the realm isn't checked as it's unknown for some checks, but
+	-- GUIDs are compared when they're known)
 	function LeaPlusLC:FriendCheck(name, guid)
 
 		-- Do nothing if name is empty (such as whispering from the Battle.net app)
 		if not name then return end
-
-		-- Update friends list
-		C_FriendList.ShowFriends()
 
 		-- Remove realm (since we have GUID checking)
 		name = strsplit("-", name, 2)
 
 		-- Check character friends
 		for i = 1, C_FriendList.GetNumFriends() do
-			-- Return true is character name matches and GUID matches if there is one (realm is not checked)
+			-- Return true if character name matches and GUID matches if there is one (realm is not checked)
 			local friendInfo = C_FriendList.GetFriendInfoByIndex(i)
-			local charFriendName = C_FriendList.GetFriendInfoByIndex(i).name
-			charFriendName = strsplit("-", charFriendName, 2)
-			if (name == charFriendName) and (guid and (guid == friendInfo.guid) or true) then
-				return true
+			if friendInfo and friendInfo.name then -- (the game can return nothing for a friend)
+				local charFriendName = strsplit("-", friendInfo.name, 2)
+				if name == charFriendName and SameGUID(guid, friendInfo.guid) then
+					return true
+				end
 			end
 		end
 
@@ -614,9 +624,7 @@
 			local numtoons = C_BattleNet.GetFriendNumGameAccounts(i)
 			for j = 1, numtoons do
 				local gameAccountInfo = C_BattleNet.GetFriendGameAccountInfo(i, j)
-				local characterName = gameAccountInfo.characterName
-				local client = gameAccountInfo.clientProgram
-				if client == "WoW" and characterName == name then
+				if gameAccountInfo and gameAccountInfo.clientProgram == "WoW" and gameAccountInfo.characterName == name and SameGUID(guid, gameAccountInfo.playerGuid) then
 					return true
 				end
 			end
@@ -629,16 +637,17 @@
 				local gName, void, void, void, void, void, void, void, gOnline, void, void, void, void, gMobile, void, void, gGUID = GetGuildRosterInfo(i)
 				if gOnline and not gMobile then
 					gName = strsplit("-", gName, 2)
-					-- Return true if character name matches including GUID if there is one
-					if (name == gName) and (guid and (guid == gGUID) or true) then
+					-- Return true if character name matches and GUID matches if there is one
+					if name == gName and SameGUID(guid, gGUID) then
 						return true
 					end
 				end
 			end
 		end
 
-		-- Check communities if communities is enabled
-		if LeaPlusLC["FriendlyCommunities"] == "On" then
+		-- Check communities if communities is enabled (not while chat messaging restrictions are in effect, such as during some
+		-- instanced content, as community details are secret then)
+		if LeaPlusLC["FriendlyCommunities"] == "On" and not C_ChatInfo.InChatMessagingLockdown() then
 			local communities = C_Club.GetSubscribedClubs()
 			for void, community in pairs(communities) do
 				if community.clubType == Enum.ClubType.Character then
@@ -647,8 +656,8 @@
 					for void, member in pairs(cMembersInfo) do
 						if member and member.name and member.presence and member.presence ~= Enum.ClubMemberPresence.Offline and member.presence ~= Enum.ClubMemberPresence.OnlineMobile then
 							local cName = strsplit("-", member.name, 2)
-							-- Return true if character name matches including GUID if there is one
-							if (name == cName) and (guid and member.guid and (guid == member.guid) or true) then
+							-- Return true if character name matches and GUID matches if there is one
+							if name == cName and SameGUID(guid, member.guid) then
 								return true
 							end
 						end
@@ -1282,11 +1291,11 @@
 						local slotList = {{1, "HeadSlot"}, {3, "ShoulderSlot"}, {15, "BackSlot"}, {5, "ChestSlot"}, {4, "ShirtSlot"}, {19, "TabardSlot"}, {9, "WristSlot"}, {10, "HandsSlot"}, {6, "WaistSlot"}, {7, "LegsSlot"}, {8, "FeetSlot"}, {16, "MainHandSlot"}, {17, "SecondaryHandSlot"}, {18, "RangedSlot"}}
 						for void, entry in ipairs(slotList) do
 							local slotID, slotName = entry[1], entry[2]
-							local ok, slotNumber, emptyTexture = pcall(GetInventorySlotInfo, slotName) -- Slots this game does not have are left out
+							local ok, slotNumber, emptyTexture = pcall(C_PaperDollInfo.GetInventorySlotInfo, slotName) -- Slots this game does not have are left out
 							if ok and slotNumber then
 								local button = CreateFrame("Button", nil, viewer.slotRow, "BackdropTemplate")
 								button.slotID, button.slotName, button.emptyTexture = slotID, slotName, emptyTexture
-								button.label = _G[strupper(slotName)] or slotName
+								button.label = _G[string.upper(slotName)] or slotName
 								button:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = OnePixel()})
 								button:SetBackdropColor(0, 0, 0, 0.6)
 								button:SetBackdropBorderColor(1, 1, 1, 0.15)
@@ -1319,7 +1328,7 @@
 										if info.transmog and model.SetItemTransmogInfo then
 											pcall(model.SetItemTransmogInfo, model, info.transmog, self.slotID)
 										elseif info.link then
-											pcall(model.TryOn, model, info.link, (self.slotID == 16 or self.slotID == 17) and strupper(self.slotName) or nil)
+											pcall(model.TryOn, model, info.link, (self.slotID == 16 or self.slotID == 17) and string.upper(self.slotName) or nil)
 										end
 									else
 										-- Take it off
@@ -1329,7 +1338,7 @@
 									viewer:UpdateSlots()
 									if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
 								end)
-								tinsert(viewer.slotButtons, button)
+								table.insert(viewer.slotButtons, button)
 							end
 						end
 						-- Show each button as worn, taken off or empty
@@ -1347,8 +1356,8 @@
 						end
 						-- Read what the model is wearing in each slot (so a piece can be put back on after it is taken off)
 						function viewer:ReadSlots(model, unit)
-							wipe(self.slotInfo)
-							wipe(self.hiddenSlots)
+							table.wipe(self.slotInfo)
+							table.wipe(self.hiddenSlots)
 							local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 							for void, button in ipairs(self.slotButtons) do
 								local slotID = button.slotID
@@ -1683,7 +1692,7 @@
 								if loadout then
 									for i = 1, 3 do
 										local plate = loadout["Pet" .. i]
-										if plate and plate.modelScene then tinsert(scenes, plate.modelScene) end
+										if plate and plate.modelScene then table.insert(scenes, plate.modelScene) end
 									end
 								end
 								for void, scene in pairs(scenes) do
@@ -1694,7 +1703,7 @@
 								end
 							elseif self.journalModels then
 								for scene, alpha in pairs(self.journalModels) do scene:SetAlpha(alpha) end
-								wipe(self.journalModels)
+								table.wipe(self.journalModels)
 							end
 						end
 						-- Background scenes for fullscreen (plain colours and loading screens)
@@ -1715,7 +1724,7 @@
 						local scenes, sceneByKey = {}, {}
 						local function AddScene(scene)
 							if scene.files and not FileExists(scene.files[1]) then return end -- Scenes this game does not have are left out
-							tinsert(scenes, scene)
+							table.insert(scenes, scene)
 							if scene.key then sceneByKey[scene.key] = scene end
 						end
 						sceneByKey.random = {key = "random", name = L["Random"]} -- Not in the list: used when no scene has been chosen (a different loading screen each time fullscreen is opened)
@@ -1802,7 +1811,7 @@
 						end
 						-- Leave out headings with nothing under them
 						for i = #scenes, 1, -1 do
-							if scenes[i].header and (not scenes[i + 1] or scenes[i + 1].header) then tremove(scenes, i) end
+							if scenes[i].header and (not scenes[i + 1] or scenes[i + 1].header) then table.remove(scenes, i) end
 						end
 						-- Chosen scene (saved)
 						if LeaPlusLC.IDViewerScene == nil then LeaPlusLC.IDViewerScene = LeaPlusDB and LeaPlusDB["IDViewerScene"] or "random" end
@@ -1866,7 +1875,7 @@
 								-- Pick a loading screen (a new one each time fullscreen is opened, or when Random is chosen again)
 								if not self.randomScene then
 									local choices = {}
-									for void, entry in ipairs(scenes) do if entry.isLoad then tinsert(choices, entry) end end
+									for void, entry in ipairs(scenes) do if entry.isLoad then table.insert(choices, entry) end end
 									self.randomScene = choices[1] and choices[math.random(#choices)] or sceneByKey.none
 								end
 								scene = self.randomScene
@@ -1946,7 +1955,7 @@
 											popup.confirmed = true
 											popup:Hide()
 										end)
-										tinsert(popup.rows, button)
+										table.insert(popup.rows, button)
 									end
 									row = row + 1
 									mostRows = math.max(mostRows, row)
@@ -2111,7 +2120,7 @@
 					viewer.gearOff = (view.mode == "item") -- Items are shown on your character with your own gear off
 					viewer.gear:SetLabel(viewer.gearOff and L["Show gear"] or L["Hide gear"])
 					viewer.gear:SetShown(not useCreature) -- NPCs and pets have no gear to change
-					wipe(viewer.slotInfo) wipe(viewer.hiddenSlots) viewer:UpdateSlots() -- Filled in once the model has loaded
+					table.wipe(viewer.slotInfo) table.wipe(viewer.hiddenSlots) viewer:UpdateSlots() -- Filled in once the model has loaded
 					viewer:LayoutButtons()
 					viewer:RevealModel() -- Start from a shown model (it is hidden again below for players whose inspect is on the way)
 					-- A player who cannot be found right now: wait until the mouse is over them again
@@ -2282,7 +2291,7 @@
 						-- Add a part to the details line (parts that arrive later, such as item level from an inspect, are added too)
 						function card:AddDetail(text)
 							if not text or text == "" then return end
-							tinsert(self.detailParts, text)
+							table.insert(self.detailParts, text)
 							self.detail:SetText(table.concat(self.detailParts, "    "))
 							self:Relayout()
 						end
@@ -2292,9 +2301,9 @@
 							if text == "" then text = nil end
 							local index = self.itemLevelPart
 							if index and self.detailParts[index] then
-								if text then self.detailParts[index] = text else tremove(self.detailParts, index) self.itemLevelPart = nil end
+								if text then self.detailParts[index] = text else table.remove(self.detailParts, index) self.itemLevelPart = nil end
 							elseif text then
-								tinsert(self.detailParts, text)
+								table.insert(self.detailParts, text)
 								self.itemLevelPart = #self.detailParts
 							else
 								return
@@ -2535,7 +2544,7 @@
 						card.icon:SetTexCoord(unpack(info.iconCoords or {0.08, 0.92, 0.08, 0.92}))
 					end
 					-- Text
-					card.kind:SetText(strupper(info.kind or ""))
+					card.kind:SetText(string.upper(info.kind or ""))
 					card.kind:SetTextColor(r, g, b)
 					card.title:SetText(info.name or "")
 					if info.nameColor then card.title:SetTextColor(unpack(info.nameColor)) else card.title:SetTextColor(1, 1, 1) end
@@ -2550,7 +2559,7 @@
 					card.gearReadingGUID = nil
 					LeaPlusLC.IDTalentWait = nil -- A reply kept for the last player is no longer needed
 					card.detail:SetText("")
-					for void, part in ipairs(info.details or {}) do if not IsSecret(part) and part and part ~= "" then tinsert(card.detailParts, part) end end
+					for void, part in ipairs(info.details or {}) do if not IsSecret(part) and part and part ~= "" then table.insert(card.detailParts, part) end end
 					card.detail:SetText(table.concat(card.detailParts, "    "))
 					card.inspectGUID = nil
 					-- Model viewer (only for things that can be shown as a 3D model, kept up to date while it is open)
@@ -2694,11 +2703,11 @@
 					card.hiddenUrlText:Show()
 				end
 				local function SpellIcon(spellID)
-					return (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)) or (GetSpellTexture and GetSpellTexture(spellID))
+					return C_Spell.GetSpellTexture(spellID)
 				end
 				-- Flavour text helpers for the model viewer
 				local function SpellText(spellID)
-					local text = Safe((C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spellID)) or (GetSpellDescription and GetSpellDescription(spellID)))
+					local text = Safe(C_Spell.GetSpellDescription(spellID))
 					if type(text) == "string" and text ~= "" then return text end
 				end
 				local function TooltipLines(tooltip)
@@ -2709,7 +2718,7 @@
 						local line = _G[name .. "TextLeft" .. i]
 						local text = line and line:GetText()
 						text = Safe(text)
-						if type(text) == "string" then tinsert(lines, (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) end
+						if type(text) == "string" then table.insert(lines, (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) end
 					end
 					return lines
 				end
@@ -2721,17 +2730,17 @@
 				local function NPCText(tooltip)
 					local parts = {}
 					local lines = TooltipLines(tooltip)
-					if lines[2] and lines[2]:find("^<") then tinsert(parts, lines[2]) end -- Title such as <Innkeeper>
+					if lines[2] and lines[2]:find("^<") then table.insert(parts, lines[2]) end -- Title such as <Innkeeper>
 					local creatureType = Safe(UnitCreatureType("mouseover"))
-					if type(creatureType) == "string" then tinsert(parts, creatureType) end
+					if type(creatureType) == "string" then table.insert(parts, creatureType) end
 					if #parts > 0 then return table.concat(parts, "\n") end
 				end
 				local function PlayerText(unit)
 					local parts = {}
 					local guildName = Safe(GetGuildInfo(unit))
-					if type(guildName) == "string" then tinsert(parts, "<" .. guildName .. ">") end
+					if type(guildName) == "string" then table.insert(parts, "<" .. guildName .. ">") end
 					local race = Safe(UnitRace(unit))
-					if type(race) == "string" then tinsert(parts, race .. " " .. (Safe(UnitClass(unit)) or "")) end
+					if type(race) == "string" then table.insert(parts, race .. " " .. (Safe(UnitClass(unit)) or "")) end
 					if #parts > 0 then return table.concat(parts, "\n") end
 				end
 				local function QuestText(questID)
@@ -2740,7 +2749,7 @@
 					local parts = {}
 					for void, objective in ipairs(objectives) do
 						local text = SafeTable(objective) and Safe(objective.text)
-						if type(text) == "string" and text ~= "" then tinsert(parts, text) end
+						if type(text) == "string" and text ~= "" then table.insert(parts, text) end
 					end
 					if #parts > 0 then return table.concat(parts, "\n") end
 				end
@@ -2769,7 +2778,7 @@
 						treeID = Safe(treeID)
 						for void, nodeID in ipairs(treeID and SafeTable(C_Traits.GetTreeNodes(treeID)) or {}) do
 							local node = SafeTable(C_Traits.GetNodeInfo(configID, Safe(nodeID)))
-							if node and type(Safe(node.posX)) == "number" then tinsert(nodes, node) end
+							if node and type(Safe(node.posX)) == "number" then table.insert(nodes, node) end
 						end
 					end
 					-- Points per column (use purchased ranks, or active ranks if nothing was purchased, such as some inspect data)
@@ -2786,18 +2795,18 @@
 					local columns, total = Columns("ranksPurchased")
 					if total == 0 then columns, total = Columns("activeRank") end
 					local xs = {}
-					for x in pairs(columns) do tinsert(xs, x) end
+					for x in pairs(columns) do table.insert(xs, x) end
 					table.sort(xs)
 					if #xs == 0 then return nil end
 					if total == 0 then return "|cff8a8a90" .. L["No talents"] .. "|r" end
 					-- Split the columns into trees where the gap is much wider than the usual gap between columns
 					local gaps = {}
-					for i = 2, #xs do tinsert(gaps, xs[i] - xs[i - 1]) end
+					for i = 2, #xs do table.insert(gaps, xs[i] - xs[i - 1]) end
 					table.sort(gaps)
 					local usualGap = gaps[math.ceil(#gaps / 2)] or 0
 					local trees = {{points = 0, order = 1}}
 					for i, x in ipairs(xs) do
-						if i > 1 and xs[i] - xs[i - 1] > usualGap * 1.5 then tinsert(trees, {points = 0, order = #trees + 1}) end
+						if i > 1 and xs[i] - xs[i - 1] > usualGap * 1.5 then table.insert(trees, {points = 0, order = #trees + 1}) end
 						trees[#trees].points = trees[#trees].points + columns[x]
 					end
 					-- Name the trees (left to right)
@@ -2808,7 +2817,7 @@
 					table.sort(trees, function(x, y) if x.points ~= y.points then return x.points > y.points end return x.order < y.order end)
 					local parts = {}
 					for i, tree in ipairs(trees) do
-						if tree.points > 0 then tinsert(parts, (i == 1 and "|cffffffff" or "|cffa0a0a8") .. tree.name .. " " .. tree.points .. "|r") end
+						if tree.points > 0 then table.insert(parts, (i == 1 and "|cffffffff" or "|cffa0a0a8") .. tree.name .. " " .. tree.points .. "|r") end
 					end
 					return table.concat(parts, "    ")
 				end
@@ -2829,14 +2838,14 @@
 				end
 				local function RetailTalentSummary(unit, configID, isPlayer, classID)
 					-- Specialisation
-					local GetSpec = (C_SpecializationInfo and C_SpecializationInfo.GetSpecialization) or GetSpecialization
-					local GetSpecInfo = (C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo) or GetSpecializationInfo
+					local GetSpec = C_SpecializationInfo.GetSpecialization
+					local GetSpecInfo = C_SpecializationInfo.GetSpecializationInfo
 					local specID
 					if isPlayer then
 						local index = Try(GetSpec)
 						if type(index) == "number" and index > 0 then specID = Try(GetSpecInfo, index) end
 					else
-						if unit then specID = Try(GetInspectSpecialization, unit) end
+						if unit then specID = Try(C_SpecializationInfo.GetInspectSpecialization, unit) end
 						TalentDebug("unit:", unit, "spec from unit:", specID, "class:", classID)
 						-- The spec is only ever read live from the player (nothing is remembered from earlier cards, and the inspected spec number the game gives without the player can be wrong)
 					end
@@ -2853,10 +2862,10 @@
 						local subTreeIDs = {}
 						if isPlayer and C_ClassTalents and C_ClassTalents.GetActiveHeroTalentSpec then
 							local active = Try(C_ClassTalents.GetActiveHeroTalentSpec)
-							if active then tinsert(subTreeIDs, active) end
+							if active then table.insert(subTreeIDs, active) end
 						end
 						if #subTreeIDs == 0 and type(specID) == "number" and C_ClassTalents and C_ClassTalents.GetHeroTalentSpecsForClassSpec then
-							for void, id in ipairs(SafeTable(Try(C_ClassTalents.GetHeroTalentSpecsForClassSpec, configID, specID)) or {}) do tinsert(subTreeIDs, id) end
+							for void, id in ipairs(SafeTable(Try(C_ClassTalents.GetHeroTalentSpecsForClassSpec, configID, specID)) or {}) do table.insert(subTreeIDs, id) end
 						end
 						-- No spec: find the hero trees in the talent data itself (they do not need the spec or the player)
 						if #subTreeIDs == 0 and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo then
@@ -2866,7 +2875,7 @@
 								for void, nodeID in ipairs(SafeTable(Try(C_Traits.GetTreeNodes, Safe(treeID))) or {}) do
 									local node = SafeTable(Try(C_Traits.GetNodeInfo, configID, Safe(nodeID)))
 									local subTreeID = node and Safe(node.subTreeID)
-									if subTreeID and not seen[subTreeID] then seen[subTreeID] = true tinsert(subTreeIDs, subTreeID) end
+									if subTreeID and not seen[subTreeID] then seen[subTreeID] = true table.insert(subTreeIDs, subTreeID) end
 								end
 							end
 						end
@@ -2878,8 +2887,8 @@
 					end
 					if not specName and not heroName then return nil end
 					local parts = {}
-					if specName then tinsert(parts, (specIcon and ("|T" .. specIcon .. ":14:14:0:0|t ") or "") .. "|cffffffff" .. specName .. "|r") end
-					if heroName then tinsert(parts, "|cffa0a0a8" .. heroName .. "|r") end
+					if specName then table.insert(parts, (specIcon and ("|T" .. specIcon .. ":14:14:0:0|t ") or "") .. "|cffffffff" .. specName .. "|r") end
+					if heroName then table.insert(parts, "|cffa0a0a8" .. heroName .. "|r") end
 					return table.concat(parts, "    ")
 				end
 				-- Details for the card (each returns a list of short parts; anything the game hides or does not have is left out)
@@ -2894,9 +2903,9 @@
 					if GetCoinTextureString then return GetCoinTextureString(copper, fontSize) end
 					local gold, silver, bronze = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
 					local text = {}
-					if gold > 0 then tinsert(text, gold .. "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t") end
-					if silver > 0 then tinsert(text, silver .. "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t") end
-					if bronze > 0 or #text == 0 then tinsert(text, bronze .. "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t") end
+					if gold > 0 then table.insert(text, gold .. "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t") end
+					if silver > 0 then table.insert(text, silver .. "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t") end
+					if bronze > 0 or #text == 0 then table.insert(text, bronze .. "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t") end
 					return table.concat(text, " ")
 				end
 				-- Players: guild, relationship to you, PvP
@@ -2926,29 +2935,29 @@
 					-- Guild
 					if hasUnit then
 						local guildName, rankName = Safe(GetGuildInfo(unit))
-						if guildName and guildName ~= "" then tinsert(parts, "|cff40ff40" .. guildName .. "|r" .. (rankName and rankName ~= "" and (" " .. rankName) or "")) end
+						if guildName and guildName ~= "" then table.insert(parts, "|cff40ff40" .. guildName .. "|r" .. (rankName and rankName ~= "" and (" " .. rankName) or "")) end
 					end
 					-- Relationship to you
 					local relation = {}
 					if hasUnit and not Safe(UnitIsUnit(unit, "player")) then -- Nothing to say about your own character
-						if Safe(UnitInRaid(unit)) or Safe(UnitInParty(unit)) then tinsert(relation, L["In your group"]) end
-						if UnitIsInMyGuild and Safe(UnitIsInMyGuild(unit)) then tinsert(relation, L["Guildmate"]) end
+						if Safe(UnitInRaid(unit)) or Safe(UnitInParty(unit)) then table.insert(relation, L["In your group"]) end
+						if UnitIsInMyGuild and Safe(UnitIsInMyGuild(unit)) then table.insert(relation, L["Guildmate"]) end
 					end
-					if guid and C_FriendList and C_FriendList.IsFriend and Safe(C_FriendList.IsFriend(guid)) then tinsert(relation, L["Friend"]) end
-					if #relation > 0 then tinsert(parts, "|cff66bbff" .. table.concat(relation, ", ") .. "|r") end
+					if guid and C_FriendList and C_FriendList.IsFriend and Safe(C_FriendList.IsFriend(guid)) then table.insert(relation, L["Friend"]) end
+					if #relation > 0 then table.insert(parts, "|cff66bbff" .. table.concat(relation, ", ") .. "|r") end
 					-- PvP
 					if hasUnit then
 						local pvp = {}
-						if UnitIsPVPFreeForAll and Safe(UnitIsPVPFreeForAll(unit)) then tinsert(pvp, L["Free for all PvP"])
-						elseif Safe(UnitIsPVP(unit)) then tinsert(pvp, L["PvP"]) end
+						if UnitIsPVPFreeForAll and Safe(UnitIsPVPFreeForAll(unit)) then table.insert(pvp, L["Free for all PvP"])
+						elseif Safe(UnitIsPVP(unit)) then table.insert(pvp, L["PvP"]) end
 						if UnitPVPRank and GetPVPRankInfo then
 							local rank = Safe(UnitPVPRank(unit))
 							if type(rank) == "number" and rank >= 5 then
 								local rankName = Safe(GetPVPRankInfo(rank, unit))
-								if rankName and rankName ~= "" then tinsert(pvp, rankName) end
+								if rankName and rankName ~= "" then table.insert(pvp, rankName) end
 							end
 						end
-						if #pvp > 0 then tinsert(parts, "|cffff6060" .. table.concat(pvp, ", ") .. "|r") end
+						if #pvp > 0 then table.insert(parts, "|cffff6060" .. table.concat(pvp, ", ") .. "|r") end
 					end
 					return parts
 				end
@@ -2985,7 +2994,7 @@
 					void, void, void, itemLevel, void, void, void, void, void, void, sellPrice, void, void, bindType = Safe(GetInfo(itemLink))
 					local GetLevel = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
 					itemLevel = (GetLevel and Safe(GetLevel(itemLink))) or itemLevel
-					if type(itemLevel) == "number" and itemLevel > 0 then tinsert(parts, L["Item Level"] .. " |cffffffff" .. itemLevel .. "|r") end
+					if type(itemLevel) == "number" and itemLevel > 0 then table.insert(parts, L["Item Level"] .. " |cffffffff" .. itemLevel .. "|r") end
 					-- Binding (soulbound if the tooltip says so, otherwise how it binds)
 					local lines = TooltipLines(tooltip)
 					local bound
@@ -3001,20 +3010,20 @@
 						elseif bindType == 7 then bound = ITEM_BIND_TO_ACCOUNT -- (account-bound items such as heirlooms)
 						elseif bindType == 8 or bindType == 9 then bound = ITEM_BIND_TO_BNETACCOUNT or ITEM_BIND_TO_ACCOUNT end
 					end
-					if bound then tinsert(parts, bound) end
+					if bound then table.insert(parts, bound) end
 					-- Sell price
 					if type(sellPrice) == "number" then
 						if sellPrice > 0 then
-							tinsert(parts, L["Sells for"] .. " " .. CoinText(sellPrice))
+							table.insert(parts, L["Sells for"] .. " " .. CoinText(sellPrice))
 						else
-							tinsert(parts, Grey(L["Cannot be sold"]))
+							table.insert(parts, Grey(L["Cannot be sold"]))
 						end
 					end
 					-- Item set (the tooltip line with the set name and pieces, such as "Battlegear of Might (2/8)")
 					for void, text in ipairs(lines) do
 						local setName, have, total = text:match("^(.-) %((%d+)/(%d+)%)$")
 						if setName and setName ~= "" then
-							tinsert(parts, "|cffffd100" .. L["Set"] .. ": " .. setName .. " (" .. have .. "/" .. total .. ")|r")
+							table.insert(parts, "|cffffd100" .. L["Set"] .. ": " .. setName .. " (" .. have .. "/" .. total .. ")|r")
 							break
 						end
 					end
@@ -3023,8 +3032,8 @@
 				-- Spells: rank
 				local function SpellDetails(spellID)
 					local parts = {}
-					local subtext = Safe((C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(spellID)) or (GetSpellSubtext and GetSpellSubtext(spellID)))
-					if type(subtext) == "string" and subtext ~= "" then tinsert(parts, subtext) end
+					local subtext = Safe(C_Spell.GetSpellSubtext(spellID))
+					if type(subtext) == "string" and subtext ~= "" then table.insert(parts, subtext) end
 					return parts
 				end
 				-- Buffs and debuffs: who cast it
@@ -3038,13 +3047,13 @@
 					end
 					if type(sourceUnit) ~= "string" or not UnitExists(sourceUnit) then return parts end
 					if Safe(UnitIsUnit(sourceUnit, "player")) then
-						tinsert(parts, L["Cast by"] .. " |cffffffff" .. L["You"] .. "|r")
+						table.insert(parts, L["Cast by"] .. " |cffffffff" .. L["You"] .. "|r")
 					else
 						local name = Safe(UnitName(sourceUnit))
 						if name then
 							local classFile = Safe(UnitIsPlayer(sourceUnit)) and Safe(select(2, UnitClass(sourceUnit)))
 							local color = classFile and RAID_CLASS_COLORS[classFile]
-							tinsert(parts, L["Cast by"] .. " " .. (color and string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, name) or ("|cffffffff" .. name .. "|r")))
+							table.insert(parts, L["Cast by"] .. " " .. (color and string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, name) or ("|cffffffff" .. name .. "|r")))
 						end
 					end
 					return parts
@@ -3084,43 +3093,43 @@
 					if type(level) == "number" and level > 0 then
 						local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
 						local text = L["Level"] .. " " .. level
-						tinsert(parts, color and string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, text) or text)
+						table.insert(parts, color and string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, text) or text)
 					end
 					local complete
 					if C_QuestLog.IsComplete then complete = Safe(C_QuestLog.IsComplete(questID)) else complete = info and info.isComplete end
-					if complete then tinsert(parts, "|cff40ff40" .. L["Complete"] .. "|r") end
+					if complete then table.insert(parts, "|cff40ff40" .. L["Complete"] .. "|r") end
 					-- Group size, elite, dungeon and so on
 					local tag = C_QuestLog.GetQuestTagInfo and SafeTable(C_QuestLog.GetQuestTagInfo(questID)) or info and info.tagName and {tagName = info.tagName}
 					local tagName = tag and Safe(tag.tagName)
 					if type(tagName) == "string" and tagName ~= "" then
-						tinsert(parts, "|cffff9020" .. tagName .. ((suggestedGroup > 1) and (" (" .. suggestedGroup .. ")") or "") .. "|r")
+						table.insert(parts, "|cffff9020" .. tagName .. ((suggestedGroup > 1) and (" (" .. suggestedGroup .. ")") or "") .. "|r")
 					elseif suggestedGroup > 1 then
-						tinsert(parts, "|cffff9020" .. L["Group"] .. " (" .. suggestedGroup .. ")|r")
+						table.insert(parts, "|cffff9020" .. L["Group"] .. " (" .. suggestedGroup .. ")|r")
 					end
 					-- Rewards (money, experience, items and item choices)
 					local rewards = {}
 					local money = GetQuestLogRewardMoney and Safe(GetQuestLogRewardMoney(questID))
-					if type(money) == "number" and money > 0 then tinsert(rewards, CoinText(money)) end
+					if type(money) == "number" and money > 0 then table.insert(rewards, CoinText(money)) end
 					local xp = GetQuestLogRewardXP and Safe(GetQuestLogRewardXP(questID))
-					if type(xp) == "number" and xp > 0 then tinsert(rewards, xp .. " " .. L["XP"]) end
+					if type(xp) == "number" and xp > 0 then table.insert(rewards, xp .. " " .. L["XP"]) end
 					local function ItemIcons(count, getInfo)
 						local icons = {}
 						count = Safe(count)
 						for i = 1, type(count) == "number" and count or 0 do
 							local void, texture, number = Safe(getInfo(i, questID))
-							if texture then tinsert(icons, "|T" .. texture .. ":14:14|t" .. ((type(number) == "number" and number > 1) and ("x" .. number) or "")) end
+							if texture then table.insert(icons, "|T" .. texture .. ":14:14|t" .. ((type(number) == "number" and number > 1) and ("x" .. number) or "")) end
 						end
 						return table.concat(icons, " ")
 					end
 					if GetNumQuestLogRewards and GetQuestLogRewardInfo then
 						local icons = ItemIcons(GetNumQuestLogRewards(questID), GetQuestLogRewardInfo)
-						if icons ~= "" then tinsert(rewards, icons) end
+						if icons ~= "" then table.insert(rewards, icons) end
 					end
 					if GetNumQuestLogChoices and GetQuestLogChoiceInfo then
 						local icons = ItemIcons(GetNumQuestLogChoices(questID), GetQuestLogChoiceInfo)
-						if icons ~= "" then tinsert(rewards, L["Choose"] .. " " .. icons) end
+						if icons ~= "" then table.insert(rewards, L["Choose"] .. " " .. icons) end
 					end
-					if #rewards > 0 then tinsert(parts, L["Rewards"] .. ": " .. table.concat(rewards, "  ")) end
+					if #rewards > 0 then table.insert(parts, L["Rewards"] .. ": " .. table.concat(rewards, "  ")) end
 					return parts
 				end
 				-- Show the talent summary on the card (other players are inspected first)
@@ -3442,7 +3451,7 @@
 							realm = realm:gsub("[)]", "") -- Remove closing parentheses
 						end
 						-- print(realm) -- Debug
-						local armoryLink = LeaPlusLC.BlizzardLock .. strlower(realm) .. "/" .. strlower(name)
+						local armoryLink = LeaPlusLC.BlizzardLock .. string.lower(realm) .. "/" .. string.lower(name)
 						realm = realm:gsub("-", " ") -- Replace hyphen with space
 						local playerColor = {color.r, color.g, color.b}
 						local playerLevel = Safe(UnitLevel(unitFocus))
@@ -3520,12 +3529,12 @@
 							if name then
 								local details = {}
 								local typeName = petType and _G["BATTLE_PET_NAME_" .. petType]
-								if type(typeName) == "string" then tinsert(details, typeName) end
+								if type(typeName) == "string" then table.insert(details, typeName) end
 								-- Cooldown and how many rounds it lasts
 								if C_PetBattles and C_PetBattles.GetAbilityInfoByID then
 									local void, void, void, cooldown, void, turns = Safe(C_PetBattles.GetAbilityInfoByID(abilityID))
-									if type(cooldown) == "number" and cooldown > 0 then tinsert(details, L["Cooldown"] .. " |cffffffff" .. cooldown .. "|r " .. L["rounds"]) end
-									if type(turns) == "number" and turns > 1 then tinsert(details, L["Lasts"] .. " |cffffffff" .. turns .. "|r " .. L["rounds"]) end
+									if type(cooldown) == "number" and cooldown > 0 then table.insert(details, L["Cooldown"] .. " |cffffffff" .. cooldown .. "|r " .. L["rounds"]) end
+									if type(turns) == "number" and turns > 1 then table.insert(details, L["Lasts"] .. " |cffffffff" .. turns .. "|r " .. L["rounds"]) end
 								end
 								ShowIDCard({kind = L["Pet ability"], name = name, id = abilityID, url = "https://" .. LeaPlusLC.WowheadLock .. "/pet-ability=" .. abilityID, icon = icon, color = colorSpell, details = details})
 								return
@@ -3544,12 +3553,12 @@
 								end
 								local details = {Collected(isCollected)}
 								if isFactionSpecific then
-									if faction == 0 and FACTION_HORDE then tinsert(details, "|cffff6060" .. FACTION_HORDE .. "|r")
-									elseif faction == 1 and FACTION_ALLIANCE then tinsert(details, "|cff66bbff" .. FACTION_ALLIANCE .. "|r") end
+									if faction == 0 and FACTION_HORDE then table.insert(details, "|cffff6060" .. FACTION_HORDE .. "|r")
+									elseif faction == 1 and FACTION_ALLIANCE then table.insert(details, "|cff66bbff" .. FACTION_ALLIANCE .. "|r") end
 								end
 								local text = {}
-								if type(description) == "string" and description ~= "" then tinsert(text, description) end
-								if type(source) == "string" and source ~= "" then tinsert(text, source) end
+								if type(description) == "string" and description ~= "" then table.insert(text, description) end
+								if type(source) == "string" and source ~= "" then table.insert(text, source) end
 								ShowIDCard({sounds = spellID and {spellID = spellID}, kind = L["Mount"], name = name, id = spellID, note = L["Mount ID"] .. " |cffffffff" .. mountID .. "|r", url = "https://" .. LeaPlusLC.WowheadLock .. "/spell=" .. spellID, icon = icon, color = colorMount, view = {mode = "display", displayID = displayID, text = #text > 0 and table.concat(text, "\n\n") or nil}, details = details})
 								return
 							end
@@ -3564,23 +3573,23 @@
 								if petID then
 									local void, customName, level, void, void, ownDisplayID = Safe(C_PetJournal.GetPetInfoByPetID(petID))
 									if type(ownDisplayID) == "number" and ownDisplayID > 0 then displayID = ownDisplayID end
-									if type(level) == "number" and level > 0 then tinsert(details, L["Level"] .. " |cffffffff" .. level .. "|r") end
-									if type(customName) == "string" and customName ~= "" then tinsert(details, "|cffffffff\"" .. customName .. "\"|r") end
+									if type(level) == "number" and level > 0 then table.insert(details, L["Level"] .. " |cffffffff" .. level .. "|r") end
+									if type(customName) == "string" and customName ~= "" then table.insert(details, "|cffffffff\"" .. customName .. "\"|r") end
 									local rarity = Safe(select(5, C_PetJournal.GetPetStats(petID)))
 									local qualityColor = type(rarity) == "number" and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[rarity - 1]
 									if qualityColor then color = {qualityColor.r, qualityColor.g, qualityColor.b} end
 								end
 								local typeName = petType and _G["BATTLE_PET_NAME_" .. petType]
-								if type(typeName) == "string" then tinsert(details, typeName) end
+								if type(typeName) == "string" then table.insert(details, typeName) end
 								local numCollected, limit = Safe(C_PetJournal.GetNumCollectedInfo(speciesID))
 								if type(numCollected) == "number" and type(limit) == "number" then
-									tinsert(details, numCollected > 0 and ("|cff40ff40" .. L["Collected"] .. " " .. numCollected .. "/" .. limit .. "|r") or Grey(L["Not collected"]))
+									table.insert(details, numCollected > 0 and ("|cff40ff40" .. L["Collected"] .. " " .. numCollected .. "/" .. limit .. "|r") or Grey(L["Not collected"]))
 								end
-								if canBattle == false then tinsert(details, Grey(L["Cannot battle"])) end
-								if isTradeable == false then tinsert(details, Grey(L["Cannot be traded"])) end
+								if canBattle == false then table.insert(details, Grey(L["Cannot battle"])) end
+								if isTradeable == false then table.insert(details, Grey(L["Cannot be traded"])) end
 								local text = {}
-								if type(description) == "string" and description ~= "" then tinsert(text, description) end
-								if type(source) == "string" and source ~= "" then tinsert(text, source) end
+								if type(description) == "string" and description ~= "" then table.insert(text, description) end
+								if type(source) == "string" and source ~= "" then table.insert(text, source) end
 								ShowIDCard({sounds = (npcID or displayID) and {npcID = npcID, displayID = displayID, name = name} or nil, kind = L["Pet"], name = name, id = speciesID, url = (type(npcID) == "number" and npcID > 0) and ("https://" .. LeaPlusLC.WowheadLock .. "/npc=" .. npcID) or nil, icon = icon, color = color, nameColor = color, view = {mode = "display", displayID = displayID, text = #text > 0 and table.concat(text, "\n\n") or nil}, details = details})
 								return
 							end
@@ -3593,7 +3602,7 @@
 								local nameColor = qualityColor and {qualityColor.r, qualityColor.g, qualityColor.b} or {1, 1, 1}
 								local details = {Collected(PlayerHasToy and Safe(PlayerHasToy(itemID)))}
 								local link = C_ToyBox.GetToyLink and Safe(C_ToyBox.GetToyLink(itemID))
-								if link then for void, part in ipairs(ItemDetails(link)) do tinsert(details, part) end end
+								if link then for void, part in ipairs(ItemDetails(link)) do table.insert(details, part) end end
 								ShowIDCard({sounds = {itemID = itemID}, kind = L["Toy"], name = name, id = itemID, url = "https://" .. LeaPlusLC.WowheadLock .. "/item=" .. itemID, icon = icon, color = nameColor, nameColor = nameColor, details = details})
 								return
 							end
@@ -3603,15 +3612,15 @@
 							local id, name, points, completed, month, day, year, void, void, icon, rewardText, isGuild, void, void, isStatistic = Safe(GetAchievementInfo(achievementID))
 							if id and name then
 								local details = {}
-								if type(points) == "number" and points > 0 then tinsert(details, L["Points"] .. " |cffffffff" .. points .. "|r") end
+								if type(points) == "number" and points > 0 then table.insert(details, L["Points"] .. " |cffffffff" .. points .. "|r") end
 								if completed then
 									local date = (FormatShortDate and day and month and year) and Safe(FormatShortDate(day, month, year)) or nil
-									tinsert(details, "|cff40ff40" .. L["Complete"] .. (date and (" " .. date) or "") .. "|r")
+									table.insert(details, "|cff40ff40" .. L["Complete"] .. (date and (" " .. date) or "") .. "|r")
 								elseif not isStatistic then
-									tinsert(details, Grey(L["Not complete"]))
+									table.insert(details, Grey(L["Not complete"]))
 								end
-								if isGuild then tinsert(details, "|cff40ff40" .. L["Guild"] .. "|r") end
-								if type(rewardText) == "string" and rewardText ~= "" then tinsert(details, "|cffffd100" .. rewardText .. "|r") end
+								if isGuild then table.insert(details, "|cff40ff40" .. L["Guild"] .. "|r") end
+								if type(rewardText) == "string" and rewardText ~= "" then table.insert(details, "|cffffd100" .. rewardText .. "|r") end
 								local kind = isStatistic and L["Statistic"] or L["Achievement"]
 								ShowIDCard({kind = kind, name = name, id = id, url = "https://" .. LeaPlusLC.WowheadLock .. (isStatistic and "/statistic=" or "/achievement=") .. id, icon = icon, color = colorAchievement, details = details})
 								return
@@ -3696,7 +3705,7 @@
 								for i = hovered, 1, -1 do
 									local text = Safe(_G["QuestWatchLine" .. i]:GetText())
 									if type(text) == "string" then
-										text = strtrim((text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+										text = string.trim((text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
 										if titles[text] then questID, questTitle = titles[text], text break end
 									end
 								end
@@ -3767,8 +3776,8 @@
 						if auraTitle then
 							local auraUnits = {}
 							local tipUnit = Safe(select(2, tooltip:GetUnit()))
-							if tipUnit then tinsert(auraUnits, tipUnit) end
-							for void, unit in ipairs({"player", "target", "focus", "pet", "party1", "party2", "party3", "party4"}) do tinsert(auraUnits, unit) end
+							if tipUnit then table.insert(auraUnits, tipUnit) end
+							for void, unit in ipairs({"player", "target", "focus", "pet", "party1", "party2", "party3", "party4"}) do table.insert(auraUnits, unit) end
 							for void, unit in ipairs(auraUnits) do
 								if UnitExists(unit) then
 									for void, auraType in ipairs({"Buff", "Debuff"}) do
@@ -3868,7 +3877,7 @@
 						local armoryLink
 						if not isForever and GameLocale ~= "zhCN" and playerName and playerName ~= "" then
 							local realmSlug = ((playerRealm and playerRealm ~= "") and playerRealm or Safe(GetNormalizedRealmName()) or ""):gsub("(%l)(%u)", "%1-%2"):gsub("'", ""):gsub(" ", "-")
-							armoryLink = LeaPlusLC.BlizzardLock .. strlower(realmSlug) .. "/" .. strlower(playerName)
+							armoryLink = LeaPlusLC.BlizzardLock .. string.lower(realmSlug) .. "/" .. string.lower(playerName)
 						end
 						local coords = classFile and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[classFile]
 						local subText = localizedClass and (localizedClass .. "    " .. realmText) or realmText
@@ -3898,7 +3907,7 @@
 							if done then break end
 							local auraName, auraID, auraIcon = aura and Safe(aura.name), aura and Safe(aura.spellId), aura and Safe(aura.icon)
 							if auraName and auraID and auraIcon then
-								tinsert(auras, {auraType = auraType, name = auraName, spellID = auraID, icon = auraIcon, source = Safe(aura.sourceUnit)})
+								table.insert(auras, {auraType = auraType, name = auraName, spellID = auraID, icon = auraIcon, source = Safe(aura.sourceUnit)})
 							end
 						end
 					end
@@ -4197,9 +4206,9 @@
 			}
 
 			-- Upvalues
-			local IsActionInRange, IsUsableAction, GetActionInfo, GetMacroInfo, GetMacroSpell = IsActionInRange, IsUsableAction, GetActionInfo, GetMacroInfo, GetMacroSpell
-			local IsSpellUsable = C_Spell and C_Spell.IsSpellUsable or IsUsableSpell
-			local hooksecurefunc, pairs, strsub, issecretvalue = hooksecurefunc, pairs, strsub, issecretvalue
+			local IsActionInRange, IsUsableAction, GetActionInfo, GetMacroInfo, GetMacroSpell = C_ActionBar.IsActionInRange, C_ActionBar.IsUsableAction, GetActionInfo, GetMacroInfo, GetMacroSpell
+			local IsSpellUsable = C_Spell.IsSpellUsable
+			local hooksecurefunc, pairs, strsub, issecretvalue = hooksecurefunc, pairs, string.sub, issecretvalue
 
 			-- Function to check for secret values (secret values can never be compared or tested)
 			local function IsSecret(a, b, c)
@@ -4372,7 +4381,7 @@
 					local slot = button.action
 					if not IsSecret(slot) and slot and dirtySlots[slot] then UpdateActionButton(button) end
 				end)
-				wipe(dirtySlots)
+				table.wipe(dirtySlots)
 			end
 			usableFrame:RegisterEvent("ACTION_USABLE_CHANGED")
 			usableFrame:SetScript("OnEvent", function(self, event, changes)
@@ -4624,7 +4633,7 @@
 			MakeKeyButton("LeaPlusGlobalKeyRecentChat", function() LeaPlusLC:ToggleRecentChat() end)
 			MakeKeyButton("LeaPlusGlobalKeyMountSpecial", function()
 				if C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Chat) then return end
-				DoEmote("mountspecial")
+				C_ChatInfo.PerformEmote("mountspecial")
 			end)
 
 			-- Keys (var is the saved setting, button is the button the key clicks, the flare buttons are created in the flares section above)
@@ -4904,7 +4913,7 @@
 			if LeaPlusLC["SetEditModeLayout"] == "On" then
 
 				local function TryApplyLayout()
-					local wanted = strtrim(tostring(LeaPlusLC["EditModeLayoutName"] or "")):lower()
+					local wanted = string.trim(tostring(LeaPlusLC["EditModeLayoutName"] or "")):lower()
 					if wanted == "" then return true end
 					if not EditModeManagerFrame or not EditModeManagerFrame.layoutInfo then return false end
 					local layouts = EditModeManagerFrame:GetLayouts()
@@ -4945,7 +4954,7 @@
 			local function SetEditModeName()
 				local LayoutText = LayoutBox:GetText()
 				if LayoutText and LayoutText ~= "" then
-					LeaPlusLC["EditModeLayoutName"] = strtrim(LayoutBox:GetText())
+					LeaPlusLC["EditModeLayoutName"] = string.trim(LayoutBox:GetText())
 				else
 					LeaPlusLC["EditModeLayoutName"] = ""
 				end
@@ -5019,6 +5028,7 @@
 					local groupInvitePopUp = StaticPopup_FindVisible("GROUP_INVITE_CONFIRMATION")
 					if groupInvitePopUp and groupInvitePopUp.data then
 						local void, name, guid = GetInviteConfirmationInfo(groupInvitePopUp.data)
+						if not canaccessvalue(name) or not canaccessvalue(guid) then return end
 						if LeaPlusLC:FriendCheck(name, guid) then
 							return
 						else
@@ -5056,7 +5066,7 @@
 				if LeaPlusLC["NoFriendRequests"] == "On" then
 					for i = BNGetNumFriendInvites(), 1, -1 do
 						local inviteInfo = C_BattleNet.GetFriendInviteInfo(i)
-						if inviteInfo.inviteID and inviteInfo.accountName then
+						if inviteInfo and inviteInfo.inviteID and inviteInfo.accountName then
 							BNDeclineFriendInvite(inviteInfo.inviteID)
 							C_Timer.After(0.1, function()
 								LeaPlusLC:Print(L["A friend request from"] .. " " .. inviteInfo.accountName .. " " .. L["was automatically declined."])
@@ -5095,6 +5105,7 @@
 			-- Handler for event
 			local frame = CreateFrame("FRAME")
 			frame:SetScript("OnEvent", function(self, event, arg1)
+				if not canaccessvalue(arg1) then return end
 				if not LeaPlusLC:FriendCheck(arg1) then
 					CancelDuel()
 					StaticPopup_Hide("DUEL_REQUESTED")
@@ -5126,8 +5137,10 @@
 			-- Handler for event
 			local frame = CreateFrame("FRAME")
 			frame:SetScript("OnEvent", function(self, event, arg1)
+				if not canaccessvalue(arg1) then return end
 				if not LeaPlusLC:FriendCheck(arg1) then
 					C_PetBattles.CancelPVPDuel()
+					StaticPopup_Hide("PET_BATTLE_PVP_DUEL_REQUESTED")
 					return
 				end
 			end)
@@ -5153,26 +5166,36 @@
 
 		do
 
-			-- Function to set option
-			local function RoleFunc()
-				if LeaPlusLC["AutoConfirmRole"] == "On" then
-					LFDRoleCheckPopupAcceptButton:SetScript("OnShow", function()
-						local leader, leaderGUID  = "", ""
-						for i = 1, GetNumSubgroupMembers() do
-							if UnitIsGroupLeader("party" .. i) then
-								leader = UnitName("party" .. i)
-								if not canaccessvalue(leader) then return end
-								leaderGUID = UnitGUID("party" .. i)
-								if not canaccessvalue(leaderGUID) then return end
-								break
-							end
-						end
-						if LeaPlusLC:FriendCheck(leader, leaderGUID) then
+			-- Function to accept the role check if your group leader is a friend (the leader is found in your party or raid, and
+			-- nothing is accepted if you're the leader yourself)
+			local function AcceptRoleCheck()
+				if LeaPlusLC["AutoConfirmRole"] ~= "On" then return end
+				local inRaid = IsInRaid()
+				local unitType, count = inRaid and "raid" or "party", inRaid and GetNumGroupMembers() or GetNumSubgroupMembers()
+				local myGUID = UnitGUID("player")
+				if not canaccessvalue(myGUID) then return end
+				for i = 1, count do
+					local unit = unitType .. i
+					local isLeader = UnitIsGroupLeader(unit)
+					if not canaccessvalue(isLeader) then return end
+					if isLeader then
+						local leader, leaderGUID = UnitName(unit), UnitGUID(unit)
+						if not canaccessvalue(leader) or not canaccessvalue(leaderGUID) then return end
+						if leader and leaderGUID ~= myGUID and LeaPlusLC:FriendCheck(leader, leaderGUID) then
 							LFDRoleCheckPopupAcceptButton:Click()
 						end
-					end)
-				else
-					LFDRoleCheckPopupAcceptButton:SetScript("OnShow", nil)
+						return
+					end
+				end
+			end
+
+			-- Function to set option (the accept button is hooked once, the first time the option is enabled, rather than having its
+			-- script replaced, and the hook checks the option each time)
+			local hooked
+			local function RoleFunc()
+				if LeaPlusLC["AutoConfirmRole"] == "On" and not hooked then
+					LFDRoleCheckPopupAcceptButton:HookScript("OnShow", AcceptRoleCheck)
+					hooked = true
 				end
 			end
 
@@ -5188,19 +5211,29 @@
 
 		do
 
+			-- Function to check if you can invite (you're ungrouped, group leader or assistant)
+			local function CanInvite()
+				if not UnitExists("party1") then return true end
+				local isLeader, isAssistant = UnitIsGroupLeader("player"), UnitIsGroupAssistant("player")
+				if not canaccessvalue(isLeader) or not canaccessvalue(isAssistant) then return end
+				return isLeader or isAssistant
+			end
+
 			local frame = CreateFrame("FRAME")
 			frame:SetScript("OnEvent", function(self, event, arg1, arg2, ...)
 				if not canaccessvalue(arg1) or not canaccessvalue(arg2) then return end
-				if (not UnitExists("party1") or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) and strlower(strtrim(arg1)) == strlower(LeaPlusLC["InvKey"]) then
+				-- (the keyword is checked first, so nothing else is looked up for other whispers)
+				if string.lower(string.trim(arg1)) == string.lower(LeaPlusLC["InvKey"]) and CanInvite() then
 					if not LeaPlusLC:IsInLFGQueue() then
 						if event == "CHAT_MSG_WHISPER" then
 							local void, void, void, void, void, void, void, void, void, guid = ...
+							if not canaccessvalue(guid) then guid = nil end
 							if LeaPlusLC:FriendCheck(arg2, guid) or LeaPlusLC["InviteFriendsOnly"] == "Off" then
 								-- If whisper name is same realm, remove realm name
 								local theWhisperName, theWhisperRealm = strsplit("-", arg2, 2)
 								if theWhisperRealm then
 									local void, theCharRealm = UnitFullName("player")
-									if theCharRealm then
+									if theCharRealm and canaccessvalue(theCharRealm) then
 										if theWhisperRealm == theCharRealm then arg2 = theWhisperName end
 									end
 								end
@@ -5210,15 +5243,12 @@
 							end
 						elseif event == "CHAT_MSG_BN_WHISPER" then
 							local presenceID = select(11, ...)
-							if presenceID and BNIsFriend(presenceID) then
-								local index = BNGetFriendIndex(presenceID)
-								if index then
-									local accountInfo = C_BattleNet.GetFriendAccountInfo(index)
-									local gameAccountInfo = accountInfo.gameAccountInfo
-									local gameAccountID = gameAccountInfo.gameAccountID
-									if gameAccountID then
-										C_BattleNet.InviteFriend(gameAccountID)
-									end
+							if presenceID and canaccessvalue(presenceID) then
+								-- Invite the Battle.net friend's game account (nothing is done if they aren't a friend or aren't in the game)
+								local accountInfo = C_BattleNet.GetAccountInfoByID(presenceID)
+								local gameAccountID = accountInfo and accountInfo.isFriend and accountInfo.gameAccountInfo and accountInfo.gameAccountInfo.gameAccountID
+								if gameAccountID then
+									C_BattleNet.InviteFriend(gameAccountID)
 								end
 							end
 						end
@@ -5258,14 +5288,16 @@
 
 			-- Function to show the keyword in the option tooltip
 			local function SetKeywordTip()
-				LeaPlusCB["InviteFromWhisper"].tiptext = gsub(LeaPlusCB["InviteFromWhisper"].tiptext, "(|cffffffff)[^|]*(|r)",  "%1" .. LeaPlusLC["InvKey"] .. "%2")
+				local key = string.gsub(LeaPlusLC["InvKey"], "%%", "%%%%") -- (a % in the keyword is kept as it is)
+				LeaPlusCB["InviteFromWhisper"].tiptext = string.gsub(LeaPlusCB["InviteFromWhisper"].tiptext, "(|cffffffff)[^|]*(|r)",  "%1" .. key .. "%2")
 			end
 
 			-- Function to save the keyword
 			local function SetInvKey()
-				local keytext = KeyBox:GetText()
-				if keytext and keytext ~= "" then
-					LeaPlusLC["InvKey"] = strtrim(KeyBox:GetText())
+				-- (a | is removed, as the game doubles a | typed in a whisper so the keyword could never match)
+				local keytext = string.trim((string.gsub(KeyBox:GetText() or "", "|", "")))
+				if keytext ~= "" then
+					LeaPlusLC["InvKey"] = keytext
 				else
 					LeaPlusLC["InvKey"] = "inv"
 				end
@@ -5310,8 +5342,10 @@
 				InvPanel:Hide(); InvPanel:Show()
 			end)
 
-			-- Ensure keyword is a string on startup
-			LeaPlusLC["InvKey"] = tostring(LeaPlusLC["InvKey"]) or "inv"
+			-- Ensure keyword is a string on startup (without a |, as the game doubles a | typed in a whisper so the keyword could never match)
+			LeaPlusLC["InvKey"] = string.trim((string.gsub(tostring(LeaPlusLC["InvKey"] or "inv"), "|", "")))
+			if LeaPlusLC["InvKey"] == "" then LeaPlusLC["InvKey"] = "inv" end
+			SetKeywordTip()
 
 			-- Set editbox value when shown
 			KeyBox:HookScript("OnShow", function()
@@ -5336,18 +5370,20 @@
 		end
 
 		----------------------------------------------------------------------
-		--	Party from friends (no reload required)
+		--	Party from friends and block party invites (no reload required)
 		----------------------------------------------------------------------
 
 		do
 
+			-- Both options use the same invite event, so they share one handler and the friend check is done once per invite
 			local frame = CreateFrame("FRAME")
 			frame:SetScript("OnEvent", function(self, event, arg1, ...)
-
-				-- If a friend, accept if you're accepting friends and not queued
-				local void, void, void, void, void, guid = ...
-				if (LeaPlusLC["AcceptPartyFriends"] == "On" and LeaPlusLC:FriendCheck(arg1, guid)) then
-					if not LeaPlusLC:IsInLFGQueue() then
+				local tank, healer, damage, void, void, guid = ... -- (the inviter's GUID comes after the roles, realm and multiple roles values)
+				if LeaPlusLC:FriendCheck(arg1, guid) then
+					-- A friend: accept if you're accepting friends, not queued or listed in Premade Groups, and accepting won't remove you from
+					-- a queue (an invite that asks you to choose a role is left for you to answer, as accepting it here would choose no role,
+					-- and joining a group takes your listing down)
+					if LeaPlusLC["AcceptPartyFriends"] == "On" and not (tank or healer or damage) and not LeaPlusLC:IsInLFGQueue() and not C_LFGList.HasActiveEntryInfo() and not WillAcceptInviteRemoveQueues() then
 						AcceptGroup()
 						StaticPopup_ForEachShownDialog(function(self)
 							if self.which == "PARTY_INVITE" then
@@ -5364,65 +5400,34 @@
 						if QuestSessionManager.ConfirmInviteToGroupReceivedDialog.ButtonContainer.Confirm:IsShown() then
 							QuestSessionManager.ConfirmInviteToGroupReceivedDialog.ButtonContainer.Confirm:Click()
 						end
-						return
+					end
+				elseif LeaPlusLC["NoPartyInvites"] == "On" then
+					-- Not a friend and you're blocking invites: decline
+					DeclineGroup()
+					StaticPopup_Hide("PARTY_INVITE")
+					StaticPopup_Hide("PARTY_INVITE_XREALM")
+					-- Hide the invite with role choices (the game shows it instead of the party invite when the group can choose roles,
+					-- such as a group from the group finder, so it would otherwise stay on screen after the invite was declined)
+					if LFGInvitePopup and LFGInvitePopup:IsShown() then StaticPopupSpecial_Hide(LFGInvitePopup) end
+					-- Decline invite to party sync group request
+					if QuestSessionManager.ConfirmInviteToGroupReceivedDialog.ButtonContainer.Decline:IsShown() then
+						QuestSessionManager.ConfirmInviteToGroupReceivedDialog.ButtonContainer.Decline:Click()
 					end
 				end
-				return
-
 			end)
 
-			-- Function to set event
+			-- Function to set event (while either option is enabled)
 			local function SetEvent()
-				if LeaPlusLC["AcceptPartyFriends"] == "On" then
+				if LeaPlusLC["AcceptPartyFriends"] == "On" or LeaPlusLC["NoPartyInvites"] == "On" then
 					frame:RegisterEvent("PARTY_INVITE_REQUEST")
 				else
 					frame:UnregisterEvent("PARTY_INVITE_REQUEST")
 				end
 			end
 
-			-- Set event on startup if enabled and when option is clicked
-			if LeaPlusLC["AcceptPartyFriends"] == "On" then SetEvent() end
+			-- Set event on startup if enabled and when either option is clicked
+			if LeaPlusLC["AcceptPartyFriends"] == "On" or LeaPlusLC["NoPartyInvites"] == "On" then SetEvent() end
 			LeaPlusCB["AcceptPartyFriends"]:HookScript("OnClick", SetEvent)
-
-		end
-		----------------------------------------------------------------------
-		--	Block party invites (no reload required)
-		----------------------------------------------------------------------
-
-		do
-
-			local frame = CreateFrame("FRAME")
-			frame:SetScript("OnEvent", function(self, event, arg1, ...)
-				-- If not a friend and you're blocking invites, decline
-				local void, void, void, void, void, guid = ...
-				if LeaPlusLC["NoPartyInvites"] == "On" then
-					if LeaPlusLC:FriendCheck(arg1, guid) then
-						return
-					else
-						DeclineGroup()
-						StaticPopup_Hide("PARTY_INVITE")
-						StaticPopup_Hide("PARTY_INVITE_XREALM")
-						-- Decline invite to party sync group request
-						if QuestSessionManager.ConfirmInviteToGroupReceivedDialog.ButtonContainer.Decline:IsShown() then
-							QuestSessionManager.ConfirmInviteToGroupReceivedDialog.ButtonContainer.Decline:Click()
-						end
-						return
-					end
-				end
-				return
-			end)
-
-			-- Function to set event
-			local function SetEvent()
-				if LeaPlusLC["NoPartyInvites"] == "On" then
-					frame:RegisterEvent("PARTY_INVITE_REQUEST")
-				else
-					frame:UnregisterEvent("PARTY_INVITE_REQUEST")
-				end
-			end
-
-			-- Set event on startup if enabled and when option is clicked
-			if LeaPlusLC["NoPartyInvites"] == "On" then SetEvent() end
 			LeaPlusCB["NoPartyInvites"]:HookScript("OnClick", SetEvent)
 
 		end
@@ -5842,7 +5847,7 @@
 				if secret then
 					f.expiry:SetText("")
 				else
-					f.expiry:SetText(L["Expires in"] .. " " .. format("%d:%02d", math.floor(timeLeft / 60), math.floor(timeLeft % 60)))
+					f.expiry:SetText(L["Expires in"] .. " " .. string.format("%d:%02d", math.floor(timeLeft / 60), math.floor(timeLeft % 60)))
 				end
 
 			end
@@ -7083,7 +7088,7 @@
 
 				-- Start again (the model has been reset or shows someone else)
 				local function Reset(newMode)
-					wipe(slotInfo) wipe(hiddenSlots) wipe(nudeSaved)
+					table.wipe(slotInfo) table.wipe(hiddenSlots) table.wipe(nudeSaved)
 					SetMode(newMode)
 					Refresh(true)
 				end
@@ -7145,7 +7150,7 @@
 					column:SetPoint(anchor, DressUpFrame, anchor, x, y)
 					column:SetWidth(38)
 					column.count = 0
-					tinsert(columns, column)
+					table.insert(columns, column)
 					return column
 				end
 				local leftColumn = MakeColumn("TOPLEFT", 8, -64)
@@ -7183,7 +7188,7 @@
 					PaperDollButton(slotBtn, 30)
 					AddSlotFrame(slotBtn, column)
 					slotBtn.slotID = slotID
-					slotBtn.label = _G[strupper(slotName)] or slotName
+					slotBtn.label = _G[string.upper(slotName)] or slotName
 					slotBtn.emptyTexture = emptyTexture or ("Interface\\Icons\\" .. fallbackIcon)
 					slotBtn:SetPoint("TOP", column, "TOP", 0, -4 - step * column.count)
 					column.count = column.count + 1
@@ -7212,8 +7217,8 @@
 					slotBtn:SetScript("OnLeave", GameTooltip_Hide)
 
 					-- Add slot button to table
-					tinsert(buttons, slotBtn)
-					tinsert(slotOrder, slotID)
+					table.insert(buttons, slotBtn)
+					table.insert(slotOrder, slotID)
 
 				end
 
@@ -7282,7 +7287,7 @@
 					local actor = GetActor()
 					if not actor then return end
 					if DressupGear.AnyShown() then
-						wipe(nudeSaved)
+						table.wipe(nudeSaved)
 						for slotID in pairs(slotInfo) do
 							if not hiddenSlots[slotID] then nudeSaved[slotID] = true; hiddenSlots[slotID] = true end
 						end
@@ -7295,7 +7300,7 @@
 								DressSlot(slotID)
 							end
 						end
-						wipe(nudeSaved)
+						table.wipe(nudeSaved)
 					end
 					UpdateSlots()
 				end
@@ -7543,7 +7548,7 @@
 				btn.badge:Hide()
 				btn:SetScript("OnEnable", Shade)
 				btn:SetScript("OnDisable", Shade)
-				tinsert(shades, btn)
+				table.insert(shades, btn)
 				return btn
 			end
 
@@ -7565,24 +7570,24 @@
 				ring:SetPoint("CENTER", btn.badge, "CENTER")
 				MakeRound(btn, btn.badge)
 				btn.badge:Show()
-				tinsert(list, btn.badge)
+				table.insert(list, btn.badge)
 			end
 
 			-- Link: Blizzard's own button, given the same look (see below), so it comes first in the bar
 			barCount = 1
 
 			local meBtn = MakeBarButton("Show me", nil, true)
-			tinsert(mePics, meBtn.t)
+			table.insert(mePics, meBtn.t)
 
 			local targetBtn = MakeBarButton("Show target", nil, true)
-			tinsert(targetPics, targetBtn.t)
+			table.insert(targetPics, targetBtn.t)
 
 			local myGearBtn = MakeBarButton("Show my gear on target", nil, true)
-			tinsert(targetPics, myGearBtn.t)
+			table.insert(targetPics, myGearBtn.t)
 			AddBadge(myGearBtn, mePics)
 
 			local theirGearBtn = MakeBarButton("Show target gear on me", nil, true)
-			tinsert(mePics, theirGearBtn.t)
+			table.insert(mePics, theirGearBtn.t)
 			AddBadge(theirGearBtn, targetPics)
 
 			local infoBtn = MakeBarButton("Show info card", nil, false)
@@ -7704,7 +7709,7 @@
 								t:SetPoint(point, copies[relativeTo], relativePoint, x, y)
 							else
 								-- Anchored to the inset, so anchor to the top of the grey instead of the bottom of the inset
-								t:SetPoint(point, barBg, (gsub(relativePoint, "BOTTOM", "TOP")), x, y)
+								t:SetPoint(point, barBg, (string.gsub(relativePoint, "BOTTOM", "TOP")), x, y)
 							end
 						end
 					end
@@ -8238,7 +8243,7 @@
 				if IsInJailersTower() then
 					-- Show floor summary
 					local title = toast.Title:GetText() or nil
-					if title and strfind(title, JAILERS_TOWER_SCENARIO_FLOOR) then
+					if title and string.find(title, JAILERS_TOWER_SCENARIO_FLOOR) then
 						-- Add right-click to close floor summary
 						toast:SetScript("OnMouseDown", function(self, btn)
 							if btn == "RightButton" then
@@ -8501,14 +8506,14 @@
 			-- Function to clean an NPC name or quest title (one line, no color codes, not too long, maxLen is 100 bytes if not given)
 			local function CleanNpcName(name, maxLen)
 				if type(name) ~= "string" then return nil end
-				name = strtrim((name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\r\n\t|]", " ")))
+				name = string.trim((name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\r\n\t|]", " ")))
 				if name == "" then return nil end
 				maxLen = maxLen or 100
 				if #name > maxLen then
 					-- Cut long names on a whole character (names can have characters made of several bytes, such as in Chinese or Russian)
 					local cut = maxLen + 1
 					while cut > 1 and name:byte(cut) and name:byte(cut) >= 128 and name:byte(cut) < 192 do cut = cut - 1 end
-					name = strtrim(name:sub(1, cut - 1)) -- (trimmed again so it doesn't end with a space)
+					name = string.trim(name:sub(1, cut - 1)) -- (trimmed again so it doesn't end with a space)
 				end
 				return name ~= "" and name or nil
 			end
@@ -8695,7 +8700,7 @@
 			local function GetQuestDetails(questID, entry)
 				local out = {}
 				local level = C_QuestLog.GetQuestDifficultyLevel(questID)
-				if level and level > 0 then out[#out + 1] = format(L["Level: %d"], level) end
+				if level and level > 0 then out[#out + 1] = string.format(L["Level: %d"], level) end
 				-- Type (normal, daily, weekly or repeatable, and the game's tag such as elite or dungeon)
 				local frequency = KnownQuestFrequency(questID, entry)
 				local isRepeatable = C_QuestLog.IsRepeatableQuest(questID)
@@ -8714,9 +8719,9 @@
 				end
 				local tag = C_QuestLog.GetQuestTagInfo(questID)
 				if tag and tag.tagName and tag.tagName ~= "" then kind = kind .. ", " .. tag.tagName end
-				out[#out + 1] = format(L["Type: %s"], kind)
+				out[#out + 1] = string.format(L["Type: %s"], kind)
 				local group = C_QuestLog.GetSuggestedGroupSize(questID)
-				if group and group > 1 then out[#out + 1] = format(L["Suggested group size: %d"], group) end
+				if group and group > 1 then out[#out + 1] = string.format(L["Suggested group size: %d"], group) end
 				-- Whether you have completed it (daily and weekly quests count as completed until they reset)
 				if C_QuestLog.IsOnQuest(questID) then
 					out[#out + 1] = C_QuestLog.ReadyForTurnIn(questID) and L["In your quest log, ready to turn-in."] or L["In your quest log."]
@@ -8797,7 +8802,7 @@
 				else
 					frame.tipnotes = nil
 				end
-				frame.tiptext = text .. "|n|n" .. format(isQuest and L["Quest ID: %d"] or L["NPC ID: %d"], math.abs(id))
+				frame.tiptext = text .. "|n|n" .. string.format(isQuest and L["Quest ID: %d"] or L["NPC ID: %d"], math.abs(id))
 				return gameName
 			end
 
@@ -9104,7 +9109,7 @@
 						if count > 1 then
 							return {
 								{name = L["You can only make changes to one rule at a time."], disabled = true},
-								{name = format(L["Remove %d rules"], count), action = npcList.RemoveSelected, divider = true},
+								{name = string.format(L["Remove %d rules"], count), action = npcList.RemoveSelected, divider = true},
 							}
 						end
 						-- (the selected rule, as the list may have been sorted again since the menu was opened, such as by the allowed column)
@@ -9162,7 +9167,7 @@
 						core.AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
 						newID:SetScript("OnEscapePressed", newID.ClearFocus)
 						newID.tiptitle = L["Add an NPC or quest"]
-						newID.tiptext = L["Enter an NPC ID or quest ID.  The NPC and the quest with that ID are shown beside it.  Click the one you want to add.|n|nTo add several at once, use the import and export button at the top right of the list."]
+						newID.tiptext = L["Enter an NPC ID or quest ID.  The NPC and the quest with that ID are shown beside it.  Click the one you want to add.|n|nTo add several at once, use the import button at the top right of the list."]
 						newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, QuestExceptPanel) end) -- (beside the panel)
 						newID:SetScript("OnLeave", LeaPlusLC.HideTip)
 
@@ -9481,8 +9486,8 @@
 			-- Build the list the first time the rules tab is shown (names that weren't known are looked up again each time it's shown)
 			local npcLookQueued
 			QuestExceptPanel:HookScript("OnShow", function()
-				wipe(npcNameTried)
-				wipe(detailsDone)
+				table.wipe(npcNameTried)
+				table.wipe(detailsDone)
 				if not npcList then BuildNpcList() end
 				-- Asking the game for NPCs it hasn't seen makes it fetch them, so names that weren't known are looked for again shortly
 				local missing
@@ -9949,17 +9954,17 @@
 						end
 						if #names > 0 then
 							table.sort(names)
-							e.location = format(#names == 1 and L["Battleground: %s"] or L["Battlegrounds: %s"], table.concat(names, ", "))
+							e.location = string.format(#names == 1 and L["Battleground: %s"] or L["Battlegrounds: %s"], table.concat(names, ", "))
 							return e.location
 						end
 					end
 					if #names == 0 then
 						e.location = false
 					elseif #names == 1 then
-						e.location = format(L["Location: %s"], names[1])
+						e.location = string.format(L["Location: %s"], names[1])
 					else
 						table.sort(names)
-						e.location = format(L["Locations: %s"], table.concat(names, ", "))
+						e.location = string.format(L["Locations: %s"], table.concat(names, ", "))
 					end
 					return e.location or nil
 				end
@@ -9987,7 +9992,7 @@
 						if #e.reqs == 0 then
 							text = L["This quest is never selected automatically."]
 						elseif parts then
-							text = format(L["This quest is only selected automatically when you have %s."], table.concat(parts, ", "))
+							text = string.format(L["This quest is only selected automatically when you have %s."], table.concat(parts, ", "))
 						else
 							text = L["This quest is only selected automatically when you have the items it needs."]
 						end
@@ -9996,11 +10001,11 @@
 					if e.details then lines[#lines + 1] = L[e.details] end
 					local location = EntryLocation(e)
 					if location then lines[#lines + 1] = location end
-					if e.escortQuest then lines[#lines + 1] = format(L["Escort quest: %s"], EscortTitle(e)) end
+					if e.escortQuest then lines[#lines + 1] = string.format(L["Escort quest: %s"], EscortTitle(e)) end
 					if e.note then lines[#lines + 1] = L[e.note] end
 					if #lines > 0 then lines[#lines + 1] = "" end
 					lines[#lines + 1] = text
-					if e.ids and #e.ids > 1 then lines[#lines + 1] = format(L["Quest IDs: %s"], table.concat(e.ids, ", ")) end
+					if e.ids and #e.ids > 1 then lines[#lines + 1] = string.format(L["Quest IDs: %s"], table.concat(e.ids, ", ")) end
 					-- Whether the rule is used (notes about your rules being used instead go under the dividing line, in light blue)
 					local notes
 					if IsOverridden(e) then
@@ -10015,7 +10020,7 @@
 							-- Quest IDs of a quest rule that are in your rules (the built-in rule is still used for the others)
 							if e.kind == "quest" then
 								local own = OverriddenIDs(e)
-								if #own > 0 then notes = {BUILTIN_OFF_COLOR .. format(L["You have rules for quest IDs %s in the Rules tab, so your rules are used instead for those quests."], table.concat(own, ", ")) .. "|r"} end
+								if #own > 0 then notes = {BUILTIN_OFF_COLOR .. string.format(L["You have rules for quest IDs %s in the Rules tab, so your rules are used instead for those quests."], table.concat(own, ", ")) .. "|r"} end
 							end
 						end
 					end
@@ -10230,7 +10235,7 @@
 						local key = e.ruleKey
 						if button == "RightButton" then
 							if not selected[key] then
-								wipe(selected)
+								table.wipe(selected)
 								selected[key] = true
 								anchorKey = key
 								ShowSelection()
@@ -10246,7 +10251,7 @@
 						end
 						if IsShiftKeyDown() and anchorPos then
 							-- Shift click selects every rule shown from the last clicked rule to this one
-							wipe(selected)
+							table.wipe(selected)
 							local a, b = anchorPos, self.pos
 							if a > b then a, b = b, a end
 							for r = a, b do if rows[r].entry then selected[rows[r].entry.ruleKey] = true end end
@@ -10261,7 +10266,7 @@
 							if selected[key] and count == 1 then
 								selected[key] = nil
 							else
-								wipe(selected)
+								table.wipe(selected)
 								selected[key] = true
 							end
 							anchorKey = key
@@ -10305,7 +10310,7 @@
 				local shownKeys = {} -- (the rules shown, so rules that are no longer shown aren't kept selected)
 				RefreshList = function()
 					local r = 0
-					wipe(shownKeys)
+					table.wipe(shownKeys)
 					for void, e in ipairs(entries) do
 						if Matches(e) then
 							shownKeys[e.ruleKey] = true
@@ -10365,7 +10370,7 @@
 					Resort() -- (the list can be sorted by status)
 				end
 				local function EnableAll()
-					wipe(rulesDisabled)
+					table.wipe(rulesDisabled)
 					SaveRulesDisabled()
 					Resort()
 				end
@@ -10385,17 +10390,17 @@
 					if #toDisable + #toEnable == 0 then return end
 					local items = {}
 					if #toDisable > 0 then
-						items[#items + 1] = {name = #toDisable > 1 and format(L["Disable %d rules"], #toDisable) or L["Disable rule"], action = function() SetDisabled(toDisable, true) end}
+						items[#items + 1] = {name = #toDisable > 1 and string.format(L["Disable %d rules"], #toDisable) or L["Disable rule"], action = function() SetDisabled(toDisable, true) end}
 					end
 					if #toEnable > 0 then
-						items[#items + 1] = {name = #toEnable > 1 and format(L["Enable %d rules"], #toEnable) or L["Enable rule"], action = function() SetDisabled(toEnable, false) end}
+						items[#items + 1] = {name = #toEnable > 1 and string.format(L["Enable %d rules"], #toEnable) or L["Enable rule"], action = function() SetDisabled(toEnable, false) end}
 					end
 					-- Enable all (if more than one rule is disabled and that isn't the same as enabling the selected rules, rules your rules are used
 					-- instead of aren't counted as enabling them changes nothing you can see)
 					local count = 0
 					for void, e in ipairs(entries) do if rulesDisabled[e.ruleKey] and not IsOverridden(e) then count = count + 1 end end
 					if count > 1 and count > #toEnable then
-						items[#items + 1] = {name = format(L["Enable all %d rules"], count), action = EnableAll, divider = true}
+						items[#items + 1] = {name = string.format(L["Enable all %d rules"], count), action = EnableAll, divider = true}
 					end
 					local x = GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft()
 					rowMenu:Open(row, items, nil, RunMenuEntry, "TOPLEFT", "BOTTOMLEFT", x, 0) -- (nil as the entries never show a check)
@@ -10405,10 +10410,10 @@
 				searchBox:HookScript("OnTextChanged", function(self)
 					searchHint:SetShown(self:GetText() == "")
 					clearBtn:SetShown(self:GetText() ~= "")
-					local search = strtrim(self:GetText()):lower()
+					local search = string.trim(self:GetText()):lower()
 					if search ~= filter then
 						filter = search
-						wipe(selected) -- (so rules that are hidden can't be changed by mistake, the same as the other lists)
+						table.wipe(selected) -- (so rules that are hidden can't be changed by mistake, the same as the other lists)
 						anchorKey = nil
 						RefreshList()
 						listScroll:SetVerticalScroll(0)
@@ -10482,8 +10487,8 @@
 						return function()
 							Resort()
 							-- Say how many were disabled (and how many were disabled already) under the list, the same as the other lists
-							local summary = format(L["Disabled %d."], added)
-							if already > 0 then summary = summary .. " " .. format(L["Already disabled %d."], already) end
+							local summary = string.format(L["Disabled %d."], added)
+							if already > 0 then summary = summary .. " " .. string.format(L["Already disabled %d."], already) end
 							ShowMessage(summary)
 						end
 					end,
@@ -10801,7 +10806,7 @@
 						for i = 1, #gossipInfoTable do
 							local nameText = gossipInfoTable[i].name
 							if nameText then
-								local upper = strupper(nameText)
+								local upper = string.upper(nameText)
 								if string.find(upper, "|C") or string.find(upper, "<") then
 									if not string.find(nameText, "FF0008E8") then -- Purple text such as Darkmoon Faire daily quests
 										return
@@ -10991,7 +10996,7 @@
 
 				-- Find the sell value of each item reward and whether it's an upgrade (currency rewards are left out)
 				local bestValue, numBest, numItems, bestGain = 0, 0, 0, 0
-				wipe(wornLevel); wipe(wornArmor) -- (what you're wearing is found again for each reward window, see GetWorn)
+				table.wipe(wornLevel); table.wipe(wornArmor) -- (what you're wearing is found again for each reward window, see GetWorn)
 				for i = 1, numChoices do
 					rewardValues[i], rewardGains[i] = nil, nil
 					if GetQuestItemInfoLootType("choice", i) == 0 then
@@ -11127,6 +11132,7 @@
 			-- Declarations
 			local IterationCount, totalPrice = 500, 0
 			local SellJunkTicker
+			local tradeAsked = {} -- Items the game has asked you to confirm selling during this visit to the vendor (by item ID, they're not used again)
 
 			-- Create custom NewTicker function (from Wrath)
 			local function LeaPlusNewTicker(duration, callback, iterations)
@@ -11203,6 +11209,7 @@
 
 				-- Reset checkboxes
 				LeaPlusLC["AutoSellShowSummary"] = "On"
+				LeaPlusLC["AutoSellWarnBlue"] = "On"
 				LeaPlusLC["AutoSellNoKeeperTahult"] = "On"
 				LeaPlusLC["AutoSellNoGreyGear"] = "Off"
 
@@ -11217,6 +11224,7 @@
 				if IsShiftKeyDown() and IsControlKeyDown() then
 					-- Preset profile
 					LeaPlusLC["AutoSellShowSummary"] = "On"
+					LeaPlusLC["AutoSellWarnBlue"] = "On"
 					LeaPlusLC["AutoSellNoKeeperTahult"] = "On"
 					LeaPlusLC["AutoSellNoGreyGear"] = "Off"
 				else
@@ -11238,7 +11246,7 @@
 			end
 
 			----------------------------------------------------------------------
-			-- Item list (junk items in the list are kept, white items in the list are sold)
+			-- Item list (junk items in the list are kept, items of any other quality in the list are sold)
 			----------------------------------------------------------------------
 
 			-- The list is saved as item IDs separated by commas in the order added (AutoSellExcludeList, same as before)
@@ -11246,12 +11254,13 @@
 			local entries, seen = {}, {}
 			local invalid = {} -- Item IDs the game says don't exist (only kept for the session)
 			local pendingAdd = {} -- Item IDs waiting for the game to load them before they can be checked and added (true if typed, "import" if imported)
-			local importLoad = {total = 0, done = 0, added = 0, already = 0, unsellable = 0, missing = 0} -- Imported items loading (the progress and the totals for the whole import)
+			local importLoad = {total = 0, done = 0, added = 0, already = 0, unsellable = 0, missing = 0, blue = 0} -- Imported items loading (the progress and the totals for the whole import)
 			local StartImportLoad -- Function to start showing the progress of imported items loading (defined further down)
 			local ACTION_W, PRICE_W = 80, 105 -- Width of the action and price columns
 			local UpdatePreview -- Function to update the item shown next to the new item box (defined further down)
 			local junkList -- The list panel (made further down)
 			local newID, previewID -- New item box and the item ID shown in the preview (nil if there isn't one)
+			local detailsByID = setmetatable({}, {__mode = "v"}) -- Details of each item in the list (by item ID, kept by the list panel)
 
 			-- Function to check an item ID (a whole number in the range used by the game)
 			local function ValidID(id)
@@ -11269,9 +11278,11 @@
 			end
 
 			-- Function to get the name, quality and action for an item
-			-- Actions are keep (junk items), sell (white items), nosale (no sell price), incompat (other qualities), loading and invalid
-			local function GetItemDetails(id)
+			-- Actions are keep (junk items), sell (items of any other quality), nosale (no sell price), loading and invalid
+			-- (noLoad is set while an item ID is being typed, then nothing is asked of the server for an item the game doesn't have yet)
+			local function GetItemDetails(id, noLoad)
 				if not ItemExists(id) then return nil, nil, "invalid" end
+				if noLoad and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then return nil, nil, "loading" end
 				local name, link, quality, iLevel, reqLevel, class, subclass, maxStack, equipSlot, texture, price = C_Item.GetItemInfo(id)
 				if not name then
 					-- Item isn't loaded yet (the list is refreshed when it is)
@@ -11280,8 +11291,7 @@
 				end
 				if not price or price == 0 then return name, quality, "nosale", 0 end
 				if quality == 0 then return name, quality, "keep", price end
-				if quality == 1 then return name, quality, "sell", price end
-				return name, quality, "incompat", price
+				return name, quality, "sell", price
 			end
 
 			-- Function to show a vendor price with coin icons (blank if there isn't one)
@@ -11291,10 +11301,10 @@
 			end
 
 			-- Action text and colors (and the order actions are sorted in)
-			local actionText = {keep = L["Keep"], sell = L["Sell"], nosale = L["Cannot be sold"], incompat = L["Incompatible"], loading = "", invalid = "-"}
-			local actionColor = {keep = {0.3, 1, 0.3}, sell = {1, 0.82, 0}, nosale = {0.6, 0.6, 0.6}, incompat = {1, 0.5, 0.25}, loading = {0.6, 0.6, 0.6}, invalid = {1, 0.3, 0.3}}
-			local actionHex = {keep = "4cff4c", sell = "ffd100", nosale = "ff4c4c", incompat = "ff8040", loading = "999999", invalid = "ff4c4c"}
-			local actionOrder = {keep = 1, sell = 2, nosale = 3, incompat = 4, loading = 5, invalid = 6}
+			local actionText = {keep = L["Keep"], sell = L["Sell"], nosale = L["Cannot be sold"], loading = "", invalid = "-"}
+			local actionColor = {keep = {0.3, 1, 0.3}, sell = {1, 0.82, 0}, nosale = {0.6, 0.6, 0.6}, loading = {0.6, 0.6, 0.6}, invalid = {1, 0.3, 0.3}}
+			local actionHex = {keep = "4cff4c", sell = "ffd100", nosale = "ff4c4c", loading = "999999", invalid = "ff4c4c"}
+			local actionOrder = {keep = 1, sell = 2, nosale = 3, loading = 4, invalid = 5}
 
 			-- Function to set a fontstring to an item's name in its quality color
 			local function SetNameText(fs, name, quality, action)
@@ -11314,7 +11324,7 @@
 			-- Function to create whitelist (items the vendor function treats differently)
 			local whiteList = {}
 			local function UpdateWhiteList()
-				wipe(whiteList)
+				table.wipe(whiteList)
 
 				-- Keeper Ta'hult's pet items
 				if LeaPlusLC["AutoSellNoKeeperTahult"] == "On" then
@@ -11379,7 +11389,7 @@
 
 			-- Function to load the list (duplicates and anything that isn't an item ID are removed)
 			local function LoadList()
-				wipe(entries); wipe(seen)
+				table.wipe(entries); table.wipe(seen)
 				local text = LeaPlusLC["AutoSellExcludeList"]
 				if type(text) == "string" then
 					for num in text:gmatch("%d+") do
@@ -11415,10 +11425,97 @@
 			end
 			local function HideItemTooltip() if listTooltip then listTooltip:Hide() end end
 
+			-- Warning shown when an item of blue quality or higher is added to the list (made the first time it's needed)
+			-- It's shown every time until Do not show this again is checked (the reset button on the settings tab shows it again)
+			local WARN_QUALITY = 3 -- (the lowest item quality the warning is shown for, 3 is blue)
+			local warnFrame, pendingWarn, pendingQuality
+			-- (quality is the item quality the border is colored for)
+			local function ShowWarning(text, quality)
+				if not SellJunkListPanel:IsShown() then pendingWarn, pendingQuality = text, quality return end -- (shown when the list is shown, such as an import that finished loading after the panel was closed)
+				if not warnFrame then
+					-- Shade over the list box (it takes the mouse so the list can't be used until the warning is closed)
+					warnFrame = CreateFrame("Frame", nil, SellJunkListPanel)
+					warnFrame:SetAllPoints(eb)
+					warnFrame:SetFrameLevel(eb:GetFrameLevel() + 30)
+					warnFrame:EnableMouse(true)
+					warnFrame:EnableMouseWheel(true)
+					warnFrame:SetScript("OnMouseWheel", function() end)
+					warnFrame.shade = warnFrame:CreateTexture(nil, "BACKGROUND")
+					warnFrame.shade:SetAllPoints()
+					warnFrame.shade:SetColorTexture(0, 0, 0, 0.6)
+					-- Box with the warning, the checkbox and the okay button
+					local box = CreateFrame("Frame", nil, warnFrame, "BackdropTemplate")
+					box:SetPoint("CENTER")
+					box:SetWidth(460)
+					box:SetBackdrop({bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16, insets = {left = 4, right = 4, top = 4, bottom = 4}})
+					box:SetBackdropColor(0, 0, 0, 1)
+					warnFrame.box = box
+					warnFrame.title = box:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+					warnFrame.title:SetPoint("TOP", 0, -14)
+					warnFrame.title:SetText(L["Warning"])
+					warnFrame.text = box:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					warnFrame.text:SetPoint("TOP", warnFrame.title, "BOTTOM", 0, -10)
+					warnFrame.text:SetWidth(420)
+					warnFrame.text:SetJustifyH("CENTER")
+					warnFrame.text:SetWordWrap(true)
+					local check = CreateFrame("CheckButton", nil, box, "ChatConfigCheckButtonTemplate")
+					check:SetPoint("BOTTOMLEFT", 16, 12)
+					check.f = check:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+					check.f:SetPoint("LEFT", 20, 0)
+					check.f:SetText(L["Do not show this again"])
+					check:SetHitRectInsets(0, -check.f:GetStringWidth() - 4, 0, 0)
+					-- (the template's own scripts are replaced, the same as other checkboxes, the box is only read when okay is clicked)
+					check:SetScript("OnClick", function() end)
+					check:SetScript("OnEnter", nil)
+					check:SetScript("OnLeave", nil)
+					warnFrame.check = check
+					local okay = LeaPlusLC:CreateButton("SellJunkWarningOkay", box, "Okay, I understand", "BOTTOMRIGHT", -16, 14, 0, 22, true, "")
+					okay:SetScript("OnEnter", nil) -- (no tooltip, the button says what it does)
+					okay:SetScript("OnClick", function()
+						if warnFrame.check:GetChecked() then LeaPlusLC["AutoSellWarnBlue"] = "Off" end
+						warnFrame:Hide()
+					end)
+					-- The warning is closed when the panel is hidden
+					SellJunkListPanel:HookScript("OnHide", function() warnFrame:Hide() end)
+				end
+				warnFrame.text:SetText(text)
+				warnFrame.box:SetHeight(warnFrame.text:GetStringHeight() + 96)
+				local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+				if color then warnFrame.box:SetBackdropBorderColor(color.r, color.g, color.b, 1) else warnFrame.box:SetBackdropBorderColor(1, 1, 1, 1) end
+				warnFrame.check:SetChecked(false)
+				warnFrame:Show()
+				if newID then newID:ClearFocus() end -- (the keyboard goes back to the game, nothing can be added until the warning is closed)
+			end
+			SellJunkListPanel:HookScript("OnShow", function()
+				if pendingWarn then
+					local text, quality = pendingWarn, pendingQuality
+					pendingWarn, pendingQuality = nil, nil
+					if LeaPlusLC["AutoSellWarnBlue"] == "On" then ShowWarning(text, quality) end
+				end
+			end)
+
+			-- Function to show the warning for items of blue quality or higher that have been added (id is the item if only one was added,
+			-- quality is its quality or the highest quality of the items added, the border is that color)
+			local function WarnBlue(count, id, quality)
+				if LeaPlusLC["AutoSellWarnBlue"] ~= "On" or count < 1 then return end
+				local text
+				if count == 1 and id then
+					local name, void, baseQuality = C_Item.GetItemInfo(id)
+					quality = quality or baseQuality
+					local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+					if name and color then name = string.format("|cff%02x%02x%02x%s|r", math.floor(color.r * 255 + 0.5), math.floor(color.g * 255 + 0.5), math.floor(color.b * 255 + 0.5), name) end
+					text = string.format(L["%s is blue quality or higher."], name or id)
+				else
+					text = string.format(L["%d of the items you added are blue quality or higher."], count)
+				end
+				ShowWarning(text .. "|n|n" .. L["Items in the list that are not junk are sold every time you visit a vendor, on all of your characters."], quality)
+			end
+
 			-- Function to add an item to the list (returns true if it was added)
-			-- Only junk and white items that can be sold are added (anything else would do nothing in the list)
+			-- Only items that can be sold are added (anything else would do nothing in the list)
 			-- An item the game hasn't loaded yet is checked and added when it has loaded (see itemLoader)
-			local function AddItem(id)
+			-- (linkQuality is the quality of an item dragged from your bags, which can be different to the quality of its item ID)
+			local function AddItem(id, linkQuality)
 				if not ValidID(id) or not ItemExists(id) then
 					junkList.ShowMessage(L["Invalid item ID."])
 					return false
@@ -11438,26 +11535,26 @@
 				elseif action == "nosale" then
 					junkList.ShowMessage(L["That item cannot be sold."])
 					return false
-				elseif action == "incompat" then
-					junkList.ShowMessage(L["Only junk and white items can be added."])
-					return false
 				end
 				seen[id] = true
 				entries[#entries + 1] = {id = id}
 				junkList.ClearSearch()
 				SaveList()
-				junkList.Refresh()
+				junkList.Refresh(true) -- (only the new item is looked up, the rest haven't changed)
 				junkList.ScrollToEntry(id)
 				junkList.FlashEntry(id)
+				quality = linkQuality or quality
+				if quality and quality >= WARN_QUALITY then WarnBlue(1, id, quality) end
 				return true
 			end
 
 			-- Function to add the item on the cursor (dragged from your bags), returns true if there was one
 			local function AddFromCursor()
-				local cursorType, itemID = GetCursorInfo()
+				local cursorType, itemID, itemLink = GetCursorInfo()
 				if cursorType ~= "item" or not itemID then return false end
 				ClearCursor()
-				AddItem(itemID)
+				local linkQuality = select(3, C_Item.GetItemInfo(itemLink or itemID))
+				AddItem(itemID, linkQuality)
 				return true
 			end
 
@@ -11502,16 +11599,17 @@
 					addHeading = "Add an item", removeMany = "Remove %d items",
 				},
 				exactSearch = true,
-				-- Items that cannot be sold, aren't junk or white or don't exist are removed (only lists from before items were checked when added have these)
+				-- Items that cannot be sold or don't exist are removed (only lists from before items were checked when added have these)
 				-- It's done when the list is shown rather than at login so the game only loads the items when the list is shown
 				GetDetails = function(e, d)
 					d.name, d.quality, d.action, d.price = GetItemDetails(e.id)
+					detailsByID[e.id] = d
 					d.lowerName = d.name and d.name:lower() -- (used for sorting and searching)
-					return d.action == "nosale" or d.action == "invalid" or d.action == "incompat"
+					return d.action == "nosale" or d.action == "invalid"
 				end,
 				OnAutoRemoved = function(count)
 					SaveList()
-					junkList.ShowMessage(format(L["Removed %d items that cannot be sold automatically."], count))
+					junkList.ShowMessage(string.format(L["Removed %d items that cannot be sold automatically."], count))
 				end,
 				SortValue = function(key, e, d)
 					if key == "name" then return d.lowerName or "~" end
@@ -11561,8 +11659,8 @@
 					-- Bank counts include the reagent bank and warband bank and are known without visiting the bank
 					local inBags = C_Item.GetItemCount(e.id) or 0
 					local inBank = (C_Item.GetItemCount(e.id, true, false, true, true) or 0) - inBags
-					local countText = format(L["In bags: %d"], inBags)
-					if inBank > 0 then countText = countText .. "   " .. format(L["Bank: %d"], inBank) end
+					local countText = string.format(L["In bags: %d"], inBags)
+					if inBank > 0 then countText = countText .. "   " .. string.format(L["Bank: %d"], inBank) end
 					return {
 						{name = countText, disabled = true},
 						{name = L["Remove"], action = junkList.RemoveSelected, divider = true},
@@ -11599,8 +11697,8 @@
 					core.AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
 					newID:SetScript("OnEscapePressed", newID.ClearFocus)
 					newID.tiptitle = L["Add an item"]
-					newID.tiptext = L["Enter an item ID, then press Enter or click Add.  You can also drop an item from your bags here.|n|nTo add several items at once, use the import and export button at the top right of the list."]
-					newID.tipnotes = {L["Only junk and white items that can be sold can be added."]}
+					newID.tiptext = L["Enter an item ID, then press Enter or click Add.  You can also drop an item from your bags here.|n|nTo add several items at once, use the import button at the top right of the list."]
+					newID.tipnotes = {L["Only items that can be sold can be added."]}
 					newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, SellJunkListPanel) end) -- (beside the panel)
 					newID:SetScript("OnLeave", LeaPlusLC.HideTip)
 
@@ -11609,7 +11707,7 @@
 					newAdd:ClearAllPoints()
 					newAdd:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -6, 6)
 					newAdd.tiptext = L["Click to add the item to the list."]
-					newAdd.tipnotes = {L["Only junk and white items that can be sold can be added."]}
+					newAdd.tipnotes = {L["Only items that can be sold can be added."]}
 
 					-- Preview of the item that has been entered (name in its quality color and what will happen to it)
 					-- It has a faint background across the space between the item ID box and the add button (fainter than the item ID box so
@@ -11665,6 +11763,16 @@
 						if previewHit:IsVisible() and previewHit:IsMouseOver() then previewHit:GetScript("OnEnter")(previewHit) end
 					end
 
+					-- Function to ask the game for the item in the preview once typing has stopped (so partly typed item IDs aren't asked for)
+					local previewTimer
+					local function LoadPreviewLater(id)
+						if previewTimer then previewTimer:Cancel() end
+						previewTimer = C_Timer.NewTimer(0.4, function()
+							previewTimer = nil
+							if previewID == id then GetItemDetails(id) end -- (the preview is updated when the item has loaded)
+						end)
+					end
+
 					local function RefreshPreview()
 						local idText = newID:GetText()
 						idHint:SetShown(idText == "")
@@ -11677,7 +11785,8 @@
 							return
 						end
 						previewID = id
-						local name, quality, action = GetItemDetails(id)
+						local name, quality, action = GetItemDetails(id, true)
+						if action == "loading" then LoadPreviewLater(id) end
 						if action == "invalid" then
 							preview:SetText(L["Invalid item ID."])
 							preview:SetTextColor(1, 0.3, 0.3)
@@ -11697,8 +11806,9 @@
 					end
 					newID:HookScript("OnTextChanged", UpdatePreview)
 
-					-- Function to add the item ID in the new item box
+					-- Function to add the item ID in the new item box (not while the warning is showing)
 					local function CommitNew()
+						if warnFrame and warnFrame:IsShown() then return end
 						local id = tonumber(newID:GetText())
 						if not id then
 							core.ShowMessage(L["Invalid item ID."])
@@ -11708,7 +11818,10 @@
 						if AddItem(id) then newID:SetText("") end
 					end
 					newID:SetScript("OnEnterPressed", CommitNew)
-					newAdd:SetScript("OnClick", function() CommitNew(); newID:SetFocus() end)
+					newAdd:SetScript("OnClick", function()
+						CommitNew()
+						if not (warnFrame and warnFrame:IsShown()) then newID:SetFocus() end -- (not while the warning is showing)
+					end)
 
 					-- Items can be dropped on the list box, the list, the new item box and the preview (the list box still moves the panel when dragged)
 					for i, frame in ipairs({eb, core.listChild, previewArea, previewHit}) do
@@ -11774,7 +11887,7 @@
 					importItem = L["Import items"], exportItem = L["Export items"], importTitle = L["Import items"], exportTitle = L["Export items"],
 					countOne = L["1 item."], countMany = L["%d items."],
 					menuTip = L["Click to import a list of items or export your list."],
-					hint = L["Paste a list of item IDs here, one per line or separated by commas.|n|nAnything after an item ID on the same line is ignored (such as the item name).  For example:|n|n12345 Broken tooth|n67890 Light leather|n|nOnly junk and white items that can be sold are added.|n|nImporting adds these items to your list.  Nothing in your list is removed or changed."],
+					hint = L["Paste a list of item IDs here, one per line or separated by commas.|n|nAnything after an item ID on the same line is ignored (such as the item name).  For example:|n|n12345 Broken tooth|n67890 Light leather|n|nOnly items that can be sold are added.|n|nImporting adds these items to your list.  Nothing in your list is removed or changed."],
 					importTip = "Click to add the items to your list.|n|nYour list is not replaced.  Nothing in it is removed.",
 					backTip = "Click to go back to your list of exceptions.",
 					-- Export: one item per line, the item ID then the item name (in the same order as the list, so the list is easy to read)
@@ -11782,14 +11895,16 @@
 						local ids, texts = {}, {}
 						for n, i in ipairs(junkList.GetOrder()) do
 							local e = entries[i]
-							ids[n] = e.id; texts[n] = (GetItemDetails(e.id)) -- (nil if the item hasn't loaded yet)
+							local d = detailsByID[e.id]
+							ids[n] = e.id; texts[n] = d and d.name -- (the item name looked up when the list was refreshed, nil if the item hasn't loaded yet)
 						end
 						return LeaPlusLC:MakeExportText(ids, texts)
 					end,
-					-- Import: each item is an item ID, anything after it is ignored (only junk and white items that can be sold are added, the same as adding an item)
+					-- Import: each item is an item ID, anything after it is ignored (only items that can be sold are added, the same as adding an item)
 					-- Items the game hasn't loaded yet are added when they've loaded (see itemLoader)
 					Import = function(text)
 						local added, already, missing, unsellable, waiting, done = {}, 0, 0, 0, 0, {}
+						local blue, blueID, blueQuality = 0 -- (number of items added of blue quality or higher, one of them and the highest quality)
 						LeaPlusLC:ReadImportList(text, function(id, rest, part)
 							id = id or tonumber(part:match("%d+")) -- (a part that doesn't start with an item ID uses the first number in it)
 							if not id or done[id] then return end
@@ -11805,18 +11920,19 @@
 								elseif action == "loading" then
 									pendingAdd[id] = "import"
 									waiting = waiting + 1
-								elseif action == "nosale" or action == "incompat" then
+								elseif action == "nosale" then
 									unsellable = unsellable + 1
 								else
 									seen[id] = true
 									entries[#entries + 1] = {id = id}
 									added[#added + 1] = id
+									if quality and quality >= WARN_QUALITY then blue, blueID, blueQuality = blue + 1, id, math.max(blueQuality or 0, quality) end
 								end
 							end
 						end)
 						if #added == 0 and waiting == 0 then
 							if already > 0 then return L["Those items are already in the list."] end
-							if unsellable > 0 then return L["Only junk and white items that can be sold can be added."] end
+							if unsellable > 0 then return L["Only items that can be sold can be added."] end
 							if missing > 0 then return L["Those item IDs don't exist."] end
 							return L["No item IDs were found."]
 						end
@@ -11825,11 +11941,12 @@
 							SaveList()
 						end
 						return function()
-							junkList.Refresh()
+							junkList.Refresh(true) -- (only the new items are looked up, the rest haven't changed)
 							if #added > 0 then junkList.ScrollToEntries(added) end
 							junkList.ShowMessage(LeaPlusLC:ImportSummary(#added, waiting, already, unsellable, missing))
 							-- Items still loading are added when they've loaded if they can be sold (the progress is shown under the list)
-							if waiting > 0 then StartImportLoad(waiting, #added, already, unsellable, missing) end
+							-- (the warning for blue items is shown once for the whole import, when items still loading have loaded)
+							if waiting > 0 then StartImportLoad(waiting, #added, already, unsellable, missing, blue, blueID, blueQuality) else WarnBlue(blue, blueID, blueQuality) end
 						end
 					end,
 				},
@@ -11853,12 +11970,12 @@
 						},
 						{
 							title = "Exceptions",
-							tip = "Junk items in the list are kept.  White items in the list are sold.  The action column shows what will happen to each item.|n|nClick an item to select it.  Hold control to select more than one or hold shift to select a range.  Right-click for more options.|n|nHover over an item to see its tooltip.  Drop an item from your bags anywhere on the list to add it.",
+							tip = "Junk items in the list are kept.  Items of any other quality in the list are sold.  The action column shows what will happen to each item.|n|nClick an item to select it.  Hold control to select more than one or hold shift to select a range.  Right-click for more options.|n|nHover over an item to see its tooltip.  Drop an item from your bags anywhere on the list to add it.",
 							region = core.listScroll, insets = {2, 1, 24, 0},
 						},
 						{
 							title = "Add an item",
-							tip = "Enter an item ID and press enter or click the add button.  To add several items at once, use the import and export button at the top right of the list.|n|nItem IDs can be found in item tooltips while this panel is showing.|n|nOnly junk and white items that can be sold are added.",
+							tip = "Enter an item ID and press enter or click the add button.  To add several items at once, use the import button at the top right of the list.|n|nItem IDs can be found in item tooltips while this panel is showing.|n|nOnly items that can be sold are added.",
 							points = {{"TOPLEFT", core.newHeading, "TOPLEFT", -14, 2}, {"BOTTOMRIGHT", core.newRow, "BOTTOMRIGHT", 23, -4}},
 						},
 					}
@@ -11876,7 +11993,7 @@
 					SaveList() -- (the search is left as it is, the items are shown if they match it)
 				end
 				if SellJunkListPanel:IsShown() then
-					junkList.Refresh()
+					junkList.Refresh(true) -- (only the items that have loaded are looked up again, they're marked stale when they load)
 					UpdatePreview()
 				end
 			end
@@ -11895,7 +12012,9 @@
 				topHint:SetTextColor(dragR, dragG, dragB)
 				local summary = LeaPlusLC:ImportSummary(importLoad.added, 0, importLoad.already, importLoad.unsellable, importLoad.missing + notLoaded) -- (the whole import)
 				if summary ~= "" then junkList.ShowMessage(summary) end
+				WarnBlue(importLoad.blue, importLoad.blueID, importLoad.blueQuality)
 				importLoad.total, importLoad.done, importLoad.added, importLoad.already, importLoad.unsellable, importLoad.missing = 0, 0, 0, 0, 0, 0
+				importLoad.blue, importLoad.blueID, importLoad.blueQuality = 0, nil, nil
 				if not SellJunkListPanel:IsShown() then itemLoader:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
 			end
 			local function CheckImportTimeout()
@@ -11910,14 +12029,17 @@
 			-- Function to show the progress (or finish when every item has loaded)
 			local function ImportProgress()
 				if importLoad.done >= importLoad.total then FinishImportLoad() return end
-				topHint:SetText(format(L["Loading imported items: %d of %d"], importLoad.done, importLoad.total))
+				topHint:SetText(string.format(L["Loading imported items: %d of %d"], importLoad.done, importLoad.total))
 				topHint:SetTextColor(1, 0.82, 0)
 				lastLoad = GetTime()
 				if not importTimer then importTimer = C_Timer.NewTimer(10, CheckImportTimeout) end
 			end
 			-- (count is the number of items loading, the rest are the counts from the import so the final message has the totals for the whole import)
-			StartImportLoad = function(count, added, already, unsellable, missing)
+			StartImportLoad = function(count, added, already, unsellable, missing, blue, blueID, blueQuality)
 				importLoad.total = importLoad.total + count
+				importLoad.blue = importLoad.blue + blue
+				importLoad.blueID = blueID or importLoad.blueID
+				if blueQuality then importLoad.blueQuality = math.max(importLoad.blueQuality or 0, blueQuality) end
 				importLoad.added = importLoad.added + added
 				importLoad.already = importLoad.already + already
 				importLoad.unsellable = importLoad.unsellable + unsellable
@@ -11945,6 +12067,7 @@
 								entries[#entries + 1] = {id = itemID}
 								importLoaded = true
 								importLoad.added = importLoad.added + 1
+								if quality and quality >= WARN_QUALITY then importLoad.blue, importLoad.blueID, importLoad.blueQuality = importLoad.blue + 1, itemID, math.max(importLoad.blueQuality or 0, quality) end
 							end
 						elseif action == "invalid" then
 							importLoad.missing = importLoad.missing + 1
@@ -11958,6 +12081,9 @@
 					pendingAdd[itemID] = nil
 					if AddItem(itemID) and tonumber(newID:GetText()) == itemID then newID:SetText("") end
 				end
+				-- The item's details in the list are got again when the list is refreshed
+				local d = detailsByID[itemID]
+				if d then d.stale = true end
 				if not refreshQueued then
 					refreshQueued = true
 					C_Timer.After(0.1, QueuedRefresh)
@@ -12002,13 +12128,19 @@
 			-- Vendor function
 			local function SellJunkFunc()
 
+				-- Wait while something is on the cursor (such as an item waiting for you to confirm selling it)
+				if CursorHasItem() then
+					if SellJunkTicker._remainingIterations == 1 then StopSelling() end -- (the last iteration, so selling stops)
+					return
+				end
+
 				-- Variables
 				local SoldCount, Rarity, ItemPrice = 0, 0, 0
 				local CurrentItemLink, classID, void
 				local itemTypeWeapon = Enum.ItemClass.Weapon
 				local itemTypeArmor = Enum.ItemClass.Armor
 
-				-- Traverse bags and sell grey items
+				-- Traverse bags and sell junk items (and items of any other quality in the list)
 				for BagID = 0, 5 do
 					for BagSlot = 1, C_Container.GetContainerNumSlots(BagID) do
 						CurrentItemLink = C_Container.GetContainerItemLink(BagID, BagSlot)
@@ -12016,20 +12148,21 @@
 							void, void, Rarity, void, void, void, void, void, void, void, ItemPrice, classID = C_Item.GetItemInfo(CurrentItemLink)
 							-- Don't sell whitelisted items
 							local itemID = GetItemInfoFromHyperlink(CurrentItemLink)
-							local listedWhite = false -- White item in the item list (sold even if it's gear)
+							local listedSell = false -- Item of any other quality in the item list (sold even if it's gear)
 							if itemID and whiteList[itemID] then
 								if Rarity == 0 then
 									-- Junk item to keep
 									Rarity = 20
 									ItemPrice = 0
-								elseif Rarity == 1 then
-									-- White item to sell
+								elseif Rarity and whiteList[itemID] == true and not (C_Item.CanBeRefunded and C_Item.CanBeRefunded(ItemLocation:CreateFromBagAndSlot(BagID, BagSlot))) then
+									-- Item of any other quality in your list to sell (built-in exceptions are only ever kept, and items that can still
+									-- be refunded are kept until they can't, as selling them would most likely give gold instead of the refund)
 									Rarity = 0
-									listedWhite = true
+									listedSell = true
 								end
 							end
-							-- Exclude grey gear (white gear in the item list is not grey gear, so it's still sold)
-							if Rarity == 0 and not listedWhite and classID and (classID == itemTypeWeapon or classID == itemTypeArmor) then -- Weapon or armor
+							-- Exclude grey gear (gear of any other quality in the item list is not grey gear, so it's still sold)
+							if Rarity == 0 and not listedSell and classID and (classID == itemTypeWeapon or classID == itemTypeArmor) then -- Weapon or armor
 								local isSoulBound = C_Item.IsBound(ItemLocation:CreateFromBagAndSlot(BagID, BagSlot))
 								-- local isWarboundUntilEquipped = C_Item.IsBoundToAccountUntilEquip(ItemLocation:CreateFromBagAndSlot(BagID, BagSlot))
 								if not isSoulBound then
@@ -12049,13 +12182,20 @@
 									ItemPrice = 0
 								end
 							end
-							-- Continue
-							if Rarity == 0 and ItemPrice ~= 0 then
+							-- Continue (items the game has already asked you to confirm selling during this visit are skipped)
+							if Rarity == 0 and ItemPrice ~= 0 and not (itemID and tradeAsked[itemID]) then
 								SoldCount = SoldCount + 1
 								if MerchantFrame:IsShown() then
 									-- If merchant frame is open, vendor the item (stack size is read first and only for items being sold)
 									local itemCount = C_Container.GetContainerItemInfo(BagID, BagSlot).stackCount
 									C_Container.UseContainerItem(BagID, BagSlot)
+									if SellJunkTicker._cancelled then return end -- (selling was stopped while the item was used, such as the vendor not buying items)
+									-- If the item can still be traded to your group, the game puts it on the cursor and asks you to confirm selling it (unless
+									-- Disable loot warnings confirms it), so selling waits until you've clicked OK or Cancel and the item isn't used again this visit
+									if itemID and select(2, GetCursorInfo()) == itemID then
+										tradeAsked[itemID] = true
+										return
+									end
 									-- Perform actions on first iteration
 									if SellJunkTicker._remainingIterations == IterationCount then
 										-- Calculate total price
@@ -12088,13 +12228,14 @@
 				if event == "MERCHANT_SHOW" then
 					-- Check for vendors that refuse to buy items
 					SellJunkFrame:RegisterEvent("UI_ERROR_MESSAGE")
-					-- Reset variable
+					-- Reset variables
 					totalPrice = 0
+					table.wipe(tradeAsked)
 					-- Do nothing if shift key is held down
 					if IsShiftKeyDown() then return end
 					-- Cancel existing ticker if present
 					if SellJunkTicker then SellJunkTicker._cancelled = true; end
-					-- Sell grey items using ticker (ends when all grey items are sold or iteration count reached)
+					-- Sell items using ticker (ends when there's nothing left to sell or iteration count reached)
 					SellJunkTicker = LeaPlusNewTicker(0.2, SellJunkFunc, IterationCount)
 					SellJunkFrame:RegisterEvent("ITEM_LOCKED")
 				elseif event == "ITEM_LOCKED" then
@@ -12250,10 +12391,6 @@
 		----------------------------------------------------------------------
 
 		if LeaPlusLC["ShowPlayerChain"] == "On" and not LeaLockList["ShowPlayerChain"] then
-
-			-- Ensure chain doesnt clip through pet portrait and rune frame
-			PetPortrait:GetParent():SetFrameLevel(4)
-			RuneFrame:SetFrameLevel(4)
 
 			local container = PlayerFrame.PlayerFrameContainer
 			local portrait = container.PlayerPortrait
@@ -12411,8 +12548,37 @@
 			PlayFN:SetTexCoord(1, 0, 0, 1) -- Flip horizontally (target frame art faces the other way)
 			PlayFN:SetPoint("TOPLEFT", playerMain, "TOPLEFT", 75, -25)
 
+			-- Function to create a name background filler. Name backgrounds start beside the portrait ring but the ring curves
+			-- away towards the top, so a small gap is left between the ring and the name background. The filler fills that gap.
+			-- It's drawn below the portrait so the portrait and the frame art cover it everywhere except the gap. It uses a thin
+			-- slice of the left end of the name background art (stretched across its width) so it matches, and it sits beside
+			-- the name background without overlapping it so the color is never doubled up.
+			local function MakeNameFill(parent, subLevel, nameBack, width, bottom)
+				local tex = parent:CreateTexture(nil, "BACKGROUND", nil, subLevel)
+				tex:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Type")
+				tex:SetTexCoord(0.92, 0.91, 0, bottom) -- Flipped like the name background (slice taken from solid art just past the empty end)
+				tex:SetPoint("TOPRIGHT", nameBack, "TOPLEFT", 0, 0)
+				tex:SetPoint("BOTTOMLEFT", nameBack, "BOTTOMLEFT", -width, 0)
+				return tex
+			end
+
+			-- Function to create a pet or party name background (same art as the player name background, flipped with the empty
+			-- parts at both ends and the bottom cut off so it starts at the name)
+			local function MakeNameBack(parent, layer, subLevel)
+				local tex = parent:CreateTexture(nil, layer, nil, subLevel)
+				tex:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Type")
+				tex:SetTexCoord(0.94, 0.06, 0, 0.68)
+				return tex
+			end
+
+			-- Create player name background filler (below the player portrait which is background layer 1)
+			local PlayFNFill = MakeNameFill(PlayerFrame.PlayerFrameContainer, 0, PlayFN, 12, 1)
+
 			local c = LeaPlusLC["RaidColors"][select(2, UnitClass("player"))]
-			if c then PlayFN:SetVertexColor(c.r, c.g, c.b) end
+			if c then
+				PlayFN:SetVertexColor(c.r, c.g, c.b)
+				PlayFNFill:SetVertexColor(c.r, c.g, c.b)
+			end
 
 			-- Function to tint frame border (desaturate first so the gold does not mix with the class color, and only restore
 			-- borders which were tinted so untouched borders are left alone)
@@ -12441,7 +12607,9 @@
 			-- Function to show the player name background (hidden while the vehicle art is shown as the vehicle art moves the
 			-- player name and health bar)
 			local function PlayerNameCol()
-				PlayFN:SetShown(LeaPlusLC["ClassColPlayer"] == "On" and PlayerFrame.state ~= "vehicle")
+				local show = LeaPlusLC["ClassColPlayer"] == "On" and PlayerFrame.state ~= "vehicle"
+				PlayFN:SetShown(show)
+				PlayFNFill:SetShown(show)
 			end
 
 			-- Refresh the player frame when its art is changed (such as entering or leaving a vehicle)
@@ -12511,7 +12679,8 @@
 					healthBar:SetStatusBarColor(col.r, col.g, col.b)
 					healthTinted[healthBar] = true
 				elseif healthTinted[healthBar] then
-					-- Option turned off, class not known, or not a player or a unit a player controls, so restore Blizzard health bar
+					-- Option turned off, class not known, or not a player, a follower or a unit a player controls, so restore
+					-- Blizzard health bar
 					if tex then tex:SetDesaturated(false) end
 					healthBar:SetStatusBarColor(1, 1, 1)
 					healthTinted[healthBar] = nil
@@ -12525,9 +12694,10 @@
 			end
 
 			-- Function to get the class color of a unit (a player uses their own class and a unit controlled by a player, such as
-			-- a pet, uses its owner's class, nil if neither or if the class or owner is secret)
+			-- a pet, uses its owner's class, nil if neither or if the class or owner is secret). Follower dungeon followers are
+			-- treated as players for display so they use their own class (the same as the raid frames).
 			local function GetUnitCol(unit)
-				if UnitIsPlayer(unit) then
+				if UnitIsPlayer(unit) or (UnitTreatAsPlayerForDisplay and UnitTreatAsPlayerForDisplay(unit)) then
 					local void, class = UnitClass(unit)
 					if canaccessvalue(class) then
 						return LeaPlusLC["RaidColors"][class]
@@ -12556,9 +12726,9 @@
 					main.ReputationColor:SetVertexColor(col.r, col.g, col.b)
 					nameTinted[frame] = true
 				elseif nameTinted[frame] then
-					-- Option turned off so put back the Blizzard color (only tinted for players and units they control, so this is
-					-- the selection color that CheckFaction uses for them, set here instead of calling CheckFaction from addon code).
-					-- If the color is secret it is left for Blizzard to set at the next update.
+					-- Option turned off so put back the Blizzard color (only tinted for players, followers and units players
+					-- control, so this is the selection color that CheckFaction uses for them, set here instead of calling
+					-- CheckFaction from addon code). If the color is secret it is left for Blizzard to set at the next update.
 					local r, g, b = UnitSelectionColor(unit)
 					if canaccessvalue(r) and canaccessvalue(g) and canaccessvalue(b) then
 						main.ReputationColor:SetVertexColor(r, g, b)
@@ -12584,14 +12754,12 @@
 
 			-- Pet frame (the pet frame belongs to the player so the player class color is used, and Blizzard never sets the pet
 			-- frame border, pet health bar color (lockColor is set) or pet health bar texture again so no hooks are needed)
-			local PetFN, PetFN2
+			local PetFN, PetFN2, PetFNFill
 			if PetFrame and PetName and PetFrameHealthBar then
-				-- Function to create a pet name background layer (same art as the player name background, drawn above the frame
-				-- art (border layer) and below the pet name (the name is on a child frame))
+				-- Function to create a pet name background layer (drawn above the frame art (border layer) and below the pet name
+				-- (the name is on a child frame))
 				local function MakePetFN(subLevel)
-					local tex = PetFrame:CreateTexture(nil, "ARTWORK", nil, subLevel)
-					tex:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Type")
-					tex:SetTexCoord(1, 0.06, 0, 0.68) -- Flipped with the empty parts cut off, like the player name background
+					local tex = MakeNameBack(PetFrame, "ARTWORK", subLevel)
 					if c then tex:SetVertexColor(c.r, c.g, c.b) end
 					return tex
 				end
@@ -12606,14 +12774,46 @@
 				-- make it stronger (it is still see-through like the player name background)
 				PetFN2 = MakePetFN(-1)
 				PetFN2:SetAllPoints(PetFN)
+
+				-- Create pet name background filler. The pet frame art has a dark panel behind the pet name, so a filler below the
+				-- portrait (like the player and party frames) is hidden by it. Instead the filler is drawn above the art in thin rows,
+				-- each starting at the outer edge of the portrait ring on that row so the rows follow the curve of the ring without
+				-- covering it. Positions are from the pet frame layout (portrait at 5, -5 and 37 wide so its center is at 23.5,
+				-- -23.5, and the name background is 12 high starting 44 across and 5 down) and the ring outer radius is 20. Each row
+				-- uses a thin slice of the name background art (the matching part of its height) and is drawn twice like the pet
+				-- name background so it's the same strength. Rows sit beside the name background and never overlap it or each other.
+				PetFNFill = {}
+				local rowHeight, stripHeight, ringRadius = 0.5, 12, 20
+				for top = 0, stripHeight - rowHeight, rowHeight do
+					local bottom = top + rowHeight
+					local fromCenter = 18.5 - bottom -- Distance from the bottom of the row up to the ring center (the closest point)
+					local ringEdge = 23.5 + math.sqrt(ringRadius * ringRadius - fromCenter * fromCenter)
+					if ringEdge < 44 then
+						for subLevel = -3, -2 do
+							local tex = PetFrame:CreateTexture(nil, "ARTWORK", nil, subLevel)
+							tex:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Type")
+							tex:SetTexCoord(0.92, 0.91, 0.68 * top / stripHeight, 0.68 * bottom / stripHeight)
+							tex:SetPoint("TOPRIGHT", PetFN, "TOPLEFT", 0, -top)
+							tex:SetPoint("BOTTOMLEFT", PetFN, "TOPLEFT", ringEdge - 44, -bottom)
+							if c then tex:SetVertexColor(c.r, c.g, c.b) end
+							PetFNFill[#PetFNFill + 1] = tex
+						end
+					end
+				end
 			end
 
-			-- Function to show the pet name background
+			-- Function to show the pet name background (only changed when the setting changes as there are many pieces)
+			local petNameShown
 			local function PetNameCol()
 				if PetFN then
 					local show = LeaPlusLC["ClassColPet"] == "On"
+					if show == petNameShown then return end
+					petNameShown = show
 					PetFN:SetShown(show)
 					PetFN2:SetShown(show)
+					for i = 1, #PetFNFill do
+						PetFNFill[i]:SetShown(show)
+					end
 				end
 			end
 
@@ -12627,11 +12827,124 @@
 				TintHealthBar(PetFrameHealthBar, LeaPlusLC["ClassColPetHealth"] == "On" and c or nil)
 			end
 
-			-- Create configuration panels (player, target and pet are tabs of the same option)
+			-- Party frames (the standard party frames, not the raid style party frames). Blizzard sets lockColor on the party
+			-- health bars so it never colors them itself. ToPlayerArt and ToVehicleArt set the frame border and health bar art
+			-- again (they run when a party member changes, connects, disconnects or enters or leaves a vehicle) and
+			-- UpdateOnlineStatus sets the health bar desaturation again, so colors are set again after each of them. Party member
+			-- frames come from a frame pool so each frame is hooked once when it is first seen.
+			local partyFrames = {}
+			local partyHealthTinted = {}
+			local partyNameBacks = {} -- Party name backgrounds (party frames have no name background so one is created for each frame)
+			local partyNameFills = {} -- Party name background fillers
+
+			-- Function to set party member frame colors (name background, frame border and health bar). Only colored while the
+			-- frame shows the party member (not a vehicle) and the health bar is not colored while the party member is disconnected
+			-- so it stays grey.
+			local function PartyMemberCol(frame, healthOnly)
+				-- Nothing to do while the frame is hidden (such as in a raid where Blizzard still updates the hidden party frames).
+				-- Blizzard always runs UpdateArt (which runs ToPlayerArt or ToVehicleArt) after showing a party member frame, so
+				-- the colors are set then. IsShown can be secret if the shown state was ever set with a secret value, so it's only
+				-- used when it can be read.
+				local shown = frame:IsShown()
+				if canaccessvalue(shown) and not shown then return end
+				local healthBar = frame.HealthBarContainer and frame.HealthBarContainer.HealthBar
+				if not healthBar then return end
+				-- Health bar work is only needed if the health bar option is on or the health bar is still tinted
+				local healthWork = LeaPlusLC["ClassColPartyHealth"] == "On" or partyHealthTinted[healthBar]
+				if healthOnly and not healthWork then return end
+				local member = frame.overrideUnit or frame.unit -- The party member (or the player while Edit Mode shows the party frames)
+				local col = member and frame.state == "player" and GetUnitCol(member) or nil
+				if not healthOnly then
+					-- Name background (hidden while in a vehicle as the vehicle art moves the name)
+					local nameBack, nameFill = partyNameBacks[frame], partyNameFills[frame]
+					if nameBack then
+						if col and LeaPlusLC["ClassColParty"] == "On" then
+							nameBack:SetVertexColor(col.r, col.g, col.b)
+							nameFill:SetVertexColor(col.r, col.g, col.b)
+							nameBack:Show()
+							nameFill:Show()
+						else
+							nameBack:Hide()
+							nameFill:Hide()
+						end
+					end
+					-- Frame border (hidden by Blizzard while in a vehicle)
+					TintFrameBorder(frame.Texture, LeaPlusLC["ClassColPartyBorder"] == "On" and col or nil)
+				end
+				-- Health bar
+				if healthWork then
+					local connected = member and UnitIsConnected(member) or false
+					if col and connected and LeaPlusLC["ClassColPartyHealth"] == "On" then
+						healthBar:SetStatusBarDesaturated(true)
+						healthBar:SetStatusBarColor(col.r, col.g, col.b)
+						partyHealthTinted[healthBar] = true
+					elseif partyHealthTinted[healthBar] then
+						-- Restore Blizzard health bar (grey if disconnected, the same as UpdateOnlineStatus)
+						healthBar:SetStatusBarDesaturated(not connected)
+						healthBar:SetStatusBarColor(1, 1, 1)
+						partyHealthTinted[healthBar] = nil
+					end
+				end
+			end
+
+			-- Function to set party member frame colors after Blizzard sets the frame art (only the frame is passed on, so an
+			-- argument Blizzard passes to the art function can't be taken as healthOnly)
+			local function PartyArtHook(frame)
+				PartyMemberCol(frame)
+			end
+
+			-- Function to set the party health bar color after Blizzard sets its online status (UpdateOnlineStatus only changes
+			-- the health bar desaturation, the portrait and the disconnect icon, so the name background and border are left alone)
+			local function PartyOnlineHook(frame)
+				PartyMemberCol(frame, true)
+			end
+
+			-- Function to hook a party member frame (only once for each frame) and set its colors
+			local function HookPartyMember(frame)
+				if not partyFrames[frame] then
+					partyFrames[frame] = true
+					-- Create name background (same art as the pet name background, flipped with the empty parts cut off). It fills
+					-- the name box from the left of the name to the end of the health bar and down to the top of it. It's in the
+					-- background layer so it's drawn below the frame art and the name, and it's to the right of the portrait.
+					if frame.Name and frame.HealthBarContainer then
+						local tex = MakeNameBack(frame, "BACKGROUND", 1)
+						tex:SetPoint("TOPLEFT", frame.Name, "TOPLEFT", 0, 0)
+						tex:SetPoint("BOTTOMRIGHT", frame.HealthBarContainer, "TOPRIGHT", 0, 0)
+						tex:Hide()
+						partyNameBacks[frame] = tex
+						-- Create name background filler (below the portrait which is background layer 0)
+						local fill = MakeNameFill(frame, -1, tex, 14, 0.68)
+						fill:Hide()
+						partyNameFills[frame] = fill
+					end
+					if frame.ToPlayerArt then hooksecurefunc(frame, "ToPlayerArt", PartyArtHook) end
+					if frame.ToVehicleArt then hooksecurefunc(frame, "ToVehicleArt", PartyArtHook) end
+					if frame.UpdateOnlineStatus then hooksecurefunc(frame, "UpdateOnlineStatus", PartyOnlineHook) end
+				end
+				PartyMemberCol(frame)
+			end
+
+			-- Function to hook the party member frames given out by the frame pool
+			local function HookPartyFrames()
+				local pool = PartyFrame and PartyFrame.PartyMemberFramePool
+				if not pool then return end
+				for frame in pool:EnumerateActive() do
+					HookPartyMember(frame)
+				end
+			end
+
+			-- Hook party member frames now and whenever Blizzard sets them up again
+			if PartyFrame and PartyFrame.InitializePartyMemberFrames then
+				hooksecurefunc(PartyFrame, "InitializePartyMemberFrames", HookPartyFrames)
+			end
+			HookPartyFrames()
+
+			-- Create configuration panels (player, target, pet and party are tabs of the same option)
 			local ClassFrame = LeaPlusLC:CreatePanel("Class colored frames", "ClassFrame", true)
 			local ClassTargetPanel = LeaPlusLC:CreatePanel("Class colored frames", "ClassTargetPanel", true)
 			local ClassPetPanel = LeaPlusLC:CreatePanel("Class colored frames", "ClassPetPanel", true)
-			local classPanels = {ClassFrame, ClassTargetPanel, ClassPetPanel}
+			local ClassPartyPanel = LeaPlusLC:CreatePanel("Class colored frames", "ClassPartyPanel", true)
+			local classPanels = {ClassFrame, ClassTargetPanel, ClassPetPanel, ClassPartyPanel}
 
 			-- Add player checkboxes (inside the box so the tabs sit flush on top of it)
 			local playerScroll = ClassFrame.scrollChild
@@ -12646,7 +12959,7 @@
 			LeaPlusLC:MakeTx(targetScroll, "Target and focus frames", 16, -2)
 			LeaPlusLC:MakeCB(targetScroll, "ClassColTarget", "Show target and focus name background in class color", 16, -22, false, "If checked, the background behind the target name and focus name will be shown in class color.")
 			LeaPlusLC:MakeCB(targetScroll, "ClassColTargetBorder", "Show target and focus frame border in class color", 16, -42, false, "If checked, the target frame border and focus frame border including the ring around the portrait will be shown in class color.")
-			LeaPlusLC:MakeCB(targetScroll, "ClassColTargetHealth", "Show target and focus health bar in class color", 16, -62, false, "If checked, the target health bar and focus health bar will be shown in class color when the target or focus is a player or is controlled by a player (such as a pet).")
+			LeaPlusLC:MakeCB(targetScroll, "ClassColTargetHealth", "Show target and focus health bar in class color", 16, -62, false, "If checked, the target health bar and focus health bar will be shown in class color when the target or focus is a player, a follower in a follower dungeon or is controlled by a player (such as a pet).")
 
 			-- Add pet checkboxes
 			local petScroll = ClassPetPanel.scrollChild
@@ -12655,9 +12968,16 @@
 			LeaPlusLC:MakeCB(petScroll, "ClassColPetBorder", "Show pet frame border in class color", 16, -42, false, "If checked, the pet frame border including the ring around the portrait will be shown in your class color.")
 			LeaPlusLC:MakeCB(petScroll, "ClassColPetHealth", "Show pet health bar in class color", 16, -62, false, "If checked, the pet health bar will be shown in your class color.")
 
+			-- Add party checkboxes
+			local partyScroll = ClassPartyPanel.scrollChild
+			LeaPlusLC:MakeTx(partyScroll, "Party frames", 16, -2)
+			LeaPlusLC:MakeCB(partyScroll, "ClassColParty", "Show party name backgrounds in class color", 16, -22, false, "If checked, the background behind each party member name will be shown in the class color of that party member.|n|nThis includes followers in follower dungeons.|n|nThis applies to the standard party frames and not the raid style party frames.")
+			LeaPlusLC:MakeCB(partyScroll, "ClassColPartyBorder", "Show party frame borders in class color", 16, -42, false, "If checked, the party frame borders including the ring around each portrait will be shown in the class color of each party member.|n|nThis includes followers in follower dungeons.|n|nThis applies to the standard party frames and not the raid style party frames.")
+			LeaPlusLC:MakeCB(partyScroll, "ClassColPartyHealth", "Show party health bars in class color", 16, -62, false, "If checked, the party health bars will be shown in the class color of each party member.|n|nThis includes followers in follower dungeons.|n|nThis applies to the standard party frames and not the raid style party frames.")
+
 			-- Add tabs to each panel (the tab for the panel itself is selected, the other tabs show their panel)
 			for i, panel in ipairs(classPanels) do
-				local tabs = {LeaPlusLC:MakePanelTabs(panel, "ClassColPlayerTab" .. i, "Player", "ClassColTargetTab" .. i, "Target", "ClassColPetTab" .. i, "Pet")}
+				local tabs = {LeaPlusLC:MakePanelTabs(panel, "ClassColPlayerTab" .. i, "Player", "ClassColTargetTab" .. i, "Target", "ClassColPetTab" .. i, "Pet", "ClassColPartyTab" .. i, "Party")}
 				for j, tab in ipairs(tabs) do
 					LeaPlusLC:SetPanelTabStyle(tab, i == j)
 					if i ~= j then
@@ -12678,35 +12998,57 @@
 				end)
 			end
 
-			-- Function to set class colored frames
-			local function SetClassColFrames()
-				-- Player frame
+			-- Functions to set the colors of each frame type
+			local function PlayerFrameCol()
 				PlayerNameCol()
 				PlayerBorderCol()
 				RestGlowCol()
 				PlayerHealthCol()
 				ChainCol()
-				-- Target and focus frames
+			end
+
+			local function TargetFramesCol()
 				for frame in pairs(targetFrames) do
 					TargetFrameCol(frame)
 				end
-				-- Pet frame
+			end
+
+			local function PetFrameCol()
 				PetNameCol()
 				PetBorderCol()
 				PetHealthCol()
 			end
 
-			-- Run function when options are clicked and on startup
-			LeaPlusCB["ClassColPlayer"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColTarget"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColPlayerBorder"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColTargetBorder"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColChain"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColPlayerHealth"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColTargetHealth"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColPet"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColPetBorder"]:HookScript("OnClick", SetClassColFrames)
-			LeaPlusCB["ClassColPetHealth"]:HookScript("OnClick", SetClassColFrames)
+			local function PartyFramesCol()
+				for frame in pairs(partyFrames) do
+					PartyMemberCol(frame)
+				end
+			end
+
+			-- Function to set class colored frames (all frame types)
+			local function SetClassColFrames()
+				PlayerFrameCol()
+				TargetFramesCol()
+				PetFrameCol()
+				PartyFramesCol()
+			end
+
+			-- Update only the part each checkbox changes when it is clicked
+			LeaPlusCB["ClassColPlayer"]:HookScript("OnClick", PlayerNameCol)
+			LeaPlusCB["ClassColPlayerBorder"]:HookScript("OnClick", function() PlayerBorderCol(); RestGlowCol() end)
+			LeaPlusCB["ClassColPlayerHealth"]:HookScript("OnClick", PlayerHealthCol)
+			LeaPlusCB["ClassColChain"]:HookScript("OnClick", ChainCol)
+			LeaPlusCB["ClassColTarget"]:HookScript("OnClick", TargetFramesCol)
+			LeaPlusCB["ClassColTargetBorder"]:HookScript("OnClick", TargetFramesCol)
+			LeaPlusCB["ClassColTargetHealth"]:HookScript("OnClick", TargetFramesCol)
+			LeaPlusCB["ClassColPet"]:HookScript("OnClick", PetNameCol)
+			LeaPlusCB["ClassColPetBorder"]:HookScript("OnClick", PetBorderCol)
+			LeaPlusCB["ClassColPetHealth"]:HookScript("OnClick", PetHealthCol)
+			LeaPlusCB["ClassColParty"]:HookScript("OnClick", PartyFramesCol)
+			LeaPlusCB["ClassColPartyBorder"]:HookScript("OnClick", PartyFramesCol)
+			LeaPlusCB["ClassColPartyHealth"]:HookScript("OnClick", PartyFramesCol)
+
+			-- Set colors on startup
 			SetClassColFrames()
 
 			-- Reset button handlers (each tab resets its own settings)
@@ -12719,7 +13061,7 @@
 				LeaPlusLC["ClassColChain"] = "On"
 
 				-- Update colors and refresh configuration panel
-				SetClassColFrames()
+				PlayerFrameCol()
 				ClassFrame:Hide(); ClassFrame:Show()
 
 			end)
@@ -12732,7 +13074,7 @@
 				LeaPlusLC["ClassColTargetHealth"] = "Off"
 
 				-- Update colors and refresh configuration panel
-				SetClassColFrames()
+				TargetFramesCol()
 				ClassTargetPanel:Hide(); ClassTargetPanel:Show()
 
 			end)
@@ -12745,8 +13087,21 @@
 				LeaPlusLC["ClassColPetHealth"] = "Off"
 
 				-- Update colors and refresh configuration panel
-				SetClassColFrames()
+				PetFrameCol()
 				ClassPetPanel:Hide(); ClassPetPanel:Show()
+
+			end)
+
+			ClassPartyPanel.r:SetScript("OnClick", function()
+
+				-- Reset checkboxes
+				LeaPlusLC["ClassColParty"] = "On"
+				LeaPlusLC["ClassColPartyBorder"] = "On"
+				LeaPlusLC["ClassColPartyHealth"] = "Off"
+
+				-- Update colors and refresh configuration panel
+				PartyFramesCol()
+				ClassPartyPanel:Hide(); ClassPartyPanel:Show()
 
 			end)
 
@@ -12760,6 +13115,8 @@
 					LeaPlusLC["ClassColPlayerBorder"] = "On"
 					LeaPlusLC["ClassColTargetBorder"] = "On"
 					LeaPlusLC["ClassColPetBorder"] = "On"
+					LeaPlusLC["ClassColParty"] = "On"
+					LeaPlusLC["ClassColPartyBorder"] = "On"
 					LeaPlusLC["ClassColChain"] = "On"
 					SetClassColFrames()
 				else
@@ -12880,7 +13237,7 @@
 
 							-- Add to tooltip
 							if where == "tip" then
-								durapercent = tonumber(format("%.0f", duraval / duramax * 100))
+								durapercent = tonumber(string.format("%.0f", duraval / duramax * 100))
 								valcol = (durapercent >= 80 and "|cff00FF00") or (durapercent >= 60 and "|cff99FF00") or (durapercent >= 40 and "|cffFFFF00") or (durapercent >= 20 and "|cffFF9900") or (durapercent >= 0 and "|cffFF2000") or ("|cffFFFFFF")
 								_G["GameTooltipTextLeft1"]:SetText(L["Durability"])
 								_G["GameTooltipTextLeft2"]:SetText(_G["GameTooltipTextLeft2"]:GetText() .. SlotsFriendly[k] .. "|n")
@@ -13054,7 +13411,7 @@
 							err == ERR_PLAYER_DEAD or
 							err == SPELL_FAILED_TARGET_NO_POCKETS or
 							err == ERR_ALREADY_PICKPOCKETED or
-							err:find(format(ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S, ".+")) then
+							err:find(string.format(ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S, ".+")) then
 								return OrigErrHandler(self, event, id, err, ...)
 						end
 					else
@@ -13288,11 +13645,11 @@
 			-- Function to get the question for an item name (the game's own text with the item name on its own line)
 			local function DestroyQuestion(coloredName)
 				local question = DELETE_ITEM or "%s"
-				local before, after = strmatch(question, "^(.-)%s*%%s(.-)$")
+				local before, after = string.match(question, "^(.-)%s*%%s(.-)$")
 				if before and before ~= "" then
 					question = before .. "|n%s" .. after -- (the name starts a new line, keeping the question mark after it)
 				elseif after and after ~= "" then
-					question = "%s|n" .. strtrim(after) -- (languages that put the name first have the rest on the next line)
+					question = "%s|n" .. string.trim(after) -- (languages that put the name first have the rest on the next line)
 				end
 				return string.format(question, coloredName)
 			end
@@ -13356,7 +13713,7 @@
 				-- Question with the stack size and the item name on its own line (the name is the item's own link without the
 				-- brackets, in its quality color, so it can be pointed at for its tooltip)
 				local coloredName = color.hex and (color.hex .. name .. "|r") or name
-				if strfind(link, "|h[", 1, true) then
+				if string.find(link, "|h[", 1, true) then
 					coloredName = (string.gsub(link, "|h%[(.-)%]|h", "|h%1|h", 1))
 				end
 				if count and count > 1 then coloredName = count .. " x " .. coloredName end
@@ -13365,8 +13722,8 @@
 				-- Warnings (quest items say in red that destroying them abandons related quests, only for the game's quest item
 				-- destroy windows, the same as the game)
 				local warnings = {}
-				if questDialogs[which] then tinsert(warnings, "|cffff2020" .. L["Quest item, abandons related quests"] .. "|r") end
-				if location and C_Item.CanBeRefunded and C_Item.CanBeRefunded(location) then tinsert(warnings, "|cffff2020" .. L["This item can still be refunded at a vendor."] .. "|r") end
+				if questDialogs[which] then table.insert(warnings, "|cffff2020" .. L["Quest item, abandons related quests"] .. "|r") end
+				if location and C_Item.CanBeRefunded and C_Item.CanBeRefunded(location) then table.insert(warnings, "|cffff2020" .. L["This item can still be refunded at a vendor."] .. "|r") end
 				f.warning:SetText(table.concat(warnings, "|n"))
 				f.warning:SetShown(#warnings > 0)
 
@@ -13430,105 +13787,6 @@
 			-- Create configuration panel (the settings are one sentence with the two choices in it)
 			local DestroyPanel = LeaPlusLC:CreatePanel("Easy item destroy", "DestroyPanel")
 			LeaPlusLC:MakeTx(DestroyPanel, "Settings", 16, -72)
-
-			-- The list of choices (shared by both choices, closed when the panel is hidden)
-			local destroyPopup = LeaPlusLC:CreatePopupList(DestroyPanel)
-			DestroyPanel:HookScript("OnHide", function() destroyPopup:Close() end)
-
-			-- Function to create a choice (it looks like part of the sentence but is in gold or its quality color, underlined and
-			-- has a dropdown arrow, and clicking it opens the list of choices)
-			local function MakeChoice(field, items, tiptitle, tiptext)
-				local btn = CreateFrame("Button", nil, DestroyPanel)
-				btn:SetHeight(20)
-				btn:SetMotionScriptsWhileDisabled(true)
-				btn.Text = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-				btn.Text:SetPoint("LEFT")
-				btn.Arrow = btn:CreateTexture(nil, "ARTWORK")
-				btn.Arrow:SetAtlas("common-dropdown-c-button-hover-arrow", true)
-				btn.arrowWidth, btn.arrowHeight = btn.Arrow:GetSize() -- (its full size, used to put it on whole screen pixels)
-				btn.Line = btn:CreateTexture(nil, "ARTWORK")
-				btn.Line:SetHeight(1)
-				btn.Line:SetPoint("TOPLEFT", btn.Text, "BOTTOMLEFT", 0, -2)
-				btn.Line:SetPoint("TOPRIGHT", btn.Text, "BOTTOMRIGHT", 0, -2)
-				btn.field, btn.tiptitle, btn.tiptext = field, L[tiptitle], L[tiptext]
-				btn.entries = {}
-				for i = 1, #items do
-					-- (a choice for an item quality is shown in that quality's color, on the button and in the list)
-					local name, quality = L[items[i][1]], items[i][3]
-					local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-					if color and color.hex then name = color.hex .. name .. "|r" end
-					btn.entries[i] = {name = name, value = items[i][2], color = color}
-				end
-				-- Function to show the underline (in the choice's quality color if it has one, otherwise gold, and brighter when
-				-- pointed at)
-				function btn:ShowLine(bright)
-					local c = self.lineColor or NORMAL_FONT_COLOR
-					self.Line:SetColorTexture(c.r, c.g, c.b, bright and 0.9 or 0.4)
-				end
-				-- Show the current choice (the button is sized to fit it, so it fits any translation)
-				function btn:Refresh()
-					for i = 1, #self.entries do
-						if self.entries[i].value == LeaPlusLC[self.field] then
-							self.Text:SetText(self.entries[i].name)
-							self.lineColor = self.entries[i].color
-						end
-					end
-					-- (the arrow goes a whole number of units after the text, and is then put on whole screen pixels when the
-					-- sentence is laid out)
-					local textWidth = math.ceil(self.Text:GetStringWidth())
-					self.Arrow:ClearAllPoints()
-					self.Arrow:SetPoint("LEFT", self, "LEFT", textWidth + 4, -1)
-					self:SetWidth(textWidth + 4 + self.arrowWidth)
-					self:ShowLine(self:IsEnabled() and self:IsMouseOver())
-				end
-				-- Pointing at a choice brightens its underline and shows its tooltip (the text stays the same color)
-				btn:SetScript("OnEnter", function(self)
-					if self:IsEnabled() then self:ShowLine(true) end
-					LeaPlusLC.TipSee(self)
-				end)
-				btn:SetScript("OnLeave", function(self)
-					self:ShowLine(false)
-					LeaPlusLC.HideTip()
-				end)
-				return btn
-			end
-
-			local choices = {
-				MakeChoice("EasyItemDestroyDelay", {{"0 seconds (off)", 0}, {"0.5 seconds", 0.5}, {"1 second", 1}, {"1.5 seconds", 1.5}, {"2 seconds", 2}, {"2.5 seconds", 2.5}, {"3 seconds", 3}}, "Yes button delay", "Click to choose how long the Yes button is locked for when you destroy an item."),
-				MakeChoice("EasyItemDestroyQuality", {{"all items", 1, 1}, {"uncommon items or better", 2, 2}, {"rare items or better", 3, 3}, {"epic items or better", 4, 4}}, "Items", "Click to choose which items the Yes button is locked for."),
-			}
-
-			-- Split the sentence into its text and choices (%1 and %2 mark where the choices go, so a translation can put them in
-			-- any order)
-			local pieces = {}
-			do
-				local function AddText(text)
-					text = strtrim(text)
-					if text ~= "" then tinsert(pieces, text) end
-				end
-				local sentence, pos = L["Lock the Yes button for %1 when you destroy %2"], 1
-				while true do
-					local first, last, num = strfind(sentence, "%%(%d)", pos)
-					if not first then break end
-					AddText(strsub(sentence, pos, first - 1))
-					tinsert(pieces, choices[tonumber(num)])
-					pos = last + 1
-				end
-				AddText(strsub(sentence, pos))
-				-- A choice missing from the sentence (such as in a translation) is added to the end so it can still be changed
-				for i = 1, #choices do
-					if not tContains(pieces, choices[i]) then tinsert(pieces, choices[i]) end
-				end
-			end
-			local segments = {} -- The text of the sentence, one piece for each part of a line (made when needed and reused)
-			local measure = DestroyPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight") -- Used to measure text
-			measure:Hide()
-
-			-- Function to check if text starts with punctuation
-			local function StartsWithPunctuation(text)
-				local start = strsub(text, 1, 3)
-				return strfind(text, "^[%.,;:!%?]") or start == "。" or start == "、" or start == "！" or start == "？"
-			end
 
 			-- Preview of the destroy window in the right column (the same window, narrower and smaller to fit, with an example item
 			-- of the lowest quality the setting covers; it shows the Yes button being locked for the delay over and over
@@ -13595,107 +13853,23 @@
 				if previewTicker then previewTicker:Cancel(); previewTicker = nil end
 			end)
 
-			-- Function to lay out the sentence in the left column of the panel (text is shown as normal text with normal spaces,
-			-- and it carries on to the next line between words when it doesn't fit, such as with a long translation; a choice
-			-- that doesn't fit moves to the next line and punctuation stays on the line it follows)
-			local function ArrangeSentence()
-				local left, maxX = 16, 336 -- (the left column of the panel, like other panels with controls on the right)
-				local x, y, used, gap = left, -104, 0, 5 -- (gap is the space either side of a choice)
-				local function NewLine() x, y = left, y - 24 end
-				for i = 1, #pieces do
-					local piece = pieces[i]
-					if type(piece) == "string" then
-						-- Text fills the rest of the line, then the next lines, as many words at a time as fit
-						local words = {}
-						for word in string.gmatch(piece, "%S+") do tinsert(words, word) end
-						local attach = x > left and StartsWithPunctuation(piece)
-						if x > left then x = x + (attach and 1 or gap) end
-						-- (text that doesn't fit on the rest of the line but fits on a line of its own starts a new line, so it stays
-						-- together, and only text too long for a line of its own is split between lines)
-						measure:SetText(piece)
-						local fullWidth = measure:GetStringWidth()
-						if not attach and x > left and x + fullWidth > maxX and fullWidth <= maxX - left then NewLine() end
-						local w = 1
-						while w <= #words do
-							local text, count = nil, 0
-							for j = w, #words do
-								local try = text and (text .. " " .. words[j]) or words[j]
-								measure:SetText(try)
-								-- (the first word always goes at the start of a line, or after a choice when it's punctuation)
-								if x + measure:GetStringWidth() > maxX and not (j == w and (x == left or attach)) then break end
-								text, count = try, j - w + 1
-							end
-							if count == 0 then
-								NewLine()
-							else
-								used = used + 1
-								local fs = segments[used]
-								if not fs then
-									fs = DestroyPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-									segments[used] = fs
-								end
-								fs:SetText(text)
-								x = math.floor(x + 0.5) -- (whole pixels, so the text is sharp)
-								fs:ClearAllPoints()
-								fs:SetPoint("LEFT", DestroyPanel, "TOPLEFT", x, y)
-								fs:Show()
-								x = x + fs:GetStringWidth()
-								w, attach = w + count, false
-								if w <= #words then NewLine() end
-							end
-						end
-					else
-						-- A choice goes after the text with a little space, or on the next line if it doesn't fit
-						if x > left then
-							if x + gap + piece:GetWidth() > maxX then NewLine() else x = x + gap end
-						end
-						x = math.floor(x + 0.5) -- (whole pixels, so the list that opens from it has all of its 1 pixel border)
-						piece:ClearAllPoints()
-						piece:SetPoint("LEFT", DestroyPanel, "TOPLEFT", x, y)
-						x = x + piece:GetWidth()
-					end
-				end
-				for i = used + 1, #segments do segments[i]:Hide() end
-			end
-
-			-- Function to show the choices and the preview (the items choice is dimmed while there's no delay)
+			-- The settings sentence, made by the shared sentence code in the left column of the panel, like other panels with
+			-- controls on the right (the items choices are shown in their item quality colors; the items choice is dimmed while
+			-- there's no delay, and the preview is shown again when the panel is shown or something is chosen)
+			local destroySentence
 			local function UpdateChoices()
-				local off = LeaPlusLC["EasyItemDestroyDelay"] == 0
-				LeaPlusLC:LockItem(choices[2], off, L["Choose a delay first to choose which items the Yes button is locked for."])
-				for i = 1, #choices do choices[i]:Refresh() end
-				ArrangeSentence()
-				-- Put each arrow on whole screen pixels, as the panel and the text are not always on whole screen pixels and an
-				-- arrow part way across a pixel is drawn a pixel smaller, so every arrow is the same full size
-				local pixel = PixelUtil.GetPixelToUIUnitFactor() -- (the size of a screen pixel at a scale of 1)
-				for i = 1, #choices do
-					local btn = choices[i]
-					local left, top = btn:GetLeft(), btn:GetTop()
-					if left and top then
-						local px = pixel / btn:GetEffectiveScale()
-						local w = math.max(1, math.floor(btn.arrowWidth / px + 0.5)) * px
-						local h = math.max(1, math.floor(btn.arrowHeight / px + 0.5)) * px
-						local x = math.floor((left + math.ceil(btn.Text:GetStringWidth()) + 4) / px + 0.5) * px
-						local y = math.floor((top - (btn:GetHeight() - h) / 2 - 1) / px + 0.5) * px
-						btn.Arrow:SetSize(w, h)
-						btn.Arrow:ClearAllPoints()
-						btn.Arrow:SetPoint("TOPLEFT", btn, "TOPLEFT", x - left, y - top)
-					end
-				end
+				LeaPlusLC:LockItem(destroySentence.choices[2], LeaPlusLC["EasyItemDestroyDelay"] == 0, L["Choose a delay first to choose which items the Yes button is locked for."])
 				UpdatePreview()
 			end
+			destroySentence = LeaPlusLC:CreateSentence(DestroyPanel, {
+				sentence = L["Lock the Yes button for %1 when you destroy %2"], left = 16, right = 336, y = -104, popupPanel = DestroyPanel,
+				choices = {
+					{field = "EasyItemDestroyDelay", items = {{"0 seconds (off)", 0}, {"0.5 seconds", 0.5}, {"1 second", 1}, {"1.5 seconds", 1.5}, {"2 seconds", 2}, {"2.5 seconds", 2.5}, {"3 seconds", 3}}, tiptitle = "Yes button delay", tiptext = "Click to choose how long the Yes button is locked for when you destroy an item."},
+					{field = "EasyItemDestroyQuality", items = {{"all items", 1, 1}, {"uncommon items or better", 2, 2}, {"rare items or better", 3, 3}, {"epic items or better", 4, 4}}, tiptitle = "Items", tiptext = "Click to choose which items the Yes button is locked for."},
+				},
+				OnChange = UpdateChoices,
+			})
 			DestroyPanel:HookScript("OnShow", UpdateChoices)
-
-			-- Clicking a choice opens or closes its list (choosing one closes the list)
-			for i = 1, #choices do
-				choices[i]:SetScript("OnClick", function(self)
-					destroyPopup:Toggle(self, self.entries, function(entry)
-						return entry.value == LeaPlusLC[self.field]
-					end, function(entry)
-						LeaPlusLC[self.field] = entry.value
-						UpdateChoices()
-					end, "TOPLEFT", "BOTTOMLEFT", 0, -4)
-				end)
-			end
 
 			-- Help button hidden
 			DestroyPanel.h:Hide()
@@ -13873,7 +14047,7 @@
 					count = count + 1
 					if count > NOTE_MAX then cut = pos break end
 				end
-				if cut then note = strtrim(note:sub(1, cut - 1)) end
+				if cut then note = string.trim(note:sub(1, cut - 1)) end
 				return note
 			end
 
@@ -13883,8 +14057,8 @@
 			local function CleanNote(text)
 				local note = (text or ""):gsub("[^%s\"']+", TidyFileName)
 				note = note:gsub("[#\"%d,]", " ")
-				note = strtrim((note:gsub("%s+", " ")))
-				note = strtrim((note:gsub("^'(.*)'$", "%1")))
+				note = string.trim((note:gsub("%s+", " ")))
+				note = string.trim((note:gsub("^'(.*)'$", "%1")))
 				note = LimitNote(note)
 				-- Sounds without a description show a dash
 				if note == "" then note = "-" end
@@ -13893,7 +14067,7 @@
 
 			-- Function to tidy a typed description (anything can be used, sounds without a description show a dash)
 			local function CleanTypedNote(text)
-				local note = LimitNote(strtrim(((text or ""):gsub("%s+", " "))))
+				local note = LimitNote(string.trim(((text or ""):gsub("%s+", " "))))
 				if note == "" then note = "-" end
 				return note
 			end
@@ -13937,8 +14111,8 @@
 			-- Function to load the entries from the saved list
 			-- The old list (MuteCustomList, a string where every number was a sound file ID) is imported once and then deleted
 			local function LoadList()
-				wipe(entries); wipe(seen)
-				if muteList then wipe(muteList.selected) end
+				table.wipe(entries); table.wipe(seen)
+				if muteList then table.wipe(muteList.selected) end
 				ParseSavedList(LeaPlusLC["MuteCustomSoundList"])
 				if type(LeaPlusDB["MuteCustomList"]) == "string" then
 					ParseList(LeaPlusDB["MuteCustomList"])
@@ -14019,14 +14193,14 @@
 					local items
 					if count > 1 then
 						items = {
-							{name = format(L["Set %d descriptions to file names"], count), action = function()
+							{name = string.format(L["Set %d descriptions to file names"], count), action = function()
 								local list = {}
 								for void, x in ipairs(entries) do
 									if muteList.selected[x.id] then list[#list + 1] = x end
 								end
 								UseFileNames(list)
 							end},
-							{name = format(L["Remove %d sounds"], count), action = RemoveSelected, divider = true},
+							{name = string.format(L["Remove %d sounds"], count), action = RemoveSelected, divider = true},
 						}
 					else
 						local index = row.index
@@ -14243,10 +14417,10 @@
 				while #checkFirst > 0 do
 					local id = checkFirst[1]
 					if Waiting(id) then
-						if remove then tremove(checkFirst, 1) end
+						if remove then table.remove(checkFirst, 1) end
 						return id
 					end
-					tremove(checkFirst, 1)
+					table.remove(checkFirst, 1)
 				end
 				for i = checkIndex, #entries do
 					local id = entries[i].id
@@ -14265,7 +14439,7 @@
 					local p = checkPending[i]
 					local playing = C_Sound.IsPlaying(p.handle)
 					if not playing or now - p.start >= CHECK_TIME then
-						tremove(checkPending, i)
+						table.remove(checkPending, i)
 						EndCheck(p)
 						SetChecked(p.id, playing and true or false)
 					end
@@ -14286,9 +14460,9 @@
 			-- When checking stops (finished or the panel closed), stop any checks that haven't finished and put the ambience channel back
 			soundChecker:SetScript("OnHide", function()
 				for i = 1, #checkPending do EndCheck(checkPending[i]) end
-				wipe(checkPending)
-				wipe(checkFirst)
-				wipe(checkDone)
+				table.wipe(checkPending)
+				table.wipe(checkFirst)
+				table.wipe(checkDone)
 				RestoreChannel()
 			end)
 
@@ -14303,7 +14477,7 @@
 
 			-- Function to check a sound straight away and run a function when it has been checked
 			local function CheckNow(id, func)
-				tinsert(checkFirst, 1, id)
+				table.insert(checkFirst, 1, id)
 				checkDone[id] = func
 				soundChecker:Show()
 			end
@@ -14428,7 +14602,7 @@
 				local stopTextWidth = text:GetStringWidth()
 				btn:SetText(L["Play"])
 				local playTextWidth = text:GetStringWidth()
-				btn:SetWidth(ceil(math.max(btn.play:GetWidth() + playTextWidth, btn.stop:GetWidth() + stopTextWidth) + 5 + 20))
+				btn:SetWidth(math.ceil(math.max(btn.play:GetWidth() + playTextWidth, btn.stop:GetWidth() + stopTextWidth) + 5 + 20))
 
 				-- Function to show the play or stop state (the icon and text are centered in the button)
 				function btn:SetPlaying(playing)
@@ -14441,7 +14615,7 @@
 					text:ClearAllPoints()
 					text:SetWidth(0)
 					text:SetJustifyH("LEFT")
-					local left = floor((self:GetWidth() - (icon:GetWidth() + 5 + text:GetStringWidth())) / 2 + 0.5)
+					local left = math.floor((self:GetWidth() - (icon:GetWidth() + 5 + text:GetStringWidth())) / 2 + 0.5)
 					icon:ClearAllPoints()
 					icon:SetPoint("LEFT", self, "LEFT", left, 0)
 					text:SetPoint("LEFT", icon, "RIGHT", 5, 0)
@@ -14511,11 +14685,11 @@
 			headStop:SetPushedTextOffset(0, 0)
 			headStop.icon = MakeIcon(headStop, "stop")
 			local stopText = headStop:GetFontString()
-			headStop:SetWidth(ceil(headStop.icon:GetWidth() + 5 + stopText:GetStringWidth() + 20))
+			headStop:SetWidth(math.ceil(headStop.icon:GetWidth() + 5 + stopText:GetStringWidth() + 20))
 			stopText:ClearAllPoints()
 			stopText:SetWidth(0)
 			stopText:SetJustifyH("LEFT")
-			local stopLeft = floor((headStop:GetWidth() - (headStop.icon:GetWidth() + 5 + stopText:GetStringWidth())) / 2 + 0.5)
+			local stopLeft = math.floor((headStop:GetWidth() - (headStop.icon:GetWidth() + 5 + stopText:GetStringWidth())) / 2 + 0.5)
 			headStop.icon:SetPoint("LEFT", headStop, "LEFT", stopLeft, 0)
 			stopText:SetPoint("LEFT", headStop.icon, "RIGHT", 5, 0)
 			headStop:Hide()
@@ -14565,7 +14739,7 @@
 
 				-- Put back any descriptions that were shortened
 				for row in pairs(shortRows) do row.noteText:SetPoint("RIGHT", NOTE_RIGHT, 0) end
-				wipe(shortRows)
+				table.wipe(shortRows)
 
 				-- Row of the sound that is playing (if it's shown)
 				local playRow = playHandle and playSource == "list" and rowByID[playID]
@@ -14698,7 +14872,7 @@
 				seen[id] = true
 				-- An empty description uses the suggestion from Leatrix Sounds (if there is one)
 				local note = newNote:GetText()
-				if strtrim(note) == "" and suggestNote then note = suggestNote end
+				if string.trim(note) == "" and suggestNote then note = suggestNote end
 				entries[#entries + 1] = {id = id, note = CleanTypedNote(note)}
 				ClearSearch()
 				-- Mute the new sound straight away if the option is enabled
@@ -14912,7 +15086,7 @@
 								if #list == 1 then
 									ShowMessage(L["That sound is not in Leatrix Sounds."])
 								else
-									ShowMessage(format(L["%d of the sounds are not in Leatrix Sounds."], missing))
+									ShowMessage(string.format(L["%d of the sounds are not in Leatrix Sounds."], missing))
 								end
 							end
 						end
@@ -15082,7 +15256,7 @@
 					{id = 8180903, note = "Music: mus c battle 3"},
 					{id = 8888, note = "Invalid \"quoted\"/slash"},
 				}
-				wipe(soundStatus)
+				table.wipe(soundStatus)
 				LoadList()
 				RefreshList()
 				if muted then MuteCustomListFunc() end
@@ -15121,7 +15295,7 @@
 				end)
 
 				-- Add the sound finder button to the help for the custom sounds panel (the help boxes are made the first time the help is shown)
-				tinsert(muteList.helpSections, {
+				table.insert(muteList.helpSections, {
 					title = "Sound finder",
 					tip = "Click to open the sound finder.  It helps you find the file ID of a sound that is playing in the game so you can add it to the list.",
 					region = LeaPlusCB["MuteCustomFindButton"], insets = {4, 4, 4, 4}, iconSize = 22,
@@ -15348,7 +15522,7 @@
 						end
 						queueDone = queueDone + last - job.first + 1
 						job.first = last + 1
-						if job.first > job.last then tremove(queue, 1) end
+						if job.first > job.last then table.remove(queue, 1) end
 					end
 					if not queue[1] then
 						-- Queue finished (restart sound system if it was restarted during a search that has now been closed)
@@ -15366,7 +15540,7 @@
 
 				-- Function to queue a range of sound files to mute or unmute
 				local function SetMuted(first, last, mute)
-					tinsert(queue, {first = first, last = last, mute = mute})
+					table.insert(queue, {first = first, last = last, mute = mute})
 					queueTotal = queueTotal + last - first + 1
 					worker:Show()
 				end
@@ -15377,7 +15551,7 @@
 						local entry = history[i]
 						if entry.first then SetMuted(entry.first, entry.last, not entry.mute) end
 					end
-					wipe(history)
+					table.wipe(history)
 					lo, hi, mid, found = nil, nil, nil, false
 				end
 
@@ -15394,7 +15568,7 @@
 					idBox:SetText("")
 					lo, hi, found = 1, SoundMax, false
 					mid = math.floor((lo + hi) / 2)
-					tinsert(history, {first = mid + 1, last = hi, mute = true})
+					table.insert(history, {first = mid + 1, last = hi, mute = true})
 					SetMuted(mid + 1, hi, true)
 					UpdatePanel()
 				end)
@@ -15410,7 +15584,7 @@
 						entry.first, entry.last, entry.mute = mid + 1, hi, true
 						SetMuted(mid + 1, hi, true)
 					end
-					tinsert(history, entry)
+					table.insert(history, entry)
 					UpdatePanel()
 				end)
 
@@ -15426,14 +15600,14 @@
 						entry.first, entry.last, entry.mute = lo, mid, false
 					end
 					SetMuted(entry.first, entry.last, false)
-					tinsert(history, entry)
+					table.insert(history, entry)
 					UpdatePanel()
 				end)
 
 				-- Undo button (reverses the last heard it or silent answer)
 				undoBtn:SetScript("OnClick", function()
 					if #history < 2 then return end
-					local entry = tremove(history)
+					local entry = table.remove(history)
 					if entry.first then SetMuted(entry.first, entry.last, not entry.mute) end
 					lo, hi, mid = entry.lo, entry.hi, entry.mid
 					if found then
@@ -16035,7 +16209,7 @@
 					total = total + kill.samples[j]
 					if kill.samples[j] ~= first then mixed = true end
 				end
-				kill.xp = max(floor(total / #kill.samples + 0.5) + kill.extra, 1)
+				kill.xp = math.max(math.floor(total / #kill.samples + 0.5) + kill.extra, 1)
 				kill.average = mixed
 			end
 
@@ -16071,11 +16245,11 @@
 						{COMBATLOG_XPGAIN_FIRSTPERSON_RAID, false, 3, -1},
 					}) do
 						local p = MakePattern(info[1], true)
-						if p then p.rested, p.groupArg, p.groupSign = info[2], info[3], info[4]; tinsert(killPatterns, p) end
+						if p then p.rested, p.groupArg, p.groupSign = info[2], info[3], info[4]; table.insert(killPatterns, p) end
 					end
 					-- The plain message (only the start has to match, so it also covers anything else)
 					local p = MakePattern(COMBATLOG_XPGAIN_FIRSTPERSON, false)
-					if p then tinsert(killPatterns, p) end
+					if p then table.insert(killPatterns, p) end
 				end
 				return killPatterns
 			end
@@ -16091,25 +16265,25 @@
 						local total = tonumber(args[2])
 						if not (args[1] and total and total > 0) then return end
 						local bonus = p.rested and tonumber((tostring(args[3] or ""):gsub("%D", ""))) or 0
-						local base = max(total - bonus, 1)
+						local base = math.max(total - bonus, 1)
 						local group = p.groupArg and tonumber(args[p.groupArg]) or 0
-						return args[1], base, max(base - group * (p.groupSign or 0), 1)
+						return args[1], base, math.max(base - group * (p.groupSign or 0), 1)
 					end
 				end
 			end
 
 			-- Function to work out how many kills are needed (kills give double experience while the rested bonus lasts)
 			local function KillsNeeded(remaining, base, rested)
-				local fullBonus = floor(rested / base) -- Kills with the full rested bonus
-				if fullBonus * base * 2 >= remaining then return ceil(remaining / (base * 2)) end
+				local fullBonus = math.floor(rested / base) -- Kills with the full rested bonus
+				if fullBonus * base * 2 >= remaining then return math.ceil(remaining / (base * 2)) end
 				remaining = remaining - fullBonus * base * 2
 				local left = rested - fullBonus * base -- Rested bonus left for one more kill
 				if left > 0 then
 					remaining = remaining - (base + left)
 					if remaining <= 0 then return fullBonus + 1 end
-					return fullBonus + 1 + ceil(remaining / base)
+					return fullBonus + 1 + math.ceil(remaining / base)
 				end
-				return fullBonus + ceil(remaining / base)
+				return fullBonus + math.ceil(remaining / base)
 			end
 
 			-- Function to add the kills to next level section to the bar tooltip
@@ -16124,10 +16298,10 @@
 					for void, kill in ipairs(killList) do
 						local xpText
 						if kill.average then
-							xpText = format(L["average %s XP"], BreakUpLargeNumbers(kill.xp))
+							xpText = string.format(L["average %s XP"], BreakUpLargeNumbers(kill.xp))
 							anyAverage = true
 						else
-							xpText = format(L["%s XP"], BreakUpLargeNumbers(kill.xp))
+							xpText = string.format(L["%s XP"], BreakUpLargeNumbers(kill.xp))
 						end
 						GameTooltip:AddDoubleLine(kill.name .. " |cff999999(" .. xpText .. ")|r", KillsNeeded(remaining, kill.xp, row.rest), 1, 1, 1, 1, 1, 1)
 					end
@@ -16174,7 +16348,7 @@
 						if C_Reputation.IsMajorFaction(data.factionID) then
 							local majorData = C_MajorFactions.GetMajorFactionData(data.factionID)
 							if majorData and majorData.renownLevel then
-								standing = RENOWN_LEVEL_LABEL and format(RENOWN_LEVEL_LABEL, majorData.renownLevel) or L["Renown"] .. " " .. majorData.renownLevel
+								standing = RENOWN_LEVEL_LABEL and string.format(RENOWN_LEVEL_LABEL, majorData.renownLevel) or L["Renown"] .. " " .. majorData.renownLevel
 							end
 						else
 							local friendInfo = C_GossipInfo.GetFriendshipReputation(data.factionID)
@@ -16195,7 +16369,7 @@
 					GameTooltip:AddLine(BreakUpLargeNumbers(row.current) .. " / " .. BreakUpLargeNumbers(row.range) .. " (" .. row.percent .. "%)", 1, 1, 1)
 					GameTooltip:AddLine(BreakUpLargeNumbers(row.range - row.current) .. " " .. L["remaining"], 1, 1, 1)
 					if row.rest and row.rest > 0 then
-						GameTooltip:AddLine(L["Rested"] .. ": " .. BreakUpLargeNumbers(row.rest) .. " (" .. floor(row.rest / row.range * 100) .. "%)", 0.4, 0.7, 1)
+						GameTooltip:AddLine(L["Rested"] .. ": " .. BreakUpLargeNumbers(row.rest) .. " (" .. math.floor(row.rest / row.range * 100) .. "%)", 0.4, 0.7, 1)
 					end
 				end
 				-- Kills to next level (experience bar only)
@@ -16231,15 +16405,15 @@
 					rise:SetSmoothing("IN_OUT")
 					rise:SetOrder(2)
 					local function Randomise()
-						local depth = 0.3 + random() * 0.4
-						local speed = 0.3 + random() * 0.45
-						fall:SetStartDelay(random() * 0.25)
+						local depth = 0.3 + math.random() * 0.4
+						local speed = 0.3 + math.random() * 0.45
+						fall:SetStartDelay(math.random() * 0.25)
 						fall:SetScaleFrom(1, 1)
 						fall:SetScaleTo(1, depth)
 						fall:SetDuration(speed)
 						rise:SetScaleFrom(1, 1)
 						rise:SetScaleTo(1, 1 / depth) -- (scales in a group combine, so this brings the column back to full height)
-						rise:SetDuration(0.3 + random() * 0.45)
+						rise:SetDuration(0.3 + math.random() * 0.45)
 					end
 					Randomise()
 					anim:SetScript("OnFinished", function()
@@ -16272,12 +16446,12 @@
 					streak:Hide()
 					local anim = streak:CreateAnimationGroup()
 					local drop = anim:CreateAnimation("Translation")
-					drop:SetDuration(0.5 + random() * 0.5)
+					drop:SetDuration(0.5 + math.random() * 0.5)
 					-- Each time the streak reaches the bottom, it falls again at a new random speed
 					-- (the group plays once and is played again when it finishes, like the equalizer columns, as a new
 					-- duration set while a looping group is playing may not take effect)
 					anim:SetScript("OnFinished", function()
-						drop:SetDuration(0.5 + random() * 0.5)
+						drop:SetDuration(0.5 + math.random() * 0.5)
 						anim:Play()
 					end)
 					streak.anim, streak.drop = anim, drop
@@ -16692,7 +16866,7 @@
 				if range <= 0 then HideRow(row); return end
 				local current = value - minBar
 				if current > range then current = range elseif current < 0 then current = 0 end
-				local percent = floor(current / range * 100)
+				local percent = math.floor(current / range * 100)
 				local capped = range <= 1 -- Blizzard uses 1 / 1 for capped bars
 				local r, g, b, name = GetBarStyle(kind)
 
@@ -16763,7 +16937,7 @@
 							row.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
 							row.bar:GetStatusBarTexture():SetAlpha(0)
 							row.bar.bg:SetColorTexture(0, 0, 0, 0.75)
-							local bottom, top = CreateColor(r * 0.7, g * 0.7, b * 0.7, 1), CreateColor(min(r * 1.2 + 0.25, 1), min(g * 1.2 + 0.25, 1), min(b * 1.2 + 0.25, 1), 1)
+							local bottom, top = CreateColor(r * 0.7, g * 0.7, b * 0.7, 1), CreateColor(math.min(r * 1.2 + 0.25, 1), math.min(g * 1.2 + 0.25, 1), math.min(b * 1.2 + 0.25, 1), 1)
 							for j = 1, #row.eqColumns do
 								row.eqColumns[j]:SetGradient("VERTICAL", bottom, top)
 							end
@@ -16804,12 +16978,12 @@
 							row.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
 							row.bar:SetStatusBarColor(1, 1, 1)
 							fill = row.bar:GetStatusBarTexture()
-							fill:SetGradient("VERTICAL", CreateColor(r * 0.55, g * 0.55, b * 0.55, 1), CreateColor(min(r * 1.15 + 0.08, 1), min(g * 1.15 + 0.08, 1), min(b * 1.15 + 0.08, 1), 1))
+							fill:SetGradient("VERTICAL", CreateColor(r * 0.55, g * 0.55, b * 0.55, 1), CreateColor(math.min(r * 1.15 + 0.08, 1), math.min(g * 1.15 + 0.08, 1), math.min(b * 1.15 + 0.08, 1), 1))
 							if look == "glass" or look == "tube" then
 								-- Frosted background and a shine across the top half (like the glass minimap header theme)
 								row.bar.bg:SetColorTexture(1, 1, 1, 1)
 								row.bar.bg:SetGradient("VERTICAL", CreateColor(0.10, 0.12, 0.16, 0.6), CreateColor(0.32, 0.37, 0.45, 0.5))
-								row.bar.sheen:SetHeight(max(row.bar:GetHeight() / 2, 1))
+								row.bar.sheen:SetHeight(math.max(row.bar:GetHeight() / 2, 1))
 								row.bar.sheen:SetGradient("VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.24))
 								row.bar.sheen:Show()
 							else
@@ -16839,7 +17013,7 @@
 
 					-- Bouncing ball travels from the start of the bar to the end of the fill
 					if look == "ball" then
-						local distance = floor(current / range * row.bar:GetWidth() - (row.ballSize or 0))
+						local distance = math.floor(current / range * row.bar:GetWidth() - (row.ballSize or 0))
 						if distance < 0 then distance = 0 end
 						if distance ~= row.ballDistance then
 							row.ballDistance = distance
@@ -16857,7 +17031,7 @@
 						local ratio = (current + rest) / range
 						if ratio > 1 then ratio = 1 end
 						local px = row.px or 1
-						row.bar.rested:SetWidth(max(floor(ratio * row.bar:GetWidth() / px + 0.5) * px, px))
+						row.bar.rested:SetWidth(math.max(math.floor(ratio * row.bar:GetWidth() / px + 0.5) * px, px))
 						row.bar.rested:Show()
 					else
 						row.bar.rested:Hide()
@@ -16911,7 +17085,7 @@
 				for i = 1, 2 do
 					local row = rows[i]
 					local px = unit / row:GetEffectiveScale() -- One screen pixel in the row's units
-					local function Snap(v) return floor(v / px + 0.5) * px end
+					local function Snap(v) return math.floor(v / px + 0.5) * px end
 					local left, right, top = row:GetLeft(), row:GetRight(), row:GetTop()
 					if not (left and right and top) then
 						-- Position not known yet (it will be snapped when the frame size is set)
@@ -16926,7 +17100,7 @@
 						local width = barRight - barLeft
 						row.widthCut = barLeft - fullLeft
 						row:SetHitRectInsets(row.widthCut, 0, 0, 0) -- (the tooltip area starts at the left edge of the bar)
-						local barHeight = max(Snap(LeaPlusLC["XPBarHeight"]), px)
+						local barHeight = math.max(Snap(LeaPlusLC["XPBarHeight"]), px)
 						row.bar:ClearAllPoints()
 						row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", barLeft - left, barTop - top)
 						row.bar:SetPoint("TOPRIGHT", row, "TOPRIGHT", barRight - right, barTop - top)
@@ -16963,10 +17137,10 @@
 						SetMove(row.glowAnimR.sweep, sweep, 0, sweep / 160 + 0.4)
 
 						-- Bouncing ball size (60% of the bar) and bounce height (the rest of the bar)
-						local ballSize = max(Snap(barHeight * 0.6), px * 3)
+						local ballSize = math.max(Snap(barHeight * 0.6), px * 3)
 						row.ballSize = ballSize
 						row.ballHolder:SetSize(ballSize, ballSize)
-						local bounce = max(barHeight - ballSize, 0)
+						local bounce = math.max(barHeight - ballSize, 0)
 						SetMove(row.ballBounce.up, 0, bounce)
 						SetMove(row.ballBounce.down, 0, -bounce)
 						row.ballDistance = -1 -- (worked out again when the bar next updates)
@@ -16976,13 +17150,13 @@
 						row.beam:ClearAllPoints()
 						row.beam:SetPoint("TOPLEFT", row.bar, "TOPLEFT", -beamWidth / 2, 0)
 						row.beam:SetPoint("BOTTOMLEFT", row.bar, "BOTTOMLEFT", -beamWidth / 2, 0)
-						SetMove(row.beamAnim.sweep, width, 0, max(width / 60, 1))
-						SetMove(row.beamAnim.back, -width, 0, max(width / 60, 1))
+						SetMove(row.beamAnim.sweep, width, 0, math.max(width / 60, 1))
+						SetMove(row.beamAnim.back, -width, 0, math.max(width / 60, 1))
 
 						-- Equalizer columns (4 wide with a 1 gap) and light lines (one every 3 units up the bar)
 						if row.eqColumns then
 							local colStep = 5
-							local count = min(#row.eqColumns, ceil(width / colStep))
+							local count = math.min(#row.eqColumns, math.ceil(width / colStep))
 							for j = 1, count do
 								local column = row.eqColumns[j]
 								column:ClearAllPoints()
@@ -16990,7 +17164,7 @@
 								column:SetSize(Snap(colStep - 1), barHeight)
 							end
 							row.eqColumnCount = count
-							local lineCount = max(min(#row.eqLines, floor(barHeight / 3) - 1), 0)
+							local lineCount = math.max(math.min(#row.eqLines, math.floor(barHeight / 3) - 1), 0)
 							for j = 1, lineCount do
 								local line = row.eqLines[j]
 								line:ClearAllPoints()
@@ -17004,8 +17178,8 @@
 						-- Waterfall streaks (one every 4 units across the bar, staggered, each half the bar tall, falling from
 						-- above the bar to below it) and the mist (a third of the bar)
 						if row.falls then
-							local streakHeight = max(Snap(barHeight * 0.5), px * 2)
-							local count = min(#row.falls, ceil(width / 4))
+							local streakHeight = math.max(Snap(barHeight * 0.5), px * 2)
+							local count = math.min(#row.falls, math.ceil(width / 4))
 							for j = 1, count do
 								local streak = row.falls[j]
 								streak:ClearAllPoints()
@@ -17014,7 +17188,7 @@
 								SetMove(streak.drop, 0, -(barHeight + streakHeight))
 							end
 							row.fallCount = count
-							row.mist:SetHeight(max(Snap(barHeight / 3), px))
+							row.mist:SetHeight(math.max(Snap(barHeight / 3), px))
 						end
 
 						-- Textured stripes (diagonal, one every 6 units, leaning to the right, 1 unit thick)
@@ -17026,7 +17200,7 @@
 							row.stripeFrame:SetPoint("TOPLEFT", row.bar, "TOPLEFT", -gap, 0)
 							row.stripeFrame:SetSize(stripeWidth, barHeight)
 							SetMove(row.stripeAnim.slide, gap, 0, gap / 20)
-							local count = min(#row.stripes, ceil((stripeWidth + barHeight) / gap) + 1)
+							local count = math.min(#row.stripes, math.ceil((stripeWidth + barHeight) / gap) + 1)
 							for j = 1, count do
 								local x = (j - 1) * gap - barHeight
 								local line = row.stripes[j]
@@ -17040,16 +17214,16 @@
 						-- Squiggle segments (two wavy lines across the bar, one in the upper half and one in the lower half,
 						-- each a sixth of the bar thick, with the gap between them showing the background)
 						if row.squiggle then
-							local thickness = max(barHeight / 6, px * 2)
+							local thickness = math.max(barHeight / 6, px * 2)
 							local amplitude = barHeight / 10
-							local wavelength = max(barHeight * 1.2, 8)
+							local wavelength = math.max(barHeight * 1.2, 8)
 							-- Wave frame (starts one wavelength left of the bar and slides right by one wavelength, 25 units a second)
 							local waveWidth = width + wavelength
 							row.wave:ClearAllPoints()
 							row.wave:SetPoint("TOPLEFT", row.bar, "TOPLEFT", -wavelength, 0)
 							row.wave:SetSize(waveWidth, barHeight)
 							SetMove(row.waveAnim.slide, wavelength, 0, wavelength / 25)
-							local count = min(WAVE_SEGMENTS, max(ceil(waveWidth / max(barHeight * 0.2, 2)), 1))
+							local count = math.min(WAVE_SEGMENTS, math.max(math.ceil(waveWidth / math.max(barHeight * 0.2, 2)), 1))
 							local step = waveWidth / count
 							for w = 1, 2 do
 								local centre = (w == 1 and 1 or -1) * barHeight / 4 -- Upper and lower line
@@ -17057,8 +17231,8 @@
 								for j = 1, count do
 									local line = row.squiggle[(w - 1) * WAVE_SEGMENTS + j]
 									local x0, x1 = (j - 1) * step, j * step
-									line:SetStartPoint("LEFT", row.wave, x0, centre + amplitude * sin(x0 / wavelength * 360 + phase))
-									line:SetEndPoint("LEFT", row.wave, x1, centre + amplitude * sin(x1 / wavelength * 360 + phase))
+									line:SetStartPoint("LEFT", row.wave, x0, centre + amplitude * math.sin(math.rad(x0 / wavelength * 360 + phase)))
+									line:SetEndPoint("LEFT", row.wave, x1, centre + amplitude * math.sin(math.rad(x1 / wavelength * 360 + phase)))
 									line:SetThickness(thickness)
 								end
 							end
@@ -17100,7 +17274,7 @@
 				if glassy then
 					borderR, borderG, borderB = 1, 1, 1 -- Light edge for glass and bubbles
 				end
-				local bubbleSize = max(floor(height * 0.35 + 0.5), 2)
+				local bubbleSize = math.max(math.floor(height * 0.35 + 0.5), 2)
 				local inset = tracker and 10 or 7 -- Room for the skill bar border (tracker style) and line up with the tracker header text
 				SetBarEdges(inset)
 				local build = BUILDERS[look] -- (makes the parts the style needs, if they have not been made yet)
@@ -17126,7 +17300,7 @@
 					row:EnableMouse(LeaPlusLC["XPBarTooltip"] == "On")
 					-- The row is as tall as the text if the text is taller than the bar (so the rows never overlap) with the bar centered in it
 					local rowHeight = height
-					if showText then rowHeight = max(height, size + 4) end -- (text height plus room for the outline)
+					if showText then rowHeight = math.max(height, size + 4) end -- (text height plus room for the outline)
 					row.barOffset = (rowHeight - height) / 2
 					row:SetHeight(rowHeight)
 					row.rowHeight = rowHeight
@@ -17214,7 +17388,7 @@
 				xpFrame:StopMovingOrSizing()
 				local a, void, r, x, y = xpFrame:GetPoint()
 				LeaPlusLC["XPBarA"], LeaPlusLC["XPBarR"] = a, r
-				LeaPlusLC["XPBarX"], LeaPlusLC["XPBarY"] = floor(x + 0.5), floor(y + 0.5)
+				LeaPlusLC["XPBarX"], LeaPlusLC["XPBarY"] = math.floor(x + 0.5), math.floor(y + 0.5)
 				AnchorBar() -- (sets the saved position again, so the bar is placed the same way every time)
 				Resnap()
 			end
@@ -17247,13 +17421,41 @@
 			end)
 
 			-- Switch to the reputation you last gained (switches the watched faction to the one you last gained reputation with)
-			-- FACTION_STANDING_CHANGED gives the faction ID of each reputation change.  The faction's reputation is read
-			-- with the reputation API and compared with the last value seen, so only real gains switch the bar (a
-			-- faction seen for the first time only sets its starting value, which also covers events at login).
+			-- FACTION_STANDING_CHANGED gives the faction ID of each reputation change.  The faction's progress is read
+			-- with the reputation API and compared with the last value seen, so only real gains switch the bar.  Progress
+			-- is measured the same way as the game's reputation bar (the paragon total for a faction at paragon, the renown
+			-- level and reputation for a renown faction and the standing for the rest), so paragon gains and renown level
+			-- ups count too.  Factions in the reputation list are recorded when the setting starts, and the first change seen
+			-- for any other faction (such as one under a collapsed header) counts as a gain.
 			-- Changes from one moment (such as a kill giving reputation with several factions) switch the bar once,
 			-- to the biggest gain.  Nothing is done during chat lockdown (such as boss fights) or if a value is secret.
 			local repWatcher = CreateFrame("Frame")
 			local repLast, repGains, repPending = {}, {}, false
+
+			-- Function to check if a value is secret (a secret value cannot be tested, so this check comes first)
+			local function IsSecret(value)
+				return issecretvalue and issecretvalue(value)
+			end
+
+			-- Function to get a faction's progress (a number that only goes up as reputation is gained; nil if it can't be read)
+			-- (the paragon total is put above anything else and renown levels above any reputation within a level, so moving from
+			-- one to the next is still a gain)
+			local function RepProgress(factionID, data)
+				if C_Reputation.IsFactionParagonForCurrentPlayer(factionID) then
+					local value = C_Reputation.GetFactionParagonInfo(factionID)
+					if IsSecret(value) or not value then return end
+					return 1e9 + value
+				end
+				if C_Reputation.IsMajorFaction(factionID) then
+					local major = C_MajorFactions.GetMajorFactionData(factionID)
+					local level, earned = major and major.renownLevel, major and major.renownReputationEarned
+					if IsSecret(level) or IsSecret(earned) or not level or not earned then return end
+					return level * 1e6 + earned
+				end
+				local standing = data.currentStanding
+				if IsSecret(standing) then return end
+				return standing
+			end
 
 			-- Function to switch to the faction with the biggest gain from this moment
 			local function ApplyRepGain()
@@ -17262,38 +17464,45 @@
 				for factionID, gain in pairs(repGains) do
 					if gain > bestGain then bestID, bestGain = factionID, gain end
 				end
-				wipe(repGains)
+				table.wipe(repGains)
 				if not bestID then return end
 				local watched = C_Reputation.GetWatchedFactionData()
 				if watched and watched.factionID == bestID then return end
 				C_Reputation.SetWatchedFactionByID(bestID)
 			end
 
-			-- Function to store the starting reputation of every faction in the reputation list
+			-- Function to store the starting progress of every faction in the reputation list
 			local function SeedReputation()
-				wipe(repLast)
+				table.wipe(repLast)
 				for i = 1, C_Reputation.GetNumFactions() do
 					local data = C_Reputation.GetFactionDataByIndex(i)
-					local standing = data and data.currentStanding
-					-- (the secret check comes first, as a secret value cannot be tested)
-					if not (issecretvalue and issecretvalue(standing)) and standing and data.factionID and data.factionID ~= 0 then
-						repLast[data.factionID] = standing
+					local factionID = data and data.factionID
+					if factionID and not IsSecret(factionID) and factionID ~= 0 then
+						repLast[factionID] = RepProgress(factionID, data)
 					end
 				end
 			end
 
 			repWatcher:SetScript("OnEvent", function(self, event, factionID)
-				if (issecretvalue and issecretvalue(factionID)) or not factionID then return end -- (a secret value cannot be tested, so that check comes first)
+				if IsSecret(factionID) or not factionID then return end
 				if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return end
 				local data = C_Reputation.GetFactionDataByID(factionID)
-				local current = data and data.currentStanding
-				if (issecretvalue and issecretvalue(current)) or not current then return end
+				local current = data and RepProgress(factionID, data)
+				if not current then return end
 				local last = repLast[factionID]
 				repLast[factionID] = current
-				if not last or current <= last then return end -- First sighting or a loss
+				local gain
+				if last then
+					if current <= last then return end -- A loss (or no change)
+					gain = current - last
+				else
+					-- The first change seen for a faction that wasn't recorded (such as one under a collapsed header) counts as
+					-- a small gain (so a measured gain from the same moment is still preferred)
+					gain = 1
+				end
 				local guild = C_Reputation.GetGuildFactionData and C_Reputation.GetGuildFactionData()
 				if guild and guild.factionID == factionID then return end -- Guild reputation is ignored
-				repGains[factionID] = (repGains[factionID] or 0) + (current - last)
+				repGains[factionID] = (repGains[factionID] or 0) + gain
 				if not repPending then
 					repPending = true
 					C_Timer.After(0, ApplyRepGain) -- Collect all the changes from this moment first
@@ -17307,7 +17516,7 @@
 					repWatcher:RegisterEvent("FACTION_STANDING_CHANGED")
 				else
 					repWatcher:UnregisterAllEvents()
-					wipe(repLast); wipe(repGains)
+					table.wipe(repLast); table.wipe(repGains)
 				end
 			end
 			SetAutoRep()
@@ -17316,7 +17525,7 @@
 			local killWatcher = CreateFrame("Frame")
 			killWatcher:SetScript("OnEvent", function(self, event, text)
 				if event == "PLAYER_LEVEL_UP" then
-					wipe(killList) -- (enemies give a different amount at the new level)
+					table.wipe(killList) -- (enemies give a different amount at the new level)
 				else
 					-- Nothing is done if the message is hidden from addons (such as in some combat situations)
 					if (issecretvalue and issecretvalue(text)) or type(text) ~= "string" then return end
@@ -17326,17 +17535,17 @@
 					-- samples (keeping the last 5)
 					local kill
 					for j = 1, #killList do
-						if killList[j].name == name then kill = tremove(killList, j); break end
+						if killList[j].name == name then kill = table.remove(killList, j); break end
 					end
 					if not kill then
-						if #killList >= KILL_LIST_SIZE then tremove(killList) end -- (the oldest is dropped)
+						if #killList >= KILL_LIST_SIZE then table.remove(killList) end -- (the oldest is dropped)
 						kill = {name = name, samples = {}}
 					end
-					tinsert(kill.samples, match)
-					if #kill.samples > KILL_SAMPLES then tremove(kill.samples, 1) end
+					table.insert(kill.samples, match)
+					if #kill.samples > KILL_SAMPLES then table.remove(kill.samples, 1) end
 					kill.extra = base - match
 					SetKillXP(kill)
-					tinsert(killList, 1, kill)
+					table.insert(killList, 1, kill)
 				end
 				-- Update the bar tooltip if it is showing (the kills are only shown there)
 				for i = 1, 2 do
@@ -17351,7 +17560,7 @@
 					killWatcher:RegisterEvent("PLAYER_LEVEL_UP")
 				else
 					killWatcher:UnregisterAllEvents()
-					wipe(killList)
+					table.wipe(killList)
 				end
 			end
 			SetKillWatch()
@@ -17374,17 +17583,17 @@
 			local savedKills = LeaPlusDB["XPBarKills"]
 			if LeaPlusLC["XPTipKills"] == "On" and type(savedKills) == "table" and type(savedKills.list) == "table"
 			and savedKills.id and savedKills.id == CharacterNumber() and savedKills.level == UnitLevel("player") then
-				for j = 1, min(#savedKills.list, KILL_LIST_SIZE) do
+				for j = 1, math.min(#savedKills.list, KILL_LIST_SIZE) do
 					local entry = savedKills.list[j]
 					if type(entry) == "table" and type(entry.name) == "string" and type(entry.extra) == "number" and type(entry.samples) == "table" then
 						local kill = {name = entry.name, extra = entry.extra, samples = {}}
-						for k = 1, min(#entry.samples, KILL_SAMPLES) do
+						for k = 1, math.min(#entry.samples, KILL_SAMPLES) do
 							local sample = entry.samples[k]
-							if type(sample) == "number" and sample > 0 then tinsert(kill.samples, sample) end
+							if type(sample) == "number" and sample > 0 then table.insert(kill.samples, sample) end
 						end
 						if kill.samples[1] then
 							SetKillXP(kill)
-							tinsert(killList, kill)
+							table.insert(killList, kill)
 						end
 					end
 				end
@@ -17586,7 +17795,7 @@
 					{friendly[1], friendly[2], friendly[3], FACTION_STANDING_LABEL5 .. " - " .. FACTION_STANDING_LABEL8},
 					{GREEN_COLOR[1], GREEN_COLOR[2], GREEN_COLOR[3], L["Friendship"]},
 				}
-				local perColumn = ceil(#colorList / 2)
+				local perColumn = math.ceil(#colorList / 2)
 				local holder = CreateFrame("Frame", nil, infoScroll)
 				holder:SetSize(INFO_WIDTH, perColumn * 18)
 				holder:SetPoint("TOPLEFT", infoLast, "BOTTOMLEFT", 0, -8)
@@ -17821,7 +18030,7 @@
 												local colorCode = RGBToColorCode(r, g, b)
 												chatMessage = colorCode .. chatMessage
 											end
-											tinsert(LeaPlusDB["ChatHistory" .. i], chatMessage)
+											table.insert(LeaPlusDB["ChatHistory" .. i], chatMessage)
 										end
 									end
 								end
@@ -17852,7 +18061,7 @@
 											local colorCode = RGBToColorCode(r, g, b)
 											chatMessage = colorCode .. chatMessage
 										end
-										tinsert(LeaPlusDB["ChatTemp" .. i], chatMessage)
+										table.insert(LeaPlusDB["ChatTemp" .. i], chatMessage)
 									end
 								end
 								chtfrm:Clear()
@@ -17956,7 +18165,7 @@
 						if type(data) == "number" and data < size then index = i + 1 end
 					end
 					if not exists then
-						fontMenu:Insert(MenuUtil.CreateRadio(format(FONT_SIZE_TEMPLATE, size), IsSelected, SetSelected, size), index)
+						fontMenu:Insert(MenuUtil.CreateRadio(string.format(FONT_SIZE_TEMPLATE, size), IsSelected, SetSelected, size), index)
 					end
 				end
 			end)
@@ -18021,10 +18230,10 @@
 			local function IsButtonKept(name)
 				local keep = LeaPlusDB["MiniKeepButtons"]
 				if type(keep) ~= "table" or not name then return false end
-				local lname = strlower(name)
+				local lname = string.lower(name)
 				if keep[lname] then return true end
 				for token, value in pairs(keep) do
-					if value == "old" and strfind(token, lname, 1, true) then return true end
+					if value == "old" and string.find(token, lname, 1, true) then return true end
 				end
 				return false
 			end
@@ -18047,8 +18256,8 @@
 					title = string.gsub(title, "|c%x%x%x%x%x%x%x%x", "")
 					title = string.gsub(title, "|cn[^:]*:", "")
 					title = string.gsub(title, "|r", "")
-					title = string.gsub(title, "%d+", function(n) if #n < 10 then return strrep("0", 10 - #n) .. n end end)
-					return strlower(strtrim(title))
+					title = string.gsub(title, "%d+", function(n) if #n < 10 then return string.rep("0", 10 - #n) .. n end end)
+					return string.lower(string.trim(title))
 				end
 
 				-- Sort names are worked out once per sort and kept here while sorting
@@ -18059,7 +18268,7 @@
 					return a < b -- Same sort name so use the button name to keep the order the same every time
 				end
 				function SortButtonList(list)
-					wipe(sortNames)
+					table.wipe(sortNames)
 					for i = 1, #list do sortNames[list[i]] = GetButtonSortName(list[i]) end
 					table.sort(list, CompareButtonNames)
 				end
@@ -18117,57 +18326,56 @@
 			-- Configuration panel
 			----------------------------------------------------------------------
 
-			-- Create configuration panel
+			-- Create configuration panels (General tab and Header tab, the Kept buttons tab is created further down)
 			local SideMinimap = LeaPlusLC:CreatePanel("Enhance minimap", "SideMinimap", true)
 			local miniScroll = SideMinimap.scrollChild
+			local MiniHeaderPanel = LeaPlusLC:CreatePanel("Enhance minimap", "MiniHeaderPanel", true)
+			local headerScroll = MiniHeaderPanel.scrollChild
 
-			-- Add checkboxes
+			-- General tab
 			LeaPlusLC:MakeTx(miniScroll, "Settings", 16, -2)
 			LeaPlusLC:MakeCB(miniScroll, "HideMiniAddonButtons", "Hide addon buttons", 16, -22, false, "If checked, addon buttons will be hidden while the pointer is not over the minimap.")
 			LeaPlusLC:MakeCB(miniScroll, "MinimapButtonBag", "Minimap button bag", 16, -42, true, "If checked, minimap buttons for addons will be collected and placed in a bag which you can toggle by right-clicking the minimap.|n|nThis setting will help you declutter the minimap without the need to install a separate addon to do that.")
 			LeaPlusLC:MakeCB(miniScroll, "SquareMinimap", "Square minimap", 16, -62, true, "If checked, the minimap shape will be square.|n|nMinimap rotation (a setting in Edit Mode) is not recommended with a square minimap.")
 			LeaPlusLC:MakeCB(miniScroll, "HideMiniAddonMenu", "Hide addon menu", 16, -82, true, "If checked, the addon menu will be hidden.|n|nThe addon menu appears as a number in the corner of the minimap if you have any addons installed which make use of it.")
 			LeaPlusLC:MakeCB(miniScroll, "UnclampMinimap", "Unclamp minimap cluster", 16, -102, true, "If checked, you will be able to drag the minimap cluster to the edge of the screen using Edit Mode.|n|nWhile positioning the minimap with Edit Mode, you may need to disable Snap to position the minimap precisely.")
-			LeaPlusLC:MakeCB(miniScroll, "MiniHeaderOnHover", "Show header on hover", 16, -122, false, "If checked, the minimap header (zone name, tracking, clock and calendar) will only be shown while the pointer is over the minimap or the header.|n|nIf you want the header below the minimap, you can set this in Edit Mode.")
-
-			-- Page tabs (shared configuration panel tabs)
-			local function SetMiniTabStyle(tab, selected)
-				LeaPlusLC:SetPanelTabStyle(tab, selected)
-			end
-
-			-- Function to add the page tabs to a panel (shown in place of the panel subtitle)
-			local function MakeMiniTabs(panel, prefix)
-				return LeaPlusLC:MakePanelTabs(panel, prefix .. "SettingsTab", "General", prefix .. "ButtonsTab", "Kept buttons")
-			end
-
-			-- Add tabs to the settings page (the kept buttons tab is set further down)
-			local miniSettingsTab, MiniExcludedButton = MakeMiniTabs(SideMinimap, "MiniSettings")
-			LeaPlusCB["MiniExcludedButton"] = MiniExcludedButton
-			SetMiniTabStyle(miniSettingsTab, true)
-			SetMiniTabStyle(MiniExcludedButton, false)
-
-			-- Set exclude button visibility
-			local function SetExcludeButtonsFunc()
-				if LeaPlusLC["HideMiniAddonButtons"] == "On" or LeaPlusLC["MinimapButtonBag"] == "On" then
-					LeaPlusLC:LockItem(LeaPlusCB["MiniExcludedButton"], false)
-				else
-					LeaPlusLC:LockItem(LeaPlusCB["MiniExcludedButton"], true)
-				end
-			end
-			LeaPlusCB["HideMiniAddonButtons"]:HookScript("OnClick", SetExcludeButtonsFunc)
-			SetExcludeButtonsFunc()
 
 			-- Add effects dropdown
 			LeaPlusLC:CreateDropdown("MinimapEffect", "Visual effect", 150, "TOPLEFT", miniScroll, "TOPLEFT", 356, -22, false, {{L["None"], 1}, {L["Arcane"], 2}, {L["Rune"], 3}, {L["Vortex"], 4}, {L["Inferno"], 5}, {L["Snow"], 6}, {L["Storm"], 7}, {L["Corona"], 8}, {L["Aurora"], 9}, {L["Starfield"], 10}, {L["Chronometer"], 11}, {L["Heartbeat"], 12}, {L["Fireworks"], 13}, {L["Crystals"], 14}, {L["Neon"], 15}, {L["Marquee"], 16}, {L["Glitch"], 17}, {L["Lava"], 18}, {L["Fuse"], 19}, {L["Rain"], 20}, {L["Prism"], 21}, {L["Candy"], 22}, {L["Rainbow"], 23}, {L["Fireflies"], 24}, {L["Synthwave"], 25}, {L["Collider"], 26}, {L["Bubbles"], 27}, {L["Acid"], 28}, {L["Shadow"], 29}, {L["Radar"], 30}, {L["Tesla"], 31}, {L["Meteor"], 32}, {L["Tube"], 33}}, "Choose an animated effect to show on the minimap.")
 
 			LeaPlusLC:MakeTx(miniScroll, "Border width", 356, -62)
-			LeaPlusLC:MakeSL(miniScroll, "MinimapBorderWidth", "Drag to set the square minimap border width.", 1, 10, 1, 356, -72, "%.0f")
+			LeaPlusLC:MakeSL(miniScroll, "MinimapBorderWidth", "Drag to set the square minimap border width.", 1, 10, 1, 356, -82, "%.0f")
 
-			LeaPlusLC:MakeTx(miniScroll, "Cluster scale", 356, -112)
-			LeaPlusLC:MakeSL(miniScroll, "MiniClusterScale", "Drag to set the cluster scale.", 0.5, 2, 0.1, 356, -122, "%.2f")
+			LeaPlusLC:MakeTx(miniScroll, "Cluster scale", 356, -122)
+			LeaPlusLC:MakeSL(miniScroll, "MiniClusterScale", "Drag to set the cluster scale.", 0.5, 2, 0.1, 356, -142, "%.2f")
 
-			LeaPlusLC:MakeTx(miniScroll, "Header opacity", 356, -162)
-			LeaPlusLC:MakeSL(miniScroll, "MiniHeaderAlpha", "Drag to set the minimap header background opacity.", 0, 1, 0.05, 356, -172, "%.2f")
+			-- Header tab
+			LeaPlusLC:MakeTx(headerScroll, "Settings", 16, -2)
+			LeaPlusLC:MakeCB(headerScroll, "MiniHeaderOnHover", "Show header on hover", 16, -22, false, "If checked, the minimap header (zone name, tracking, clock and calendar) will only be shown while the pointer is over the minimap or the header.|n|nIf you want the header below the minimap, you can set this in Edit Mode.")
+
+			-- Hide delay (part of show header on hover, so it is a sentence under the checkbox in line with its label)
+			local hideDelaySentence = LeaPlusLC:CreateSentence(headerScroll, {
+				sentence = L["Hide it %1"], left = 36, right = 330, y = -54, popupPanel = MiniHeaderPanel, -- (the right column starts at 356)
+				choices = {
+					{field = "MiniHeaderHideDelay", items = {{"straight away", 0}, {"after 0.5 seconds", 0.5}, {"after 1 second", 1}, {"after 1.5 seconds", 1.5}, {"after 2 seconds", 2}, {"after 2.5 seconds", 2.5}, {"after 3 seconds", 3}}, tiptitle = "Hide delay", tiptext = "Click to choose how long the header stays shown after the pointer leaves the minimap.", searchName = "MiniHeaderHideDelayChoice"}, -- (found with the options search)
+				},
+			})
+
+			-- Function to lock the hide delay when show header on hover is off
+			local function SetHideDelayLock()
+				hideDelaySentence:SetLocked(LeaPlusLC["MiniHeaderOnHover"] ~= "On", L["Requires Show header on hover."])
+			end
+			LeaPlusCB["MiniHeaderOnHover"]:HookScript("OnClick", SetHideDelayLock)
+			SetHideDelayLock()
+
+			-- Add header theme dropdown (square minimap only)
+			LeaPlusLC:CreateDropdown("MiniHeaderTheme", "Theme", 150, "TOPLEFT", headerScroll, "TOPLEFT", 356, -22, false, {{L["Black"], 2}, {L["Pink"], 3}, {L["Purple"], 7}, {L["Alliance"], 4}, {L["Horde"], 5}, {L["Rainbow"], 6}, {L["Glass"], 8}, {L["Blizzard"], 1}}, "Choose the theme for the minimap header.")
+
+			-- Add animate header checkbox (below the header theme dropdown)
+			LeaPlusLC:MakeCB(headerScroll, "MiniHeaderAnimate", "Animate header", 356, -57, false, "If checked, the minimap header theme will be animated with colors flowing along the header.")
+
+			LeaPlusLC:MakeTx(headerScroll, "Opacity", 356, -97)
+			LeaPlusLC:MakeSL(headerScroll, "MiniHeaderAlpha", "Drag to set the minimap header background opacity.", 0, 1, 0.05, 356, -117, "%.2f")
 
 			-- Show header opacity as a percentage
 			local function SetHeaderAlphaText()
@@ -18176,11 +18384,33 @@
 			LeaPlusCB["MiniHeaderAlpha"]:HookScript("OnValueChanged", SetHeaderAlphaText)
 			LeaPlusCB["MiniHeaderAlpha"]:HookScript("OnShow", SetHeaderAlphaText)
 
-			-- Add header theme dropdown (square minimap only)
-			LeaPlusLC:CreateDropdown("MiniHeaderTheme", "Header theme", 150, "TOPLEFT", miniScroll, "TOPLEFT", 16, -182, false, {{L["Black"], 2}, {L["Pink"], 3}, {L["Purple"], 7}, {L["Alliance"], 4}, {L["Horde"], 5}, {L["Rainbow"], 6}, {L["Glass"], 8}, {L["Blizzard"], 1}}, "Choose the theme for the minimap header.")
+			-- Function to add the page tabs to a panel (shown in place of the panel subtitle)
+			local function MakeMiniTabs(panel, prefix)
+				return LeaPlusLC:MakePanelTabs(panel, prefix .. "SettingsTab", "General", prefix .. "HeaderTab", "Header", prefix .. "ButtonsTab", "Kept buttons")
+			end
 
-			-- Add animate header checkbox (below the header theme dropdown)
-			LeaPlusLC:MakeCB(miniScroll, "MiniHeaderAnimate", "Animate header", 16, -217, false, "If checked, the minimap header theme will be animated with colors flowing along the header.")
+			-- Add tabs to the General and Header panels (the kept buttons tabs are set further down)
+			local miniSettingsTab, miniHeaderTab, MiniExcludedButton = MakeMiniTabs(SideMinimap, "MiniSettings")
+			LeaPlusCB["MiniExcludedButton"] = MiniExcludedButton
+			LeaPlusLC:SetPanelTabStyle(miniSettingsTab, true)
+			LeaPlusLC:SetPanelTabStyle(miniHeaderTab, false)
+			LeaPlusLC:SetPanelTabStyle(MiniExcludedButton, false)
+			miniHeaderTab:SetScript("OnClick", function() SideMinimap:Hide(); MiniHeaderPanel:Show() end)
+
+			local headerSettingsTab, headerHeaderTab, headerKeptTab = MakeMiniTabs(MiniHeaderPanel, "MiniHeader")
+			LeaPlusLC:SetPanelTabStyle(headerSettingsTab, false)
+			LeaPlusLC:SetPanelTabStyle(headerHeaderTab, true)
+			LeaPlusLC:SetPanelTabStyle(headerKeptTab, false)
+			headerSettingsTab:SetScript("OnClick", function() MiniHeaderPanel:Hide(); SideMinimap:Show() end)
+
+			-- Set exclude button visibility (the kept buttons tab on the General and Header panels)
+			local function SetExcludeButtonsFunc()
+				local locked = LeaPlusLC["HideMiniAddonButtons"] ~= "On" and LeaPlusLC["MinimapButtonBag"] ~= "On"
+				LeaPlusLC:LockItem(MiniExcludedButton, locked)
+				LeaPlusLC:LockItem(headerKeptTab, locked)
+			end
+			LeaPlusCB["HideMiniAddonButtons"]:HookScript("OnClick", SetExcludeButtonsFunc)
+			SetExcludeButtonsFunc()
 
 			----------------------------------------------------------------------
 			-- Hide addon menu
@@ -18212,12 +18442,16 @@
 				local ExcludedButtonsPanel = LeaPlusLC:CreatePanel("Enhance minimap", "ExcludedButtonsPanel", true)
 				local scrollChild = ExcludedButtonsPanel.scrollChild
 
-				-- Add tabs (the settings tab goes back to the settings page)
-				local keptSettingsTab, keptButtonsTab = MakeMiniTabs(ExcludedButtonsPanel, "MiniKept")
-				SetMiniTabStyle(keptSettingsTab, false)
-				SetMiniTabStyle(keptButtonsTab, true)
+				-- Add tabs (the General and Header tabs go back to those pages)
+				local keptSettingsTab, keptHeaderTab, keptButtonsTab = MakeMiniTabs(ExcludedButtonsPanel, "MiniKept")
+				LeaPlusLC:SetPanelTabStyle(keptSettingsTab, false)
+				LeaPlusLC:SetPanelTabStyle(keptHeaderTab, false)
+				LeaPlusLC:SetPanelTabStyle(keptButtonsTab, true)
 				keptSettingsTab:SetScript("OnClick", function()
 					ExcludedButtonsPanel:Hide(); SideMinimap:Show()
+				end)
+				keptHeaderTab:SetScript("OnClick", function()
+					ExcludedButtonsPanel:Hide(); MiniHeaderPanel:Show()
 				end)
 
 				local showManual = false -- Manual entry box shown
@@ -18228,12 +18462,16 @@
 				-- List layout
 				local COLUMNS, COL_WIDTH, ROW_HEIGHT = 1, 480, 20 -- Single column (reads straight down), same row spacing as the other configuration panels
 
-				-- Function to apply the kept state to every button straight away
-				local function ApplyAllKeep()
+				-- Function to apply the kept state straight away (one button if a name is given, otherwise every button)
+				local function ApplyKeep(name)
 					if ApplyMiniButtonKeep then
-						local buttons = LibDBIconStub:GetButtonList()
-						for i = 1, #buttons do
-							ApplyMiniButtonKeep(buttons[i])
+						if name then
+							ApplyMiniButtonKeep(name)
+						else
+							local buttons = LibDBIconStub:GetButtonList()
+							for i = 1, #buttons do
+								ApplyMiniButtonKeep(buttons[i])
+							end
 						end
 					end
 					-- Close the minimap button bag so it is laid out again next time it is opened
@@ -18247,7 +18485,7 @@
 					if dataObject and type(dataObject.label) == "string" and dataObject.label ~= "" then
 						return dataObject.label
 					end
-					if strfind(name, "^LeaPlusCustomIcon_") then
+					if string.find(name, "^LeaPlusCustomIcon_") then
 						return (string.gsub(name, "^LeaPlusCustomIcon_", ""))
 					end
 					return name
@@ -18375,7 +18613,7 @@
 					-- Get the current buttons
 					local names = LibDBIconStub:GetButtonList()
 					local present = {}
-					for i = 1, #names do present[strlower(names[i])] = names[i] end
+					for i = 1, #names do present[string.lower(names[i])] = names[i] end
 
 					-- Old entries which match a button name exactly become normal entries
 					for token, value in pairs(keep) do
@@ -18427,7 +18665,7 @@
 						local matched = present[token]
 						if not matched and value == "old" then
 							for lname in pairs(present) do
-								if strfind(token, lname, 1, true) then matched = true; break end
+								if string.find(token, lname, 1, true) then matched = true; break end
 							end
 						end
 						if not matched then others[#others + 1] = token end
@@ -18479,41 +18717,48 @@
 					scrollChild:SetSize(COLUMNS * COL_WIDTH + 16, -y + 12)
 				end
 
-				-- Function to handle a row click
+				-- Function to handle a row click (only the clicked button changes, unless removing an old entry which
+				-- matched other buttons too, then every button and tick is set again; the list itself never changes)
 				ToggleRow = function(row)
 					local keep = LeaPlusDB["MiniKeepButtons"]
-					if row.entryName then
-						-- Addon button
-						local lname = strlower(row.entryName)
-						if row:GetChecked() then
-							keep[lname] = true
-						else
-							keep[lname] = nil
-							-- Remove old entries which matched this button too
-							for token, value in pairs(keep) do
-								if value == "old" and strfind(token, lname, 1, true) then keep[token] = nil end
-							end
+					if not row.entryName then return end
+					local lname = string.lower(row.entryName)
+					local removedOld = false
+					if row:GetChecked() then
+						keep[lname] = true
+					else
+						keep[lname] = nil
+						-- Remove old entries which matched this button too
+						for token, value in pairs(keep) do
+							if value == "old" and string.find(token, lname, 1, true) then keep[token] = nil; removedOld = true end
 						end
 					end
-					ApplyAllKeep()
-					MakeList()
+					if removedOld then
+						ApplyKeep()
+						for i = 1, #rows do
+							if rows[i]:IsShown() then rows[i]:SetChecked(IsButtonKept(rows[i].entryName)) end
+						end
+					else
+						ApplyKeep(row.entryName)
+						row:SetChecked(IsButtonKept(row.entryName))
+					end
 				end
 
-				-- Function to remove an other entry (clicking its remove cross)
+				-- Function to remove an other entry (clicking its remove cross, the entry matches no loaded button so no
+				-- button changes)
 				RemoveOtherEntry = function(token)
 					if not token then return end
 					LeaPlusDB["MiniKeepButtons"][token] = nil
-					ApplyAllKeep()
 					MakeList()
 				end
 
 				-- Function to add the typed name
 				local function AddTypedName()
 					local self = addBox
-					local token = strlower(strtrim(self:GetText() or ""))
+					local token = string.lower(string.trim(self:GetText() or ""))
 					if token ~= "" then
 						LeaPlusDB["MiniKeepButtons"][token] = true
-						ApplyAllKeep()
+						ApplyKeep()
 					end
 					self:SetText("")
 					self:ClearFocus()
@@ -18549,9 +18794,9 @@
 				-- Function to replace every entry (used by reset and preset)
 				local function SetKeepList(list)
 					local keep = LeaPlusDB["MiniKeepButtons"]
-					wipe(keep)
+					table.wipe(keep)
 					for i = 1, #list do keep[list[i]] = true end
-					ApplyAllKeep()
+					ApplyKeep()
 				end
 
 				-- Reset button handler
@@ -18560,16 +18805,18 @@
 					MakeList()
 				end)
 
-				-- Show configuration panal when options panel button is clicked
-				LeaPlusCB["MiniExcludedButton"]:SetScript("OnClick", function()
+				-- Show the kept buttons panel when a kept buttons tab is clicked (on the General or Header panel)
+				local function ShowKeptPanel(fromPanel)
 					if IsShiftKeyDown() and IsControlKeyDown() then
 						-- Preset profile
 						SetKeepList({"bugsack", "leatrix_plus"})
 					else
+						fromPanel:Hide()
 						ExcludedButtonsPanel:Show()
-						SideMinimap:Hide()
 					end
-				end)
+				end
+				MiniExcludedButton:SetScript("OnClick", function() ShowKeptPanel(SideMinimap) end)
+				headerKeptTab:SetScript("OnClick", function() ShowKeptPanel(MiniHeaderPanel) end)
 
 			end
 
@@ -18670,7 +18917,7 @@
 				local function Group(e, region, looping)
 					local ag = region:CreateAnimationGroup()
 					ag:SetLooping(looping or "REPEAT")
-					tinsert(e.groups, ag)
+					table.insert(e.groups, ag)
 					return ag
 				end
 
@@ -18772,8 +19019,7 @@
 			if LeaPlusLC["MinimapButtonBag"] == "On" then
 
 				-- Lock out hide minimap buttons
-				LeaPlusLC:LockItem(LeaPlusCB["HideMiniAddonButtons"], true)
-				LeaPlusLC:AddTipNote(LeaPlusCB["HideMiniAddonButtons"], "|cff00aaff" .. L["Cannot be used with Minimap button bag."] .. "|r")
+				LeaPlusLC:LockItem(LeaPlusCB["HideMiniAddonButtons"], true, L["Cannot be used with Minimap button bag."])
 
 				-- Layout settings
 				local bagButtonSize = 32 -- Space for each button
@@ -18799,13 +19045,15 @@
 					bFrame:SetBackdropColor(0, 0, 0, 0.7)
 				end
 
-				-- Set button frame scale to match minimap cluster scale
-				bFrame:SetScale(MinimapCluster:GetScale())
-				SetBagBackdrop()
-				MinimapCluster:HookScript("OnSizeChanged", function()
+				-- Set button frame scale to match minimap cluster scale (when the cluster changes size and when the
+				-- cluster scale slider changes, as a scale change doesn't change the cluster size)
+				local function SetBagScale()
 					bFrame:SetScale(MinimapCluster:GetScale())
 					SetBagBackdrop()
-				end)
+				end
+				SetBagScale()
+				MinimapCluster:HookScript("OnSizeChanged", SetBagScale)
+				LeaPlusCB["MiniClusterScale"]:HookScript("OnValueChanged", SetBagScale)
 
 				-- Message shown when there are no buttons to show
 				local bagEmptyText = bFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -18949,7 +19197,7 @@
 				local buttons = LibDBIconStub:GetButtonList()
 				for i = 1, #buttons do
 					local button = LibDBIconStub:GetMinimapButton(buttons[i])
-					local buttonName = strlower(buttons[i])
+					local buttonName = string.lower(buttons[i])
 					if not IsButtonKept(buttonName) then
 						button:Hide()
 						button:SetScript("OnShow", function() if not bFrame:IsShown() then button:Hide() end end)
@@ -18992,9 +19240,9 @@
 
 					-- Get the buttons to show (not excluded and not hidden by their addon)
 					local allButtons = LibDBIconStub:GetButtonList()
-					wipe(shownButtons)
+					table.wipe(shownButtons)
 					for i = 1, #allButtons do
-						local buttonName = strlower(allButtons[i])
+						local buttonName = string.lower(allButtons[i])
 						if not IsButtonKept(allButtons[i]) then
 							local button = LibDBIconStub:GetMinimapButton(allButtons[i])
 							if button and button.db then
@@ -19217,7 +19465,7 @@
 				squareWatcher:RegisterEvent("CVAR_UPDATE")
 				squareWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 				squareWatcher:SetScript("OnEvent", function(self, event, cvar)
-					if event == "PLAYER_ENTERING_WORLD" or (cvar and strlower(cvar) == "rotateminimap") then
+					if event == "PLAYER_ENTERING_WORLD" or (cvar and string.lower(cvar) == "rotateminimap") then
 						ReapplySquare()
 					end
 				end)
@@ -19236,16 +19484,15 @@
 				miniFrame.ClearAllPoints(Minimap.ZoomOut)
 				Minimap.ZoomOut:SetPoint("RIGHT", Minimap.ZoomIn, "LEFT", -6, 0)
 
-				-- Expansion button
-				ExpansionLandingPageMinimapButton.border = ExpansionLandingPageMinimapButton:CreateTexture(nil, "OVERLAY")
-				ExpansionLandingPageMinimapButton.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-				ExpansionLandingPageMinimapButton.border:SetSize(52, 52)
-				ExpansionLandingPageMinimapButton.border:SetPoint("TOPLEFT", 0, 0)
+				-- Expansion button (border and background are kept in locals so no fields are written onto Blizzard's frame)
+				local expBorder = ExpansionLandingPageMinimapButton:CreateTexture(nil, "OVERLAY")
+				expBorder:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+				expBorder:SetSize(52, 52)
+				expBorder:SetPoint("TOPLEFT", 0, 0)
 
-				ExpansionLandingPageMinimapButton.background = ExpansionLandingPageMinimapButton:CreateTexture(nil, "BACKGROUND")
-				ExpansionLandingPageMinimapButton.background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-				ExpansionLandingPageMinimapButton.background:SetAllPoints()
-				ExpansionLandingPageMinimapButton:SetHitRectInsets(-0.2, 0.2, 0, 0)
+				local expBackground = ExpansionLandingPageMinimapButton:CreateTexture(nil, "BACKGROUND")
+				expBackground:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+				expBackground:SetAllPoints()
 
 				miniFrame.SetSize(ExpansionLandingPageMinimapButton, 30, 30)
 				hooksecurefunc(ExpansionLandingPageMinimapButton, "SetSize", function()
@@ -19292,8 +19539,8 @@
 				do
 
 					local zoneButton, tracking = MinimapCluster.ZoneTextButton, MinimapCluster.Tracking
-					-- Blizzard's header artwork (new patch: it is a child of the zone text button, so it follows that button's scale and alpha)
-					local borderTop = LeaPlusLC.NewPatch and zoneButton.BorderTop or MinimapCluster.BorderTop
+					-- Blizzard's header artwork (it is a child of the zone text button, so it follows that button's scale and alpha)
+					local borderTop = zoneButton.BorderTop
 					local HEADER_HEIGHT = 20 -- Inner height of the header bar (minimap units)
 					local TRACKING_SIZE, CALENDAR_SIZE = 17, 19 -- Native widths of the tracking and calendar buttons
 					local CLOCK_SPACE = 44 -- Space reserved for the clock at the right of the zone text
@@ -19504,12 +19751,12 @@
 					-- Function to get the textures of a button to tint (read each time as Blizzard sets new calendar art
 					-- every day, the highlight is left alone)
 					local function GetButtonTextures(button, list, background)
-						wipe(list)
-						if background then tinsert(list, background) end
+						table.wipe(list)
+						if background then table.insert(list, background) end
 						if button then
 							local normal, pushed = button:GetNormalTexture(), button:GetPushedTexture()
-							if normal then tinsert(list, normal) end
-							if pushed then tinsert(list, pushed) end
+							if normal then table.insert(list, normal) end
+							if pushed then table.insert(list, pushed) end
 						end
 					end
 					local clockColor -- Blizzard's clock text color (read before it is first changed)
@@ -19694,8 +19941,8 @@
 					local function SetHeaderOpacity()
 						local alpha = LeaPlusLC["MiniHeaderAlpha"]
 						if IsBlizzard() then
-							-- New patch: the zone text button already fades with the header and its alpha is passed on to the art
-							borderTop:SetAlpha(LeaPlusLC.NewPatch and alpha or alpha * headerBar:GetAlpha())
+							-- The zone text button already fades with the header and its alpha is passed on to the art
+							borderTop:SetAlpha(alpha)
 							return
 						end
 						borderTop:SetAlpha(0)
@@ -19788,7 +20035,6 @@
 
 							-- Zone bar fills the space from the tracking button to the calendar (Blizzard's spacing: the
 							-- tracking button is 17 wide with a gap of 2, the calendar has a gap of 1)
-							if not LeaPlusLC.NewPatch then borderTop:SetScale(pieceScale) end -- New patch: takes the zone text button scale
 							miniFrame.ClearAllPoints(borderTop)
 							borderTop:SetPoint("TOPLEFT", headerBar, "TOPLEFT", 19, 0)
 							borderTop:SetPoint("TOPRIGHT", GameTimeFrame, "TOPLEFT", -1, 0)
@@ -19834,7 +20080,6 @@
 						GameTimeFrame:SetPoint("CENTER", headerBar, "RIGHT", -(bw + 2 + CALENDAR_SIZE / 2), -1) -- Lowered 1 so its art is centred on the bar
 
 						-- Header border frame fills the space between them (zone text and clock are anchored to it)
-						if not LeaPlusLC.NewPatch then borderTop:SetScale(scale) end -- New patch: takes the zone text button scale
 						miniFrame.ClearAllPoints(borderTop)
 						borderTop:SetPoint("TOPLEFT", headerBar, "TOPLEFT", bw + 4 + TRACKING_SIZE, -bw)
 						borderTop:SetPoint("BOTTOMRIGHT", headerBar, "BOTTOMRIGHT", -(bw + 4 + CALENDAR_SIZE), bw)
@@ -19851,7 +20096,7 @@
 					end)
 
 					-- Set header position from the current anchor (in case Edit Mode has already placed it)
-					headerUnderneath = (LeaPlusLC.NewPatch and zoneButton or borderTop):GetPoint(1) == "BOTTOM"
+					headerUnderneath = zoneButton:GetPoint(1) == "BOTTOM"
 					LayoutHeader()
 
 					-- Lay out the minimap cluster once now that the minimap container and the header are in place.  Edit Mode
@@ -19914,13 +20159,11 @@
 			else
 
 				-- Square minimap is disabled so disable border width slider
-				LeaPlusLC:LockItem(LeaPlusCB["MinimapBorderWidth"], true)
-				LeaPlusLC:AddTipNote(LeaPlusCB["MinimapBorderWidth"], "|cff00aaff" .. L["This slider requires 'Square minimap' to be enabled."] .. "|r")
+				LeaPlusLC:LockItem(LeaPlusCB["MinimapBorderWidth"], true, L["This slider requires 'Square minimap' to be enabled."])
 
 				-- Header themes need the square minimap (the round minimap always uses Blizzard's header)
-				LeaPlusLC:LockItem(LeaPlusCB["MiniHeaderTheme"], true)
-				LeaPlusLC:LockItem(LeaPlusCB["MiniHeaderAnimate"], true)
-				LeaPlusLC:AddTipNote(LeaPlusCB["MiniHeaderAnimate"], "|cff00aaff" .. L["This setting requires 'Square minimap' to be enabled."] .. "|r")
+				LeaPlusLC:LockItem(LeaPlusCB["MiniHeaderTheme"], true, L["This setting requires 'Square minimap' to be enabled."])
+				LeaPlusLC:LockItem(LeaPlusCB["MiniHeaderAnimate"], true, L["This setting requires 'Square minimap' to be enabled."])
 
 			end
 
@@ -19935,10 +20178,10 @@
 			do
 
 				local zoneButton, tracking = MinimapCluster.ZoneTextButton, MinimapCluster.Tracking
-				-- Blizzard's header artwork (new patch: it is a child of the zone text button, so it follows that button's scale and alpha)
-				local borderTop = LeaPlusLC.NewPatch and zoneButton.BorderTop or MinimapCluster.BorderTop
-				-- Frame that Blizzard anchors the header with (new patch: the zone text button, the other header pieces are anchored to it)
-				local headerAnchor = LeaPlusLC.NewPatch and zoneButton or borderTop
+				-- Blizzard's header artwork (it is a child of the zone text button, so it follows that button's scale and alpha)
+				local borderTop = zoneButton.BorderTop
+				-- Frame that Blizzard anchors the header with (the zone text button, the other header pieces are anchored to it)
+				local headerAnchor = zoneButton
 				local SLIDE = 8 -- Slide distance
 				local TIME_IN, TIME_OUT = 0.2, 0.25 -- Fade in and fade out durations
 				local progress, target = 1, 1
@@ -19956,7 +20199,7 @@
 					headerFrames = {zoneButton, tracking, GameTimeFrame}
 					hoverFrames = {borderTop, zoneButton, tracking, GameTimeFrame}
 					-- Include the tracking button as well as its holder frame
-					if tracking.Button then tinsert(hoverFrames, tracking.Button) end
+					if tracking.Button then table.insert(hoverFrames, tracking.Button) end
 				end
 
 				-- Round minimap: header pieces are anchored to the header border by Blizzard so only the border is moved
@@ -20040,26 +20283,26 @@
 					end)
 				end
 
-				-- Function to set the round minimap header border artwork alpha (hover fade multiplied by header opacity)
+				-- Function to set the round minimap header border artwork alpha (the header opacity)
 				-- (square minimap keeps Blizzard's header artwork hidden and uses its own header bar)
 				-- (square minimap Blizzard theme: its zone bar art fades with the header too)
-				local function SetRoundBorderAlpha(eased)
-					-- New patch: the art is a child of the zone text button, which is already faded, so only the header opacity is set
-					if LeaPlusLC.NewPatch then eased = 1 end
+				-- (the art is a child of the zone text button, which is already faded, so only the header opacity is set)
+				local function SetRoundBorderAlpha()
 					if miniHeaderBar then
-						if LeaPlusLC["MiniHeaderTheme"] == 1 then borderTop:SetAlpha(eased * LeaPlusLC["MiniHeaderAlpha"]) end
+						if LeaPlusLC["MiniHeaderTheme"] == 1 then borderTop:SetAlpha(LeaPlusLC["MiniHeaderAlpha"]) end
 						return
 					end
-					borderTop:SetAlpha(eased * LeaPlusLC["MiniHeaderAlpha"])
+					borderTop:SetAlpha(LeaPlusLC["MiniHeaderAlpha"])
 				end
 
 				-- Function to apply the current animation state
+				-- (the header artwork follows the zone text button, so its opacity doesn't change while the header fades and is
+				-- only set on startup and when the opacity slider changes)
 				local function ApplyHeader()
 					local eased = progress * progress * (3 - 2 * progress)
 					for i = 1, #headerFrames do
 						headerFrames[i]:SetAlpha(eased)
 					end
-					SetRoundBorderAlpha(eased)
 					-- Alpha is always allowed but anchors are not if the header ever becomes protected in combat
 					if InCombatLockdown() and (borderTop:IsProtected() or (miniHeaderBar and miniHeaderBar:IsProtected())) then return end
 					currentOffset = (1 - eased) * SLIDE
@@ -20148,23 +20391,54 @@
 					if hoverTicker then hoverTicker:Cancel(); hoverTicker = nil end
 				end
 
+				-- Hide delay: the header stays shown for a while after the pointer leaves (a single timer, started
+				-- when the pointer leaves and cancelled if it comes back before the timer runs out)
+				local hideTimer
+				local HoverEnter -- Set further down
+
+				-- Function to cancel a pending hide
+				local function CancelHide()
+					if hideTimer then hideTimer:Cancel(); hideTimer = nil end
+				end
+
+				-- Function to run when the hide delay has passed (made once and reused by every hide timer)
+				local function HideDelayDone()
+					hideTimer = nil
+					if LeaPlusLC["MiniHeaderOnHover"] ~= "On" then return end
+					if IsPointerNear() then
+						-- Pointer came back without entering a header piece (keep checking so it hides once it leaves)
+						HoverEnter()
+					else
+						SetTarget(0)
+					end
+				end
+
+				-- Function to hide the header (after the hide delay if one is set)
+				local function HideAfterDelay()
+					local delay = LeaPlusLC["MiniHeaderHideDelay"]
+					if delay <= 0 then SetTarget(0) return end
+					if hideTimer or target == 0 then return end
+					hideTimer = C_Timer.NewTimer(delay, HideDelayDone)
+				end
+
 				-- Function to check the pointer (runs every 0.1 seconds only while the pointer is near or over the minimap cluster)
 				local function HoverCheck()
 					if LeaPlusLC["MiniHeaderOnHover"] ~= "On" then StopHoverCheck() return end
 					if IsPointerNear() then
+						CancelHide()
 						SetTarget(1)
 					else
-						SetTarget(0)
+						HideAfterDelay()
 						-- Keep checking while the pointer is still over the cluster (it may move into the hover area)
 						if not MinimapCluster:IsMouseOver() then StopHoverCheck() end
 					end
 				end
 
 				-- Function to show the header when the pointer enters the minimap or header
-				local function HoverEnter()
+				HoverEnter = function()
 					if LeaPlusLC["MiniHeaderOnHover"] ~= "On" then return end
 					-- A sliding header can move under a still pointer and fire OnEnter so check the resting place first
-					if IsPointerNear() then SetTarget(1) end
+					if IsPointerNear() then CancelHide(); SetTarget(1) end
 					-- Start checking (stops by itself once the pointer is away from the minimap cluster)
 					if not hoverTicker then hoverTicker = C_Timer.NewTicker(0.1, HoverCheck) end
 				end
@@ -20181,8 +20455,8 @@
 
 				-- Clock is load on demand
 				EventUtil.ContinueOnAddOnLoaded("Blizzard_TimeManager", function()
-					tinsert(headerFrames, TimeManagerClockButton)
-					if not miniHeaderBar then tinsert(hoverFrames, TimeManagerClockButton) end
+					table.insert(headerFrames, TimeManagerClockButton)
+					if not miniHeaderBar then table.insert(hoverFrames, TimeManagerClockButton) end
 					TimeManagerClockButton:HookScript("OnEnter", HoverEnter)
 					TimeManagerClockButton:SetAlpha(progress * progress * (3 - 2 * progress))
 				end)
@@ -20190,6 +20464,7 @@
 				-- Function to set the header hover state
 				local function SetMiniHeaderHover()
 					StopHoverCheck()
+					CancelHide()
 					if LeaPlusLC["MiniHeaderOnHover"] == "On" then
 						if IsPointerNear() then
 							HoverEnter()
@@ -20218,7 +20493,7 @@
 				-- Round minimap: set header opacity on startup and when the slider changes
 				if not miniHeaderBar then
 					local function SetRoundHeaderOpacity()
-						SetRoundBorderAlpha(progress * progress * (3 - 2 * progress))
+						SetRoundBorderAlpha()
 					end
 					LeaPlusCB["MiniHeaderAlpha"]:HookScript("OnValueChanged", SetRoundHeaderOpacity)
 					SetRoundHeaderOpacity()
@@ -20399,7 +20674,7 @@
 								height = height + (self.title:IsVisible() and self.title:GetStringHeight()+3 or 0)
 								height = height + (self.text:IsVisible() and self.text:GetStringHeight()+3 or 0)
 								height = height + (self.SpecialButton and self.SpecialButton:IsVisible() and self.SpecialButton:GetHeight()+8 or 0)
-								if (self.single or self.special) then height = max(height,25) end
+								if (self.single or self.special) then height = math.max(height,25) end
 								self:SetHeight(height)
 								self:Hide()
 							end)
@@ -20505,7 +20780,7 @@
 						-- Hide existing buttons
 						local buttons = LibDBIconStub:GetButtonList()
 						for i = 1, #buttons do
-							local buttonName = strlower(buttons[i])
+							local buttonName = string.lower(buttons[i])
 							if not IsButtonKept(buttonName) then
 								LibDBIconStub:ShowOnEnter(buttons[i], true)
 							end
@@ -20516,7 +20791,7 @@
 						-- Show existing buttons
 						local buttons = LibDBIconStub:GetButtonList()
 						for i = 1, #buttons do
-							local buttonName = strlower(buttons[i])
+							local buttonName = string.lower(buttons[i])
 							if not IsButtonKept(buttonName) then
 								LibDBIconStub:ShowOnEnter(buttons[i], false)
 							end
@@ -20539,28 +20814,35 @@
 			-- Buttons
 			----------------------------------------------------------------------
 
-			-- Hide help button
-			SideMinimap.h:Hide()
-
-			-- Back button handler
-			SideMinimap.b:SetScript("OnClick", function()
-				SideMinimap:Hide(); LeaPlusLC["PageF"]:Show(); LeaPlusLC["Page5"]:Show()
-				return
-			end)
-
-			-- Reset button handler
-			LeaPlusLC:AddTipNote(SideMinimap.r, L["Note that this will not reset settings that require a UI reload."])
-			SideMinimap.r:HookScript("OnClick", function()
+			-- Reset button handler (the General and Header tabs are both reset, whichever tab it is clicked on)
+			local function ResetMiniSettings()
 				LeaPlusLC["MinimapEffect"] = 1; LeaPlusLC.SetMinimapEffect()
-				LeaPlusLC["HideMiniAddonButtons"] = "On"; if LeaPlusLC.SetHideButtons then LeaPlusLC:SetHideButtons() end
-				LeaPlusLC["MiniClusterScale"] = 1; SetClusterScale()
+				LeaPlusLC["HideMiniAddonButtons"] = "On"; if LeaPlusLC.SetHideButtons then LeaPlusLC:SetHideButtons() end; SetExcludeButtonsFunc()
+				LeaPlusLC["MiniClusterScale"] = 1
 				LeaPlusLC["MinimapBorderWidth"] = 3
 				LeaPlusLC["MiniHeaderAlpha"] = 0.5
-				LeaPlusLC["MiniHeaderOnHover"] = "Off"; if LeaPlusLC.SetMiniHeaderHover then LeaPlusLC.SetMiniHeaderHover() end
+				LeaPlusLC["MiniHeaderOnHover"] = "Off"; if LeaPlusLC.SetMiniHeaderHover then LeaPlusLC.SetMiniHeaderHover() end; SetHideDelayLock()
+				LeaPlusLC["MiniHeaderHideDelay"] = 0; hideDelaySentence:Update()
 				LeaPlusLC["MiniHeaderTheme"] = 2; LeaPlusLC["MiniHeaderAnimate"] = "On"; if LeaPlusLC.SetMiniHeaderTheme then LeaPlusLC.SetMiniHeaderTheme() end
-				-- Refresh panel
-				SideMinimap:Hide(); SideMinimap:Show()
-			end)
+				LeaPlusCB["MiniClusterScale"]:SetValue(LeaPlusLC["MiniClusterScale"]) -- (sliders can be on the hidden tab, so they are set directly)
+				LeaPlusCB["MinimapBorderWidth"]:SetValue(LeaPlusLC["MinimapBorderWidth"])
+				LeaPlusCB["MiniHeaderAlpha"]:SetValue(LeaPlusLC["MiniHeaderAlpha"])
+				-- Refresh the tab that is showing
+				for void, panel in ipairs({SideMinimap, MiniHeaderPanel}) do
+					if panel:IsShown() then panel:Hide(); panel:Show() end
+				end
+			end
+
+			-- Help, back and reset buttons for the General and Header panels
+			for void, panel in ipairs({SideMinimap, MiniHeaderPanel}) do
+				panel.h:Hide()
+				panel.b:SetScript("OnClick", function()
+					panel:Hide(); LeaPlusLC["PageF"]:Show(); LeaPlusLC["Page5"]:Show()
+					return
+				end)
+				LeaPlusLC:AddTipNote(panel.r, L["Note that this will not reset settings that require a UI reload."])
+				panel.r:HookScript("OnClick", ResetMiniSettings)
+			end
 
 			-- Configuration button handler
 			LeaPlusCB["ModMinimapBtn"]:HookScript("OnClick", function()
@@ -20570,13 +20852,16 @@
 					if IsShiftKeyDown() and IsControlKeyDown() then
 						-- Preset profile
 						LeaPlusLC["MinimapEffect"] = 3; LeaPlusLC.SetMinimapEffect()
-						LeaPlusLC["HideMiniAddonButtons"] = "On"; if LeaPlusLC.SetHideButtons then LeaPlusLC:SetHideButtons() end
+						LeaPlusLC["HideMiniAddonButtons"] = "On"; if LeaPlusLC.SetHideButtons then LeaPlusLC:SetHideButtons() end; SetExcludeButtonsFunc()
 						LeaPlusLC["HideMiniAddonMenu"] = "On"
-						LeaPlusLC["MiniClusterScale"] = 1; SetClusterScale()
+						LeaPlusLC["MiniClusterScale"] = 1
 						LeaPlusLC["UnclampMinimap"] = "On"
 						LeaPlusLC["MinimapBorderWidth"] = 3
 						LeaPlusLC["MiniHeaderAlpha"] = 0
 						LeaPlusLC["MiniHeaderTheme"] = 2; LeaPlusLC["MiniHeaderAnimate"] = "On"; if LeaPlusLC.SetMiniHeaderTheme then LeaPlusLC.SetMiniHeaderTheme() end
+						LeaPlusCB["MiniClusterScale"]:SetValue(LeaPlusLC["MiniClusterScale"]) -- (sliders are set directly so the values apply now)
+						LeaPlusCB["MinimapBorderWidth"]:SetValue(LeaPlusLC["MinimapBorderWidth"])
+						LeaPlusCB["MiniHeaderAlpha"]:SetValue(LeaPlusLC["MiniHeaderAlpha"])
 						LeaPlusLC:ReloadCheck() -- Special reload check
 					else
 						-- Show configuration panel
@@ -20597,7 +20882,7 @@
 				-- Minimap button bag: Hide new LibDBIcon icons
 				if LeaPlusLC["MinimapButtonBag"] == "On" then
 					--C_Timer.After(0.1, function() -- Removed for now
-						local buttonName = strlower(name)
+						local buttonName = string.lower(name)
 
 						-- Special case for MoveAny because it doesn't have button.db
 						if buttonName == "moveany" then
@@ -20618,7 +20903,7 @@
 
 				-- Hide addon buttons: Hide new LibDBIcon icons
 				if LeaPlusLC["MinimapButtonBag"] == "Off" then
-					local buttonName = strlower(name)
+					local buttonName = string.lower(name)
 					if LeaPlusLC["HideMiniAddonButtons"] == "On" then
 						-- Hide addon buttons is enabled
 						if not IsButtonKept(buttonName) then
@@ -20704,7 +20989,7 @@
 					t = t - elapsed
 					if barTime >= 1 or barTime == -1 then
 						self:SetValue(t)
-						text:SetText(SecondsToTime(floor(t + 0.5)))
+						text:SetText(SecondsToTime(math.floor(t + 0.5)))
 						barTime = 0
 					end
 					barTime = barTime + elapsed
@@ -20764,7 +21049,7 @@
 					t = t - elapsed
 					if barTime >= 1 or barTime == -1 then
 						self:SetValue(t)
-						text:SetText(SecondsToTime(floor(t + 0.5)))
+						text:SetText(SecondsToTime(math.floor(t + 0.5)))
 						barTime = 0
 					end
 					barTime = barTime + elapsed
@@ -20981,7 +21266,7 @@
 			-- Function to populate cTable with spell IDs for settings that are enabled and the custom spells
 			-- (the table is built again each time so a custom spell that is also in an unchecked setting is still removed)
 			local function UpdateList()
-				wipe(cTable)
+				table.wipe(cTable)
 				for k, v in pairs(transTable) do
 					if LeaPlusLC[k] == "On" then
 						for j, spellID in pairs(v) do
@@ -21060,9 +21345,9 @@
 			local function AddRecent(id)
 				if recentBuffs[1] == id then return end -- (already the newest)
 				for i = #recentBuffs, 1, -1 do
-					if recentBuffs[i] == id then tremove(recentBuffs, i) end -- (a buff put on you again moves to the top)
+					if recentBuffs[i] == id then table.remove(recentBuffs, i) end -- (a buff put on you again moves to the top)
 				end
-				tinsert(recentBuffs, 1, id)
+				table.insert(recentBuffs, 1, id)
 				recentBuffs[RECENT_MAX + 1] = nil
 				return true
 			end
@@ -21082,7 +21367,7 @@
 			local function RememberCurrent()
 				if C_Secrets.ShouldAurasBeSecret() then return false end
 				local known, changed = recentKnown, false
-				wipe(known)
+				table.wipe(known)
 				for void, id in ipairs(recentBuffs) do known[id] = true end
 				for i = 1, 40 do
 					if not (C_Secrets.ShouldUnitAuraIndexBeSecret and C_Secrets.ShouldUnitAuraIndexBeSecret("player", i, "HELPFUL")) then
@@ -22407,8 +22692,8 @@
 					frame:SetScript("OnUpdate", function()
 						scale, uiscale = frame:GetScale(), UIParent:GetScale()
 						xpos, ypos = GetCursorPosition()
-						xpos = floor((xpos / scale / uiscale) / grid) * grid - w / 2
-						ypos = ceil((ypos / scale / uiscale) / grid) * grid + h / 2
+						xpos = math.floor((xpos / scale / uiscale) / grid) * grid - w / 2
+						ypos = math.ceil((ypos / scale / uiscale) / grid) * grid + h / 2
 						topCenterHolder:ClearAllPoints()
 						topCenterHolder:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", xpos, ypos)
 					end)
@@ -22986,7 +23271,7 @@
 			sizeBtn.label:SetPoint("CENTER", 0, 0)
 			-- Sizes are shown the same way as the game's chat font size menu (such as 14 pt, in the game's language)
 			local sizeFormat = FONT_SIZE_TEMPLATE or "%d pt"
-			sizeBtn.label:SetText(format(sizeFormat, 88))
+			sizeBtn.label:SetText(string.format(sizeFormat, 88))
 			sizeBtn:SetSize(math.ceil(sizeBtn.label:GetStringWidth()) + 14, 18) -- Fixed width (room for two digits) so it never moves
 			sizeBtn.label:SetText("Aa")
 			sizeBtn.parts[1] = sizeBtn.label
@@ -23219,7 +23504,7 @@
 						-- Text size: shows what the text size button shows (such as 14 pt), updated when the help panel is shown
 						local label = rowFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 						label:SetPoint("LEFT", rowFrame, "LEFT", 0, 0)
-						label:SetText(format(sizeFormat, 88))
+						label:SetText(string.format(sizeFormat, 88))
 						local width = math.ceil(label:GetStringWidth())
 						label:SetWidth(width)
 						label:SetJustifyH("LEFT")
@@ -23392,31 +23677,31 @@
 			-- Function to check if a word is a web address, an email address or a BattleTag
 			local function IsWebAddress(word)
 				-- BattleTag (name starting with a letter, then # and 4 or 5 digits, such as Name#1234)
-				if strfind(word, "^[%a\128-\255][%w\128-\255]+#%d%d%d%d%d?$") then return true end
-				local lower = strlower(word)
-				if strfind(lower, "^https?://%w") or strfind(lower, "^www%.%w") then return true end
+				if string.find(word, "^[%a\128-\255][%w\128-\255]+#%d%d%d%d%d?$") then return true end
+				local lower = string.lower(word)
+				if string.find(lower, "^https?://%w") or string.find(lower, "^www%.%w") then return true end
 				-- Email address (the @ makes it clear, so any ending of two or more letters is fine)
-				local user, domain = strmatch(lower, "^([%w%._%%%+%-]+)@([%w%-%.]+)$")
+				local user, domain = string.match(lower, "^([%w%._%%%+%-]+)@([%w%-%.]+)$")
 				if user then
-					return not strfind(domain, "%.%.") and strfind(domain, "^%w[%w%-%.]*%.%a%a+$") and true or false
+					return not string.find(domain, "%.%.") and string.find(domain, "^%w[%w%-%.]*%.%a%a+$") and true or false
 				end
-				local host = strmatch(lower, "^([^/%?#:]+)")
-				if not host or strfind(host, "%.%.") or not strfind(host, "^%w[%w%-%.]*%w$") then return false end
-				if knownSites[host] or knownSites[strmatch(host, "^www%.(.+)$") or ""] then return true end
-				local ending = strmatch(host, "%.(%a+)$")
+				local host = string.match(lower, "^([^/%?#:]+)")
+				if not host or string.find(host, "%.%.") or not string.find(host, "^%w[%w%-%.]*%w$") then return false end
+				if knownSites[host] or knownSites[string.match(host, "^www%.(.+)$") or ""] then return true end
+				local ending = string.match(host, "%.(%a+)$")
 				return ending and webEndings[ending] and true or false
 			end
 
 			-- Function to mark the web links in a message (game links such as items and players are left alone)
 			local function MarkLinks(msg, colorCode)
-				if not strfind(msg, ".", 1, true) and not strfind(msg, "#", 1, true) then return msg end -- Nothing that could be a link
+				if not string.find(msg, ".", 1, true) and not string.find(msg, "#", 1, true) then return msg end -- Nothing that could be a link
 				local saved = {}
-				msg = gsub(msg, "|H.-|h.-|h", function(link)
+				msg = string.gsub(msg, "|H.-|h.-|h", function(link)
 					saved[#saved + 1] = link
 					return "\001" .. #saved .. "\001"
 				end)
-				msg = gsub(msg, "%S+", function(word)
-					local lead, core, trail = strmatch(word, "^([%(%[<\"']*)(.-)([%.,;:!%?%)%]>\"']*)$")
+				msg = string.gsub(msg, "%S+", function(word)
+					local lead, core, trail = string.match(word, "^([%(%[<\"']*)(.-)([%.,;:!%?%)%]>\"']*)$")
 					if core and core ~= "" and IsWebAddress(core) then
 						-- Colors are kept balanced (close the line color, show the link, then open the line color again)
 						-- Otherwise every link leaves a color open and after enough of them the game ignores any more color changes
@@ -23428,7 +23713,7 @@
 					end
 				end)
 				if #saved > 0 then
-					msg = gsub(msg, "\001(%d+)\001", function(n) return saved[tonumber(n)] end)
+					msg = string.gsub(msg, "\001(%d+)\001", function(n) return saved[tonumber(n)] end)
 				end
 				return msg
 			end
@@ -23437,12 +23722,12 @@
 			local function NameAt(pos)
 				local text, search = editBox:GetText(), 1
 				while true do
-					local s, e, data = strfind(text, "|Hplayer:(.-)|h", search)
+					local s, e, data = string.find(text, "|Hplayer:(.-)|h", search)
 					if not s or e > pos then break end
 					-- The name shown for the link runs from after its |h to the next |h
-					local close = strfind(text, "|h", e + 1, true)
+					local close = string.find(text, "|h", e + 1, true)
 					if close and pos <= close - 1 then
-						local name = strmatch(data, "^([^:]+)")
+						local name = string.match(data, "^([^:]+)")
 						if name and name ~= "" then return name end
 						return
 					end
@@ -23455,14 +23740,14 @@
 				local text = editBox:GetText()
 				local start, search = nil, 1
 				while true do
-					local s, e = strfind(text, linkColor, search, true)
+					local s, e = string.find(text, linkColor, search, true)
 					if not s or e > pos then break end
 					start, search = e + 1, e + 1
 				end
 				if not start then return end
-				local finish = strfind(text, "|r", start, true)
+				local finish = string.find(text, "|r", start, true)
 				if not finish or pos > finish - 1 then return end
-				return strsub(text, start, finish - 1)
+				return string.sub(text, start, finish - 1)
 			end
 
 			-- Copy bar (along the bottom of the window, the link is selected ready to copy)
@@ -23589,11 +23874,11 @@
 
 			-- Function to get the plain text of a line (no codes, lower case) to search in
 			local function PlainText(msg)
-				msg = gsub(msg, "|H.-|h", "")
-				msg = gsub(msg, "|h", "")
-				msg = gsub(msg, "|c%x%x%x%x%x%x%x%x", "")
-				msg = gsub(msg, "|r", "")
-				return strlower(msg)
+				msg = string.gsub(msg, "|H.-|h", "")
+				msg = string.gsub(msg, "|h", "")
+				msg = string.gsub(msg, "|c%x%x%x%x%x%x%x%x", "")
+				msg = string.gsub(msg, "|r", "")
+				return string.lower(msg)
 			end
 
 			-- Function to show the search text in gold (including names and other text shown for game links, blue links and codes are left alone, colors are kept balanced)
@@ -23602,43 +23887,43 @@
 				local out, pos, len = {}, 1, #msg
 				-- Plain text: close the line color, show the match in gold, then open the line color again
 				local function Highlight(text)
-					local lower, start = strlower(text), 1
+					local lower, start = string.lower(text), 1
 					while true do
-						local s, e = strfind(lower, searchTerm, start, true)
+						local s, e = string.find(lower, searchTerm, start, true)
 						if not s then break end
-						out[#out + 1] = strsub(text, start, s - 1)
+						out[#out + 1] = string.sub(text, start, s - 1)
 						if colorCode then
-							out[#out + 1] = "|r" .. highlightColor .. strsub(text, s, e) .. "|r" .. colorCode
+							out[#out + 1] = "|r" .. highlightColor .. string.sub(text, s, e) .. "|r" .. colorCode
 						else
-							out[#out + 1] = highlightColor .. strsub(text, s, e) .. "|r"
+							out[#out + 1] = highlightColor .. string.sub(text, s, e) .. "|r"
 						end
 						start = e + 1
 					end
-					out[#out + 1] = strsub(text, start)
+					out[#out + 1] = string.sub(text, start)
 				end
 				-- Text shown for a game link (such as a name or channel): the match is shown in gold and the link's own color carries on after it
 				local function HighlightLinkText(text)
 					local parts, p = {}, 1
 					local function Add(plain)
-						local lower, start = strlower(plain), 1
+						local lower, start = string.lower(plain), 1
 						while true do
-							local s, e = strfind(lower, searchTerm, start, true)
+							local s, e = string.find(lower, searchTerm, start, true)
 							if not s then break end
-							parts[#parts + 1] = strsub(plain, start, s - 1) .. highlightColor .. strsub(plain, s, e) .. "|r"
+							parts[#parts + 1] = string.sub(plain, start, s - 1) .. highlightColor .. string.sub(plain, s, e) .. "|r"
 							start = e + 1
 						end
-						parts[#parts + 1] = strsub(plain, start)
+						parts[#parts + 1] = string.sub(plain, start)
 					end
 					while p <= #text do
 						-- Leave codes alone (Battle.net names, colors and other codes)
-						local s, e = strfind(text, "|K.-|k", p)
-						local s2, e2 = strfind(text, "|c%x%x%x%x%x%x%x%x", p)
+						local s, e = string.find(text, "|K.-|k", p)
+						local s2, e2 = string.find(text, "|c%x%x%x%x%x%x%x%x", p)
 						if s2 and (not s or s2 < s) then s, e = s2, e2 end
-						local s3, e3 = strfind(text, "|.", p)
+						local s3, e3 = string.find(text, "|.", p)
 						if s3 and (not s or s3 < s) then s, e = s3, e3 end
-						if not s then Add(strsub(text, p)) break end
-						if s > p then Add(strsub(text, p, s - 1)) end
-						parts[#parts + 1] = strsub(text, s, e)
+						if not s then Add(string.sub(text, p)) break end
+						if s > p then Add(string.sub(text, p, s - 1)) end
+						parts[#parts + 1] = string.sub(text, s, e)
 						p = e + 1
 					end
 					return table.concat(parts)
@@ -23646,30 +23931,30 @@
 				while pos <= len do
 					-- Find the next part to handle separately (game link, blue link, color code or other code)
 					local kind = "code"
-					local s, e = strfind(msg, "|H.-|h.-|h", pos)
+					local s, e = string.find(msg, "|H.-|h.-|h", pos)
 					if s then kind = "link" end
-					local s2, e2 = strfind(msg, linkColor .. ".-|r", pos)
+					local s2, e2 = string.find(msg, linkColor .. ".-|r", pos)
 					if s2 and (not s or s2 < s) then s, e, kind = s2, e2, "code" end
-					local s3, e3 = strfind(msg, "|c%x%x%x%x%x%x%x%x", pos)
+					local s3, e3 = string.find(msg, "|c%x%x%x%x%x%x%x%x", pos)
 					if s3 and (not s or s3 < s) then s, e, kind = s3, e3, "code" end
-					local s4, e4 = strfind(msg, "|.", pos)
+					local s4, e4 = string.find(msg, "|.", pos)
 					if s4 and (not s or s4 < s) then s, e, kind = s4, e4, "code" end
 					if not s then
-						Highlight(strsub(msg, pos))
+						Highlight(string.sub(msg, pos))
 						break
 					end
-					if s > pos then Highlight(strsub(msg, pos, s - 1)) end
+					if s > pos then Highlight(string.sub(msg, pos, s - 1)) end
 					if kind == "link" then
 						-- Game link: the hidden part is left alone, the text shown for it can be highlighted
-						local head, shown = strmatch(strsub(msg, s, e), "^(|H.-|h)(.-)|h$")
+						local head, shown = string.match(string.sub(msg, s, e), "^(|H.-|h)(.-)|h$")
 						if head then
 							out[#out + 1] = head .. HighlightLinkText(shown) .. "|h"
 						else
-							out[#out + 1] = strsub(msg, s, e)
+							out[#out + 1] = string.sub(msg, s, e)
 						end
 					else
 						-- Blue links and codes are left alone
-						out[#out + 1] = strsub(msg, s, e)
+						out[#out + 1] = string.sub(msg, s, e)
 					end
 					pos = e + 1
 				end
@@ -23683,12 +23968,12 @@
 
 			-- Function to find where each match is in the window text
 			local function FindMatches()
-				wipe(matchPositions)
+				table.wipe(matchPositions)
 				currentMatch = 0
 				if searchTerm == "" then return end
 				local text, search = editBox:GetText(), 1
 				while true do
-					local s, e = strfind(text, highlightColor, search, true)
+					local s, e = string.find(text, highlightColor, search, true)
 					if not s then break end
 					matchPositions[#matchPositions + 1] = e -- Cursor position just before the match
 					search = e + 1
@@ -23756,8 +24041,8 @@
 
 			-- Function to search again with the text in the box (keeps the chat tab that is showing)
 			local function RunSearch()
-				local text = strtrim(searchBox:GetText() or "")
-				searchTerm = strlower(text)
+				local text = string.trim(searchBox:GetText() or "")
+				searchTerm = string.lower(text)
 				if currentChatFrame then ShowChatbox(currentChatFrame, true) end
 			end
 
@@ -23774,7 +24059,7 @@
 			searchBox:SetScript("OnEditFocusGained", UpdateSearchLook)
 			searchBox:SetScript("OnEditFocusLost", UpdateSearchLook)
 			searchBox:SetScript("OnEnterPressed", function(self)
-				if strlower(strtrim(self:GetText() or "")) ~= searchTerm then
+				if string.lower(string.trim(self:GetText() or "")) ~= searchTerm then
 					self.searchID = (self.searchID or 0) + 1 -- Cancel the waiting search
 					RunSearch()
 				elseif IsShiftKeyDown() then
@@ -23860,11 +24145,11 @@
 							end
 						end
 
-						chatMessage = gsub(chatMessage, "|T.-|t", "") -- Remove textures
-						chatMessage = gsub(chatMessage, "|A.-|a", "") -- Remove atlases
+						chatMessage = string.gsub(chatMessage, "|T.-|t", "") -- Remove textures
+						chatMessage = string.gsub(chatMessage, "|A.-|a", "") -- Remove atlases
 
 						-- Search (lines with the search text get it shown in gold)
-						local hasMatch = searchTerm ~= "" and strfind(PlainText(chatMessage), searchTerm, 1, true)
+						local hasMatch = searchTerm ~= "" and string.find(PlainText(chatMessage), searchTerm, 1, true)
 
 						-- Handle colors
 						local colorCode
@@ -23938,7 +24223,7 @@
 					editFrame:SetPanExtent(select(2, chatFrame:GetFont()))
 					-- The button shows the chat tab's size (or Aa if it cannot be read)
 					if not (issecretvalue and issecretvalue(size)) and size then
-						sizeBtn.label:SetText(format(sizeFormat, math.floor(size + 0.5)))
+						sizeBtn.label:SetText(string.format(sizeFormat, math.floor(size + 0.5)))
 					else
 						sizeBtn.label:SetText("Aa")
 					end
@@ -23946,7 +24231,7 @@
 				end
 				editBox:SetFont(font, chosen, flags)
 				editFrame:SetPanExtent(chosen)
-				sizeBtn.label:SetText(format(sizeFormat, chosen))
+				sizeBtn.label:SetText(string.format(sizeFormat, chosen))
 			end
 
 			-- Text size list (pops up above the text size button)
@@ -23986,7 +24271,7 @@
 				row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 				row.label:SetPoint("LEFT", 10, 0)
 				row.label:SetFont(fontPath, shown, "")
-				row.label:SetText(size == 0 and L["Same as chat"] or format(sizeFormat, size))
+				row.label:SetText(size == 0 and L["Same as chat"] or string.format(sizeFormat, size))
 				row.size = size
 				row:SetScript("OnEnter", function(self) self.hl:Show() end)
 				row:SetScript("OnLeave", function(self) self.hl:Hide() end)
@@ -24183,7 +24468,7 @@
 			local LT = {}
 
 			-- Create locale specific level string
-			LT["LevelLocale"] = strtrim(strtrim(string.gsub(TOOLTIP_UNIT_LEVEL, "%%s", "")))
+			LT["LevelLocale"] = string.trim(string.trim(string.gsub(TOOLTIP_UNIT_LEVEL, "%%s", "")))
 			if GameLocale == "ruRU" then
 				LT["LevelLocale"] = "-ro уровня"
 			end
@@ -24214,6 +24499,105 @@
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipShowTarget"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipShowItemLevel"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipBackSimple"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
+
+			-- Choice after Show average item level for how the item level is shown (as an icon, text, or an icon and text); it looks like
+			-- part of the label but is in gold, underlined and has a dropdown arrow, the same as the choices in Easy item destroy, and
+			-- clicking it opens the list of choices
+			local ilvlPopup = LeaPlusLC:CreatePopupList(SideTip)
+			SideTip:HookScript("OnHide", function() ilvlPopup:Close() end)
+
+			local ilvlCheck = LeaPlusCB["TipShowItemLevel"]
+			local void, void, void, ilvlCheckX, ilvlCheckY = ilvlCheck:GetPoint()
+			local ilvlLineY = ilvlCheckY - ilvlCheck:GetHeight() / 2 -- (the middle of the label's line, as the label is in the middle of the checkbox)
+			-- (used to measure a space in the label's font, so the gap before the choice is the same as between words)
+			local ilvlMeasure = tipScroll:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+			ilvlMeasure:Hide()
+
+			-- The choice (it's the height of its text so its text lines up with the label, and it can be clicked a little above and below)
+			local ilvlChoice = CreateFrame("Button", nil, tipScroll)
+			ilvlChoice:SetMotionScriptsWhileDisabled(true)
+			ilvlChoice:SetHitRectInsets(0, 0, -1, -1) -- (1 more above and below, which stays clear of a checkbox on the row above or below)
+			ilvlChoice.Text = ilvlChoice:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+			ilvlChoice.Text:SetPoint("TOPLEFT")
+			ilvlChoice.Arrow = ilvlChoice:CreateTexture(nil, "ARTWORK")
+			ilvlChoice.Arrow:SetAtlas("common-dropdown-c-button-hover-arrow", true)
+			ilvlChoice.arrowWidth, ilvlChoice.arrowHeight = ilvlChoice.Arrow:GetSize() -- (its full size, used to put it on whole screen pixels)
+			ilvlChoice.Line = ilvlChoice:CreateTexture(nil, "ARTWORK")
+			ilvlChoice.Line:SetHeight(1)
+			ilvlChoice.Line:SetPoint("TOPLEFT", ilvlChoice.Text, "BOTTOMLEFT", 0, 0)
+			ilvlChoice.Line:SetPoint("TOPRIGHT", ilvlChoice.Text, "BOTTOMRIGHT", 0, 0)
+			ilvlChoice.tiptitle, ilvlChoice.tiptext = L["Item level"], L["Click to choose how the average item level is shown."]
+			ilvlChoice.entries = {{name = L["as an icon"], value = 2}, {name = L["as text"], value = 1}, {name = L["as an icon and text"], value = 3}}
+			LeaPlusCB["TipItemLevelStyleChoice"], ilvlChoice.searchLabel = ilvlChoice, ilvlChoice.tiptitle -- (found with the options search)
+
+			-- Function to show the choice's underline (gold, and brighter when pointed at)
+			local function ShowIlvlChoiceLine(bright)
+				local c = NORMAL_FONT_COLOR
+				ilvlChoice.Line:SetColorTexture(c.r, c.g, c.b, bright and 0.9 or 0.4)
+			end
+
+			-- Function to show the choice (it goes one space after the end of the label with its middle level with the middle of the label, so
+			-- its text sits on the same line and has the same gap before it as between words; it's sized to fit the current setting, so it fits
+			-- any translation, and it's dimmed while Show average item level is not checked)
+			local function RefreshIlvlChoice()
+				for void, entry in ipairs(ilvlChoice.entries) do
+					if entry.value == LeaPlusLC["TipItemLevelStyle"] then ilvlChoice.Text:SetText(entry.name) end
+				end
+				local textWidth = math.ceil(ilvlChoice.Text:GetStringWidth())
+				ilvlChoice:SetSize(textWidth + 4 + ilvlChoice.arrowWidth, ilvlChoice.Text:GetStringHeight()) -- (exactly the height of its text)
+				ilvlMeasure:SetText("a a")
+				local space = ilvlMeasure:GetStringWidth()
+				ilvlMeasure:SetText("aa")
+				space = math.max(1, math.floor(space - ilvlMeasure:GetStringWidth() + 0.5))
+				ilvlChoice:ClearAllPoints()
+				ilvlChoice:SetPoint("LEFT", tipScroll, "TOPLEFT", ilvlCheckX + 20 + math.ceil(math.min(ilvlCheck.f:GetStringWidth(), ilvlCheck.f:GetWidth())) + space, ilvlLineY) -- (a label too long for the panel is cut short)
+				LeaPlusLC:LockItem(ilvlChoice, LeaPlusLC["TipShowItemLevel"] ~= "On", L["Requires Show average item level."])
+				ShowIlvlChoiceLine(ilvlChoice:IsEnabled() and ilvlChoice:IsMouseOver())
+				-- Arrow at its full size on whole screen pixels, after the text and in the middle of the choice (an arrow part way across a pixel
+				-- is drawn a pixel smaller)
+				ilvlChoice.Arrow:ClearAllPoints()
+				local left, top = ilvlChoice:GetLeft(), ilvlChoice:GetTop()
+				if left and top then
+					local px = PixelUtil.GetPixelToUIUnitFactor() / ilvlChoice:GetEffectiveScale()
+					local w = math.max(1, math.floor(ilvlChoice.arrowWidth / px + 0.5)) * px
+					local h = math.max(1, math.floor(ilvlChoice.arrowHeight / px + 0.5)) * px
+					local x = math.floor((left + textWidth + 4) / px + 0.5) * px
+					local y = math.floor((top - (ilvlChoice:GetHeight() - h) / 2 - 1) / px + 0.5) * px
+					ilvlChoice.Arrow:SetSize(w, h)
+					ilvlChoice.Arrow:SetPoint("TOPLEFT", ilvlChoice, "TOPLEFT", x - left, y - top)
+				else
+					-- (not placed yet, so it goes where it will be for now)
+					ilvlChoice.Arrow:SetSize(ilvlChoice.arrowWidth, ilvlChoice.arrowHeight)
+					ilvlChoice.Arrow:SetPoint("LEFT", ilvlChoice, "LEFT", textWidth + 4, -1)
+				end
+			end
+
+			-- Pointing at the choice brightens its underline and shows its tooltip, and clicking it opens or closes its list
+			-- (its check and choose functions are made once, not each time it's clicked)
+			local function IsIlvlChosen(entry) return entry.value == LeaPlusLC["TipItemLevelStyle"] end
+			local function ChooseIlvl(entry)
+				LeaPlusLC["TipItemLevelStyle"] = entry.value
+				RefreshIlvlChoice()
+			end
+			ilvlChoice:SetScript("OnEnter", function(self)
+				if self:IsEnabled() then ShowIlvlChoiceLine(true) end -- (a dimmed choice isn't brightened)
+				LeaPlusLC.TipSee(self)
+			end)
+			ilvlChoice:SetScript("OnLeave", function()
+				ShowIlvlChoiceLine(false)
+				LeaPlusLC.HideTip()
+			end)
+			ilvlChoice:SetScript("OnClick", function(self)
+				ilvlPopup:Toggle(self, self.entries, IsIlvlChosen, ChooseIlvl, "TOPLEFT", "BOTTOMLEFT", 0, -8) -- (the same gap under the text as the lists in Easy item destroy)
+			end)
+			RefreshIlvlChoice() -- (placed now too, so the choice has its place before the panel is first shown, such as for the options search)
+
+			-- Update the choice when the panel is shown and when Show average item level is clicked (the list is closed if it's unchecked)
+			SideTip:HookScript("OnShow", RefreshIlvlChoice)
+			ilvlCheck:HookScript("OnClick", function()
+				if LeaPlusLC["TipShowItemLevel"] ~= "On" then ilvlPopup:Close() end
+				RefreshIlvlChoice()
+			end)
 
 			-- Position tab (the anchor settings on the left and the sliders in one evenly spaced column on the right)
 			LeaPlusLC:CreateDropdown("TooltipAnchorMenu", "Anchor", 146, "TOPLEFT", posScroll, "TOPLEFT", 16, -22, false, {{L["None"], 1}, {L["Cursor"], 2}, {L["Cursor Left"], 3}, {L["Cursor Right"], 4}}, "Choose where the tooltip is shown.")
@@ -24299,6 +24683,7 @@
 				LeaPlusLC["TipShowOtherRank"] = "Off"
 				LeaPlusLC["TipShowTarget"] = "On"
 				LeaPlusLC["TipShowItemLevel"] = "On"
+				LeaPlusLC["TipItemLevelStyle"] = 3
 				LeaPlusLC["TipBackSimple"] = "Off"
 				LeaPlusLC["TipHideInCombat"] = "Off"; SetTipHideShiftOverrideFunc()
 				LeaPlusLC["TipHideShiftOverride"] = "On"
@@ -24338,6 +24723,7 @@
 					LeaPlusLC["TipShowOtherRank"] = "Off"
 					LeaPlusLC["TipShowTarget"] = "On"
 					LeaPlusLC["TipShowItemLevel"] = "On"
+					LeaPlusLC["TipItemLevelStyle"] = 3
 					LeaPlusLC["TipBackSimple"] = "On"
 					LeaPlusLC["TipHideInCombat"] = "Off"; SetTipHideShiftOverrideFunc()
 					LeaPlusLC["TipHideShiftOverride"] = "On"
@@ -24516,8 +24902,9 @@
 			EventUtil.ContinueOnAddOnLoaded("Blizzard_EncounterJournal",function()
 
 				-- Function to set tooltip scale
+				-- (the tooltip is only checked for in case the game loads the journal without it, as some of its files are not for every game)
 				local function SetEncounterJournalTipScale()
-					EncounterJournalTooltip:SetScale(LeaPlusLC["LeaPlusTipSize"])
+					if EncounterJournalTooltip then EncounterJournalTooltip:SetScale(LeaPlusLC["LeaPlusTipSize"]) end
 				end
 
 				-- Set tooltip scale when slider changes and on startup
@@ -24556,8 +24943,9 @@
 
 			EventUtil.ContinueOnAddOnLoaded("Blizzard_DeathRecap",function()
 
-				-- Simple fix to prevent mousing over units behind the frame
-				DeathRecapFrame:EnableMouse(true)
+				-- Simple fix to prevent mousing over units behind the frame (only changed if the frame is there, as some games load only the
+				-- start of the death recap, without the frame)
+				if DeathRecapFrame then DeathRecapFrame:EnableMouse(true) end
 
 			end)
 
@@ -24694,15 +25082,23 @@
 			---------------------------------------------------------------------------------------------------------
 
 			-- Other players need to be inspected to read their gear, so their item levels are kept for a while and they are not inspected each time they are pointed at
-			local ilvlCache, ilvlCacheCount = {}, 0		-- Item level tooltip text and the time it was read, by player GUID
+			local ilvlCache, ilvlCacheCount = {}, 0		-- Item level, the average quality of the gear and the time they were read, by player GUID
 			local ILVL_KEEP_TIME = 120					-- Seconds an item level is kept
 			local ILVL_WAIT_TIME = 1					-- Seconds to wait for an inspect reply before asking again
 			local ilvlPendingGUID, ilvlPendingUnit, ilvlPendingTime		-- Player being inspected now
 			local ilvlBusyUnit, ilvlBusyGUID, ilvlBusyQueued			-- Player to inspect once the inspect window or an info card has finished with its own inspect
 			local ilvlLine, ilvlLineGUID				-- Tooltip line showing the heading on its own, and the player it's for
-			local ilvlLabel = L["Item Level"] .. ": "
-			local ilvlWaitText = L["Item Level"] .. ":"	-- Heading shown straight away, the item level is added after it when it arrives
-			local ilvlNoneText = ilvlWaitText			-- If the item level cannot be read, the heading is left as it is (or the item level read for them earlier is shown)
+			local ilvlWord = type(ITEM_LEVEL_ABBR) == "string" and ITEM_LEVEL_ABBR ~= "" and ITEM_LEVEL_ABBR or L["iLvl"] -- (the game's own short form for item level, such as iLvl)
+			local ilvlLabel = ilvlWord .. ": "
+			local ilvlWaitText							-- Heading shown straight away in the chosen style, the item level is added after it when it arrives (if it can't be read, the heading is left as it is, or the item level read for them earlier is shown)
+			local ilvlTexts, ilvlWaitTexts = {}, {}	-- Item level texts and headings, made once for each style, quality and item level
+			-- Icon for the item level (the game's own icon for an empty chest slot, read once)
+			local ilvlIcon = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Chest"
+			do
+				local ok, void, texture = pcall(C_PaperDollInfo.GetInventorySlotInfo, "ChestSlot")
+				if ok and type(texture) == "string" and texture ~= "" then ilvlIcon = texture end
+				ilvlIcon = "|T" .. ilvlIcon .. ":0:0:0:0:64:64:5:59:5:59|t"
+			end
 			local ilvlFrame = CreateFrame("Frame")
 
 			-- Function to get your own item level (matches the character sheet: never below the minimum item level, and always rounded down)
@@ -24720,29 +25116,61 @@
 			local GearQuality = LeaPlusLC.GearQuality
 
 			-- Function to make the item level text, with the number in the color of the average quality of the gear (white if the quality is not known)
+			-- (as text, such as iLvl: 55, as an icon, such as the icon then 55, or both; the line is white so the icon isn't tinted, and
+			-- the text is kept for each style, quality and item level, as the tooltip is shown again several times a second)
 			local function ItemLevelText(level, quality)
+				local style = LeaPlusLC["TipItemLevelStyle"]
+				local key = (style * 16 + (quality or 15)) * 100000 + level
+				local text = ilvlTexts[key]
+				if text then return text end
 				local col = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-				return ilvlLabel .. (col and ColorCode(col) or "|cffffffff") .. level .. "|r"
+				local number = (col and ColorCode(col) or "|cffffffff") .. level .. "|r"
+				if style == 2 then
+					text = ilvlIcon .. " " .. number
+				elseif style == 3 then
+					text = ilvlIcon .. " " .. ilvlLabel .. number
+				else
+					text = ilvlLabel .. number
+				end
+				ilvlTexts[key] = text
+				return text
 			end
 
-			-- Your own item level text is kept until your gear changes (the tooltip is shown again several times a second while you point
+			-- Function to get the heading shown while the item level is on the way, in the chosen style
+			local function ItemLevelWaitText()
+				local style = LeaPlusLC["TipItemLevelStyle"]
+				local text = ilvlWaitTexts[style]
+				if not text then
+					if style == 2 then
+						text = ilvlIcon
+					elseif style == 3 then
+						text = ilvlIcon .. " " .. ilvlWord .. ":"
+					else
+						text = ilvlWord .. ":"
+					end
+					ilvlWaitTexts[style] = text
+				end
+				return text
+			end
+
+			-- Your own item level is kept until your gear changes (the tooltip is shown again several times a second while you point
 			-- at your own unit frame, and reading every equipped item each time is slow)
-			-- (nothing is kept if it can't be read yet, or if an equipped item hasn't loaded yet, so it's read again next time)
-			local ownLevelText
+			-- (nothing is kept if it can't be read yet, or if an equipped item hasn't loaded yet, so it's read again next time; the item level and
+			-- quality are kept rather than the text, so the text is in the style the setting is when the tooltip is shown)
+			local ownLevel, ownQuality
 			local ownFrame = CreateFrame("Frame")
 			ownFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 			ownFrame:RegisterEvent("PLAYER_AVG_ITEM_LEVEL_UPDATE")
-			ownFrame:SetScript("OnEvent", function() ownLevelText = nil end)
+			ownFrame:SetScript("OnEvent", function() ownLevel = nil end)
 
 			-- Function to get your own item level text (nil if it can't be read)
 			local function OwnItemLevelText()
-				if ownLevelText then return ownLevelText end
+				if ownLevel then return ItemLevelText(ownLevel, ownQuality) end
 				local level, levelDone = PlayerItemLevel()
 				if not level then return end
 				local quality, complete = GearQuality("player")
-				local text = ItemLevelText(level, quality)
-				if complete and levelDone then ownLevelText = text end
-				return text
+				if complete and levelDone then ownLevel, ownQuality = level, quality end
+				return ItemLevelText(level, quality)
 			end
 
 			-- Function to find a unit token for a player (the pointer may have moved off them since they were inspected)
@@ -24771,25 +25199,26 @@
 				if not ilvlLine or ilvlLineGUID ~= guid then return end
 				local line = ilvlLine
 				ilvlLine, ilvlLineGUID = nil, nil
-				if text == ilvlNoneText and ilvlCache[guid] then text = ilvlCache[guid].text end -- Cannot be read now, so use the item level read for them earlier
+				local entry = ilvlCache[guid]
+				if not text and entry then text = ItemLevelText(entry.level, entry.quality) end -- Cannot be read now, so use the item level read for them earlier
 				if not GameTooltip:IsShown() or line > GameTooltip:NumLines() then return end
 				local fontString = _G["GameTooltipTextLeft" .. line]
-				if text ~= ilvlWaitText and Safe(fontString:GetText()) == ilvlWaitText then
+				if text and Safe(fontString:GetText()) == ilvlWaitText then
 					fontString:SetText(text)
 					GameTooltip:Show() -- Resize the tooltip to fit
 				end
 			end
 
-			-- Function to store an item level (the list is emptied if it gets large)
-			local function StoreItemLevel(guid, text)
+			-- Function to store an item level and the average quality of the gear (the list is emptied if it gets large)
+			local function StoreItemLevel(guid, level, quality)
 				local entry = ilvlCache[guid]
 				if not entry then
-					if ilvlCacheCount >= 200 then wipe(ilvlCache) ilvlCacheCount = 0 end
+					if ilvlCacheCount >= 200 then table.wipe(ilvlCache) ilvlCacheCount = 0 end
 					entry = {}
 					ilvlCache[guid] = entry
 					ilvlCacheCount = ilvlCacheCount + 1
 				end
-				entry.text, entry.time = text, GetTime()
+				entry.level, entry.quality, entry.time = level, quality, GetTime()
 			end
 
 			-- Function to clear the inspect data (left alone if the game's inspect window, an info card or another inspect is using it)
@@ -24823,9 +25252,8 @@
 					if level then quality, qualityDone = GearQuality(unit) end
 					-- Items the game has not loaded yet have no quality, so try once more shortly after (the color would be wrong otherwise)
 					if level and not qualityDone and not retry then C_Timer.After(0.5, function() Read(true) end) return end
-					local text = level and ItemLevelText(level, quality)
-					if text then StoreItemLevel(guid, text) end
-					UpdateItemLevelLine(guid, text or ilvlNoneText)
+					if level then StoreItemLevel(guid, level, quality) end
+					UpdateItemLevelLine(guid, level and ItemLevelText(level, quality)) -- (nil if it cannot be read)
 					ClearItemLevelInspect()
 				end
 				Read()
@@ -24857,7 +25285,7 @@
 								again = FindItemLevelUnit(wantGUID)
 							end
 							if again and RequestItemLevel(again, wantGUID) then return end
-							UpdateItemLevelLine(wantGUID, ilvlNoneText) -- The player can no longer be found
+							UpdateItemLevelLine(wantGUID, nil) -- The player can no longer be found
 						end)
 					end
 					return true
@@ -24874,7 +25302,7 @@
 						if ilvlLineGUID ~= guid or not TooltipShowsGUID(guid) then return end
 						local again = FindItemLevelUnit(guid)
 						if again and RequestItemLevel(again, guid) then return end
-						UpdateItemLevelLine(guid, ilvlNoneText) -- Cannot ask again (such as the player can no longer be found)
+						UpdateItemLevelLine(guid, nil) -- Cannot ask again (such as the player can no longer be found)
 					end
 				end)
 				return true
@@ -25107,12 +25535,13 @@
 							local entry = ilvlCache[guid]
 							local age = entry and GetTime() - entry.time
 							if entry and age < ILVL_KEEP_TIME then
-								text = entry.text
+								text = ItemLevelText(entry.level, entry.quality)
 							elseif RequestItemLevel(unit, guid) then
+								ilvlWaitText = ItemLevelWaitText()
 								text, waiting = ilvlWaitText, true
 							elseif entry then
 								-- They cannot be inspected right now (such as too far away), so the item level read for them earlier is shown
-								text = entry.text
+								text = ItemLevelText(entry.level, entry.quality)
 							end
 						end
 						if text then
@@ -25381,8 +25810,8 @@
 			local w, h = GetScreenWidth() * UIParent:GetEffectiveScale(), GetScreenHeight() * UIParent:GetEffectiveScale()
 			local ratio = w / h
 			local sqsize = w / 20
-			local wline = floor(sqsize - (sqsize % 2))
-			local hline = floor(sqsize / ratio - ((sqsize / ratio) % 2))
+			local wline = math.floor(sqsize - (sqsize % 2))
+			local hline = math.floor(sqsize / ratio - ((sqsize / ratio) % 2))
 			-- Plot vertical lines
 			for i = 0, wline do
 				local t = LeaPlusLC.grid:CreateTexture(nil, 'BACKGROUND')
@@ -25426,7 +25855,7 @@
 
 			-- Show relevant list items
 			local function UpdateList()
-				local offset = max(0, floor(scrollFrame:GetVerticalScroll() + 0.5))
+				local offset = math.max(0, math.floor(scrollFrame:GetVerticalScroll() + 0.5))
 				for i, button in ipairs(scrollFrame.buttons) do
 					local index = offset + i
 					if index <= #ListData then
@@ -25447,7 +25876,7 @@
 						-- Hide highlight bar texture by default
 						button.s:Hide()
 						-- Hide highlight bar if the button is a heading
-						if strfind(button:GetText(), "|c") then button.t:Hide() end
+						if string.find(button:GetText(), "|c") then button.t:Hide() end
 						-- Show last played track highlight bar texture
 						if LastPlayed == button.item then
 							local HeadingOfCurrentFolder = ListData[1]
@@ -25731,9 +26160,9 @@
 			-- Function to show search results
 			local function ShowSearchResults()
 				-- Get search words (lower case and matched as plain text, so pattern characters don't need escaping)
-				local searchText = strtrim(strlower(sBox:GetText() or ""))
+				local searchText = string.trim(string.lower(sBox:GetText() or ""))
 				-- Wipe the track listing
-				wipe(ListData)
+				table.wipe(ListData)
 				-- Set the track list heading
 				ListData[1] = "|cffffd800" .. L["Search"]
 				-- Show the subheading only if no search results are being shown
@@ -25755,40 +26184,40 @@
 							for a, b in ipairs(entries) do
 								if type(b) == "table" and b.tracks then
 									-- Lower the zone and category once per entry (not once per track and word)
-									local zoneLower, categoryLower = strlower(b.zone), strlower(b.category)
+									local zoneLower, categoryLower = string.lower(b.zone), string.lower(b.category)
 									-- Words found in the zone or category match every track in it, so only the rest are checked per track
 									local trackWords = {}
 									for w = 1, #words do
-										if not strfind(zoneLower, words[w], 1, true) and not strfind(categoryLower, words[w], 1, true) then
+										if not string.find(zoneLower, words[w], 1, true) and not string.find(categoryLower, words[w], 1, true) then
 											trackWords[#trackWords + 1] = words[w]
 										end
 									end
 									for k, v in ipairs(b.tracks) do
-										if strfind(v, "#", 1, true) or strfind(v, "|r", 1, true) then
+										if string.find(v, "#", 1, true) or string.find(v, "|r", 1, true) then
 											local match = true
 											if #trackWords > 0 then
-												local vLower = strlower(v)
+												local vLower = string.lower(v)
 												for w = 1, #trackWords do
-													if not strfind(vLower, trackWords[w], 1, true) then match = false break end
+													if not string.find(vLower, trackWords[w], 1, true) then match = false break end
 												end
 											end
 											if match then
 												-- Show category
 												if not hash[b.category] then
-													tinsert(ListData, "|cffffffff")
+													table.insert(ListData, "|cffffffff")
 													if b.category == e then
 														-- No category so just show ZoneList entry (such as Various)
-														tinsert(ListData, "|cffffd800" .. e)
+														table.insert(ListData, "|cffffd800" .. e)
 													else
 														-- Category exists so show that
-														tinsert(ListData, "|cffffd800" .. e .. ": " .. b.category)
+														table.insert(ListData, "|cffffd800" .. e .. ": " .. b.category)
 													end
 													hash[b.category] = true
 												end
 												-- Show track (only once if it appears more than once in the same entry)
 												local dupKey = "|Cffffffaa" .. b.zone .. " |r" .. StripDup(v)
 												if not hash[dupKey] then
-													tinsert(ListData, "|Cffffffaa" .. b.zone .. " |r" .. v)
+													table.insert(ListData, "|Cffffffaa" .. b.zone .. " |r" .. v)
 													trackCount = trackCount + 1
 													hash[dupKey] = true
 												end
@@ -25849,7 +26278,7 @@
 
 			-- Function to get random argument for random track listing
 			local function GetRandomArgument(...)
-				return (select(random(select("#", ...)), ...))
+				return (select(math.random(select("#", ...)), ...))
 			end
 
 			-- Function to show random track listing
@@ -25859,7 +26288,7 @@
 					stopBtn:Click()
 				end
 				-- Wipe the track listing for random
-				wipe(ListData)
+				table.wipe(ListData)
 				-- Set the track list heading
 				ListData[1] = "|cffffd800" .. L["Random"]
 				ListData[2] = "|Cffffffaa{" .. L["click here for new selection"] .. "}" -- Must be capital |C
@@ -25870,21 +26299,21 @@
 					-- Get random category
 					local rCategory = GetRandomArgument(L["Zones"], L["Dungeons"], L["Various"])
 					-- Get random zone within category
-					local rZone = random(1, #ZoneList[rCategory])
+					local rZone = math.random(1, #ZoneList[rCategory])
 					-- Get random track within zone
-					local rTrack = ZoneList[rCategory][rZone].tracks[random(1, #ZoneList[rCategory][rZone].tracks)]
+					local rTrack = ZoneList[rCategory][rZone].tracks[math.random(1, #ZoneList[rCategory][rZone].tracks)]
 					-- Insert track into ListData if it's not a duplicate or on the banned list
 					-- Check the track isn't already listed (ignoring any duplicate number)
 					local alreadyListed = false
-					if rTrack and rTrack ~= "" and strfind(rTrack, "#") then
+					if rTrack and rTrack ~= "" and string.find(rTrack, "#") then
 						local rKey = "|Cffffffaa" .. ZoneList[rCategory][rZone].zone .. " |r" .. StripDup(rTrack)
 						for n = 5, #ListData do
 							if StripDup(ListData[n]) == rKey then alreadyListed = true break end
 						end
 					end
-					if rTrack and rTrack ~= "" and strfind(rTrack, "#") and not alreadyListed then
+					if rTrack and rTrack ~= "" and string.find(rTrack, "#") and not alreadyListed then
 						if not table.contains(randomBannedList, L[ZoneList[rCategory][rZone].zone]) and not table.contains(randomBannedList, rTrack) then
-							tinsert(ListData, "|Cffffffaa" .. ZoneList[rCategory][rZone].zone .. " |r" .. rTrack)
+							table.insert(ListData, "|Cffffffaa" .. ZoneList[rCategory][rZone].zone .. " |r" .. rTrack)
 						end
 					end
 				end
@@ -25967,18 +26396,18 @@
 						-- Get clicked list entry (full entry, including any hidden duplicate number)
 						local item = type(self.item) == "string" and self.item or self:GetText()
 						-- Do nothing if its a blank line or informational heading
-						if not item or strfind(item, "|c") then return end
+						if not item or string.find(item, "|c") then return end
 						if item == "|Cffffffaa{" .. L["click here for new selection"] .. "}" then -- must be capital |C
 							-- Create new random track listing
 							ShowRandomList()
 							return
-						elseif strfind(item, "#") then
+						elseif string.find(item, "#") then
 							-- Enable sound if required
 							if GetCVar("Sound_EnableAllSound") == "0" then SetCVar("Sound_EnableAllSound", "1") end
 							-- Disable music if it's currently enabled
 							if GetCVar("Sound_EnableMusic") == "1" then	SetCVar("Sound_EnableMusic", "0") end
 							-- Add all tracks to playlist
-							wipe(playlist)
+							table.wipe(playlist)
 							local StartItem = 0
 							-- Get item clicked row number
 							for index = 1, #ListData do
@@ -25988,8 +26417,8 @@
 							for index = StartItem, #ListData do
 								local item = ListData[index]
 								if item then
-									if strfind(item, "#") then
-										tinsert(playlist, item)
+									if string.find(item, "#") then
+										table.insert(playlist, item)
 									end
 								end
 							end
@@ -25997,8 +26426,8 @@
 							for index = 1, StartItem do
 								local item = ListData[index]
 								if item then
-									if strfind(item, "#") then
-										tinsert(playlist, item)
+									if string.find(item, "#") then
+										table.insert(playlist, item)
 									end
 								end
 							end
@@ -26018,7 +26447,7 @@
 							-- Restart the player if a loading screen stops it between tracks
 							uframe:RegisterEvent("LOADING_SCREEN_DISABLED")
 							return
-						elseif strfind(item, "|r") then
+						elseif string.find(item, "|r") then
 							-- A movie was clicked
 							if not LeaPlusLC.MovieFinishedIsHooked then
 								-- Workaround for movie frame hiding media player
@@ -26035,7 +26464,7 @@
 								LeaPlusLC.MovieFinishedIsHooked = true
 							end
 							local movieName, movieID = item:match("([^,]+)%|r([^,]+)")
-							movieID = strtrim(movieID, "()")
+							movieID = string.trim(movieID, "()")
 							if IsMoviePlayable(movieID) then
 								stopBtn:Click()
 								LeaPlusLC.MoviePlaying = true
@@ -26057,7 +26486,7 @@
 										ListData = v.tracks
 										UpdateList()
 										-- Hide hover highlight if track under pointer is a heading
-										if strfind(scrollFrame.buttons[i]:GetText(), "|c") then
+										if string.find(scrollFrame.buttons[i]:GetText(), "|c") then
 											scrollFrame.buttons[i].t:Hide()
 										end
 										-- Show top of track list
@@ -26323,6 +26752,7 @@
 				LeaPlusLC:LoadVarChk("AutoQuestAcceptTrivial", "On")		-- Accept trivial quests
 				LeaPlusLC:LoadVarChk("AutoQuestAcceptShift", "Off")			-- Accept quests requires override key
 				LeaPlusLC:LoadVarNum("AutoQuestAcceptKey", 1, 1, 4)			-- Accept quests override key
+				LeaPlusLC["AutoQuestAcceptKey"] = math.floor(LeaPlusLC["AutoQuestAcceptKey"] + 0.5) -- (the choices are whole numbers)
 				LeaPlusLC:LoadVarChk("AutoQuestTurninRegular", "On")		-- Turn-in regular quests
 				LeaPlusLC:LoadVarChk("AutoQuestTurninDaily", "On")			-- Turn-in daily quests
 				LeaPlusLC:LoadVarChk("AutoQuestTurninWeekly", "On")			-- Turn-in weekly quests
@@ -26330,6 +26760,7 @@
 				LeaPlusLC:LoadVarChk("AutoQuestTurninTrivial", "On")		-- Turn-in trivial quests
 				LeaPlusLC:LoadVarChk("AutoQuestTurninShift", "Off")			-- Turn-in quests requires override key
 				LeaPlusLC:LoadVarNum("AutoQuestTurninKey", 1, 1, 4)			-- Turn-in quests override key
+				LeaPlusLC["AutoQuestTurninKey"] = math.floor(LeaPlusLC["AutoQuestTurninKey"] + 0.5) -- (the choices are whole numbers)
 				LeaPlusLC:LoadVarChk("AutoQuestHighlightReward", "On")		-- Highlight the best reward
 				LeaPlusLC:LoadVarNum("AutoQuestTab", 1, 1, 4)				-- Automate quests last tab
 				LeaPlusLC:LoadVarNum("AutoQuestNpcSort", 1, 1, 8)			-- Automate quests rules sort order
@@ -26370,6 +26801,7 @@
 
 				LeaPlusLC:LoadVarChk("AutoSellJunk", "On")					-- Sell junk automatically
 				LeaPlusLC:LoadVarChk("AutoSellShowSummary", "On")			-- Sell junk summary in chat
+				LeaPlusLC:LoadVarChk("AutoSellWarnBlue", "On")				-- Sell junk warn when adding blue quality or higher
 				LeaPlusLC:LoadVarChk("AutoSellNoKeeperTahult", "On")		-- Sell junk exclude Keeper Ta'hult
 				LeaPlusLC:LoadVarChk("AutoSellNoGreyGear", "Off")			-- Sell junk exclude all grey gear
 				LeaPlusLC:LoadVarStr("AutoSellExcludeList", "")				-- Sell junk exclude list
@@ -26447,15 +26879,21 @@
 					local keep = {}
 					if type(LeaPlusDB["MiniExcludeList"]) == "string" then
 						for token in string.gmatch(LeaPlusDB["MiniExcludeList"], "[^,\n\r]+") do
-							token = strlower(strtrim(token))
+							token = string.lower(string.trim(token))
 							if token ~= "" then keep[token] = "old" end
 						end
 					end
 					LeaPlusDB["MiniKeepButtons"] = keep
 				end
+				-- Remove damaged kept button entries (names are text, values are true or "old")
+				for token, value in pairs(LeaPlusDB["MiniKeepButtons"]) do
+					if type(token) ~= "string" or (value ~= true and value ~= "old") then LeaPlusDB["MiniKeepButtons"][token] = nil end
+				end
 				LeaPlusDB["MiniExcludeList"] = nil
 				LeaPlusLC:LoadVarChk("HideMiniAddonButtons", "On")			-- Hide addon buttons
 				LeaPlusLC:LoadVarChk("MiniHeaderOnHover", "Off")			-- Show header on hover
+				LeaPlusLC:LoadVarNum("MiniHeaderHideDelay", 0, 0, 3)		-- Header hide delay
+				LeaPlusLC["MiniHeaderHideDelay"] = math.floor(LeaPlusLC["MiniHeaderHideDelay"] * 2 + 0.5) / 2 -- (choices are every half a second)
 				LeaPlusLC:LoadVarNum("MinimapBorderWidth", 3, 1, 10)		-- Minimap border width
 				LeaPlusLC:LoadVarNum("MiniHeaderAlpha", 0.5, 0, 1)			-- Minimap header opacity
 				LeaPlusLC:LoadVarNum("MiniHeaderTheme", 2, 1, 8)			-- Minimap header theme
@@ -26468,6 +26906,8 @@
 				LeaPlusLC:LoadVarChk("TipShowOtherRank", "Off")				-- Show rank for other guilds
 				LeaPlusLC:LoadVarChk("TipShowTarget", "On")					-- Show target
 				LeaPlusLC:LoadVarChk("TipShowItemLevel", "On")				-- Show average item level
+				LeaPlusLC:LoadVarNum("TipItemLevelStyle", 3, 1, 3)			-- Show average item level as an icon, text, or an icon and text
+				LeaPlusLC["TipItemLevelStyle"] = math.floor(LeaPlusLC["TipItemLevelStyle"] + 0.5) -- (the choices are whole numbers)
 				LeaPlusLC:LoadVarChk("TipBackSimple", "Off")				-- Color backdrops
 				LeaPlusLC:LoadVarChk("TipHideInCombat", "Off")				-- Hide tooltips during combat
 				LeaPlusLC:LoadVarChk("TipHideShiftOverride", "On")			-- Hide tooltips shift override
@@ -26549,7 +26989,10 @@
 				LeaPlusLC:LoadVarChk("ClassColPet", "On")					-- Class colored pet frame
 				LeaPlusLC:LoadVarChk("ClassColPetBorder", "On")				-- Class colored pet frame border
 				LeaPlusLC:LoadVarChk("ClassColPetHealth", "Off")			-- Class colored pet health bar
-				LeaPlusLC:LoadVarNum("ClassColFramesTab", 1, 1, 3)			-- Class colored frames last tab
+				LeaPlusLC:LoadVarChk("ClassColParty", "On")				-- Class colored party name backgrounds
+				LeaPlusLC:LoadVarChk("ClassColPartyBorder", "On")			-- Class colored party frame borders
+				LeaPlusLC:LoadVarChk("ClassColPartyHealth", "Off")			-- Class colored party health bars
+				LeaPlusLC:LoadVarNum("ClassColFramesTab", 1, 1, 4)			-- Class colored frames last tab
 
 				LeaPlusLC:LoadVarChk("NoAlerts", "Off")						-- Hide alerts
 				LeaPlusLC:LoadVarChk("HideBodyguard", "Off")				-- Hide bodyguard window
@@ -26779,10 +27222,8 @@
 					end
 				end
 
-				if LeaPlusLC.NewPatch then
-					-- Disable bag automation (enter Stockade, go vendor with transmog items Lisbeth Schneider 58.2 67.0 Stormwind, auto sell, close and shift reopen)
-					-- LockDF("ManageControl", "You can manage this with Edit Mode now.")
-				end
+				-- Disable bag automation (enter Stockade, go vendor with transmog items Lisbeth Schneider 58.2 67.0 Stormwind, auto sell, close and shift reopen)
+				-- LockDF("ManageControl", "You can manage this with Edit Mode now.")
 
 				-- Run other startup items
 				LeaPlusLC:SetDim()
@@ -26849,6 +27290,7 @@
 
 			LeaPlusDB["AutoSellJunk"] 			= LeaPlusLC["AutoSellJunk"]
 			LeaPlusDB["AutoSellShowSummary"] 	= LeaPlusLC["AutoSellShowSummary"]
+			LeaPlusDB["AutoSellWarnBlue"] 		= LeaPlusLC["AutoSellWarnBlue"]
 			LeaPlusDB["AutoSellNoKeeperTahult"] = LeaPlusLC["AutoSellNoKeeperTahult"]
 			LeaPlusDB["AutoSellNoGreyGear"] 	= LeaPlusLC["AutoSellNoGreyGear"]
 			LeaPlusDB["AutoSellExcludeList"] 	= LeaPlusLC["AutoSellExcludeList"]
@@ -26922,6 +27364,7 @@
 			LeaPlusDB["MinimapButtonBag"]		= LeaPlusLC["MinimapButtonBag"]
 			LeaPlusDB["HideMiniAddonButtons"]	= LeaPlusLC["HideMiniAddonButtons"]
 			LeaPlusDB["MiniHeaderOnHover"]		= LeaPlusLC["MiniHeaderOnHover"]
+			LeaPlusDB["MiniHeaderHideDelay"]	= LeaPlusLC["MiniHeaderHideDelay"]
 			LeaPlusDB["MinimapBorderWidth"]		= LeaPlusLC["MinimapBorderWidth"]
 			LeaPlusDB["MiniHeaderAlpha"]		= LeaPlusLC["MiniHeaderAlpha"]
 			LeaPlusDB["MiniHeaderTheme"]		= LeaPlusLC["MiniHeaderTheme"]
@@ -26934,6 +27377,7 @@
 			LeaPlusDB["TipShowOtherRank"]		= LeaPlusLC["TipShowOtherRank"]
 			LeaPlusDB["TipShowTarget"]			= LeaPlusLC["TipShowTarget"]
 			LeaPlusDB["TipShowItemLevel"]		= LeaPlusLC["TipShowItemLevel"]
+			LeaPlusDB["TipItemLevelStyle"]		= LeaPlusLC["TipItemLevelStyle"]
 			LeaPlusDB["TipBackSimple"]			= LeaPlusLC["TipBackSimple"]
 			LeaPlusDB["TipHideInCombat"]		= LeaPlusLC["TipHideInCombat"]
 			LeaPlusDB["TipHideShiftOverride"]	= LeaPlusLC["TipHideShiftOverride"]
@@ -27016,6 +27460,9 @@
 			LeaPlusDB["ClassColPet"]			= LeaPlusLC["ClassColPet"]
 			LeaPlusDB["ClassColPetBorder"]		= LeaPlusLC["ClassColPetBorder"]
 			LeaPlusDB["ClassColPetHealth"]		= LeaPlusLC["ClassColPetHealth"]
+			LeaPlusDB["ClassColParty"]			= LeaPlusLC["ClassColParty"]
+			LeaPlusDB["ClassColPartyBorder"]	= LeaPlusLC["ClassColPartyBorder"]
+			LeaPlusDB["ClassColPartyHealth"]	= LeaPlusLC["ClassColPartyHealth"]
 			LeaPlusDB["ClassColFramesTab"]		= LeaPlusLC["ClassColFramesTab"]
 
 			LeaPlusDB["NoAlerts"]				= LeaPlusLC["NoAlerts"]
@@ -27233,7 +27680,7 @@
 			t:SetPoint(p1)
 			t:SetPoint(p2)
 			t.horizontal = horizontal
-			tinsert(frame.edges, t)
+			table.insert(frame.edges, t)
 		end
 		Edge("TOPLEFT", "TOPRIGHT", true)
 		Edge("BOTTOMLEFT", "BOTTOMRIGHT", true)
@@ -27256,7 +27703,7 @@
 		table.insert(UISpecialFrames, Side:GetName())
 
 		-- Store it in the configuration panel table
-		tinsert(LeaConfigList, Side)
+		table.insert(LeaConfigList, Side)
 
 		-- Set frame parameters
 		Side:Hide();
@@ -27554,6 +28001,8 @@
 	-- choice opens a list to choose from)
 	-- o.sentence is the sentence with %1, %2 and so on where the choices go (a translation can put them in any order)
 	-- o.choices is a table of choices, each {field = setting, items = {{label, value}, ...}, tiptitle = title, tiptext = text}
+	-- (an item can have an item quality after its value, {label, value, quality}, so it's shown in that quality's color, on the
+	-- choice and in the list, and the choice is underlined in that color)
 	-- o.left and o.right are the left and right edges of the sentence and o.y is the middle of its first line (it carries on
 	-- to the next line between words when it doesn't fit)
 	-- o.popupPanel is the panel the list of choices is made for (closed when the panel is hidden), o.OnChange is run when
@@ -27565,39 +28014,51 @@
 		o.popupPanel:HookScript("OnHide", function() popup:Close() end)
 
 		-- Choices (each looks like part of the sentence but is in gold, underlined and has a dropdown arrow)
+		-- (each is the height of its text, so its text is placed exactly like the text of the sentence and sits on the same line,
+		-- and it can be clicked a little above and below)
 		local choices = {}
 		for i, c in ipairs(o.choices) do
 			local btn = CreateFrame("Button", nil, parent)
-			btn:SetHeight(20)
+			btn:SetHitRectInsets(0, 0, -1, -1) -- (1 more above and below, which stays clear of a checkbox on the row above or below)
 			btn.Text = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-			btn.Text:SetPoint("LEFT")
+			btn.Text:SetPoint("TOPLEFT")
 			btn.Arrow = btn:CreateTexture(nil, "ARTWORK")
 			btn.Arrow:SetAtlas("common-dropdown-c-button-hover-arrow", true)
 			btn.arrowWidth, btn.arrowHeight = btn.Arrow:GetSize() -- (its full size, used to put it on whole screen pixels)
 			btn.Line = btn:CreateTexture(nil, "ARTWORK")
 			btn.Line:SetHeight(1)
-			btn.Line:SetPoint("TOPLEFT", btn.Text, "BOTTOMLEFT", 0, -2)
-			btn.Line:SetPoint("TOPRIGHT", btn.Text, "BOTTOMRIGHT", 0, -2)
+			btn.Line:SetPoint("TOPLEFT", btn.Text, "BOTTOMLEFT", 0, 0)
+			btn.Line:SetPoint("TOPRIGHT", btn.Text, "BOTTOMRIGHT", 0, 0)
 			btn.field, btn.tiptitle, btn.tiptext = c.field, L[c.tiptitle], L[c.tiptext]
 			if c.searchName then LeaPlusCB[c.searchName] = btn; btn.searchLabel = btn.tiptitle end
 			btn.entries = {}
-			for j, item in ipairs(c.items) do btn.entries[j] = {name = L[item[1]], value = item[2]} end
-			-- Function to show the underline (brighter when pointed at)
+			for j, item in ipairs(c.items) do
+				local name, quality = L[item[1]], item[3]
+				local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+				if color and color.hex then name = color.hex .. name .. "|r" else color = nil end
+				btn.entries[j] = {name = name, value = item[2], color = color}
+			end
+			-- Function to show the underline (in the current choice's quality color if it has one, otherwise gold, and brighter
+			-- when pointed at)
 			function btn:ShowLine(bright)
-				self.Line:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, bright and 0.9 or 0.4)
+				local color = self.lineColor or NORMAL_FONT_COLOR
+				self.Line:SetColorTexture(color.r, color.g, color.b, bright and 0.9 or 0.4)
 			end
 			-- Function to show the current choice (the button is sized to fit it, so it fits any translation)
 			function btn:Refresh()
 				for j = 1, #self.entries do
-					if self.entries[j].value == LeaPlusLC[self.field] then self.Text:SetText(self.entries[j].name) end
+					if self.entries[j].value == LeaPlusLC[self.field] then
+						self.Text:SetText(self.entries[j].name)
+						self.lineColor = self.entries[j].color
+					end
 				end
 				local textWidth = math.ceil(self.Text:GetStringWidth())
 				self.Arrow:ClearAllPoints()
 				self.Arrow:SetPoint("LEFT", self, "LEFT", textWidth + 4, -1)
-				self:SetWidth(textWidth + 4 + self.arrowWidth)
-				self:ShowLine(self:IsMouseOver())
+				self:SetSize(textWidth + 4 + self.arrowWidth, self.Text:GetStringHeight())
+				self:ShowLine(self:IsEnabled() and self:IsMouseOver())
 			end
-			btn:SetScript("OnEnter", function(self) self:ShowLine(true); LeaPlusLC.TipSee(self) end)
+			btn:SetScript("OnEnter", function(self) if self:IsEnabled() then self:ShowLine(true) end LeaPlusLC.TipSee(self) end) -- (a dimmed choice isn't brightened)
 			btn:SetScript("OnLeave", function(self) self:ShowLine(false); LeaPlusLC.HideTip() end)
 			choices[i] = btn
 		end
@@ -27607,45 +28068,51 @@
 		local pieces = {}
 		do
 			local function AddText(text)
-				text = strtrim(text)
-				if text ~= "" then tinsert(pieces, text) end
+				text = string.trim(text)
+				if text ~= "" then table.insert(pieces, text) end
 			end
 			local sentence, pos = o.sentence, 1
 			while true do
-				local first, last, num = strfind(sentence, "%%(%d)", pos)
+				local first, last, num = string.find(sentence, "%%(%d)", pos)
 				if not first then break end
-				AddText(strsub(sentence, pos, first - 1))
-				if choices[tonumber(num)] then tinsert(pieces, choices[tonumber(num)]) end
+				AddText(string.sub(sentence, pos, first - 1))
+				if choices[tonumber(num)] then table.insert(pieces, choices[tonumber(num)]) end
 				pos = last + 1
 			end
-			AddText(strsub(sentence, pos))
+			AddText(string.sub(sentence, pos))
 			for i = 1, #choices do
-				if not tContains(pieces, choices[i]) then tinsert(pieces, choices[i]) end
+				if not tContains(pieces, choices[i]) then table.insert(pieces, choices[i]) end
 			end
 		end
 		local pieceWords = {} -- The words of each text piece (split once, not each time the sentence is laid out)
 		for i = 1, #pieces do
 			if type(pieces[i]) == "string" then
 				local words = {}
-				for word in string.gmatch(pieces[i], "%S+") do tinsert(words, word) end
+				for word in string.gmatch(pieces[i], "%S+") do table.insert(words, word) end
 				pieceWords[i] = words
 			end
 		end
 		local segments = {} -- The text of the sentence, one piece for each part of a line (made when needed and reused)
+		local locked -- Set by sentence:SetLocked (the text is dimmed)
 		local measure = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight") -- Used to measure text
 		measure:Hide()
 
 		-- Function to check if text starts with punctuation
 		local function StartsWithPunctuation(text)
-			local start = strsub(text, 1, 3)
-			return strfind(text, "^[%.,;:!%?]") or start == "。" or start == "、" or start == "！" or start == "？"
+			local start = string.sub(text, 1, 3)
+			return string.find(text, "^[%.,;:!%?]") or start == "。" or start == "、" or start == "！" or start == "？"
 		end
 
 		-- Function to lay out the sentence (text carries on to the next line between words when it doesn't fit, a choice that
 		-- doesn't fit moves to the next line and punctuation stays on the line it follows)
 		local function Arrange()
 			local left, maxX = o.left, o.right
-			local x, y, used, gap = left, o.y, 0, 5 -- (gap is the space either side of a choice)
+			-- (gap is the space either side of a choice, the width of a space in the sentence's font so it's the same as between words)
+			measure:SetText("a a")
+			local gap = measure:GetStringWidth()
+			measure:SetText("aa")
+			gap = math.max(1, math.floor(gap - measure:GetStringWidth() + 0.5))
+			local x, y, used = left, o.y, 0
 			local function NewLine() x, y = left, y - 24 end
 			for i = 1, #pieces do
 				local piece = pieces[i]
@@ -27680,6 +28147,7 @@
 							x = math.floor(x + 0.5) -- (whole pixels, so the text is sharp)
 							fs:ClearAllPoints()
 							fs:SetPoint("LEFT", parent, "TOPLEFT", x, y)
+							fs:SetAlpha(locked and 0.3 or 1)
 							fs:Show()
 							x = x + fs:GetStringWidth()
 							w, attach = w + count, false
@@ -27724,20 +28192,33 @@
 				end
 			end
 		end
-		parent:HookScript("OnShow", function() sentence:Update() end)
+		-- (updated when the panel is shown, as a scrolling area inside a panel isn't told when the panel is shown, and text measured while the
+		-- addon loads can be narrower than it is once shown, which put the arrows too close to the text)
+		o.popupPanel:HookScript("OnShow", function() sentence:Update() end)
 		sentence:Update() -- (laid out now too, so the choices have their places before the panel is first shown, such as for the options search)
 
 		-- Clicking a choice opens or closes its list (choosing one closes the list)
+		-- (each choice's check and choose functions are made once, not each time it's clicked)
 		for i = 1, #choices do
-			choices[i]:SetScript("OnClick", function(self)
-				popup:Toggle(self, self.entries, function(entry)
-					return entry.value == LeaPlusLC[self.field]
-				end, function(entry)
-					LeaPlusLC[self.field] = entry.value
-					sentence:Update()
-					if o.OnChange then o.OnChange(self.field, entry.value) end
-				end, "TOPLEFT", "BOTTOMLEFT", 0, -4)
+			local btn = choices[i]
+			local function IsChosen(entry) return entry.value == LeaPlusLC[btn.field] end
+			local function Choose(entry)
+				LeaPlusLC[btn.field] = entry.value
+				sentence:Update()
+				if o.OnChange then o.OnChange(btn.field, entry.value) end
+			end
+			btn:SetScript("OnClick", function(self)
+				popup:Toggle(self, self.entries, IsChosen, Choose, "TOPLEFT", "BOTTOMLEFT", 0, -8) -- (the list opens the same distance under the text as before the choices were made the height of their text)
 			end)
+		end
+
+		-- Function to lock or unlock the sentence (locked: dimmed and its choices can't be clicked, reason is shown in the
+		-- choice tooltips)
+		function sentence:SetLocked(lock, reason)
+			locked = lock and true or false
+			for i = 1, #choices do LeaPlusLC:LockItem(choices[i], locked, reason) end
+			for i = 1, #segments do segments[i]:SetAlpha(locked and 0.3 or 1) end
+			if locked then popup:Close() end
 		end
 
 		return sentence
@@ -27751,7 +28232,7 @@
 		text:SetPoint("TOPLEFT", x, y)
 		text:SetText(L[title])
 		headings[frame] = headings[frame] or {}
-		tinsert(headings[frame], {x, y, L[title]})
+		table.insert(headings[frame], {x, y, L[title]})
 		return text
 	end
 
@@ -27802,16 +28283,16 @@
 				local step = step * arg1
 				local value = self:GetValue()
 				if step > 0 then
-					self:SetValue(min(value + step, high))
+					self:SetValue(math.min(value + step, high))
 				else
-					self:SetValue(max(value + step, low))
+					self:SetValue(math.max(value + step, low))
 				end
 			end
 		end)
 
 		-- Process value changed
 		Slider:SetScript("OnValueChanged", function(self, value)
-			local value = floor((value - low) / step + 0.5) * step + low
+			local value = math.floor((value - low) / step + 0.5) * step + low
 			Slider.f:SetFormattedText(form, value)
 			LeaPlusLC[field] = value
 		end)
@@ -28254,7 +28735,13 @@
 			if row and row.entry and row.entry.onLeave then row.entry.onLeave(row, row.entry) end
 		end)
 		list:SetScript("OnEvent", function(self)
-			if not self:IsMouseOver() and not (owner and owner:IsMouseOver()) then
+			-- (the owner's clickable area is used, as a choice can be clicked a little above and below its text)
+			local overOwner
+			if owner then
+				local left, right, top, bottom = owner:GetHitRectInsets()
+				overOwner = owner:IsMouseOver(-top, bottom, left, -right)
+			end
+			if not self:IsMouseOver() and not overOwner then
 				self:Hide()
 			end
 		end)
@@ -28355,7 +28842,7 @@
 		-- Function to update the buttons and the text between them (Newer and Older are greyed out at the ends)
 		local function UpdatePager()
 			local count, first = #entries, PageFirst(page)
-			pager.info:SetText(format(L["%d-%d of %d"], first + 1, math.min(first + pageSize, count), count))
+			pager.info:SetText(string.format(L["%d-%d of %d"], first + 1, math.min(first + pageSize, count), count))
 			pager.newer:SetEnabled(page > 1)
 			pager.older:SetEnabled(page < pageCount)
 		end
@@ -28529,7 +29016,7 @@
 				width = math.max(width, math.ceil(pager.footer:GetStringWidth()) + 16)
 			end
 			if pageCount > 1 then
-				pager.info:SetText(format(L["%d-%d of %d"], count, count, count)) -- (the widest the text can be)
+				pager.info:SetText(string.format(L["%d-%d of %d"], count, count, count)) -- (the widest the text can be)
 				width = math.max(width, pager.newer:GetWidth() + pager.older:GetWidth() + math.ceil(pager.info:GetStringWidth()) + 24)
 			end
 			for i = 1, count do
@@ -28926,11 +29413,11 @@
 				bar:SetPoint("CENTER", btn.icon)
 			end
 			local addText = btn:GetFontString()
-			btn:SetWidth(ceil(10 + 5 + addText:GetStringWidth() + 20))
+			btn:SetWidth(math.ceil(10 + 5 + addText:GetStringWidth() + 20))
 			addText:ClearAllPoints()
 			addText:SetWidth(0)
 			addText:SetJustifyH("LEFT")
-			local addLeft = floor((btn:GetWidth() - (10 + 5 + addText:GetStringWidth())) / 2 + 0.5)
+			local addLeft = math.floor((btn:GetWidth() - (10 + 5 + addText:GetStringWidth())) / 2 + 0.5)
 			btn.icon:SetPoint("LEFT", btn, "LEFT", addLeft, 0)
 			addText:SetPoint("LEFT", btn.icon, "RIGHT", 5, 0)
 			return btn
@@ -28988,7 +29475,7 @@
 			ShowMessage(L[text.alreadyInList])
 			if not seen[id] then return end
 			ClearSearch()
-			wipe(selected)
+			table.wipe(selected)
 			selected[id] = true
 			anchorID = id
 			RefreshList()
@@ -29000,11 +29487,11 @@
 		-- Update the list as you type (the selection is cleared so hidden entries can't be removed by mistake)
 		searchBox:HookScript("OnTextChanged", function(self)
 			searchHint:SetShown(self:GetText() == "")
-			local search = strtrim(self:GetText()):lower()
+			local search = string.trim(self:GetText()):lower()
 			if search ~= filter then
 				filter = search
 				exactName = o.exactSearch and search:match('^"(.+)"$') or nil
-				wipe(selected)
+				table.wipe(selected)
 				anchorID = nil
 				holdFill = true; listScroll:SetVerticalScroll(0); holdFill = nil -- (to the top first, so the rows are only filled once)
 				RefreshList(true) -- (only which entries are shown changes, so details aren't looked up again)
@@ -29042,7 +29529,7 @@
 					if o.OnRemove then o.OnRemove(e) end
 					seen[e.id] = nil
 					selected[e.id] = nil
-					tremove(entries, i)
+					table.remove(entries, i)
 				end
 			end
 			if o.AfterRemove then o.AfterRemove() end
@@ -29076,7 +29563,7 @@
 			local items = o.RowMenu and o.RowMenu(row, e, count)
 			if not items then
 				if count > 1 then
-					items = {{name = format(L[text.removeMany], count), action = RemoveSelected}}
+					items = {{name = string.format(L[text.removeMany], count), action = RemoveSelected}}
 				else
 					items = {{name = L["Remove"], action = RemoveSelected}}
 				end
@@ -29138,7 +29625,7 @@
 				if button == "RightButton" then
 					-- Right-click on a row that is not selected selects only that row
 					if not selected[id] then
-						wipe(selected)
+						table.wipe(selected)
 						selected[id] = true
 						anchorID = id
 						ShowSelection()
@@ -29149,7 +29636,7 @@
 				local anchorPos = anchorID and posByID[anchorID]
 				if IsShiftKeyDown() and anchorPos then
 					-- Shift click selects every entry shown from the last clicked entry to this one (including any scrolled out of view)
-					wipe(selected)
+					table.wipe(selected)
 					local a, b = anchorPos, self.pos
 					if a > b then a, b = b, a end
 					for p = a, b do
@@ -29162,7 +29649,7 @@
 					anchorID = id
 				elseif o.OnPlainClick then
 					-- Click selects only this entry then does what the option wants (such as playing a sound)
-					wipe(selected)
+					table.wipe(selected)
 					selected[id] = true
 					anchorID = id
 					ShowSelection()
@@ -29173,7 +29660,7 @@
 					if selected[id] and GetSelected() == 1 then
 						selected[id] = nil
 					else
-						wipe(selected)
+						table.wipe(selected)
 						selected[id] = true
 					end
 					anchorID = id
@@ -29195,27 +29682,28 @@
 		end
 
 		-- (viewOnly is set when only the order or which entries are shown changes, such as sorting or searching, then details are only
-		-- got for entries that don't have them yet)
+		-- got for entries that don't have them yet or whose details the option has marked stale, such as when an item has loaded)
 		RefreshList = function(viewOnly)
 			-- Get the details of each entry (entries the option says to remove are removed)
 			local removed = 0
 			for i = #entries, 1, -1 do
 				local e = entries[i]
 				local d = details[e]
-				if not (viewOnly and d) then
+				if not (viewOnly and d and not d.stale) then
 					d = d or {}
+					d.stale = nil
 					details[e] = d
 					if o.GetDetails(e, d) then
 						seen[e.id] = nil
 						selected[e.id] = nil
-						tremove(entries, i)
+						table.remove(entries, i)
 						removed = removed + 1
 					end
 				end
 			end
 			if removed > 0 and o.OnAutoRemoved then o.OnAutoRemoved(removed) end
-			wipe(order)
-			wipe(sortValues)
+			table.wipe(order)
+			table.wipe(sortValues)
 			for i, e in ipairs(entries) do
 				local d = details[e]
 				order[i] = i
@@ -29230,8 +29718,8 @@
 			table.sort(order, SortOrder)
 			listOrder = order
 			-- The entries that match the search, in the order shown (rows are only made for the entries scrolled into view, see FillRows)
-			wipe(shown)
-			wipe(posByID)
+			table.wipe(shown)
+			table.wipe(posByID)
 			local r = 0
 			for void, i in ipairs(order) do
 				local e = entries[i]
@@ -29274,7 +29762,7 @@
 		FillRows = function(scrolled)
 			local numRows, first = RowsInView(listScroll:GetVerticalScroll())
 			firstShown = first
-			wipe(rowByID)
+			table.wipe(rowByID)
 			for k = 1, numRows do
 				local pos = first + k - 1
 				local i = shown[pos]
@@ -29556,7 +30044,7 @@
 				core.AddClearButton(newID, 0, function() newID:SetText(""); newID:SetFocus() end)
 				newID:SetScript("OnEscapePressed", newID.ClearFocus)
 				newID.tiptitle = L["Add a spell"]
-				newID.tiptext = L["Enter a spell ID, then click Add or press Enter.|n|nTo add several spells at once, use the import and export button at the top right of the list."]
+				newID.tiptext = L["Enter a spell ID, then click Add or press Enter.|n|nTo add several spells at once, use the import button at the top right of the list."]
 				newID.tipnotes = o.addNotes
 				newID:SetScript("OnEnter", function(self) LeaPlusLC.TipSee(self, panel) end) -- (beside the panel)
 				newID:SetScript("OnLeave", LeaPlusLC.HideTip)
@@ -30102,7 +30590,7 @@
 					msg:SetText(L["Select what you want to copy and press CTRL/C."])
 				else
 					-- Exporting: how many entries are in the list comes first
-					local count = exportCount == 1 and o.countOne or format(o.countMany, exportCount)
+					local count = exportCount == 1 and o.countOne or string.format(o.countMany, exportCount)
 					msg:SetText(count .. " " .. L["Press CTRL/C to copy the entire list."])
 				end
 				msg:SetTextColor(msgR, msgG, msgB)
@@ -30332,7 +30820,7 @@
 			return s:match("^%d+$") or (not whole and s:match("^%d+%s"))
 		end
 		local function ReadPart(part)
-			part = strtrim(part)
+			part = string.trim(part)
 			if part == "" then return end
 			if part:match("^[%d%s]+$") then
 				for num in part:gmatch("%d+") do func(tonumber(num), "", part) end
@@ -30347,11 +30835,11 @@
 		end
 		text = text:gsub("\r", "")
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-			line = strtrim(line)
+			line = string.trim(line)
 			if line ~= "" then
 				local split, pieces = true, {}
 				for piece in (line .. ","):gmatch("([^,]*),") do
-					piece = strtrim(piece)
+					piece = string.trim(piece)
 					if piece ~= "" then pieces[#pieces + 1] = piece end
 				end
 				for i, piece in ipairs(pieces) do
@@ -30370,11 +30858,11 @@
 	-- Only the counts that aren't zero are shown, so it fits on the footer line under the list
 	function LeaPlusLC:ImportSummary(added, loading, already, unsellable, missing)
 		local parts = {}
-		if added > 0 then parts[#parts + 1] = format(L["Added %d."], added) end
-		if loading > 0 then parts[#parts + 1] = format(L["Loading %d."], loading) end
-		if already > 0 then parts[#parts + 1] = format(L["Already in list %d."], already) end
-		if unsellable > 0 then parts[#parts + 1] = format(L["Can't be sold %d."], unsellable) end
-		if missing > 0 then parts[#parts + 1] = format(L["Not found %d."], missing) end
+		if added > 0 then parts[#parts + 1] = string.format(L["Added %d."], added) end
+		if loading > 0 then parts[#parts + 1] = string.format(L["Loading %d."], loading) end
+		if already > 0 then parts[#parts + 1] = string.format(L["Already in list %d."], already) end
+		if unsellable > 0 then parts[#parts + 1] = string.format(L["Can't be sold %d."], unsellable) end
+		if missing > 0 then parts[#parts + 1] = string.format(L["Not found %d."], missing) end
 		return table.concat(parts, " ")
 	end
 
@@ -30635,7 +31123,7 @@
 								if unitType then
 									if unitType == "rare" or unitType == "rareelite" then unitTag = "(" .. L["Rare"] .. ") " elseif unitType == "worldboss" then unitTag = "(" .. L["Boss"] .. ") " end
 								end
-								C_ChatInfo.SendChatMessage(format("%%t " .. unitTag, " ") .. " " .. myPin, "CHANNEL", nil, index)
+								C_ChatInfo.SendChatMessage(string.format("%%t " .. unitTag, " ") .. " " .. myPin, "CHANNEL", nil, index)
 --								C_ChatInfo.SendChatMessage(format("%%t " .. unitTag, " ") .. " " .. myPin, "WHISPER", nil, GetUnitName("player")) -- Debug
 								C_Map.ClearUserWaypoint()
 							else
@@ -30678,14 +31166,14 @@
 					keepKeys = {}
 					keepKeys["SetKeybindings"] = LeaPlusLC["SetKeybindings"]
 					for k, v in pairs(LeaPlusLC) do
-						if type(k) == "string" and type(v) == "string" and strfind(k, "^KeyBind") then
+						if type(k) == "string" and type(v) == "string" and string.find(k, "^KeyBind") then
 							keepKeys[k] = v
 						end
 					end
 				end
 				-- Wipe settings
 				LeaPlusLC:PlayerLogout(true) -- Run logout function with wipe parameter
-				wipe(LeaPlusDB)
+				table.wipe(LeaPlusDB)
 				-- Put back Set keybindings
 				if keepKeys then
 					for k, v in pairs(keepKeys) do LeaPlusDB[k] = v end
@@ -30918,7 +31406,7 @@
 				local mountSuccess = false
 				for i = 1, #mounts do
 					local creatureName, spellID, icon, active, isUsable, sourceType = C_MountJournal.GetMountInfoByID(mounts[i])
-					if strfind(strlower(creatureName), strlower(arg1)) then
+					if string.find(string.lower(creatureName), string.lower(arg1)) then
 						LeaPlusLC:Print(creatureName .. ": |cffffffff" .. mounts[i] .. "|r")
 						mountSuccess = true
 					end
@@ -30932,7 +31420,7 @@
 				local petSuccess = false
 				for i = 1, numPets do
 					local petID, speciesID, isOwned, customName, level, favorite, isRevoked, name, icon, petType, creatureID, sourceText, description, isWildPet, canBattle, tradable, unique = C_PetJournal.GetPetInfoByIndex(i, false)
-					if strfind(strlower(name), strlower(arg1)) then
+					if string.find(string.lower(name), string.lower(arg1)) then
 						if isOwned then
 							LeaPlusLC:Print(name .. ": |cffffffff" .. petID .. " |cff00ff00(" .. level .. ")|r")
 							petSuccess = true
@@ -30951,7 +31439,7 @@
 				pcall(function()
 					local enumf = EnumerateFrames()
 					while enumf do
-						if (enumf:GetObjectType() == "GameTooltip" or strfind((enumf:GetName() or ""):lower(),"tip")) and enumf:IsVisible() and enumf:GetPoint() then
+						if (enumf:GetObjectType() == "GameTooltip" or string.find((enumf:GetName() or ""):lower(),"tip")) and enumf:IsVisible() and enumf:GetPoint() then
 							print(enumf:GetName())
 						end
 						enumf = EnumerateFrames(enumf)
@@ -30987,7 +31475,7 @@
 			elseif str == "mutetest" then
 				-- Fill the Mute game sounds custom tab with test sounds
 				if LeaPlusLC.MuteCustomTestList then
-					LeaPlusLC:Print(format("Custom sounds list replaced with %d test sounds.", LeaPlusLC:MuteCustomTestList()))
+					LeaPlusLC:Print(string.format("Custom sounds list replaced with %d test sounds.", LeaPlusLC:MuteCustomTestList()))
 				end
 				return
 			elseif str == "rsnd" then
@@ -31058,7 +31546,7 @@
 					r = r <= 1 and r >= 0 and r or 0
 					g = g <= 1 and g >= 0 and g or 0
 					b = b <= 1 and b >= 0 and b or 0
-					LeaPlusLC:Print(L["Tooltip title color"] .. ": " .. strupper(string.format("%02x%02x%02x", r * 255, g * 255, b * 255) .. "。"))
+					LeaPlusLC:Print(L["Tooltip title color"] .. ": " .. string.upper(string.format("%02x%02x%02x", r * 255, g * 255, b * 255) .. "。"))
 				else
 					LeaPlusLC:Print("No tooltip showing.")
 				end
@@ -31277,7 +31765,7 @@
 							if b.tracks then
 								for k, v in pairs(b.tracks) do
 									-- Check for bad sound IDs
-									if not strfind(v, "|c") then
+									if not string.find(v, "|c") then
 										if not v:match("([^,]+)%#([^,]+)%#([^,]+)") then
 											local temFile, temSoundID = v:match("([^,]+)%#([^,]+)")
 											if temSoundID then
@@ -31298,7 +31786,7 @@
 											found = true
 											print("|cffec51ff" .. L["Dup ID"] .. ": |r" .. e, v)
 										end
-										tinsert(same, v)
+										table.insert(same, v)
 										mask = false
 									end
 								end
@@ -31370,7 +31858,7 @@
 					-- Create buttons
 					for eBtn = 1, #eData do
 						local b = CreateFrame("Button", nil, eFrame)
-						tinsert(bt, b)
+						table.insert(bt, b)
 						b:SetSize(94, 94)
 						b:SetPoint("TOPLEFT", ((eBtn - 1) % 13) * 94, -2)
 
@@ -31389,7 +31877,7 @@
 								t:SetPoint("TOPLEFT", 5 + col * 12, - 5 - row * 12)
 								local c = eData[eBtn][row * 7 + col + 1]
 								-- Do nothing if element is the solution
-								if c and strfind(c, ",") then c = nil end
+								if c and string.find(c, ",") then c = nil end
 								-- Color textures
 								if c == 2 then
 									-- Starting block
@@ -31662,7 +32150,7 @@
 			elseif str == "who" then
 				-- Print out who list URLs
 				ChatFrame1:Clear()
-				local realmName = gsub(GetRealmName(), " ", "-")
+				local realmName = string.gsub(GetRealmName(), " ", "-")
 				for i = 1,C_FriendList.GetNumWhoResults() do
 					local p = C_FriendList.GetWhoInfo(i)
 					if not string.find(p.fullName, "-") then
@@ -31748,10 +32236,10 @@
 					-- RGB to Hex
 					if r > 1 and g > 1 and b > 1 then
 						-- RGB to Hex
-						LeaPlusLC:Print("Hex: |cffffffff" .. strupper(string.format("%02x%02x%02x", r, g, b)) .. " (from RGB)")
+						LeaPlusLC:Print("Hex: |cffffffff" .. string.upper(string.format("%02x%02x%02x", r, g, b)) .. " (from RGB)")
 					else
 						-- Wow to Hex
-						LeaPlusLC:Print("Hex: |cffffffff" .. strupper(string.format("%02x%02x%02x", r * 255, g * 255, b * 255)) .. " (from Wow)")
+						LeaPlusLC:Print("Hex: |cffffffff" .. string.upper(string.format("%02x%02x%02x", r * 255, g * 255, b * 255)) .. " (from Wow)")
 						-- Wow to RGB
 						local rwow = string.format("%.0f", r * 255)
 						local gwow = string.format("%.0f", g * 255)
@@ -31768,11 +32256,11 @@
 						LeaPlusLC:Print("Wow: |cffffffff" .. rwow .. " " .. gwow .. " " .. bwow)
 					end
 					LeaPlusLC:Print("|n")
-				elseif arg1 and strlen(arg1) == 6 and strmatch(arg1,"%x") and arg2 == nil and arg3 == nil then
+				elseif arg1 and string.len(arg1) == 6 and string.match(arg1,"%x") and arg2 == nil and arg3 == nil then
 					-- Hex source
 					local rhex, ghex, bhex = string.sub(arg1, 1, 2), string.sub(arg1, 3, 4), string.sub(arg1, 5, 6)
-					if strmatch(rhex,"%x") and strmatch(ghex,"%x") and strmatch(bhex,"%x") then
-						LeaPlusLC:Print("Source: |cffffffff" .. strupper(arg1))
+					if string.match(rhex,"%x") and string.match(ghex,"%x") and string.match(bhex,"%x") then
+						LeaPlusLC:Print("Source: |cffffffff" .. string.upper(arg1))
 						LeaPlusLC:Print("Wow: |cffffffff" .. string.format("%.1f", tonumber(rhex, 16) / 255) ..  "  " .. string.format("%.1f", tonumber(ghex, 16) / 255) .. "  " .. string.format("%.1f", tonumber(bhex, 16) / 255))
 						LeaPlusLC:Print("RGB: |cffffffff" .. tonumber(rhex, 16) .. "  " .. tonumber(ghex, 16) .. "  " .. tonumber(bhex, 16))
 					else
@@ -32176,13 +32664,13 @@
 					-- The panel always sits just below the map frame, on the same strata and level as the map
 					-- (checked each time the map opens, as the map can change strata when it is maximised)
 					local function PositionPanel()
-						-- New patch: Blizzard's frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
+						-- Blizzard's frame strata can be secret, so it's only copied when it can be read (otherwise the current strata is kept)
 						local strata = WorldMapFrame:GetFrameStrata()
-						if not (LeaPlusLC.NewPatch and issecretvalue and issecretvalue(strata)) then p:SetFrameStrata(strata) end
-						-- New patch: the map's frame level and toplevel setting can be secret too, so they're only copied when they can be read
+						if not (issecretvalue and issecretvalue(strata)) then p:SetFrameStrata(strata) end
+						-- The map's frame level and toplevel setting can be secret too, so they're only copied when they can be read
 						local level, top = WorldMapFrame:GetFrameLevel(), WorldMapFrame:IsToplevel()
-						if not (LeaPlusLC.NewPatch and issecretvalue and issecretvalue(level)) then p:SetFrameLevel(level) end
-						if not (LeaPlusLC.NewPatch and issecretvalue and issecretvalue(top)) then p:SetToplevel(top) end
+						if not (issecretvalue and issecretvalue(level)) then p:SetFrameLevel(level) end
+						if not (issecretvalue and issecretvalue(top)) then p:SetToplevel(top) end
 						p:ClearAllPoints()
 						p:SetPoint("TOP", WorldMapFrame, "BOTTOM", 0, -12)
 					end
@@ -32280,7 +32768,7 @@
 								local name = GetRaidRosterInfo(i)
 								if name and name ~= UnitName("player") then
 									C_PartyInfo.UninviteUnit(name)
-									tinsert(groupNames, name)
+									table.insert(groupNames, name)
 								end
 							end
 						end
@@ -32814,7 +33302,7 @@
 			elseif str == "admin" then
 				-- Preset profile (used for testing)
 				LpEvt:UnregisterAllEvents()						-- Prevent changes
-				wipe(LeaPlusDB)									-- Wipe settings
+				table.wipe(LeaPlusDB)									-- Wipe settings
 				LeaPlusLC:PlayerLogout(true)					-- Reset permanent settings
 				-- Automation
 				LeaPlusDB["AutomateQuests"] = "On"				-- Automate quests
@@ -32907,11 +33395,13 @@
 				LeaPlusDB["MiniHeaderTheme"] = 2				-- Minimap header theme
 				LeaPlusDB["MiniHeaderAnimate"] = "On"			-- Animate header
 				LeaPlusDB["MiniHeaderOnHover"] = "Off"			-- Show header on hover
+				LeaPlusDB["MiniHeaderHideDelay"] = 0			-- Header hide delay
 				LeaPlusDB["MiniClusterScale"] = 1				-- Minimap cluster scale
 				LeaPlusDB["MinimapEffect"] = 1					-- Minimap effect
 
 				LeaPlusDB["TipModEnable"] = "On"				-- Enhance tooltip
 				LeaPlusDB["TipShowItemLevel"] = "On"			-- Show average item level
+				LeaPlusDB["TipItemLevelStyle"] = 3			-- Show average item level as an icon and text
 				LeaPlusDB["TipBackSimple"] = "On"				-- Color backdrops
 				LeaPlusDB["LeaPlusTipSize"] = 1.25				-- Tooltip scale slider
 				LeaPlusDB["TooltipAnchorMenu"] = 1				-- Tooltip anchor
@@ -32921,6 +33411,7 @@
 				LeaPlusDB["DressupMoreZoomOut"] = "Off"			-- Enhance dressup increase zoom out distance
 				LeaPlusDB["DressupTransmogAnim"] = "Off"		-- Enhance dressup transmogrify animation control
 				LeaPlusDB["DressupFasterZoom"] = 3				-- Dressup zoom speed
+				LeaPlusDB["EnhanceXPBar"] = "On"				-- Enhance XP bar
 				LeaPlusDB["ShowVolume"] = "On"					-- Show volume slider
 				LeaPlusDB["DurabilityStatus"] = "On"			-- Show durability status
 				LeaPlusDB["ShowPetSaveBtn"] = "On"				-- Show pet save button
@@ -32948,6 +33439,7 @@
 				LeaPlusDB["ClassColPlayerBorder"] = "On"			-- Player border in class color
 				LeaPlusDB["ClassColTargetBorder"] = "On"			-- Target border in class color
 				LeaPlusDB["ClassColPetBorder"] = "On"			-- Pet border in class color
+				LeaPlusDB["ClassColPartyBorder"] = "On"			-- Party borders in class color
 				LeaPlusDB["ClassColChain"] = "On"				-- Chain in class color
 
 				LeaPlusDB["NoAlerts"] = "On"					-- Hide alerts
@@ -32958,6 +33450,7 @@
 				LeaPlusDB["HideEventToasts"] = "On"				-- Hide event toasts
 				LeaPlusDB["NoClassBar"] = "On"					-- Hide stance bar
 				LeaPlusDB["NoRestedSleep"] = "On"				-- Hide rested sleep
+				LeaPlusDB["HideBagBar"] = "On"					-- Hide bag bar
 
 				-- System
 				LeaPlusDB["NoScreenGlow"] = "On"				-- Disable screen glow
@@ -33203,7 +33696,7 @@
 		-- Remove color codes, line breaks and reload asterisks, and make lower case
 		local function Clean(text)
 			text = (text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|n", " "):gsub("%*", "")
-			return strtrim(string.lower(text))
+			return string.trim(string.lower(text))
 		end
 
 		-- Find the configuration button (cogwheel) for an option (created by CfgBtn as a child of the checkbox)
@@ -33288,10 +33781,10 @@
 							elseif w.searchLabel then
 								label = w.searchLabel -- (a choice in a sentence, such as the override key)
 							end
-							if label and strtrim(label) ~= "" then
+							if label and string.trim(label) ~= "" then
 								local _, _, _, x, y = w:GetPoint()
 								subsByPanel[panel] = subsByPanel[panel] or {}
-								tinsert(subsByPanel[panel], {target = w, panel = panel, field = isCheck and field or nil, label = label, x = x or 0, y = y or 0, text = Clean(label .. " " .. (w.tiptext or ""))})
+								table.insert(subsByPanel[panel], {target = w, panel = panel, field = isCheck and field or nil, label = label, x = x or 0, y = y or 0, text = Clean(label .. " " .. (w.tiptext or ""))})
 							end
 						end
 					end
@@ -33316,7 +33809,7 @@
 				for i, sub in ipairs(subs) do sub.parent = parent end
 				if parent then
 					-- Options can have more than one panel (such as tabs) so add to any existing settings
-					for i, sub in ipairs(subs) do tinsert(parent.subs, sub) end
+					for i, sub in ipairs(subs) do table.insert(parent.subs, sub) end
 				else
 					otherPanels[#otherPanels + 1] = {panel = panel, label = title, subs = subs}
 				end
@@ -33733,7 +34226,7 @@
 		eb:SetScript("OnTextChanged", function(self, userInput)
 			UpdateBox()
 			if not userInput then return end
-			local query = strtrim(self:GetText())
+			local query = string.trim(self:GetText())
 			if query == "" then
 				ShowLastPage()
 			else
@@ -33743,7 +34236,7 @@
 
 		-- Show the results for the search text again, scrolled to where they were (used when enter is pressed)
 		local function ShowResultsAgain()
-			local query = strtrim(eb:GetText())
+			local query = string.trim(eb:GetText())
 			if query == "" or results:IsShown() then return end
 			local scroll = savedScroll
 			OpenResults(query)
@@ -33830,7 +34323,7 @@
 	LeaPlusLC:MakeCB(LeaPlusLC[pg], "NoSharedQuests"			, 	"Block shared quests"			, 	146, -192, 	false,	"If checked, shared quests will be declined unless the player sharing the quest is a friend.")
 
 	LeaPlusLC:MakeTx(LeaPlusLC[pg], "Groups"					, 	340, -72)
-	LeaPlusLC:MakeCB(LeaPlusLC[pg], "AcceptPartyFriends"		, 	"Party from friends"			, 	340, -92, 	false,	"If checked, party invitations from friends will be automatically accepted unless you are queued in Dungeon Finder.")
+	LeaPlusLC:MakeCB(LeaPlusLC[pg], "AcceptPartyFriends"		, 	"Party from friends"			, 	340, -92, 	false,	"If checked, party invitations from friends will be automatically accepted unless you are queued in Dungeon Finder, listed in Premade Groups or the invitation asks you to choose a role.")
 	LeaPlusLC:MakeCB(LeaPlusLC[pg], "SyncFromFriends"			, 	"Sync from friends"				,	340, -112, 	false,	"If checked, party sync requests from friends will be automatically accepted.")
 	LeaPlusLC:MakeCB(LeaPlusLC[pg], "AutoConfirmRole"			, 	"Queue from friends"			,	340, -132, 	false,	"If checked, requests initiated by your party leader to join the Dungeon Finder queue will be automatically accepted if the party leader is a friend.|n|nThis option requires that you have selected a role for your character in the Dungeon Finder window.")
 	LeaPlusLC:MakeCB(LeaPlusLC[pg], "InviteFromWhisper"			,   "Invite from whispers"			,	340, -152,	false,	L["If checked, a group invite will be sent to anyone who whispers you with a set keyword as long as you are ungrouped, group leader or raid assistant and not queued for a dungeon or raid.|n|nFriends who message the keyword using Battle.net will not be sent a group invite if they are appearing offline.  They need to either change their online status or use character whispers."] .. "|n|n" .. L["Keyword"] .. ": |cffffffff" .. "dummy" .. "|r")
@@ -33943,7 +34436,7 @@
 
 	LeaPlusLC:MakeTx(LeaPlusLC[pg], "Features"					, 	146, -72)
 	LeaPlusLC:MakeCB(LeaPlusLC[pg], "ManageWidgetTop"			,	"Manage widget top"				, 	146, -92, 	true,	"If checked, you will be able to change the position and scale of the widget top frame.|n|nThe widget top frame is commonly used for showing PvP scores and tracking objectives.")
-	LeaPlusLC:MakeCB(LeaPlusLC[pg], "ClassColFrames"			, 	"Class colored frames"			,	146, -112, 	true,	"If checked, class coloring will be used in the player frame, target frame, focus frame and pet frame.")
+	LeaPlusLC:MakeCB(LeaPlusLC[pg], "ClassColFrames"			, 	"Class colored frames"			,	146, -112, 	true,	"If checked, class coloring will be used in the player frame, target frame, focus frame, pet frame and party frames.")
 
 	LeaPlusLC:MakeTx(LeaPlusLC[pg], "Visibility"				, 	340, -72)
 	LeaPlusLC:MakeCB(LeaPlusLC[pg], "NoAlerts"					,	"Hide alerts"					, 	340, -92, 	true,	"If checked, alert frames will not be shown.|n|nAlert frames are toast frames used for things like achievement earned, loot won, new recipe learned, new mount collected, etc.")

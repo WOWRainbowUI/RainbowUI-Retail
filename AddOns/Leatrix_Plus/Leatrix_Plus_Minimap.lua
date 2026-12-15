@@ -32,7 +32,7 @@
 				path:SetCurveType(square and "NONE" or "SMOOTH")
 				local cps = {}
 				for i = 1, square and points + 4 or points do cps[i] = path:CreateControlPoint(); cps[i]:SetOrder(i) end
-				tinsert(movers, {region = region, cps = cps, phase = phase})
+				table.insert(movers, {region = region, cps = cps, phase = phase})
 				return ag
 			end
 			for w = 0, 2 do
@@ -54,7 +54,7 @@
 					local n, ts = #m.cps, {}
 					if square then
 						for i = 1, n - 4 do ts[i] = i / (n - 4) end
-						for c = 0, 3 do tinsert(ts, ((0.125 + c * 0.25) - m.phase) % 1) end
+						for c = 0, 3 do table.insert(ts, ((0.125 + c * 0.25) - m.phase) % 1) end
 						table.sort(ts)
 					else
 						for i = 1, n do ts[i] = i / n end
@@ -632,7 +632,7 @@
 				local show = Anim(rg, "Alpha", climb, 1); show:SetFromAlpha(1); show:SetToAlpha(1)
 				local hide = Anim(rg, "Alpha", 0.05, 2); hide:SetFromAlpha(1); hide:SetToAlpha(0); hide:SetEndDelay(period - climb - 0.05)
 				rg:SetScript("OnLoop", function() Reset(fw) end)
-				tinsert(fw.groups, rg)
+				table.insert(fw.groups, rg)
 				-- Sparks burst outwards, droop and fade
 				for i = 1, count do
 					local t = Tex(fw.frame, i % 4 == 0 and STAR or DOT, "ARTWORK", 1)
@@ -643,7 +643,7 @@
 					local path = Anim(sg, "Path", burst, 1, climb); path:SetCurveType("SMOOTH")
 					for j = 1, 2 do sp.cps[j] = path:CreateControlPoint(); sp.cps[j]:SetOrder(j) end
 					local fade = Anim(sg, "Alpha", burst, 1, climb); fade:SetFromAlpha(1); fade:SetToAlpha(0); fade:SetEndDelay(period - climb - burst)
-					tinsert(fw.groups, sg)
+					table.insert(fw.groups, sg)
 					fw.sparks[i] = sp
 				end
 				fireworks[f] = fw
@@ -922,7 +922,7 @@
 				local n, ts = #cps, {}
 				if square then
 					for i = 1, n - 4 do ts[i] = i / (n - 4) end
-					for c = 0, 3 do tinsert(ts, 0.125 + c * 0.25) end
+					for c = 0, 3 do table.insert(ts, 0.125 + c * 0.25) end
 					table.sort(ts)
 				else
 					for i = 1, n do ts[i] = i / n end
@@ -945,20 +945,22 @@
 			local square, Tex, Anim, Group, MakeGlow, EdgeAt, EdgeT, EdgeNormal, Hue = h.square, h.Tex, h.Anim, h.Group, h.MakeGlow, h.EdgeAt, h.EdgeT, h.EdgeNormal, h.Hue
 			local chars = "0123456789ABCDEF"
 			local columns = {}
+			-- Characters, plain and bright (the bottom character is the brightest), made once
+			local plain, bright = {}, {}
+			for c = 1, #chars do
+				plain[c] = chars:sub(c, c)
+				bright[c] = "|cffccffcc" .. plain[c] .. "|r"
+			end
+			local text = {} -- Characters of a column (reused each time a column is given new characters)
 			-- Clip the rain to the minimap
 			local clip = CreateFrame("Frame", nil, e.frame); clip:SetAllPoints(); clip:SetClipsChildren(true)
 			-- Function to give a column new characters, speed and wait
 			local function Reset(col)
 				local half = Minimap:GetWidth() / 2
 				local len = random(5, 10)
-				local text = {}
-				for i = 1, len do
-					local c = random(1, #chars)
-					local ch = chars:sub(c, c)
-					-- Bottom character is the brightest
-					text[i] = i == len and ("|cffccffcc" .. ch .. "|r") or ch
-				end
-				col.fs:SetText(table.concat(text, "\n"))
+				for i = 1, len - 1 do text[i] = plain[random(1, #chars)] end
+				text[len] = bright[random(1, #chars)]
+				col.fs:SetText(table.concat(text, "\n", 1, len))
 				col.fs:ClearAllPoints(); col.fs:SetPoint("BOTTOM", clip, "TOP", col.x, 0)
 				local d = 2.5 + random() * 3
 				col.fall:SetOffset(0, -(half * 2 + col.fs:GetStringHeight() + 10)); col.fall:SetDuration(d)
@@ -1216,7 +1218,7 @@
 				path:SetCurveType(square and "NONE" or "SMOOTH")
 				local cps = {}
 				for i = 1, square and points + 4 or points do cps[i] = path:CreateControlPoint(); cps[i]:SetOrder(i) end
-				tinsert(movers, {region = region, cps = cps, phase = phase, dir = dir})
+				table.insert(movers, {region = region, cps = cps, phase = phase, dir = dir})
 				return ag
 			end
 			-- Two comets start together at the top and race round in opposite directions
@@ -1250,7 +1252,7 @@
 					local n, ts = #m.cps, {}
 					if square then
 						for i = 1, n - 4 do ts[i] = i / (n - 4) end
-						for c = 0, 3 do tinsert(ts, (((0.125 + c * 0.25) - m.phase) * m.dir) % 1) end
+						for c = 0, 3 do table.insert(ts, (((0.125 + c * 0.25) - m.phase) * m.dir) % 1) end
 						table.sort(ts)
 					else
 						for i = 1, n do ts[i] = i / n end
@@ -1590,7 +1592,7 @@
 					for j = 1, segs do
 						local line = clip:CreateLine(nil, "ARTWORK", nil, 4)
 						line:SetColorTexture(0, 0, 0, a)
-						tinsert(edge, {line = line, k = k, t = (j - 1) / segs, step = 1 / segs})
+						table.insert(edge, {line = line, k = k, t = (j - 1) / segs, step = 1 / segs})
 					end
 				end
 				edge.rings = rings

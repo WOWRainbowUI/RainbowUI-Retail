@@ -19,7 +19,7 @@
 
 	-- Function to create a table for each zone
 	local function Zn(where, category, zone, tracklist)
-		tinsert(ZoneList[where], {category = category, zone = zone, tracks = tracklist})
+		table.insert(ZoneList[where], {category = category, zone = zone, tracks = tracklist})
 	end
 
 	----------------------------------------------------------------------
