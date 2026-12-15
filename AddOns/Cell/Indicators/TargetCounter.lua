@@ -8,6 +8,9 @@ local I = Cell.iFuncs
 local UnitGUID = UnitGUID
 local UnitCanAttack = UnitCanAttack
 local UnitIsOtherPlayersPet = UnitIsOtherPlayersPet
+local UnitThreatSituation = UnitThreatSituation
+local UnitAffectingCombat = UnitAffectingCombat
+local UnitExists = UnitExists
 
 -------------------------------------------------
 -- events
@@ -16,12 +19,8 @@ local nameplates = {
     -- nameplateUnitId = true,
 }
 
-local nameplateTargets = {
-    -- nameplateUnitId = targetGUID,
-}
-
-local counter = {
-    -- friendGUID = {enemyGUID=true, ...},
+local counts = {
+    -- friendGUID = number of enemy nameplates targeting it, rebuilt every tick
 }
 
 local eventFrame = CreateFrame("Frame")
@@ -32,7 +31,6 @@ end)
 
 function eventFrame:NAME_PLATE_UNIT_REMOVED(unit)
     nameplates[unit] = nil
-    nameplateTargets[unit] = nil
 end
 
 function eventFrame:NAME_PLATE_UNIT_ADDED(unit)
@@ -40,52 +38,113 @@ function eventFrame:NAME_PLATE_UNIT_ADDED(unit)
     nameplates[unit] = true
 end
 
+-- fix from MiliUI: 12.x rewrote Blizzard's nameplates and the frame no longer carries
+-- namePlateUnitToken (the token now sits in a Blizzard-internal field), so this scan handed
+-- nil to NAME_PLATE_UNIT_ADDED for every plate and added nothing. Every enable, filter change
+-- and loading screen wipes the list first, so the mobs already on screen stayed invisible to
+-- the counter until their plate left and came back. Walk the documented unit tokens instead --
+-- no frame field to drift.
+local NAMEPLATE_TOKENS = {}
+for i = 1, 40 do NAMEPLATE_TOKENS[i] = "nameplate" .. i end
+
 local function ScanNameplates()
-    for _, nameplate in pairs(C_NamePlate.GetNamePlates()) do
-        eventFrame:NAME_PLATE_UNIT_ADDED(nameplate.namePlateUnitToken)
+    for _, unit in ipairs(NAMEPLATE_TOKENS) do
+        if UnitExists(unit) then
+            eventFrame:NAME_PLATE_UNIT_ADDED(unit)
+        end
     end
 end
 
-local function SetCount(b, count)
-    b.indicators.targetCounter:SetCount(count)
+-- fix from MiliUI: 12.1 -- inside instances every enemy NPC is identity-restricted, and a
+-- compound token is secret as soon as one link is, so UnitGUID("nameplateNtarget") comes back
+-- secret for every nameplate there. The old loop skipped secrets, i.e. the counter read 0 in
+-- every dungeon and raid -- exactly where it is wanted.
+-- Fallback when the GUID is secret: a mob's target is the group member it is attacking, the one
+-- whose threat status on it is 2 or 3 ("tanking"; at most one member per mob).
+-- UnitThreatSituation(member, mob) stays readable there (nameplate threat colouring relies on
+-- the same call); still gated -- a secret status just isn't counted (fail closed).
+-- Mobs not yet in combat have no target to count either way. PvP / open world keep the exact
+-- GUID path: players and non-restricted units answer UnitGUID in the clear.
+local tanking = {
+    -- friendGUID = unit, members tanking at least one mob, rebuilt per tick on demand
+}
+
+local function CollectTanking()
+    wipe(tanking)
+    for guid, unit in pairs(Cell.vars.guids) do
+        -- no mob = the highest status over all threat tables: a cheap pre-filter, so the
+        -- per-nameplate loop below only walks the few members anything is attacking
+        local status = UnitThreatSituation(unit)
+        if F.IsValueNonSecret(status) and status and status >= 2 then
+            tanking[guid] = unit
+        end
+    end
+end
+
+local function ThreatTarget(nameplate)
+    for guid, unit in pairs(tanking) do
+        local status = UnitThreatSituation(unit, nameplate)
+        if F.IsValueNonSecret(status) and status and status >= 2 then
+            return guid
+        end
+    end
+end
+
+-- fix from MiliUI: each button reads its own unit and compares against what it already shows
+-- (SetCount returns early when nothing changed). The old per-GUID push rewrote every button
+-- 4x a second -- Show/Hide + SetText -- and on top of that F.HandleUnitButton compared every
+-- spotlight frame against every member with UnitIsUnit.
+-- Why not remember the last count per GUID and push only the changes: a button that changed
+-- hands (roster shuffle, a spotlight retargeted) would keep its previous owner's number until
+-- the new owner's count happened to change. Comparing at the button cannot go stale.
+-- A secret GUID (spotlight on a restricted unit) is never a group member: 0, never a key.
+local function UpdateButton(b)
+    local unit = b.states and b.states.unit
+    local guid = unit and UnitGUID(unit)
+    local n = 0
+    if F.IsValueNonSecret(guid) and guid then
+        n = counts[guid] or 0
+    end
+    b.indicators.targetCounter:SetCount(n)
 end
 
 local ticker
 local function StartTicker()
     if ticker then ticker:Cancel() end
     ticker = C_Timer.NewTicker(0.25, function()
-        -- reset
-        for _, ct in pairs(counter) do
-            wipe(ct)
-        end
+        wipe(counts)
 
         -- check & calculate
+        local tankingCollected
         for unit in pairs(nameplates) do
             local target = UnitGUID(unit.."target")
 
-            -- Midnight 12.0.0+: UnitGUID for nameplate targets may return secret strings
             if not F.IsValueNonSecret(target) then
-                nameplateTargets[unit] = nil
-            elseif not target then -- no target
-                nameplateTargets[unit] = nil
-            elseif not Cell.vars.guids[target] then -- target doesn't exists in player's group
-                nameplateTargets[unit] = nil
-                counter[target] = nil
-            else
-                nameplateTargets[unit] = target
+                -- fix from MiliUI: a mob out of combat has no threat table, so it cannot be
+                -- tanked by anyone -- skip it before walking the members. Unpulled packs in
+                -- nameplate range are most of the plates on a raid trash pull, and each used to
+                -- walk the whole tanking list for nothing. Only on this path: the GUID path
+                -- above still counts an enemy player who targets someone before combat (PvP).
+                -- A secret answer falls through to the walk (the old behaviour).
+                local inCombat = UnitAffectingCombat(unit)
+                if F.IsValueNonSecret(inCombat) and not inCombat then
+                    target = nil
+                else
+                    if not tankingCollected then
+                        CollectTanking()
+                        tankingCollected = true
+                    end
+                    target = ThreatTarget(unit)
+                end
             end
 
-            target = nameplateTargets[unit]
-            if target and Cell.vars.guids[target] then -- valid target exists
-                if not counter[target] then counter[target] = {} end -- init
-                counter[target][unit] = true
+            if target and Cell.vars.guids[target] then -- valid target exists in player's group
+                counts[target] = (counts[target] or 0) + 1
             end
         end
 
         -- update indicator
-        for guid in pairs(Cell.vars.guids) do
-            F.HandleUnitButton("guid", guid, SetCount, counter[guid] and F.Getn(counter[guid]) or 0)
-        end
+        F.IterateAllUnitButtons(UpdateButton, true)
     end)
 end
 
@@ -98,7 +157,7 @@ local counterEnabled, zoneFilters = false, {}
 function eventFrame:PLAYER_ENTERING_WORLD()
     -- reset
     wipe(nameplates)
-    wipe(counter)
+    wipe(counts)
     F.IterateAllUnitButtons(function(b)
         b.indicators.targetCounter:SetCount(0)
     end, true)
@@ -135,7 +194,6 @@ function I.EnableTargetCounter(enabled)
         counterEnabled = false
     end
     eventFrame:PLAYER_ENTERING_WORLD() -- check now
-    -- texplore(nameplateTargets)
 end
 
 function I.UpdateTargetCounterFilters(filters, noUpdate)
@@ -206,6 +264,11 @@ function I.CreateTargetCounter(parent)
     end
 
     function targetCounter:SetCount(n)
+        -- fix from MiliUI: the ticker hands every button its count 4x a second; skip the
+        -- Show/Hide + SetText when that is what it already shows. The IsShown half re-shows a
+        -- counter something else hid (layout reload) even though the number did not change.
+        if n == targetCounter.count and targetCounter:IsShown() == (n ~= 0) then return end
+        targetCounter.count = n
         if n == 0 then
             targetCounter:Hide()
         else

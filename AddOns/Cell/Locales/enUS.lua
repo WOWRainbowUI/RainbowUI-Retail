@@ -172,5 +172,5 @@ L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "Custom buff \"%s\": 
 L["Yes"] = "Yes"
 L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"
 L["No"] = "No"
-L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."
 L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"
+L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."
