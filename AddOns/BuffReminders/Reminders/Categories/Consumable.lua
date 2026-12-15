@@ -16,7 +16,6 @@ local HasCasterForBuff = GameContext.Roster.HasCasterForBuff
 local GetPlayerSpecId = GameContext.GetPlayerSpecId
 local EatingCountdown = GameContext.Eating.Countdown
 local ConsumableMemory = BR.ConsumableMemory
-local GetRememberedConsumable = ConsumableMemory.GetRemembered
 local RememberConsumable = ConsumableMemory.Remember
 local IsCountTracked = ConsumableMemory.IsCountTracked
 local IsUnrememberedSpell = ConsumableMemory.IsUnrememberedSpell
@@ -24,6 +23,7 @@ local GetBagItems = ConsumableMemory.GetBagItems
 local IsCategoryVisibleForContent = BR.Visibility.IsCategoryVisibleForContent
 local HandSlot = BR.HandSlot
 local IsFreeConsumableVisible = BR.Visibility.IsFreeConsumableVisible
+local HAS_FREE_CONSUMABLE_FILTER = BR.Visibility.HAS_FREE_CONSUMABLE_FILTER
 local GetContentType = GameContext.GetContentType
 local NarrowedContent = BR.NarrowedContent
 local ChargeCountText = BR.ChargeCountText
@@ -55,8 +55,7 @@ local function IsFreeConsumable(buff)
     return false
 end
 
--- Aura spell of the consumable the player runs now, per consumable category. The
--- bag sort puts the matching item first, so a refresh drinks the same consumable.
+-- Aura spell of the consumable the player runs now, per consumable category.
 ---@type table<string, number>
 local activeConsumableSpells = {}
 
@@ -71,10 +70,13 @@ end
 -- Stack slots that the active auras take, per buff key.
 ---@type table<string, table<ConsumableStackSlot, true>>
 local coveredSlots = {}
+-- Item use spells that an active aura outranks, per buff key.
+---@type table<string, table<number, true>>
+local outrankedSpells = {}
 
 ---@param buff ConsumableBuff
 ---@param stackSlots table<number, ConsumableStackSlot[]>
-local function UpdateCoveredSlots(buff, stackSlots)
+local function UpdateStackBlocks(buff, stackSlots)
     local covered = {}
     for spellID, slots in pairs(stackSlots) do
         if UnitHasBuff("player", spellID) then
@@ -84,17 +86,34 @@ local function UpdateCoveredSlots(buff, stackSlots)
         end
     end
     coveredSlots[buff.key] = covered
+    local outranked = {}
+    local outrankedBy = buff.outrankedBy
+    if outrankedBy then
+        for useSpellID, auras in pairs(outrankedBy) do
+            for _, id in ipairs(auras) do
+                if UnitHasBuff("player", id) then
+                    outranked[useSpellID] = true
+                    break
+                end
+            end
+        end
+    end
+    outrankedSpells[buff.key] = outranked
 end
 
----True when an active aura takes a slot of the item. An item with no slots is never blocked.
+---True when an active aura takes a slot of the item or outranks it. An item with no slots is never blocked.
 ---@param buffKey string
 ---@param stackSlots table<number, ConsumableStackSlot[]>
 ---@param item BagItem
 ---@return boolean
 local function IsStackBlocked(buffKey, stackSlots, item)
     local covered = coveredSlots[buffKey]
-    local slots = covered and item.useSpellID and stackSlots[item.useSpellID]
+    local useSpellID = item.useSpellID
+    local slots = covered and useSpellID and stackSlots[useSpellID]
     if slots then
+        if outrankedSpells[buffKey][useSpellID] then
+            return true
+        end
         for _, slot in ipairs(slots) do
             if covered[slot] then
                 return true
@@ -138,7 +157,7 @@ local function ShouldShowConsumableBuff(buff)
         local category = buff.consumableCategory
         local stackSlots = buff.stackSlots
         if stackSlots then
-            UpdateCoveredSlots(buff, stackSlots)
+            UpdateStackBlocks(buff, stackSlots)
         end
         for _, id in ipairs(AsSpellList(buff.spellID)) do
             local hasBuff, remaining, _, duration = UnitHasBuff("player", id)
@@ -251,6 +270,18 @@ for content, rows in pairs(BR.CONSUMABLE_CONTENT_ROWS) do
     end
 end
 
+---Whether the Missing items choice hides the reminder of a bag-item consumable that the bags lack.
+---@param buff ConsumableBuff
+---@param db BRProfile
+---@return boolean
+local function HiddenWithoutItems(buff, db)
+    local mode = db.defaults.missingItems
+    if mode == "always" or (mode == "readyCheck" and GameContext.IsInReadyCheck()) then
+        return false
+    end
+    return buff.consumableCategory ~= nil and BR.ClickActions.GetConsumableItems(buff) == nil
+end
+
 ---@type CategoryHandler
 local handler = {
     list = BR.BuffData.buffTables.consumable,
@@ -263,7 +294,7 @@ local handler = {
         refresh.delveFoodOnly = db.defaults.delveFoodOnly and GameContext.IsInDelve()
         refresh.contentType = GetContentType()
         refresh.narrowed = db.consumableContent
-        if db.defaults.freeConsumableMode == "override" then
+        if HAS_FREE_CONSUMABLE_FILTER and db.defaults.freeConsumableMode == "override" then
             refresh.freeVisible = IsFreeConsumableVisible(db)
         else
             refresh.freeVisible = visibleNoReadyCheck
@@ -295,7 +326,9 @@ local handler = {
             out.countdownEnd, out.countdownDuration, out.progressText, out.countdownIcon = EatingCountdown()
         end
         if shouldShow then
-            out.state = "missing"
+            if out.countdownEnd or not HiddenWithoutItems(buff, db) then
+                out.state = "missing"
+            end
         elseif buff == BR.CHARGED_CONSUMABLE and itemCount and db.defaults.healthstoneLowStock then
             if itemCount <= db.defaults.healthstoneThreshold then
                 out.state, out.text = "lowStock", ChargeCountText(itemCount, buff.itemMaxCharges)
@@ -304,13 +337,8 @@ local handler = {
             out.state, out.remaining = "present", remainingTime
             if ExpiryWanted(buff) then
                 out.lead = LeadOf(auraDuration or buff.enchantDuration, ctx.threshold, ctx.floor, ctx.share)
-                local iconSpellID = type(buff.spellID) == "table" and activeSpellID or nil
-                -- A temporary enchant names no item, so the icon shows the last item used.
-                if not iconSpellID and (buff.checkWeaponEnchant or buff.checkWeaponEnchantOH) then
-                    iconSpellID = GetRememberedConsumable(GetPlayerSpecId(), buff.consumableCategory)
-                end
-                if iconSpellID then
-                    out.icon = BR.Icons.GetBuffTexture(iconSpellID)
+                if type(buff.spellID) == "table" and activeSpellID then
+                    out.icon = BR.Icons.GetBuffTexture(activeSpellID)
                 end
             end
         end

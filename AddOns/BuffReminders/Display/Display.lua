@@ -8,6 +8,7 @@ local BR = ns
 
 ---@alias IconStyle "modern"|"blizzard"
 ---@alias SubIconReveal "hover"|"always"
+---@alias PlacedItemOrder "first"|"last"
 ---@alias IconDisplayMode "icon_only"|"sub_icons"|"expanded"
 
 ---@class DefaultSettings
@@ -110,7 +111,6 @@ local BR = ns
 ---@field foodMacroBefore string Macro lines that run before a click eats the food
 ---@field foodMacroAfter string Macro lines that run after a click eats the food
 ---@field consumableDisplayMode IconDisplayMode
----@field consumableBadgeOnSubIcons? boolean
 ---@field clickable? boolean
 ---@field clickableHighlight? boolean
 ---@field showDescriptionTooltips? boolean
@@ -119,6 +119,7 @@ local BR = ns
 ---@field subIconReveal? SubIconReveal
 ---@field hideLegacyConsumables? boolean
 ---@field preferReusableRunes? boolean
+---@field placedItemOrder PlacedItemOrder Whether a click uses a feast or a cauldron before or after the other items
 ---@field ignoredConsumableItems? table<number, true> Item ID -> true. The bag scan skips the item
 ---@field petDisplayMode IconDisplayMode
 ---@field petSpecIconOnHover? boolean
@@ -193,6 +194,16 @@ local BR = ns
 ---@field badgeZone? TextZone
 ---@field badgeX? number
 ---@field badgeY? number
+---@field showSubStackCount? boolean
+---@field subStackCountTextSize? number
+---@field subStackCountZone? TextZone
+---@field subStackCountX? number
+---@field subStackCountY? number
+---@field showSubBadge? boolean
+---@field subBadgeTextSize? number
+---@field subBadgeZone? TextZone
+---@field subBadgeX? number
+---@field subBadgeY? number
 ---@field iconAlpha? number
 ---@field textAlpha? number
 ---@field textColor? RGBA
@@ -280,7 +291,7 @@ local BR = ns
 ---@field _br_visibility_hooked? boolean
 ---@field spellIDs SpellID
 ---@field displayName string
----@field buffDef table
+---@field buffDef BuffDef? nil on an extra frame
 ---@field icon Texture
 ---@field border Texture
 ---@field count FontString
@@ -318,7 +329,6 @@ local BR = ns
 ---@field _br_pet_family_text? FontString  -- Pet spec label below name
 ---@field _br_pet_extra_text? FontString   -- Spirit Beast label below spec
 ---@field _cachedItems? table|false
----@field _sameStatItems? table
 ---@field countdown? Cooldown
 ---@field countdownTextHost? Frame Keeps the texts above countdown
 ---@field iconFrameArt? Texture
@@ -331,7 +341,6 @@ local BR = ns
 ---@field _br_rowCount? number
 ---@field _br_rowHasChoices? boolean
 ---@field _br_hoverCatcher? Frame
----@field _br_resolvedCountdown? boolean
 ---@field _br_masked? boolean
 ---@field loadoutHighlight? Texture
 
@@ -596,6 +605,12 @@ local function BuildCategorySettings(category)
         }
     end
     result.labels = labels
+    local subLabels = {} ---@type table<SubIconLabel, LabelStyle>
+    for label in pairs(TextPositions.SUB_KEYS) do
+        local zone, x, y, size, shown = TextPositions.GetSub(category, label)
+        subLabels[label] = { zone = zone, x = x, y = y, size = size, shown = shown }
+    end
+    result.subLabels = subLabels
     result.shownCaption = TextPositions.ShownCaption(category)
     result.showQualityIcon = category == "consumable" and BR.profile.categorySettings.consumable.showQualityIcon
     result.subIconSide = catSettings.subIconSide
@@ -876,7 +891,6 @@ end
 ---@param overlayText? string
 ---@param shouldGlow? boolean
 ---@param cachedGlow? {typeIndex: number, color: RGBA, size: number}
----@return boolean visible Always true, so anyVisible can chain the result
 local function ShowTextFrame(frame, overlayText, shouldGlow, cachedGlow)
     frame.stackCount:Hide()
     ClearConsumableOverlays(frame)
@@ -888,7 +902,6 @@ local function ShowTextFrame(frame, overlayText, shouldGlow, cachedGlow)
     end
     frame:Show()
     SetExpirationGlow(frame, shouldGlow or false, cachedGlow)
-    return true
 end
 
 ---The width of the caption of a category. 0 leaves the text its own width. A name caption
@@ -2144,31 +2157,6 @@ local function GetCachedItems(frame)
     return items
 end
 
--- items[1] followed by the other bag items that share its stat label, in bag sort
--- order. An unlabeled item has no "same" variant. The list is reused per frame.
----@param frame BuffFrame
----@param items table[]
----@return table[]
-local function GetSameStatItems(frame, items)
-    local list = frame._sameStatItems
-    if not list then
-        list = {}
-        frame._sameStatItems = list
-    end
-    wipe(list)
-    local first = items[1]
-    list[1] = first
-    local label = first and first.statLabel
-    if label then
-        for i = 2, #items do
-            if items[i].statLabel == label then
-                list[#list + 1] = items[i]
-            end
-        end
-    end
-    return list
-end
-
 -- Drop the memo so the next read asks for the current click order.
 ---@param frame BuffFrame
 local function InvalidateCachedItems(frame)
@@ -2176,7 +2164,7 @@ local function InvalidateCachedItems(frame)
 end
 
 ---@param frame BuffFrame
----@return "items"|"missing"|false result
+---@return boolean hasItems
 local function ResolveConsumableFrame(frame)
     local items = GetCachedItems(frame)
     if items and items[1] then
@@ -2190,16 +2178,12 @@ local function ResolveConsumableFrame(frame)
         frame.stackCount:Show()
         ApplyConsumableOverlays(frame, items[1], mainSize)
         ApplyItemCooldown(frame, items[1])
-        return "items"
+        return true
     end
     RestoreFallbackIcon(frame)
     ApplyItemCooldown(frame, nil)
-    local missingItems = BR.profile.defaults.missingItems
-    if missingItems == "never" or (missingItems == "readyCheck" and not GameContext.IsInReadyCheck()) then
-        return false
-    end
     SetIconDesaturated(frame.icon, true)
-    return "missing"
+    return false
 end
 
 ---Test mode and the preview icons draw plain sub-icons, with no secure row.
@@ -2221,13 +2205,14 @@ local function ClickCastTexture(frame, entry)
         or IsPlainFrame(frame)
         or entry.noClick
         or frame.buffCategory ~= "raid"
+        or not def
         or not def.castOnMissing
         or not BR.ClickActions.RowOf(def)
         or not BR.Config.CanOpenRow("raid")
     then
         return nil
     end
-    local spellID = BR.ClickActions.RaidPickCast(def)
+    local spellID = BR.ClickActions.RaidPickCast(def --[[@as RaidBuff]])
     return spellID and GetBuffTexture(spellID) or nil
 end
 
@@ -2288,8 +2273,6 @@ local function ApplyCaption(frame, entry)
     caption:Show()
 end
 
--- Returns false when the frame stays hidden, for example a consumable without bag items
--- that the missingItems choice hides.
 local function RenderVisibleEntry(frame, entry)
     -- The paths below apply the overlays again.
     ClearConsumableOverlays(frame)
@@ -2314,7 +2297,7 @@ local function RenderVisibleEntry(frame, entry)
         frame:Show()
         SetExpirationGlow(frame, false)
         ApplyLabels(frame)
-        return true
+        return
     end
     ApplyCountdown(frame, entry.expiresAt)
 
@@ -2355,20 +2338,9 @@ local function RenderVisibleEntry(frame, entry)
             end
         end
     else -- "text"
-        if GetCachedItems(frame) ~= nil then
-            local result = ResolveConsumableFrame(frame)
-            if result == "items" then
-                frame:Show()
-                SetExpirationGlow(frame, shouldGlow, cachedGlow)
-            elseif result == "missing" then
-                ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
-            else
-                if testMode then
-                    ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
-                else
-                    return false
-                end
-            end
+        if GetCachedItems(frame) ~= nil and ResolveConsumableFrame(frame) then
+            frame:Show()
+            SetExpirationGlow(frame, shouldGlow, cachedGlow)
         else
             ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
         end
@@ -2380,7 +2352,6 @@ local function RenderVisibleEntry(frame, entry)
     end
 
     ApplyLabels(frame)
-    return true
 end
 
 ---Draw plain sub-icon frames on a frame in test mode or in the preview, which have no secure buttons.
@@ -2441,17 +2412,12 @@ local function FillItemSubIcon(extra, item)
     ClearConsumableOverlays(extra)
     ApplyItemCooldown(extra, item)
     local settings = GetCategorySettings(GetStyleCategory(extra))
-    local labels = settings.labels
-    local showBadge = labels.badge.shown and BR.profile.defaults.consumableBadgeOnSubIcons == true
-    local SubIcons = BR.SubIcons
-    SubIcons.ApplyItemLabels(
+    BR.SubIcons.ApplyItemLabels(
         extra,
         extra.stackCount,
         item,
         extra:GetWidth(),
-        SubIcons.TextInset(extra),
-        labels,
-        showBadge,
+        settings.subLabels,
         settings.showQualityIcon
     )
 end
@@ -2473,22 +2439,17 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
         SetRowCover(frame, false)
     end
 
-    -- Every variant fans out when the buff is fully gone. An expiring buff fans out
-    -- only the other qualities of the stat it refreshes. A meal in progress keeps one icon.
-    local expiring = entry.displayType == "expiring"
-    if (entry.displayType ~= "text" and not expiring) or entry.countdownExpirationTime then
+    -- A meal in progress keeps one icon.
+    if entry.displayType == "count" or IsCountdownEntry(entry) then
         BR.SecureButtons.SetItemRow(frame, nil)
         return
     end
     local items = GetCachedItems(frame)
-    if items == nil or not frame:IsShown() then
+    if items == nil then
         return
     end
 
     local displayMode = BR.profile.defaults.consumableDisplayMode
-    if expiring and items then
-        items = GetSameStatItems(frame, items)
-    end
 
     if BR.Config.ItemRowOpens("consumable") then
         if plain and items and #items > 1 then
@@ -2845,25 +2806,21 @@ do
                 for _, entry in ipairs(entries) do
                     local frame = buffFrames[entry.key]
                     if frame then
-                        local shown = RenderVisibleEntry(frame, entry)
-                        if shown then
-                            if buffSounds and not previouslyVisibleKeys[entry.key] then
-                                TryPlayBuffSound(entry.key, buffSounds)
-                            end
-                            if IsIconDetached(entry.key) then
-                                PositionDetachedIcon(entry.key, frame)
-                            else
-                                sink[#sink + 1] = frame
-                            end
-                            reusableVisibleKeys[entry.key] = true
+                        RenderVisibleEntry(frame, entry)
+                        if buffSounds and not previouslyVisibleKeys[entry.key] then
+                            TryPlayBuffSound(entry.key, buffSounds)
                         end
+                        if IsIconDetached(entry.key) then
+                            PositionDetachedIcon(entry.key, frame)
+                        else
+                            sink[#sink + 1] = frame
+                        end
+                        reusableVisibleKeys[entry.key] = true
                         if category == "consumable" then
                             if IsIconDetached(entry.key) then
                                 wipe(reusableDetachedSink)
                                 ApplyConsumableDisplayMode(frame, entry, reusableDetachedSink, frame:GetParent())
-                                if shown then
-                                    PositionDetachedIcon(entry.key, frame)
-                                end
+                                PositionDetachedIcon(entry.key, frame)
                             else
                                 ApplyConsumableDisplayMode(frame, entry, sink, frame:GetParent())
                             end
@@ -2872,9 +2829,7 @@ do
                                 -- The first positioning pass sees the extras of the last render.
                                 -- A second pass fits the container to the current ones.
                                 ApplyPetDisplayMode(frame, entry, nil)
-                                if shown then
-                                    PositionDetachedIcon(entry.key, frame)
-                                end
+                                PositionDetachedIcon(entry.key, frame)
                             else
                                 ApplyPetDisplayMode(frame, entry, sink)
                             end
@@ -2938,24 +2893,8 @@ do
         if not testMode then
             BR.SecureButtons.ScheduleSecureSync("render")
 
-            -- Only UpdateActionButtons wires the click overlays of the expanded extra frames.
             if not groupOnly and not InCombatLockdown() then
-                local displayMode = BR.profile.defaults.consumableDisplayMode
-                local resolveConsumables = displayMode == "expanded"
-                -- The bag event that starts a meal resolves before the refresh, and the end of a meal fires none.
-                local consumables = visibleByCategory.consumable
-                if not resolveConsumables and consumables then
-                    for _, entry in ipairs(consumables) do
-                        local frame = buffFrames[entry.key]
-                        if frame and frame._br_resolvedCountdown ~= IsCountdownEntry(entry) then
-                            resolveConsumables = true
-                            break
-                        end
-                    end
-                end
-                if resolveConsumables then
-                    BR.SecureButtons.UpdateActionButtons("consumable")
-                end
+                BR.SecureButtons.UpdateActionButtons("consumable")
                 BR.SecureButtons.UpdateActionButtons("pet")
                 BR.SecureButtons.UpdateActionButtons("custom")
                 -- An aura can change the action of a utility reminder (the camp stage).

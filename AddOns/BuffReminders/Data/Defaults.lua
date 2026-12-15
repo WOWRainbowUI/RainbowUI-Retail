@@ -234,10 +234,10 @@ BR.defaults = {
             housing = false,
             pvp = true,
         },
-        healthstoneVisibility = "readyCheck",
+        healthstoneVisibility = BR.ByClient({ retail = "readyCheck", forever = "casterOnly" }),
         healthstoneThreshold = 1,
         healthstoneLowStock = false,
-        manaGemVisibility = "readyCheck", -- WoW Forever
+        manaGemVisibility = BR.ByClient({ retail = "readyCheck", forever = "always" }),
         repairThreshold = 20, -- percent: the repair reminder shows below this durability
         repairHideInCombat = true,
         reagentThresholds = {}, -- WoW Forever
@@ -255,7 +255,6 @@ BR.defaults = {
         soulstoneHideCooldown = BR.ByClient({ retail = false, forever = true }),
         -- soulstonePinnedTarget is absent: nil means no pin.
         consumableDisplayMode = "sub_icons",
-        consumableBadgeOnSubIcons = false,
         clickable = true,
         clickableHighlight = true,
         showDescriptionTooltips = false,
@@ -265,6 +264,7 @@ BR.defaults = {
         preferReusableRunes = false,
         ignoredConsumableItems = {},
         placeAtPlayer = true,
+        placedItemOrder = "last",
         foodMacroBefore = "",
         foodMacroAfter = "",
         petDisplayMode = "sub_icons",
@@ -436,7 +436,7 @@ BR.defaults = {
 local CATEGORY_LABEL_LOOKS = {
     count = { size = BR.ByClient({ retail = 20, forever = 20 }), zone = "INSIDE_C" },
     stackCount = { size = BR.ByClient({ retail = 15, forever = 16 }), zone = "INSIDE_BR" },
-    itemDetails = { size = BR.ByClient({ retail = 15, forever = 16 }), zone = "INSIDE_TL" },
+    itemDetails = { size = 14, zone = "INSIDE_TL" },
     badge = { size = BR.ByClient({ retail = 15, forever = 16 }), zone = "INSIDE_L" },
 }
 for label, categories in pairs(BR.TextPositions.CATEGORY_LABELS) do
@@ -449,6 +449,20 @@ for label, categories in pairs(BR.TextPositions.CATEGORY_LABELS) do
         settings[keys.x] = 0
         settings[keys.y] = 0
     end
+end
+
+---@type table<SubIconLabel, { shown: boolean, zone: TextZone }>
+local SUB_LABEL_LOOKS = {
+    stackCount = { shown = true, zone = "INSIDE_BR" },
+    badge = { shown = false, zone = "INSIDE_TL" },
+}
+for label, keys in pairs(BR.TextPositions.SUB_KEYS) do
+    local settings, look = BR.defaults.categorySettings.consumable, SUB_LABEL_LOOKS[label]
+    settings[keys.show] = look.shown
+    settings[keys.size] = CATEGORY_LABEL_LOOKS[label].size
+    settings[keys.zone] = look.zone
+    settings[keys.x] = 0
+    settings[keys.y] = 0
 end
 
 for category in pairs(BR.SUB_ICON_CATEGORIES) do
