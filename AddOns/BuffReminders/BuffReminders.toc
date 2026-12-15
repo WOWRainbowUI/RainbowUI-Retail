@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.3.0
+## Version: v7.3.4
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -62,6 +62,7 @@ Data\Forever\Features\SleepingBag.lua
 Data\Forever\Features\Camp.lua
 Data\Forever\Features\Elixirs.lua
 Data\Forever\Features\MiscConsumables.lua
+Data\Forever\Features\HeadmastersCharge.lua
 Data\Forever\Buffs.lua
 Data\Forever\Externals.lua
 Context\GameContext.lua
@@ -140,6 +141,7 @@ Options\Dialogs\Drawer.lua
 Options\Dialogs\GlowDrawer.lua
 Options\Dialogs\CustomBuff.lua
 Options\Dialogs\CustomBuffShare.lua
+Options\Dialogs\ProfileImport.lua
 Options\Dialogs\AuraPicker.lua
 Options\Dialogs\LoadoutReminder.lua
 Options\Dialogs\RoguePoison.lua
