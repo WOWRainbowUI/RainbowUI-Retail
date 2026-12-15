@@ -1,4 +1,10 @@
-﻿12.1.23 - 9th December 2026
+﻿12.1.25 - 14th December 2026
+- For 'Show coordinates', the coordinates now use your custom font if you use an addon that changes the game's fonts.
+- For 'Show zone menus', the continent menu now has entries for dungeons, raids, delves, scenarios and garrisons, battlegrounds and class halls.  Added and organised some map entries.
+- PTR (12.2.0): Updated for game patch 12.2.0 (PTR) and updated deprecated functions.
+- PTR (12.2.0): For 'Show unexplored areas', added map reveal data for The Mantle Vault.
+
+12.1.23 - 9th December 2026
 - For 'Show discovery button', added a new setting 'Remember button state' which remembers whether the discovery button is on or off between sessions.
 - For 'Enhance player icons' ('Elements'), minimum player arrow size is now 50%.
 - Added 'Show Gemfall button' option ('Elements') which adds a Gemfall button to the top of the map so you can play without having to use the Gamer simple map theme.
