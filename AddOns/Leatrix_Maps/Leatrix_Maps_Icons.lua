@@ -331,19 +331,10 @@
 	frame:SetScript("OnEvent", function()
 
 		-- Add Caverns of Time portal to Shattrath if reputation with Keepers of Time is revered or higher
-		if LeaMapsLC.NewPatch then
-			local factionData = C_Reputation.GetFactionDataByID(989)
-			if factionData and factionData.reaction then
-				if factionData.reaction and factionData.reaction >= 7 then
-					Leatrix_Maps["Icons"][111] = Leatrix_Maps["Icons"][111] or {}; tinsert(Leatrix_Maps["Icons"][111],
-						{"PortalN", 74.7, 31.4, L["Caverns of Time"], L["Portal from Zephyr"]}
-					)
-				end
-			end
-		else
-			local name, description, standingID = C_Reputation.GetFactionDataByID(989)
-			if standingID and standingID >= 7 then
-				Leatrix_Maps["Icons"][111] = Leatrix_Maps["Icons"][111] or {}; tinsert(Leatrix_Maps["Icons"][111],
+		local factionData = C_Reputation.GetFactionDataByID(989)
+		if factionData and factionData.reaction then
+			if factionData.reaction and factionData.reaction >= 7 then
+				Leatrix_Maps["Icons"][111] = Leatrix_Maps["Icons"][111] or {}; table.insert(Leatrix_Maps["Icons"][111],
 					{"PortalN", 74.7, 31.4, L["Caverns of Time"], L["Portal from Zephyr"]}
 				)
 			end

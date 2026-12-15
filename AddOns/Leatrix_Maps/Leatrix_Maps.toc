@@ -1,10 +1,11 @@
-## Interface: 120107
+## Interface: 120107, 120200
 ## Title: Leatrix Maps
 ## Notes: curseforge.com/wow/addons/leatrix-maps
-## Version: 12.1.23
+## Version: 12.1.25
 ## Author: Leatrix
 ## SavedVariables: LeaMapsDB
 ## LoadSavedVariablesFirst: true
+## BindingsFile:
 ## AddonCompartmentFunc:LeaMapsGlobalMiniBtnClickFunc
 ## IconTexture: Interface\HELPFRAME\HelpIcon-Bug
 ## X-Curse-Project-ID: 298842

@@ -734,3 +734,27 @@ if GameLocale == "zhTW" then
 	L["wipe - Wipe addon settings except Set keybindings"] = "wipe - 清除除按鍵設定外的插件設定"
 	L["wipe all - Wipe all addon settings"] = "wipe all - 清除所有插件設定"
 end
+if GameLocale == "zhCN" then
+L["Areas to discover"] = "待发现区域"
+L["Battlegrounds"] = "战场"
+L["Delves"] = "地下堡"
+L["Dungeons"] = "地下城"
+L["Explored areas"] = "已探索区域"
+L["Garrisons and class halls"] = "要塞和职业大厅"
+L["Raids"] = "团队副本"
+L["Scenarios"] = "场景战役"
+L["Tint color"] = "染色颜色"
+end
+
+if GameLocale == "zhTW" then
+L["Areas to discover"] = "待發現區域"
+L["Battlegrounds"] = "戰場"
+L["Delves"] = "探究"
+L["Dungeons"] = "地城"
+L["Explored areas"] = "已探索區域"
+L["Garrisons and class halls"] = "要塞和職業大廳"
+L["Raids"] = "團隊副本"
+L["Scenarios"] = "事件"
+L["Tint color"] = "色調顏色"
+end
+
