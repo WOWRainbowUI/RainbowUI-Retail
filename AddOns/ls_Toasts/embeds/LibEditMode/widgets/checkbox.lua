@@ -3,21 +3,11 @@ local lib
 if ns.LibEditMode then
 	lib = ns.LibEditMode
 else
-	local MINOR = 19
+	local MINOR = 20
 	local prevMinor
 	lib, prevMinor = LibStub('LibEditMode')
 	if prevMinor > MINOR then
 		return
-	end
-end
-
-local function showTooltip(self)
-	if self.setting and self.setting.desc then
-		SettingsTooltip:SetOwner(self, 'ANCHOR_NONE')
-		SettingsTooltip:SetPoint('BOTTOMRIGHT', self, 'TOPLEFT')
-		SettingsTooltip:SetText(self.setting.name, 1, 1, 1)
-		SettingsTooltip:AddLine(self.setting.desc)
-		SettingsTooltip:Show()
 	end
 end
 
@@ -56,8 +46,20 @@ function checkboxMixin:OnCheckButtonClick()
 	self.checked = not self.checked
 	self.setting.set(lib:GetActiveLayoutName(), not not self.checked, false)
 
-	self:GetParent():GetParent():RefreshWidgets()
+	self:GetParent():GetParent():RefreshWidgets(true)
 end
+
+function checkboxMixin:OnEnter()
+	if self.setting and self.setting.desc then
+		SettingsTooltip:SetOwner(self, 'ANCHOR_NONE')
+		SettingsTooltip:SetPoint('BOTTOMRIGHT', self, 'TOPLEFT')
+		SettingsTooltip:SetText(self.setting.name, 1, 1, 1)
+		SettingsTooltip:AddLine(self.setting.desc)
+		SettingsTooltip:Show()
+	end
+end
+
+checkboxMixin.OnLeave = DefaultTooltipMixin.OnLeave
 
 function checkboxMixin:SetEnabled(enabled)
 	self.Button:SetEnabled(enabled)
@@ -65,11 +67,10 @@ function checkboxMixin:SetEnabled(enabled)
 end
 
 lib.internal:CreatePool(lib.SettingType.Checkbox, function()
-	local frame = CreateFrame('Frame', nil, UIParent, 'EditModeSettingCheckboxTemplate')
-	frame:SetScript('OnLeave', DefaultTooltipMixin.OnLeave)
-	frame:SetScript('OnEnter', showTooltip)
-	frame.Button:SetPropagateMouseMotion(true)
-	return Mixin(frame, checkboxMixin)
+	local frame = Mixin(CreateFrame('Frame', nil, UIParent, 'EditModeSettingCheckboxTemplate'), checkboxMixin)
+	frame:SetScript('OnEnter', frame.OnEnter)
+	frame:SetScript('OnLeave', frame.OnLeave)
+	return frame
 end, function(_, frame)
 	frame:Hide()
 	frame.layoutIndex = nil
