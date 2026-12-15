@@ -1071,17 +1071,35 @@ function RGX.Addon(name, opts)
         end
     end
 
-    -- Brand
+    -- Brand: normal output and login messages share the same addon-owned chat
+    -- helper as imperative consumers. Its storage function reads the active
+    -- profile on every call, including after the database is initialized.
     local color = type(opts.brand) == "string" and opts.brand or "58be81"
-    local prefix = "|cff" .. color .. "[" .. name:upper() .. "]|r "
-    function addon:Print(msg)
-        -- The declarative standard card's chat switch controls the same output
-        -- path consumers actually use, not a separate CreateChat instance.
-        if addon.db and addon.db.chatOutput == false then return end
-        print(prefix .. msg)
+    local addonIcon = opts.icon
+        or (type(opts.minimap) == "string" and opts.minimap)
+        or "Interface\\AddOns\\RGX-Framework\\media\\square.tga"
+    local chat
+    local function GetChat()
+        -- Resolve lazily: registering an addon does not require the utility
+        -- module to have loaded yet, while real consumer output always uses it.
+        if not chat then
+            chat = RGX:CreateChat({
+                storage = function() return addon.db end,
+                name = name,
+                label = name,
+                icon = addonIcon,
+                tagColor = color,
+                tag = "[" .. name:upper() .. "]",
+            })
+        end
+        return chat
     end
-    function addon:Warn(msg)   print("|cffffcc00" .. prefix .. msg .. "|r") end
-    function addon:Error(msg)  print("|cffff4444" .. prefix .. msg .. "|r") end
+    function addon:Print(msg)
+        GetChat():Print(msg)
+    end
+    -- Warnings and errors deliberately remain visible when normal chat is off.
+    function addon:Warn(msg)   print("|cffffcc00" .. GetChat():Prefix() .. " " .. tostring(msg) .. "|r") end
+    function addon:Error(msg)  print("|cffff4444" .. GetChat():Prefix() .. " " .. tostring(msg) .. "|r") end
 
     -- Without an explicit id each callback gets its own: two handlers for one event both run, and registering the
     -- same callback again replaces itself instead of stacking.
@@ -1359,9 +1377,7 @@ function RGX.Addon(name, opts)
                     -- Suite iconography is consistent: the square RGX mark in
                     -- headers, the round mark on minimap buttons. Consumers
                     -- can still supply their own header texture explicitly.
-                    icon      = opts.icon
-                        or (type(opts.minimap) == "string" and opts.minimap)
-                        or "Interface\\AddOns\\RGX-Framework\\media\\square.tga",
+                    icon      = addonIcon,
                     tabs      = tabs,
                     width     = pick(opts.panelWidth,  geom.width),
                     height    = pick(opts.panelHeight, geom.height),
@@ -1383,11 +1399,12 @@ function RGX.Addon(name, opts)
 
         BindDeclarativeEvery(addon, declarativeEvery)
         BindDeclarativeOn(addon, declarativeOn)
-        -- Declarative welcome is a login message: it uses the framework chat
-        -- prefix and obeys both the addon's standard card and /rgxf login off.
-        if opts.welcome and (not addon.db
-            or (addon.db.chatOutput ~= false and addon.db.loginMessage ~= false)) then
-            RGX:LoginMessage(opts.welcome)
+        -- Keep the welcome to one line while matching BLU's useful version
+        -- detail. CreateChat applies both addon preferences and /rgxf login.
+        if opts.welcome then
+            local version = GetAddOnMetadataCompat(name, "Version") or "unknown"
+            GetChat():Login(tostring(opts.welcome)
+                .. " |cffffff00Version:|r |cff8080ff" .. tostring(version) .. "|r")
         end
         if opts.onInit then opts.onInit(addon) end
         RGX:UnregisterEvent("ADDON_LOADED", name .. "_RGXAddon")
