@@ -1,4 +1,19 @@
-﻿12.1.24 - 11th December 2026
+﻿12.1.25 - 14th December 2026
+- For 'Sell junk automatically' ('Automation'), you can now add items of any quality to the exceptions list to have them sold automatically.
+- For 'Block party invites' ('Social'), invites to groups that let you choose a role are now declined as well.
+- For 'Block shared quests' ('Social'), quests shared by players from other realms are now blocked too.
+- For 'Invite from whispers' ('Social'), the keyword can no longer include the pipe symbol or be just spaces.
+- For 'Party from friends' ('Social'), invitations that ask you to choose a role are no longer accepted automatically so you can choose your role.  Invitations are no longer accepted automatically while you are listed in Premade Groups, or if accepting would remove you from a queue.
+- For 'Queue from friends' ('Social'), role checks are now accepted in a raid if the raid leader is a friend.
+- For 'Enhance minimap' ('Interface') and the 'Show header on hover' setting, you can now set the delay before the header hides.
+- For 'Enhance tooltip' ('Interface') and the 'Show average item level' setting, you can now choose to show the item level as an icon, as text or as an icon and text.
+- For 'Enhance XP bar' ('Interface') and the 'Switch to the reputation you last gained' setting, the bar now also switches for factions at paragon, renown level ups and factions under a collapsed header in the reputation panel.
+- For 'Class colored frames' ('Frames'), you can now set legacy party frames to be in class color.
+- For the social options, a character with the same name as one of your friends but on another realm is no longer treated as a friend.
+- More performance improvements, optimisations and fixes.
+- PTR (12.2.0): Updated for game patch 12.2.0 and updated deprecated functions.
+
+12.1.24 - 11th December 2026
 - The 'Automate quests' option ('Automation') has been revamped.  You can now choose whether daily, weekly or trivial quests should be automated.  You can have the quest reward frame highlight the best reward (by upgrade and then by sell price).  You can create rules to control automation on specific NPCs or quests (and then export those rules).  To create a rule, target the NPC and click the add target button (or you can enter the quest ID or the NPC ID).  The built-in rules which have always been in the game have been updated for Midnight and are now shown in the configuration panel.  You can disable any that you don't want to use.
 - Various performance improvements, optimisations and fixes.
 
