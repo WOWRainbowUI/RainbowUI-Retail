@@ -1,5 +1,5 @@
-## Interface: 120107
-## Version: 4.2.2
+## Interface: 120107, 120200
+## Version: 4.2.3
 ## Title: Auto Potion
 ## Author: ollidiemaus
 ## Notes: Updates the Macro AutoPotion to use either Healthstone or the highest Potion found in Bags 
@@ -25,7 +25,6 @@
 ## DefaultState: disabled
 
 Locales\Locales.xml
-
 Core/Constants.lua
 Core/Spell.lua
 Core/SpellGroup.lua
