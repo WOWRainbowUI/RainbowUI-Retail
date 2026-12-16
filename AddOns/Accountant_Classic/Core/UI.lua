@@ -11,7 +11,7 @@ local private = select(2, ...)
 -- Use the shared client classification (Forever uses the mainline-style UI)
 local classic = private.Client.isAnyClassic
 local frame = CreateFrame("Frame", "AccountantClassicFrame", UIParent)
-frame:SetSize(640, 512)
+frame:SetSize(768, 512)
 frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -104)
 frame:SetToplevel(true)
 frame:EnableMouse(true)
@@ -61,20 +61,22 @@ end
 
 frame.Portrait = texture(frame, "AccountantClassicFramePortrait", "BACKGROUND", nil, 60, 60, "TOPLEFT", frame, "TOPLEFT", 7, -6)
 texture(frame, "AccountantClassicFrameLeft", "ARTWORK", "Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Left", 512, 512, "TOPLEFT")
-texture(frame, "AccountantClassicFrameRight", "ARTWORK", "Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Right", 128, 512, "TOPLEFT", frame, "TOPLEFT", 512, 0)
+texture(frame, "AccountantClassicFrameRight", "ARTWORK", "Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Right", 256, 512, "TOPLEFT", frame, "TOPLEFT", 512, 0)
 -- Source | In | Out
-frame.ColumnDividers = AccountantClassic_CreateColumnDividers(frame, { 308, 468 }, 91, 471)
-label(frame, "AccountantClassicFrameTitleText", "TitleText", "GameFontHighlight", "TOP", frame, "TOP", 0, -21, 620, 14):SetText("ACCLOC_TITLE")
+frame.ColumnDividers = AccountantClassic_CreateColumnDividers(frame, { 436, 596 }, 91, 471)
+-- Below the header row and between the 18 rows (19 px rows with a 1 px gap)
+frame.RowDividers = AccountantClassic_CreateRowDividers(frame, 112, 20, 18)
+label(frame, "AccountantClassicFrameTitleText", "TitleText", "GameFontHighlight", "TOP", frame, "TOP", 0, -21, 748, 14):SetText("ACCLOC_TITLE")
 label(frame, "AccountantClassicFrameSource", "Source", "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 24, -93)
-label(frame, "AccountantClassicFrameIn", "In", "GameFontHighlight", "TOPRIGHT", frame, "TOPLEFT", 460, -93)
-label(frame, "AccountantClassicFrameOut", "Out", "GameFontHighlight", "TOPRIGHT", frame, "TOPLEFT", 620, -93)
+label(frame, "AccountantClassicFrameIn", "In", "GameFontHighlight", "TOPRIGHT", frame, "TOPLEFT", 588, -93)
+label(frame, "AccountantClassicFrameOut", "Out", "GameFontHighlight", "TOPRIGHT", frame, "TOPLEFT", 748, -93)
 label(frame, "AccountantClassicFrameTotalIn", "TotalIn", "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 75, -40)
 label(frame, "AccountantClassicFrameTotalInValue", "TotalInValue", "NumberFontNormal", "TOPRIGHT", frame, "TOPLEFT", 360, -40)
 label(frame, "AccountantClassicFrameTotalOut", "TotalOut", "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 75, -56)
 label(frame, "AccountantClassicFrameTotalOutValue", "TotalOutValue", "NumberFontNormal", "TOPRIGHT", frame, "TOPLEFT", 360, -56)
 label(frame, "AccountantClassicFrameTotalFlow", "TotalFlow", "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 75, -72)
 label(frame, "AccountantClassicFrameTotalFlowValue", "TotalFlowValue", "NumberFontNormal", "TOPRIGHT", frame, "TOPLEFT", 360, -72)
-label(frame, "AccountantClassicFrameExtraValue", "ExtraValue", "GameFontNormalSmall", "TOP", frame, "TOPLEFT", 600, -40)
+label(frame, "AccountantClassicFrameExtraValue", "ExtraValue", "GameFontNormalSmall", "TOP", frame, "TOPLEFT", 728, -40)
 label(frame, "AccountantClassicFrameExtra", "Extra", "GameFontHighlightSmall", "RIGHT", frame.ExtraValue, "LEFT", -2, 0)
 
 for index = 1, 18 do
@@ -87,7 +89,7 @@ for index = 1, 18 do
 end
 
 local scroll = CreateFrame("ScrollFrame", "AccountantClassicScrollBar", frame, "FauxScrollFrameTemplate")
-scroll:SetSize(590, 340)
+scroll:SetSize(718, 340)
 scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, -112)
 scroll:SetScript("OnVerticalScroll", function(self, offset)
 	FauxScrollFrame_OnVerticalScroll(self, offset, 19, AccountantClassicScrollBar_Update)
@@ -97,7 +99,14 @@ scroll:SetScript("OnShow", function()
 end)
 
 local close = CreateFrame("Button", "AccountantClassicFrameCloseButton", frame, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", classic and 3 or 0, classic and -12 or -16)
+if (classic) then
+	close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 4, -11)
+	close:SetSize(34, 34)
+else
+	close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -18)
+	close:SetSize(20, 20)
+end
+
 
 ---@param name string
 ---@param text string

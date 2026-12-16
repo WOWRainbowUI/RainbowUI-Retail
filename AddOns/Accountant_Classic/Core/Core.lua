@@ -455,6 +455,15 @@ function addon:ShowCurrencyWindow()
 	CurrencyTracker:OpenUI(true) -- the currency window applies the shared position on show
 end
 
+---Switches from the main window to the analysis window (Core/Analysis.lua).
+function addon:ShowAnalysisWindow()
+	local analysis = _G["AccountantClassicAnalysisFrame"]
+	if not analysis then return end
+	local main = _G["AccountantClassicFrame"]
+	if main then main:Hide() end
+	analysis:Show() -- the analysis window applies the shared position on show
+end
+
 ---Switches back to the main window, shown at the shared position. Uses Show(), not
 ---ShowUIPanel(), which would move it to the UI panel area.
 ---@param from Frame? The window to close, e.g. the currency window
@@ -534,13 +543,13 @@ local function createACFrames()
 			end
 		end
 
-		f.HeaderSource = makeHeaderButton(parentName.."HeaderSource", 20, 288)
+		f.HeaderSource = makeHeaderButton(parentName.."HeaderSource", 20, 416)
 		f.HeaderSource:SetScript("OnClick", function() toggleSort("name") end)
 
-		f.HeaderIn = makeHeaderButton(parentName.."HeaderIn", 309, 159)
+		f.HeaderIn = makeHeaderButton(parentName.."HeaderIn", 437, 159)
 		f.HeaderIn:SetScript("OnClick", function() toggleSort("money") end)
 
-		f.HeaderOut = makeHeaderButton(parentName.."HeaderOut", 469, 160)
+		f.HeaderOut = makeHeaderButton(parentName.."HeaderOut", 597, 160)
 		f.HeaderOut:SetScript("OnClick", function() toggleSort("date") end)
 	end
 	
@@ -1431,7 +1440,8 @@ StaticPopupDialogs["ACCOUNTANT_CLASSIC_HISTORY_WIPE"] = {
 }
 
 ---@param sub string?
-historySlash = function(sub)
+---@param arg string?
+historySlash = function(sub, arg)
 	local fmtc = History.FormatCopper
 	if History:IsReadOnly() then
 		addon:PrintMessage(L["The history ledger was saved by a newer version of Accountant Classic and is read-only."])
@@ -1491,10 +1501,24 @@ historySlash = function(sub)
 		addon:PrintMessage(format("History: %d characters (%d deleted), %d days, %d category buckets, %d hours, %d location buckets, %d recent records, ~%.1f KB",
 			st.chars, st.deleted, st.days, st.buckets, st.hours, st.locations, st.recent, st.bytes / 1024))
 		addon:PrintMessage(format("Net worth: %s%s", fmtc(total), warband and (" (Warband "..fmtc(warband.money)..")") or ""))
+	elseif sub == "balance" then
+		local days = math.min(math.max(tonumber(arg) or 7, 1), 60)
+		local today = History.DayKey()
+		local series = History:GetBalanceSeries(nil, History.AddDays(today, 1 - days), today)
+		addon:PrintMessage(format("History balance %d - %d (%d characters, * = carried forward)", series.days[1], today, #series.chars))
+		for i, day in ipairs(series.days) do
+			local t, w = series.total[i], series.warband and series.warband[i]
+			addon:PrintMessage(format("  %d: %s%s (%d)%s", day, t.bal and fmtc(t.bal) or "-", t.carried and "*" or "", t.count,
+				(w and w.bal and w.bal > 0) and (", Warband "..fmtc(w.bal)..(w.carried and "*" or "")) or ""))
+		end
+		for _, c in ipairs(series.chars) do
+			local p = c.points[#c.points]
+			addon:PrintMessage(format("  %s: %s%s", c.key, p.bal and fmtc(p.bal) or "-", p.carried and "*" or ""))
+		end
 	elseif sub == "wipe" then
 		StaticPopup_Show("ACCOUNTANT_CLASSIC_HISTORY_WIPE")
 	else
-		addon:PrintMessage("/accountant history today | zones | verify | stats | wipe")
+		addon:PrintMessage("/accountant history today | zones | balance [days] | verify | stats | wipe")
 	end
 end
 
@@ -1515,6 +1539,8 @@ local function accountantSlash(msg)
 		if CurrencyTracker and CurrencyTracker.OpenUI then
 			CurrencyTracker:OpenUI()
 		end
+	elseif args[1] == 'analysis' then
+		addon:ShowAnalysisWindow()
 	elseif args[1] == 'verbose' then
 		if AccountantClassic_Verbose == nil then
 			AccountantClassic_Verbose = 1
@@ -1526,10 +1552,11 @@ local function accountantSlash(msg)
 	elseif args[1] == 'week' then
 		addon:PrintMessage(addon:WeekStart())
 	elseif args[1] == 'history' then
-		historySlash(args[2])
+		historySlash(args[2], args[3])
 	else
 		addon:PrintMessage("/accountant log\n")
-		addon:PrintMessage("/accountant history [today | zones | verify | stats | wipe]")
+		addon:PrintMessage("/accountant analysis")
+		addon:PrintMessage("/accountant history [today | zones | balance | verify | stats | wipe]")
 	end
 end
 

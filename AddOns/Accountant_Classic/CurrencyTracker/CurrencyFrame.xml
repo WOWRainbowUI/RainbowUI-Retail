@@ -3,7 +3,7 @@
 	<!-- Currency Row Templates -->
 	<Frame name="CurrencyRowTemplate" virtual="true" enableMouse="true">
 		<Size>
-			<AbsDimension x="590" y="20"/>
+			<AbsDimension x="718" y="20"/>
 		</Size>
 		<Layers>
 			<Layer level="ARTWORK">
@@ -120,7 +120,7 @@
 
 	<Frame name="CurrencySourceRowTemplate" virtual="true">
 		<Size>
-			<AbsDimension x="590" y="19"/>
+			<AbsDimension x="718" y="19"/>
 		</Size>
 		<Layers>
 			<Layer level="ARTWORK">
@@ -174,7 +174,7 @@
 	<!-- Main Currency Tracker Window -->
 	<Frame name="AccountantClassicCurrencyFrame" toplevel="true" enableMouse="true" movable="true" parent="UIParent" hidden="true">
 		<Size>
-			<AbsDimension x="640" y="512"/>
+			<AbsDimension x="768" y="512"/>
 		</Size>
 		<Anchors>
 			<Anchor point="TOPLEFT">
@@ -207,7 +207,7 @@
 				</Texture>
 				<Texture name="$parentRight" file="Interface\AddOns\Accountant_Classic\Images\AccountantClassicFrame-Right">
 					<Size>
-						<AbsDimension x="128" y="512"/>
+						<AbsDimension x="256" y="512"/>
 					</Size>
 					<Anchors>
 						<Anchor point="TOPLEFT" relativePoint="TOPLEFT">
@@ -221,7 +221,7 @@
 			<Layer level="ARTWORK">
 				<FontString name="$parentTitleText" inherits="GameFontHighlight" text="ACCLOC_TITLE">
 					<Size>
-						<AbsDimension x="620" y="14"/>
+						<AbsDimension x="748" y="14"/>
 					</Size>
 					<Anchors>
 						<Anchor point="TOP" relativePoint="TOP">
@@ -284,7 +284,7 @@
 			<!-- Header row for column titles -->
 			<Frame name="$parentHeaderRow">
 				<Size>
-					<AbsDimension x="590" y="19"/>
+					<AbsDimension x="718" y="19"/>
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT" relativeTo="$parent" relativePoint="TOPLEFT">
@@ -356,7 +356,7 @@
 			<!-- Background for scroll area -->
 			<Frame name="$parentScrollBackground">
 				<Size>
-					<AbsDimension x="590" y="360"/>
+					<AbsDimension x="718" y="360"/>
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT" relativeTo="$parent" relativePoint="TOPLEFT">
@@ -377,7 +377,7 @@
 			<!-- Middle scroll area -->
 			<ScrollFrame name="AccountantClassicCurrencyScrollBar" inherits="FauxScrollFrameTemplate">
 				<Size>
-					<AbsDimension x="590" y="360"/>
+					<AbsDimension x="718" y="360"/>
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT" relativeTo="$parent" relativePoint="TOPLEFT">
