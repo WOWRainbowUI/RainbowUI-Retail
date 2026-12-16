@@ -496,7 +496,7 @@ local function anchorTooltip(tt, owner, at, angle)
 	end
 end
 local function updateCentralElements(_self, si, _, tok, usable, state, icon, caption, _, cd, cd2, tipFunc, tipArg, ext, stext)
-	local osi, time = vis.oldSlice, GetTime()
+	local osi, ostate, time = vis.oldSlice, state, GetTime()
 	vis.oldSlice, state = si, state or 0
 
 	if tok then
@@ -538,7 +538,7 @@ local function updateCentralElements(_self, si, _, tok, usable, state, icon, cap
 		vis.rotPeriod = sm
 		setRingRotationPeriod(configCache.XTRotationPeriod*sm)
 	end
-	local sUsable = usable or (state and usable ~= false) or false
+	local sUsable = usable or (ostate and usable ~= false) or false
 	local cdDuration = sUsable and cdHintID and GetPartialHintRaw(cdHintID, "cooldownDuration")
 	local glowAlpha = cdDuration and C_CurveUtil.EvaluateColorValueFromBoolean(cdDuration:IsZero(), 0.75, 0) or sUsable and 0.75 or 0
 	if SECRETS then

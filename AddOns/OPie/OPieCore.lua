@@ -1,4 +1,4 @@
-local MAJ, REV, SVREV, ADDON, T = 4, 150, 148, ...
+local MAJ, REV, SVREV, ADDON, T = 4, 151, 148, ...
 T.BadCore = "E0: An error occurred while loading OPie. Restart World of Warcraft. If this message continues to appear, try disabling all other addons."
 C_Timer.After(1, function()
 	if T.BadCore then
@@ -109,7 +109,7 @@ local function getTimeBand(a,b, c,d)
 	return (t > b and 1 or 0) + (p^3 > TB_THRESH and 1 or 0)
 end
 local function createPrivateButton(namePrefix, parent, templates)
-	local name = namePrefix .. ("-%08x-%04x"):format(time() % 2^30, math.random(2^16)-1)
+	local name = namePrefix .. ("-%04x%04x%04x%04x"):format(time() % 2^16, math.random(2^16)-1, math.random(2^16)-1, math.random(2^16)-1)
 	local f = CreateFrame("Button", name, parent, templates or "SecureActionButtonTemplate")
 	GetClickFrame(name)
 	f:Hide()
@@ -147,10 +147,9 @@ local OPieCC = CreateFrame("Frame", nil, nil, "SecureFrameTemplate") do
 	end
 	OPieCC.BadLizardError = GenerateClosure(error, "bad lizard", 2)
 end
-local coreName, OR_SecCore = createPrivateButton("OPieRT", UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
+local _coreName, OR_SecCore = createPrivateButton("ОPiеRT", UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
 local coreEnvW = WR.GetRestrictedEnvironment(OR_SecCore)
 local OR_OpenProxy = CreateFrame("Button", "ORLOpen", nil, "SecureActionButtonTemplate")
-local SLICE_BIND_PATTERN = "^CLICK " .. coreName:gsub("[-.*+()%[%]?%%]", "%%%0") .. ":slice(%d+)b?$"
 local OR_ActiveRingName, OR_ActiveCollectionID, OR_ActiveSliceCount, activeProfileRE
 local sfDelQueue, sfGlobalOptions, sfRingsAll, sfRingsOne, sfBindsAll, sfBindsOne
 local OR_PadRestoreState = {}
@@ -169,13 +168,19 @@ local OR_WrapScript, OR_SetFrameRef do -- (self, script, pre[, post[, overhead]]
 		return ref(OR_SecCore, id, frame)
 	end
 end
+local SLICE_BIND_PATTERN, BIND_NAME_PREFIX, RING_CLICK_PREFIX
 local OR_RingBindingProxy, OR_GetRingProxy = createSecFrame(), nil do -- + Click dispatcher
-	local _lchName, lowCH = createPrivateButton("OPieLBC")
+	local biName, biCH = createPrivateButton("ОPiеIRB")
+	biCH:RegisterForClicks("AnyUp", "AnyDown")
+	OR_WrapScript(biCH, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
+	SLICE_BIND_PATTERN = "^CLICK " .. biName:gsub("[-.*+()%[%]?%%]", "%%%0") .. ":slice(%d+)b?$"
+	BIND_NAME_PREFIX = "BINDING_NAME_CLICK " .. biName .. ":"
+	local _lchName, lowCH = createPrivateButton("ОPiеLBC")
 	lowCH:SetFrameStrata("BACKGROUND")
 	lowCH:SetFrameLevel(1)
 	lowCH:RegisterForClicks("AnyDown", "AnyUp")
 	lowCH:SetAllPoints()
-	coreEnvW.lowCH, coreEnvW.hiCH = lowCH, OR_SecCore
+	coreEnvW.lowCH, coreEnvW.biCH, coreEnvW.hiCH = lowCH, biCH, OR_SecCore
 	OR_WrapScript(lowCH, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
 	coreEnvW.bindProxy = OR_RingBindingProxy
 	coreEnvW.sliceProxy = createSecFrame()
@@ -254,7 +259,7 @@ local OR_RingBindingProxy, OR_GetRingProxy = createSecFrame(), nil do -- + Click
 				MOTION_TRAP[0]:Hide()
 				AI_MotionArmed, AI_MotionArmedFC = false, false
 				if armFC and AI_LeftAction then
-					bindProxy:SetBindingClick(true, "BUTTON1", hiCH, "BUTTON1")
+					bindProxy:SetBindingClick(true, "BUTTON1", biCH, "BUTTON1")
 					lowCH:Hide()
 				end
 				return
@@ -351,7 +356,7 @@ local OR_RingBindingProxy, OR_GetRingProxy = createSecFrame(), nil do -- + Click
 			local lA, lC, lS, lM = binding:match("ALT%-") and 1 or 0, binding:match("CTRL%-") and 1 or 0, binding:match("SHIFT%-") and 1 or 0, binding:match("META%-") and 1 or 0
 			hA, hC, hS, hM = hA < lA and lA or hA, hC < lC and lC or hC, hS < lS and lS or hS, hM < lM and lM or hM
 			for alt=lA,hA do for ctrl=lC,hC do for shift=lS,hS do for meta=lM,hM do
-				self:SetBindingClick(true, (alt == 1 and "ALT-" or "") .. (ctrl == 1 and "CTRL-" or "") .. (shift == 1 and "SHIFT-" or "") .. (meta == 1 and "META-" or "") .. bindKey, hiCH, mapkey)
+				self:SetBindingClick(true, (alt == 1 and "ALT-" or "") .. (ctrl == 1 and "CTRL-" or "") .. (shift == 1 and "SHIFT-" or "") .. (meta == 1 and "META-" or "") .. bindKey, biCH, mapkey)
 			end end end end
 		]]
 		ORL_CheckSliceBindings = [==[-- ORL_CheckSliceBindings 
@@ -433,9 +438,9 @@ local OR_RingBindingProxy, OR_GetRingProxy = createSecFrame(), nil do -- + Click
 			end
 			lowCH[AI_LeftAction and "Show" or "Hide"](lowCH)
 			if AI_RightAction and AIP_Binding ~= "BUTTON2" and not AI_NoPointer then
-				bindProxy:SetBindingClick(true, "BUTTON2", hiCH, "BUTTON2")
+				bindProxy:SetBindingClick(true, "BUTTON2", biCH, "BUTTON2")
 			end
-			bindProxy:SetBindingClick(true, "ESCAPE", hiCH, "close")
+			bindProxy:SetBindingClick(true, "ESCAPE", biCH, "close")
 		]==]
 		ORL_OpenRing = [==[-- ORL_OpenRing 
 			local ring, ringID, openCause, ocIndex = ORL_RingData[...], ...
@@ -836,18 +841,19 @@ local OR_RingBindingProxy, OR_GetRingProxy = createSecFrame(), nil do -- + Click
 		ClearOverrideBindings(coreEnvW.overProxy)
 		WR.wipe(coreEnvW.bindOverrides)
 	end
-	local ringProxies = {}
+	local ringProxies, proxyNamePrefix = {}, ("ОPiеRP-%04x%04x."):format(math.random(2^16)-1, math.random(2^16)-1)
+	RING_CLICK_PREFIX = "CLICK " .. proxyNamePrefix
 	function OR_GetRingProxy(id, ringName)
 		local r = ringProxies[id]
 		if not r and ringName ~= false then
-			r = CreateFrame("Button", "ORL_RProxy" .. id, nil, "SecureActionButtonTemplate")
+			r = CreateFrame("Button", proxyNamePrefix .. id, nil, "SecureActionButtonTemplate")
 			r:RegisterForClicks("AnyUp", "AnyDown")
 			OR_WrapScript(r, "OnClick", "return owner:RunFor(self, ORL_OnClick, button, down)", "owner:RunFor(self, ORL_PostClick, message)")
 			OR_SetFrameRef("proxy" .. id, r)
 			ringProxies[id] = r
 		end
 		if ringName then
-			local bk, lab = "BINDING_NAME_CLICK ORL_RProxy" .. id .. ":r" .. id, (L"OPie ring: %s"):format(ringName)
+			local bk, lab = "BINDING_NAME_CLICK " .. proxyNamePrefix .. id .. ":r" .. id, (L"OPie ring: %s"):format(ringName)
 			_G[bk], _G[bk .. "b"] = lab, lab
 		end
 		return r
@@ -873,12 +879,11 @@ do -- KR:[opieduckbind]
 	coreEnvW.DuckWatch = duckWatch
 end
 local markSliceBindings do -- Binding labels
-	local base = "BINDING_NAME_CLICK " .. coreName .. ":"
 	local function markBind(label, a, b)
 		label = "OPie: " .. label
-		_G[base .. a], _G[base .. (b or a)] = label, label
+		_G[BIND_NAME_PREFIX .. a], _G[BIND_NAME_PREFIX .. (b or a)] = label, label
 	end
-	local sliceBase, sliceMarkIndex = base .. "slice", 0
+	local sliceBase, sliceMarkIndex = BIND_NAME_PREFIX .. "slice", 0
 	function markSliceBindings(n)
 		for i=1+sliceMarkIndex, n do
 			local label = "OPie: " .. L("Slice #%d"):format(i)
@@ -1724,7 +1729,7 @@ function private:GetRingBinding(ringName, bidx)
 	local secRingData = coreEnvW.ORL_RingData[iid]
 	local curKey = secRingData and secRingData[secK]
 	local curAct = curKey and GetBindingAction(curKey, true)
-	curAct = (curKey == nil) or (curAct == ("CLICK ORL_RProxy" .. iid .. ":r" .. iid .. bindSuffix)) or curAct
+	curAct = (curKey == nil) or (curAct == (RING_CLICK_PREFIX .. iid .. ":r" .. iid .. bindSuffix)) or curAct
 	return b1, curKey, isUser, curKey ~= nil, curAct
 end
 function private:SetRingBinding(ringName, bidx, bind)
