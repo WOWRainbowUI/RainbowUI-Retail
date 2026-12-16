@@ -1,10 +1,10 @@
 -- Fixed column layout to match header anchors in XML (tuned for zhCN spacing)
 local COL = {
-    NAME_X = 45,   NAME_W = 160, -- Currency name segment (left aligned)
-    TOTL_X = 200,  TOTL_W = 80, -- TotalMax (right aligned)
-    IN_X   = 320,  IN_W   = 90,  -- Income (right aligned)
-    OUT_X  = 420,  OUT_W  = 90,  -- Outgoing (right aligned)
-    NET_X  = 500,  NET_W  = 90,  -- Net (right aligned)
+    NAME_X = 45,   NAME_W = 288, -- Currency name segment (left aligned)
+    TOTL_X = 328,  TOTL_W = 80, -- TotalMax (right aligned)
+    IN_X   = 448,  IN_W   = 90,  -- Income (right aligned)
+    OUT_X  = 548,  OUT_W  = 90,  -- Outgoing (right aligned)
+    NET_X  = 628,  NET_W  = 90,  -- Net (right aligned)
 }
 -- Column dividers (frame coordinates; the header row and rows start at x = 21):
 -- after the name, and 8 px after the right edge of each right-aligned number column.
@@ -1187,6 +1187,10 @@ function UI:Initialize()
     -- Column dividers matching this window's columns
     if not f.ColumnDividers and AccountantClassic_CreateColumnDividers then
         f.ColumnDividers = AccountantClassic_CreateColumnDividers(f, COL.DIVIDERS, 91, 471)
+    end
+    -- Row dividers below the header row and between the 18 rows (20 px apart)
+    if not f.RowDividers and AccountantClassic_CreateRowDividers then
+        f.RowDividers = AccountantClassic_CreateRowDividers(f, 112, 20, 18)
     end
 
     -- Set character portrait

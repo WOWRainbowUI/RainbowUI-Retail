@@ -915,6 +915,20 @@ function History:GetDailySeries(scope, fromDay, toDay)
 	return series
 end
 
+---First day with history in scope: the earliest tracking start or recorded day.
+---@param scope ACHistoryScope?
+---@return integer? day YYYYMMDD, nil without characters
+function History:GetFirstDay(scope)
+	local first
+	for _, node in self:IterateChars(scope) do
+		if node.since and (not first or node.since < first) then first = node.since end
+		for day in pairs(node.days) do
+			if not first or day < first then first = day end
+		end
+	end
+	return first
+end
+
 ---Groups a daily series into weeks, months or years.
 ---@param series ACHistoryDailyPoint[]
 ---@param unit "week"|"month"|"year"
@@ -949,6 +963,98 @@ function History:AggregateBy(series, unit, weekstart)
 		if not p.noData then g.noData = false end
 	end
 	return out
+end
+
+---Last closing balance of a character strictly before a day.
+---@param node ACHistoryChar
+---@param beforeDay integer YYYYMMDD
+---@return integer? bal
+local function balanceBefore(node, beforeDay)
+	local best, bal
+	for day, d in pairs(node.days) do
+		if day < beforeDay and (not best or day > best) and isUsableNumber(d.bal) then
+			best, bal = day, d.bal
+		end
+	end
+	return bal
+end
+
+---Closing balance of every character in scope for each day of the range.
+---A day without a record carries the last known balance forward (carried = true),
+---also across the start of the range; before a character's first balance the point
+---has no value. total sums the characters with a value on that day and is carried
+---only when every one of them is. The Warband bank is kept apart from total.
+---@param scope ACHistoryScope?
+---@param fromDay integer YYYYMMDD, inclusive
+---@param toDay integer YYYYMMDD, inclusive
+---@return ACHistoryBalanceSeries
+function History:GetBalanceSeries(scope, fromDay, toDay)
+	local result = { days = {}, chars = {}, total = {}, opening = nil, closing = nil, warband = nil }
+	local day = fromDay
+	while day <= toDay do
+		result.days[#result.days + 1] = day
+		day = addDays(day, 1)
+	end
+	local n = #result.days
+
+	for key, node in self:IterateChars(scope) do
+		local last = balanceBefore(node, fromDay)
+		if last then result.opening = (result.opening or 0) + last end
+		local points = {}
+		for i = 1, n do
+			local d = node.days[result.days[i]]
+			if d and isUsableNumber(d.bal) then
+				last = d.bal
+				points[i] = { bal = last, carried = false }
+			else
+				points[i] = { bal = last, carried = last ~= nil }
+			end
+		end
+		result.chars[#result.chars + 1] = {
+			key = key, name = node.name, server = node.server, class = node.class,
+			faction = node.faction, deleted = node.deleted, since = node.since, points = points,
+		}
+	end
+	tsort(result.chars, function(a, b)
+		if (a.since or 0) ~= (b.since or 0) then return (a.since or 0) < (b.since or 0) end
+		return a.key < b.key
+	end)
+
+	for i = 1, n do
+		local sum, count, recorded
+		for _, c in ipairs(result.chars) do
+			local p = c.points[i]
+			if p.bal then
+				sum, count = (sum or 0) + p.bal, (count or 0) + 1
+				if not p.carried then recorded = true end
+			end
+		end
+		result.total[i] = { bal = sum, carried = sum ~= nil and not recorded, count = count or 0 }
+	end
+	if n > 0 then result.closing = result.total[n].bal end
+
+	-- The Warband bank belongs to the account, so it only goes with an account-wide scope.
+	local w = db and db.warband
+	if w and w.days and not (scope and scope.char and scope.char ~= "All") then
+		local last, best
+		for wday, money in pairs(w.days) do
+			if wday < fromDay and (not best or wday > best) and isUsableNumber(money) then
+				best, last = wday, money
+			end
+		end
+		local points = {}
+		for i = 1, n do
+			local money = w.days[result.days[i]]
+			if isUsableNumber(money) then
+				last = money
+				points[i] = { bal = last, carried = false }
+			else
+				points[i] = { bal = last, carried = last ~= nil }
+			end
+		end
+		result.warband = points
+	end
+	return result
 end
 
 ---Totals by location over a range of days. Transfers are never included.
@@ -1009,6 +1115,33 @@ function History:GetLocationTotals(scope, fromDay, toDay)
 		end
 	end
 	return zones
+end
+
+---Income, expense and online time by hour of the day over a range of days.
+---Transfers and money found at login are never included (they have no hour).
+---@param scope ACHistoryScope?
+---@param fromDay integer
+---@param toDay integer
+---@return ACHistoryHour[] hours Index 0-23, every hour present and zero-filled; a is always set
+function History:GetHourlyTotals(scope, fromDay, toDay)
+	local hours = {}
+	for hr = 0, 23 do
+		hours[hr] = { i = 0, o = 0, m = 0, a = 0 }
+	end
+	for _, node in self:IterateChars(scope) do
+		for day, d in pairs(node.days) do
+			if day >= fromDay and day <= toDay and d.h then
+				for hr, hb in pairs(d.h) do
+					local t = hours[tonumber(hr)]
+					if t then
+						t.i, t.o = t.i + (hb.i or 0), t.o + (hb.o or 0)
+						t.m, t.a = t.m + (hb.m or 0), t.a + (hb.a or 0)
+					end
+				end
+			end
+		end
+	end
+	return hours
 end
 
 ---Display names for a uiMapID and a stored sub-zone key, in the running locale.

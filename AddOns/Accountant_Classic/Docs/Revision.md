@@ -6,6 +6,25 @@
 
 ## Revision History
 
+### v2.32.00 (Dec. 15, 2026)
+
+- New feature: Analysis window
+  - Reports built from the history ledger (Accountant_ClassicHistory). Open it with the new button in the title bar of the main window, left of the close button, or with "/accountant analysis". The button is hidden while the Currency window is shown
+  - Header: total incomings, outgoings and net profit / loss of the period, and the closing balance compared with the start of the period. A dropdown picks all characters or one character, removed characters included
+  - Period buttons: the last 7, 30, 90 or 365 days, or all time since tracking began. Every page follows the chosen period
+  - Overview: income and expense as bars and the closing balance as a curve. Up to 92 days there is one bar per day; longer periods are grouped into weeks (following the "Start of Week" option), months or years. Hover a bar for its amounts and balance; days without a record carry the last known balance
+  - Categories: income and expense of each category, ranked, with the share, the number of records, the average and the largest amount in the tooltip. Warband bank transfers are listed apart and not counted as income or expense
+  - Zones: income and expense of each zone, ranked, with the main categories and sub-zones of a zone in its tooltip. Money without a location (found at login, or recorded before locations were saved) is shown below the lists
+  - Hours: income and expense by hour of the day, and the online time by hour with the AFK part; the tooltip also shows the income per online hour
+  - New strings translated in English, Simplified Chinese and Traditional Chinese
+- Enhancement
+  - Wider window art: the main window, the Currency window and the analysis window are now 768 pixels wide. The extra width goes to the source and currency name columns
+  - The horizontal row lines are now drawn by each window instead of being part of the background image, like the vertical column lines
+  - Replaced the deprecated GetCoinTextureString with C_CurrencyInfo.GetCoinTextureString, falling back to the old global on clients without it
+  - Fine-tuned the size and position of the close button
+- Development
+  - History: new GetBalanceSeries, GetHourlyTotals and GetFirstDay for the reports
+
 ### v2.31.01 (Dec. 02, 2026)
 
 - Fix:
