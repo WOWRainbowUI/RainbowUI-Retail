@@ -180,7 +180,9 @@ function I.CreateIndicator(parent, indicatorTable)
                     ids[row[1]] = true
                 end
             end
-            return ids
+            -- fix from MiliUI: the list holds what the player typed, usually the CAST id; the
+            -- container only matches the AURA id. See F.ExpandAuraIDs in Utils.lua.
+            return F.ExpandAuraIDs(ids)
         end, isMulti and (indicatorTable["num"] or 3) or 1,
         true, customStyle) -- ring/fill colour comes from the indicator's own 顏色 setting
     end
@@ -340,7 +342,7 @@ function I.UpdateCustomIndicators(unitButton, auraInfo)
     -- RaidFrames/UnitButton.lua. Gated here as well as there because this path fills the
     -- indicator from the aura scan and would put the icons back after HandleIndicators hid
     -- the widget.
-    if unitButton.isPartyTarget then return end
+    if unitButton.isTrimmed then return end
     -- ⚠ A PER-AURA secrecy gate is required here, not just the content-level one.
     -- UnitButton_UpdateAuras bails on C_Secrets.ShouldAurasBeSecret(), but that answers for the
     -- CONTENT, not for one aura -- an individual aura on a raid member can still come back
@@ -428,7 +430,7 @@ end
 
 function I.ShowCustomIndicators(unitButton, auraType)
     if not unitButton._indicatorsReady then return end
-    if unitButton.isPartyTarget then return end -- fix from MiliUI: health only
+    if unitButton.isTrimmed then return end -- fix from MiliUI: health only
 
     local unit = unitButton.states.displayedUnit
     for indicatorName, indicatorTable in pairs(customIndicators[auraType]) do

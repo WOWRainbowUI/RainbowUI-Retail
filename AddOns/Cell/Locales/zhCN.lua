@@ -246,9 +246,25 @@ L["trivial"] = "喽啰"
 L["Party Targets"] = "队伍目标"
 L["Side"] = "位置"
 L["PARTY_TARGETS_TIPS"] = "在每位队友的框架旁边，显示那个人正在打的目标。"
-L["PARTY_TARGETS_SIDE_TIPS"] = "目标按钮贴在队伍按钮的哪一边。有开队伍宠物时，宠物会自动排到另一边，所以这里等于在选「谁靠右」。会跟着队伍框转向：队伍框排成横的时候，「左」＝上方、「右」＝下方。"
-L["PARTY_TARGETS_WIDTH_TIPS"] = "0 ＝ 跟主框一样宽。高度一律跟着主框。"
+L["PARTY_TARGETS_SIDE_TIPS"] = "目标框在队伍框的哪一边。队伍宠物也在同一边时，会自动排到目标框外侧。队伍框排成横的时候，这里会变成上和下。"
 L["PARTY_TARGETS_PANE_TIPS"] = "在每位队友旁边显示他的目标，只画血量与团队标记。副本里依怪的类型上色，副本外依阵营。没有目标时那一颗不出现。"
+L["PARTY_TARGETS_DRAG_TIPS"] = "拖动有框线的方块可以移动，拖角落的小方块改大小。"
+L["PARTY_TARGETS_ARROW_TIPS"] = "在队友和他的目标中间画一个小箭头，一眼分出谁是队友、谁是目标。"
+L["PARTY_TARGETS_ARROW_NO_ROOM"] = "间距太小，放不下箭头。把间距调大就会出现。"
+L["PARTY_TARGETS_NOT_IN_PARTY"] = "组成队伍后才会出现在画面上，单人和团队时不显示。"
+-- 宠物的两种样式
+L["Compact Row"] = "一排小格"
+L["Large Frames"] = "大框"
+L["PET_COMPACT_TIPS"] = "只显示名字和血量，颜色跟主人的职业一样。接在队伍或团队框的下方，放不下时改放上方。勾选「分离」就可以自己决定位置。"
+L["PET_RAID_TIPS"] = "一排小格：接在团队框旁边。大框：显示在单独的窗口，可以在「预览」模式中移动。"
+-- 队伍目标设置页：样式名称与滑块
+L["Same Size"] = "并排"
+L["Shorter"] = "矮一截"
+L["With Arrow"] = "箭头"
+L["Slim Bar"] = "细条"
+L["Arrow"] = "箭头指向目标"
+L["Up/Down"] = "上下位移"
+L["Left/Right"] = "左右位移"
 L["Profiles"] = "配置"
 L["Use common profile"] = "使用通用配置"
 L["Use separate profile for each spec"] = "为每个专精使用独立配置"
@@ -1082,8 +1098,26 @@ L["Minutes:Seconds (%s)"] = "分:秒（%s）"
 L["Show surnames in names"] = "名字显示姓氏"
 L["Adds the surname after every name. Turn it off if names get cut short; players with a nickname still show only the nickname."] = "所有名字后面都会接上姓氏。名字被截断的话可以关掉；有昵称的人照样只显示昵称。"
 
--- RainbowUI: retain existing audit locale lookups.
-local L = select(2, ...).L
+-- fix from MiliUI: 套组后来加的功能里漏翻的
+-- 爆发技指示器
+L["Offensive Cooldowns"] = "爆发技 (攻击)"
+L["Show major damage cooldowns, so you can see who is bursting."] = "显示主要的输出爆发技，让你看得出谁正在爆发。"
+-- 鼠标施法提示
+L["Show Keybind"] = "显示快捷键"
+L["Keybind Position"] = "快捷键位置"
+L["Duration Position"] = "倒计时位置"
+L["Duration Threshold"] = "剩几秒显示"
+L["Left Button"] = "左键"
+L["Right Button"] = "右键"
+L["Middle Button"] = "中键"
+L["SHOW_KEYBIND_TIPS"] = "在每个图标上标出按键组合"
+L["KEY_LABEL_TIPS"] = "鼠标键留空就画图标。只显示「法术」类型的绑定。"
+L["Restore Defaults"] = "恢复默认"
+L["RESTORE_DEFAULTS_CONFIRM"] = "把这个工具的设置全部改回套组默认？\n你自己填的键名与摆放位置会消失。"
+-- 代码片段
+L["Autorun will be disabled for all code snippets"] = "将停用所有代码片段的自动执行"
+
+-- RainbowUI: 保留既有正確中文及設定入口名稱。
 L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "完整结果已保存到 CellDB.auraFlagAudit，/reload 后便会写入存档。"
 L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "自定义增益“%s”%d 个法术（只看我施放的：%s）"
 L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "容器：共 %d、可见 %d、其中带法术 ID 列表（玩家旗标一变就全部重新扫描）%d"

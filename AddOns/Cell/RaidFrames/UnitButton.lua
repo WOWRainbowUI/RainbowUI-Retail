@@ -181,12 +181,15 @@ local indicatorNums, indicatorBooleans, indicatorColors, indicatorCustoms = {}, 
 -- raid debuffs, tank mitigation, missing buffs, private auras) are covered twice over --
 -- HandleBuff/HandleDebuff never file anything for these buttons, and the containers
 -- themselves are hidden by UpdateIndicatorParentVisibility below.
---! HEALTH_TEXT_GAP: the gap between the name and the health % under it. NPC_GREEN is what Cell
+--! HEALTH_TEXT_GAP: the gap between the name and the health % under it. TEXT_PAD: what the
+--! text keeps clear of the button's left and right edge once the button has a size of its own.
+--! NPC_GREEN is what Cell
 --! paints a friendly NPC, used as the fallback when a palette key is missing. layoutLoaded
 --! (set by ResetIndicators) holds the allowlist back until a layout exists -- see IsEnabled.
 --! (One table rather than two locals: this file's main chunk is near Lua's 200-local ceiling.)
 local PARTY_TARGET = {
     HEALTH_TEXT_GAP = 2,
+    TEXT_PAD = 4,
     NPC_GREEN = {0, 1, 0.2},
 }
 
@@ -204,6 +207,14 @@ local PARTY_TARGET_INDICATORS = {
 --! UnitButton_UpdateShieldAbsorbs and the two below it). A row of enemy targets is health,
 --! name and the raid marker; an absorb on a mob is not a healing decision.
 
+-- The short list of a trimmed button, nil for an ordinary one. A compact pet (PetFrame.lua) is
+-- a party-target button without the raid marker: on a 17 high chip it would cover the name.
+PARTY_TARGET.PET_CHIP = {["nameText"] = true, ["healthText"] = true}
+local function TrimmedTo(b)
+    if b.isPartyTarget then return PARTY_TARGET_INDICATORS end
+    if b.isPetChip then return PARTY_TARGET.PET_CHIP end
+end
+
 -- Per-button view of enabledIndicators. Everything that asks "is this indicator on" goes
 -- through here; the plain table is only written, never read directly.
 --! ⚠ The allowlist overrides the layout's CHOICE, not the layout's ABSENCE. Until
@@ -214,16 +225,18 @@ local PARTY_TARGET_INDICATORS = {
 --! answering "on" from the constant list walked straight into indicatorColors["nameText"]
 --! == nil. So the party-target view waits for the same load, via PARTY_TARGET.layoutLoaded.
 local function IsEnabled(b, indicatorName)
-    if b.isPartyTarget then
-        return PARTY_TARGET.layoutLoaded and PARTY_TARGET_INDICATORS[indicatorName]
+    local only = TrimmedTo(b)
+    if only then
+        return PARTY_TARGET.layoutLoaded and only[indicatorName]
     end
     return enabledIndicators[indicatorName]
 end
 
 local function UpdateIndicatorParentVisibility(b, indicatorName, enabled)
-    -- fix from MiliUI: a party-target button hides every container it is not allowed
-    if b.isPartyTarget then
-        enabled = PARTY_TARGET_INDICATORS[indicatorName]
+    -- fix from MiliUI: a trimmed button hides every container it is not allowed
+    local only = TrimmedTo(b)
+    if only then
+        enabled = only[indicatorName]
     end
 
     if not (indicatorName == "debuffs" or
@@ -317,6 +330,70 @@ local function ResetIndicators()
     end
 end
 
+-- fix from MiliUI: the two texts on a party-target button. Called after the indicators are
+-- configured, whenever the button changes size (PartyFrame.lua), and by the settings preview
+-- (Utilities/PartyTargets.lua) -- the same function, so the preview cannot disagree.
+--! b._ptNameConfig is the layout's nameText entry; nil = not configured yet, nothing to place.
+--! b._ptFitted is set by the geometry code: the button has a width or height of its own.
+--!
+--! Two arrangements:
+--!   * stacked -- the health % sits under the name, anchored to the NAME rather than to the
+--!     button: wherever the layout puts the name, the pair travels together and stays centred
+--!     on it. Anchored to the FONT STRING, not to the frame around it, so the gap is measured
+--!     from the drawn text rather than from whatever box holds it.
+--!   * one line -- name left, % right, for a button too low to hold both lines.
+--!
+--! ⚠ A fitted button fixes the WIDTH of the name's font string and lets the engine truncate.
+--! The usual way (F.UpdateTextWidth: cut a character, measure, repeat) cannot read a secret
+--! name at all, and inside dungeons and raids that is what every mob's name is -- it would
+--! run straight off a narrow button. A button the size of the main one keeps the old way, so
+--! nothing moves for anybody who never touched the size.
+function B.LayoutPartyTargetText(b)
+    local nameText, healthText = b.indicators.nameText, b.indicators.healthText
+    local config = b._ptNameConfig
+    if not (config and config["position"] and healthText and nameText and nameText.name) then return end
+
+    local name = nameText.name
+    local _, nameSize = name:GetFont()
+    local _, healthSize = healthText.text:GetFont()
+    if not (nameSize and healthSize) then return end
+
+    local gap, pad = PARTY_TARGET.HEALTH_TEXT_GAP, PARTY_TARGET.TEXT_PAD
+    local pos = config["position"]
+    local oneLine = b._ptFitted and b.height and b.height < nameSize + healthSize + gap + 6
+    local justify, textWidth
+
+    P.ClearPoints(healthText)
+    P.ClearPoints(nameText)
+    if oneLine then
+        P.Point(healthText, "RIGHT", b, "RIGHT", -pad, 0)
+        P.Point(nameText, "LEFT", b, "LEFT", pad, 0)
+        justify = "LEFT"
+        -- room for "100%": its width is not asked for, the number may be secret
+        textWidth = b.width - pad * 3 - healthSize * 2.6
+    else
+        P.Point(healthText, "TOP", name, "BOTTOM", 0, -gap)
+        --! ...and lift the NAME by half of what the % costs, so the pair ends up centred on
+        --! the button instead of hanging off the name's own centre. The layout's own point and
+        --! offsets are kept -- only Y moves -- so moving the name in the layout moves it here.
+        local relativeTo = pos[2] == "healthBar" and (b.widgets.healthArea or b.widgets.healthBar) or b
+        P.Point(nameText, pos[1], relativeTo, pos[3], pos[4], (pos[5] or 0) + (healthSize + gap) / 2)
+        justify = pos[1]
+        textWidth = b._ptFitted and b.width - pad * 2
+    end
+
+    if b._ptFitted then
+        name:SetWordWrap(false)
+        name:SetWidth(P.Scale(max(textWidth, 1)))
+        I.JustifyText(name, justify)
+        nameText.width = "unlimited" -- the engine truncates
+    else
+        name:SetWidth(0) -- back to its natural width
+        nameText.width = config["textWidth"]
+    end
+    nameText:UpdateName()
+end
+
 local function HandleIndicators(b)
     b._indicatorsReady = nil
 
@@ -332,7 +409,8 @@ local function HandleIndicators(b)
     -- NOTE: Remove old
     I.RemoveAllCustomIndicators(b)
 
-    local nameConfig --! fix from MiliUI: kept for the party-target re-anchor below
+    local only = TrimmedTo(b) -- fix from MiliUI
+    local nameConfig --! fix from MiliUI: kept for the re-anchor of a trimmed button below
     for _, t in next, b._config do
         local indicator = b.indicators[t["indicatorName"]] or I.CreateIndicator(b, t)
         indicator.configs = t
@@ -550,7 +628,7 @@ local function HandleIndicators(b)
             --! container for the type wash across the health bar (Built-in.lua's
             --! highlightContainer) -- a texture on midLevelFrame that never sees the
             --! indicator's OnHide. That wash is what put a poison tint on this row.
-            if b.isPartyTarget and not PARTY_TARGET_INDICATORS[t["indicatorName"]] then
+            if only and not only[t["indicatorName"]] then
                 local off = {}
                 for k, v in pairs(t) do off[k] = v end
                 off["enabled"] = false
@@ -594,40 +672,23 @@ local function HandleIndicators(b)
     -- Indicators/*.lua (actions, targetCounter, targetedSpells), which route by GUID or by
     -- name and so cannot reach a button that owns neither -- but "cannot reach" is a claim
     -- about today's routing, and a hidden frame is not.
-    if b.isPartyTarget then
+    if only then
         for name, indicator in pairs(b.indicators) do
-            if not PARTY_TARGET_INDICATORS[name] and indicator.Hide then
+            if not only[name] and indicator.Hide then
                 indicator:Hide()
             end
         end
 
-        --! The health % sits under the name, anchored to the NAME rather than to the button:
-        --! wherever the layout puts the name, the pair travels together and stays centred on
-        --! it. Anchored to the FONT STRING, not to the frame around it, so the gap is
-        --! measured from the drawn text rather than from whatever box holds it -- which is
-        --! what the layout's own offset could not do, and why the two used to overlap.
         --! Done here, after the config loop, because that loop walks b._config in hash order
         --! -- nameText may not exist yet while healthText is being placed.
-        local healthText, nameText = b.indicators.healthText, b.indicators.nameText
-        if healthText and nameText and nameText.name then
-            P.ClearPoints(healthText)
-            P.Point(healthText, "TOP", nameText.name, "BOTTOM", 0, -PARTY_TARGET.HEALTH_TEXT_GAP)
-
-            --! ...and lift the NAME by half of what the % costs, so the pair ends up centred
-            --! on the button instead of hanging off the name's own centre. Without this the
-            --! block is bottom-heavy by exactly the height of the % plus the gap: empty band
-            --! above the name, none under the number.
-            --! The layout's own point and offsets are kept -- only Y moves -- so moving the
-            --! name in the layout still moves it here.
-            local _, fontSize = healthText.text:GetFont()
-            if nameConfig and nameConfig["position"] and fontSize then
-                local pos = nameConfig["position"]
-                local relativeTo = pos[2] == "healthBar" and (b.widgets.healthArea or b.widgets.healthBar) or b
-                P.ClearPoints(nameText)
-                P.Point(nameText, pos[1], relativeTo, pos[3], pos[4],
-                    (pos[5] or 0) + (fontSize + PARTY_TARGET.HEALTH_TEXT_GAP) / 2)
-            end
-        end
+        b._ptNameConfig = nameConfig
+        B.LayoutPartyTargetText(b)
+    elseif b._ptNameConfig then
+        -- was trimmed until now (pets switched back to large): the name gets its natural width
+        -- back. Everything else LayoutPartyTargetText touched, the loop above has just redone.
+        b._ptNameConfig = nil
+        b.indicators.nameText.name:SetWidth(0)
+        b.indicators.nameText:UpdateName()
     end
 
     b._indicatorsReady = true
@@ -695,6 +756,13 @@ function AddToInitQueue(b)
     b._status = WAITING_FOR_INIT
     b._config = Cell.vars.currentLayoutTable["indicators"]
     queue[b] = true
+end
+
+-- fix from MiliUI: for a button that changed what it is allowed to draw (compact pets)
+function B.ReinitIndicators(b)
+    if not Cell.vars.currentLayoutTable then return end
+    AddToInitQueue(b)
+    updater:Show()
 end
 
 function AddToUpdateQueue(b)
@@ -1416,6 +1484,17 @@ local function UpdateIndicators(layout, indicatorName, setting, value, value2)
         -- what the first-run "create a Healers indicator?" prompt hit: blank until a /reload
         -- happened to run the HandleIndicators path, which configures containers properly.
         PushContainerConfig(indicatorName)
+
+        -- fix from MiliUI: the branches above place and size the text for every button; a
+        -- party target has its own arrangement, so put that one back
+        if indicatorName == "nameText" or indicatorName == "healthText" then
+            for _, b in pairs(Cell.unitButtons.partyTarget) do
+                B.LayoutPartyTargetText(b)
+            end
+            for _, b in ipairs(Cell.unitButtons.pet) do
+                if b.isPetChip then B.LayoutPartyTargetText(b) end
+            end
+        end
     end
 end
 Cell.RegisterCallback("UpdateIndicators", "UnitButton_UpdateIndicators", UpdateIndicators)
@@ -1944,7 +2023,7 @@ UnitButton_UpdateAuras = function(self, updateInfo)
 
     -- fix from MiliUI: a party-target button shows no aura indicator (PARTY_TARGET_INDICATORS),
     -- and it runs UpdateAll on the 0.25s tick -- the scan below had no reader, 16x/s in a 5-man
-    if self.isPartyTarget then return end
+    if self.isTrimmed then return end
 
     -- 12.1: when auras are secret the payload cannot be diffed (isFullUpdate is a secret boolean,
     -- addedAuras a secret table) AND the slot-based full rescan below errors as well, because
@@ -2225,7 +2304,7 @@ local function UnitButton_UpdatePowerStates(self)
 
     -- fix from MiliUI: a party-target button has no power bar and no power text, so these
     -- two reads had no reader at all -- see PARTY_TARGET_INDICATORS
-    if self.isPartyTarget then return end
+    if self.isTrimmed then return end
 
     self.states.power = UnitPower(unit)
     self.states.powerMax = UnitPowerMax(unit)
@@ -2526,7 +2605,7 @@ UnitButton_UpdateRole = function(self)
     -- where that IS a group member, the role already sits on that member's own frame.
     -- Bails before the lookup, not just before the icon: the fallback chain below costs a
     -- LibGroupInfo query per button per pass, four times a second.
-    if self.isPartyTarget then
+    if self.isTrimmed then
         self.indicators.roleIcon:Hide()
         return
     end
@@ -2801,7 +2880,7 @@ B.SetMaxHealthLoss = B.MHL.Set  -- the appearance preview draws its sample throu
 function B.MHL.Update(self)
     local pct = 0
     -- a party-target button draws health, name and raid marker only (see PARTY_TARGET_INDICATORS)
-    if B.MHL.enabled and B.MHL.api and not self.isPartyTarget then
+    if B.MHL.enabled and B.MHL.api and not self.isTrimmed then
         local unit = self.states.displayedUnit
         if unit then
             local ok, v = pcall(B.MHL.api, unit)
@@ -2889,7 +2968,7 @@ local function UnitButton_UpdateHealth(self, diff, skipStateUpdates)
         -- CELL_FADE_OUT_HEALTH_PERCENT: use EvaluateMissingHealthPercent with a Curve to fade
         -- frames that are above the health threshold (healthy enough to fade out)
         -- fix from MiliUI: not on a party-target button -- see UnitButton_UpdateInRange
-        if CELL_FADE_OUT_HEALTH_PERCENT and self.widgets.healthCalculator and not self.isPartyTarget then
+        if CELL_FADE_OUT_HEALTH_PERCENT and self.widgets.healthCalculator and not self.isTrimmed then
             RebuildFadeOutHealthCurve()
             if fadeOutHealthCurve and self.states.inRange and not self.states.secretRange then
                 -- EvaluateCurrentHealthPercent feeds secret health% into the curve
@@ -2927,7 +3006,7 @@ local function UnitButton_UpdateHealth(self, diff, skipStateUpdates)
             self.indicators.healthThresholds:Hide()
         end
 
-        if CELL_FADE_OUT_HEALTH_PERCENT and not self.isPartyTarget then -- fix from MiliUI
+        if CELL_FADE_OUT_HEALTH_PERCENT and not self.isTrimmed then -- fix from MiliUI
             if self.states.inRange and healthPercent < CELL_FADE_OUT_HEALTH_PERCENT then
                 A.FrameFadeIn(self, 0.25, self:GetAlpha(), 1)
             else
@@ -2942,7 +3021,7 @@ local function UnitButton_UpdateHealPrediction(self, skipStateUpdates)
     -- somebody else's target are not a healing decision, and the bar is drawn from the health
     -- fill edge -- on a narrow target row it reads as the health bar being wrong.
     --! ⚠ Ahead of BOTH branches (Midnight and classic), because both of them draw.
-    if self.isPartyTarget then
+    if self.isTrimmed then
         self.widgets.incomingHeal:Hide()
         return
     end
@@ -3025,7 +3104,7 @@ UnitButton_UpdateShieldAbsorbs = function(self, skipStateUpdates)
     --! indicator is ALSO off the allowlist, so IsEnabled already answers false for it --
     --! this hides it outright so a stale fill from before the tool was switched on cannot
     --! survive on screen.
-    if self.isPartyTarget then
+    if self.isTrimmed then
         self.widgets.shieldBar:Hide()
         self.widgets.shieldBarR:Hide()
         self.widgets.overShieldGlow:Hide()
@@ -3140,7 +3219,7 @@ local function UnitButton_UpdateHealAbsorbs(self, skipStateUpdates)
     -- shield above -- and the glow sits on the health bar's own edge, where it reads as part
     -- of the bar rather than as an overlay.
     --! ⚠ Ahead of BOTH branches (Midnight and classic), because both of them draw.
-    if self.isPartyTarget then
+    if self.isTrimmed then
         self.widgets.absorbsBar:Hide()
         self.widgets.overAbsorbGlow:Hide()
         return
@@ -3447,7 +3526,7 @@ local function RegisterUnitScopedEvents(b)
         -- same way, even though UnitButton_UpdateTarget is a no-op here: the player's own
         -- slot carries updateOnTargetChanged and re-reads the whole button from it
         -- (PartyFrame.lua's refreshUnitChange snippet).
-        if not (b.isPartyTarget and OVERLAY_ONLY_EVENTS[event]) then
+        if not (b.isTrimmed and OVERLAY_ONLY_EVENTS[event]) then
             b:RegisterUnitEvent(event, u, du)
         end
     end
@@ -3458,6 +3537,7 @@ local function RegisterUnitScopedEvents(b)
     end
     CheckPowerEventRegistration(b)
 end
+B.RefreshUnitEvents = RegisterUnitScopedEvents -- fix from MiliUI: a pet going from compact to large
 
 local function UnitButton_UpdateVehicleStatus(self)
     local unit = self.states.unit
@@ -3970,6 +4050,9 @@ UnitButton_UpdateHealthColor = function(self)
             baseR, baseG, baseB = F.GetClassColor(self.states.class)
             barR, barG, barB, lossR, lossG, lossB = F.GetHealthBarColor(self.states.healthPercent, self.states.isDeadOrGhost or self.states.isDead, baseR, baseG, baseB)
         end
+    elseif self.isPetChip then -- fix from MiliUI: a compact pet wears its owner's class, darker
+        baseR, baseG, baseB = F.GetPetChipColor(unit)
+        barR, barG, barB, lossR, lossG, lossB = F.GetHealthBarColor(self.states.healthPercent, self.states.isDeadOrGhost or self.states.isDead, baseR, baseG, baseB)
     elseif F.IsPet(self.states.guid, self.states.unit) then -- pet
         baseR, baseG, baseB = 0.5, 0.5, 1
         barR, barG, barB, lossR, lossG, lossB = F.GetHealthBarColor(self.states.healthPercent, self.states.isDeadOrGhost or self.states.isDead, baseR, baseG, baseB)
@@ -5412,7 +5495,7 @@ function B.ShowFlash(button, lostPercent)
     -- reach here today (Midnight cannot compute the drop from a secret health), but "cannot
     -- reach" is a claim about one branch, and a white flash across a row of mobs every time
     -- anything takes damage is exactly the kind of noise this row is being trimmed of.
-    if button.isPartyTarget then return end
+    if button.isTrimmed then return end
     button.widgets.damageFlashTex:SetValue(lostPercent)
     button.widgets.damageFlashAG:Play()
 end
