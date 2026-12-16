@@ -294,7 +294,6 @@ function addonTable.Display.GetSizingForStatusBar(frame, width, height)
       iconSize = Round(frame.rawWidth * frame.details.scale / step) * step
       iconPadding = (frame.borderHeight - frame.rawHeight) / 2 + Round(1 / step) * step
       local offset = iconPadding + iconSize
-      print(offset)
       local new = rawHeight - offset
       if new >= addonTable.Assets.BarBordersSize.width * 0.1 then
         statusHeight = new / frame.details.scale
