@@ -6,7 +6,7 @@
 ## Category: UnitFrame
 ## Category-zhCN: 头像
 ## Author: Mili
-## Version: 2.1.10
+## Version: 2.1.12
 ## X-Website: https://github.com/MiliUIPackage/MiliUI
 ## IconTexture: Interface\Icons\inv_pet_riverotter_red
 ## SavedVariables: MiliUI_UnitFrames_DB
@@ -26,8 +26,8 @@ Libs\MiliUIMedia.lua
 Libs\MiliUIMinimapButton.lua
 Libs\MiliUIDB.lua
 Locales\Locale.lua
-Locales\zhTW.lua
-Locales\zhCN.lua
+Locales\zhTW.lua [AllowLoadTextLocale zhTW]
+Locales\zhCN.lua [AllowLoadTextLocale zhCN]
 
 Core\Init.lua
 Core\Secret.lua
