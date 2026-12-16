@@ -16,7 +16,7 @@ function addonTable.CustomiseDialog.ImportData(import, name, overwrite)
   if import.kind == "design" then
     local designsRoot = addonTable.Config.Get(addonTable.Config.Options.DESIGNS)
     local specID = import.specID or addonTable.Utilities.GetSpecID()
-    if addonTable.Constants.IsForever and import.specID and specID:match("%w+") == UnitClassBase("player") then
+    if addonTable.Constants.IsForever and import.specID and specID:match("%a+") == UnitClassBase("player") then
       specID = addonTable.Utilities.GetSpecID()
     end
     if not designsRoot[specID] then
