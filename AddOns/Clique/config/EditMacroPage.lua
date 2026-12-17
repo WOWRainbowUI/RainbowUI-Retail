@@ -6,6 +6,9 @@
 local addon = select(2, ...)
 local L = addon.L
 
+local libSpellbook = addon.spellbookCatalog
+local libMacros = addon.macroCatalog
+
 ---@class BindingConfig
 local config = addon:GetBindingConfig()
 
@@ -16,9 +19,20 @@ local CreateAnchor = CreateAnchor
 local CreateScrollBoxListGridView = CreateScrollBoxListGridView
 local GetMacroIcons = GetMacroIcons
 local GetMacroItemIcons = GetMacroItemIcons
+local GetLooseMacroIcons = GetLooseMacroIcons
+local GetLooseMacroItemIcons = GetLooseMacroItemIcons
+local GetInventoryItemID = GetInventoryItemID
+local GetInventoryItemTexture = GetInventoryItemTexture
+local SearchBoxTemplate_OnTextChanged = SearchBoxTemplate_OnTextChanged
+
+local DEFAULT_ICON = 4635266
 
 function config:GetEditMacroPage()
     return page
+end
+
+function config:EditMacroPageShown()
+    return page.frame:IsShown()
 end
 
 function page:Show()
@@ -26,7 +40,22 @@ function page:Show()
 end
 
 function page:Hide()
+    page.recipePanel:Close()
     page.frame:Hide()
+end
+
+local function RecipeMenuTooltip(tooltip, description)
+    GameTooltip_SetTitle(tooltip, MenuUtil.GetElementText(description))
+    GameTooltip_AddNormalLine(tooltip, description:GetData())
+end
+
+local function SetupRecipeMenu(_, rootDescription)
+    for _, recipe in ipairs(addon.macroRecipes) do
+        local button = rootDescription:CreateButton(recipe.name, function()
+            page:OpenRecipe(recipe)
+        end, recipe.tooltip)
+        button:SetTooltip(RecipeMenuTooltip)
+    end
 end
 
 function page:Initialize()
@@ -51,8 +80,20 @@ function page:Initialize()
     frame.SaveButton:SetScript("OnClick", function(self, button)
         local macrotext, icon = page:GetMacrotextIcon()
         config:SendEditMacroToEditPage(macrotext, icon)
-        page:ResetPage()
         config:CloseToEditPage()
+    end)
+    frame.SaveButton:SetMotionScriptsWhileDisabled(true)
+    frame.SaveButton:HookScript("OnEnter", function(self)
+        if self:IsEnabled() then
+            return
+        end
+        local tooltip = config.ui.tooltip
+        tooltip:SetOwner(self, "ANCHOR_TOP")
+        tooltip:AddLine(L["This macro is too long to save. A macro can have at most %d characters."]:format(addon.MACRO_MAX_LETTERS), 1, 1, 1, true)
+        tooltip:Show()
+    end)
+    frame.SaveButton:HookScript("OnLeave", function()
+        config:HideTooltip()
     end)
 
     frame.CancelButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -61,48 +102,53 @@ function page:Initialize()
     frame.CancelButton:SetWidth(120)
     frame.CancelButton:ClearAllPoints()
     frame.CancelButton:SetPoint("RIGHT", frame.SaveButton, "LEFT", 0, 0)
-    frame.CancelButton:SetScript("OnClick", function(button)
-        page:ResetPage()
+    frame.CancelButton:SetScript("OnClick", function()
         config:CloseToEditPage()
     end)
 
-    -- BindSummary
     frame.bindSummary = CreateFrame("Button", nil, frame, "CliqueBindingSummaryTemplate")
     frame.bindSummary:SetWidth(200)
-    frame.bindSummary:SetHeight(100)
-    frame.bindSummary.Icon:SetTexture(4635266)
+    frame.bindSummary:SetHeight(46)
+    frame.bindSummary.Icon:SetTexture(DEFAULT_ICON)
     frame.bindSummary.Name:SetText(L["Run custom macro"])
-    frame.bindSummary.Text:SetText("")
+    frame.bindSummary.Name:SetPoint("LEFT", frame.bindSummary.Icon, "RIGHT", 5, 0)
+    frame.bindSummary.Text:Hide()
     frame.bindSummary.BindingText:SetText("")
-
-    -- Tweak the bindSummary text so we can show the macro
-    frame.bindSummary.Text:SetHeight(100)
-    frame.bindSummary.Text:SetJustifyV("BOTTOM")
-    frame.bindSummary.Text:SetWordWrap(true)
-    frame.bindSummary.Text:SetMaxLines(5)
 
     frame.bindSummary:ClearAllPoints()
     frame.bindSummary:SetPoint("TOPLEFT", frame, "TOPLEFT", 15, -65)
     frame.bindSummary:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -15, -65)
 
-    -- Macro icons
+    page:InitializeRecipes(frame)
+    page:InitializeEditBox(frame)
+    page:InitializeIconGrid(frame)
+end
+
+function page:InitializeIconGrid(frame)
     frame.background = CreateFrame("Frame", "CliqueConfigUIEditMacroIconBackground", frame, "TooltipBackdropTemplate")
-    frame.background:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 15, 260)
+    frame.iconSearch = CreateFrame("EditBox", "CliqueConfigUIEditMacroIconSearch", frame, "SearchBoxTemplate")
+    frame.iconSearch:SetHeight(22)
+    frame.iconSearch:SetPoint("TOPLEFT", frame.EditBox, "BOTTOMLEFT", 6, -8)
+    frame.iconSearch:SetPoint("TOPRIGHT", frame.EditBox, "BOTTOMRIGHT", 0, -8)
+
+    frame.background:SetPoint("TOPLEFT", frame.iconSearch, "BOTTOMLEFT", -6, -4)
     frame.background:SetPoint("BOTTOMRIGHT", -31, 40)
+    frame.iconSearch.Instructions:SetText(L["Search icons by spell, item or macro name, or by ID"])
+    frame.iconSearch:SetScript("OnTextChanged", function(me)
+        SearchBoxTemplate_OnTextChanged(me)
+        page:SetIconSearchText(me:GetText())
+    end)
 
     frame.iconScrollFrame = CreateFrame("Frame", nil, frame.background, "WowScrollBoxList")
     local scrollFrame = frame.iconScrollFrame
     scrollFrame:ClearAllPoints()
     scrollFrame:SetPoint("TOPLEFT", 5, -5)
-    scrollFrame:SetPoint("BOTTOMRIGHT", -5, 0)
+    scrollFrame:SetPoint("BOTTOMRIGHT", -5, 5)
 
     scrollFrame.scrollbar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
     scrollFrame.scrollbar:ClearAllPoints()
     scrollFrame.scrollbar:SetPoint("TOPLEFT", frame.background, "TOPRIGHT", 10, 0)
     scrollFrame.scrollbar:SetPoint("BOTTOMLEFT", frame.background, "BOTTOMRIGHT", 10, 0)
-
-    frame.dataProvider = page:GetIconDataProvider()
-    local dataProvider = frame.dataProvider
 
     local stride = 11
     local top = 5
@@ -116,31 +162,37 @@ function page:Initialize()
     scrollView:SetElementInitializer("CliqueMacroIconTemplate", function(button, data)
         page:MacroIconButton_Initializer(button, data)
     end)
-    scrollView:SetDataProvider(dataProvider)
     ScrollUtil.InitScrollBoxListWithScrollBar(scrollFrame, scrollFrame.scrollbar, scrollView)
+    frame.iconScrollView = scrollView
 
-    -- Edit box
+    frame.noIconMatches = frame.background:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    frame.noIconMatches:SetPoint("CENTER")
+    frame.noIconMatches:SetText(L["No icons match your search"])
+    frame.noIconMatches:Hide()
+end
+
+function page:InitializeEditBox(frame)
     frame.EditBox = CreateFrame("Frame", nil, frame, "CliqueScrollingEditBoxTemplate")
     local editBox = frame.EditBox
 
-    editBox:SetPoint("BOTTOMLEFT", frame.background, "TOPLEFT", 0, 10)
-    editBox:SetPoint("BOTTOMRIGHT", frame.background, "TOPRIGHT", 0, 10)
-    editBox:SetHeight(85)
+    editBox:SetHeight(109)
+    editBox.ScrollingEditBox:SetDefaultText(L["Macro text here..."])
 
-    local label = L["Create a custom macro using the text box below. You may need to specify the target of any actions using the 'mouseover' unit, which will be the unit that you click on. For example:\n\n/cast [target=mouseover] Regrowth\n/cast [@mouseover] Regrowth\n/cast [@cursor] Blizzard"]
-    editBox.Label = editBox:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    editBox.Label:SetPoint("BOTTOMLEFT", editBox, "TOPLEFT", 0, 5)
-    editBox.Label:SetPoint("BOTTOMRIGHT", editBox, "TOPRIGHT", 0, 5)
-    editBox.Label:SetWordWrap(true)
-    editBox.Label:SetMaxLines(9)
-    editBox.Label:SetJustifyV("BOTTOM")
-    editBox.Label:SetJustifyH("LEFT")
-    editBox.Label:SetText(label)
+    frame.recipeButton = CreateFrame("DropdownButton", nil, frame, "WowStyle1FilterDropdownTemplate")
+    frame.recipeButton:SetPoint("BOTTOMLEFT", editBox, "TOPLEFT", 0, 4)
+    frame.recipeButton:SetHeight(22)
+    frame.recipeButton:SetText(L["Insert recipe"])
+    frame.recipeButton:SetupMenu(SetupRecipeMenu)
 
-    local function OnTextChanged(o, editBox, userChanged)
-        local text = editBox:GetText()
+    -- On the recipe button's row, so it stays beside the text it counts
+    frame.letterCount = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.letterCount:SetPoint("RIGHT", editBox, "TOPRIGHT", -4, 15)
+
+    page:UpdateRecipeLayout(false)
+
+    local function OnTextChanged(_, box, userChanged)
         if userChanged then
-            page:UpdateText(text)
+            page:UpdateText(box:GetText())
         end
     end
 
@@ -160,48 +212,66 @@ function page:Initialize()
     ScrollUtil.AddManagedScrollBarVisibilityBehavior(scrollBox, editBox.ScrollBar, scrollBoxAnchorsWithBar, scrollBoxAnchorsWithoutBar)
 end
 
-local function MacroIconButton_OnClick(button)
-    -- When the user clicks a macro icon, if there is a highlighted
-    -- macro icon somewhere, clear that
-    if page.selectedButton and page.selectedButton ~= button then
-        page.selectedButton.SelectedTexture:Hide()
-    end
+function page:InitializeRecipes(frame)
+    frame.helpText = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.helpText:SetPoint("TOPLEFT", frame.bindSummary, "BOTTOMLEFT", 0, -10)
+    frame.helpText:SetPoint("TOPRIGHT", frame.bindSummary, "BOTTOMRIGHT", -16, -10)
+    frame.helpText:SetJustifyH("LEFT")
+    frame.helpText:SetWordWrap(true)
+    frame.helpText:SetText(L["Clique runs this macro when you use the binding. Use [@mouseover] to act on the unit you click. Click a spell in the spell list to add its name, or insert a recipe."])
 
-    button.SelectedTexture:Show()
-    page.selectedButton = button
-    page.selectedButtonId = button.id
+    page.recipePanel = config:GetMacroRecipePanel()
+    page.recipePanel:Initialize(frame, {
+        onInsert = function(text)
+            page:AppendLines(text)
+        end,
+        onClose = function()
+            page:UpdateRecipeLayout(false)
+            config.CatalogWindow:SetDragAndClickOnRelease(false)
+        end,
+    })
 
-    -- Update bind summary
-    page:UpdateIcon(button.id)
+    local recipeFrame = page.recipePanel.frame
+    recipeFrame:SetPoint("TOPLEFT", frame.helpText, "BOTTOMLEFT", 0, -8)
+    recipeFrame:SetPoint("TOPRIGHT", frame.helpText, "BOTTOMRIGHT", 0, -8)
 end
 
-function page:MacroIconButton_Initializer(button, data)
-    if not button.created then
-        button.created = true
+-- The text box sits under the open recipe panel, or under the help text; the
+-- icon grid's bottom is fixed, so it grows upward into a closed panel's space
+function page:UpdateRecipeLayout(open)
+    local frame = page.frame
+    local editBox = frame.EditBox
+    frame.recipeButton:SetShown(not open)
 
-        button:SetScript("OnClick", MacroIconButton_OnClick)
-    end
-
-    button.SelectedTexture:Hide()
-    button:SetNormalTexture(data)
-    button.id = data
-
-    if page.selectedButtonId and page.selectedButtonId == button.id then
-        button.SelectedTexture:Show()
+    editBox:ClearAllPoints()
+    if open then
+        editBox:SetPoint("TOPLEFT", page.recipePanel.frame, "BOTTOMLEFT", 0, -26)
+        editBox:SetPoint("TOPRIGHT", page.recipePanel.frame, "BOTTOMRIGHT", 0, -26)
+    else
+        editBox:SetPoint("TOPLEFT", frame.helpText, "BOTTOMLEFT", 0, -34)
+        editBox:SetPoint("TOPRIGHT", frame.helpText, "BOTTOMRIGHT", 0, -34)
     end
 end
+
+---@param recipe MacroRecipe
+function page:OpenRecipe(recipe)
+    page:UpdateRecipeLayout(true)
+    config.CatalogWindow:SetDragAndClickOnRelease(true)
+    page.recipePanel:Open(recipe)
+end
+
+--[[-------------------------------------------------------------------
+--  Macro text
+-------------------------------------------------------------------]] ---
 
 function page:ResetPage()
     page.draft = {}
-
-    -- Macro icon that is selected, and corresponding id
-    if page.selectedButton then
-        page.selectedButton.SelectedTexture:Hide()
-    end
-    page.selectedButton = nil
     page.selectedButtonId = nil
+    page.searchCandidates = nil
 
     page.frame.EditBox.ScrollingEditBox:ClearText()
+    page.frame.iconSearch:SetText("")
+    page.recipePanel:Close()
     page:UpdatePage()
 end
 
@@ -212,13 +282,20 @@ function page:GetMacrotextIcon()
     return macrotext, icon
 end
 
-function page:UpdateEditBox(text)
-    local editbox = page.frame.EditBox
+-- Setting text moves the cursor to the start, so put it at the end, where
+-- a clicked spell name is expected to go
+function page:SetEditBoxText(text)
+    local scrollingEditBox = page.frame.EditBox.ScrollingEditBox
     if text and text ~= "" then
-        editbox.ScrollingEditBox:SetText(text)
+        scrollingEditBox:SetText(text)
+        scrollingEditBox:GetEditBox():SetCursorPosition(strlen(text))
     else
-        editbox.ScrollingEditBox:ClearText()
+        scrollingEditBox:ClearText()
     end
+end
+
+function page:UpdateEditBox(text)
+    page:SetEditBoxText(text)
 end
 
 function page:UpdateText(text)
@@ -234,34 +311,311 @@ function page:UpdateIcon(icon)
         page.draft = {}
     end
     page.draft.icon = icon
+    page.selectedButtonId = icon
     page:UpdatePage()
+    page.frame.iconScrollFrame:ForEachFrame(function(button)
+        button.SelectedTexture:SetShown(button.id == icon)
+    end)
 end
 
 function page:UpdatePage()
     local macrotext = page.draft and page.draft.text or ""
-    local icon = page.draft and page.draft.icon or 4635266
+    local icon = page.draft and page.draft.icon or DEFAULT_ICON
     local bindSummary = page.frame.bindSummary
 
-    bindSummary.Text:SetText(macrotext)
+    -- The box takes any length so a long paste can be edited down; saving cannot
+    local letters = strlenutf8(macrotext)
+    local fits = letters <= addon.MACRO_MAX_LETTERS
+    local counter = L["%d/%d characters used"]:format(letters, addon.MACRO_MAX_LETTERS)
+    if not fits then
+        counter = RED_FONT_COLOR:WrapTextInColorCode(counter)
+    end
     bindSummary.Icon:SetTexture(icon)
+    page.frame.letterCount:SetText(counter)
+    page.frame.SaveButton:SetEnabled(fits)
+
+    page:RefreshIcons()
 end
 
+-- Text arrives from code here, so OnTextChanged reports it as not user input
+local function syncDraftFromEditBox()
+    page:UpdateText(page.frame.EditBox.ScrollingEditBox:GetInputText())
+end
 
-function page:GetIconDataProvider()
-    if not self.iconDataProvider then
-        local dataProvider = CreateDataProvider()
+-- An empty box holds its placeholder as real text, so Insert would add to it
+function page:InsertAtCursor(text)
+    local scrollingEditBox = page.frame.EditBox.ScrollingEditBox
+    if scrollingEditBox:GetInputText() == "" then
+        page:SetEditBoxText(text)
+    else
+        scrollingEditBox:Insert(text)
+    end
+    syncDraftFromEditBox()
+end
 
-        local macroItems = {}
-        local macroItemIcons = {}
+function page:AppendLines(text)
+    local current = page.frame.EditBox.ScrollingEditBox:GetInputText()
+    page:SetEditBoxText(addon:AppendMacroLines(current, text))
+    syncDraftFromEditBox()
+end
 
-        GetMacroIcons(macroItems)
-        GetMacroItemIcons(macroItemIcons)
-
-        dataProvider:InsertTable(macroItems)
-        dataProvider:InsertTable(macroItemIcons)
-
-        self.iconDataProvider = dataProvider
+-- A click on the spell list while this page is open
+function page:ReceiveCatalogAction(entryType, entryId)
+    if page.recipePanel:ReceiveCatalogAction(entryType, entryId) then
+        return
     end
 
-    return self.iconDataProvider
+    local name = config:IsSpellEntryType(entryType) and entryId and libSpellbook:GetSpellNameTexture(entryId)
+    if name then
+        page:InsertAtCursor(name)
+    end
+end
+
+function page:BeginCatalogDrag(entryType, entryId)
+    page.recipePanel:BeginCatalogDrag(entryType, entryId)
+end
+
+function page:EndCatalogDrag()
+    page.recipePanel:EndCatalogDrag()
+end
+
+--[[-------------------------------------------------------------------
+--  Icons
+-------------------------------------------------------------------]] ---
+
+-- Icon lists can hold file IDs or bare file names; match IconDataProvider.lua
+local function normalizeIcon(texture)
+    local fileID = tonumber(texture)
+    if fileID then
+        return fileID
+    end
+    return [[INTERFACE\ICONS\]] .. texture
+end
+
+local function iconOf(data)
+    if type(data) == "table" then
+        return data.icon
+    end
+    return data
+end
+
+local function MacroIconButton_OnClick(button)
+    page:UpdateIcon(button.id)
+end
+
+local function MacroIconButton_OnEnter(button)
+    if not button.label then
+        return
+    end
+    local tooltip = config.ui.tooltip
+    tooltip:SetOwner(button, "ANCHOR_TOPLEFT")
+    tooltip:AddLine(button.label, 1, 1, 1)
+    tooltip:Show()
+end
+
+local function MacroIconButton_OnLeave()
+    config:HideTooltip()
+end
+
+function page:MacroIconButton_Initializer(button, data)
+    if not button.created then
+        button.created = true
+
+        button:SetScript("OnClick", MacroIconButton_OnClick)
+        button:SetScript("OnEnter", MacroIconButton_OnEnter)
+        button:SetScript("OnLeave", MacroIconButton_OnLeave)
+    end
+
+    local icon = iconOf(data)
+    button:SetNormalTexture(icon)
+    button.id = icon
+    button.label = type(data) == "table" and data.name or nil
+    button.SelectedTexture:SetShown(page.selectedButtonId == icon)
+end
+
+function page:BuildAllIcons()
+    local spellIcons, itemIcons = {}, {}
+    if GetLooseMacroIcons then
+        GetLooseMacroIcons(spellIcons)
+        GetLooseMacroItemIcons(itemIcons)
+    end
+    GetMacroIcons(spellIcons)
+    GetMacroItemIcons(itemIcons)
+
+    local icons = {}
+    for _, list in ipairs({ spellIcons, itemIcons }) do
+        for _, texture in ipairs(list) do
+            icons[#icons + 1] = normalizeIcon(texture)
+        end
+    end
+    return icons
+end
+
+local function lookupNamedIcon(name)
+    local spellIcon = C_Spell.GetSpellTexture(name)
+    if spellIcon then
+        return spellIcon
+    end
+    return C_Item.GetItemIconByID(name)
+end
+
+-- Icons for the spells and items that the macro text names
+function page:GetSuggestedIcons()
+    local results = {}
+    for _, name in ipairs(addon:GetMacroActionNames(page.draft and page.draft.text)) do
+        local isSlot = type(name) == "number"
+        local icon
+        if isSlot then
+            icon = GetInventoryItemTexture("player", name)
+        else
+            icon = lookupNamedIcon(name)
+        end
+
+        if icon then
+            local label = name
+            if isSlot then
+                label = L["Inventory slot %d"]:format(name)
+            end
+            results[#results + 1] = { icon = icon, name = label }
+        end
+    end
+    return results
+end
+
+-- Everything with a name and an icon that the search box can match
+function page:GetSearchCandidates()
+    if page.searchCandidates then
+        return page.searchCandidates
+    end
+
+    local candidates = {}
+    local function add(name, icon)
+        if name and icon then
+            candidates[#candidates + 1] = { name = name, icon = icon }
+        end
+    end
+
+    for _, entry in ipairs(libSpellbook:GetSpellCatalogEntries(0)) do
+        add(entry.name, entry.icon)
+    end
+
+    for _, entry in ipairs(libMacros:GetMacroCatalogEntries(0)) do
+        add(entry.name, entry.icon)
+    end
+
+    for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
+        local itemID = GetInventoryItemID("player", slot)
+        if itemID then
+            add(C_Item.GetItemNameByID(itemID), GetInventoryItemTexture("player", slot))
+        end
+    end
+
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info then
+                add(info.itemName, info.iconFileID)
+            end
+        end
+    end
+
+    page.searchCandidates = candidates
+    return candidates
+end
+
+function page:GetSearchResults(query)
+    local results = {}
+
+    local id = tonumber(query)
+    if id then
+        local spellIcon = C_Spell.GetSpellTexture(id)
+        if spellIcon then
+            results[#results + 1] = { icon = spellIcon, name = C_Spell.GetSpellName(id) or L["Spell ID %d"]:format(id) }
+        end
+        local itemIcon = C_Item.GetItemIconByID(id)
+        if itemIcon then
+            results[#results + 1] = { icon = itemIcon, name = C_Item.GetItemNameByID(id) or L["Item ID %d"]:format(id) }
+        end
+    end
+
+    for _, candidate in ipairs(page:GetSearchCandidates()) do
+        if addon:MacroSearchMatches(query, candidate.name) then
+            results[#results + 1] = candidate
+        end
+    end
+
+    return results
+end
+
+local function appendUniqueIcons(dest, seen, entries)
+    for _, entry in ipairs(entries) do
+        local icon = iconOf(entry)
+        if not seen[icon] then
+            seen[icon] = true
+            dest[#dest + 1] = entry
+        end
+    end
+end
+
+function page:SetIconSearchText(text)
+    local query = strtrim(text or "")
+    if query == "" then
+        query = nil
+        page.searchCandidates = nil
+    end
+    page.searchText = query
+    page:RefreshIcons()
+end
+
+-- Two copies of the full list. The copy not on screen gets the new suggested
+-- icons at its start with no listeners, then one swap redraws the grid once.
+function page:GetSpareIconsProvider()
+    if not page.iconProviders then
+        local icons = page:BuildAllIcons()
+        page.iconProviders = { CreateDataProvider(icons), CreateDataProvider(icons) }
+        page.numSuggestedIcons = { 0, 0 }
+    end
+    local shown = page.frame.iconScrollView:GetDataProvider()
+    local index = (shown == page.iconProviders[1]) and 2 or 1
+    return page.iconProviders[index], index
+end
+
+function page:RefreshIcons()
+    if not (page.frame and page.frame:IsShown()) then
+        return
+    end
+
+    local suggested = page:GetSuggestedIcons()
+    local keyParts = { page.searchText or "" }
+    for _, entry in ipairs(suggested) do
+        keyParts[#keyParts + 1] = tostring(entry.icon)
+    end
+    local key = table.concat(keyParts, "\001")
+    if key == page.iconsKey then
+        return
+    end
+    page.iconsKey = key
+
+    local scrollView = page.frame.iconScrollView
+    if page.searchText then
+        local entries, seen = {}, {}
+        appendUniqueIcons(entries, seen, suggested)
+        appendUniqueIcons(entries, seen, page:GetSearchResults(page.searchText))
+        page.frame.noIconMatches:SetShown(#entries == 0)
+        scrollView:SetDataProvider(CreateDataProvider(entries))
+        return
+    end
+
+    local provider, index = page:GetSpareIconsProvider()
+    local numOld = page.numSuggestedIcons[index]
+    if numOld > 0 then
+        provider:RemoveIndexRange(1, numOld)
+    end
+    for position, entry in ipairs(suggested) do
+        provider:InsertAtIndex(entry, position)
+    end
+    page.numSuggestedIcons[index] = #suggested
+
+    page.frame.noIconMatches:Hide()
+    scrollView:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
 end

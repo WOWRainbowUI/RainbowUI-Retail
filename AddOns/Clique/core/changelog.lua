@@ -23,6 +23,18 @@ addon.changelogPinned = nil
 -- hasn't seen yet (see ShouldAutoShowChangelog).
 addon.changelog = {
     {
+        version = "5.2.0",
+        date    = "2026-12-16",
+        items = {
+            "Key-based bindings on unit frames now always cast on the unit under the mouse.",
+            "Added icon search and macro recipes to the macro editor.",
+            "Added a 'Don't cast this while I am channeling a spell' option to spell bindings.",
+            "Added a 'Show only max rank spells' filter to the spell list.",
+            "Exported profiles from v5.2.0 and beyond can't be imported by older versions of Clique.",
+            "Added a German translation, and updated the zh-TW translations.",
+        },
+    },
+    {
         version  = "5.1.8",
         date     = "2026-12-02",
         autoShow = false,

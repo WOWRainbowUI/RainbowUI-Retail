@@ -44,6 +44,39 @@ function catalog:CreateEntry(entryType, orderIndex, name, icon, id, passive, off
     }
 end
 
+-- Ranks are the only spell subtext with a digit ("Rank 3"), so this works in any locale
+---@param subName string?
+---@return number?
+function catalog:GetSpellRankNumber(subName)
+    local digits = subName and subName:match("%d+")
+    return digits and tonumber(digits)
+end
+
+-- Keep one entry per ranked spell: its highest rank, in the place of its first rank
+---@param subNameFor fun(id: number): string?
+function catalog:KeepMaxRankSpells(catalogList, subNameFor)
+    local results, kept = {}, {}
+    for _, entry in ipairs(catalogList) do
+        local isSpell = entry.entryType == catalog.entryType.Spell or entry.entryType == catalog.entryType.Pet
+        -- Pet catalog entries can have a name but no spell ID
+        local hasRank = isSpell and entry.id ~= nil
+        local rank = hasRank and self:GetSpellRankNumber(subNameFor(entry.id))
+        local key = rank and (entry.entryType .. ":" .. entry.name)
+        local previous = key and kept[key]
+
+        if not previous then
+            results[#results + 1] = entry
+            if key then
+                kept[key] = { index = #results, rank = rank }
+            end
+        elseif rank > previous.rank then
+            results[previous.index] = entry
+            previous.rank = rank
+        end
+    end
+    return results
+end
+
 catalog.catalogType = {
     Spell = "SPELL",
     Pet = "PETSPELL",

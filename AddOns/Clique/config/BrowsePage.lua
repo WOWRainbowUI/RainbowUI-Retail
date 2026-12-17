@@ -483,7 +483,7 @@ function page:UPDATE_BROWSE_PAGE()
             id = bind,
             icon = addon:GetBindingIcon(bind),
             name = addon:GetBindingActionText(bind.type, bind),
-            text = addon:GetBindSetsDisplayText(bind),
+            text = addon:AppendBindingConditionText(addon:GetBindSetsDisplayText(bind), bind),
             bindingText = addon:GetBindingKeyComboText(bind),
         }
 

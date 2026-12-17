@@ -38,6 +38,9 @@ local WHERE_BIND_SETS = { frames = "default", anyunit = "hovercast", anywhere = 
 
 local UNITS_ANYWHERE_TOOLTIP = L["'Anywhere' bindings use your current target and/or self-cast rules, so they cannot differentiate between friendly or hostile units."]
 local LAST_SPEC_TOOLTIP = L["To use this binding in every specialization, select All."]
+local CHANNELING_SPELL_ONLY_TOOLTIP = L["Only spell bindings can use this. In a custom macro, use [nochanneling] instead."]
+local CHANNEL_SPELL_TITLE = L["Only while channeling this spell"]
+local CHANNEL_SPELL_TOOLTIP = L["Enter a spell name. Leave it empty to skip this binding while you channel any spell."]
 
 local CONTROL_SIZE = 22
 local CONTROL_INDENT = 10
@@ -75,6 +78,16 @@ end
 
 local function Control_OnLeave()
     config.ui.tooltip:Hide()
+end
+
+-- The summary's bind-set line can be cut off; the tooltip shows it in full
+local function BindSummary_OnEnter(summary)
+    local tooltip = config.ui.tooltip
+    tooltip:SetOwner(summary, "ANCHOR_RIGHT")
+    tooltip:AddLine(summary.Name:GetText(), 1, 1, 1)
+    tooltip:AddLine(summary.Text:GetText(), nil, nil, nil, true)
+    tooltip:AddLine(summary.BindingText:GetText(), nil, nil, nil, true)
+    tooltip:Show()
 end
 
 -- The result area shows one line; the tooltip has all of them
@@ -163,7 +176,7 @@ local function CreateInfoIcon(parent, anchor, tooltipTitle, tooltip)
     return icon
 end
 
-local function CreateSpecCheckbox(parent, idx)
+local function CreateCheckbox(parent, text, onToggle)
     local button = CreateFrame("CheckButton", nil, parent)
     button:SetSize(CONTROL_SIZE, CONTROL_SIZE)
     button:SetNormalAtlas("checkbox-minimal")
@@ -177,17 +190,23 @@ local function CreateSpecCheckbox(parent, idx)
     button.text:SetJustifyH("LEFT")
     button.text:SetWordWrap(false)
     button.text:SetPoint("LEFT", button, "RIGHT", 5, 0)
-    button.text:SetText(addon:GetTalentSpecName(idx) or L["Spec %d"]:format(idx))
+    button.text:SetText(text)
     button:SetHitRectInsets(0, -(button.text:GetStringWidth() + 5), 0, 0)
 
-    button.specIndex = idx
     button:SetMotionScriptsWhileDisabled(true)
     button:SetScript("OnEnter", Control_OnEnter)
     button:SetScript("OnLeave", Control_OnLeave)
     button:SetScript("OnClick", function(btn)
         PlaySound(btn:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
-        page:ToggleSpec(btn.specIndex, btn:GetChecked())
+        onToggle(btn:GetChecked())
     end)
+    return button
+end
+
+local function CreateSpecCheckbox(parent, idx)
+    local text = addon:GetTalentSpecName(idx) or L["Spec %d"]:format(idx)
+    local button = CreateCheckbox(parent, text, function(checked) page:ToggleSpec(idx, checked) end)
+    button.specIndex = idx
     return button
 end
 
@@ -244,6 +263,8 @@ function page:Initialize()
     frame.bindSummary.Icon:SetTexture(132212)
     frame.bindSummary:SetPoint("TOPLEFT", frame, "TOPLEFT", 15, -65)
     frame.bindSummary:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -15, -65)
+    frame.bindSummary:SetScript("OnEnter", BindSummary_OnEnter)
+    frame.bindSummary:SetScript("OnLeave", Control_OnLeave)
 
     frame.changeBinding = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.changeBinding:SetText(L["Change binding"])
@@ -367,6 +388,16 @@ function page:InitializeControls(frame)
     page.specRowStart, page.specRowWidth = page.specRadios[1], 0
     page:CreateSpecCheckboxes(addon:GetNumTalentSpecs())
 
+    -- Anchored in UpdateControls, below the last row of spec checkboxes
+    page.channelingHeading = CreateHeading(frame, L["Channeled spells"])
+    page.channelingCheckbox = CreateCheckbox(frame, L["Don't cast this while I am channeling a spell"], function(checked)
+        page:SetSkipWhileChanneling(checked)
+    end)
+    page.channelingCheckbox:SetPoint("TOPLEFT", page.channelingHeading, "BOTTOMLEFT", CONTROL_INDENT, -3)
+    page.channelingCheckbox.tooltipTitle = L["Don't cast this while I am channeling a spell"]
+    page.channelingCheckbox.tooltip = L["While you channel a spell, this binding does nothing, so it cannot interrupt the channel. The binding is run as a macro."]
+    page:InitializeChannelSpellBox(frame)
+
     frame.result = CreateFrame("Frame", nil, frame)
     frame.result:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 15, 34)
     frame.result:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -15, 34)
@@ -387,6 +418,50 @@ function page:InitializeControls(frame)
     frame.result:SetScript("OnEnter", Result_OnEnter)
     frame.result:SetScript("OnLeave", Control_OnLeave)
     frame.result:Hide()
+end
+
+function page:InitializeChannelSpellBox(frame)
+    local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("TOPLEFT", page.channelingCheckbox, "BOTTOMLEFT", CONTROL_SIZE + 5, -8)
+    label:SetText(L["Only this spell:"])
+    page.channelSpellLabel = label
+
+    local box = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    box:SetSize(180, 20)
+    box:SetPoint("LEFT", label, "RIGHT", 12, 0)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(100)
+
+    box.placeholder = box:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    box.placeholder:SetPoint("LEFT", 2, 0)
+    box.placeholder:SetText(L["Any spell"])
+
+    box:SetScript("OnTextChanged", function(me, userInput)
+        me.placeholder:SetShown(me:GetText() == "")
+        if userInput then
+            page:SetChannelSpellText(me:GetText())
+        end
+    end)
+    box:SetScript("OnEnterPressed", box.ClearFocus)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    box.tooltipTitle = CHANNEL_SPELL_TITLE
+    box.tooltip = CHANNEL_SPELL_TOOLTIP
+    box:SetScript("OnEnter", Control_OnEnter)
+    box:SetScript("OnLeave", Control_OnLeave)
+    page.channelSpellBox = box
+
+    local invalid = CreateFrame("Button", nil, frame)
+    invalid:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    invalid.text = invalid:CreateFontString(nil, "OVERLAY", "GameFontRed")
+    invalid.text:SetPoint("LEFT")
+    invalid.text:SetText(L["Invalid"])
+    invalid:SetSize(invalid.text:GetStringWidth(), 20)
+    invalid:EnableMouse(true)
+    invalid.tooltipTitle = L["Invalid"]
+    invalid:SetScript("OnEnter", Control_OnEnter)
+    invalid:SetScript("OnLeave", Control_OnLeave)
+    invalid:Hide()
+    page.channelSpellInvalid = invalid
 end
 
 -- Left to right, wrapping only when a (localized) spec name doesn't fit. Classic
@@ -482,6 +557,7 @@ function page:ResetPage()
     page.draftBinding = nil
     page.mode = nil
     page.choices = nil
+    page.channelSpellError = nil
     EndBindMode()
     page.frame.RemoveRankButton:Hide()
 end
@@ -496,6 +572,7 @@ function page:SetDraftFromTable(bind)
     for key, value in pairs(bind.sets or {}) do
         draft.sets[key] = value
     end
+    draft.conditions = addon:CopyBindingConditions(bind.conditions)
     page.draftBinding = draft
 end
 
@@ -505,6 +582,8 @@ local function ShowDraft(selectedBinding, mode)
     page.selectedBinding = selectedBinding
     page.mode = mode
     page.choices = addon:GetBindSetChoices(page.draftBinding.sets, addon:GetNumTalentSpecs())
+    page.channelSpellError = nil
+    page.channelSpellBox:SetText(addon:GetBindingChannelSpell(page.draftBinding) or "")
     page:UpdateEditPage()
     page:Show()
 end
@@ -582,6 +661,7 @@ function page:UpdateEditPage()
         icon = addon:GetBindingIcon(draft)
     end
     local text = next(draft.sets) and addon:GetBindSetsDisplayText(draft) or addon.BindSetChoiceText.where.disabled
+    text = addon:AppendBindingConditionText(text, draft)
     local bindingText = draft.key and addon:GetBindingKeyComboText(draft) or L["No binding set"]
 
     local dirty = false
@@ -589,7 +669,7 @@ function page:UpdateEditPage()
         dirty = true
         name = changed:format(name)
     end
-    if not addon:BindSetsEqual(orig.sets, draft.sets) then
+    if not addon:BindSetsEqual(orig.sets, draft.sets) or not addon:BindingConditionsEqual(orig, draft) then
         dirty = true
         text = changed:format(text)
     end
@@ -619,7 +699,8 @@ function page:UpdateEditPage()
 
     page.frame.RemoveRankButton:SetShown(draft.type == "spell" and draft.spellSubName ~= nil)
 
-    local valid = addon:BindingHasAction(draft) and (draft.key ~= nil)
+    local channelSpellInvalid = page.channelSpellError ~= nil and addon:BindingSkipsWhileChanneling(draft)
+    local valid = addon:BindingHasAction(draft) and (draft.key ~= nil) and not channelSpellInvalid
     page.frame.SaveButton:SetEnabled(dirty and valid)
     page.frame.editMacro:SetShown(draft.type == "macro" and not draft.macro)
 
@@ -675,6 +756,51 @@ function page:UpdateControls()
         SetControlEnabled(checkbox, not disabled and not isLastClear)
         checkbox.disabledTooltip = not disabled and isLastClear and LAST_SPEC_TOOLTIP or nil
     end
+
+    local channelingAnchor = showSpecs and page.specRowStart or page.whenRadios[1]
+    page.channelingHeading:ClearAllPoints()
+    page.channelingHeading:SetPoint("TOPLEFT", channelingAnchor, "BOTTOMLEFT", -CONTROL_INDENT, -8)
+
+    local isSpell = page.draftBinding.type == "spell"
+    local skipping = addon:BindingSkipsWhileChanneling(page.draftBinding)
+    local channeling = page.channelingCheckbox
+    channeling:SetChecked(not disabled and skipping)
+    SetControlEnabled(channeling, isSpell and not disabled)
+    channeling.disabledTooltip = not isSpell and CHANNELING_SPELL_ONLY_TOOLTIP or nil
+
+    local boxEnabled = isSpell and not disabled and skipping
+    local box = page.channelSpellBox
+    box:SetEnabled(boxEnabled)
+    box:SetAlpha(boxEnabled and 1 or 0.5)
+    page.channelSpellLabel:SetFontObject(boxEnabled and "GameFontHighlight" or "GameFontDisable")
+    if not boxEnabled then
+        box:ClearFocus()
+    end
+
+    local invalid = page.channelSpellInvalid
+    invalid.tooltip = page.channelSpellError
+    invalid:SetShown(boxEnabled and page.channelSpellError ~= nil)
+end
+
+-- Ticking the box with invalid text saves "any channel"; Save stays disabled until it is fixed
+function page:SetSkipWhileChanneling(skip)
+    local spell, errorText = addon:ParseChannelSpellText(page.channelSpellBox:GetText())
+    page.channelSpellError = errorText
+    if errorText then
+        spell = nil
+    end
+    addon:SetBindingSkipsWhileChanneling(page.draftBinding, skip, spell)
+    page:UpdateEditPage()
+end
+
+-- Invalid text keeps the draft's last valid spell; Save stays disabled until it is fixed
+function page:SetChannelSpellText(text)
+    local spell, errorText = addon:ParseChannelSpellText(text)
+    page.channelSpellError = errorText
+    if not errorText then
+        addon:SetBindingSkipsWhileChanneling(page.draftBinding, true, spell)
+    end
+    page:UpdateEditPage()
 end
 
 -- Shows how the draft would interact with the other bindings on its key, before Save
@@ -740,6 +866,10 @@ end
 
 function page:SaveButton_OnClick(self, button)
     local draft = page.draftBinding
+    -- Only spell bindings use conditions; drop any left from an earlier action
+    if draft.type ~= "spell" then
+        draft.conditions = nil
+    end
 
     if page.mode == pageMode.NEW then
         addon:AddBinding(draft)
@@ -755,6 +885,7 @@ function page:SaveButton_OnClick(self, button)
         end
         orig.key = draft.key
         orig.icon = draft.icon
+        orig.conditions = addon:CopyBindingConditions(draft.conditions)
     end
 
     addon:FireMessage("BINDINGS_CHANGED")
