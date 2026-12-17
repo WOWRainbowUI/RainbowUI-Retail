@@ -117,6 +117,7 @@ local settings = {
   ENABLE_SLUG_FLAG = {key = "enable_slug_flag_2", default = false, refresh = {addonTable.Constants.RefreshReason.MessageFont}},
 
   FADE_COMPLETELY = {key = "fade_completely", default = true},
+  UNFADE_ON_NEW_MESSAGE = {key = "unfade_on_new_message", default = true},
   FADED_ALPHA = {key = "faded_alpha", default = 0.5},
 
   SHORTEN_FORMAT = {key = "shorten_format", default = "none", refresh = {addonTable.Constants.RefreshReason.MessageModifier}},
@@ -133,6 +134,8 @@ local settings = {
   BUTTON_POSITION = {key = "button_position", default = "outside_left"},
   SHOW_BUTTONS = {key = "show_buttons", default = "unset"},
   SHOW_TABS = {key = "show_tabs_1", default = "always", refresh = {addonTable.Constants.RefreshReason.Tabs}},
+  TAB_PADDING = {key = "tab_padding", default = 30, refresh = {addonTable.Constants.RefreshReason.Tabs}},
+  TAB_SPACING = {key = "tab_spacing", default = 10, refresh = {addonTable.Constants.RefreshReason.Tabs}},
 
   WHISPER_SOUNDS = {key = "whisper_sounds", default = "first"},
 

@@ -144,10 +144,11 @@ local skinners = {
     tab:GetFontString():SetWordWrap(false)
     tab:GetFontString():SetNonSpaceWrap(false)
     local fsWidth
+    local tabPadding = addonTable.Config.Get(addonTable.Config.Options.TAB_PADDING)
     if tab.minWidth then
-      fsWidth = tab:GetFontString():GetUnboundedStringWidth() + addonTable.Constants.TabPadding
+      fsWidth = tab:GetFontString():GetUnboundedStringWidth() + tabPadding
     else
-      fsWidth = math.max(tab:GetFontString():GetUnboundedStringWidth(), not tab:GetText():find("|K") and addonTable.Constants.MinTabWidth or 70) + addonTable.Constants.TabPadding
+      fsWidth = math.max(tab:GetFontString():GetUnboundedStringWidth(), not tab:GetText():find("|K") and addonTable.Constants.MinTabWidth or 70) + tabPadding
     end
     tab:GetFontString():SetWidth(fsWidth)
     tab:SetWidth(fsWidth)
@@ -155,10 +156,11 @@ local skinners = {
       if not enableHooks then
         return
       end
+      local tabPadding = addonTable.Config.Get(addonTable.Config.Options.TAB_PADDING)
       if tab.minWidth then
-        fsWidth = tab:GetFontString():GetUnboundedStringWidth() + addonTable.Constants.TabPadding
+        fsWidth = tab:GetFontString():GetUnboundedStringWidth() + tabPadding
       else
-        fsWidth = math.max(tab:GetFontString():GetUnboundedStringWidth(), not tab:GetText():find("|K") and addonTable.Constants.MinTabWidth or 70) + addonTable.Constants.TabPadding
+        fsWidth = math.max(tab:GetFontString():GetUnboundedStringWidth(), not tab:GetText():find("|K") and addonTable.Constants.MinTabWidth or 70) + tabPadding
       end
       tab:GetFontString():SetWidth(fsWidth)
       tab:SetWidth(fsWidth)

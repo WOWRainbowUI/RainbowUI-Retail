@@ -70,8 +70,7 @@ function addonTable.Display.ChatFrameMixin:OnLoad()
     end
     self.TabsBar:ApplyFlashing(newMessages)
     self.ScrollingMessages:Render(newMessages)
-
-    if newMessages and newMessages > 0 and self.shouldFadeCompletely and not self.isFadingMessages and self.filterFunc then
+    if newMessages and newMessages > 0 and self.shouldFadeCompletely and not self.isFadingMessages and self.unfadeOnNewMessage and self.filterFunc then
       for i = 1, newMessages do
         if self.filterFunc(addonTable.Messages:GetMessageRaw(i)) then
           self.lastReshowTime = GetTime()
@@ -141,6 +140,8 @@ function addonTable.Display.ChatFrameMixin:OnLoad()
       self.ButtonsBar:Update()
     elseif settingName == addonTable.Config.Options.FADE_COMPLETELY then
       self.shouldFadeCompletely = addonTable.Config.Get(addonTable.Config.Options.FADE_COMPLETELY)
+    elseif settingName == addonTable.Config.Options.UNFADE_ON_NEW_MESSAGE then
+      self.unfadeOnNewMessage = addonTable.Config.Get(addonTable.Config.Options.UNFADE_ON_NEW_MESSAGE)
     elseif settingName == addonTable.Config.Options.FADED_ALPHA then
       self.fadedAlpha = addonTable.Config.Get(addonTable.Config.Options.FADED_ALPHA)
     elseif settingName == addonTable.Config.Options.ENABLE_MESSAGE_FADE then
@@ -153,6 +154,7 @@ function addonTable.Display.ChatFrameMixin:OnLoad()
   addonTable.Skins.AddFrame("ChatFrame", self)
 
   self.shouldFadeCompletely = addonTable.Config.Get(addonTable.Config.Options.FADE_COMPLETELY)
+  self.unfadeOnNewMessage = addonTable.Config.Get(addonTable.Config.Options.UNFADE_ON_NEW_MESSAGE)
   self.fadedAlpha = addonTable.Config.Get(addonTable.Config.Options.FADED_ALPHA)
   self.isFadingMessages = addonTable.Config.Get(addonTable.Config.Options.ENABLE_MESSAGE_FADE)
   self.messageFadeTime = addonTable.Config.Get(addonTable.Config.Options.MESSAGE_FADE_TIME)
@@ -162,6 +164,7 @@ function addonTable.Display.ChatFrameMixin:OnLoad()
   C_Timer.NewTicker(step, function()
     local alpha = self:GetAlpha()
     local editBoxActive = ChatFrame1EditBox:HasFocus()
+    local isUnfadeTriggered = self.ScrollingMessages:IsAnyShown() and self.unfadeOnNewMessage
     if issecretvalue(editBoxActive) then
       editBoxActive = ChatFrame1EditBox:IsShown()
     end
@@ -169,7 +172,7 @@ function addonTable.Display.ChatFrameMixin:OnLoad()
       or self:IsMouseOver()
       or self.ButtonsBar:IsMouseOver()
       or editBoxActive
-      or self.ScrollingMessages:IsAnyShown()
+      or isUnfadeTriggered
       or not self.ScrollingMessages:IsShown()
       or not self.isFadingMessages and GetTime() - self.lastReshowTime < self.messageFadeTime
     then
@@ -179,7 +182,7 @@ function addonTable.Display.ChatFrameMixin:OnLoad()
     elseif alpha < self.fadedAlpha then
       self:SetAlpha(math.min(alpha + step * 8, self.fadedAlpha))
     elseif self.shouldFadeCompletely then
-      if alpha > self.fadedAlpha and not self.ScrollingMessages:IsAnyShown() then
+      if alpha > self.fadedAlpha and not isUnfadeTriggered then
         local newAlpha = math.max(self.fadedAlpha, alpha - 1/3 * step)
         self:SetAlpha(newAlpha)
       end

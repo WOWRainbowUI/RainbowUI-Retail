@@ -47,17 +47,18 @@ end
 function addonTable.Display.TabsBarMixin:PositionTabs()
   self.dropdownTabs = {}
   local xOffset = 0
+  local tabSpacing = addonTable.Config.Get(addonTable.Config.Options.TAB_SPACING)
   for _, tab in ipairs(self.Tabs or {}) do
     if tab ~= self.dropdownTabButton then
       tab:SetPoint("BOTTOMLEFT", self, "TOPLEFT", xOffset, -22)
-      xOffset = xOffset + tab:GetWidth() + addonTable.Constants.TabSpacing
+      xOffset = xOffset + tab:GetWidth() + tabSpacing
     end
   end
-  if not addonTable.Config.Get(addonTable.Config.Options.FORCE_TAB_OVERFLOW) and xOffset - addonTable.Constants.TabSpacing > self.chatFrame:GetWidth() then
+  if not addonTable.Config.Get(addonTable.Config.Options.FORCE_TAB_OVERFLOW) and xOffset - tabSpacing > self.chatFrame:GetWidth() then
     local index = #self.Tabs - 1
     while xOffset + self.dropdownTabButton:GetWidth() > self.chatFrame:GetWidth() do
       local tab = self.Tabs[index]
-      xOffset = xOffset - tab:GetWidth() - addonTable.Constants.TabSpacing
+      xOffset = xOffset - tab:GetWidth() - tabSpacing
       tab:Hide()
       table.insert(self.dropdownTabs, 1, tab)
       index = index - 1

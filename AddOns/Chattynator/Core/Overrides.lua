@@ -104,12 +104,12 @@ function addonTable.Core.ApplyOverrides()
   end)
 
   local allowedEventsFrameAll = {
-    "UPDATE_CHAT_COLOR",
+    ["UPDATE_CHAT_COLOR"] = true,
   }
   local allowedEventsFrame1 = {
-    "CHAT_MSG_WHISPER",
-    --"CHAT_MSG_BN_WHISPER",
-    "CAUTIONARY_CHAT_MESSAGE",
+    ["CHAT_MSG_WHISPER"] = true,
+    ["CHAT_MSG_BN_WHISPER"] = true,
+    ["CAUTIONARY_CHAT_MESSAGE"] = not C_ChatInfo.InChatMessagingLockdown() and true or nil,
   }
 
   -- We delay unregistering so that the chat frame colours get applied properly,
@@ -117,7 +117,8 @@ function addonTable.Core.ApplyOverrides()
   local frame = CreateFrame("Frame")
   frame:RegisterEvent("PLAYER_ENTERING_WORLD")
   frame:RegisterEvent("VARIABLES_LOADED")
-  frame:SetScript("OnEvent", function(_, event)
+  frame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+  frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_ENTERING_WORLD" then
       frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
       C_Timer.After(0, function()
@@ -131,13 +132,13 @@ function addonTable.Core.ApplyOverrides()
             tab:RegisterEvent("UPDATE_CHAT_COLOR") -- Needed to prevent errors in OnUpdate from UIParent
             -- Workaround for addons trying to prevent messages showing in chat frame by unregistering and reregistering events
             hooksecurefunc(tab, "RegisterEvent", function(_, name)
-              if tabName == "ChatFrame1" and tIndexOf(allowedEventsFrame1, name) == nil or tabName ~= "ChatFrame1" and tIndexOf(allowedEventsFrameAll, name) == nil then
+              if tabName == "ChatFrame1" and allowedEventsFrame1[name] == nil or tabName ~= "ChatFrame1" and allowedEventsFrameAll[name] == nil then
                 tab:UnregisterEvent(name)
               end
             end)
           end
           if tabName == "ChatFrame1" then
-            for _, e in ipairs(allowedEventsFrame1) do
+            for e in pairs(allowedEventsFrame1) do
               if C_EventUtils.IsEventValid(e) then
                 tab:RegisterEvent(e)
               end
@@ -158,6 +159,15 @@ function addonTable.Core.ApplyOverrides()
       end)
     elseif event == "VARIABLES_LOADED" then
       C_CVar.SetCVar("whisperMode", "inline")
+    elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
+      local t, state = ...
+      if t == Enum.AddOnRestrictionType.Chat and state == Enum.AddOnRestrictionState.Activating then
+        allowedEventsFrame1["CHAT_MSG_BN_WHISPER"] = nil
+        ChatFrame1:UnregisterEvent("CHAT_MSG_BN_WHISPER")
+      elseif t == Enum.AddOnRestrictionType.Chat then
+        allowedEventsFrame1["CHAT_MSG_BN_WHISPER"] = true
+        ChatFrame1:RegisterEvent("CHAT_MSG_BN_WHISPER")
+      end
     end
   end)
 
