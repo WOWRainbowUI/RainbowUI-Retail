@@ -213,7 +213,6 @@ L["HIDE_CHAR_UNDER_THRESHOLD"] = "隱藏低於閾值的角色"
 L["HIDE_CHAR_UNDER_THRESHOLD_AMOUNT"] = "閾值"
 
 -- Currency
-L["SHOW_XP_BAR_BELOW_MAX_LEVEL"] = "未滿等時顯示經驗條"
 L["CLASS_COLORS_XP_BAR"] = "使用職業顏色"
 L["SHOW_TOOLTIPS"] = "顯示浮動提示資訊"
 L["TEXT_ON_RIGHT"] = "文字在右側"
