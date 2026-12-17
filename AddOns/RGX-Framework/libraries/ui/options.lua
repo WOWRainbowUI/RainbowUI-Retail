@@ -943,9 +943,15 @@ function UI:CreateAddonHeader(parent, opts)
     local hasAction = type(action) == "table" and type(action.onClick) == "function"
     if hasAction then
         local anchor = CreateFrame("Frame", nil, header)
-        local actionX = opts.hasCloseButton and -26 or rightX
+        -- Sit the action on the header's own 8px inner edge, the same inset
+        -- the accent line uses. The old -14 left a visible band to the right
+        -- of the 14px icon (reported as "too much space" after the shared
+        -- action landed). A panel that shows the Blizzard close control
+        -- still reserves its corner: the close spans 22px into the header.
+        local actionX = opts.hasCloseButton and -26 or -8
         anchor:SetSize(14, 14)
         anchor:SetPoint("RIGHT", header, "TOPRIGHT", actionX, -16)
+        header.actionSlot = anchor
         header.actionButton = self:CreateConfigButton(anchor, {
             point = "CENTER", relativePoint = "CENTER", x = 0, y = 0,
             width = 14, height = 14, icon = action.icon, texCoords = action.texCoords,
@@ -1195,6 +1201,7 @@ local function CreateOptionsPanel(UI, opts)
     panel._titleText = header._titleText
     panel._titleResolver = header._titleResolver
     panel._versionText = header._versionText
+    panel.headerActionSlot = header.actionSlot
     panel.headerActionButton = header.actionButton
     panel._websiteLink = header._websiteLink
     panel._authorLink = header._authorLink
