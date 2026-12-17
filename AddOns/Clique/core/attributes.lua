@@ -89,8 +89,31 @@ function addon:GetClickRoutingCombos()
     return combos
 end
 
+-- A spell binding run as a macro, for the 'stop casting' fix or for its conditions
+---@param global boolean building for the game-world button, not unit frames
+---@return string
+function addon:GetSpellMacroText(entry, global)
+    local conditions = self:GetBindingMacroConditions(entry)
+    -- The macro action ignores the button's unit, so on a unit frame @mouseover
+    -- supplies it. In the game world, 'global' bindings use normal targeting.
+    local useMouseover = not global or not entry.sets.global
+    if useMouseover then
+        table.insert(conditions, 1, "@mouseover")
+    end
+
+    local spellText = self:SpellTextWithSubName(entry)
+    local cast = "/cast " .. spellText
+    if #conditions > 0 then
+        cast = ("/cast [%s] %s"):format(table.concat(conditions, ","), spellText)
+    end
+    if self.settings.stopcastingfix then
+        return ("/click %s\n%s"):format(self.stopbutton.name, cast)
+    end
+    return cast
+end
+
 -- Emits the action attributes for one binding on one (remapped) suffix.
-local function emitBindingAction(self, entry, prefix, suffix, emitSet, emitRem)
+local function emitBindingAction(self, entry, global, prefix, suffix, emitSet, emitRem)
     if entry.type == "target" then
         emitSet(BindingAttr.Set(addon:AttributeName(prefix, "type", suffix), "target"))
         emitRem(BindingAttr.Clear(addon:AttributeName(prefix, "type", suffix)))
@@ -103,16 +126,8 @@ local function emitBindingAction(self, entry, prefix, suffix, emitSet, emitRem)
             emitSet(BindingAttr.Set(addon:AttributeName(prefix, "type", suffix), "togglemenu"))
         end
         emitRem(BindingAttr.Clear(addon:AttributeName(prefix, "type", suffix)))
-    elseif entry.type == "spell" and self.settings.stopcastingfix then
-        -- Implement the 'stop casting' fix
-        local macrotext
-        local spellText = self:SpellTextWithSubName(entry)
-        if entry.sets.global then
-            -- Do not include @mouseover
-            macrotext = string.format("/click %s\n/cast %s", self.stopbutton.name, spellText)
-        else
-            macrotext = string.format("/click %s\n/cast [@mouseover] %s", self.stopbutton.name, spellText)
-        end
+    elseif entry.type == "spell" and (self.settings.stopcastingfix or self:BindingHasConditions(entry)) then
+        local macrotext = self:GetSpellMacroText(entry, global)
         emitSet(BindingAttr.Set(addon:AttributeName(prefix, "type", suffix), "macro"))
         emitSet(BindingAttr.Set(addon:AttributeName(prefix, "macrotext", suffix), macrotext))
         emitRem(BindingAttr.Clear(addon:AttributeName(prefix, "type", suffix)))
@@ -340,7 +355,7 @@ function addon:BuildClickPlan(global, bindings)
         local entry, prefix, suffix = item.entry, item.prefix, item.suffix
         owner = entry
         local isKeyBinding = not self:GetMouseButtonNumber(entry)
-        local keyUsesMouseover = not global and isKeyBinding and self.settings.keyBindingMouseover
+        local keyUsesMouseover = not global and isKeyBinding
 
         for _, slot in ipairs(item.slots) do
             slot.phase = phaseFor(entry, slot.typeAttr)
@@ -360,7 +375,7 @@ function addon:BuildClickPlan(global, bindings)
                         needUnit(addon:AttributeName(prefix, "unit", slot.actionSuffix), phase)
                     end
                 elseif keyUsesMouseover then
-                    -- Experimental mode; see docs/bindings.md. "" is ATTRIBUTE_NOOP: it
+                    -- See docs/bindings.md. "" is ATTRIBUTE_NOOP: it
                     -- stops the useparent-unitsuffix lookup, so pets don't get "mouseoverpet".
                     for _, unitSuffix in ipairs({ suffix, slot.actionSuffix }) do
                         needUnit(addon:AttributeName(prefix, "unit", unitSuffix), phase, "mouseover")
@@ -371,7 +386,7 @@ function addon:BuildClickPlan(global, bindings)
                     emitSet(BindingAttr.Set(addon:AttributeName(prefix, slot.remap, suffix), slot.actionSuffix))
                     emitRem(BindingAttr.Clear(addon:AttributeName(prefix, slot.remap, suffix)))
                 end
-                emitBindingAction(self, entry, prefix, slot.actionSuffix, emitSet, emitRem)
+                emitBindingAction(self, entry, global, prefix, slot.actionSuffix, emitSet, emitRem)
             end
         end
     end

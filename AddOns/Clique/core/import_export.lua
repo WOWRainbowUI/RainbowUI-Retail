@@ -18,7 +18,9 @@ function addon:GetExportString()
         local serialized = C_EncodingUtil.SerializeJSON(data)
         local compressed = C_EncodingUtil.CompressString(serialized)
         local encoded = C_EncodingUtil.EncodeHex(compressed)
-        return string.format("CL02:%s", encoded)
+        -- CL03 marks profiles that may carry binding conditions, which a
+        -- Clique that only reads CL02 would import and silently ignore
+        return string.format("CL03:%s", encoded)
     else
         local serialized = LibSerialize:Serialize(data)
         local compressed = LibDeflate:CompressDeflate(serialized)
@@ -28,7 +30,7 @@ function addon:GetExportString()
     end
 end
 
-function addon:DecodeExportString(text)
+local function decodePayload(text)
     local header = string.sub(text, 1, 5)
     local payload = string.sub(text, 6, string.len(text))
 
@@ -43,10 +45,18 @@ function addon:DecodeExportString(text)
         return data
 
     -- Using C_EncodingUtil for speed and support
-    elseif header == "CL02:" then
+    elseif header == "CL02:" or header == "CL03:" then
         local decoded = C_EncodingUtil.DecodeHex(payload)
         local decompressed = C_EncodingUtil.DecompressString(decoded)
         local data = C_EncodingUtil.DeserializeJSON(decompressed)
         return data
     end
+end
+
+function addon:DecodeExportString(text)
+    local data = decodePayload(text)
+    if not self:BindingConditionsSupported(data) then
+        return
+    end
+    return data
 end

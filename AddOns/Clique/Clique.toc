@@ -2,7 +2,7 @@
 
 ## Title: Clique
 ## Author: Cladhaire
-## Version: v5.1.8-release
+## Version: v5.2.0-release
 ## Notes: Simply powerful click-casting interface
 ## Notes-ruRU: Простой и мощный интерфейс для привязки заклинаний к щелчку мыши.
 ## IconTexture: Interface\AddOns\Clique\images\icon_square_64.tga
@@ -11,11 +11,12 @@
 ## X-WoWI-ID: 5108
 ## X-Wago-ID: Mj6jLxGR
 
-## X-Localizations: enUS, enGB, ruRU, zhCN, zhTW
+## X-Localizations: enUS, enGB, deDE, koKR, ruRU, zhCN, zhTW
 ## X-CompatibleLocales: enUS, enGB, deDE, frFR, esES, esMX, zhCN, zhTW, koKR, ruRU
 
 AddonCore.lua
 i18n\Localization.enUS.lua
+i18n\Localization.deDE.lua
 i18n\Localization.koKR.lua
 i18n\Localization.ruRU.lua
 i18n\Localization.zhCN.lua
@@ -33,10 +34,12 @@ core/changelog.lua
 core/frame_registry.lua
 core/proxy_frames.lua
 core/bindings.lua
+core/binding_conditions.lua
 core/binding_attributes.lua
 core/attributes.lua
 core/binding_status.lua
 core/bindset_choices.lua
+core/macro_recipes.lua
 core/talents.lua
 core/utils.lua
 core/import_export.lua
@@ -54,6 +57,7 @@ catalog/PetCatalog.lua
 config/BindingConfig.lua
 config/BrowsePage.lua
 config/EditPage.lua
+config/MacroRecipePanel.lua
 config/EditMacroPage.lua
 config/ActionCatalogWindow.lua
 config/Utils.lua

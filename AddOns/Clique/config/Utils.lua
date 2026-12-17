@@ -44,6 +44,10 @@ function config:FitButtonToText(button, minWidth, ...)
     button:SetWidth(width)
 end
 
+function config:IsSpellEntryType(entryType)
+    return entryType == libCatalog.entryType.Spell or entryType == libCatalog.entryType.Pet
+end
+
 -- Return a table that contains the action attributes for an entry
 -- from the action catalog keyed by entryType and entryId
 function config:GetActionAttributes(entryType, entryId)
@@ -53,8 +57,10 @@ function config:GetActionAttributes(entryType, entryId)
     if entryType == libCatalog.entryType.Spell or entryType == libCatalog.entryType.Pet then
         local spellName, texture = libSpellbook:GetSpellNameTexture(entryId)
         local spellSubName = libSpellbook:GetSpellSubName(entryId)
+        -- With no rank, the client casts the highest rank the player knows
+        local dropRank = addon.settings.catalogMaxRankOnly and libCatalog:GetSpellRankNumber(spellSubName)
 
-        if spellSubName == "" then
+        if spellSubName == "" or dropRank then
             spellSubName = nil
         end
 

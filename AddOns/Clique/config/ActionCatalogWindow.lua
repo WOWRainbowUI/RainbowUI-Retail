@@ -252,6 +252,8 @@ local function ActionCatalogButton_OnClick(self, button)
     if config:InQuickbindMode() then
         local captured = addon:GetCapturedKey(button)
         window:AddNewBindingFromButton(self, captured)
+    elseif config:EditMacroPageShown() then
+        config.EditMacroPage:ReceiveCatalogAction(self.type, self.id)
     elseif config:EditPageShown() then
         local entryType = self.type
         local entryId = self.id
@@ -288,8 +290,35 @@ local function ActionCatalogButton_OnGamePadButtonDown(button, key)
     end
 end
 
+local function ActionCatalogButton_OnDragStart(self)
+    if config:EditMacroPageShown() then
+        config.EditMacroPage:BeginCatalogDrag(self.type, self.id)
+    end
+end
+
+local function ActionCatalogButton_OnDragStop()
+    if config:EditMacroPageShown() then
+        config.EditMacroPage:EndCatalogDrag()
+    end
+end
+
+-- The macro page needs clicks on release, so a drag does not also click
+function window:SetDragAndClickOnRelease(enabled)
+    for _, button in ipairs(window.frame.buttons) do
+        if enabled then
+            button:RegisterForClicks("AnyUp")
+            button:RegisterForDrag("LeftButton")
+        else
+            button:RegisterForClicks("AnyDown")
+            button:RegisterForDrag()
+        end
+    end
+end
+
 function window:ActionCatalogButton_Initialize(button)
     button:SetScript("OnClick", ActionCatalogButton_OnClick)
+    button:SetScript("OnDragStart", ActionCatalogButton_OnDragStart)
+    button:SetScript("OnDragStop", ActionCatalogButton_OnDragStop)
     button:SetScript("OnKeyDown", ActionCatalogButton_OnKeyDown)
     button:SetScript("OnMouseWheel", ActionCatalogButton_OnMouseWheel)
     button:SetScript("OnGamePadButtonDown", ActionCatalogButton_OnGamePadButtonDown)
@@ -496,6 +525,12 @@ function window:EnableCatalogFilter()
         rootDescription:CreateCheckbox(L["Include off-spec spells"],
             function() return window:FilterIncludesSetting("includeOffspec") end,
             function() window:SetFilterSetting("includeOffspec", not window:FilterIncludesSetting("includeOffspec")) end)
+        rootDescription:CreateCheckbox(L["Show only max rank spells"],
+            function() return addon.settings.catalogMaxRankOnly end,
+            function()
+                addon.settings.catalogMaxRankOnly = not addon.settings.catalogMaxRankOnly
+                window:CATALOG_FILTER_CHANGED()
+            end)
         rootDescription:CreateDivider()
         rootDescription:CreateCheckbox(L["Include global macros"],
             function() return window:FilterIncludesSetting("includeGlobalMacros") end,
@@ -555,6 +590,9 @@ function window:CATALOG_FILTER_CHANGED()
 
     local results = libCatalog:ApplyFilter(catalog, filter)
     -- addon:Printf("Applying filter has %d results", #results)
+    if addon.settings.catalogMaxRankOnly then
+        results = libCatalog:KeepMaxRankSpells(results, function(id) return libSpellbook:GetSpellSubName(id) end)
+    end
 
     window.results = results
     window:UPDATE_CATALOG_WINDOW()
@@ -599,8 +637,9 @@ function window:UPDATE_CATALOG_WINDOW()
 
             local spellSubName = libSpellbook:GetSpellSubName(spellId)
             local spellName = name
+            local hideRank = addon.settings.catalogMaxRankOnly and libCatalog:GetSpellRankNumber(spellSubName)
 
-            if spellSubName and spellSubName ~= "" then
+            if spellSubName and spellSubName ~= "" and not hideRank then
                 spellName = spellName .. " (" .. spellSubName .. ")"
             end
 

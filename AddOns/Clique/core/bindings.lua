@@ -17,6 +17,7 @@ local function bindingeq(a, b)
         return a.key == b.key
     elseif a.type == "spell" then
         return a.spell == b.spell and a.key == b.key and a.spellSubName == b.spellSubName
+            and addon:BindingConditionsEqual(a, b)
     elseif a.type == "macro" then
         return a.macrotext == b.macrotext and a.key == b.key
     elseif a.type == "item" then
@@ -67,6 +68,9 @@ end
 --     spell = "Healing Touch",
 --     macrotext = "/run Nature's Swiftness\n/cast [target=mouseover] Healing Touch",
 --     unit = "mouseover",
+--
+--     -- Optional conditions for spell bindings (core/binding_conditions.lua)
+--     conditions = { skipWhileChanneling = true },
 -- }
 function addon:AddBinding(entry)
     -- TODO: Check to see if the new binding conflicts with an existing binding

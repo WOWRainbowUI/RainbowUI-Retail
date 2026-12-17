@@ -33,8 +33,8 @@ addon.databaseDefaults = {
             boss = true,
         },
         stopcastingfix = false,
-        -- Experimental, off by default; see docs/bindings.md.
-        keyBindingMouseover = false,
+        -- Action catalog filter; unlike the other filters it persists and survives a reset.
+        catalogMaxRankOnly = false,
         -- Fires bindings on the "down", "up", or "both" edge of a click/keypress.
         clickDirection = "down",
         -- Frame->proxy transport: "click" or "macrotext". See docs/attributes.md.
@@ -49,6 +49,8 @@ addon.databaseDefaults = {
         dismissTargetMenuWarning = false,
         -- Removed in 5.1.0 (the beta editor became the edit page); kept reserved.
         -- betaBindingEditor = false,
+        -- Removed in 5.2.0 (key-based bindings always use the mouseover unit); kept reserved.
+        -- keyBindingMouseover = false,
     },
     profile = {
         bindings = {
