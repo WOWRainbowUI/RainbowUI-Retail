@@ -126,8 +126,8 @@ local BR = ns
 ---@field petLabelClasses? table<ClassName, boolean>
 ---@field useFelDomination? boolean
 ---@field warlockDemons? table<string, table<WarlockDemonKey, boolean>> Content row -> allowed demon keys
----@field warlockSacrificeDemons? table<string, table<WarlockDemonKey, boolean>> Talent group row -> the demon to sacrifice, at
----most one (WoW Forever)
+---@field warlockSacrificeDemons? table<string, table<SacrificeDemonKey, boolean>> Talent group row -> the demon to
+---sacrifice, exactly one (WoW Forever)
 ---@field warlockStones? table<string, table<string, boolean>> Talent group row -> the picked stone, at most one (WoW
 ---Forever)
 ---@field warlockWrongDemon? boolean
@@ -1865,11 +1865,9 @@ local function GenerateTestEntries()
                     raidIndex = raidIndex + 1
                 elseif category == "pet" then
                     FillSampleEntry(entry, buff, nil)
-                    if BR.IsMissingPetReminder(buff) and BR.PetHelpers then
-                        local actions = BR.PetHelpers.GetPetActions(playerClass)
-                        if actions and #actions > 0 then
-                            entry.petActions = actions
-                        end
+                    local actions = BR.PetHelpers.GetBuffPetActions(buff, playerClass)
+                    if actions and #actions > 0 then
+                        entry.petActions = actions
                     end
                 else
                     -- The first buff that can expire previews the expiration countdown.

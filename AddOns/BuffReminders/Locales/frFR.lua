@@ -413,10 +413,6 @@ L["Display.SnoozeChat.Rest"] =
 L["Display.UnsnoozeChat"] = "Les rappels en veille sont de nouveau affichés."
 L["Display.LoginFirstInstall"] =
     "Merci pour l'installation ! Tapez |cFFFFD100/br unlock|r pour déplacer l'affichage des buffs, ou utilisez le bouton en bas du panneau d'options |cFFFFD100/br|r."
-L["Display.LoginSnooze"] =
-    "Faites un clic droit sur une icône de rappel pour la mettre en veille ou ouvrir ses paramètres. Tapez |cFFFFD100/br snooze|r pour mettre tous les rappels en veille, ou pour mettre fin à toutes les veilles."
-L["Display.LoginCasterName"] =
-    "Les buffs externes peuvent maintenant afficher qui a lancé chaque buff. Activez-le dans |cFFFFD100/br|r > Catégories > Buffs externes."
 
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
@@ -805,7 +801,7 @@ L["DriveBy.EmoteDefault"] = "donne {spell} à {name}. Amuse-toi bien !"
 L["BuffPanel.WarlockDemon.Warn"] = "Avertir quand un autre démon est invoqué"
 L["BuffPanel.WarlockDemon.Hint"] = "Une ligne vide autorise tous les démons."
 L["BuffPanel.SacrificeDemon.Hint"] =
-    "Choisissez le démon à sacrifier dans chaque groupe de talents. Si un autre démon est invoqué, le clic invoque d'abord celui-ci. Une ligne vide utilise votre démon préféré."
+    "Choisissez le démon à sacrifier dans chaque groupe de talents. Si un autre démon est invoqué, le clic invoque d'abord celui-ci."
 L["BuffPanel.WarlockDemon.World"] = "Monde"
 L["BuffPanel.WarlockDemon.Dungeon.Desc"] = "Couvre aussi les scénarios et les gouffres."
 L["BuffPanel.WarlockDemon.Felguard"] = "Démonologie invoque toujours le gangregarde si le talent est pris."
@@ -877,7 +873,6 @@ L["Options.MasqueNote"] = "Le zoom et la bordure sont gérés par Masque"
 -- ============================================================================
 -- OPTIONS: SETTINGS TAB
 -- ============================================================================
-L["Options.ShowLoginMessages"] = "Afficher les messages de connexion"
 L["Options.ShowMinimapButton"] = "Afficher le bouton de la minicarte"
 L["Options.Language"] = "Langue"
 L["Options.Language.Auto"] = "Auto (client du jeu)"

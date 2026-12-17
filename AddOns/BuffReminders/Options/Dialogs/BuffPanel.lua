@@ -1474,7 +1474,7 @@ local SPECIAL_SECTIONS = {
             AddSpecialCheckbox(layout, {
                 label = L["BuffPanel.WarlockDemon.Warn"],
                 get = function()
-                    return BR.Config.Get("defaults.warlockWrongDemon") ~= false
+                    return BR.Config.Get("defaults.warlockWrongDemon")
                 end,
                 onChange = function(checked)
                     BR.Config.Set("defaults.warlockWrongDemon", checked)
@@ -1533,12 +1533,14 @@ local SPECIAL_SECTIONS = {
 
     demonicSacrifice = {
         build = function(layout)
+            local choices = WarlockDemonGridChoices()
+            choices[#choices + 1] = BR.NoSacrificeChoice
             AddContentGrid(
                 layout,
                 "warlockSacrificeDemons",
                 L["BuffPanel.SacrificeDemon.Hint"],
-                WarlockDemonGridChoices(),
-                "atMostOne",
+                choices,
+                "exactlyOne",
                 TALENT_GROUP_ROWS
             )
         end,

@@ -1,19 +1,25 @@
 # BuffReminders
 
-## [v7.3.4](https://github.com/zerbiniandrea/BuffReminders/tree/v7.3.4) (2026-12-14)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.3.3...v7.3.4) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
+## [v7.3.5](https://github.com/zerbiniandrea/BuffReminders/tree/v7.3.5) (2026-12-16)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.3.4...v7.3.5) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### New Features ✨
 
-- **Consumables:** shorten the stat labels of consumables so they fit inside the icon
 - **WoW Forever:**
-  - **Buffs:** add a Headmaster's Charge reminder while you have the staff equipped
+  - **Camp:** dismount before you sit when you click the camp reminder
+  - **Warlock:** add a No sacrifice choice to the Demonic Sacrifice settings
 
 ### Bug Fixes 🐛
 
-- **Settings:** keep the settings drawer still while you change a value that its link shows
+- **Pets:** summon your remembered demon when the demon row of the content is empty
+- **WoW Forever:**
+  - **Warlock:** show the pet reminders in combat for Soul Link warlocks without Demonic Pact
+
+### Localization 🌐
+
+- Updated translations: zhTW
 
 ### Other Changes 🔧
 
-- 2 internal changes (code cleanup, build and docs). The full changelog lists each one.
+- 3 internal changes (code cleanup, build and docs). The full changelog lists each one.
 
