@@ -1,5 +1,5 @@
-## Interface: 120107
-## Version: 1.7.6
+## Interface: 120107, 120200
+## Version: 1.7.7
 ## Title: Waypoint UI
 ## Title-zhCN: Waypoint UI 光柱追踪
 ## Notes: An in-world waypoint and pinpoint to show relevant information directly in world-space.
@@ -16,11 +16,9 @@
 ## Category-zhTW: 地圖
 
 packages\packages.xml
-
 Fonts.lua
 Preload.lua
 Locales\Locales.xml
-
 Code\SharedUtil.lua
 Code\SharedUI.lua
 Code\UIWidgets.lua
@@ -31,5 +29,4 @@ Code\Navigation\Navigation.xml
 Code\Settings\Settings.xml
 Code\SupportedAddons\SupportedAddons.xml
 Code\Map\Map.xml
-
 API.lua
