@@ -33,6 +33,7 @@ function AuctionatorConfigMoneyInputMixin:SetAmount(value)
   self.MoneyInput:SetAmount(value)
   self.MoneyInput.GoldBox:SetCursorPosition(0)
   self.MoneyInput.SilverBox:SetCursorPosition(0)
+  self.MoneyInput.CopperBox:SetCursorPosition(0)
 end
 
 function AuctionatorConfigMoneyInputMixin:Clear()

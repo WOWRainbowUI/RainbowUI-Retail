@@ -1,7 +1,8 @@
 # Auctionator
 
-## [359](https://github.com/TheMouseNest/Auctionator/tree/359) (2026-12-06)
-[Full Changelog](https://github.com/TheMouseNest/Auctionator/compare/358...359) 
+## [360](https://github.com/TheMouseNest/Auctionator/tree/360) (2026-12-16)
+[Full Changelog](https://github.com/TheMouseNest/Auctionator/compare/359...360) 
 
-- Fix for number keys in database as day key  
-- Finally fix that off by one error for professions recipe AH searches  
+- Modern: Fix visibility of copper in undercut amount setting  
+- Fix first time initialisation issue  
+- Serialize price database on auction house close where possible to avoid timeouts  
