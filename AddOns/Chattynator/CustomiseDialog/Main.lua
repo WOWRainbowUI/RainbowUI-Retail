@@ -323,38 +323,17 @@ local function SetupGeneral(parent)
   return container
 end
 
-local function SetupLayout(parent)
+local function SetupCommonLayoutOptions(parent)
   local container = CreateFrame("Frame", nil, parent)
 
   local allFrames = {}
-
-  local showTabs = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.SHOW_TABS, function(value)
-    return addonTable.Config.Get(addonTable.Config.Options.SHOW_TABS) == value
-  end, function(value)
-    addonTable.Config.Set(addonTable.Config.Options.SHOW_TABS, value)
-  end)
-  showTabs:SetPoint("TOP")
-  do
-    local entries = {
-      addonTable.Locales.ALWAYS,
-      addonTable.Locales.MOUSEOVER,
-      addonTable.Locales.NEVER,
-    }
-    local values = {
-      "always",
-      "hover",
-      "never",
-    }
-    showTabs:Init(entries, values)
-  end
-  table.insert(allFrames, showTabs)
 
   local showButtons = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.SHOW_BUTTONS, function(value)
     return addonTable.Config.Get(addonTable.Config.Options.SHOW_BUTTONS) == value
   end, function(value)
     addonTable.Config.Set(addonTable.Config.Options.SHOW_BUTTONS, value)
   end)
-  showButtons:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  showButtons:SetPoint("TOP")
   do
     local entries = {
       addonTable.Locales.ALWAYS,
@@ -375,7 +354,7 @@ local function SetupLayout(parent)
   end, function(value)
     addonTable.Config.Set(addonTable.Config.Options.BUTTON_POSITION, value)
   end)
-  buttonPositionDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  buttonPositionDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
   do
     local entries = {
       addonTable.Locales.LEFT_OUTSIDE,
@@ -397,6 +376,90 @@ local function SetupLayout(parent)
   end
   table.insert(allFrames, buttonPositionDropdown)
 
+  local showTabs = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.SHOW_TABS, function(value)
+    return addonTable.Config.Get(addonTable.Config.Options.SHOW_TABS) == value
+  end, function(value)
+    addonTable.Config.Set(addonTable.Config.Options.SHOW_TABS, value)
+  end)
+  showTabs:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  do
+    local entries = {
+      addonTable.Locales.ALWAYS,
+      addonTable.Locales.MOUSEOVER,
+      addonTable.Locales.NEVER,
+    }
+    local values = {
+      "always",
+      "hover",
+      "never",
+    }
+    showTabs:Init(entries, values)
+  end
+  table.insert(allFrames, showTabs)
+
+  local tabPadding = addonTable.CustomiseDialog.Components.GetSlider(container, addonTable.Locales.TAB_PADDING, 1, 30, function(x) return string.format("%spx", x) end, function(value)
+  addonTable.Config.Set(addonTable.Config.Options.TAB_PADDING, value)
+  end)
+  tabPadding.option = addonTable.Config.Options.TAB_PADDING
+  tabPadding:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
+  table.insert(allFrames, tabPadding)
+
+  local tabSpacing = addonTable.CustomiseDialog.Components.GetSlider(container, addonTable.Locales.TAB_SPACING, 1, 20, function(x) return string.format("%spx", x) end, function(value)
+  addonTable.Config.Set(addonTable.Config.Options.TAB_SPACING, value)
+  end)
+  tabSpacing.option = addonTable.Config.Options.TAB_SPACING
+  tabSpacing:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
+  table.insert(allFrames, tabSpacing)
+
+  local fadedAlpha
+  local fadeChatCompletely = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.FADE_WHEN_NOT_IN_USE, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.FADE_COMPLETELY, state)
+  end)
+  fadeChatCompletely.option = addonTable.Config.Options.FADE_COMPLETELY
+  fadeChatCompletely:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  table.insert(allFrames, fadeChatCompletely)
+
+  fadedAlpha = addonTable.CustomiseDialog.Components.GetSlider(container, addonTable.Locales.FADED_TRANSPARENCY, 0, 100, function(x) return string.format("%s%%", x) end, function(value)
+    addonTable.Config.Set(addonTable.Config.Options.FADED_ALPHA, 1 - value / 100)
+  end)
+  fadedAlpha:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
+  table.insert(allFrames, fadedAlpha)
+
+  local newMessagesUnfade = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.UNFADE_ON_NEW_MESSAGE, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.UNFADE_ON_NEW_MESSAGE, state)
+  end)
+  newMessagesUnfade.option = addonTable.Config.Options.UNFADE_ON_NEW_MESSAGE
+  newMessagesUnfade:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
+  table.insert(allFrames, newMessagesUnfade)
+
+  local locked = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.LOCK_CHAT, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.LOCKED, state)
+  end)
+  locked.option = addonTable.Config.Options.LOCKED
+  locked:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  table.insert(allFrames, locked)
+
+  container:SetScript("OnShow", function()
+    fadedAlpha:SetValue((1 - addonTable.Config.Get(addonTable.Config.Options.FADED_ALPHA))* 100)
+    for _, f in ipairs(allFrames) do
+      if f.SetValue then
+        if f.option then
+          f:SetValue(addonTable.Config.Get(f.option))
+        elseif f.DropDown then
+          f:SetValue()
+        end
+      end
+    end
+  end)
+
+  return container
+end
+
+local function SetupEditBoxLayoutOptions(parent)
+  local container = CreateFrame("Frame", nil, parent)
+
+  local allFrames = {}
+
   local editBoxHorizontalOffset, editBoxWidth
   local editBoxPositionDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.EDIT_BOX_POSITION, function(value)
     return addonTable.Config.Get(addonTable.Config.Options.EDIT_BOX_POSITION) == value
@@ -410,7 +473,7 @@ local function SetupLayout(parent)
       editBoxWidth:Show()
     end
   end)
-  editBoxPositionDropdown:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
+  editBoxPositionDropdown:SetPoint("TOP")
   do
     local entries = {
       addonTable.Locales.BOTTOM,
@@ -468,30 +531,7 @@ local function SetupLayout(parent)
   editBoxVerticalOffset.option = addonTable.Config.Options.EDIT_BOX_VERTICAL_OFFSET
   editBoxVerticalOffset:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
   table.insert(allFrames, editBoxVerticalOffset)
-
-  local fadedAlpha
-  local fadeChatCompletely = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.FADE_WHEN_NOT_IN_USE, 28, function(state)
-    addonTable.Config.Set(addonTable.Config.Options.FADE_COMPLETELY, state)
-  end)
-  fadeChatCompletely.option = addonTable.Config.Options.FADE_COMPLETELY
-  fadeChatCompletely:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
-  table.insert(allFrames, fadeChatCompletely)
-
-  fadedAlpha = addonTable.CustomiseDialog.Components.GetSlider(container, addonTable.Locales.FADED_TRANSPARENCY, 0, 100, function(x) return string.format("%s%%", x) end, function(value)
-    addonTable.Config.Set(addonTable.Config.Options.FADED_ALPHA, 1 - value / 100)
-  end)
-  fadedAlpha:SetPoint("TOP", allFrames[#allFrames], "BOTTOM")
-  table.insert(allFrames, fadedAlpha)
-
-  local locked = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.LOCK_CHAT, 28, function(state)
-    addonTable.Config.Set(addonTable.Config.Options.LOCKED, state)
-  end)
-  locked.option = addonTable.Config.Options.LOCKED
-  locked:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
-  table.insert(allFrames, locked)
-
   container:SetScript("OnShow", function()
-    fadedAlpha:SetValue((1 - addonTable.Config.Get(addonTable.Config.Options.FADED_ALPHA))* 100)
     for _, f in ipairs(allFrames) do
       if f.SetValue then
         if f.option then
@@ -501,6 +541,54 @@ local function SetupLayout(parent)
         end
       end
     end
+  end)
+
+  return container
+end
+
+local function SetupLayout(parent)
+  local container = CreateFrame("Frame", nil, parent)
+
+  local commonContainer = SetupCommonLayoutOptions(container)
+  local editBoxContainer = SetupEditBoxLayoutOptions(container)
+
+  local tabContainers = {
+    {name = addonTable.Locales.COMMON, container = commonContainer},
+    {name = addonTable.Locales.EDIT_BOX, container = editBoxContainer},
+  }
+
+  local Tabs = {}
+  local lastTab
+  for _, setup in ipairs(tabContainers) do
+    local tabContainer = setup.container
+    tabContainer:SetPoint("TOPLEFT", addonTable.Constants.ButtonFrameOffset, -45)
+    tabContainer:SetPoint("BOTTOMRIGHT")
+
+    local tabButton = addonTable.CustomiseDialog.Components.GetTab(container, setup.name)
+    if lastTab then
+      tabButton:SetPoint("LEFT", lastTab, "RIGHT", 5, 0)
+    else
+      tabButton:SetPoint("TOPLEFT", 0 + addonTable.Constants.ButtonFrameOffset + 5, 0)
+    end
+    lastTab = tabButton
+    tabContainer.button = tabButton
+    tabButton:SetScript("OnClick", function()
+      for _, c in ipairs(tabContainers) do
+        PanelTemplates_DeselectTab(c.container.button)
+        c.container:Hide()
+      end
+      PanelTemplates_SelectTab(tabButton)
+      tabContainer:Show()
+    end)
+    tabContainer:Hide()
+
+    table.insert(Tabs, tabButton)
+  end
+  container.Tabs = Tabs
+  PanelTemplates_SetNumTabs(container, #container.Tabs)
+
+  container:SetScript("OnShow", function()
+    Tabs[1]:Click()
   end)
 
   return container
