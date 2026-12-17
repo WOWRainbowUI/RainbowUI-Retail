@@ -1,6 +1,6 @@
 ## Interface: 120107, 16001, 50504, 38000, 20506, 11508, 11509
 ## Title: Auctionator
-## Version: 359
+## Version: 360
 ## Author: plusmouse, Borjamacare
 ## X-Website: https://www.curseforge.com/wow/addons/auctionator
 ## X-Category: Auction/Economy
@@ -30,17 +30,12 @@
 
 Libs\Manifest.xml
 Libs_ModernAH\Manifest.xml [AllowLoadGameType cata, mists, mainline]
-
 Patches\TaintLess.xml [AllowLoadGameType vanilla, tbc, wrath]
-
 Locales\Manifest.xml
-
 Imports_ModernAH\Manifest.xml [AllowLoadGameType cata, mists, mainline]
 Assets_ModernAH.xml [AllowLoadGameType cata, mists, mainline]
-
 Assets_LegacyAH.xml [AllowLoadGameType vanilla, tbc, wrath]
 Imports_LegacyAH\Manifest.xml [AllowLoadGameType vanilla, tbc, wrath]
-
 Source\Manifest.xml
 Source_Mainline\Manifest.xml [AllowLoadGameType mainline]
 Source_Retail\Enchant\Manifest.xml [AllowLoadGameType standard]
@@ -49,11 +44,9 @@ Source_Classic\Prospect\Manifest.xml [AllowLoadGameType camelot][ExcludeLoadGame
 Source_Classic\Mill\Manifest.xml [AllowLoadGameType camelot][ExcludeLoadGameType classic, standard]
 Source_Classic\Manifest.xml [AllowLoadGameType classic]
 Source_ModernAH\Manifest.xml [AllowLoadGameType cata, mists, mainline]
-
 Source_Vanilla\Manifest.xml [AllowLoadGameType vanilla, tbc, wrath]
 Data_Vanilla\Suffixes.lua [AllowLoadGameType vanilla, tbc, wrath]
 Source_LegacyAH\Manifest.xml [AllowLoadGameType vanilla, tbc, wrath]
-
 Source_TBC\Constants\Main.lua [AllowLoadGameType tbc, wrath]
 Source_Forever\Constants.lua [AllowLoadGameType camelot][ExcludeLoadGameType classic, standard]
 Data_Forever\Suffixes.lua [AllowLoadGameType camelot][ExcludeLoadGameType classic, standard]

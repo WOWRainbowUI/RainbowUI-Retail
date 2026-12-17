@@ -110,10 +110,7 @@ function Auctionator.Variables.InitializeDatabase()
   local realm = Auctionator.Variables.GetConnectedRealmRoot()
   Auctionator.State.CurrentRealm = realm
 
-  local function PartsSerialize(realm)
-    if AUCTIONATOR_PRICE_DATABASE[realm].serialized then
-      return
-    end
+  local function GetDBParts(realm)
     local parts = {{}}
     local counter = 10000
     for key, value in pairs(AUCTIONATOR_PRICE_DATABASE[realm]) do
@@ -124,6 +121,14 @@ function Auctionator.Variables.InitializeDatabase()
       end
       parts[#parts][key] = value
     end
+
+    return parts
+  end
+  local function PartsSerialize(realm)
+    if AUCTIONATOR_PRICE_DATABASE[realm].serialized then
+      return
+    end
+    local parts = GetDBParts(realm)
     for i = 1, #parts do
       parts[i] = C_EncodingUtil.SerializeCBOR(parts[i])
     end
@@ -133,8 +138,45 @@ function Auctionator.Variables.InitializeDatabase()
 
   local frame = CreateFrame("Frame")
   frame:RegisterEvent("PLAYER_LOGOUT")
-  frame:SetScript("OnEvent", function()
-    PartsSerialize(realm)
+  frame:RegisterEvent("AUCTION_HOUSE_SHOW")
+  frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
+  local pendingParts
+  local readyParts
+  if AUCTIONATOR_PRICE_DATABASE and AUCTIONATOR_PRICE_DATABASE[realm] and AUCTIONATOR_PRICE_DATABASE[realm].serialized then
+    readyParts = AUCTIONATOR_PRICE_DATABASE[realm]
+  end
+  frame:SetScript("OnEvent", function(_, eventName)
+    if eventName == "AUCTION_HOUSE_SHOW" then
+      pendingParts = nil
+      readyParts = nil
+    elseif eventName == "AUCTION_HOUSE_CLOSED" then
+      pendingParts = GetDBParts(realm)
+      readyParts = {serialized = true}
+      local index = 1
+      local ticker
+      ticker = C_Timer.NewTicker(0, function()
+        if not pendingParts then
+          ticker:Cancel()
+          return
+        end
+        readyParts[index] = C_EncodingUtil.SerializeCBOR(pendingParts[index])
+        index = index + 1
+        if index > #pendingParts then
+          pendingParts = nil
+        end
+      end, #pendingParts)
+    elseif eventName == "PLAYER_LOGOUT" then
+      if readyParts and (not pendingParts or #pendingParts == #readyParts) then
+        AUCTIONATOR_PRICE_DATABASE[realm] = readyParts
+      elseif readyParts then
+        for i = #readyParts, #pendingParts do
+          readyParts[i] = C_EncodingUtil.SerializeCBOR(pendingParts[i])
+        end
+        AUCTIONATOR_PRICE_DATABASE[realm] = readyParts
+      else
+        PartsSerialize(realm)
+      end
+    end
   end)
 
   -- Check for current realm and initialize if not present
