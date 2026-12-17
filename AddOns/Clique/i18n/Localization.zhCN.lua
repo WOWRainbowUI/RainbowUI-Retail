@@ -234,7 +234,6 @@ local baseLocale = {
     ["|cffFF4800No macros with name '%s' exists"] = "|cffFF4800不存在名为 '%s' 的宏",
 }
 
-addon:RegisterLocale('zhCN', baseLocale)
 
 baseLocale["%d/%d characters used"] = "已使用 %d/%d 个字符"
 baseLocale["A spell name can only use letters, numbers, spaces, apostrophes (') and hyphens (-)."] = "法术名称只能使用字母、数字、空格、单引号 (') 和连字符 (-)。"
@@ -291,3 +290,5 @@ baseLocale["Experimental, for testing only. Key-based bindings on unit frames ta
 baseLocale["Added an experimental 'Use mouseover unit' option, to see if it can resolve some issues folks are experiencing with key-based binds going to the wrong target"] = "新增实验性的“使用鼠标指向单位”选项，测试是否能解决键盘绑定施放到错误目标的问题。"
 baseLocale["Fix an issue with missing font glyphs"] = "修复部分字体缺字的问题"
 baseLocale["Update TOC for Retail 12.1.7."] = "更新正式服 12.1.7 的 TOC 信息。"
+
+addon:RegisterLocale('zhCN', baseLocale)
