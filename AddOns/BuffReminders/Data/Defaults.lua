@@ -93,7 +93,6 @@ end
 ---@field bronzeHideInCombat boolean
 ---@field druidIgnoreTravelForm boolean
 ---@field optionsPanelZoom? number Percent. nil: the default for the screen height
----@field showLoginMessages boolean
 ---@field requestBuffInChat boolean
 ---@field chatRequestCooldown boolean
 ---@field chatRequestMessages table<string, string>
@@ -137,7 +136,6 @@ BR.defaults = {
     petPassiveOnlyInCombat = false,
     bronzeHideInCombat = false,
     druidIgnoreTravelForm = true, -- hide the wrong form reminder in travel form or on a mount
-    showLoginMessages = true,
     requestBuffInChat = true,
     chatRequestCooldown = true,
     chatRequestMessages = {},
@@ -293,8 +291,8 @@ BR.defaults = {
                 pvp = { succubus = true, incubus = true, felhunter = true },
             },
         }),
-        -- The demon to sacrifice in each talent group (WoW Forever), at most one.
-        -- The Imp gives +Shadow damage and costs no Soul Shard. An empty row uses the preferred demon.
+        -- The demon to sacrifice in each talent group (WoW Forever), exactly one.
+        -- The Imp gives +Shadow damage and costs no Soul Shard. A row saved empty uses the preferred demon.
         warlockSacrificeDemons = BR.ByClient({
             retail = BR.NONE,
             forever = { spec1 = { imp = true }, spec2 = { imp = true } },

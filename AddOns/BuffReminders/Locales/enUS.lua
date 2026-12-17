@@ -437,12 +437,6 @@ english["Display.SnoozeChat.Rest"] = "%s: snoozed until you leave this rest area
 english["Display.UnsnoozeChat"] = "Snoozed reminders show again."
 english["Display.LoginFirstInstall"] =
     "Thanks for installing! Type |cFFFFD100/br unlock|r to move the buff display, or use the button at the bottom of the |cFFFFD100/br|r options panel."
-english["Display.LoginSnooze"] =
-    "Right-click a reminder icon to snooze it or to open its settings. Type |cFFFFD100/br snooze|r to snooze all reminders, or to end all snoozes."
-english["Display.LoginCasterName"] =
-    "External Buffs can now show who cast each buff. Turn it on in |cFFFFD100/br|r > Categories > External Buffs."
-english["Display.LoginSmartMode"] =
-    "Smart tracking is now the default. It shows the buffs you can cast on allies in range. To change it, open |cFFFFD100/br|r > Visibility > Tracking."
 
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
@@ -989,7 +983,8 @@ english["DriveBy.EmoteDefault"] = "buffs {name} with {spell}. Have fun!"
 english["BuffPanel.WarlockDemon.Warn"] = "Warn when a different demon is out"
 english["BuffPanel.WarlockDemon.Hint"] = "An empty row allows any demon."
 english["BuffPanel.SacrificeDemon.Hint"] =
-    "A click summons and sacrifices the selected demon. An empty row uses your preferred demon."
+    "A click summons and sacrifices the selected demon."
+english["BuffPanel.SacrificeDemon.None"] = "No sacrifice"
 english["BuffPanel.WarlockDemon.World"] = "World"
 english["BuffPanel.WarlockDemon.Dungeon.Desc"] = "Also covers scenarios and Delves."
 english["BuffPanel.WarlockDemon.Felguard"] = "Demonology always summons Felguard if talented."
@@ -1108,7 +1103,6 @@ english["Options.MasqueNote"] = "Masque styles the icons. Disable the BuffRemind
 -- ============================================================================
 -- OPTIONS: SETTINGS TAB
 -- ============================================================================
-english["Options.ShowLoginMessages"] = "Show login messages"
 english["Options.ShowMinimapButton"] = "Show minimap button"
 english["Options.Language"] = "Language"
 english["Options.Language.Auto"] = "Auto (game client)"

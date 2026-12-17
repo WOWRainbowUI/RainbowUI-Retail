@@ -14,15 +14,10 @@ local Lib = BR.ForeverLib
 local DEMONIC_SACRIFICE = Lib.DEMONIC_SACRIFICE
 local Define = BR.BuffCatalog.Define
 local DEMONS = BR.WarlockDemons
-local SOUL_LINK = 19028
+local SOUL_LINK = Lib.SOUL_LINK
+local KnowsDemonicPact = Lib.KnowsDemonicPact
 local SOUL_LINK_AURA = 25228
 local SETUP = {
-    sacrifice = DEMONIC_SACRIFICE,
-    soulLink = SOUL_LINK,
-    soulLinkAura = SOUL_LINK_AURA,
-    -- Soul Link needs a live demon, so without Demonic Pact it excludes the sacrifice.
-    -- Demonic Pact keeps the sacrifice buff through the summon of a different demon.
-    demonicPact = 425464,
     -- Sacrifice buff -> summon spells of the demons that give it.
     ---@type table<number, table<number, true>>
     sacrificedDemon = {
@@ -62,21 +57,16 @@ local function SacrificedDemon()
     return nil
 end
 
----@return boolean
-local function KnowsDemonicPact()
-    local IsKnown = BR.GameContext.Spells.IsKnown
-    return IsKnown(SETUP.soulLink) and IsKnown(SETUP.demonicPact)
-end
-
 ---@alias DemonSetupStep "sacrifice"|"summon"|"link"
 
 ---Next step of the sacrifice and Soul Link setup, nil when the setup is complete or does not apply.
 ---@return DemonSetupStep?
 local function DemonSetupStep()
-    local link = BR.GameContext.Spells.IsKnown(SETUP.soulLink)
-    local pact = link and KnowsDemonicPact()
+    local link = BR.GameContext.Spells.IsKnown(SOUL_LINK)
+    local keep = DEMONIC_SACRIFICE.keepsPet()
+    local pact = link and not keep
     local sacrificed = SacrificedDemon()
-    if not sacrificed and (pact or not link) then
+    if not keep and not sacrificed then
         return "sacrifice"
     end
     if not link then
@@ -90,7 +80,7 @@ local function DemonSetupStep()
         -- Without Demonic Pact, the missing-demon reminder covers this state.
         return pact and "summon" or nil
     end
-    if IsSoulLinkFamily(familyID) and not BR.Auras.FindPlayer(SETUP.soulLinkAura) then
+    if IsSoulLinkFamily(familyID) and not BR.Auras.FindPlayer(SOUL_LINK_AURA) then
         return "link"
     end
     return nil
@@ -153,7 +143,7 @@ local function PactSummonAction()
         or OtherDemonAction(sacrificed or {})
 end
 
----Demon that the sacrifice click summons when no demon is out and the talent group picks none.
+---Demon that the sacrifice click summons when no demon is out and the talent group row is empty.
 ---@return PetAction?
 local function FallbackSacrificeDemon()
     local actions = BR.PetHelpers.GetPetActions("WARLOCK")
@@ -176,7 +166,7 @@ local DEMON_SETUP_TEXT = {
 ---@param spellID number?
 ---@return string
 local function DemonicSacrificeMacro(spellID)
-    local sacrifice = BR.GetSpellName(spellID or SETUP.sacrifice.spellID) or ""
+    local sacrifice = BR.GetSpellName(spellID or DEMONIC_SACRIFICE.spellID) or ""
     local picked, pickedDemon = GridDemonAction("warlockSacrificeDemons", BR.Visibility.GetTalentGroupRow())
     if picked and pickedDemon then
         local familyID = BR.GameContext.Pets.GetPetFamily()
@@ -200,7 +190,7 @@ end
 local function DemonSetupMacro(spellID)
     local step = DemonSetupStep()
     if step == "link" then
-        return "/cast " .. (BR.GetSpellName(SETUP.soulLink) or "")
+        return "/cast " .. (BR.GetSpellName(SOUL_LINK) or "")
     end
     if step == "summon" then
         local demon = PactSummonAction()

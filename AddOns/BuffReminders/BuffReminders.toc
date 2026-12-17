@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.3.4
+## Version: v7.3.5
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -25,12 +25,9 @@
 ## Category-zhTW: 戰鬥
 
 Libs\LibSpecialization\LibSpecialization.lua [AllowLoadGameType standard]
-
-
 Locales\enUS.lua
 Locales\zhCN.lua
 Locales\zhTW.lua
-
 Core\Core.lua
 UI\Pixels.lua
 UI\Theme.lua
