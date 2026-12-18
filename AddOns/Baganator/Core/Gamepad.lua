@@ -19,35 +19,66 @@ if addonTable.Constants.IsGamepadInUse then
     ["Down"] = SMART_NAV_INPUT_DIRECTION.DOWN,
   }
 
+  local visibleFrames = {}
+
   function addonTable.Gamepad.LinkButtons(button1, direction, button2)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation_AddBidirectionalJumpNavigationOverride(button1, directions[direction], button2)
   end
   function addonTable.Gamepad.OneWayLink(button1, direction, button2)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation_AddJumpNavigationOverride(button1, directions[direction], button2)
   end
   function addonTable.Gamepad.ResetAssociations(button)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation_ClearJumpNavigationOverrides(button)
   end
   function addonTable.Gamepad.AnnounceShow(frame, isPopup, shouldFocus)
     C_Timer.After(0, function()
+      if InCombatLockdown() then
+        return
+      end
+      visibleFrames[frame] = true
       GamepadMode.FrameControlsManager:FrameShown(frame, isPopup, shouldFocus)
     end)
   end
-  function addonTable.Gamepad.AnnounceHide(frame, isPopup)
+  function addonTable.Gamepad.AnnounceHide(frame)
+    if InCombatLockdown() then
+      return
+    end
+    visibleFrames[frame] = nil
     GamepadMode.FrameControlsManager:FrameHidden(frame)
   end
 
   function addonTable.Gamepad.SetTargetButton(frame, target)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation:SetTargetButtonForFrame(frame, target)
   end
   function addonTable.Gamepad.SetScrollBox(frame, scrollBox)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation:SetScrollFrameForFrame(frame, scrollBox)
   end
   function addonTable.Gamepad.SelectFirstButton(frame)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation:SelectFirstButton(frame, true)
   end
 
   function addonTable.Gamepad.AllowFocus(frame)
+    if InCombatLockdown() then
+      return
+    end
     SmartNavigation_MarkFrameFocusable(frame)
   end
 
@@ -74,6 +105,20 @@ if addonTable.Constants.IsGamepadInUse then
 
     return gamepadFooter
   end
+
+  local frame = CreateFrame("Frame")
+  frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+  frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+  frame:SetScript("OnEvent", function(_, eventName)
+    if eventName == "PLAYER_REGEN_DISABLED" then
+      local list = GetKeysArray(visibleFrames)
+      for _, f in ipairs(list) do
+        addonTable.Gamepad.AnnounceHide(f)
+      end
+    else
+      addonTable.CallbackRegistry:TriggerEvent("RefreshStateChange", {[addonTable.Constants.RefreshReason.Layout] = true})
+    end
+  end)
 
 else
   function addonTable.Gamepad.LinkButtons(button1, direction, button2)

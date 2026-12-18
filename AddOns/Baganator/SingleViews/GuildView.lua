@@ -21,8 +21,11 @@ function BaganatorSingleViewGuildViewMixin:OnLoad()
   self.ButtonsManager = addonTable.Utilities.InitFrameWithMixin(self, addonTable.ItemViewCommon.ButtonsMixin)
 
   self.ButtonsManager:AddButton(self.ToggleTabLogsButton)
+  self.ToggleTabLogsButton.check = function() return self.isLive end
   self.ButtonsManager:AddButton(self.ToggleGoldLogsButton)
+  self.ToggleGoldLogsButton.check = function() return self.isLive end
   self.ButtonsManager:AddButton(self.ToggleTabTextButton)
+  self.ToggleTabTextButton.check = function() return self.isLive end
 
   self.ButtonsManager:AddButton("topRight", "transfer", function()
     self:Transfer()
