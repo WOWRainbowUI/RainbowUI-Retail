@@ -1,4 +1,7 @@
-﻿12.1.25 - 14th December 2026
+﻿12.1.26 - 17th December 2026
+- Gemfall now has a mute button (next to the full screen button) which turns the game's sounds off or on.  It shows a red cross while muted and is remembered between sessions.
+
+12.1.25 - 14th December 2026
 - For 'Show coordinates', the coordinates now use your custom font if you use an addon that changes the game's fonts.
 - For 'Show zone menus', the continent menu now has entries for dungeons, raids, delves, scenarios and garrisons, battlegrounds and class halls.  Added and organised some map entries.
 - PTR (12.2.0): Updated for game patch 12.2.0 (PTR) and updated deprecated functions.
