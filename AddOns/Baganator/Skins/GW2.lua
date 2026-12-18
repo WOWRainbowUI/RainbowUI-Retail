@@ -25,23 +25,25 @@ local function UpdateFrameButtons(frame, topLeftButtons, topRightButtons)
   local buttonOffsetX = -36
   local originalOffsetY = -30
   local buttonOffsetY = originalOffsetY
-  local buttonHeight = topLeftButtons[1]:GetHeight()
+  local buttonHeight = 0
+  if topLeftButtons and #topLeftButtons > 0 or topRightButtons and #topRightButtons > 0 then
+    buttonHeight = (topLeftButtons[1] or topRightButtons[1]):GetHeight()
+  end
   local lastButtonsEnd = 0
 
-  for index, _ in ipairs(topLeftButtons) do
-    local button = topLeftButtons[index]
-    button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", buttonOffsetX, buttonOffsetY)
-    buttonOffsetY = buttonOffsetY - buttonHeight - 5
-    lastButtonsEnd = math.abs(buttonOffsetY)
+  if topLeftButtons then
+    for index, _ in ipairs(topLeftButtons) do
+      local button = topLeftButtons[index]
+      button:ClearAllPoints()
+      button:SetPoint("TOPLEFT", buttonOffsetX, buttonOffsetY)
+      buttonOffsetY = buttonOffsetY - buttonHeight - 5
+      lastButtonsEnd = math.abs(buttonOffsetY)
+    end
   end
 
-  local function SetupRightButtons()
-    if not frame:IsVisible() then
-      return
-    end
+  if topRightButtons and #topRightButtons > 0 then
     local buttonOffsetYForRight = buttonOffsetY - 40
-    if not topLeftButtons[1]:IsVisible() then
+    if not topLeftButtons[1] or not topLeftButtons[1]:IsVisible() then
       buttonOffsetYForRight = originalOffsetY
     end
     for index = #topRightButtons, 1, -1 do
@@ -102,7 +104,7 @@ local function SkinContainerFrame(frame, topButtons, topRightButtons)
   local lastButtonsEnd
   if frame.ButtonsManager then
     hooksecurefunc(frame.ButtonsManager, "Arrange", function()
-      lastButtonsEnd = UpdateFrameButtons(frame, frame.ButtonsManager.active.topLeft, frame.ButtonsManager.active.topRight)
+      lastButtonsEnd = UpdateFrameButtons(frame, topButtons or frame.ButtonsManager.active.topLeft, frame.ButtonsManager.active.topRight)
       local missingHeight = lastButtonsEnd - frame:GetHeight()
       if missingHeight > 0 then
         frame:SetHeight(frame:GetHeight() + missingHeight)
@@ -223,15 +225,21 @@ local skinners = {
   ButtonFrame = function(frame, tags)
     frame:SetFrameStrata("HIGH")
     if tags.backpack then
-      frame.BagSlots:ClearAllPoints()
-      frame.BagSlots:SetPoint("BOTTOM", frame, "TOP", 0, 8)
-      frame.BagSlots:SetPoint("LEFT", frame:GetTitleText(), "RIGHT")
+      local oldSetPoint = frame.BagSlots.SetPoint
+      hooksecurefunc(frame.BagSlots, "SetPoint", function()
+        frame.BagSlots:ClearAllPoints()
+        local _, iconSize = addonTable.ItemButtonUtil.GetPaddingAndSize()
+        oldSetPoint(frame.BagSlots, "BOTTOMRIGHT", frame, "TOPRIGHT", -5 * iconSize - 50, 8)
+      end)
       SkinContainerFrame(frame)
     elseif tags.bank then
       if frame.Character.BagSlots then
-        frame.Character.BagSlots:ClearAllPoints()
-        frame.Character.BagSlots:SetPoint("BOTTOM", frame, "TOP", 0, 8)
-        frame.Character.BagSlots:SetPoint("LEFT", frame:GetTitleText(), "RIGHT")
+        local oldSetPoint = frame.Character.BagSlots.SetPoint
+        hooksecurefunc(frame.Character.BagSlots, "SetPoint", function()
+          frame.Character.BagSlots:ClearAllPoints()
+          local _, iconSize = addonTable.ItemButtonUtil.GetPaddingAndSize()
+          oldSetPoint(frame.Character.BagSlots, "BOTTOMRIGHT", frame, "TOPRIGHT", -8 * iconSize - 50, 8)
+        end)
       end
       SkinContainerFrame(frame)
     elseif tags.guild then

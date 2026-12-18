@@ -146,7 +146,7 @@ function addonTable.ItemViewCommon.ButtonsMixin:Arrange()
   addonTable.CallbackRegistry:TriggerEvent("SetButtonsShown", shown)
 
   for _, button in ipairs(self.visibilityOnly) do
-    button:SetShown(shown)
+    button:SetShown(shown and (not button.check or button.check()))
   end
 end
 
