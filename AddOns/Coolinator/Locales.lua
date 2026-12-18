@@ -987,3 +987,6 @@ L["HIT_DELAY"] = "受击延迟"
 
 Locales.zhTW["READY_COLOR"] = "就緒顏色"
 Locales.zhCN["READY_COLOR"] = "就绪颜色"
+
+Locales.zhTW["USE_OUTLINE"] = "使用外框"
+Locales.zhCN["USE_OUTLINE"] = "使用轮廓"
