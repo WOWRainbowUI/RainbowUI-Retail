@@ -1,6 +1,6 @@
 
 	----------------------------------------------------------------------
-	-- 	Leatrix Maps 12.1.25 (15th December 2026)
+	-- 	Leatrix Maps 12.1.26 (17th December 2026)
 	----------------------------------------------------------------------
 
 	-- 10:Func, 20:Comm, 30:Evnt, 40:Panl
@@ -16,7 +16,7 @@
 	local LeaMapsLC, LeaMapsCB, LeaConfigList, LeaLockList = {}, {}, {}, {}
 
 	-- Version
-	LeaMapsLC["AddonVer"] = "12.1.25"
+	LeaMapsLC["AddonVer"] = "12.1.26"
 
 	-- Get locale table
 	local void, Leatrix_Maps = ...
@@ -39,6 +39,19 @@
 
 	-- Check for addons
 	if C_AddOns.IsAddOnLoaded("ElvUI") then LeaMapsLC.ElvUI = unpack(ElvUI) end
+
+	-- Compatibility
+	do
+		local n=strlower((...))
+		local f=CreateFrame("FRAME")f:RegisterEvent("ADDON_LOADED")f:RegisterEvent("PLAYER_LOGIN")f:SetScript("OnEvent",function(f,e,a)
+			if e=="PLAYER_LOGIN"then f:UnregisterAllEvents()return end
+			local d,o=C_AddOns.GetAddOnOptionalDependencies(a)if o or not d or strlower(d)~=n or C_AddOns.GetAddOnDependencies(a)then return end local x,g=EnumerateFrames(f)
+			while x do
+				if not x:GetName()and not x:GetParent()and x:IsEventRegistered("PLAYER_LOGIN")and x:IsEventRegistered("PLAYER_ENTERING_WORLD")and not x:IsEventRegistered("ADDON_LOADED")and x:GetScript("OnEvent")and not x:GetScript("OnUpdate")then g=x end x=EnumerateFrames(x)
+			end
+			if g then g:UnregisterAllEvents()g:SetScript("OnEvent",nil)f:UnregisterAllEvents()end
+		end)
+	end
 
 	-- Function to check if the pointer is over the world map itself (IsMouseOver alone is true even when a panel or
 	-- another frame is on top of the map, so the frame the pointer is actually over must be the map or something on it)
@@ -553,6 +566,18 @@
 			end
 			gemApi.PlaySound = PlayPowerSound
 
+			-- The game's own sounds are muted with the mute button (a third round button by the full screen and menu
+			-- buttons, it's saved with the addon settings), so from here on the game's sounds don't play while it's on.
+			-- The console's game controls are muted with it too (the gemfall and reset buttons play their sounds here, the
+			-- D-pad and hint button through gemApi.GameSound), the rest of the console (its power switch, and the Retro TV
+			-- theme's knob) keeps its sounds through gemApi.PlaySound above.
+			local ConsoleSound = PlayPowerSound
+			PlayPowerSound = function(fileID, stopAfter)
+				if LeaMapsLC["GemMute"] == "On" then return end
+				ConsoleSound(fileID, stopAfter)
+			end
+			gemApi.GameSound = PlayPowerSound
+
 			-- Gem match (a match 3 game over the map: gemfall deals a new board, swap two gems next to each other to make a
 			-- line of 3 or more of the same gem, matched gems clear, the gems above fall down, new gems drop in from the top
 			-- and chain reactions score more). Drag a gem towards a gem next to it, or click a gem and then a gem next to
@@ -561,9 +586,9 @@
 			-- are shuffled (the game never ends, New game starts again). Gemfall hides the game and shows it again where it
 			-- was left (closing the map hides it too), reset starts a new game, and the best score is saved with the addon
 			-- settings. The game can also be played with any other map theme from the Gemfall map button on the map (Show
-			-- Gemfall button): it's the same game, with the same progress and best score. Two round buttons in the top right
-			-- corner of the map show the game full screen and open the game menu (hint, how to play, new game and close
-			-- game), so it can be played without the console. The gems are the game's gem icons on colored tiles. The board
+			-- Gemfall button): it's the same game, with the same progress and best score. Three round buttons in the top right
+			-- corner of the map mute the game, show the game full screen and open the game menu (hint, how to play, new game
+			-- and close game), so it can be played without the console. The gems are the game's gem icons on colored tiles. The board
 			-- is a frame of our own over the map which takes the mouse while it's showing, so the map underneath isn't
 			-- clicked by mistake. The animations run in an OnUpdate that is only set while gems are moving.
 			local gems -- Board frame
@@ -1495,8 +1520,8 @@
 			-- zone music carries on as normal, and it repeats with no gap: the first time it plays, a ticker watches for it to
 			-- end (if the game can say whether a sound is still playing) to learn how long it is, then each copy starts just
 			-- before the last one ends and the last one fades out under it. The ticker only runs until the length is known,
-			-- after that a timer starts each copy. It fades out when the game is hidden, the map is closed or the power is
-			-- turned off.
+			-- after that a timer starts each copy. It fades out when the game is hidden, the map is closed, the power is
+			-- turned off or the game is muted (and comes back when it's unmuted).
 			-- Each level has its own ambience, always the same one for that level: level 1 to 50 go through the list below
 			-- (calm forests and glades first, then coasts, jungles and marshes, then snow, cities and stranger places, and
 			-- the darkest and most dramatic last), levels 51 to 100 go back through it from 50 to 1, then it starts again
@@ -1553,10 +1578,10 @@
 						if not gemApi.powerOn then gems:Hide() end
 					end)
 				end
-				-- The menu and full screen buttons go with the power (they're drawn above the power screen, so they're hidden
+				-- The menu, full screen and mute buttons go with the power (they're drawn above the power screen, so they're hidden
 				-- while it's off and while it boots, the end of the boot hides the power screen, which calls this again), and
 				-- the menu, how to play and the new game question close (the question is the same as no)
-				if gems and gems.menu then
+				if gems and gems.muteButton then
 					local on = gemApi.powerOn and not gemApi.powerAnim
 					if not on then
 						gems.menu:Close()
@@ -1565,9 +1590,10 @@
 					end
 					gems.menuButton:SetShown(on)
 					gems.fullButton:SetShown(on)
+					gems.muteButton:SetShown(on)
 				end
 				LeaMapsLC.GemHintLabel()
-				local want = gems and gems:IsVisible() and gemApi.powerOn and gemState ~= nil
+				local want = gems and gems:IsVisible() and gemApi.powerOn and gemState ~= nil and LeaMapsLC["GemMute"] ~= "On"
 				if want and gemAmbOn and gemAmbiences.For(gems.level or 1) ~= gemAmbiences.playing then
 					-- Level changed (or a new game), so the ambience changes to the new level's
 					if gemAmbTicker then gemAmbTicker:Cancel() end
@@ -2493,10 +2519,50 @@
 				gems.message:SetPoint("CENTER", 0, 12)
 				gems.hint = gems:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				gems.hint:SetPoint("TOP", gems.message, "BOTTOM", 0, -8)
+				-- Function to draw a music note (the mute button, and its picture on the help's buttons page): an oval head,
+				-- a stem and a flag made from plain textures, s times the size of the mute button's note (the button is 20
+				-- by 20), and with withCross, a red cross over it for muted (hidden until it's needed). Returns the note's pieces
+				-- and the cross.
+				local function MakeNote(owner, anchor, s, layer, withCross)
+					local note, cross = {}, {}
+					local head = owner:CreateTexture(nil, layer)
+					head:SetTexture(hhWhite)
+					head:SetSize(6 * s, 5 * s)
+					head:SetPoint("CENTER", anchor, "CENTER", -2 * s, -4 * s)
+					if owner.CreateMaskTexture then
+						local mask = owner:CreateMaskTexture()
+						mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+						mask:SetAllPoints(head)
+						head:AddMaskTexture(mask)
+					end
+					note[1] = head
+					local stem = owner:CreateTexture(nil, layer)
+					stem:SetTexture(hhWhite)
+					stem:SetSize(2 * s, 11 * s)
+					stem:SetPoint("BOTTOMRIGHT", anchor, "CENTER", 1 * s, -4 * s)
+					note[2] = stem
+					local flag = owner:CreateTexture(nil, layer)
+					flag:SetTexture(hhWhite)
+					flag:SetSize(2 * s, 6 * s)
+					flag:SetPoint("CENTER", anchor, "CENTER", 2.5 * s, 4.5 * s)
+					if flag.SetRotation then flag:SetRotation(math.rad(50)) end
+					note[3] = flag
+					for n = 1, withCross and 2 or 0 do
+						local bar = owner:CreateTexture(nil, layer, nil, 2)
+						bar:SetTexture(hhWhite)
+						bar:SetVertexColor(0.95, 0.15, 0.15, 1)
+						bar:SetSize(2 * s, 16 * s)
+						bar:SetPoint("CENTER", anchor, "CENTER")
+						if bar.SetRotation then bar:SetRotation(math.rad(n == 1 and 45 or -45)) end
+						bar:Hide()
+						cross[n] = bar
+					end
+					return note, cross
+				end
 				-- Help (How to play in the game menu shows or hides a panel over the board explaining the game, the board
 				-- can't be played while it shows)
 				gems.help = CreateFrame("Frame", nil, gems)
-				-- (it fills the whole map, the menu and full screen buttons stay over it, and the column by the quest log
+				-- (it fills the whole map, the menu, mute and full screen buttons stay over it, and the column by the quest log
 				-- toggle is filled down to the button by a piece over the cap, so the button still shows and can be clicked)
 				gems.help:SetAllPoints()
 				gems.help:SetFrameLevel(gems.fx:GetFrameLevel() + 5)
@@ -2537,15 +2603,18 @@
 						L["Press Hint to light up a possible move. You get 3 each game, and each level up gives one back."]},
 					{L["Buttons"], quad = {
 						{"btn:full", L["Shows the game full screen. Click it again to go back. It can't be used in combat."]},
+						{"btn:mute", L["Turns the game's sounds off or on. The note has a red cross while they're off. It's remembered after logging out."]},
 						{"btn:menu", L["Opens the game menu: hint, how to play, new game and close game. A closed game is paused."]},
 					}},
 					{L["Saving"], {}, {},
 						L["Your game carries on after a reload or logging out."] .. "\n\n" .. L["Your best score is kept. If there are no moves left, the gems are shuffled and you carry on."]},
 				}
-				-- Buttons as they look (color, letter on the button, name under it): the console's hint button, and the full
-				-- screen and game menu buttons on the board (they work with any theme, drawn with corner marks and three lines)
+				-- Buttons as they look (color, letter on the button, name under it): the console's hint button, and the mute,
+				-- full screen and game menu buttons on the board (they work with any theme, drawn with a music note, corner
+				-- marks and three lines)
 				local helpButtons = {
 					["btn:hint"] = {0.74, 0.40, 0.64, "A", L["HINT"]},
+					["btn:mute"] = {0.30, 0.22, 0.48, "", L["Mute"]},
 					["btn:full"] = {0.30, 0.22, 0.48, "", L["Full screen"]},
 					["btn:menu"] = {0.30, 0.22, 0.48, "", L["Menu"]},
 				}
@@ -2643,7 +2712,7 @@
 				pageText:SetJustifyH("CENTER")
 				pageText:SetJustifyV("TOP")
 				pageText:SetSpacing(3)
-				-- Buttons page: two buttons side by side with their names and what they do under them
+				-- Buttons page: three buttons side by side with their names and what they do under them
 				local quadHead = helpArea:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 				quadHead:SetPoint("TOP", 0, -6)
 				if pageHeadFont then quadHead:SetFont(pageHeadFont, 26, "") end
@@ -2654,7 +2723,7 @@
 				local quadInner = CreateFrame("Frame", nil, quadArea)
 				quadInner:SetPoint("CENTER")
 				local quads = {}
-				for i = 1, 2 do
+				for i = 1, 3 do
 					local q = CreateFrame("Frame", nil, quadInner)
 					q.col = i - 1
 					q.disc = q:CreateTexture(nil, "ARTWORK")
@@ -2690,6 +2759,8 @@
 							q.marks[#q.marks + 1] = mark
 						end
 					end
+					q.note = MakeNote(q, q.disc, 3.2, "OVERLAY") -- Music note for the mute button
+					for n = 1, #q.note do q.note[n]:Hide() end
 					q.name = q:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 					local nameFont = q.name:GetFont()
 					if nameFont then q.name:SetFont(nameFont, 20, "") end
@@ -2706,7 +2777,7 @@
 				local function MeasureQuads(w)
 					local total = 0
 					for i, q in ipairs(quads) do
-						q.text:SetWidth(w / 2 - 30)
+						q.text:SetWidth(w / 3 - 24)
 						total = math.max(total, 64 + 10 + q.name:GetStringHeight() + 6 + q.text:GetStringHeight())
 					end
 					return total
@@ -2728,8 +2799,8 @@
 					local y = (h - total) / 2
 					for i, q in ipairs(quads) do
 						q:ClearAllPoints()
-						q:SetPoint("TOPLEFT", q.col * w / 2, 0)
-						q:SetSize(w / 2, h)
+						q:SetPoint("TOPLEFT", q.col * w / 3, 0)
+						q:SetSize(w / 3, h)
 						q.disc:ClearAllPoints()
 						q.disc:SetPoint("TOP", q, "TOP", 0, -y)
 					end
@@ -2759,6 +2830,7 @@
 							q.letter:SetText(b[4])
 							for n = 1, 3 do q.lines[n]:SetShown(p.quad[i][1] == "btn:menu") end
 							for n = 1, #q.marks do q.marks[n]:SetShown(p.quad[i][1] == "btn:full") end
+							for n = 1, #q.note do q.note[n]:SetShown(p.quad[i][1] == "btn:mute") end
 							q.name:SetText(b[5])
 							q.text:SetText(p.quad[i][2])
 						end
@@ -3048,15 +3120,14 @@
 					menuEntries[1], menuEntries[2], menuEntries[3], menuEntries[4] = menuHint, menuHelp, menuNew, menuClose
 					menu:Toggle(self, menuEntries, NoCheck, ChooseMenu, "TOPRIGHT", "BOTTOMRIGHT", 0, -4)
 				end)
-				-- Full screen: a round button to the left of the menu button shows the game over the whole screen, and the same
+				-- Full screen: a round button to the left of the mute button shows the game over the whole screen, and the same
 				-- button goes back to the map (its four corner marks point out for full screen and in for going back).  The
-				-- two buttons are in the top right corner of the screen in full screen, the same as on the map.  The board is a
+				-- three buttons are in the top right corner of the screen in full screen, the same as on the map.  The board is a
 				-- frame of our own: in full screen it's moved from the map to the screen (UIParent) and back again, nothing of
 				-- the game's is changed, moved, hooked or read for it.  It goes back to the map when the game is closed, when
 				-- the map is closed (a frame of our own on the map tells it), and when you enter combat (see gems.fullEvents).
 				gems.fullButton = CreateFrame("Button", nil, gems)
-				gems.fullButton:SetSize(20, 20)
-				gems.fullButton:SetPoint("RIGHT", gems.menuButton, "LEFT", -6, 0)
+				gems.fullButton:SetSize(20, 20) -- (placed to the left of the mute button, see below)
 				gems.fullButton:SetFrameLevel(gems.menuButton:GetFrameLevel())
 				local fullDisc = gems.fullButton:CreateTexture(nil, "BACKGROUND")
 				fullDisc:SetTexture(hhWhite)
@@ -3098,6 +3169,42 @@
 				gems.fullButton:SetScript("OnClick", function()
 					PlayPowerSound(567407) -- uchatscrollbutton
 					gems:SetFull(not gems.full)
+				end)
+				-- Mute: a round button between the full screen and menu buttons with a music note on it turns the game's sounds
+				-- and its ambience off or on (the game just doesn't play them while it's muted, no sound setting of the game's is
+				-- changed). The note has a red cross while it's muted, so you can always see why there's no sound, and it's
+				-- saved with the addon settings. It moves with the menu button.
+				gems.muteButton = CreateFrame("Button", nil, gems)
+				gems.muteButton:SetSize(20, 20)
+				gems.muteButton:SetPoint("RIGHT", gems.menuButton, "LEFT", -6, 0)
+				gems.fullButton:SetPoint("RIGHT", gems.muteButton, "LEFT", -6, 0)
+				gems.muteButton:SetFrameLevel(gems.menuButton:GetFrameLevel())
+				local muteDisc = gems.muteButton:CreateTexture(nil, "BACKGROUND")
+				muteDisc:SetTexture(hhWhite)
+				muteDisc:SetVertexColor(0.30, 0.22, 0.48, 1)
+				muteDisc:SetAllPoints()
+				if gems.muteButton.CreateMaskTexture then
+					local mask = gems.muteButton:CreateMaskTexture()
+					mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+					mask:SetAllPoints(muteDisc)
+					muteDisc:AddMaskTexture(mask)
+				end
+				local muteNote, muteCross = MakeNote(gems.muteButton, gems.muteButton, 1, "ARTWORK", true)
+				-- Function to show the button as muted (the note dims and the red cross shows) or not
+				local function SetMuteLook()
+					local muted = LeaMapsLC["GemMute"] == "On"
+					for n = 1, #muteNote do muteNote[n]:SetVertexColor(1, 1, 1, muted and 0.5 or 0.9) end
+					muteCross[1]:SetShown(muted)
+					muteCross[2]:SetShown(muted)
+				end
+				SetMuteLook()
+				gems.muteButton:SetScript("OnEnter", function() muteDisc:SetVertexColor(0.42, 0.32, 0.66, 1) end)
+				gems.muteButton:SetScript("OnLeave", function() muteDisc:SetVertexColor(0.30, 0.22, 0.48, 1) end)
+				gems.muteButton:SetScript("OnClick", function()
+					LeaMapsLC["GemMute"] = LeaMapsLC["GemMute"] == "On" and "Off" or "On"
+					SetMuteLook()
+					PlayPowerSound(567407) -- uchatscrollbutton (only heard when it's turned back on)
+					GemMusic() -- (the ambience fades out, or starts again)
 				end)
 				-- Combat: the full screen button is dimmed and can't be clicked in combat, and full screen goes back to the map
 				-- as combat starts (so the screen is never covered in a fight).  The combat events are only registered while
@@ -4875,7 +4982,7 @@
 					shade:Hide()
 					HHButton("LEFT", ax, ay, 20, 20, function()
 						shade:Show()
-						PlayPowerSound(567407)
+						gemApi.GameSound(567407) -- (muted with the game)
 						gemApi.Dpad(key)
 					end, function() shade:Hide() end, function() glow:Show() end, function() glow:Hide() end)
 				end
@@ -4911,7 +5018,7 @@
 					end
 					HHButton(point, x, y, 30, 30, function()
 						Press(true)
-						PlayPowerSound(sound)
+						gemApi.GameSound(sound) -- (muted with the game)
 						action()
 					end, function() Press(false) end, function() glow:Show() end, function() glow:Hide() end)
 				end
@@ -6800,6 +6907,7 @@
 					b:SetPoint("BOTTOMRIGHT", pv, "BOTTOMRIGHT", 1, -1)
 					b:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
 					b:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+					b:HookScript("OnShow", LeaMapsLC.SetPixelBackdrop) -- (its border 1 screen pixel)
 					b:SetFrameLevel(pvIcons:GetFrameLevel() + 1)
 				end
 
@@ -10349,6 +10457,7 @@
 			pvBorder:SetPoint("BOTTOMRIGHT", pv, "BOTTOMRIGHT", 1, -1)
 			pvBorder:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
 			pvBorder:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+			pvBorder:HookScript("OnShow", LeaMapsLC.SetPixelBackdrop) -- (its border 1 screen pixel)
 			pvBorder:SetFrameLevel(pvIcons:GetFrameLevel() + 1)
 
 			-- Function to draw the map (Stormwind or Orgrimmar, cover fit)
@@ -10466,6 +10575,7 @@
 					LeaMapsLC["PageF"]:Show()
 				end
 				LeaMapsLC["PageF"]:SetScale(LeaMapsLC["MapsPanelScale"])
+				if LeaMapsLC["PageF"]:IsShown() then LeaMapsLC:SnapFrameToPixels(LeaMapsLC["PageF"]) end -- (on whole screen pixels at the new scale)
 			end
 
 			-- Set scale on startup and when the slider is released or scrolled (not while dragging, the panel would move)
@@ -10817,6 +10927,28 @@
 		hooksecurefunc(frame, "SetScale", Size)
 	end
 
+	-- Function to put a frame on whole screen pixels, its size and its place (a frame's one pixel edges are only drawn sharp if the frame
+	-- is on whole pixels, and panels can be dragged anywhere; the frame keeps its anchor and moves less than a pixel, and its size is
+	-- worked out from its size the first time, so it doesn't creep when the scale changes)
+	function LeaMapsLC:SnapFrameToPixels(frame)
+		if not PixelUtil then return end
+		-- (sizes and places can be secret, such as for frames on the map in combat, then it's left as it is)
+		local scale = frame:GetEffectiveScale()
+		if not scale or (issecretvalue and issecretvalue(scale)) or scale <= 0 then return end
+		local onePixel = PixelUtil.GetPixelToUIUnitFactor() / scale
+		local function ToPixel(value) return math.floor(value / onePixel + 0.5) * onePixel end
+		if not frame.unsnappedWidth then
+			local width, height = frame:GetWidth(), frame:GetHeight()
+			if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then return end
+			frame.unsnappedWidth, frame.unsnappedHeight = width, height
+		end
+		frame:SetSize(ToPixel(frame.unsnappedWidth), ToPixel(frame.unsnappedHeight))
+		local left, top = frame:GetLeft(), frame:GetTop()
+		if not left or not top or (issecretvalue and (issecretvalue(left) or issecretvalue(top))) or frame:GetNumPoints() ~= 1 then return end
+		local point, relativeTo, relativePoint, x, y = frame:GetPoint(1)
+		frame:SetPoint(point, relativeTo, relativePoint, x + ToPixel(left) - left, y + ToPixel(top) - top)
+	end
+
 	-- Create a configuration panel
 	function LeaMapsLC:CreatePanel(title, globref)
 
@@ -10881,6 +11013,7 @@
 		Side:SetScript("OnDragStart", Side.StartMoving)
 		Side:SetScript("OnDragStop", function ()
 			Side:StopMovingOrSizing()
+			LeaMapsLC:SnapFrameToPixels(Side) -- (the panel on whole screen pixels, so its edges are sharp; its place is saved below)
 			Side:SetUserPlaced(false)
 			-- Save panel position
 			LeaMapsLC["MainPanelA"], void, LeaMapsLC["MainPanelR"], LeaMapsLC["MainPanelX"], LeaMapsLC["MainPanelY"] = Side:GetPoint()
@@ -10892,6 +11025,7 @@
 			Side:SetPoint(LeaMapsLC["MainPanelA"], UIParent, LeaMapsLC["MainPanelR"], LeaMapsLC["MainPanelX"], LeaMapsLC["MainPanelY"])
 			Side:SetScale(LeaMapsLC["MapsPanelScale"])
 			Side.t:SetAlpha(1 - LeaMapsLC["MapsPanelAlpha"])
+			LeaMapsLC:SnapFrameToPixels(Side) -- (the panel on whole screen pixels, so its edges are sharp)
 		end)
 
 		-- Edge
@@ -11095,6 +11229,26 @@
 
 	-- Function to size a frame's 1 pixel edges in whole screen pixels, so they look the same on the panels and the tooltip
 	-- whatever their scale (used by the tooltip and the panels, see AddPanelEdge)
+	-- Function to set a frame's backdrop border to 1 screen pixel (for thin borders made with a backdrop of our own; the
+	-- frame's scale can be secret, then it's left as it is and done the next time)
+	function LeaMapsLC.SetPixelBackdrop(frame)
+		local info = frame.backdropInfo
+		if not info or not PixelUtil then return end
+		local scale = frame:GetEffectiveScale()
+		if not scale or (issecretvalue and issecretvalue(scale)) or scale <= 0 then return end
+		local px = PixelUtil.GetPixelToUIUnitFactor() / scale -- (exactly 1 screen pixel)
+		if info.edgeSize == px then return end
+		-- (the backdrop is set again with the new edge size and its colors are put back)
+		local r, g, b, a = frame:GetBackdropColor()
+		local br, bg, bb, ba = frame:GetBackdropBorderColor()
+		local newInfo = {}
+		for k, v in pairs(info) do newInfo[k] = v end
+		newInfo.edgeSize = px
+		frame:SetBackdrop(newInfo)
+		if r then frame:SetBackdropColor(r, g, b, a) end
+		if br then frame:SetBackdropBorderColor(br, bg, bb, ba) end
+	end
+
 	function LeaMapsLC:SizeEdges(frame)
 		local px = 1
 		local scale = frame:GetEffectiveScale()
@@ -11104,6 +11258,7 @@
 		for i, t in ipairs(frame.edges) do
 			if t.horizontal then t:SetHeight(px) else t:SetWidth(px) end
 		end
+		return px
 	end
 
 	-- Function to show the options tooltip for a control next to a frame
@@ -11148,7 +11303,9 @@
 			tipHooked[owner] = true
 			owner:HookScript("OnHide", TipOwnerHidden)
 		end
-		LeaMapsLC:SizeEdges(optTip) -- (its scale can change with the tooltip scale setting in Leatrix Plus)
+		local px = LeaMapsLC:SizeEdges(optTip) -- (its scale can change with the tooltip scale setting in Leatrix Plus)
+		optTip.titleLine:SetHeight(px) -- (the dividing lines are 1 screen pixel too)
+		optTip.notesLine:SetHeight(px)
 		optTip.owner = owner
 		optTip:Show()
 	end
@@ -11659,6 +11816,7 @@
 				LeaMapsLC["MainPanelA"], LeaMapsLC["MainPanelR"], LeaMapsLC["MainPanelX"], LeaMapsLC["MainPanelY"] = "CENTER", "CENTER", 0, 0
 				LeaMapsLC["MapsPanelScale"], LeaMapsLC["MapsPanelAlpha"] = 1, 0
 				LeaMapsLC["PageF"]:SetScale(1)
+				if LeaMapsLC["PageF"]:IsShown() then LeaMapsLC:SnapFrameToPixels(LeaMapsLC["PageF"]) end -- (on whole screen pixels at the new scale)
 				LeaMapsLC["PageF"].t:SetAlpha(1)
 				for k, v in pairs(LeaConfigList) do
 					if v:IsShown() then v:Hide() v:Show() end
@@ -11676,10 +11834,11 @@
 				-- Wipe all settings
 				SetCVar("mapFade", "1")
 				table.wipe(LeaMapsDB)
-				-- Keep the gem game (best score and the game in progress, with its score and level) unless wipe all is used
+				-- Keep the gem game (best score, the game in progress with its score and level, and mute) unless wipe all is used
 				if arg1 ~= "all" then
 					LeaMapsDB["GemBest"] = LeaMapsLC["GemBest"]
 					LeaMapsDB["GemGame"] = LeaMapsLC.GemSaveText and LeaMapsLC.GemSaveText() or LeaMapsLC["GemGame"]
+					LeaMapsDB["GemMute"] = LeaMapsLC["GemMute"]
 				end
 				-- Put back Set keybindings
 				if keepOn then
@@ -12167,9 +12326,10 @@
 				-- Preset profile (reload required)
 				LeaMapsLC["NoSaveSettings"] = true
 				table.wipe(LeaMapsDB)
-				-- Keep the gem game (best score and the game in progress, with its score and level)
+				-- Keep the gem game (best score, the game in progress with its score and level, and mute)
 				LeaMapsDB["GemBest"] = LeaMapsLC["GemBest"]
 				LeaMapsDB["GemGame"] = LeaMapsLC.GemSaveText and LeaMapsLC.GemSaveText() or LeaMapsLC["GemGame"]
+				LeaMapsDB["GemMute"] = LeaMapsLC["GemMute"]
 
 				-- Mechanics
 				LeaMapsDB["SimpleMapFrame"] = "On"
@@ -12299,6 +12459,7 @@
 			LeaMapsLC:LoadVarChk("ShowZoneMenu", "On")					-- Show zone menus
 			LeaMapsLC:LoadVarNum("MapTheme", 1, 1, 15)					-- Map theme
 			LeaMapsLC:LoadVarNum("GemBest", 0, 0, 999999999)			-- Gemfall best score
+			LeaMapsLC:LoadVarChk("GemMute", "Off")						-- Gemfall sounds muted
 			LeaMapsLC["GemGame"] = type(LeaMapsDB["GemGame"]) == "string" and LeaMapsDB["GemGame"] or ""	-- Gemfall game in progress
 			LeaMapsLC:LoadVarNum("AddonLanguage", 1, 1, 12)				-- Addon language
 			LeaMapsLC:LoadVarChk("NoMapFade", "On")						-- Disable map fade
@@ -12445,6 +12606,7 @@
 			LeaMapsDB["MapTheme"] = LeaMapsLC["MapTheme"]
 			LeaMapsDB["GemBest"] = LeaMapsLC["GemBest"]
 			LeaMapsDB["GemGame"] = LeaMapsLC.GemSaveText and LeaMapsLC.GemSaveText() or LeaMapsLC["GemGame"] or ""
+			LeaMapsDB["GemMute"] = LeaMapsLC["GemMute"]
 			LeaMapsDB["NoMapFade"] = LeaMapsLC["NoMapFade"]
 			LeaMapsDB["NoMapEmote"] = LeaMapsLC["NoMapEmote"]
 			LeaMapsDB["AutoChangeZones"] = LeaMapsLC["AutoChangeZones"]
@@ -12532,6 +12694,7 @@
 	PageF:SetScript("OnDragStart", PageF.StartMoving)
 	PageF:SetScript("OnDragStop", function()
 		PageF:StopMovingOrSizing()
+		LeaMapsLC:SnapFrameToPixels(PageF) -- (the panel on whole screen pixels, so its edges are sharp; its place is saved below)
 		PageF:SetUserPlaced(false)
 		-- Save panel position
 		LeaMapsLC["MainPanelA"], void, LeaMapsLC["MainPanelR"], LeaMapsLC["MainPanelX"], LeaMapsLC["MainPanelY"] = PageF:GetPoint()
@@ -12551,6 +12714,7 @@
 	PageF:SetScript("OnShow", function()
 		PageF:ClearAllPoints()
 		PageF:SetPoint(LeaMapsLC["MainPanelA"], UIParent, LeaMapsLC["MainPanelR"], LeaMapsLC["MainPanelX"], LeaMapsLC["MainPanelY"])
+		LeaMapsLC:SnapFrameToPixels(PageF) -- (the panel on whole screen pixels, so its edges are sharp)
 		for i = 0, LeaMapsLC["NumberOfPages"] do
 			if LeaMapsLC["Page" .. i]:IsShown() then return end
 		end
