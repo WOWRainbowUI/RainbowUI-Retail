@@ -160,7 +160,17 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
           child:SetPoint("LEFT", wrapper)
         end
         if details.alignment ~= "CENTER" then
-          child:SetPoint(details.alignment, wrapper)
+          if child.details.kind == "group" and child.details.layout == "vertical" then
+            local step2 = PixelUtil.GetPixelToUIUnitFactor() / child:GetEffectiveScale()
+            local effectivePadding = addonTable.Display.ModPadding(child.details.padding * offsetSize, step2)
+            local mult = 1
+            if details.alignment == "BOTTOM" then
+              mult = -1
+            end
+            child:SetPoint(details.alignment, wrapper, 0, effectivePadding/2 * mult)
+          else
+            child:SetPoint(details.alignment, wrapper)
+          end
         end
       else
         child:SetPoint(point, wrapper, point, width / child:GetScale(), 0)
@@ -215,7 +225,17 @@ function addonTable.Display.BaseLayoutManagerMixin:ArrangeGroup(wrapper, details
           child:SetPoint("BOTTOM", wrapper)
         end
         if details.alignment ~= "CENTER" then
-          child:SetPoint(details.alignment, wrapper)
+          if child.details.kind == "group" and child.details.layout == "horizontal" then
+            local step2 = PixelUtil.GetPixelToUIUnitFactor() / child:GetEffectiveScale()
+            local effectivePadding = addonTable.Display.ModPadding(child.details.padding * offsetSize, step2)
+            local mult = 1
+            if details.alignment == "LEFT" then
+              mult = -1
+            end
+            child:SetPoint(details.alignment, wrapper, effectivePadding/2 * mult, 0)
+          else
+            child:SetPoint(details.alignment, wrapper)
+          end
         end
       else
         child:SetPoint(point, wrapper, point, 0, height / child:GetScale())

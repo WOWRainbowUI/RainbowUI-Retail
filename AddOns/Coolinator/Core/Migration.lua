@@ -677,6 +677,18 @@ local function ExactAurav43(group)
   end
 end
 
+local function OutlineCooldownv44(group)
+  for i = #group.entries, 1, -1 do
+    local entry = group.entries[i]
+    if entry.kind == "icon" and (entry.kind ~= "auraMissing") then
+      entry.outline = entry.preset == "ACTION_BAR"
+    end
+    if entry.kind == "group" or entry.kind == "stack" then
+      OutlineCooldownv44(entry)
+    end
+  end
+end
+
 local steps = {
   AddAlignment,
   addonTable.Core.RemoveDeadGroups,
@@ -733,6 +745,7 @@ local steps = {
   KeepAbilityBarv41,
   ProgressStylev42,
   ExactAurav43,
+  OutlineCooldownv44,
 }
 addonTable.Constants.CurrentLayoutVersion = #steps
 

@@ -912,6 +912,16 @@ local iconCooldown = {
       end,
     },
     {
+      label = addonTable.Locales.USE_OUTLINE,
+      kind = "checkbox",
+      setter = function(details, value)
+        details.outline = value
+      end,
+      getter = function(details)
+        return details.outline
+      end,
+    },
+    {
       label = addonTable.Locales.SWIPE_COLOR,
       kind = "colorPicker",
       setter = function(details, value)
