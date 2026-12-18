@@ -18,8 +18,10 @@ function addonTable.Display.LayoutManagerSharedMixin:OnLoad()
     self:Delayout()
   end)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Close", function()
-    self.disabled.designer = nil
-    self:Layout()
+    if self.disabled.designer then
+      self.disabled.designer = nil
+      self:Layout()
+    end
   end)
 
   self.pools = {

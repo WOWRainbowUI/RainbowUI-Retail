@@ -150,7 +150,7 @@ frame:SetScript("OnEvent", function(_, eventName, data1, data2)
       frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
       if not data1 and not data2 then
         addonTable.CallbackRegistry:TriggerEvent("Layout")
-        addonTable.CallbackRegistry:TriggerEvent("Designer.Layout")
+        addonTable.CallbackRegistry:TriggerEvent("Designer.Close")
       end
     end)
   elseif eventName == "PVP_MATCH_STATE_CHANGED" then
@@ -192,7 +192,6 @@ frame:SetScript("OnEvent", function(_, eventName, data1, data2)
   elseif eventName == "UNIT_INVENTORY_CHANGED" then
     queue["inventory"] = function()
       addonTable.CallbackRegistry:TriggerEvent("Layout")
-      addonTable.CallbackRegistry:TriggerEvent("Designer.Layout")
     end
   elseif eventName == "LOADING_SCREEN_ENABLED" then
     frame:UnregisterEvent("UNIT_INVENTORY_CHANGED")

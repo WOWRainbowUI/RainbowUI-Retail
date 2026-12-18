@@ -120,6 +120,7 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
 
   if styleSettings.id == "square" then
     local asset = addonTable.Assets.IconBorders["Cooli: 1px"]
+    local asset2 = addonTable.Assets.IconBorders["Cooli: 3px"]
     mask:SetTexture(asset.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetTexelSnappingBias(0)
     parent.border:Show()
@@ -131,7 +132,7 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
       if c.swipe then
         local color = details.swipeColor
         c.widget:SetSwipeColor(color.r, color.g, color.b, color.a)
-        c.widget:SetSwipeTexture(asset.mask)
+        c.widget:SetSwipeTexture(details.outline and asset2.file or asset.mask)
       end
       c.widget:SetReverse(details.reverse)
     end
@@ -145,7 +146,7 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
       if c.swipe then
         local color = details.swipeColor
         c.widget:SetSwipeColor(color.r, color.g, color.b, color.a)
-        c.widget:SetSwipeTexture("Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-actionbar-mask.png")
+        c.widget:SetSwipeTexture(details.outline and "Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-actionbar-swipe.png" or "Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-actionbar-mask.png")
       end
       c.widget:SetReverse(details.reverse)
     end
@@ -153,6 +154,7 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
     icon:SetSize(addonTable.Constants.nativeSize - 4, addonTable.Constants.nativeSize - 4)
   elseif styleSettings.id == "actionBarSquare" then
     local asset = addonTable.Assets.IconBorders["Cooli: 1px"]
+    local asset2 = addonTable.Assets.IconBorders["Cooli: 3px"]
     mask:SetTexture(asset.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetTexelSnappingBias(0)
     parent.border:Hide()
@@ -160,7 +162,7 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
       if c.swipe then
         local color = details.swipeColor
         c.widget:SetSwipeColor(color.r, color.g, color.b, color.a)
-        c.widget:SetSwipeTexture(asset.mask)
+        c.widget:SetSwipeTexture(details.outline and asset2.file or asset.mask)
       end
       c.widget:SetReverse(details.reverse)
     end
@@ -178,7 +180,7 @@ function addonTable.Display.StyleIcon(styleSettings, parent, icon, count, keybin
       if c.swipe then
         local color = details.swipeColor
         c.widget:SetSwipeColor(color.r, color.g, color.b, color.a)
-        c.widget:SetSwipeTexture("Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-mask.png")
+        c.widget:SetSwipeTexture(details.outline and "Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-outline-swipe.png" or "Interface/AddOns/Coolinator/Assets/IconBorders/blizzard-mask.png")
       end
       c.widget:SetReverse(details.reverse)
     end

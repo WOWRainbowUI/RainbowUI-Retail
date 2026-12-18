@@ -4,8 +4,7 @@ local addonTable = select(2, ...)
 local offsetSize = addonTable.Constants.nativeSize - 4
 
 local function Sanitise(dim, step)
-  local root = math.sqrt(step)
-  return math.floor(dim / step / root) * step * root
+  return Round(dim/step) * step
 end
 
 addonTable.Display.GroupMixin = {}
