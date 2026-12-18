@@ -924,9 +924,8 @@ function UI:CreateAddonHeader(parent, opts)
     local leftX, rightX = opts.icon and 62 or 14, -14
     local action = opts.headerAction
     local defaultDebug = false
-    -- Every addon panel carries a header debug/bug action, even before the
-    -- addon wires its own diagnostics. Consumers replace it by passing
-    -- headerAction (or onDebug) and can suppress it with debugAction = false.
+    -- Options panels supply an inline action. Standalone headers retain
+    -- their safe fallback unless the caller supplies an action or opts out.
     if action == nil and opts.debugAction ~= false then
         action = {
             icon = opts.debugIcon or "Interface\\AddOns\\RGX-Framework\\media\\debug.tga",
@@ -1182,6 +1181,13 @@ local function CreateOptionsPanel(UI, opts)
     container:SetAllPoints()
     StyleChromeBox(container, D, "surface", nil, true)
 
+    local onDebug = opts.onDebug
+    local debugState, debugContent, previousDebugTab, ToggleDebugPage
+    if opts.headerAction == nil and opts.debugAction ~= false and type(onDebug) ~= "function" then
+        debugState = { enabled = false, navigation = true, builds = true }
+        onDebug = function() ToggleDebugPage() end
+    end
+
     -- ── Header (shared geometry owner) ────────────────────────────────────────
     local header = UI:CreateAddonHeader(container, {
         panel = panel, addonName = tAddonName,
@@ -1191,9 +1197,7 @@ local function CreateOptionsPanel(UI, opts)
         brand = opts.brand, brandUrl = opts.brandUrl,
         version = opts.version, style = opts.style,
         onVersionClick = opts.onVersionClick, headerAction = opts.headerAction,
-        -- Forward the debug/header-action inputs too. Without them a consumer that passes onDebug,
-        -- debugAction, debugIcon or debugTooltip silently got the framework's "not wired" default.
-        onDebug = opts.onDebug, debugAction = opts.debugAction,
+        onDebug = onDebug, debugAction = opts.debugAction,
         debugIcon = opts.debugIcon, debugTooltip = opts.debugTooltip,
         hasCloseButton = opts.closeButton ~= false and not opts.openInSettings,
     })
@@ -1263,6 +1267,15 @@ local function CreateOptionsPanel(UI, opts)
     tabBg:SetColorTexture(br, bg, bb, 0.60)
     if hideTabRow then tabBg:Hide() end
 
+    local function CreateContentFrame()
+        local content = CreateFrame("Frame", nil, container, "BackdropTemplate")
+        content:SetPoint("TOPLEFT", tabArea, "BOTTOMLEFT", 1, -2)
+        content:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -7, 8)
+        StyleChromeBox(content, D, "background")
+        content:Hide()
+        return content
+    end
+
     -- ── Build tabs and content frames ─────────────────────────────────────────
     panel._tabStyleKey = panel.style or "default"
     for i, tabInfo in ipairs(tabs) do
@@ -1275,14 +1288,7 @@ local function CreateOptionsPanel(UI, opts)
         panel.tabs[i] = tabBtn
         if hideTabRow then tabBtn:Hide() end
 
-        -- Content frame for this tab
-        local content = CreateFrame("Frame", nil, container, "BackdropTemplate")
-        content:SetPoint("TOPLEFT",     tabArea, "BOTTOMLEFT",          1, -2)
-        content:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT",      -7,  8)
-        StyleChromeBox(content, D, "background")
-        content:Hide()
-
-        panel.contents[i] = content
+        panel.contents[i] = CreateContentFrame()
         panel.tabs[i]._tabInfo = tabInfo
     end
 
@@ -1326,12 +1332,7 @@ local function CreateOptionsPanel(UI, opts)
         self.tabs[i] = tabBtn
         self.tabs[i]._tabInfo = tabInfo
 
-        local content = CreateFrame("Frame", nil, container, "BackdropTemplate")
-        content:SetPoint("TOPLEFT",     tabArea, "BOTTOMLEFT",          1, -2)
-        content:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT",      -7,  8)
-        StyleChromeBox(content, D, "background")
-        content:Hide()
-        self.contents[i] = content
+        self.contents[i] = CreateContentFrame()
 
         rowGroups[row] = rowGroups[row] or {}
         table.insert(rowGroups[row], tabBtn)
@@ -1435,10 +1436,48 @@ end
         end)
     end
 
+    local function TracePanel(scope, action, page)
+        if debugState and debugState.enabled and debugState[scope] then
+            RGX:Print(tAddonName .. " options: " .. action .. " " .. (page ~= "" and page or "General"))
+        end
+    end
+
+    local function BuildDebugContent()
+        withPanelTheme(function()
+            if not debugContent then debugContent = CreateContentFrame() end
+            if debugContent._built and not debugContent._dirty then return end
+            if debugContent._dirty then
+                ClearContent(debugContent)
+                RestyleChromeBox(debugContent, D)
+            end
+            UI:CreateDebugPage(debugContent, {
+                description = "Options diagnostics for this session",
+                state = debugState,
+                scopes = {
+                    { key = "navigation", label = "Navigation", description = "Report the options page selected." },
+                    { key = "builds", label = "Page builds", description = "Report when a page builds or fails." },
+                },
+            })
+            debugContent._dirty, debugContent._built = nil, true
+        end)
+    end
+
+    ToggleDebugPage = function()
+        if debugContent and debugContent:IsShown() then
+            panel:SelectTab(previousDebugTab)
+            return
+        end
+        previousDebugTab = panel._activeTab
+        BuildDebugContent()
+        panel:SelectTab(nil)
+        debugContent:Show()
+    end
+
     function panel:SelectTab(index)
         QueueBannerBuild()
         -- A color popup belongs to the page that opened it.
         RGX:DismissColorPicker()
+        if debugContent then debugContent:Hide() end
 
         for i = 1, #self.tabs do
             if self.tabs[i] then
@@ -1459,6 +1498,7 @@ end
                                 local clock = type(debugprofilestop) == "function" and debugprofilestop or nil
                                 local buildStart = clock and clock()
                                 local ok, err = pcall(tabInfo.content, CreateAddHelper(content))
+                                TracePanel("builds", ok and "built" or "could not build", tostring(tabInfo.text or ""))
                                 if clock then
                                     self.tabBuildTimings = self.tabBuildTimings or {}
                                     local spent = clock() - buildStart
@@ -1488,6 +1528,10 @@ end
                     end
                 end
             end
+        end
+        local selected = self.tabs[index]
+        if selected and self._activeTab ~= index then
+            TracePanel("navigation", "opened", tostring(selected._tabInfo.text or ""))
         end
         self._activeTab = index
     end
@@ -1829,10 +1873,10 @@ end
             self:SetAllPoints(parent)
             if closeBtn then closeBtn:Hide() end
         end
-        if #self.tabs > 0 and not self._activeTab then
+        if #self.tabs > 0 and not self._activeTab and not (debugContent and debugContent:IsShown()) then
             local initialTab = opts.initialTab or 1
             local function selectInitialTab()
-                if self:IsShown() and not self._activeTab then
+                if self:IsShown() and not self._activeTab and not (debugContent and debugContent:IsShown()) then
                     self:SelectTab(initialTab)
                 end
             end
@@ -1905,6 +1949,10 @@ end
             ClearContent(self.bannerFrame)
             self._bannerBuilt = false
             QueueBannerBuild()
+        end
+        if debugContent then
+            debugContent._dirty = true
+            if debugContent:IsShown() then BuildDebugContent() end
         end
         if self._activeTab then self:SelectTab(self._activeTab) end
     end

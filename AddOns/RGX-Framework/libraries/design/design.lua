@@ -1466,7 +1466,8 @@ function Design:CreateSection(parent, title, icon, opts)
     local section = self:CreateFrame(parent, { color = "panelAlt", square = opts.square, role = "card" })
 
     if title then
-        local header = self:CreateSectionHeader(section, title, icon or "Interface\\Icons\\INV_Misc_Gear_08")
+        -- Plain cards carry no decorative default icon; callers opt in with a purposeful icon.
+        local header = self:CreateSectionHeader(section, title, icon or nil)
         header:SetPoint("TOPLEFT",  10, -8)
         header:SetPoint("TOPRIGHT", -10, -8)
         section.header = header
