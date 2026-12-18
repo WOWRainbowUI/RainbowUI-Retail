@@ -1,4 +1,9 @@
-﻿12.1.25 - 14th December 2026
+﻿12.1.26 - 17th December 2026
+- For 'Enhance tooltip' ('Interface'), added a 'Style' tab.  This tab has settings that allow you to color the unit backdrops, color the borders and choose the color of the health bar and whether it shows the health percentage.  
+- For 'Class colored frames' ('Frames'), fixed an issue which may have caused some legacy party frames to not be shown in class color.
+- More performance improvements, optimisations and fixes.
+
+12.1.25 - 14th December 2026
 - For 'Sell junk automatically' ('Automation'), you can now add items of any quality to the exceptions list to have them sold automatically.
 - For 'Block party invites' ('Social'), invites to groups that let you choose a role are now declined as well.
 - For 'Block shared quests' ('Social'), quests shared by players from other realms are now blocked too.

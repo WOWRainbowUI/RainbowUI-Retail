@@ -1,5 +1,5 @@
 ﻿----------------------------------------------------------------------
--- 	Leatrix Plus 12.1.25 (14th December 2026)
+-- 	Leatrix Plus 12.1.26 (17th December 2026)
 ----------------------------------------------------------------------
 
 --	01:Functions 02:Locks,  03:Restart 40:Player
@@ -18,7 +18,7 @@
 	local void
 
 	-- Version
-	LeaPlusLC["AddonVer"] = "12.1.25"
+	LeaPlusLC["AddonVer"] = "12.1.26"
 
 	-- Get locale table
 	local void, Leatrix_Plus = ...
@@ -758,7 +758,6 @@
 		or	(LeaPlusLC["UnclampMinimap"]		~= LeaPlusDB["UnclampMinimap"])			-- Unclamp minimap cluster
 		or	(LeaPlusLC["MinimapButtonBag"]		~= LeaPlusDB["MinimapButtonBag"])		-- Minimap button bag
 		or	(LeaPlusLC["TipModEnable"]			~= LeaPlusDB["TipModEnable"])			-- Enhance tooltip
-		or	(LeaPlusLC["TipNoHealthBar"]		~= LeaPlusDB["TipNoHealthBar"])			-- Tooltip hide health bar
 		or	(LeaPlusLC["EnhanceDressup"]		~= LeaPlusDB["EnhanceDressup"])			-- Enhance dressup
 		or	(LeaPlusLC["EnhanceXPBar"]			~= LeaPlusDB["EnhanceXPBar"])			-- Enhance XP bar
 		or	(LeaPlusLC["DressupMoreZoomOut"]	~= LeaPlusDB["DressupMoreZoomOut"])		-- Enhance dressup increase zoom out distance
@@ -11283,7 +11282,7 @@
 			local function GetItemDetails(id, noLoad)
 				if not ItemExists(id) then return nil, nil, "invalid" end
 				if noLoad and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then return nil, nil, "loading" end
-				local name, link, quality, iLevel, reqLevel, class, subclass, maxStack, equipSlot, texture, price = C_Item.GetItemInfo(id)
+				local name, void, quality, void, void, void, void, void, void, void, price = C_Item.GetItemInfo(id)
 				if not name then
 					-- Item isn't loaded yet (the list is refreshed when it is)
 					if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
@@ -11524,7 +11523,7 @@
 					junkList.ShowExisting(id)
 					return false
 				end
-				local name, quality, action = GetItemDetails(id)
+				local void, quality, action = GetItemDetails(id)
 				if action == "invalid" then
 					junkList.ShowMessage(L["Invalid item ID."])
 					return false
@@ -11914,7 +11913,7 @@
 							elseif seen[id] or pendingAdd[id] == "import" then
 								already = already + 1 -- (or still loading from an earlier import)
 							else
-								local name, quality, action = GetItemDetails(id)
+								local void, quality, action = GetItemDetails(id)
 								if action == "invalid" then
 									missing = missing + 1
 								elseif action == "loading" then
@@ -12056,7 +12055,7 @@
 				if pending == "import" then
 					-- Imported items are added quietly (items that can't be sold are left out) and the list is saved and refreshed once for all of them
 					pendingAdd[itemID] = nil
-					local name, quality, action = GetItemDetails(itemID)
+					local void, quality, action = GetItemDetails(itemID)
 					if action == "loading" then
 						pendingAdd[itemID] = "import" -- (still not loaded, wait for the next event)
 					else
@@ -12125,6 +12124,12 @@
 				end
 			end)
 
+			-- Function to check the game still treats the open window as a vendor (selling uses the item instead if it doesn't, which is blocked for addons)
+			local IsInteractingWithNpcOfType, merchantType = C_PlayerInteractionManager.IsInteractingWithNpcOfType, Enum.PlayerInteractionType.Merchant
+			local function IsAtMerchant()
+				return MerchantFrame:IsShown() and IsInteractingWithNpcOfType(merchantType)
+			end
+
 			-- Vendor function
 			local function SellJunkFunc()
 
@@ -12135,7 +12140,7 @@
 				end
 
 				-- Variables
-				local SoldCount, Rarity, ItemPrice = 0, 0, 0
+				local SoldCount, Rarity, ItemPrice = 0
 				local CurrentItemLink, classID, void
 				local itemTypeWeapon = Enum.ItemClass.Weapon
 				local itemTypeArmor = Enum.ItemClass.Armor
@@ -12185,8 +12190,8 @@
 							-- Continue (items the game has already asked you to confirm selling during this visit are skipped)
 							if Rarity == 0 and ItemPrice ~= 0 and not (itemID and tradeAsked[itemID]) then
 								SoldCount = SoldCount + 1
-								if MerchantFrame:IsShown() then
-									-- If merchant frame is open, vendor the item (stack size is read first and only for items being sold)
+								if IsAtMerchant() then
+									-- If still at the vendor, vendor the item (stack size is read first and only for items being sold)
 									local itemCount = C_Container.GetContainerItemInfo(BagID, BagSlot).stackCount
 									C_Container.UseContainerItem(BagID, BagSlot)
 									if SellJunkTicker._cancelled then return end -- (selling was stopped while the item was used, such as the vendor not buying items)
@@ -12202,7 +12207,7 @@
 										totalPrice = totalPrice + (ItemPrice * itemCount)
 									end
 								else
-									-- If merchant frame is not open, stop selling
+									-- If no longer at the vendor, stop selling
 									StopSelling()
 									return
 								end
@@ -12938,6 +12943,18 @@
 				hooksecurefunc(PartyFrame, "InitializePartyMemberFrames", HookPartyFrames)
 			end
 			HookPartyFrames()
+
+			-- Set a party member's colors again when their details arrive (such as on entering a follower dungeon, where the frames can
+			-- be set up before the game knows each member's class, and the game doesn't set the frame art again when it finds out)
+			local partyUnits = {party1 = true, party2 = true, party3 = true, party4 = true}
+			local partyInfoFrame = CreateFrame("Frame")
+			partyInfoFrame:RegisterEvent("UNIT_NAME_UPDATE")
+			partyInfoFrame:SetScript("OnEvent", function(self, event, unit)
+				if not canaccessvalue(unit) or not partyUnits[unit] then return end
+				for frame in pairs(partyFrames) do
+					if frame.unit == unit then PartyMemberCol(frame) end
+				end
+			end)
 
 			-- Create configuration panels (player, target, pet and party are tabs of the same option)
 			local ClassFrame = LeaPlusLC:CreatePanel("Class colored frames", "ClassFrame", true)
@@ -15880,7 +15897,7 @@
 				target:ClearAllPoints()
 				local numPoints = source:GetNumPoints()
 				for p = 1, numPoints do
-					local point, relativeTo, relativePoint, x, y = source:GetPoint(p)
+					local point, void, relativePoint, x, y = source:GetPoint(p)
 					target:SetPoint(point, slot, relativePoint, x, y)
 				end
 				if numPoints < 2 then
@@ -20522,11 +20539,12 @@
 							end
 						end
 					else
-						for i = 1, select('#', _G[name]:GetRegions()) do
-							local region = select(i, _G[name]:GetRegions())
+						local regions = {_G[name]:GetRegions()}
+						for i = 1, #regions do
+							local region = regions[i]
 							if region.GetTexture then
-								local x, y = region:GetSize()
-								if x and x < 30 then
+								local width = region:GetSize()
+								if width and width < 30 then
 									finalTex = region:GetTexture()
 								end
 							end
@@ -21287,8 +21305,8 @@
 						for i = 1, 40 do
 							local BuffData = C_UnitAuras.GetBuffDataByIndex("player", i)
 							if not BuffData then break end
-							local spellID = BuffData.spellId
-							if canaccessvalue(spellID) and spellID and spellID == 394009 and not UnitAffectingCombat("player") then -- Fishing For Attention
+							local buffID = BuffData.spellId
+							if canaccessvalue(buffID) and buffID and buffID == 394009 and not UnitAffectingCombat("player") then -- Fishing For Attention
 								CancelUnitBuff("player", i)
 							end
 						end
@@ -24473,12 +24491,14 @@
 			-- Configuration panel
 			---------------------------------------------------------------------------------------------------------
 
-			-- Create tooltip customisation side panels (Content, Position and Visibility are tabs of the same option)
+			-- Create tooltip customisation side panels (Content, Style, Position and Visibility are tabs of the same option)
+			-- (made in the order the tabs are shown, so the options search lists their settings in that order)
 			local SideTip = LeaPlusLC:CreatePanel("Enhance tooltip", "SideTip", true)
+			local SideTipStyle = LeaPlusLC:CreatePanel("Enhance tooltip", "SideTipStyle", true)
 			local SideTipPos = LeaPlusLC:CreatePanel("Enhance tooltip", "SideTipPos", true)
 			local SideTipVis = LeaPlusLC:CreatePanel("Enhance tooltip", "SideTipVis", true)
-			local tipPanels = {SideTip, SideTipPos, SideTipVis}
-			local tipScroll, posScroll, visScroll = SideTip.scrollChild, SideTipPos.scrollChild, SideTipVis.scrollChild
+			local tipPanels = {SideTip, SideTipPos, SideTipVis, SideTipStyle} -- (the Style tab is shown second, see the tabs below)
+			local tipScroll, posScroll, visScroll, styleScroll = SideTip.scrollChild, SideTipPos.scrollChild, SideTipVis.scrollChild, SideTipStyle.scrollChild
 
 			-- Content tab (what the tooltip shows)
 			LeaPlusLC:MakeTx(tipScroll, "Settings", 16, -2)
@@ -24486,15 +24506,12 @@
 			LeaPlusLC:MakeCB(tipScroll, "TipShowOtherRank", "Show guild ranks for other guilds", 16, -42, false, "If checked, guild ranks will be shown for players who are not in your guild.")
 			LeaPlusLC:MakeCB(tipScroll, "TipShowTarget", "Show the unit's target", 16, -62, false, "If checked, unit targets will be shown.")
 			LeaPlusLC:MakeCB(tipScroll, "TipShowItemLevel", "Show average item level", 16, -82, false, "If checked, the average item level of players will be shown.|n|nFor other players, their gear needs to be inspected first, so the item level is shown shortly after you point at them.")
-			LeaPlusLC:MakeCB(tipScroll, "TipBackSimple", "Color the backdrops based on faction", 16, -102, false, "If checked, backdrops will be tinted blue (friendly) or red (hostile).")
-			LeaPlusLC:MakeCB(tipScroll, "TipNoHealthBar", "Hide the health bar", 16, -122, true, "If checked, the health bar will not be shown.")
 
 			-- Show restrictions to tooltips in Midnight
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipShowRank"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipShowOtherRank"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipShowTarget"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
 			LeaPlusLC:AddTipNote(LeaPlusCB["TipShowItemLevel"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
-			LeaPlusLC:AddTipNote(LeaPlusCB["TipBackSimple"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
 
 			-- Choice after Show average item level for how the item level is shown (as an icon, text, or an icon and text); it looks like
 			-- part of the label but is in gold, underlined and has a dropdown arrow, the same as the choices in Easy item destroy, and
@@ -24660,14 +24677,128 @@
 			LeaPlusCB["TipHideInCombat"]:HookScript("OnClick", SetTipHideShiftOverrideFunc)
 			SetTipHideShiftOverrideFunc()
 
+			-- Function to update the tooltips that are showing after a Style setting is changed (made with the tooltip style code below)
+			local RefreshTipStyle
+
+			-- Style tab (how the tooltip looks)
+			LeaPlusLC:MakeTx(styleScroll, "Backdrop and border", 16, -2)
+			LeaPlusLC:MakeCB(styleScroll, "TipBackSimple", "Color the unit backdrops", 16, -22, false, "If checked, the backdrops of unit tooltips will be tinted blue (friendly) or red (hostile).")
+			LeaPlusLC:MakeCB(styleScroll, "TipBorderColor", "Color the borders", 16, -42, false, "If checked, the borders of player tooltips will be tinted in the player's class color and the borders of item tooltips will be tinted in the item's quality color.")
+
+			LeaPlusLC:MakeTx(styleScroll, "Health bar", 16, -82)
+			LeaPlusLC:MakeCB(styleScroll, "TipShowHealthBar", "Show the health bar", 16, -102, false, "If checked, the health bar will be shown.")
+
+			-- Choice after Show the health bar for its color (in green as the game shows it, or in class color for players), and a sentence
+			-- on the next line for the health percentage, the same as the talent spec choices on the Content tab (so the two lines read as one
+			-- sentence); both are dimmed while Show the health bar is not checked
+			local stylePopup = LeaPlusLC:CreatePopupList(SideTipStyle)
+			SideTipStyle:HookScript("OnHide", function() stylePopup:Close() end)
+
+			local barCheck = LeaPlusCB["TipShowHealthBar"]
+			local void, void, void, barCheckX, barCheckY = barCheck:GetPoint()
+			local barLineY = barCheckY - barCheck:GetHeight() / 2 -- (the middle of the label's line)
+			local barLockText = L["Requires Show the health bar."]
+
+			-- (the color choice looks like part of the label but is in gold, underlined and has a dropdown arrow, the same as the choices in
+			-- sentences, and clicking it opens the list of colors; it's dimmed while Show the health bar is not checked)
+			local RefreshBarChoices
+			local barColorChoice = CreateFrame("Button", nil, styleScroll)
+			barColorChoice:SetMotionScriptsWhileDisabled(true)
+			barColorChoice:SetHitRectInsets(0, 0, -1, -1) -- (1 more above and below, which stays clear of a checkbox on the row above or below)
+			barColorChoice.Text = barColorChoice:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+			barColorChoice.Text:SetPoint("TOPLEFT")
+			barColorChoice.Arrow = barColorChoice:CreateTexture(nil, "ARTWORK")
+			barColorChoice.Arrow:SetAtlas("common-dropdown-c-button-hover-arrow", true)
+			barColorChoice.arrowWidth = barColorChoice.Arrow:GetWidth()
+			barColorChoice.Line = barColorChoice:CreateTexture(nil, "ARTWORK")
+			barColorChoice.Line:SetHeight(1)
+			barColorChoice.Line:SetPoint("TOPLEFT", barColorChoice.Text, "BOTTOMLEFT", 0, 0)
+			barColorChoice.Line:SetPoint("TOPRIGHT", barColorChoice.Text, "BOTTOMRIGHT", 0, 0)
+			barColorChoice.tiptitle, barColorChoice.tiptext = L["Health bar color"], L["Click to choose the color of the health bar.|n|nThe class color is used for players."]
+			barColorChoice.entries = {{name = L["in green"], value = "Off"}, {name = L["in class color"], value = "On"}}
+			LeaPlusCB["TipHealthClassChoice"], barColorChoice.searchLabel = barColorChoice, barColorChoice.tiptitle -- (found with the options search)
+			local barMeasure = styleScroll:CreateFontString(nil, "ARTWORK", "GameFontHighlight") -- (used to measure a space in the label's font)
+			barMeasure:Hide()
+
+			-- Function to show the choice's underline (gold, and brighter when pointed at)
+			local function ShowBarChoiceLine(bright)
+				local c = NORMAL_FONT_COLOR
+				barColorChoice.Line:SetColorTexture(c.r, c.g, c.b, bright and 0.9 or 0.4)
+			end
+			barColorChoice:SetScript("OnEnter", function(self)
+				if self:IsEnabled() then ShowBarChoiceLine(true) end
+				LeaPlusLC.TipSee(self)
+			end)
+			barColorChoice:SetScript("OnLeave", function()
+				ShowBarChoiceLine(false)
+				LeaPlusLC.HideTip()
+			end)
+			-- (its check and choose functions are made once, not each time it's clicked)
+			local function IsBarColorChosen(entry) return entry.value == LeaPlusLC["TipHealthClass"] end
+			local function ChooseBarColor(entry)
+				LeaPlusLC["TipHealthClass"] = entry.value
+				RefreshBarChoices()
+				RefreshTipStyle()
+			end
+			barColorChoice:SetScript("OnClick", function(self)
+				stylePopup:Toggle(self, self.entries, IsBarColorChosen, ChooseBarColor, "TOPLEFT", "BOTTOMLEFT", 0, -8) -- (the same gap under the text as the lists in sentences)
+			end)
+
+			local barTextSentence = LeaPlusLC:CreateSentence(styleScroll, {
+				sentence = L["and %1"],
+				choices = {{field = "TipHealthText", items = {{"without the percentage", "Off"}, {"with the percentage", "On"}}, tiptitle = "Health percentage", tiptext = "Click to choose whether the health percentage is shown on the health bar.", searchName = "TipHealthTextChoice"}},
+				left = barCheckX + 20, right = 336, y = barLineY - 20,
+				popupPanel = SideTipStyle,
+				OnChange = function() RefreshTipStyle() end,
+			})
+
+			-- Show restrictions to tooltips in this game (the faction and class can't be read in some combat situations)
+			LeaPlusLC:AddTipNote(LeaPlusCB["TipBackSimple"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
+			LeaPlusLC:AddTipNote(LeaPlusCB["TipBorderColor"], L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
+			LeaPlusLC:AddTipNote(barColorChoice, L["This setting may not apply in some combat situations, such as dungeons, raids and PvP."])
+
+			-- Function to show the health bar choices (the color choice goes one space after the label, the same as the talent spec choice)
+			function RefreshBarChoices()
+				-- (one space after the label, the width of a space in the label's font, so it's the same as between words)
+				barMeasure:SetText("a a")
+				local space = barMeasure:GetStringWidth()
+				barMeasure:SetText("aa")
+				space = math.max(1, math.floor(space - barMeasure:GetStringWidth() + 0.5))
+				for void, entry in ipairs(barColorChoice.entries) do
+					if entry.value == LeaPlusLC["TipHealthClass"] then barColorChoice.Text:SetText(entry.name) end
+				end
+				local textWidth = math.ceil(barColorChoice.Text:GetStringWidth())
+				barColorChoice.Arrow:ClearAllPoints()
+				barColorChoice.Arrow:SetPoint("LEFT", barColorChoice, "LEFT", textWidth + 4, -1)
+				barColorChoice:SetSize(textWidth + 4 + barColorChoice.arrowWidth, barColorChoice.Text:GetStringHeight()) -- (sized to fit, so it fits any translation)
+				barColorChoice:ClearAllPoints()
+				barColorChoice:SetPoint("LEFT", styleScroll, "TOPLEFT", barCheckX + 20 + math.ceil(math.min(barCheck.f:GetStringWidth(), barCheck.f:GetWidth())) + space, barLineY) -- (a label too long for the panel is cut short)
+				LeaPlusLC:LockItem(barColorChoice, LeaPlusLC["TipShowHealthBar"] ~= "On", barLockText)
+				ShowBarChoiceLine(barColorChoice:IsEnabled() and barColorChoice:IsMouseOver())
+				barTextSentence:SetLocked(LeaPlusLC["TipShowHealthBar"] ~= "On", barLockText)
+			end
+			RefreshBarChoices() -- (placed now too, so the choice has its place before the tab is first shown, such as for the options search)
+
+			-- Update the choices when the tab is shown (also after Reset, which shows the tab again) and when Show the health bar is clicked
+			-- (the list is closed if it's unchecked)
+			SideTipStyle:HookScript("OnShow", RefreshBarChoices)
+			barCheck:HookScript("OnClick", function()
+				if LeaPlusLC["TipShowHealthBar"] ~= "On" then stylePopup:Close() end
+				RefreshBarChoices()
+			end)
+
 			-- Add the tabs to each panel (clicking a tab shows its panel, and the tab is remembered between sessions, including a tab opened
 			-- by the options search)
+			-- The tabs are shown as Content, Style, Position and Visibility, and each panel keeps its number in tipPanels (so the tab that
+			-- was remembered before the Style tab was added is still the same tab)
+			local tabOrder = {1, 4, 2, 3}
 			for i, panel in ipairs(tipPanels) do
-				local tabs = {LeaPlusLC:MakePanelTabs(panel, "Tip" .. i .. "ContentTab", "Content", "Tip" .. i .. "PositionTab", "Position", "Tip" .. i .. "VisibilityTab", "Visibility")}
+				local tabs = {LeaPlusLC:MakePanelTabs(panel, "Tip" .. i .. "ContentTab", "Content", "Tip" .. i .. "StyleTab", "Style", "Tip" .. i .. "PositionTab", "Position", "Tip" .. i .. "VisibilityTab", "Visibility")}
 				for j, tab in ipairs(tabs) do
-					LeaPlusLC:SetPanelTabStyle(tab, i == j)
-					if i ~= j then
-						tab:SetScript("OnClick", function() panel:Hide(); tipPanels[j]:Show() end)
+					local target = tabOrder[j]
+					LeaPlusLC:SetPanelTabStyle(tab, i == target)
+					if i ~= target then
+						tab:SetScript("OnClick", function() panel:Hide(); tipPanels[target]:Show() end)
 					end
 				end
 				panel:HookScript("OnShow", function() LeaPlusLC["TipModTab"] = i end)
@@ -24681,6 +24812,10 @@
 				LeaPlusLC["TipShowItemLevel"] = "On"
 				LeaPlusLC["TipItemLevelStyle"] = 3
 				LeaPlusLC["TipBackSimple"] = "Off"
+				LeaPlusLC["TipBorderColor"] = "Off"
+				LeaPlusLC["TipShowHealthBar"] = "On"
+				LeaPlusLC["TipHealthClass"] = "Off"
+				LeaPlusLC["TipHealthText"] = "Off"
 				LeaPlusLC["TipHideInCombat"] = "Off"; SetTipHideShiftOverrideFunc()
 				LeaPlusLC["TipHideShiftOverride"] = "On"
 				LeaPlusLC["LeaPlusTipSize"] = 1.00
@@ -24691,6 +24826,7 @@
 				SetAnchorControls()
 				LeaPlusCB["LeaPlusTipSize"]:SetValue(LeaPlusLC["LeaPlusTipSize"]) -- (the scale slider can be on a hidden tab, so it is set directly)
 				LeaPlusLC:SetTipScale()
+				RefreshTipStyle()
 				-- Refresh the tab that is showing
 				for void, panel in ipairs(tipPanels) do
 					if panel:IsShown() then panel:Hide(); panel:Show() end
@@ -24707,7 +24843,6 @@
 					return
 				end)
 				LeaPlusLC:AddTipNote(panel.r, L["This resets the settings on every tab."])
-				LeaPlusLC:AddTipNote(panel.r, L["Note that this will not reset settings that require a UI reload."])
 				panel.r:SetScript("OnClick", ResetTipSettings)
 			end
 
@@ -24721,6 +24856,10 @@
 					LeaPlusLC["TipShowItemLevel"] = "On"
 					LeaPlusLC["TipItemLevelStyle"] = 3
 					LeaPlusLC["TipBackSimple"] = "On"
+					LeaPlusLC["TipBorderColor"] = "On"
+					LeaPlusLC["TipShowHealthBar"] = "On"
+					LeaPlusLC["TipHealthClass"] = "On"
+					LeaPlusLC["TipHealthText"] = "On"
 					LeaPlusLC["TipHideInCombat"] = "Off"; SetTipHideShiftOverrideFunc()
 					LeaPlusLC["TipHideShiftOverride"] = "On"
 					LeaPlusLC["LeaPlusTipSize"] = 1.25
@@ -24731,6 +24870,7 @@
 					SetAnchorControls()
 					LeaPlusCB["LeaPlusTipSize"]:SetValue(LeaPlusLC["LeaPlusTipSize"]) -- Needed to update tooltip scale (including tooltips that follow the scale slider)
 					LeaPlusLC:SetTipScale()
+					RefreshTipStyle()
 					LeaPlusLC:SetDim()
 					LeaPlusLC:ReloadCheck()
 					LeaPlusLC["PageF"]:Hide(); LeaPlusLC["PageF"]:Show()
@@ -24741,11 +24881,6 @@
 					panel:Show()
 				end
 			end)
-
-			-- Hide health bar
-			if LeaPlusLC["TipNoHealthBar"] == "On" then
-				GameTooltipStatusBarTexture:SetTexture("")
-			end
 
 			---------------------------------------------------------------------------------------------------------
 			-- Tooltip scale settings
@@ -24988,15 +25123,19 @@
 				if canaccessvalue(value) then return value end
 			end
 
-			-- Function to convert a color table to a color code (codes are cached per color table)
+			-- Function to get the color code for a color (the class and level colors are shared tables, so each code is made once and kept
+			-- with its color, rather than each time a tooltip is shown; it's made again if the color has changed, as class colors can be changed)
 			local colorCodes = setmetatable({}, {__mode = "k"})
-			local function ColorCode(col)
-				local code = colorCodes[col]
-				if not code then
-					code = string.format("|cff%02x%02x%02x", col.r * 255, col.g * 255, col.b * 255)
-					colorCodes[col] = code
+			local function ColorCode(c)
+				local kept = colorCodes[c]
+				local r, g, b = c.r, c.g, c.b
+				if kept and kept.r == r and kept.g == g and kept.b == b then return kept.code end
+				if not kept then
+					kept = {}
+					colorCodes[c] = kept
 				end
-				return code
+				kept.r, kept.g, kept.b, kept.code = r, g, b, string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
+				return kept.code
 			end
 
 			-- Level string
@@ -25084,6 +25223,7 @@
 			local ilvlPendingGUID, ilvlPendingUnit, ilvlPendingTime		-- Player being inspected now
 			local ilvlBusyUnit, ilvlBusyGUID, ilvlBusyQueued			-- Player to inspect once the inspect window or an info card has finished with its own inspect
 			local ilvlLine, ilvlLineGUID				-- Tooltip line showing the heading on its own, and the player it's for
+			local ilvlWantGUID							-- Player the tooltip is waiting for
 			local ilvlWord = type(ITEM_LEVEL_ABBR) == "string" and ITEM_LEVEL_ABBR ~= "" and ITEM_LEVEL_ABBR or L["iLvl"] -- (the game's own short form for item level, such as iLvl)
 			local ilvlLabel = ilvlWord .. ": "
 			local ilvlWaitText							-- Heading shown straight away in the chosen style, the item level is added after it when it arrives (if it can't be read, the heading is left as it is, or the item level read for them earlier is shown)
@@ -25170,9 +25310,11 @@
 			end
 
 			-- Function to find a unit token for a player (the pointer may have moved off them since they were inspected)
+			-- (the player asked for, the player waiting for another inspect to finish, the mouseover, the target, then the tooltip's own unit)
 			local function FindItemLevelUnit(guid)
-				for i = 1, 3 do
-					local unit = (i == 1 and ilvlPendingUnit) or (i == 2 and "mouseover") or (i == 3 and "target")
+				for i = 1, 5 do
+					local unit
+					if i == 1 then unit = ilvlPendingUnit elseif i == 2 then unit = ilvlBusyUnit elseif i == 3 then unit = "mouseover" elseif i == 4 then unit = "target" else unit = Safe(select(2, GameTooltip:GetUnit())) end
 					if unit and Safe(UnitExists(unit)) and Safe(UnitGUID(unit)) == guid then return unit end
 				end
 			end
@@ -25188,6 +25330,32 @@
 					unit = owner and not owner:IsForbidden() and Safe(owner.unit)
 				end
 				return type(unit) == "string" and Safe(UnitGUID(unit)) == guid
+			end
+
+			-- The time the game's inspect window last asked for a player (it has its player from when it's asked to open until it's closed,
+			-- and it opens when its reply arrives; if no reply arrives it never opens but keeps its player, so it only counts as opening for a
+			-- few seconds)
+			local inspectAskTime = 0
+			EventUtil.ContinueOnAddOnLoaded("Blizzard_InspectUI", function()
+				hooksecurefunc("InspectFrame_Show", function() inspectAskTime = GetTime() end)
+			end)
+
+			-- Function to check whether the game's inspect window is open or opening (asking for the same player doesn't disturb it, as the
+			-- reply is the same, so a player can be given and it only counts if the window is for someone else)
+			local function InspectWindowBusy(guid)
+				if InspectFrame and (InspectFrame:IsShown() or (InspectFrame.unit and GetTime() - inspectAskTime < 4)) then
+					local unit = InspectFrame.unit
+					return not (guid and unit and Safe(UnitGUID(unit)) == guid)
+				end
+				return false
+			end
+
+			-- Function to check whether something else is using the inspect data (the game's inspect window or an info card), so it is not disturbed
+			local function InspectBusy(guid)
+				if InspectWindowBusy(guid) then return true end
+				local card = LeaPlusLC.IDCard
+				if card and (card.inspectGUID or card.gearReadingGUID or (LeaPlusLC.IDTalentWait and card:IsShown())) then return true end
+				return false
 			end
 
 			-- Function to add the item level after the heading (only if the tooltip is still showing the heading on its own for this player)
@@ -25220,7 +25388,7 @@
 			-- Function to clear the inspect data (left alone if the game's inspect window, an info card or another inspect is using it)
 			local function ClearItemLevelInspect()
 				if ilvlPendingGUID or not ClearInspectPlayer then return end
-				if InspectFrame and InspectFrame:IsShown() then return end
+				if InspectWindowBusy() then return end -- (open or opening on anyone, including the same player)
 				local card = LeaPlusLC.IDCard
 				if card and (card.inspectGUID or card.gearReadingGUID or (LeaPlusLC.IDTalentWait and card:IsShown())) then return end
 				local cardPending = LeaPlusLC.IDInspectPending
@@ -25228,12 +25396,22 @@
 				ClearInspectPlayer()
 			end
 
-			-- Read the item level when the inspect reply arrives (the event is only registered while waiting for a reply)
+			-- Read the item level when the inspect reply arrives (the event is only registered while the tooltip is waiting; a reply asked
+			-- for by something else, such as an info card, is used too if it's for the player the tooltip is waiting for)
 			ilvlFrame:SetScript("OnEvent", function(self, event, guid)
 				guid = Safe(guid)
-				if not guid or guid ~= ilvlPendingGUID then return end
-				self:UnregisterEvent("INSPECT_READY")
-				ilvlPendingGUID = nil
+				if not guid then return end
+				local mine = guid == ilvlPendingGUID
+				if mine then
+					ilvlPendingGUID = nil
+				elseif guid ~= ilvlWantGUID or not TooltipShowsGUID(guid) then
+					-- Not a reply for the tooltip (the event is no longer listened to once nothing is waiting)
+					if not ilvlPendingGUID and not (ilvlWantGUID and TooltipShowsGUID(ilvlWantGUID)) then self:UnregisterEvent("INSPECT_READY") end
+					return
+				end
+				if ilvlWantGUID == guid then ilvlWantGUID = nil end -- (the tooltip is no longer waiting, so nothing is asked again for it)
+				-- (still listened to while the tooltip is waiting for another player, such as one waiting for the inspect window to close)
+				if not ilvlPendingGUID and not ilvlWantGUID then self:UnregisterEvent("INSPECT_READY") end
 				local function Read(retry)
 					local unit = FindItemLevelUnit(guid)
 					local level = unit and Safe(C_PaperDollInfo.GetInspectItemLevel(unit))
@@ -25250,7 +25428,7 @@
 					if level and not qualityDone and not retry then C_Timer.After(0.5, function() Read(true) end) return end
 					if level then StoreItemLevel(guid, level, quality) end
 					UpdateItemLevelLine(guid, level and ItemLevelText(level, quality)) -- (nil if it cannot be read)
-					ClearItemLevelInspect()
+					if mine then ClearItemLevelInspect() end -- (a reply something else asked for is left for it to clear)
 				end
 				Read()
 			end)
@@ -25265,15 +25443,19 @@
 				if not NotifyInspect or not Safe(CanInspect(unit)) then return false end
 				-- Do not disturb the game's inspect window or an info card using its own inspect (waiting for it, reading the gear or waiting for the player to be pointed at again), so check again shortly and inspect
 				-- the player once they have finished (only while the tooltip is still waiting for an item level)
-				local card = LeaPlusLC.IDCard
-				if (InspectFrame and InspectFrame:IsShown()) or (card and (card.inspectGUID or card.gearReadingGUID or (LeaPlusLC.IDTalentWait and card:IsShown()))) then
+				if InspectBusy(guid) then
 					ilvlBusyUnit, ilvlBusyGUID = unit, guid
+					ilvlFrame:RegisterEvent("INSPECT_READY") -- (in case a reply for this player arrives meanwhile, see above)
 					if not ilvlBusyQueued then
 						ilvlBusyQueued = true
 						C_Timer.After(0.5, function()
 							ilvlBusyQueued = false
-							local wantGUID = ilvlLineGUID
-							if not wantGUID or not TooltipShowsGUID(wantGUID) then return end -- The tooltip has gone or shows something else
+							local wantGUID = ilvlWantGUID
+							if not wantGUID or not TooltipShowsGUID(wantGUID) then
+								-- The tooltip has gone, shows something else or has its reply
+								if not ilvlPendingGUID then ilvlFrame:UnregisterEvent("INSPECT_READY") end
+								return
+							end
 							local again
 							if wantGUID == ilvlBusyGUID and Safe(UnitExists(ilvlBusyUnit)) and Safe(UnitGUID(ilvlBusyUnit)) == wantGUID then
 								again = ilvlBusyUnit
@@ -25295,13 +25477,176 @@
 						ilvlPendingGUID = nil
 						ilvlFrame:UnregisterEvent("INSPECT_READY")
 						-- Only ask again while the tooltip is still waiting for this player (nothing is asked when the pointer has moved on)
-						if ilvlLineGUID ~= guid or not TooltipShowsGUID(guid) then return end
+						if ilvlWantGUID ~= guid or not TooltipShowsGUID(guid) then return end
 						local again = FindItemLevelUnit(guid)
 						if again and RequestItemLevel(again, guid) then return end
 						UpdateItemLevelLine(guid, nil) -- Cannot ask again (such as the player can no longer be found)
 					end
 				end)
 				return true
+			end
+
+			-- Backdrop color for Color the unit backdrops (the game only puts the backdrop color back when the tooltip is hidden, so
+			-- it's put back here when the tooltip is cleared for new content too)
+			local tipTinted
+
+			local function ShowTipTint(r, g, b)
+				tipTinted = true
+				GameTooltip.NineSlice:SetCenterColor(r, g, b)
+			end
+
+			local function HideTipTint()
+				tipTinted = false
+				local r, g, b = TOOLTIP_DEFAULT_BACKGROUND_COLOR:GetRGB()
+				GameTooltip.NineSlice:SetCenterColor(r, g, b, 1) -- (the same color as the game gives it)
+			end
+
+			-- Border color for Color the borders (class color for players, quality color for items; the game doesn't put the
+			-- border color back itself, so the color each tooltip had is kept and put back whenever the tooltip is cleared or hidden)
+			-- (everything for each tooltip is kept here rather than on the tooltip)
+			local borderSaved = {} -- (the border color of each tooltip before it was tinted)
+			local borderTinted = {} -- (the setting that tinted each tooltip's border, or nil while it has the game's color)
+
+			local function ShowTipBorder(tip, r, g, b, setting)
+				local saved = borderSaved[tip]
+				if not borderTinted[tip] then
+					saved[1], saved[2], saved[3], saved[4] = tip.NineSlice:GetBorderColor()
+				end
+				borderTinted[tip] = setting
+				tip.NineSlice:SetBorderColor(r, g, b, saved[4])
+			end
+
+			local function HideTipBorder(tip)
+				local saved = borderSaved[tip]
+				borderTinted[tip] = nil
+				tip.NineSlice:SetBorderColor(saved[1], saved[2], saved[3], saved[4])
+			end
+
+			-- Function to tint the border of an item tooltip in the item's quality color (nothing is changed if the item details aren't
+			-- known yet or can't be read)
+			local function ShowItemBorder(tip)
+				if LeaPlusLC["TipBorderColor"] ~= "On" or not borderSaved[tip] or not tip.GetItem then return end
+				local link = Safe(select(2, tip:GetItem()))
+				if not link then return end
+				local quality = Safe(select(3, C_Item.GetItemInfo(link)))
+				local col = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+				if col then ShowTipBorder(tip, col.r, col.g, col.b, "TipBorderColor") end
+			end
+
+			-- Hide the health bar while Show the health bar is unchecked (its texture is cleared while it's hidden, and put back when it's shown again)
+			local barTexture = GameTooltipStatusBarTexture:GetTexture() or "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill"
+			local barHidden = false
+
+			local function SetHealthBarHidden()
+				local hide = LeaPlusLC["TipShowHealthBar"] ~= "On"
+				if hide ~= barHidden then
+					barHidden = hide
+					GameTooltipStatusBarTexture:SetTexture(hide and "" or barTexture)
+				end
+			end
+			SetHealthBarHidden()
+
+			-- Health bar color for the class color choice after Show the health bar (the game makes the bar green whenever its value changes, so the
+			-- class color is set again after it, and the green is put back whenever the game tooltip is cleared or hidden)
+			local barColored, barR, barG, barB
+
+			local function ShowTipBar(r, g, b)
+				barColored, barR, barG, barB = true, r, g, b
+				GameTooltipStatusBar:SetStatusBarColor(r, g, b)
+			end
+
+			local function HideTipBar()
+				barColored = false
+				GameTooltipStatusBar:SetStatusBarColor(0.0, 1.0, 0.0)
+			end
+
+			-- Health text for the percentage choice after Show the health bar (on the game tooltip's health bar, updated whenever the bar's value changes)
+			-- (the health can be secret, such as during instanced combat, so the game works out the percentage and the text is set
+			-- straight from it without being checked; while it can be read, the text is only set when the percentage changes)
+			local barText = GameTooltipStatusBar:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
+			barText:SetPoint("CENTER", 0, 0)
+			barText:Hide()
+			local barTextShown, barTextPercent
+			local barUnit -- (the unit the game tooltip is showing, set when it's shown, see ShowTip)
+			local healthCurve -- (turns the health fraction into a percentage, made when it's first needed)
+
+			local function UpdateBarText()
+				if barUnit and LeaPlusLC["TipHealthText"] == "On" and LeaPlusLC["TipShowHealthBar"] == "On" then
+					-- (the text is left as it is while the unit can't be found, such as the tooltip fading after the pointer has moved off it)
+					if not UnitExists(barUnit) then return end
+					if not healthCurve then
+						healthCurve = C_CurveUtil.CreateCurve()
+						healthCurve:AddPoint(0, 0)
+						healthCurve:AddPoint(1, 100)
+					end
+					local percent = UnitHealthPercent(barUnit, false, healthCurve)
+					if not canaccessvalue(percent) then
+						barTextPercent = nil
+						barText:SetFormattedText("%.0f%%", percent)
+					elseif percent ~= barTextPercent then
+						barTextPercent = percent
+						barText:SetFormattedText("%.0f%%", percent)
+					end
+					if not barTextShown then
+						barTextShown = true
+						barText:Show()
+					end
+				elseif barTextShown then
+					barTextShown = false
+					barText:Hide()
+				end
+			end
+
+			-- (the bar's value isn't used, as it can be secret)
+			GameTooltipStatusBar:HookScript("OnValueChanged", function(self)
+				if barColored then self:SetStatusBarColor(barR, barG, barB) end
+				if barUnit then UpdateBarText() end
+			end)
+
+			-- Function to put a tooltip back the way the game had it whenever it's cleared for new content or hidden (the colors are set
+			-- again for the new content, see ShowTip and ShowItemBorder)
+			local function ResetTipStyle(tip)
+				if tip == GameTooltip then
+					if tipTinted then HideTipTint() end
+					if barColored then HideTipBar() end
+					if barUnit then
+						barUnit = nil
+						UpdateBarText()
+					end
+				end
+				if borderTinted[tip] then HideTipBorder(tip) end
+			end
+
+			-- Keep the border color of each tooltip (the game tooltip, the tooltip for chat links and their item comparison tooltips), and
+			-- put the tooltip back when it's cleared for new content and when it's hidden
+			for void, name in ipairs({"GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2"}) do
+				local tip = _G[name]
+				if tip and tip.NineSlice then
+					borderSaved[tip] = {}
+					tip:HookScript("OnTooltipCleared", ResetTipStyle)
+					tip:HookScript("OnHide", ResetTipStyle)
+				end
+			end
+			TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, ShowItemBorder)
+
+			-- Function to update the tooltips that are showing when a Style setting is changed, such as a chat link tooltip left open (rather
+			-- than waiting until they show something else)
+			function RefreshTipStyle()
+				SetHealthBarHidden()
+				if tipTinted and LeaPlusLC["TipBackSimple"] ~= "On" then HideTipTint() end
+				if barColored and (LeaPlusLC["TipHealthClass"] ~= "On" or LeaPlusLC["TipShowHealthBar"] ~= "On") then HideTipBar() end
+				for tip in pairs(borderSaved) do
+					if tip:IsShown() then
+						local setting = borderTinted[tip]
+						if setting and LeaPlusLC[setting] ~= "On" then HideTipBorder(tip) end
+						if not borderTinted[tip] then ShowItemBorder(tip) end
+					end
+				end
+				UpdateBarText()
+			end
+
+			for void, setting in ipairs({"TipBackSimple", "TipBorderColor", "TipShowHealthBar"}) do
+				LeaPlusCB[setting]:HookScript("OnClick", RefreshTipStyle)
 			end
 
 			-- Show tooltip
@@ -25311,7 +25656,7 @@
 				if self ~= GameTooltip then return end
 
 				-- A new unit tooltip, so any item level line waiting from an earlier one is gone
-				ilvlLine, ilvlLineGUID = nil, nil
+				ilvlLine, ilvlLineGUID, ilvlWantGUID = nil, nil, nil
 
 				-- Do nothing if CTRL, SHIFT and ALT are being held
 				if IsControlKeyDown() and IsAltKeyDown() and IsShiftKeyDown() then
@@ -25341,6 +25686,10 @@
 				end
 				if type(unit) ~= "string" or not UnitExists(unit) then return end
 
+				-- Health percentage (for every unit with a health bar)
+				barUnit = unit
+				UpdateBarText()
+
 				-- Quit if unit is a wild pet
 				if UnitIsWildBattlePet(unit) then return end
 
@@ -25355,6 +25704,16 @@
 				local className, class = UnitClass(unit)
 				className, class = Safe(className), Safe(class)
 				local classCol = class and LeaPlusLC["RaidColors"][class]
+
+				-- Border color and health bar color (players only, and the health bar color not while the health bar is hidden)
+				if isPlayer and classCol then
+					if LeaPlusLC["TipBorderColor"] == "On" then
+						ShowTipBorder(GameTooltip, classCol.r, classCol.g, classCol.b, "TipBorderColor")
+					end
+					if LeaPlusLC["TipHealthClass"] == "On" and LeaPlusLC["TipShowHealthBar"] == "On" then
+						ShowTipBar(classCol.r, classCol.g, classCol.b)
+					end
+				end
 
 				----------------------------------------------------------------------
 				-- Name line
@@ -25506,10 +25865,10 @@
 						-- Faction can't be read (such as during instanced combat) so leave the backdrop alone
 					elseif faction and faction ~= UnitFactionGroup("player") and Safe(UnitCanAttack("player", unit)) and not isDead then
 						-- Hostile faction
-						GameTooltip.NineSlice:SetCenterColor(0.5, 0.0, 0.0)
+						ShowTipTint(0.5, 0.0, 0.0)
 					else
 						-- Friendly faction
-						GameTooltip.NineSlice:SetCenterColor(0.0, 0.0, 0.5)
+						ShowTipTint(0.0, 0.0, 0.5)
 					end
 				end
 
@@ -25542,7 +25901,7 @@
 						end
 						if text then
 							GameTooltip:AddLine(text)
-							if waiting then ilvlLine, ilvlLineGUID = GameTooltip:NumLines(), guid end
+							if waiting then ilvlLine, ilvlLineGUID, ilvlWantGUID = GameTooltip:NumLines(), guid, guid end
 						end
 					end
 
@@ -26739,6 +27098,18 @@
 				LeaPlusDB["AutoQuestShift"] = nil
 				LeaPlusDB["AutoQuestKeyMenu"] = nil
 
+				-- Enhance tooltip: Color the borders based on class and Color the borders based on item quality merged into Color the borders
+				-- (checked if either was checked), and Hide the health bar replaced by Show the health bar (the opposite)
+				if LeaPlusDB["TipBorderColor"] == nil and (LeaPlusDB["TipBorderClass"] ~= nil or LeaPlusDB["TipBorderQuality"] ~= nil) then
+					LeaPlusDB["TipBorderColor"] = (LeaPlusDB["TipBorderClass"] == "On" or LeaPlusDB["TipBorderQuality"] == "On") and "On" or "Off"
+				end
+				if LeaPlusDB["TipShowHealthBar"] == nil and LeaPlusDB["TipNoHealthBar"] ~= nil then
+					LeaPlusDB["TipShowHealthBar"] = LeaPlusDB["TipNoHealthBar"] == "On" and "Off" or "On"
+				end
+				LeaPlusDB["TipBorderClass"] = nil
+				LeaPlusDB["TipBorderQuality"] = nil
+				LeaPlusDB["TipNoHealthBar"] = nil
+
 				-- Automation
 				LeaPlusLC:LoadVarChk("AutomateQuests", "Off")				-- Automate quests
 				LeaPlusLC:LoadVarChk("AutoQuestAcceptRegular", "On")		-- Accept regular quests
@@ -26904,13 +27275,18 @@
 				LeaPlusLC:LoadVarNum("TipItemLevelStyle", 3, 1, 3)			-- Show average item level as an icon, text, or an icon and text
 				LeaPlusLC["TipItemLevelStyle"] = math.floor(LeaPlusLC["TipItemLevelStyle"] + 0.5) -- (the choices are whole numbers)
 				LeaPlusLC:LoadVarChk("TipBackSimple", "Off")				-- Color backdrops
+				LeaPlusLC:LoadVarChk("TipBorderColor", "Off")				-- Colored borders
+				LeaPlusLC:LoadVarChk("TipHealthClass", "Off")				-- Class colored health bar
+				LeaPlusLC:LoadVarChk("TipHealthText", "Off")				-- Health percentage
 				LeaPlusLC:LoadVarChk("TipHideInCombat", "Off")				-- Hide tooltips during combat
 				LeaPlusLC:LoadVarChk("TipHideShiftOverride", "On")			-- Hide tooltips shift override
-				LeaPlusLC:LoadVarChk("TipNoHealthBar", "Off")				-- Hide health bar
+				LeaPlusLC:LoadVarChk("TipShowHealthBar", "On")				-- Show health bar
 				LeaPlusLC:LoadVarNum("LeaPlusTipSize", 1.00, 0.50, 2.00)	-- Tooltip scale slider
 				LeaPlusLC:LoadVarNum("TooltipAnchorMenu", 1, 1, 4)			-- Tooltip anchor menu
+				LeaPlusLC["TooltipAnchorMenu"] = math.floor(LeaPlusLC["TooltipAnchorMenu"] + 0.5) -- (the choices are whole numbers)
 				LeaPlusLC:LoadVarChk("TipAnchorAll", "Off")					-- Apply anchor to all tooltips
-				LeaPlusLC:LoadVarNum("TipModTab", 1, 1, 3)					-- Enhance tooltip last tab
+				LeaPlusLC:LoadVarNum("TipModTab", 1, 1, 4)					-- Enhance tooltip last tab
+				LeaPlusLC["TipModTab"] = math.floor(LeaPlusLC["TipModTab"] + 0.5) -- (a tab number)
 				LeaPlusLC:LoadVarNum("TipCursorX", 0, -128, 128)			-- Tooltip cursor X offset
 				LeaPlusLC:LoadVarNum("TipCursorY", 0, -128, 128)			-- Tooltip cursor Y offset
 
@@ -27374,9 +27750,12 @@
 			LeaPlusDB["TipShowItemLevel"]		= LeaPlusLC["TipShowItemLevel"]
 			LeaPlusDB["TipItemLevelStyle"]		= LeaPlusLC["TipItemLevelStyle"]
 			LeaPlusDB["TipBackSimple"]			= LeaPlusLC["TipBackSimple"]
+			LeaPlusDB["TipBorderColor"]		= LeaPlusLC["TipBorderColor"]
+			LeaPlusDB["TipHealthClass"]		= LeaPlusLC["TipHealthClass"]
+			LeaPlusDB["TipHealthText"]		= LeaPlusLC["TipHealthText"]
 			LeaPlusDB["TipHideInCombat"]		= LeaPlusLC["TipHideInCombat"]
 			LeaPlusDB["TipHideShiftOverride"]	= LeaPlusLC["TipHideShiftOverride"]
-			LeaPlusDB["TipNoHealthBar"]			= LeaPlusLC["TipNoHealthBar"]
+			LeaPlusDB["TipShowHealthBar"]		= LeaPlusLC["TipShowHealthBar"]
 			LeaPlusDB["LeaPlusTipSize"]			= LeaPlusLC["LeaPlusTipSize"]
 			LeaPlusDB["TooltipAnchorMenu"]		= LeaPlusLC["TooltipAnchorMenu"]
 			LeaPlusDB["TipAnchorAll"]			= LeaPlusLC["TipAnchorAll"]
@@ -33398,6 +33777,9 @@
 				LeaPlusDB["TipShowItemLevel"] = "On"			-- Show average item level
 				LeaPlusDB["TipItemLevelStyle"] = 3			-- Show average item level as an icon and text
 				LeaPlusDB["TipBackSimple"] = "On"				-- Color backdrops
+				LeaPlusDB["TipBorderColor"] = "On"				-- Colored borders
+				LeaPlusDB["TipHealthClass"] = "On"				-- Class colored health bar
+				LeaPlusDB["TipHealthText"] = "On"				-- Health percentage
 				LeaPlusDB["LeaPlusTipSize"] = 1.25				-- Tooltip scale slider
 				LeaPlusDB["TooltipAnchorMenu"] = 1				-- Tooltip anchor
 				LeaPlusDB["TipCursorX"] = 0						-- X offset
@@ -33793,20 +34175,24 @@
 				return a.y > b.y
 			end)
 
-			-- Link each configuration panel to the option with the same name (others go under Other settings)
-			for panel, subs in pairs(subsByPanel) do
-				table.sort(subs, function(a, b)
-					if a.y ~= b.y then return a.y > b.y end
-					return a.x < b.x
-				end)
-				local title = panel.f and panel.f:GetText() or ""
-				local parent = byTitle[Clean(title)]
-				for i, sub in ipairs(subs) do sub.parent = parent end
-				if parent then
-					-- Options can have more than one panel (such as tabs) so add to any existing settings
-					for i, sub in ipairs(subs) do table.insert(parent.subs, sub) end
-				else
-					otherPanels[#otherPanels + 1] = {panel = panel, label = title, subs = subs}
+			-- Link each configuration panel to the option with the same name (others go under Other settings; the panels are taken in the
+			-- order they were made, so the settings of an option with tabs are listed in the same order every time)
+			for void, panel in ipairs(LeaConfigList) do
+				local subs = subsByPanel[panel]
+				if subs then
+					table.sort(subs, function(a, b)
+						if a.y ~= b.y then return a.y > b.y end
+						return a.x < b.x
+					end)
+					local title = panel.f and panel.f:GetText() or ""
+					local parent = byTitle[Clean(title)]
+					for i, sub in ipairs(subs) do sub.parent = parent end
+					if parent then
+						-- Options can have more than one panel (such as tabs) so add to any existing settings
+						for i, sub in ipairs(subs) do table.insert(parent.subs, sub) end
+					else
+						otherPanels[#otherPanels + 1] = {panel = panel, label = title, subs = subs}
+					end
 				end
 			end
 			table.sort(otherPanels, function(a, b) return a.label < b.label end)
