@@ -6,6 +6,21 @@
 
 ## Revision History
 
+### v2.33.00 (Dec. 18, 2026)
+
+- New feature: Session recovery (PR #42, by kamusis)
+  - This Session totals and their zone breakdown are kept across UI reloads by default
+  - In Session Recovery settings, optionally ask whether to keep the previous session when logging back in within a configurable window of 15 to 120 minutes (default 60), or disable recovery
+  - Session recovery strings translated in all supported languages
+- Enhancement
+  - Translated the analysis window, zone breakdown and currency tracker display labels into all supported languages
+  - Completed missing translations across all supported languages, including currency sources, commands and diagnostic messages
+  - Restored missing character and period names in Mexican Spanish and Korean messages
+- Bug fixes (PR #41, by kamusis)
+  - Fixed loot money being double-counted or desynchronizing the balance when money and chat events arrive in a different order
+  - Restored the Bank category on WoW Forever
+  - Taxi Fares no longer remains active after a fare is recorded, preventing later transactions from being misclassified
+
 ### v2.32.00 (Dec. 15, 2026)
 
 - New feature: Analysis window

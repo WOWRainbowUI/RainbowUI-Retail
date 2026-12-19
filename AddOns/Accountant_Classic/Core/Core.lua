@@ -91,6 +91,8 @@ local Realm = private.Realm
 local AC_CURRMONEY = 0
 ---@type integer Copper at the start of the session
 local AC_LASTSESSMONEY = 0
+---@type table? Snapshot of the previous Session data awaiting recovery at PLAYER_ENTERING_WORLD
+local AC_PENDING_SESSION_RECOVERY
 ---@type integer Copper at the last logged money change
 local AC_LASTMONEY = 0
 ---@type integer Selected tab (index into constants.logmodes; AC_TABS = All Chars)
@@ -1268,10 +1270,64 @@ local function migrateRealmKeys()
 	end
 end
 
+---Snapshots the previous Session totals and zone breakdown before loadData() clears them.
+---@param profileData table<ACLogType, ACLogTypeHistory>
+---@param prevZoneSession table<ACLogType, table<string, ACAmounts>>?
+---@param lastTime integer?
+local function snapshotPreviousSession(profileData, prevZoneSession, lastTime)
+	local data = {}
+	local totalIn, totalOut = 0, 0
+	for _, key in ipairs(AC_LOGTYPE_ORDER) do
+		local sess = profileData[key] and profileData[key]["Session"]
+		if type(sess) == "table" then
+			local sIn, sOut = sess.In or 0, sess.Out or 0
+			if sIn > 0 or sOut > 0 then
+				data[key] = { In = sIn, Out = sOut }
+				totalIn = totalIn + sIn
+				totalOut = totalOut + sOut
+			end
+		end
+	end
+	if totalIn == 0 and totalOut == 0 then
+		AC_PENDING_SESSION_RECOVERY = nil
+		return
+	end
+
+	local zoneCopy
+	if type(prevZoneSession) == "table" then
+		zoneCopy = {}
+		for logtype, zones in pairs(prevZoneSession) do
+			if type(zones) == "table" then
+				local zcopy = {}
+				for zname, amounts in pairs(zones) do
+					if type(amounts) == "table" and ((amounts.In or 0) > 0 or (amounts.Out or 0) > 0) then
+						zcopy[zname] = { In = amounts.In or 0, Out = amounts.Out or 0 }
+					end
+				end
+				if next(zcopy) then
+					zoneCopy[logtype] = zcopy
+				end
+			end
+		end
+	end
+
+	AC_PENDING_SESSION_RECOVERY = {
+		data = data,
+		zone = zoneCopy,
+		lastTime = lastTime,
+		totalIn = totalIn,
+		totalOut = totalOut,
+	}
+end
+
 ---Loads the current character's saved amounts into AC_DATA.
 local function loadData()
 	refreshDates()
 	local profileData = AccountantClassic_Profile["data"]
+	local prevZoneSession = Accountant_ClassicZoneDB[AC_SERVER][AC_PLAYER]["data"]["Session"]
+	local prevLastTime = AccountantClassic_Profile["options"].lastsessiontime
+	snapshotPreviousSession(profileData, prevZoneSession, prevLastTime)
+
 	for order, key in ipairs(AC_LOGTYPE_ORDER) do
 		if (profileData[key] == nil) then
 			profileData[key] = { }
@@ -1340,6 +1396,7 @@ local function updateLog()
 	-- calculating diff money
 	AC_CURRMONEY = GetMoney()
 	AccountantClassic_Profile["options"].totalcash = AC_CURRMONEY
+	AccountantClassic_Profile["options"].lastsessiontime = time()
 	local diff = AC_CURRMONEY - (AC_LASTMONEY or AC_CURRMONEY)
 	AC_LASTMONEY = AC_CURRMONEY
 	if (diff == 0) then
@@ -1406,6 +1463,8 @@ local function updateLog()
 	-- special case mode resets
 	if AC_LOGTYPE == "REPAIRS" then
 		AC_LOGTYPE = "MERCH";
+	elseif AC_LOGTYPE == "TAXI" then
+		AC_LOGTYPE = "";
 	end
 
 	updateLDBText()
@@ -1573,68 +1632,16 @@ local function detectAhMail()
 	end
 end
 
--- Turns a Blizzard coin format string such as GOLD_AMOUNT ("%d Gold", "%d金幣") into a
--- Lua pattern capturing the number. Returns nil for strings we cannot use, e.g. ones
--- with grammar escapes ("|4singular:plural;") that never appear verbatim in chat.
----@param fmt string? Coin format string from the client, e.g. GOLD_AMOUNT
----@return string? pattern Lua pattern with one numeric capture, or nil when unusable
-local function makeCoinPattern(fmt)
-	if type(fmt) ~= "string" or not strfind(fmt, "%d", 1, true) or strfind(fmt, "|4", 1, true) then
-		return nil
-	end
-	local pattern = gsub(fmt, "([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
-	pattern = gsub(pattern, "%%d", "(%%d+)")
-	return pattern
-end
-
--- Client strings first (they match what the client actually prints in this locale),
--- then the addon's own translations as a fallback.
----@class ACCoinPattern
----@field patterns string[] Lua patterns to try in order, each capturing the coin count
----@field value integer Copper per coin (10000 gold, 100 silver, 1 copper)
-
----@type table<"gold"|"silver"|"copper", ACCoinPattern>
-local COIN_PATTERNS = {}
-for key, info in pairs({
-	gold   = { global = "GOLD_AMOUNT",   locale = "(%d+) Gold",   value = 10000 },
-	silver = { global = "SILVER_AMOUNT", locale = "(%d+) Silver", value = 100 },
-	copper = { global = "COPPER_AMOUNT", locale = "(%d+) Copper", value = 1 },
-}) do
-	local patterns = {}
-	local fromGlobal = makeCoinPattern(_G[info.global])
-	if fromGlobal then patterns[#patterns + 1] = fromGlobal end
-	if L[info.locale] and L[info.locale] ~= fromGlobal then patterns[#patterns + 1] = L[info.locale] end
-	COIN_PATTERNS[key] = { patterns = patterns, value = info.value }
-end
-
----Reads the amount from a CHAT_MSG_MONEY text such as "You loot 1 Gold, 2 Silver".
----@param msg string? Chat message text
----@return integer copper Total amount in copper; 0 when nothing could be parsed
-local function parseMoneyMessage(msg)
-	if type(msg) ~= "string" then return 0 end
-	local money = 0
-	for _, coin in pairs(COIN_PATTERNS) do
-		for _, pattern in ipairs(coin.patterns) do
-			local _, _, amount = strfind(msg, pattern)
-			if amount then
-				money = money + (tonumber(amount) or 0) * coin.value
-				break
-			end
-		end
-	end
-	return money
-end
-
--- Set when CHAT_MSG_MONEY arrives but its amount cannot be parsed; the next
--- PLAYER_MONEY (shortly after) is then logged as loot.
----@type number? GetTime() of the unparsed loot message, nil when nothing is pending
+-- Set when CHAT_MSG_MONEY arrives while GetMoney() == AC_LASTMONEY (either before
+-- PLAYER_MONEY updates the balance, or after PLAYER_MONEY already updated AC_LASTMONEY):
+-- an upcoming PLAYER_MONEY within the window counts as loot instead of the active log type.
+---@type number? GetTime() of the loot message, nil when nothing is pending
 local AC_PENDING_LOOT
----@type number Seconds after the loot message during which PLAYER_MONEY counts as loot
+---@type number Seconds after CHAT_MSG_MONEY during which PLAYER_MONEY counts as loot
 local AC_PENDING_LOOT_WINDOW = 2
 
 ---Handles CHAT_MSG_MONEY (solo loot and shared party loot) so the money is logged as LOOT.
----@param arg1 string Chat message text
-local function onShareMoney(arg1)
+local function onShareMoney()
 	local oldType = AC_LOGTYPE;
 	if (oldType == "LOOT") then
 		return;
@@ -1669,23 +1676,10 @@ local function onShareMoney(arg1)
 		return
 	end
 
-	local money = parseMoneyMessage(arg1)
-	if money <= 0 then
-		-- Could not read the amount (unexpected message format or locale); let the
-		-- upcoming PLAYER_MONEY be logged as loot instead of the current log type.
-		AC_PENDING_LOOT = GetTime()
-		return
-	end
-
-	-- This will force a money update with calculated amount.
-	AC_LASTMONEY = AC_LASTMONEY - money;
-	AC_LOGTYPE = "LOOT";
-	updateLog();
-	AC_LOGTYPE = oldType;
-
-	-- This will suppress the incoming PLAYER_MONEY event.
-	AC_LASTMONEY = AC_LASTMONEY + money;
-
+	-- Do not speculatively adjust AC_LASTMONEY from the chat text: if PLAYER_MONEY
+	-- arrives next it will log the real delta within AC_PENDING_LOOT_WINDOW, and if
+	-- PLAYER_MONEY already arrived first we avoid double-counting and desyncing.
+	AC_PENDING_LOOT = GetTime()
 end
 
 ---Plain-text gold / silver / copper (used in chat output).
@@ -1875,6 +1869,124 @@ do
 	end
 end
 
+---@param seconds integer
+---@return string
+local function formatRecoveryElapsed(seconds)
+	local mins = floor(seconds / 60)
+	if mins < 1 then mins = 1 end
+	if mins < 60 then
+		return format(L["%d min"], mins)
+	end
+	return format(L["%d hr %d min"], floor(mins / 60), mins % 60)
+end
+
+---Merges a saved Session snapshot back into the active Session tables.
+---@param pending table
+local function restorePreviousSession(pending)
+	if not (pending and pending.data and AccountantClassic_Profile and AccountantClassic_Profile["data"]) then
+		return
+	end
+	local profileData = AccountantClassic_Profile["data"]
+	for key, prev in pairs(pending.data) do
+		if AC_DATA[key] then
+			if not profileData[key] then profileData[key] = {} end
+			local pSess = profileData[key]["Session"]
+			if type(pSess) ~= "table" then
+				pSess = { In = 0, Out = 0 }
+				profileData[key]["Session"] = pSess
+			end
+			pSess.In = (pSess.In or 0) + (prev.In or 0)
+			pSess.Out = (pSess.Out or 0) + (prev.Out or 0)
+
+			local liveSess = AC_DATA[key]["Session"]
+			if type(liveSess) ~= "table" then
+				liveSess = { In = 0, Out = 0 }
+				AC_DATA[key]["Session"] = liveSess
+			end
+			liveSess.In = pSess.In
+			liveSess.Out = pSess.Out
+		end
+	end
+
+	local zoneData = Accountant_ClassicZoneDB and Accountant_ClassicZoneDB[AC_SERVER]
+		and Accountant_ClassicZoneDB[AC_SERVER][AC_PLAYER] and Accountant_ClassicZoneDB[AC_SERVER][AC_PLAYER]["data"]
+	if zoneData and pending.zone then
+		local zSess = zoneData["Session"]
+		if type(zSess) ~= "table" then
+			zSess = newZoneModeTable()
+			zoneData["Session"] = zSess
+		end
+		for logtype, zones in pairs(pending.zone) do
+			local targetZones = zSess[logtype]
+			if type(targetZones) ~= "table" then
+				targetZones = {}
+				zSess[logtype] = targetZones
+			end
+			for zname, amounts in pairs(zones) do
+				local entry = targetZones[zname]
+				if type(entry) ~= "table" then
+					entry = { In = 0, Out = 0 }
+					targetZones[zname] = entry
+				end
+				entry.In = (entry.In or 0) + (amounts.In or 0)
+				entry.Out = (entry.Out or 0) + (amounts.Out or 0)
+			end
+		end
+	end
+
+	if updateLDBText then updateLDBText() end
+	if AccountantClassicFrame and AccountantClassicFrame:IsVisible() then
+		AccountantClassic_OnShow()
+	end
+	if private.ZoneBreakdown and private.ZoneBreakdown.RefreshCurrent then
+		private.ZoneBreakdown:RefreshCurrent()
+	end
+end
+
+---Restores or offers to recover the previous Session once on first PLAYER_ENTERING_WORLD.
+---@param isInitialLogin boolean?
+---@param isReloadingUi boolean?
+local function handleSessionRecovery(isInitialLogin, isReloadingUi)
+	local pending = AC_PENDING_SESSION_RECOVERY
+	if not pending then return end
+	-- Consume immediately so subsequent zone transitions never re-trigger recovery.
+	AC_PENDING_SESSION_RECOVERY = nil
+
+	local mode = (profile and profile.sessionRecovery) or "reload"
+	if mode == "off" or AC_FIRSTLOADED then return end
+
+	if isReloadingUi then
+		restorePreviousSession(pending)
+		return
+	end
+
+	if mode ~= "ask" or not pending.lastTime then return end
+	local elapsed = time() - pending.lastTime
+	local maxWindow = ((profile and profile.sessionRecoveryWindow) or 60) * 60
+	if elapsed < 0 or elapsed > maxWindow then return end
+
+	local inText = (pending.totalIn > 0) and addon:GetFormattedValue(pending.totalIn) or "0"
+	local outText = (pending.totalOut > 0) and addon:GetFormattedValue(pending.totalOut) or "0"
+	StaticPopupDialogs["ACCOUNTANT_CLASSIC_RECOVER_SESSION"] = {
+		text = format(
+			L["Your previous Session ended %s ago.\nIncomings: %s   Outgoings: %s\n\nKeep the previous Session or start a new one?"],
+			formatRecoveryElapsed(elapsed),
+			inText,
+			outText
+		),
+		button1 = L["Keep Session"],
+		button2 = L["New Session"],
+		OnAccept = function()
+			restorePreviousSession(pending)
+		end,
+		timeout = 0,
+		whileDead = true,
+		hideOnEscape = true,
+		preferredIndex = 3,
+	}
+	StaticPopup_Show("ACCOUNTANT_CLASSIC_RECOVER_SESSION")
+end
+
 ---@param self Frame
 ---@param event string
 ---@param ... any
@@ -1885,20 +1997,24 @@ function AccountantClassic_OnEvent(self, event, ...)
 
 	if logType ~= nil then
 		AC_LOGTYPE = logType
+		if logType ~= "" and logType ~= "LOOT" then AC_PENDING_LOOT = nil end
 		-- Any other interaction (or closing the bank) ends a pending Warband transfer.
 		if logType ~= "BANK" then AC_HISTORY_TYPE = nil end
 	elseif event == "MERCHANT_UPDATE" then
 		if InRepairMode() then
 			AC_LOGTYPE = "REPAIRS"
+			AC_PENDING_LOOT = nil
 		end
 	elseif event == "MAIL_INBOX_UPDATE" then
 		AC_LOGTYPE = detectAhMail() and "AH" or "MAIL"
+		AC_PENDING_LOOT = nil
 	-- This event is supposed to be fired before PLAYER_MONEY.
 	elseif event == "CHAT_MSG_MONEY" then
-		onShareMoney(arg1)
+		onShareMoney()
 	elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
 		if BANK_INTERACTIONS[arg1] then
 			AC_LOGTYPE = "BANK"
+			AC_PENDING_LOOT = nil
 		end
 	elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
 		if BANK_INTERACTIONS[arg1] and AC_LOGTYPE == "BANK" then
@@ -1922,6 +2038,9 @@ function AccountantClassic_OnEvent(self, event, ...)
 				updateLog()
 			end
 		end
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		local isInitialLogin, isReloadingUi = ...
+		handleSessionRecovery(isInitialLogin, isReloadingUi)
 	end
 
 	if AccountantClassic_Verbose and AC_LOGTYPE ~= oldType then addon:PrintMessage("Accountant mode changed to '"..AC_LOGTYPE.."'"); end
@@ -2283,6 +2402,7 @@ end
 function addon:RepairAllItems(guildBankRepair)
 	if (not guildBankRepair) then
 		AC_LOGTYPE = "REPAIRS";
+		AC_PENDING_LOOT = nil
 	end
 end
 
@@ -2290,6 +2410,7 @@ end
 function addon:CursorHasItem()
 	if InRepairMode() then
 		AC_LOGTYPE = "REPAIRS";
+		AC_PENDING_LOOT = nil
 	end
 end
 
@@ -2298,6 +2419,7 @@ end
 ---Post-hook for C_Bank.DepositMoney / C_Bank.WithdrawMoney.
 ---@param bankType Enum.BankType
 local function onBankMoneyTransfer(bankType)
+	AC_PENDING_LOOT = nil
 	local bankTypes = _G.Enum and _G.Enum.BankType
 	if bankTypes and bankType == bankTypes.Guild then
 		AC_LOGTYPE = "GUILD"
@@ -2313,6 +2435,7 @@ end
 local function setBankFeeLogType()
 	AC_LOGTYPE = "BANK"
 	AC_HISTORY_TYPE = nil
+	AC_PENDING_LOOT = nil
 end
 
 ---Hooks the bank purchase and money transfer functions that exist on this client.
@@ -2625,6 +2748,13 @@ function addon:OnEnable()
 		if CurrencyTracker.Enable then
 			CurrencyTracker:Enable()
 		end
+	end
+end
+
+---Records the logout/reload timestamp so brief disconnects can offer Session recovery.
+function addon:OnDisable()
+	if AccountantClassic_Profile and AccountantClassic_Profile["options"] then
+		AccountantClassic_Profile["options"].lastsessiontime = time()
 	end
 end
 
