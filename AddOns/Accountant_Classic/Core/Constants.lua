@@ -87,6 +87,8 @@ constants.defaults = {
 		MnyFramePoint = { "TOPLEFT", "UIParent", "TOPLEFT", 10, -80 },
 		profileCopied = false,
 		rememberSelectedCharacter = true,
+		sessionRecovery = "reload",
+		sessionRecoveryWindow = 60,
 	},
 }
 
@@ -179,6 +181,7 @@ if (Client.isAnyClassic) then
 		-- Others
 		"CHAT_MSG_MONEY",
 		"PLAYER_MONEY",
+		"PLAYER_ENTERING_WORLD",
 	}
 	constants.logtypes = {
 		"TRANSMO", "GARRISON", "LFG", "BARBER", "GUILD", "BANK",
@@ -267,6 +270,7 @@ else
 		-- Others
 		"CHAT_MSG_MONEY",
 		"PLAYER_MONEY",
+		"PLAYER_ENTERING_WORLD",
 	}
 	constants.eventLogTypes.GARRISON_ARCHITECT_OPENED = "GARRISON"
 	constants.eventLogTypes.GARRISON_MISSION_NPC_OPENED = "GARRISON"
@@ -285,7 +289,7 @@ else
 		--["LFG"] =		{ Title = L["LFD, LFR and Scen."]};
 		["BARBER"] =	{ Title = BARBERSHOP};
 		["GUILD"] =		{ Title = GUILD};
-		--["BANK"] =		{ Title = BANK};
+		["BANK"] =		{ Title = BANK};
 
 		["TRAIN"] = 	{ Title = L["Training Costs"]};
 		["TAXI"] = 		{ Title = L["Taxi Fares"]};
@@ -302,7 +306,6 @@ else
 		-- Retail-specific constants or adjustments can go here
 		constants.onlineData["GARRISON"] = { Title = GARRISON_LOCATION_TOOLTIP.." / "..ORDER_HALL_MISSIONS }
 		constants.onlineData["LFG"] = { Title = L["LFD, LFR and Scen."] }
-		constants.onlineData["BANK"] = { Title = BANK }
 	end
 end
 

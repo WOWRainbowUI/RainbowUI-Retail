@@ -266,6 +266,38 @@ local function getOptions()
 										},
 									},
 								},
+								group_session = {
+									order = 18.5,
+									type = "group",
+									name = L["Session Recovery"],
+									inline = true,
+									args = {
+										sessionRecovery = {
+											order = 1,
+											type = "select",
+											name = L["Recover previous session"],
+											desc = L["Choose whether Session data is preserved across UI reloads (/reload) or offered for recovery after a brief disconnect."],
+											width = "double",
+											sorting = { "reload", "ask", "off" },
+											values = function()
+												return {
+													reload = L["Keep on UI reload (/reload)"],
+													ask = L["Keep on reload, ask after disconnect"],
+													off = L["Disabled"],
+												}
+											end,
+										},
+										sessionRecoveryWindow = {
+											order = 2,
+											type = "range",
+											name = L["Recovery time window (minutes)"],
+											desc = L["Offer to recover the previous Session when logging back in within this many minutes."],
+											min = 15, max = 120, step = 15,
+											width = "full",
+											disabled = function() return addon.db.profile.sessionRecovery ~= "ask" end,
+										},
+									},
+								},
 								weekstart = {
 									order = 19,
 									type = "select",
