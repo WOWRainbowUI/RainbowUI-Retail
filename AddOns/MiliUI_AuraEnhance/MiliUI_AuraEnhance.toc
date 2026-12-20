@@ -6,7 +6,7 @@
 ## Category: Interface
 ## Category-zhCN: 界面
 ## Author: Mili
-## Version: 1.3.13
+## Version: 1.4.1
 ## X-Website: https://github.com/MiliUIPackage/MiliUI
 ## IconTexture: Interface\Icons\Spell_Holy_WordFortitude
 ## SavedVariables: MiliUI_AuraEnhance_DB, MiliUI_AuraEnhanceDB
@@ -37,6 +37,7 @@ Core\DB.lua
 
 Modules\AuraStyle.lua
 Modules\Skin.lua
+Modules\Visibility.lua
 
 # 共用設定介面：Env 要在 Widgets 之前，而且它讀宿主的語系／字型／職業色
 Libs\MiliUIWidgets\Env.lua
@@ -47,6 +48,7 @@ Libs\MiliUIWidgets\Window.lua
 
 Options\Specs.lua
 Options\Panel.lua
+Options\Tab_General.lua
 Options\Tab_Duration.lua
 Options\Tab_Count.lua
 Options\Tab_Skin.lua
