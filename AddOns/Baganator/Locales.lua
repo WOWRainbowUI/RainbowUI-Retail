@@ -1319,3 +1319,5 @@ Locales.zhCN["CATEGORY_SPELL_REAGENT"] = "施法材料"
 
 Locales.zhTW["REAGENT_BAG"] = "材料包"
 Locales.zhCN["REAGENT_BAG"] = "材料包"
+Locales.zhTW["ITEM_IS_LOCKED"] = "物品已鎖定"
+Locales.zhCN["ITEM_IS_LOCKED"] = "物品已锁定"
