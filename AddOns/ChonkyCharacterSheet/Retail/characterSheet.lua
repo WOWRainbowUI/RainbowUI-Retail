@@ -135,6 +135,8 @@ function CCS.MoveModelLeft()
     modbg:SetPoint("RIGHT", CharacterHandsSlot, "RIGHT", 2, 0)    
     modbg:SetPoint("BOTTOM", CharacterMainHandSlot, "BOTTOM", 0, -7)        
 
+    if PaperDollFrame.CCS_PD_SetFrame ~= nil and PaperDollFrame.CCS_PD_SetFrame.RightOverlay ~= nil and option("show_right_texture") then PaperDollFrame.CCS_PD_SetFrame.RightOverlay:Show() end
+
 end
 
 local function MoveModelRight() 
@@ -145,6 +147,8 @@ local function MoveModelRight()
     CharacterModelScene:SetFrameStrata("Medium")
     CharacterModelScene:SetFrameLevel(9000)
     CharacterModelScene:Show();
+    
+    if PaperDollFrame.CCS_PD_SetFrame ~= nil and PaperDollFrame.CCS_PD_SetFrame.RightOverlay ~= nil then PaperDollFrame.CCS_PD_SetFrame.RightOverlay:Hide() end
     
     if _G["ccsm_sf"] and _G["ccsm_sf"]:IsShown() then _G["ccsm_sf"]:Hide() end
     if _G["ccsrf_sf"] and _G["ccsrf_sf"]:IsShown() then _G["ccsrf_sf"]:Hide() end    
@@ -1570,6 +1574,14 @@ function module:SetupBlizzardFrameOverrides()
     CharacterWaistSlotFrame:Hide()
     CharacterWristSlotFrame:Hide()
 
+    for _,region in ipairs({CharacterMainHandSlot:GetRegions()}) do
+        if not region:GetName() then region:Hide() end
+    end
+
+    for _,region in ipairs({CharacterSecondaryHandSlot:GetRegions()}) do
+        if not region:GetName() then region:Hide() end
+    end
+    
     select(16, CharacterMainHandSlot:GetRegions()):SetTexCoord(.8,.8,.8,.8,.8,.8,.8,.8)
     select(17, CharacterMainHandSlot:GetRegions()):SetTexCoord(.8,.8,.8,.8,.8,.8,.8,.8)    
     select(16, CharacterSecondaryHandSlot:GetRegions()):SetTexCoord(.8,.8,.8,.8,.8,.8,.8,.8)
@@ -1938,7 +1950,28 @@ function module:ApplyDynamicLayout()
 
     local tab_scale = option("tab_scale") or 1
     CharacterFrameTab1:SetPoint("TOPLEFT", CharacterFrame, "BOTTOMLEFT", 35/tab_scale, 2/tab_scale)
-    
+
+    if CCS.lastChangedOption == nil or CCS.lastChangedOption == "char_item_framesize" then
+        local size = option("char_item_framesize") or 37
+        CharacterBackSlot:SetSize(size,size)
+        CharacterChestSlot:SetSize(size,size)
+        CharacterFeetSlot:SetSize(size,size)
+        CharacterFinger0Slot:SetSize(size,size)
+        CharacterFinger1Slot:SetSize(size,size)
+        CharacterHandsSlot:SetSize(size,size)
+        CharacterHeadSlot:SetSize(size,size)
+        CharacterLegsSlot:SetSize(size,size)
+        CharacterMainHandSlot:SetSize(size,size)
+        CharacterNeckSlot:SetSize(size,size)
+        CharacterSecondaryHandSlot:SetSize(size,size)
+        CharacterShirtSlot:SetSize(size,size)
+        CharacterShoulderSlot:SetSize(size,size)
+        CharacterTabardSlot:SetSize(size,size)
+        CharacterTrinket0Slot:SetSize(size,size)
+        CharacterTrinket1Slot:SetSize(size,size)
+        CharacterWaistSlot:SetSize(size,size)
+        CharacterWristSlot:SetSize(size,size)
+    end
 	--------------------------------
 	-- Only process hide icon borders
 	--------------------------------

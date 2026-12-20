@@ -52,6 +52,10 @@ function CCS.display_time(timex, spelltimer)
 	return timestring
 end
 
+function CCS.ColorToHex(c)
+    return string.format("%02x%02x%02x%02x", math.floor((c[4] or 1)*255+.5), math.floor((c[1] or 1)*255+.5), math.floor((c[2] or 1)*255+.5), math.floor((c[3] or 1)*255+.5))
+end
+
 -- All of this tooltip code because blizzard needs to control GameTooltip and causes secret issues if a tooltip displays money... Frickin glorious...
 function CCS:CreateTooltip(name)
     local tooltip = _G[name] or CreateFrame("GameTooltip", name, UIParent, "TooltipBackdropTemplate") -- GameTooltipTemplate, 
@@ -1419,6 +1423,14 @@ function CCS:GetAverageEquippedRarityHex(unit)
     unit = unit or "player"
     local totalRarity = 0
     local itemCount = 0
+    local hexcolor
+    
+    if option("cilvl_color_rarity") then
+        local oc = option("cilvl_color")
+        hexcolor = string.format("%02x%02x%02x", math.floor((oc[1] or 1)*255+.5), math.floor((oc[2] or 1)*255+.5), math.floor((oc[3] or 1)*255+.5))
+
+        return hexcolor
+    end
 
     for slot = 1, 18 do
         if slot ~= 4 and slot ~= 19 and (slot ~=18 or CCS.GetCurrentVersion() == CCS.TBC or CCS.GetCurrentVersion() == CCS.CLASSIC) then -- Skip shirt and tabard
@@ -1454,7 +1466,7 @@ function CCS:GetAverageEquippedRarityHex(unit)
 
     if itemCount == 0 then return CCS.rarityHexColors[1] end -- fallback to Common
     local avgRarity = math.floor((totalRarity / itemCount) + 0.5)
-    local hexcolor = CCS.rarityHexColors[avgRarity] or CCS.rarityHexColors[1]
+    hexcolor = CCS.rarityHexColors[avgRarity] or CCS.rarityHexColors[1]
     return hexcolor
 end
 
@@ -1723,7 +1735,9 @@ function CCS:ParseItemStats(unit, slot)
                     :gsub("|c%x%x%x%x%x%x%x%x", "")
                     :gsub("|r", "")
                     :gsub(",", "")
-                    :gsub("%.", "")
+                    --:gsub("%.", "") -- Removed since we don't want to consume all '.' from it. We will handle those separately in the next two lines.
+                    :gsub("(%d%d?%d?)%.(%d%d%d)%.(%d%d%d)", "%1%2%3")
+                    :gsub("(%d%d?%d?)%.(%d%d%d)", "%1%2")                    
                     :gsub("\239\187\191", "")
                     :gsub("\194\160", " ")
                     :gsub("\226\128\139", " ")
@@ -2020,12 +2034,16 @@ function CCS.GetTrackColor(quality)
     end
     return CCS.DefaultTrackColors[quality] or {1,1,1,1}
 end
-
+-------------------------------------------
+-- This is the main slot/item update function 
+-------------------------------------------
 function CCS.updateLocationInfo(unit, slotIndex, framename)
     if slotIndex == 18 and CCS.CurrentVersion ~= CCS.FOREVER then return end -- skip ranged slot
 
     local isPlayer = (unit == "player")
     local isInspect = not isPlayer
+    local slotFrameSize = option("char_item_framesize") or 37
+    local slotFrameScale = (slotFrameSize or 37) / 37
 
     if isInspect and not option("show_inspect") then return end
 
@@ -2066,7 +2084,7 @@ function CCS.updateLocationInfo(unit, slotIndex, framename)
    -- Create or reuse UI elements
     _G[slotFrameName]:SetFrameStrata("HIGH")
 
-    if isPlayer and C_AddOns.IsAddOnLoaded("Outfitter") then
+    if isPlayer and C_AddOns.IsAddOnLoaded("Outfitter") or C_AddOns.IsAddOnLoaded("OutfitterForever") then
         local outfitterSlot = _G[CCS.getSlotFrameName(slotIndex, "OutfitterEnable")]
         if outfitterSlot then
             outfitterSlot:SetFrameStrata("HIGH")
@@ -2186,15 +2204,15 @@ function CCS.updateLocationInfo(unit, slotIndex, framename)
         end	        
     end
 
-    bgfader:SetSize(240, 39) -- fader size (scales with the character frame)
-    bgfader:SetPoint(SubElementSetPoint, slotFrameName, SubElementSetPoint2, -38 * neg, 0)        
+    bgfader:SetSize(240, slotFrameSize+2) -- fader size (scales with the character frame)
+    bgfader:SetPoint(SubElementSetPoint, slotFrameName, SubElementSetPoint2, -(slotFrameSize+1) * neg, 0)        
     bgfader:SetFrameLevel(1)
     bgfadertex:SetAllPoints()
     --bgfadertex:SetTexture("Interface\\AddOns\\ChonkyCharacterSheet\\Media\\Textures\\Square_AlphaGradient.tga") -- last remnant from WeakAuras.
     bgfadertex:SetTexture("Interface\\Masks\\SquareMask.BLP")
-    ccsStat:SetSize(100, 39)
+    ccsStat:SetSize(100, slotFrameSize+2)
     ccsStat:SetPoint(SubElementSetPoint, slotFrameName, SubElementSetPoint2, 3* neg, 0)        
-    ccsStaticon:SetSize(24,24)
+    ccsStaticon:SetSize(24*slotFrameScale,24*slotFrameScale)
     ccsStaticon:SetTexture("Interface\\Masks\\SquareMask.BLP")
     ccsStaticon:SetPoint(SubElementSetPoint, ccsStat, SubElementSetPoint, 7* neg, 0)
     ccsStattext:SetPoint(SubElementSetPoint, ccsStaticon, SubElementSetPoint2, 3* neg, 0)
@@ -2324,7 +2342,7 @@ function CCS.updateLocationInfo(unit, slotIndex, framename)
                     local enchant = text:match(ENCHANTED_TOOLTIP_LINE:gsub("%%s", "(.+)"))
 
                     if enchant then  -- This strips the "Enchant Chest" etc. off of the enchant line.  
-                        if CCS.CurrentVersion ~= CCS.FOREVER then
+                        if CCS.CurrentVersion == CCS.FOREVER then
                             Enchant = enchant
                         else
                             Enchant = StripEnchantPrefix(enchant)                        
@@ -2413,7 +2431,10 @@ function CCS.updateLocationInfo(unit, slotIndex, framename)
 
         -- Item name info (item name in white as well) [White or Rarity Color, 12]
         if option("showitemname"..suffix) == true then
-            if option("itemcolorwhite"..suffix) then Color = "ffffffff" end
+            if option("itemcolorwhite"..suffix) then 
+                Color = CCS.ColorToHex(option("item_color"..suffix)) or "ffffffff" 
+            end
+            
             if itemName ~= nil then
                 if (string.len(Color) < 8) then Color = "FF"..Color end
                 if strlen(itemName) > option("itemnamelength"..suffix) then itemName = format("%." .. math.max(option("itemnamelength"..suffix)-5, 1) .. "s", itemName) .. "..." end                

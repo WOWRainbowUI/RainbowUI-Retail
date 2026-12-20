@@ -3569,8 +3569,8 @@ function module:Initialize(onlyStyle)
 		return
 	end
 	
-	--if UnitLevel("player") < 900 then return end
-
+	--if UnitLevel("player") < 10 and CCS.CurrentVersion == CCS.RETAIL then return end
+	
 	-------------------------------------------------
 	-- STYLE-ONLY UPDATE
 	-------------------------------------------------
@@ -3591,6 +3591,8 @@ function module:Initialize(onlyStyle)
 
 		if CCS.CurrentVersion == CCS.RETAIL then
 			CharacterStatsPane.ItemLevelCategory:SetPoint("TOP", CharacterStatsPane, "TOP", -3, -7000)
+			CharacterStatsPane.AttributesCategory:SetPoint("TOP", CharacterStatsPane, "TOP", -3, -7000)
+			CharacterStatsPane.EnhancementsCategory:SetPoint("TOP", CharacterStatsPane, "TOP", -3, -7000)
 			CharacterStatsPane.ClassBackground:SetAlpha(0)
 			CharacterStatsPane:UnregisterAllEvents()
 		end
@@ -3727,10 +3729,10 @@ function CCS.CharacterStatsEventHandler(event, ...)
     local arg1 = ...
 
     if CCS.CurrentVersion ~= CCS.RETAIL and CCS.CurrentVersion ~= CCS.FOREVER then return end
+	
 
     if CCS.initall == true then return end
 
-	if UnitLevel("player") < 10 and CCS.CurrentVersion == CCS.RETAIL then return end
     if UnitLevel("player") == 10 and CCS.CurrentVersion == CCS.RETAIL and InCombatLockdown() and event == "PLAYER_LEVEL_UP" then CCS.incombat = true return end
 
     if (event == "UNIT_DAMAGE" or event == "UNIT_ATTACK_SPEED" or event == "UNIT_MAXHEALTH") and arg1 ~= "player" then return end
@@ -3787,6 +3789,10 @@ function CCS.CharacterStatsEventHandler(event, ...)
     then return end
 
 	if not option("showcharacterstats") then return end
+
+	if UnitLevel("player") < 10 and CCS.CurrentVersion == CCS.RETAIL then 
+		CharacterStatsPane.AttributesCategory:SetPoint("TOP", CharacterStatsPane, "TOP", -3, -7000)
+	end
     
     if event == "PLAYER_STARTED_LOOKING" or event == "PLAYER_STARTED_TURNING" or 
        event == "PLAYER_STOPPED_LOOKING" or event == "PLAYER_STOPPED_TURNING" then
