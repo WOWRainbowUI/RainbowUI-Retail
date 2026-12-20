@@ -17,6 +17,9 @@ function addonTable.Transfers.VendorItems(toSell)
     shiftLock = false
   end
 
+  local lockedManually = addonTable.LockItemsManager.slots
+  toSell = tFilter(toSell, function(a) return not lockedManually[a.bagID] or not lockedManually[a.bagID][a.slotID] end, true)
+
   local sold = 0
   local breakIndex
   for index, item in ipairs(toSell) do

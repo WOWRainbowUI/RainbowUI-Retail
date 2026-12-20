@@ -47,6 +47,9 @@ function addonTable.Transfers.FromBagsToBags(toMove, bagIDs, targets)
     return addonTable.Constants.SortStatus.WaitingMove
   end
 
+  local lockedManually = addonTable.LockItemsManager.slots
+  toMove = tFilter(toMove, function(a) return not lockedManually[a.bagID] or not lockedManually[a.bagID][a.slotID] end, true)
+
   local bagChecks = addonTable.Sorting.GetBagUsageChecks(bagIDs)
 
   -- Prioritise special bags

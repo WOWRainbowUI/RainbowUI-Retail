@@ -399,4 +399,28 @@
       </Layer>
     </Layers>
   </Button>
+
+  <Button name="BaganatorLockItemsButtonTemplate" virtual="true" inherits="BaganatorTooltipIconButtonTemplate">
+    <KeyValues>
+      <KeyValue key="tooltipHeader" value="BAGANATOR_L_LOCK_ITEMS" type="global"/>
+    </KeyValues>
+    <Scripts>
+      <OnLoad>
+        Baganator.Skins.AddFrame("IconButton", self, {"lockItems"})
+      </OnLoad>
+      <OnClick>
+        Baganator.CallbackRegistry:TriggerEvent("LockItemsModeStart")
+      </OnClick>
+    </Scripts>
+    <Layers>
+      <Layer level="ARTWORK">
+        <Texture parentKey="Icon" file="Interface\AddOns\Baganator\Assets\Lock.png">
+          <Size x="16" y="16"/>
+          <Anchors>
+            <Anchor point="CENTER"/>
+          </Anchors>
+        </Texture>
+      </Layer>
+    </Layers>
+  </Button>
 </Ui>

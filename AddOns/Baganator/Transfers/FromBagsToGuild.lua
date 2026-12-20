@@ -37,6 +37,9 @@ function addonTable.Transfers.FromBagsToGuild(toMove, guildTargets)
 
   local oldCount = #toMove
 
+  local lockedManually = addonTable.LockItemsManager.slots
+  toMove = tFilter(toMove, function(a) return not lockedManually[a.bagID] or not lockedManually[a.bagID][a.slotID] end, true)
+
   toMove = tFilter(toMove, function(item) return not item.isBound end, true)
   if C_Item.IsItemBindToAccountUntilEquip then
     toMove = tFilter(toMove, function(item) return not C_Item.IsItemBindToAccountUntilEquip(item.itemLink) end, true)

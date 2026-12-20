@@ -130,8 +130,8 @@ function BaganatorItemViewCommonBankViewCharacterTabsAsBagsViewMixin:DoSort(isRe
       indexesToUse,
       bagChecks,
       isReverse,
-      false,
-      0
+      addonTable.Config.Get(addonTable.Config.Options.SORT_IGNORE_SLOTS_AT_END),
+      addonTable.Config.Get(addonTable.Config.Options.SORT_IGNORE_BANK_SLOTS_COUNT)
     )
     self.sortManager:Apply(status, DoSortInternal, function() end)
   end

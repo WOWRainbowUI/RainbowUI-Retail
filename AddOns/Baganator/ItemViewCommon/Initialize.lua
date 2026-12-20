@@ -7,13 +7,11 @@ function addonTable.ItemViewCommon.Initialize()
     addonTable.InitializeOpenClose()
   end, CallErrorHandler)
 
-  addonTable.NewItems = CreateFrame("Frame")
-  Mixin(addonTable.NewItems, BaganatorItemViewCommonNewItemsTrackingMixin)
-  addonTable.NewItems:OnLoad()
+  addonTable.NewItems = addonTable.Utilities.InitFrameWithMixin(nil, BaganatorItemViewCommonNewItemsTrackingMixin)
   addonTable.NewItems:SetScript("OnEvent", addonTable.NewItems.OnEvent)
 
-  addonTable.BankTransferManager = CreateFrame("Frame")
-  Mixin(addonTable.BankTransferManager, addonTable.BankTransferManagerMixin)
-  addonTable.BankTransferManager:OnLoad()
+  addonTable.BankTransferManager = addonTable.Utilities.InitFrameWithMixin(nil, addonTable.BankTransferManagerMixin)
   addonTable.BankTransferManager:SetScript("OnEvent", addonTable.BankTransferManager.OnEvent)
+
+  addonTable.LockItemsManager = addonTable.Utilities.InitFrameWithMixin(UIParent, addonTable.ItemViewCommon.LockItemsManagerMixin)
 end

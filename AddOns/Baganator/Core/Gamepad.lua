@@ -8,7 +8,7 @@ addonTable.Gamepad.ButtonMapping = {
   ["MENU"] = "PADFORWARD",
   ["D-LEFT"] = "PADDLEFT",
   ["D-RIGHT"] = "PADDRIGHT",
-  ["D-DOWN"] = "PADDDDOWN",
+  ["D-DOWN"] = "PADDDOWN",
   ["D-UP"] = "PADDUP",
 }
 if addonTable.Constants.IsGamepadInUse then

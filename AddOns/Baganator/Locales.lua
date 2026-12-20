@@ -131,6 +131,7 @@ L["DONATE"] = "Donate"
 L["LINK"] = "Link"
 
 L["NO_STACK_TO_SPLIT"] = "No stack to split"
+L["ITEM_IS_LOCKED"] = "Item is locked"
 
 L["DEPOSIT_REAGENTS"] = "Deposit Reagents"
 L["BUY_REAGENT_BANK"] = "Buy Reagent Bank"
