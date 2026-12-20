@@ -527,16 +527,11 @@ end
 ---@return string
 local function ResolveGlowType()
 	local db = GetDb()
-	local glowType = (db and db.GlowType) or "Slot Glow"
 
 	-- Aura icons render through AuraContainerDisplay, which can only use the texture-based glows
 	-- because LibCustomGlow cannot attach to AuraButtons. Kick and test icons still render here, so
 	-- clamp them to the same set and every glow stays visually consistent.
-	if not STATIC_GLOW_FIELDS[glowType] then
-		return "Slot Glow"
-	end
-
-	return glowType
+	return glowStyles:ResolveName(db and db.GlowType)
 end
 
 ---@param layerFrame table The layer frame to update glow on
@@ -1256,7 +1251,12 @@ function M:SetSlot(slotIndex, options)
 	end
 	-- The frame hides itself when the duration is zero or expired, so IsShown() only answers the
 	-- "on cooldown" question once the cooldown has been set.
-	layer.Icon:SetDesaturated(options.Desaturate and layer.Cooldown:IsShown() or false)
+	if options.Desaturate then
+		-- Secret while the duration is, so it can be passed on but never tested.
+		layer.Icon:SetDesaturated(layer.Cooldown:IsShown())
+	else
+		layer.Icon:SetDesaturated(false)
+	end
 
 	if options.ChargeText then
 		if not layer.ChargeText then
