@@ -82,7 +82,48 @@ local function GeneratePandemicAnimation(frame)
   end
 end
 
+local function InitializeAuraButton(frame, kind, key, borderAsset)
+  borderAsset = borderAsset or LSM:Fetch("nineslice", "MM: 1px")
+
+  frame.Cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
+  frame.Cooldown:SetFrameLevel(frame:GetFrameLevel())
+  frame.Cooldown:SetDrawBling(false)
+  frame.Cooldown:SetHideCountdownNumbers(true)
+  frame.Cooldown:SetDrawEdge(true)
+  frame.Cooldown:SetReverse(true)
+  frame:SetDurationCooldown(frame.Cooldown)
+
+  frame.Icon = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+  frame.Icon:SetPoint("CENTER", frame)
+  frame:SetIcon(frame.Icon)
+
+  frame.Countdown = frame:CreateFontString(nil, nil, "GameFontHighlight")
+  frame.Countdown:SetDrawLayer("OVERLAY", 6)
+  frame.Countdown:SetPoint("CENTER")
+  if kind ~= "crowdControl" then
+    frame.Applications = frame:CreateFontString(nil, nil, "GameFontHighlight")
+    frame.Applications:SetDrawLayer("OVERLAY", 7)
+    frame.Applications:SetPoint("BOTTOMRIGHT", 3, -2)
+    frame:SetApplicationCount(frame.Applications, {})
+  end
+
+  frame.Border = frame:CreateTexture(nil, "OVERLAY", nil, 1)
+  frame.Border:SetAllPoints(true)
+  frame.Border:SetScale(borderAsset.scaleModifier)
+  frame.Border:SetTexture(borderAsset.file)
+  frame.Border:SetTextureSliceMargins(borderAsset.margins.left, borderAsset.margins.top, borderAsset.margins.right, borderAsset.margins.bottom)
+  frame.Border:SetVertexColor(0, 0, 0)
+
+  frame.key = key
+
+  PixelUtil.SetRoundLayoutToNearestPixelRecursively(frame, true)
+end
+
 local function StyleAura(auraFrame, details, container, key)
+  if not auraFrame.key then
+    InitializeAuraButton(auraFrame, auraFrame.kind, key, nil)
+  end
+
   auraFrame.kind = details.kind
 
   auraFrame:EnableMouseMotion(details.showTooltips)
@@ -212,40 +253,8 @@ local function GetAurasInitializerModern(container, key)
   return function(frame)
     table.insert(container.frames, frame)
     frame:SetFlattensRenderLayers(true)
-    frame.Cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
-    frame.Cooldown:SetFrameLevel(frame:GetFrameLevel())
-    frame.Cooldown:SetDrawBling(false)
-    frame.Cooldown:SetHideCountdownNumbers(true)
-    frame.Cooldown:SetDrawEdge(true)
-    frame.Cooldown:SetReverse(true)
-    frame:SetDurationCooldown(frame.Cooldown)
-
-    frame.Icon = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
-    frame.Icon:SetPoint("CENTER", frame)
-    frame:SetIcon(frame.Icon)
-
-    frame.Countdown = frame:CreateFontString(nil, nil, "GameFontHighlight")
-    frame.Countdown:SetDrawLayer("OVERLAY", 6)
-    frame.Countdown:SetPoint("CENTER")
-    if kind ~= "crowdControl" then
-      frame.Applications = frame:CreateFontString(nil, nil, "GameFontHighlight")
-      frame.Applications:SetDrawLayer("OVERLAY", 7)
-      frame.Applications:SetPoint("BOTTOMRIGHT", 3, -2)
-      frame:SetApplicationCount(frame.Applications, {})
-    end
-
-    frame.Border = frame:CreateTexture(nil, "OVERLAY", nil, 1)
-    frame.Border:SetAllPoints(true)
-    frame.Border:SetScale(borderAsset.scaleModifier)
-    frame.Border:SetTexture(borderAsset.file)
-    frame.Border:SetTextureSliceMargins(borderAsset.margins.left, borderAsset.margins.top, borderAsset.margins.right, borderAsset.margins.bottom)
-    frame.Border:SetVertexColor(0, 0, 0)
-
-    frame.key = key
-
-    PixelUtil.SetRoundLayoutToNearestPixelRecursively(frame, true)
-
-    if container.details then
+    if container.details and #container.frames >= container.startIndex then
+      InitializeAuraButton(frame, kind, key, borderAsset)
       StyleAura(frame, container.details, container, key)
     end
   end
@@ -511,6 +520,12 @@ function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, aura
   for kind, details in pairs(auraDetails) do
     local groups, required = self:GetFilters(kind, details)
 
+    local limit = details.limit
+    self[kind].startIndex = 1
+    if limit < 10 then
+      self[kind].startIndex = 10 - limit + 1
+    end
+
     self[kind].groupLiveCount = required
     self[kind].friendlyGroups = tFilter(groups, function(g) return g[3] == Kind.All or g[3] == Kind.Friendly end, true)
     self[kind].enemyGroups = tFilter(groups, function(g) return g[3] == Kind.All or g[3] == Kind.Enemy end, true)
@@ -522,7 +537,7 @@ function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, aura
     if not self[kind].groupsCount or self[kind].groupsCount < required then
       for i = self[kind].groupsCount and self[kind].groupsCount + 1 or 1, required do
         local key = tostring(i)
-        self[kind]:AddAuraGroup(key, "", {initializeFrame = GetAurasInitializerModern(self[kind], key)})
+        self[kind]:AddAuraGroup(key, "", {initializeFrame = GetAurasInitializerModern(self[kind], key), maxFrameCount = 0})
       end
       self[kind].groupsCount = required
     end
@@ -538,8 +553,11 @@ function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, aura
       self[kind]:SetAuraGroupEnabled(key, false)
     end
 
+    self[kind].startIndex = 1
     if not addonTable.Utilities.IsChangesRestricted() and not self.initialSetup and not doNotSize and (not self.auraDetails or not tCompare(details, self.auraDetails[kind] or {}, 50) or not isSameFont) then
-      for _, f in ipairs(self[kind].frames) do
+      local frameCount = #self[kind].frames
+      for i = 1, math.min(limit, frameCount) do
+        local f = self[kind].frames[frameCount - i + 1]
         StyleAura(f, details, self[kind], f.key)
       end
     end

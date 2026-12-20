@@ -69,7 +69,7 @@ function addonTable.Utilities.GetSV(key)
 end
 
 function addonTable.Utilities.SetSV(key, data)
-  if addonTable[key] then
+  if addonTable[key] or addonTable.Constants.IsPrivateSVs then
     addonTable[key] = data
   else
     _G[key] = data

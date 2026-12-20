@@ -88,7 +88,7 @@ local BarBordersSliced = {
   ["MM: Blizzard Metal"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-metal.png", width = 44, height = 44, margin = 0.48, extra = 14, modifier = 0.4},
   ["MM: Blizzard Gray Inset"] = {file = prefix .. "Assets/%s/BarBorders/blizzard-grey-inset.png", width = 69, height = 69, margin = 0.35, extra = 13, modifier = 0.4, has4k = true, DPIScale = 0.8},
   ["MM: Blizzard Glow"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-glow.png", width = 136, height = 136, margin = 0.5, extra = 33, modifier = 0.4, has4k = false, DPIScale = 0.8},
-  ["MM: Blizzard Forever"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-forever.png", width = 34, height = 34, margin = 0.4, extra = 2, modifier = 0.35},
+  ["MM: Blizzard Forever"] = {file = prefix .. "Assets/Special/BarBorders/blizzard-forever.png", width = 34, height = 34, margin = 0.4, extra = 4, modifier = 0.35},
 }
 
 local BarMasks = {

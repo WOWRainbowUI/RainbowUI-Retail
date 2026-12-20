@@ -922,6 +922,18 @@ local function UpgradeDesignv34(design)
   end
 end
 
+local function UpgradeDesignv35(design)
+  for _, auras in ipairs(design.auras) do
+    if auras.kind == "buffs" then
+      auras.limit = math.min(3, auras.limit)
+    elseif auras.kind == "debuffs" then
+      auras.limit = math.min(10, auras.limit)
+    elseif auras.kind == "crowdControl" then
+      auras.limit = math.min(2, auras.limit)
+    end
+  end
+end
+
 local designUpgrades = {
   UpgradeDesignv1,
   UpgradeDesignv2,
@@ -959,6 +971,7 @@ local designUpgrades = {
   UpgradeDesignv33,
   UpgradeDesignv34,
   UpgradeDesignv33, -- rerun
+  UpgradeDesignv35,
 }
 
 function addonTable.Core.UpgradeDesign(design)
