@@ -243,6 +243,11 @@ L["dispellableByMe"] = "只顯示我能驅散的減益"
 L["excludeImportant"] = "排除重要減益"
 L["bossBadge"] = "首領技能驚嘆號"
 L["bossBadgeTips"] = "「首領／職責減益」這一類的圖示，|左上角會加一個黑邊的黃色小驚嘆號。"
+-- fix from MiliUI: debuff lists that match friendly debuffs by spell ID
+L["SECRET_DEBUFF_LIST_TIPS"] = "12.1 起遊戲對插件隱藏了隊友身上大部分的首領與副本減益：首領戰、傳奇鑰石、競技場中這個指示器不會更新，ID 標成橘色的減益也不一定認得到。這些請改用「%s」「%s」或「%s」。"
+L["SECRET_DEBUFF_BLACKLIST_TIPS"] = "ID 標成橘色的減益被遊戲對插件隱藏，這份清單不一定擋得掉。"
+L["SECRET_DEBUFF_MATCH"] = "遊戲對插件隱藏了這個減益，這個指示器不一定認得到。"
+L["SECRET_DEBUFF_BLACKLIST"] = "遊戲對插件隱藏了這個減益，黑名單不一定擋得掉。"
 L["dispelBadge"] = "可驅散加號"
 L["dispelBadgeTips"] = "你目前專精能驅散的減益，|圖示右上角會加一個黑邊的白色「＋」。|這裡顯示的每一類減益都適用。"
 L["showTooltipTips"] = "滑鼠移到圖示上，顯示該光環的浮動提示。|由遊戲本身繪製，戰鬥中也有效。|圖示仍然可以點擊穿透。"
@@ -520,6 +525,16 @@ L["Compact Row"] = "一排小格"
 L["Large Frames"] = "大框"
 L["PET_COMPACT_TIPS"] = "只顯示名字和血量，顏色跟主人的職業一樣。接在隊伍或團隊框的下方，放不下時改放上方。勾選「分離」就可以自己決定位置。"
 L["PET_RAID_TIPS"] = "一排小格：接在團隊框旁邊。大框：顯示在單獨的視窗，可以在「預覽」模式中移動。"
+-- 版面設定頁的排列示範圖：圖下方的提示、隊內順序的切換鈕
+L["ARRANGEMENT_CORNER_TIPS"] = "點四個角落，選第 1 隊的位置"
+L["Member Order"] = "隊內順序"
+L["MEMBER_ORDER_DOWN"] = "由上往下"
+L["MEMBER_ORDER_UP"] = "由下往上"
+L["MEMBER_ORDER_RIGHT"] = "由左往右"
+L["MEMBER_ORDER_LEFT"] = "由右往左"
+L["Groups Per Line"] = "每排隊伍數"
+-- 寵物／NPC／特別關注頁的錨點下拉（「Anchor Point」在指示器設定裡是「自己的…對齊到…」那句話的前半）
+L["LAYOUT_ANCHOR_POINT"] = "起點"
 -- 隊伍目標設定頁：樣式名稱與滑桿
 L["Same Size"] = "並排"
 L["Shorter"] = "矮一截"
@@ -857,9 +872,14 @@ L["Minutes:Seconds (%s)"] = "分:秒（%s）"
 L["Show surnames in names"] = "名字顯示姓氏"
 L["Adds the surname after every name. Turn it off if names get cut short; players with a nickname still show only the nickname."] = "所有名字後面都會接上姓氏。名字被截斷的話可以關掉；有暱稱的人照樣只顯示暱稱。"
 
--- RainbowUI: 保留既有正確中文及設定入口名稱。
+L["Me"] = "我"
+L["Others"] = "其他人"
+L["Anyone"] = "任何人"
+L["Custom buff \"%s\": %d spells (caster: %s)"] = "自訂增益「%s」%d 個法術（施法者：%s）"
+
+-- RainbowUI: retain existing audit locale lookups.
+local L = select(2, ...).L
 L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "完整結果已存進 CellDB.auraFlagAudit，/reload 之後就寫進存檔。"
-L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "自訂增益「%s」%d 個法術（只看我放的：%s）"
 L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "容器：共 %d、看得見 %d、其中帶法術 ID 名單（玩家旗標一變就整個重掃）%d"
 L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"] = "自身減傷清單 %d 個法術，暴雪沒標成主要防禦的 %d 個%s"
 L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "外部減傷清單 %d 個法術，暴雪沒標成外部防禦的 %d 個%s"

@@ -252,17 +252,24 @@ local function BuildRecordsRaw(opts)
     -- Buff indicator mode (defensives / externals / custom buff indicators). Friendly-unit
     -- BUFFS may be filtered by spell ID -- the 12.1 ban applies only to debuffs on friendly
     -- units -- so Cell's curated + custom spell lists carry straight over.
-    --   onlyMine -> restrict to auras cast by the player ("HELPFUL|PLAYER")
+    --   castBy = "me"     -> only auras cast by the player ("HELPFUL|PLAYER")
+    --   castBy = "others" -> only auras cast by someone else ("HELPFUL|!PLAYER")
+    --   anything else     -> any caster
     if opts.mode == "buff" then
         local ids = opts.spellIDs
         -- empty list = match nothing. A bare HELPFUL record would show EVERY buff.
         if type(ids) ~= "table" or next(ids) == nil then return {} end
-        -- ⚠ NEVER return nothing when only the refinement is rejected. "Only auras I cast"
-        -- (castBy = "me") is the ONLY thing in Cell that asks for HELPFUL|PLAYER, so if this
-        -- build does not accept that token, the one display using it -- the Healers row --
-        -- goes completely blank while every other buff row keeps working. Showing unfiltered
-        -- buffs from the curated spell list is wrong; showing nothing is worse AND invisible.
-        local f = opts.onlyMine and "HELPFUL|PLAYER" or "HELPFUL"
+        -- ⚠ NEVER return nothing when only the refinement is rejected. The caster filter of
+        -- a custom buff indicator (castBy, the Healers row) is the ONLY thing in Cell that
+        -- asks for HELPFUL|PLAYER / HELPFUL|!PLAYER, so if this build does not accept the
+        -- token, those rows go completely blank while every other buff row keeps working.
+        -- Showing every caster's buffs from the curated spell list is wrong; showing nothing
+        -- is worse AND invisible.
+        -- fix from MiliUI: "others" used to fall through to bare HELPFUL here, so a row set
+        -- to 其他人 still showed the player's own HoTs.
+        local f = (opts.castBy == "me" and "HELPFUL|PLAYER")
+            or (opts.castBy == "others" and "HELPFUL|!PLAYER")
+            or "HELPFUL"
         if not ValidFilter(f) then
             f = "HELPFUL"
             if not ValidFilter(f) then return {} end
@@ -551,7 +558,9 @@ AD.BuildRecords = BuildRecords
 -- "Only mine" pools (HELPFUL|PLAYER, our castBy = "me") have a SECOND fail-open
 -- condition: for a unit outside your visible world (a different instance/phase) the
 -- engine cannot attribute a caster, so "mine" passes every caster's auras while
--- UnitCanAssist stays true. Signal for that one is UnitIsVisible.
+-- UnitCanAssist stays true. Signal for that one is UnitIsVisible. "Others" pools
+-- (HELPFUL|!PLAYER, castBy = "others") lean on the same attribution, so they ride the same
+-- gate (RecordSourceRelative strips the "!").
 --
 -- HARMFUL pools have their own ID gate (UnitCanAttack, and ID filtering on a friendly
 -- unit's debuffs is banned outright anyway -- see the debuff mode above), so they never
@@ -4088,8 +4097,9 @@ function AD.Debug()
             p("filter valid?", rec.key, (rec.filter:gsub("|", "||")), "->",
                 tostring(AuraUtil.IsValidFilterString(rec.filter)))
         end
-        -- the buff row's optional refinement, which is what castBy = "me" asks for
+        -- the buff row's optional refinements, which is what castBy = "me" / "others" ask for
         p("filter valid?", "HELPFUL||PLAYER", "->", tostring(AuraUtil.IsValidFilterString("HELPFUL|PLAYER")))
+        p("filter valid?", "HELPFUL||!PLAYER", "->", tostring(AuraUtil.IsValidFilterString("HELPFUL|!PLAYER")))
     end
 
     -- anything the client refused. A display whose records all got refused renders nothing
@@ -4345,9 +4355,9 @@ function AD.Inspect(unitToken)
                     tostring(h.frame:IsShown()),
                     tostring(h.container ~= nil) .. (h._groupsDeferred and "（空殼，群組等首次顯示）" or ""),
                     #h.buttons))
-            p(("    parent=%s size=%s num=%s onlyMine=%s")
+            p(("    parent=%s size=%s num=%s castBy=%s")
                 :format(tostring(h.frame:GetParent() and h.frame:GetParent():GetName() or "?"),
-                    tostring(cfg.size), tostring(cfg.num), tostring(cfg.onlyMine)))
+                    tostring(cfg.size), tostring(cfg.num), tostring(cfg.castBy)))
             p(("    spellIDs=%d  showDuration=%s  durFmt=%s")
                 :format(idCount, tostring(cfg.showDuration),
                     tostring(ACC.GetDurationFormatter(cfg.showDuration) and true or false)))
@@ -5024,7 +5034,9 @@ function AD.FlagAudit()
                 if hasSpellIDFilter(h) then
                     storm = storm + 1
                     local mode = tostring(h.config and h.config.mode or "important")
-                    if h.config and h.config.onlyMine then mode = mode .. "+mine" end
+                    local castBy = h.config and h.config.castBy
+                    if castBy == "me" then mode = mode .. "+mine"
+                    elseif castBy == "others" then mode = mode .. "+others" end
                     byMode[mode] = (byMode[mode] or 0) + 1
                 end
             end
@@ -5049,7 +5061,8 @@ function AD.FlagAudit()
     n, names = miss(audit.defensives, "big")
     p((L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"]):format(#audit.defensives, n, n > 0 and ("：" .. names) or ""))
     for _, c in ipairs(audit.custom) do
-        p((L["Custom buff \"%s\": %d spells (cast only by me: %s)"]):format(tostring(c.name), #c.spells, c.castBy == "me" and L["Yes"] or L["No"]))
+        local who = (c.castBy == "me" and L["Me"]) or (c.castBy == "others" and L["Others"]) or L["Anyone"]
+        p((L["Custom buff \"%s\": %d spells (caster: %s)"]):format(tostring(c.name), #c.spells, who))
     end
     p(L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."])
 end

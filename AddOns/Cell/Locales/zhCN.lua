@@ -257,6 +257,14 @@ L["Compact Row"] = "一排小格"
 L["Large Frames"] = "大框"
 L["PET_COMPACT_TIPS"] = "只显示名字和血量，颜色跟主人的职业一样。接在队伍或团队框的下方，放不下时改放上方。勾选「分离」就可以自己决定位置。"
 L["PET_RAID_TIPS"] = "一排小格：接在团队框旁边。大框：显示在单独的窗口，可以在「预览」模式中移动。"
+-- 布局设置页的排列示意图：图下方的提示、队内顺序的切换按钮
+L["ARRANGEMENT_CORNER_TIPS"] = "点击四个角，选择 1 队的位置"
+L["Member Order"] = "队内顺序"
+L["MEMBER_ORDER_DOWN"] = "从上到下"
+L["MEMBER_ORDER_UP"] = "从下到上"
+L["MEMBER_ORDER_RIGHT"] = "从左到右"
+L["MEMBER_ORDER_LEFT"] = "从右到左"
+L["Groups Per Line"] = "每排队伍数"
 -- 队伍目标设置页：样式名称与滑块
 L["Same Size"] = "并排"
 L["Shorter"] = "矮一截"
@@ -658,6 +666,11 @@ L["dispellableByMe"] = "只显示我能驱散的减益"
 L["excludeImportant"] = "排除重要减益"
 L["bossBadge"] = "首领技能感叹号"
 L["bossBadgeTips"] = "“首领/职责减益”这一类的图标，|左上角会加一个黑边的黄色小感叹号。"
+-- fix from MiliUI: debuff lists that match friendly debuffs by spell ID
+L["SECRET_DEBUFF_LIST_TIPS"] = "12.1 起游戏对插件隐藏了队友身上大部分的首领与副本减益：首领战、史诗钥石、竞技场中这个指示器不会更新，ID 标成橙色的减益也不一定认得到。这些请改用“%s”“%s”或“%s”。"
+L["SECRET_DEBUFF_BLACKLIST_TIPS"] = "ID 标成橙色的减益被游戏对插件隐藏，这份列表不一定挡得掉。"
+L["SECRET_DEBUFF_MATCH"] = "游戏对插件隐藏了这个减益，这个指示器不一定认得到。"
+L["SECRET_DEBUFF_BLACKLIST"] = "游戏对插件隐藏了这个减益，黑名单不一定挡得掉。"
 L["dispelBadge"] = "可驱散加号"
 L["dispelBadgeTips"] = "你当前专精能驱散的减益，|图标右上角会加一个黑边的白色“＋”。|这里显示的每一类减益都适用。"
 L["showTooltipTips"] = "鼠标移到图标上，显示该光环的鼠标提示。|由游戏本身绘制，战斗中同样有效。|图标仍然可以点击穿透。"
@@ -1117,9 +1130,14 @@ L["RESTORE_DEFAULTS_CONFIRM"] = "把这个工具的设置全部改回套组默�
 -- 代码片段
 L["Autorun will be disabled for all code snippets"] = "将停用所有代码片段的自动执行"
 
--- RainbowUI: 保留既有正確中文及設定入口名稱。
+L["Me"] = "我"
+L["Others"] = "其他人"
+L["Anyone"] = "任何人"
+L["Custom buff \"%s\": %d spells (caster: %s)"] = "自定义增益「%s」%d 个法术（施法者：%s）"
+
+-- RainbowUI: retain existing audit locale lookups.
+local L = select(2, ...).L
 L["Full results are saved in CellDB.auraFlagAudit and written to disk after /reload."] = "完整结果已保存到 CellDB.auraFlagAudit，/reload 后便会写入存档。"
-L["Custom buff \"%s\": %d spells (cast only by me: %s)"] = "自定义增益“%s”%d 个法术（只看我施放的：%s）"
 L["Containers: %d total, %d visible, %d with spell ID lists (rebuilt when player flags change)"] = "容器：共 %d、可见 %d、其中带法术 ID 列表（玩家旗标一变就全部重新扫描）%d"
 L["Personal defensives: %d spells, %d not flagged by Blizzard as major defensives%s"] = "自身减伤列表 %d 个法术，暴雪未标为主要防御的 %d 个%s"
 L["External defensives: %d spells, %d not flagged by Blizzard as external defensives%s"] = "外部减伤列表 %d 个法术，暴雪未标为外部防御的 %d 个%s"
