@@ -13,8 +13,8 @@
 ## Notes-ruRU: Myslot предназначен для передачи настроек между учетными записями. Обратная связь: farmer1992@gmail.com
 ## Notes-zhCN: Myslot 用于在账户之间传输设置。反馈: farmer1992@gmail.com
 ## Author: Boshi Lian(farmer1992@gmail.com)
-## Version: v6.3.3
-## SavedVariables: MyslotExports
+## Version: v6.3.4
+## SavedVariables: MyslotExports, MyslotAccountSettings
 ## SavedVariablesPerCharacter: MyslotSettings
 ## IconTexture: Interface\AddOns\Myslot\Myslot.blp
 

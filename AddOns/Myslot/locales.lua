@@ -47,6 +47,8 @@ L["Before Last Import"] = true
 L["By class"] = true
 L["By date"] = true
 L["By name"] = true
+L["Character Name"] = true
+L["Character-specific defaults"] = true
 L["CLEAR"] = true
 L["Clear is not allowed when you are in combat"] = true
 L["Click Cast Bindings"] = true
@@ -195,6 +197,10 @@ L["Before Last Import"] = "上次导入之前"
 L["By class"] = "按职业"
 L["By date"] = "按日期"
 L["By name"] = "按名称"
+--[[Translation missing --]]
+L["Character Name"] = "角色名称" 
+--[[Translation missing --]]
+L["Character-specific defaults"] = "角色专属默认设置" 
 L["CLEAR"] = "清除"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -357,6 +363,10 @@ L["Before Last Import"] = "上次匯入前"
 L["By class"] = "依職業"
 L["By date"] = "依日期"
 L["By name"] = "依名稱"
+--[[Translation missing --]]
+L["Character Name"] = "角色名稱" 
+--[[Translation missing --]]
+L["Character-specific defaults"] = "角色專屬預設值" 
 L["CLEAR"] = "清除"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
