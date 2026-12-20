@@ -6,6 +6,15 @@
 
 ## Revision History
 
+### v2.33.01 (Dec. 19, 2026)
+
+- Enhancement
+  - Analysis window: amounts now use thousand separators, following the main window's "group digits" option (on by default)
+  - Analysis window: chart axis labels are slightly smaller and have more room, so large balances such as 200,000g fit
+  - Analysis window: the balance and the balance it is compared with are shown on two lines, so large amounts no longer run out of space
+  - Analysis window: period buttons are as wide as their captions, so long translations such as German "365 Tage" and "Gesamtzeit" no longer run into each other
+  - Listed Italian among the supported languages in the TOC, Readme and CurseForge description
+
 ### v2.33.00 (Dec. 18, 2026)
 
 - New feature: Session recovery (PR #42, by kamusis)
