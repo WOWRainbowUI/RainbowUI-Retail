@@ -26,6 +26,12 @@ local midnightName = "Midnight"
 local DAM_HEAL = DAMAGE .."/".. (DAMAGE_METER_CATEGORY_HEALING or SHOW_COMBAT_HEALING_TEXT)
 
 local defaultStrings = {
+	["Header Bar Texture"] = "Header Bar Texture", -- enUS / enGB
+	["Header Bar Color"] = "Header Bar Color", -- enUS / enGB
+	["Custom iLvl Color"] = "Custom iLvl Color", -- enUS / enGB
+	["iLvl Color"] = "iLvl Color", -- enUS / enGB
+	["Custom Item Color"] = "Custom Item Color", -- enUS / enGB
+	["Item Color"] = "Item Color", -- enUS / enGB
 	------------------------------------------------------------
 	-- Themes
 	------------------------------------------------------------
@@ -534,6 +540,12 @@ if locale == "enGB" then
     }
 elseif locale == "deDE" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Textur der Kopfzeile", -- deDE
+        ["Header Bar Color"] = "Farbe der Kopfzeile", -- deDE
+        ["Custom iLvl Color"] = "Benutzerdefinierte Gegenstandsstufenfarbe", -- deDE
+        ["iLvl Color"] = "Gegenstandsstufenfarbe", -- deDE
+        ["Custom Item Color"] = "Benutzerdefinierte Gegenstandsfarbe", -- deDE
+        ["Item Color"] = "Gegenstandsfarbe", -- deDE
 		["Tab Scale"] = "Skalierung der Reiter", -- deDE
 		["Model Brightness"] = "Modellhelligkeit", -- deDE
 		["Current bracket"] = "Aktuelle Wertungsklasse", -- deDE
@@ -1023,6 +1035,12 @@ elseif locale == "deDE" then
     }	
 elseif locale == "frFR" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Texture de la barre d'en-tête", -- frFR
+        ["Header Bar Color"] = "Couleur de la barre d'en-tête", -- frFR
+        ["Custom iLvl Color"] = "Couleur personnalisée du niveau d'objet", -- frFR
+        ["iLvl Color"] = "Couleur du niveau d'objet", -- frFR
+        ["Custom Item Color"] = "Couleur personnalisée de l'objet", -- frFR
+        ["Item Color"] = "Couleur de l'objet", -- frFR
 		["Tab Scale"] = "Échelle des onglets", -- frFR
 		["Model Brightness"] = "Luminosité du modèle", -- frFR
 		["Current bracket"] = "Barème actuel", -- frFR
@@ -1512,6 +1530,12 @@ elseif locale == "frFR" then
     }
 elseif locale == "esES" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Textura de la barra de encabezado", -- esES
+        ["Header Bar Color"] = "Color de la barra de encabezado", -- esES
+        ["Custom iLvl Color"] = "Color personalizado del nivel de objeto", -- esES
+        ["iLvl Color"] = "Color del nivel de objeto", -- esES
+        ["Custom Item Color"] = "Color personalizado del objeto", -- esES
+        ["Item Color"] = "Color del objeto", -- esES
 		["Tab Scale"] = "Escala de pestañas", -- esES / esMX
 		["Model Brightness"] = "Brillo del modelo", -- esES
 		["Current bracket"] = "Rango actual", -- esES
@@ -2001,6 +2025,12 @@ elseif locale == "esES" then
     }
 elseif locale == "esMX" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Textura de la barra de encabezado", -- esMX
+        ["Header Bar Color"] = "Color de la barra de encabezado", -- esMX
+        ["Custom iLvl Color"] = "Color personalizado del nivel de objeto", -- esMX
+        ["iLvl Color"] = "Color del nivel de objeto", -- esMX
+        ["Custom Item Color"] = "Color personalizado del objeto", -- esMX
+        ["Item Color"] = "Color del objeto", -- esMX
 		["Tab Scale"] = "Escala de pestañas", -- esES / esMX
 		["Model Brightness"] = "Brillo del modelo", -- esMX
 		["Current bracket"] = "Rango actual", -- esMX
@@ -2490,6 +2520,12 @@ elseif locale == "esMX" then
     }
 elseif locale == "ruRU" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Текстура панели заголовка", -- ruRU
+        ["Header Bar Color"] = "Цвет панели заголовка", -- ruRU
+        ["Custom iLvl Color"] = "Пользовательский цвет уровня предмета", -- ruRU
+        ["iLvl Color"] = "Цвет уровня предмета", -- ruRU
+        ["Custom Item Color"] = "Пользовательский цвет предмета", -- ruRU
+        ["Item Color"] = "Цвет предмета", -- ruRU
 		["Tab Scale"] = "Масштаб вкладок", -- ruRU
 		["Model Brightness"] = "Яркость модели", -- ruRU
 		["Current bracket"] = "Текущая категория", -- ruRU
@@ -2980,6 +3016,12 @@ elseif locale == "ruRU" then
     }
 elseif locale == "koKR" then
     localizedStrings = {
+        ["Header Bar Texture"] = "제목 표시줄 텍스처", -- koKR
+        ["Header Bar Color"] = "제목 표시줄 색상", -- koKR
+        ["Custom iLvl Color"] = "사용자 지정 아이템 레벨 색상", -- koKR
+        ["iLvl Color"] = "아이템 레벨 색상", -- koKR
+        ["Custom Item Color"] = "사용자 지정 아이템 색상", -- koKR
+        ["Item Color"] = "아이템 색상", -- koKR
 		["Tab Scale"] = "탭 크기", -- koKR
 		["Model Brightness"] = "모델 밝기", -- koKR
 		["Current bracket"] = "현재 등급", -- koKR
@@ -3469,6 +3511,12 @@ elseif locale == "koKR" then
     }
 elseif locale == "zhCN" then
     localizedStrings = {
+        ["Header Bar Texture"] = "标题栏材质", -- zhCN
+        ["Header Bar Color"] = "标题栏颜色", -- zhCN
+        ["Custom iLvl Color"] = "自定义物品等级颜色", -- zhCN
+        ["iLvl Color"] = "物品等级颜色", -- zhCN
+        ["Custom Item Color"] = "自定义物品颜色", -- zhCN
+        ["Item Color"] = "物品颜色", -- zhCN
 		["Tab Scale"] = "标签缩放", -- zhCN
 		["Model Brightness"] = "模型亮度", -- zhCN
 		["Current bracket"] = "当前段位", -- zhCN
@@ -3958,7 +4006,13 @@ elseif locale == "zhCN" then
     }
 elseif locale == "zhTW" then
     localizedStrings = {
-		["Tab Scale"] = "分頁縮放", -- zhTW
+        ["Header Bar Texture"] = "標題列材質", -- zhTW
+        ["Header Bar Color"] = "標題列顏色", -- zhTW
+        ["Custom iLvl Color"] = "自訂物品等級顏色", -- zhTW
+        ["iLvl Color"] = "物品等級顏色", -- zhTW
+        ["Custom Item Color"] = "自訂物品顏色", -- zhTW
+        ["Item Color"] = "物品顏色", -- zhTW
+        ["Tab Scale"] = "分頁縮放", -- zhTW
 		["Model Brightness"] = "模型亮度", -- zhTW
 		["Current bracket"] = "當前段位", -- zhTW
 		["Penalty"] = "懲罰", -- zhTW
@@ -4448,6 +4502,12 @@ elseif locale == "zhTW" then
     }
 elseif locale == "ptBR" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Textura da barra de cabeçalho", -- ptBR
+        ["Header Bar Color"] = "Cor da barra de cabeçalho", -- ptBR
+        ["Custom iLvl Color"] = "Cor personalizada do nível do item", -- ptBR
+        ["iLvl Color"] = "Cor do nível do item", -- ptBR
+        ["Custom Item Color"] = "Cor personalizada do item", -- ptBR
+        ["Item Color"] = "Cor do item", -- ptBR
 		["Tab Scale"] = "Escala das abas", -- ptBR
 		["Model Brightness"] = "Brilho do modelo", -- ptBR
 		["Current bracket"] = "Faixa atual", -- ptBR
@@ -4937,6 +4997,12 @@ elseif locale == "ptBR" then
     }
 elseif locale == "itIT" then
     localizedStrings = {
+        ["Header Bar Texture"] = "Texture della barra d'intestazione", -- itIT
+        ["Header Bar Color"] = "Colore della barra d'intestazione", -- itIT
+		["Custom iLvl Color"] = "Colore personalizzato del livello oggetto", -- itIT
+		["iLvl Color"] = "Colore del livello oggetto", -- itIT
+		["Custom Item Color"] = "Colore personalizzato dell'oggetto", -- itIT
+		["Item Color"] = "Colore dell'oggetto", -- itIT
 		["Tab Scale"] = "Scala schede", -- itIT
 		["Model Brightness"] = "Luminosità del modello", -- itIT
 		["Current bracket"] = "Categoria attuale", -- itIT

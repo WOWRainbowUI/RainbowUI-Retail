@@ -695,7 +695,9 @@ end
  
         -- Item name info (item name in white as well) [White or Rarity Color, 12]
         if option("showitemname"..suffix) == true then
-            if option("itemcolorwhite"..suffix) then Color = "ffffffff" end
+            if option("itemcolorwhite"..suffix) then 
+                Color = CCS.ColorToHex(option("item_color"..suffix)) or "ffffffff" 
+            end
             if itemName ~= nil then
                 if (string.len(Color) < 8) then Color = "FF"..Color end
                 if strlen(itemName) > option("itemnamelength"..suffix) then itemName = format("%." .. option("itemnamelength"..suffix) .. "s", itemName) .. "..." end                
@@ -1880,6 +1882,29 @@ function module:ApplyDynamicLayout()
 	end    
 
     if option("hideshowchbtn") == true then modelbtn:Hide() else modelbtn:Show() end
+
+    if CCS.lastChangedOption == nil or CCS.lastChangedOption == "char_item_framesize" then
+        local size = option("char_item_framesize") or 37
+        CharacterBackSlot:SetSize(size,size)
+        CharacterChestSlot:SetSize(size,size)
+        CharacterFeetSlot:SetSize(size,size)
+        CharacterFinger0Slot:SetSize(size,size)
+        CharacterFinger1Slot:SetSize(size,size)
+        CharacterHandsSlot:SetSize(size,size)
+        CharacterHeadSlot:SetSize(size,size)
+        CharacterLegsSlot:SetSize(size,size)
+        CharacterMainHandSlot:SetSize(size,size)
+        CharacterNeckSlot:SetSize(size,size)
+        CharacterSecondaryHandSlot:SetSize(size,size)
+        CharacterShirtSlot:SetSize(size,size)
+        CharacterShoulderSlot:SetSize(size,size)
+        CharacterTabardSlot:SetSize(size,size)
+        CharacterTrinket0Slot:SetSize(size,size)
+        CharacterTrinket1Slot:SetSize(size,size)
+        CharacterWaistSlot:SetSize(size,size)
+        CharacterWristSlot:SetSize(size,size)
+
+    end
 
 	--------------------------------
 	-- Only process hide icon borders

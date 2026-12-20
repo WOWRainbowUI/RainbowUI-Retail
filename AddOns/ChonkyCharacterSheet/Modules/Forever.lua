@@ -139,7 +139,9 @@ local function MoveModelLeft()
     modbg:ClearAllPoints()
     modbg:SetPoint("TOPLEFT", CharacterHeadSlot, "TOPLEFT", 0, 0)
     modbg:SetPoint("RIGHT", CharacterHandsSlot, "RIGHT", 0, 0)    
-    modbg:SetPoint("BOTTOM", CharacterMainHandSlot, "BOTTOM", 0, 0)            
+    modbg:SetPoint("BOTTOM", CharacterMainHandSlot, "BOTTOM", 0, 0)  
+
+    if PaperDollFrame.CCS_PD_SetFrame ~= nil and PaperDollFrame.CCS_PD_SetFrame.RightOverlay ~= nil and option("show_right_texture") then PaperDollFrame.CCS_PD_SetFrame.RightOverlay:Show() end    
 
 end
 
@@ -153,7 +155,10 @@ local function MoveModelRight()
     CharacterModelScene:Show();
     
     _G["CharacterModelFramebg"]:ClearAllPoints()
-    _G["CharacterModelFramebg"]:SetAllPoints(CharacterModelScene)    
+    _G["CharacterModelFramebg"]:SetAllPoints(CharacterModelScene) 
+
+    if PaperDollFrame.CCS_PD_SetFrame ~= nil and PaperDollFrame.CCS_PD_SetFrame.RightOverlay ~= nil and option("show_right_texture") then PaperDollFrame.CCS_PD_SetFrame.RightOverlay:Hide() end
+    
 end
 
 local function CreateAndUpdateiLvlframe(parent)
@@ -1207,7 +1212,23 @@ function CCS.HookSetup()
                 CCS:UpdateTempEnchantDisplay()
             end)
         end
-            
+
+        if C_AddOns.IsAddOnLoaded("OutfitterForever") == true and OutfitterFrame ~= nil and OutfitterFrame.ccs_hooked ~= true then
+            if OutfitterSidebarTab ~= nil then
+                OutfitterFrame.ccs_hooked = true
+                OutfitterSidebarTab:HookScript("OnClick", 
+                    function() 
+                        C_Timer.After(0, 
+                            function() 
+                                if option("skinchartabs") then
+                                    OutfitterFrame:SetPoint("TOPLEFT", CharacterFrameBg, "TOPRIGHT",3,-2) 
+                                else
+                                    OutfitterFrame:SetPoint("TOPLEFT", CharacterFrameModeTab1, "TOPRIGHT",2,0)                                 
+                                end
+                            end) 
+                    end)
+            end
+        end
     end )
 
     hooksecurefunc(CharacterFrame, "Hide", function() 
@@ -1686,6 +1707,29 @@ function module:ApplyDynamicLayout()
     end
     
     if option("hideshowchbtn") == true then modelbtn:Hide() else modelbtn:Show() end
+
+    if CCS.lastChangedOption == nil or CCS.lastChangedOption == "char_item_framesize" then
+        local size = option("char_item_framesize") or 37
+        CharacterBackSlot:SetSize(size,size)
+        CharacterChestSlot:SetSize(size,size)
+        CharacterFeetSlot:SetSize(size,size)
+        CharacterFinger0Slot:SetSize(size,size)
+        CharacterFinger1Slot:SetSize(size,size)
+        CharacterHandsSlot:SetSize(size,size)
+        CharacterHeadSlot:SetSize(size,size)
+        CharacterLegsSlot:SetSize(size,size)
+        CharacterMainHandSlot:SetSize(size,size)
+        CharacterNeckSlot:SetSize(size,size)
+        CharacterSecondaryHandSlot:SetSize(size,size)
+        CharacterShirtSlot:SetSize(size,size)
+        CharacterShoulderSlot:SetSize(size,size)
+        CharacterTabardSlot:SetSize(size,size)
+        CharacterTrinket0Slot:SetSize(size,size)
+        CharacterTrinket1Slot:SetSize(size,size)
+        CharacterWaistSlot:SetSize(size,size)
+        CharacterWristSlot:SetSize(size,size)
+        CharacterRangedSlot:SetSize(size,size)
+    end
     
 	--------------------------------
 	-- Only process hide icon borders
