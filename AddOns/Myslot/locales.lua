@@ -47,6 +47,8 @@ L["Before Last Import"] = true
 L["By class"] = true
 L["By date"] = true
 L["By name"] = true
+L["Character Name"] = true
+L["Character-specific defaults"] = true
 L["CLEAR"] = true
 L["Clear is not allowed when you are in combat"] = true
 L["Click Cast Bindings"] = true
@@ -195,6 +197,10 @@ L["Before Last Import"] = "Vor dem letzten Import"
 L["By class"] = "Nach Klasse"
 L["By date"] = "Nach Datum"
 L["By name"] = "Nach Name"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "LÖSCHEN"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -350,6 +356,10 @@ L["Before Last Import"] = "Antes del último importado"
 L["By class"] = "Por clase"
 L["By date"] = "Por fecha"
 L["By name"] = "Por nombre"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "LIMPIAR"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -505,6 +515,10 @@ L["Before Last Import"] = "Antes del último importado"
 L["By class"] = "Por clase"
 L["By date"] = "Por fecha"
 L["By name"] = "Por nombre"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "LIMPIAR"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -660,6 +674,10 @@ L["Before Last Import"] = "Avant le dernier import"
 L["By class"] = "Par classe"
 L["By date"] = "Par date"
 L["By name"] = "Par nom"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "EFFACER"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -815,6 +833,10 @@ L["Before Last Import"] = "Prima dell'ultimo import"
 L["By class"] = "Per classe"
 L["By date"] = "Per data"
 L["By name"] = "Per nome"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "CANCELLA"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -970,6 +992,10 @@ L["Before Last Import"] = "마지막 가져오기 전"
 L["By class"] = "직업별"
 L["By date"] = "날짜별"
 L["By name"] = "이름별"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "지우기"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -1125,6 +1151,10 @@ L["Before Last Import"] = "Antes da última importação"
 L["By class"] = "Por classe"
 L["By date"] = "Por data"
 L["By name"] = "Por nome"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "LIMPAR"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -1280,6 +1310,10 @@ L["Before Last Import"] = "Перед последним импортом"
 L["By class"] = "По классу"
 L["By date"] = "По дате"
 L["By name"] = "По имени"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "ОЧИСТИТЬ"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -1435,6 +1469,10 @@ L["Before Last Import"] = "上次导入之前"
 L["By class"] = "按职业"
 L["By date"] = "按日期"
 L["By name"] = "按名称"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "清除"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
@@ -1590,6 +1628,10 @@ L["Before Last Import"] = "上次匯入前"
 L["By class"] = "依職業"
 L["By date"] = "依日期"
 L["By name"] = "依名稱"
+--[[Translation missing --]]
+--[[ L["Character Name"] = "Character Name"--]] 
+--[[Translation missing --]]
+--[[ L["Character-specific defaults"] = "Character-specific defaults"--]] 
 L["CLEAR"] = "清除"
 --[[Translation missing --]]
 --[[ L["Clear is not allowed when you are in combat"] = "Clear is not allowed when you are in combat"--]] 
