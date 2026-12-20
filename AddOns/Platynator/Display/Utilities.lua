@@ -640,6 +640,7 @@ do
   end
 
   local maxLevel = GetMaxLevelForExpansionLevel(GetMaximumExpansionLevel())
+  local SetSV, GetSV = addonTable.Utilities.SetSV, addonTable.Utilities.GetSV
 
   local instanceTracker = CreateFrame("Frame")
   instanceTracker:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -654,21 +655,21 @@ do
     local inDelve = addonTable.Display.Utilities.IsInRelevantInstance({delve = true})
 
     local _, _, _, _, _, _, _, _, _, lfgDungeonID = GetInstanceInfo()
-    if addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE") == nil
-      or inInstance ~= addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").inInstance
-      or addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").lastLFGInstanceID ~= lfgDungeonID
+    if GetSV("PLATYNATOR_LAST_INSTANCE") == nil
+      or inInstance ~= GetSV("PLATYNATOR_LAST_INSTANCE").inInstance
+      or GetSV("PLATYNATOR_LAST_INSTANCE").lastLFGInstanceID ~= lfgDungeonID
       or not inInstance then
-      addonTable.Utilities.SetSV("PLATYNATOR_LAST_INSTANCE", {
+      SetSV("PLATYNATOR_LAST_INSTANCE", {
         lastLFGInstanceID = lfgDungeonID,
         inInstance = inInstance,
         inRaid = inRaid,
         inDelve = inDelve,
         inDungeon = inDungeon,
       })
-      if lfgDungeonID and addonTable.Display.Utilities.IsInRelevantInstance({dungeon = true}) then
-        addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level = maxLevel
+      if lfgDungeonID and inDungeon then
+        GetSV("PLATYNATOR_LAST_INSTANCE").level = maxLevel
       else
-        addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level = UnitEffectiveLevel("player")
+        GetSV("PLATYNATOR_LAST_INSTANCE").level = UnitEffectiveLevel("player")
       end
     end
   end)
@@ -700,7 +701,7 @@ do
         local level = UnitLevel(unit)
         local prev = addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level
         if level < prev and level > 0 then
-          addonTable.Utilities.GetSV("PLATYNATOR_LAST_INSTANCE").level = level
+          GetSV("PLATYNATOR_LAST_INSTANCE").level = level
           addonTable.CallbackRegistry:TriggerEvent("DungeonLevelUpdate")
         end
       end
