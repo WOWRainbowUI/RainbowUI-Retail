@@ -594,7 +594,8 @@ local dbDefaults = {
 			Spells = {
 				-- [spellId] = true, curated entries the user switched off.
 				Disabled = {},
-				-- [spellId] = true, ids the user added by hand.
+				-- [spellId] = true or a class token, ids the user added by hand. A token files the id
+				-- on that class page, and true files it under Custom.
 				Custom = {},
 				-- [spellId] = true, spells from AuraCategoryIds.DefaultOff the user switched on.
 				Enabled = {},
@@ -769,6 +770,9 @@ local dbDefaults = {
 				-- place with a pull in it.
 				InstancesOnly = true,
 				Size = 35,
+				Glow = false,
+				-- Only an explicit false draws full colour, so a profile without the key stays grey.
+				Desaturate = true,
 				-- Top right is the corner Blizzard leaves free on a compact frame.
 				Anchor = "TOPRIGHT",
 				Offset = { X = -2, Y = -2 },
