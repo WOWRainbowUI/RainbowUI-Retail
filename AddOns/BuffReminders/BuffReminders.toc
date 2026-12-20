@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.3.5
+## Version: v7.3.6
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -60,6 +60,7 @@ Data\Forever\Features\Camp.lua
 Data\Forever\Features\Elixirs.lua
 Data\Forever\Features\MiscConsumables.lua
 Data\Forever\Features\HeadmastersCharge.lua
+Data\Forever\Features\MageConjures.lua
 Data\Forever\Buffs.lua
 Data\Forever\Externals.lua
 Context\GameContext.lua
@@ -98,6 +99,7 @@ Context\Auras.lua
 Reminders\BuffTargets.lua
 Reminders\TrackingMode.lua
 Reminders\Reminders.lua
+Reminders\TestMode.lua
 Reminders\Reach.lua
 Reminders\Categories\_Shared.lua
 Reminders\Categories\Raid.lua
@@ -120,6 +122,7 @@ UI\Glow.lua
 Display\Fonts.lua
 Display\TextAnchors.lua
 Display\CountdownText.lua
+Display\Bounce.lua
 Display\Display.lua
 Display\PreviewStrip.lua
 Core\Settings\ImportExport.lua
@@ -163,7 +166,7 @@ Options\Pages\Buffs\Sections\ItemDisplay.lua
 Options\Pages\Buffs\Sections\Timing.lua
 Options\Pages\Buffs\Sections\Layout.lua
 Options\Pages\Buffs\Sections\CustomAppearance.lua
-Options\Pages\Buffs\Sections\Glow.lua
+Options\Pages\Buffs\Sections\Alerts.lua
 Options\Pages\Buffs\Sections\TrackerAppearance.lua
 Options\Pages\Buffs\_BuffRow.lua
 Options\Pages\Buffs\_Template.lua

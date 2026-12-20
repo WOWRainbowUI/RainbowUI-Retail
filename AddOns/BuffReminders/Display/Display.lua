@@ -39,6 +39,8 @@ local BR = ns
 ---@field iconStyle IconStyle Global only. "blizzard" draws the action-button frame and mask
 ---@field showExpirationGlow boolean
 ---@field showMissingGlow boolean
+---@field showExpirationBounce boolean
+---@field showMissingBounce boolean
 ---@field expirationThreshold number
 ---@field expirationShare? number Percent of a buff duration
 ---@field preKeyThreshold number
@@ -84,10 +86,12 @@ local BR = ns
 ---@field delveFoodTimer? boolean
 ---@field freeConsumableMode "follow"|"override"
 ---@field freeConsumableVisibility ContentVisibility
----@field healthstoneVisibility? "readyCheck"|"always"|"casterOnly"
+---@field healthstoneVisibility? CasterReadyCheckMode
 ---@field healthstoneThreshold? number
 ---@field healthstoneLowStock? boolean
 ---@field manaGemVisibility? "readyCheck"|"always"
+---@field conjuredWaterVisibility? CasterInstanceMode
+---@field conjuredFoodVisibility? CasterInstanceMode
 ---@field soulstoneVisibility? ReadyCheckMode
 ---@field soulstoneHideCooldown? boolean
 ---@field soulstonePinnedTarget? string
@@ -216,6 +220,8 @@ local BR = ns
 ---@field borderSize? number
 ---@field showExpirationGlow? boolean
 ---@field showMissingGlow? boolean
+---@field showExpirationBounce? boolean
+---@field showMissingBounce? boolean
 ---@field expirationThreshold? number
 ---@field glowType? number
 ---@field glowColor? RGBA
@@ -346,12 +352,10 @@ local BR = ns
 
 local floor, max, min = math.floor, math.max, math.min
 local format = string.format
-local random = math.random
-local tinsert, tsort, tconcat = table.insert, table.sort, table.concat
+local tsort, tconcat = table.sort, table.concat
 
 local L = BR.L
 local GameContext = BR.GameContext
-local OverlayTextOf = BR.OverlayTextOf
 
 local DEFAULT_BORDER_SIZE = BR.DEFAULT_BORDER_SIZE
 local DEFAULT_ICON_ZOOM = BR.DEFAULT_ICON_ZOOM
@@ -364,6 +368,7 @@ local ICON_TEXTS = BR.TextAnchors.ICON_TEXTS
 local TextPositions = BR.TextPositions
 local LABELS = TextPositions.LABELS
 local SetRowCover = BR.TextAnchors.SetRowCover
+local IsTestModeOn = BR.TestMode.IsOn
 local AnchorLabels = BR.TextAnchors.AnchorLabels
 local CountLabel = BR.TextAnchors.CountLabel
 local ApplyFont = DisplayFonts.ApplyPixels
@@ -378,7 +383,6 @@ BuffReminders = {}
 
 local BUFF_TABLES = BR.BuffData.buffTables
 
-local RaidBuffs = BUFF_TABLES.raid
 local SelfBuffs = BUFF_TABLES.self
 
 -- A grouped buff stores its settings under its groupId.
@@ -440,7 +444,6 @@ local function ValidateItemID(itemID)
     return name ~= nil, name, iconID
 end
 
-local IsBuffEnabled = BR.Config.IsBuffEnabled
 local IsVerticalDirection = BR.Config.IsVerticalDirection
 
 local defaults = BR.defaults
@@ -451,19 +454,6 @@ local buffFrames = {}
 -- Per-category index over buffFrames (category -> key -> frame). Per-category
 -- consumers run on every display cycle and must not rescan the full frame table.
 local buffFramesByCategory = {}
-local testMode = false
-
----@class TestModeData
----@field fakeTotal number Total group size for fake counts
----@field fakeRemaining number Fake time remaining for expiration glow test
----@field fakeMissing table<number, number> Fake missing counts per raid buff index
-
----@type TestModeData?
-local testModeData = nil
----@type table<string, ReminderEntry>
-local testEntries = {}
----@type table<CategoryName, VisibleEntryList>
-local testVisibleByCategory = {}
 local playerClass = GameContext.PLAYER_CLASS
 
 ---Track a buff frame in both the flat table and the per-category index
@@ -617,6 +607,8 @@ local function BuildCategorySettings(category)
 
     result.expiringGlowOn = GetSetting(category, "showExpirationGlow")
     result.missingGlowOn = GetSetting(category, "showMissingGlow")
+    result.expiringBounceOn = GetSetting(category, "showExpirationBounce")
+    result.missingBounceOn = GetSetting(category, "showMissingBounce")
 
     return result
 end
@@ -745,7 +737,7 @@ local function InvalidateBuffIconBySpellID(spellID)
     BR.CallbackRegistry:TriggerEvent("RenderRequested", false)
 end
 
-local UpdateDisplay, RenderPublished, ToggleTestMode
+local UpdateDisplay, RenderPublished
 local ResetLayoutSignatures
 
 -- Render wipes and reuses these tables on each cycle.
@@ -757,6 +749,7 @@ local sortComparator = function(a, b)
 end
 
 local SetExpirationGlow = BR.Glow.SetExpiration
+local SetBounce = BR.Bounce.Set
 
 -- The action-button art of the client: bronze on Forever, gold on retail. The
 -- ratios are relative to the icon size.
@@ -806,9 +799,9 @@ local function WipeStyleCaches()
     wipe(missingGlowCache)
 end
 
----Get the glow settings for a category and glow kind, read once per render cycle.
+---Get the glow settings for a category and alert kind, read once per render cycle.
 ---@param category string
----@param kind GlowKind
+---@param kind AlertKind
 ---@return table
 local function GetCachedGlowSettings(category, kind)
     local cache = kind == "missing" and missingGlowCache or expiringGlowCache
@@ -850,20 +843,35 @@ local function GetCachedGlowSettings(category, kind)
 end
 
 ---@param entry ReminderEntry
----@return GlowKind
-local function GlowKindOf(entry)
-    return entry.glowKindOverride or (entry.displayType == "expiring" and "expiring" or "missing")
+---@return AlertKind
+local function AlertKindOf(entry)
+    return entry.alertKindOverride or (entry.displayType == "expiring" and "expiring" or "missing")
 end
 
----Whether the glow of a shown entry is on.
+---Whether the glow and the bounce of a shown entry are on.
 ---@param entry ReminderEntry
----@return boolean
-local function IsGlowOn(entry)
+---@param frame BuffFrame The main frame of the entry
+---@return boolean glowOn
+---@return boolean bounceOn
+local function AlertsOn(entry, frame)
     local settings = GetCategorySettings(entry.category)
-    if GlowKindOf(entry) == "expiring" then
-        return settings.expiringGlowOn
+    -- The options preview stays still.
+    local still = frame._br_sample == true
+    if AlertKindOf(entry) == "expiring" then
+        return settings.expiringGlowOn, settings.expiringBounceOn and not still
     end
-    return settings.missingGlowOn
+    return settings.missingGlowOn, settings.missingBounceOn and not still
+end
+
+---Stop the glow and the bounce of a frame and of its extra frames.
+---@param frame BuffFrame
+local function ClearAlerts(frame)
+    SetExpirationGlow(frame, false)
+    SetBounce(frame, false)
+    for _, extra in ipairs(frame.extraFrames or {}) do
+        SetExpirationGlow(extra, false)
+        SetBounce(extra, false)
+    end
 end
 
 ---Clear consumable overlays from a frame.
@@ -1765,195 +1773,6 @@ local function PositionDetachedIcon(key, frame)
     container:Show()
 end
 
----The warning lead of a sample buff that lasts 60 minutes, for the fake expiring icons.
----@param category CategoryName
----@return number lead Seconds. 0 when the category never warns
-local function SampleExpiringLead(category)
-    local threshold = BR.Config.GetCategorySetting(category, "expirationThreshold")
-    local share = BR.profile.defaults.expirationShare / 100
-    return BR.Auras.Lead.Of(3600, threshold * 60, nil, share) or 0
-end
-
----Whether a sample of the buff can show the expiration countdown.
----@param category CategoryName
----@param def BuffDef
----@return boolean
-local function SampleCanExpire(category, def)
-    -- Pet data sets no expiryWarning, because a pet never expires.
-    return category ~= "pet" and def.expiryWarning ~= "never" and TextPositions.HasLabel(category, "timer")
-end
-
----Fill the fake entry of a sample buff: its text, and the icon and the label of a loadout rule.
----@param entry ReminderEntry Its category is set
----@param def BuffDef
----@param expiresAt? number Shows the expiration countdown, if the buff can expire
----@return boolean expiring
-local function FillSampleEntry(entry, def, expiresAt)
-    local category = entry.category
-    entry.overlayText = OverlayTextOf(def)
-    -- A loadout rule has no saved icon.
-    if category == "loadout" then
-        entry.dynamicIcon = BR.Loadouts.GetRuleIcon(def --[[@as LoadoutRule]])
-        entry.subLabel = def.name
-    end
-    if expiresAt and SampleCanExpire(category, def) then
-        entry.displayType = "expiring"
-        entry.expiresAt = expiresAt
-        return true
-    end
-    entry.displayType = "text"
-    return false
-end
-
----Build the fake entries of test mode in Display tables, so that the engine state stays real.
----@return table<CategoryName, VisibleEntryList>
-local function GenerateTestEntries()
-    assert(testModeData, "GenerateTestEntries called with nil testModeData")
-
-    for _, entry in pairs(testEntries) do
-        entry.visible = false
-        entry.countText = nil
-        entry.overlayText = nil
-        entry.countdownIcon = nil
-        entry.countdownExpirationTime = nil
-        entry.countdownDuration = nil
-        entry.expiresAt = nil
-        entry.progressText = nil
-        entry.petActions = nil
-        entry.dynamicIcon = nil
-        entry.subLabel = nil
-    end
-
-    local raidIndex = 1
-
-    for _, category in ipairs(CATEGORIES) do
-        local testLead = SampleExpiringLead(category)
-        local testRemaining = min(testModeData.fakeRemaining, testLead)
-        local expiringShown = false
-
-        for i, buff in ipairs(BUFF_TABLES[category]) do
-            local settingKey = buff.groupId or buff.key
-            if IsBuffEnabled(settingKey) then
-                local entry = testEntries[buff.key]
-                if not entry then
-                    entry = {
-                        key = buff.key,
-                        category = category,
-                        sortOrder = i,
-                        visible = false,
-                        displayType = "text",
-                    }
-                    testEntries[buff.key] = entry
-                end
-                entry.category = category
-                entry.sortOrder = i
-                entry.visible = true
-
-                if category == "raid" then
-                    if testLead > 0 and not expiringShown then
-                        entry.displayType = "expiring"
-                        entry.expiresAt = GetTime() + testRemaining
-                        expiringShown = true
-                    else
-                        entry.displayType = "count"
-                        entry.countText = BR.GroupCountText(
-                            testModeData.fakeMissing[raidIndex],
-                            testModeData.fakeTotal,
-                            BR.profile.showMissingCountOnly
-                        )
-                    end
-                    raidIndex = raidIndex + 1
-                elseif category == "pet" then
-                    FillSampleEntry(entry, buff, nil)
-                    local actions = BR.PetHelpers.GetBuffPetActions(buff, playerClass)
-                    if actions and #actions > 0 then
-                        entry.petActions = actions
-                    end
-                else
-                    -- The first buff that can expire previews the expiration countdown.
-                    local expiresAt = testLead > 0 and not expiringShown and GetTime() + testRemaining or nil
-                    if FillSampleEntry(entry, buff, expiresAt) then
-                        expiringShown = true
-                    end
-                end
-            end
-        end
-    end
-
-    for _, list in pairs(testVisibleByCategory) do
-        wipe(list)
-    end
-    for _, entry in pairs(testEntries) do
-        if entry.visible then
-            local cat = entry.category
-            if not testVisibleByCategory[cat] then
-                testVisibleByCategory[cat] = {}
-            end
-            tinsert(testVisibleByCategory[cat], entry)
-        end
-    end
-
-    for _, list in pairs(testVisibleByCategory) do
-        local sorted = true
-        for j = 2, #list do
-            if list[j].sortOrder < list[j - 1].sortOrder then
-                sorted = false
-                break
-            end
-        end
-        list._sorted = sorted
-    end
-    return testVisibleByCategory
-end
-
--- Returns true when test mode is on after the toggle.
-ToggleTestMode = function()
-    if testMode then
-        testMode = false
-        testModeData = nil
-        wipe(testEntries)
-        wipe(testVisibleByCategory)
-        -- The wipe of previouslyVisibleKeys below stops the real render from hiding the test frames.
-        for _, frame in pairs(buffFrames) do
-            SetExpirationGlow(frame, false)
-            SetRowCover(frame, false)
-            frame:Hide()
-            if frame.extraFrames then
-                for _, extra in ipairs(frame.extraFrames) do
-                    extra:Hide()
-                end
-            end
-        end
-        wipe(previouslyVisibleKeys)
-        suppressSound = true
-        lastMainSignature = ""
-        wipe(lastSplitSignatures)
-        BR.CallbackRegistry:TriggerEvent("TestModeChanged", false)
-        return false
-    else
-        -- Seed the fake values before testMode turns true. If the seed throws, testMode stays
-        -- false, and no render calls GenerateTestEntries with nil testModeData.
-        local db = BR.profile
-        local threshold = max(1, (db.defaults and db.defaults.expirationThreshold) or 15)
-        local data = {
-            fakeTotal = random(10, 20),
-            fakeRemaining = random(1, threshold) * 60,
-            fakeMissing = {},
-        }
-        for i = 1, #RaidBuffs do
-            data.fakeMissing[i] = random(1, 5)
-        end
-        testModeData = data
-        testMode = true
-        BR.SecureButtons.HideAllSecureFrames()
-        lastMainSignature = ""
-        wipe(lastSplitSignatures)
-        BR.CallbackRegistry:TriggerEvent("TestModeChanged", true)
-        UpdateDisplay()
-        return true
-    end
-end
-
 local function HideAllDisplayFrames()
     mainFrame:Hide()
     for _, category in ipairs(CATEGORIES) do
@@ -2188,7 +2007,7 @@ end
 ---@param frame BuffFrame
 ---@return boolean
 local function IsPlainFrame(frame)
-    return testMode or frame._br_sample == true
+    return IsTestModeOn() or frame._br_sample == true
 end
 
 ---The texture of the spell that a click on a raid buff with a choice row casts.
@@ -2293,14 +2112,14 @@ local function RenderVisibleEntry(frame, entry)
         end
         ApplyCountdown(frame, expTime, entry.countdownDuration)
         frame:Show()
-        SetExpirationGlow(frame, false)
+        ClearAlerts(frame)
         ApplyLabels(frame)
         return
     end
     ApplyCountdown(frame, entry.expiresAt)
 
-    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, GlowKindOf(entry)) or nil
-    local shouldGlow = IsGlowOn(entry)
+    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, AlertKindOf(entry)) or nil
+    local shouldGlow, shouldBounce = AlertsOn(entry, frame)
 
     -- The render owns the icon. The consumable and pet paths below paint over it.
     ApplyEntryTexture(frame, entry)
@@ -2343,6 +2162,7 @@ local function RenderVisibleEntry(frame, entry)
             ShowTextFrame(frame, entry.overlayText, shouldGlow, cachedGlow)
         end
     end
+    SetBounce(frame, shouldBounce)
 
     if entry.stackText then
         frame.stackCount:SetText(entry.stackText)
@@ -2369,7 +2189,8 @@ local function ShowPlainSubIcons(frame, first, count, fill)
         extra:SetParent(frame)
         extra:SetSize(size, size)
         fill(extra, i)
-        SetExpirationGlow(extra, false)
+        -- A plain sub-icon is a child of the frame, so it hops with the frame.
+        ClearAlerts(extra)
         extra:SetFrameLevel(frame:GetFrameLevel() + 4)
         local x, y = BR.SubIcons.Position(
             i - 1,
@@ -2461,9 +2282,9 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
     else
         BR.SecureButtons.SetItemRow(frame, nil)
         if displayMode == "expanded" and items and #items > 1 then
-            local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, GlowKindOf(entry)) or nil
+            local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, AlertKindOf(entry)) or nil
             local expandedSize = ArtSize(frame)
-            local shouldGlow = IsGlowOn(entry)
+            local shouldGlow, shouldBounce = AlertsOn(entry, frame)
             for i = 2, #items do
                 local extra = GetOrCreateExtraFrame(frame, i - 1)
                 extra._br_subIcon = nil
@@ -2477,6 +2298,7 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
                 extra.stackCount:Show()
                 extra:Show()
                 SetExpirationGlow(extra, shouldGlow, cachedGlow)
+                SetBounce(extra, shouldBounce)
                 ClearConsumableOverlays(extra)
                 ApplyConsumableOverlays(extra, items[i], expandedSize)
                 ApplyLabels(extra)
@@ -2582,7 +2404,9 @@ local function SetupPetExtraFrame(frame, index, action, entry, cachedGlow, frame
     UpdatePetLabels(extra, action)
     BR.SecureButtons.ReapplyPetSpecIconIfHovered(extra)
     extra:Show()
-    SetExpirationGlow(extra, IsGlowOn(entry), cachedGlow)
+    local shouldGlow, shouldBounce = AlertsOn(entry, frame)
+    SetExpirationGlow(extra, shouldGlow, cachedGlow)
+    SetBounce(extra, shouldBounce)
     if frameList then
         frameList[#frameList + 1] = extra
     end
@@ -2633,7 +2457,7 @@ local function ApplyPetDisplayMode(frame, entry, frameList)
     end
     BR.SecureButtons.ReapplyPetSpecIconIfHovered(frame)
 
-    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, GlowKindOf(entry)) or nil
+    local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, AlertKindOf(entry)) or nil
     local extraIndex = 0
     for i, action in ipairs(entry.petActions) do
         local showAsExtra = (petMode == "expanded" and i >= 2)
@@ -2774,13 +2598,15 @@ do
 
         if hideReason then
             HideAllDisplayFrames()
+            -- The movers stay shown while a hide reason hides the frames.
+            BR.Movers.UpdateAnchor()
             return
         end
 
         local anyVisible = false
 
         -- nil skips every sound check of the cycle.
-        local buffSounds = (not testMode and not suppressSound) and BR.profile.buffSounds or nil
+        local buffSounds = (not IsTestModeOn() and not suppressSound) and BR.profile.buffSounds or nil
         if buffSounds and not next(buffSounds) then
             buffSounds = nil
         end
@@ -2888,7 +2714,7 @@ do
         BR.Movers.UpdateAnchor()
 
         -- Test mode hides the secure frames.
-        if not testMode then
+        if not IsTestModeOn() then
             BR.SecureButtons.ScheduleSecureSync("render")
 
             if not groupOnly and not InCombatLockdown() then
@@ -2914,34 +2740,24 @@ do
         if not mainFrame then
             return
         end
-        if testMode then
-            Render(GenerateTestEntries(), "full", nil)
-            return
-        end
         Render(BR.Reminders.visibleByCategory, refreshMode or "full", BR.Reminders.hideReason)
     end
 
     UpdateDisplay = function()
-        if testMode then
-            RenderPublished()
-            return
-        end
         if mainFrame then
             BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
         end
     end
 
     BR.CallbackRegistry:RegisterCallback("StateChanged", function(_, refreshMode)
-        if not testMode then
-            RenderPublished(refreshMode)
-        end
+        RenderPublished(refreshMode)
     end)
 
     -- The icon of a raid buff shows what the click casts, and a hover can pick again between computes.
     BR.CallbackRegistry:RegisterCallback("ClickPickChanged", function(_, key)
         local frame = buffFrames[key]
         local entry = BR.Reminders.entries[key]
-        if not testMode and frame and entry and frame.buffCategory == "raid" and frame:IsShown() then
+        if not IsTestModeOn() and frame and entry and frame.buffCategory == "raid" and frame:IsShown() then
             ApplyEntryTexture(frame, entry)
         end
     end)
@@ -3151,13 +2967,10 @@ end
 ---@param frame BuffFrame
 local function ReleaseBuffFrame(frame)
     ApplyCountdown(frame, nil)
-    SetExpirationGlow(frame, false)
+    ClearAlerts(frame)
     if masqueGroup then
         masqueGroup:RemoveButton(frame)
-    end
-    for _, extra in ipairs(frame.extraFrames or {}) do
-        SetExpirationGlow(extra, false)
-        if masqueGroup then
+        for _, extra in ipairs(frame.extraFrames or {}) do
             masqueGroup:RemoveButton(extra)
         end
     end
@@ -3314,6 +3127,25 @@ ResetLayoutSignatures = function()
     wipe(lastSplitSignatures)
 end
 
+CallbackRegistry:RegisterCallback("TestModeChanged", function(_, enabled)
+    ResetLayoutSignatures()
+    if enabled then
+        BR.SecureButtons.HideAllSecureFrames()
+        return
+    end
+    suppressSound = true
+    -- A real render keeps the extras of a pet frame with no pet actions, and the row cover of a
+    -- frame with no secure row, so the plain sub-icons of test mode go here.
+    for _, frame in pairs(buffFrames) do
+        SetRowCover(frame, false)
+        if frame.extraFrames then
+            for _, extra in ipairs(frame.extraFrames) do
+                extra:Hide()
+            end
+        end
+    end
+end)
+
 CallbackRegistry:RegisterCallback("VisualsRefresh", function()
     DisplayFonts.Resolve()
     ResetLayoutSignatures()
@@ -3445,14 +3277,12 @@ local function ToggleLock()
     return frameLocked
 end
 
-BR.Display.ToggleTestMode = ToggleTestMode
+BR.Display.ToggleTestMode = BR.TestMode.Toggle
 BR.Display.ClearSnoozes = ClearSnoozes
 BR.Display.ToggleLock = ToggleLock
 BR.Display.IsFrameLocked = IsFrameLocked
 BR.Display.SetFrameLocked = SetFrameLocked
-BR.Display.IsTestMode = function()
-    return testMode
-end
+BR.Display.IsTestMode = IsTestModeOn
 BR.Display.ResetCategoryFramePosition = function(category, x, y)
     BR.Movers.SavePosition(category, x or 0, y or 0)
     local catSettings = BR.profile.categorySettings and BR.profile.categorySettings[category]
@@ -3529,21 +3359,7 @@ eventHandlers.PLAYER_ENTERING_WORLD = function()
     C_Timer.After(1.5, BR.Icons.PreFillIconCaches)
 end
 
--- In test mode, the Scheduler computes nothing, so a request re-renders the preview. The render
--- waits one frame, so that a handler of the same event that hides the frames runs first.
-local testRenderPending = false
-local function RenderTestPreview()
-    testRenderPending = false
-    if testMode then
-        RenderPublished()
-    end
-end
-
 CallbackRegistry:RegisterCallback("RenderRequested", function(_, _, reason)
-    if testMode and not testRenderPending then
-        testRenderPending = true
-        C_Timer.After(0, RenderTestPreview)
-    end
     if reason == "zoneSettled" then
         RefreshRepairAction()
     end
@@ -3657,8 +3473,7 @@ BR.Display.Internals = {
     ApplyPetDisplayMode = ApplyPetDisplayMode,
     PositionFrames = PositionFrames,
     GetCategorySettings = GetCategorySettings,
-    SampleExpiringLead = SampleExpiringLead,
-    FillSampleEntry = FillSampleEntry,
     ResolveDefTexture = ResolveDefTexture,
     WipeStyleCaches = WipeStyleCaches,
+    ClearAlerts = ClearAlerts,
 }

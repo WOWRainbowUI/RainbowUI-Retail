@@ -44,16 +44,19 @@ local bodyW = 0
 local trackHolder = TrackEditorHolder
 
 -- ============================================================================
--- SHOW (ready check) MODELS
+-- SHOW MODELS
 -- ============================================================================
--- Each model gives the values of the Show dropdown, ordered from least to most visible.
+-- Each model gives the values of a Show dropdown, ordered from least to most visible.
 
 ---@class ShowOption
 ---@field value string
 ---@field label string
----@field desc? string Shown only where the label leaves out who sees the reminder
+---@field desc? string Only where the label leaves out who sees the reminder or where it shows
 
 ---@class ShowModel
+---@field label? string The row label. nil: "Show"
+---@field hint? string A line above the row
+---@field desc? string The first part of the label tooltip
 ---@field options ShowOption[]
 ---@field get fun(): string
 ---@field set fun(value: string)
@@ -62,6 +65,7 @@ local SHOW_READY_CHECK = { value = "readyCheck", label = L["BuffPanel.Show.Ready
 local SHOW_READY_CHECK_SOLO = { value = "readyCheckSolo", label = L["BuffPanel.Show.ReadyCheckSolo"] }
 local SHOW_CASTER = { value = "casterOnly", label = L["BuffPanel.Show.Caster"], desc = L["BuffPanel.Show.Caster.Desc"] }
 local SHOW_ALWAYS = { value = "always", label = L["BuffPanel.Show.Always"] }
+local SHOW_ALWAYS_PLAIN = { value = "always", label = L["Common.Always"] }
 
 -- A buff with no mode setting of its own. readyCheckOnlyOverrides[key]: nil = ready check only, false = always.
 ---@return ShowModel
@@ -82,12 +86,17 @@ local function MakePerBuffShowModel(key)
     }
 end
 
----@param configKey string
+---@param configKey ReadyCheckSettingKey
 ---@param options ShowOption[]
+---@param extras? { label?: string, hint?: string, desc?: string }
 ---@return ShowModel
-local function MakeModeShowModel(configKey, options)
+local function MakeModeShowModel(configKey, options, extras)
     local path = "defaults." .. configKey
+    extras = extras or {}
     return {
+        label = extras.label,
+        hint = extras.hint,
+        desc = extras.desc,
         options = options,
         get = function()
             return BR.Config.Get(path)
@@ -96,6 +105,22 @@ local function MakeModeShowModel(configKey, options)
             BR.Config.Set(path, value)
         end,
     }
+end
+
+---@param configKey ReadyCheckSettingKey
+---@param hint string
+---@param desc string
+---@return ShowModel
+local function MakeConjureShowModel(configKey, hint, desc)
+    return MakeModeShowModel(configKey, {
+        { value = "casterOnly", label = L["BuffPanel.Show.ReadyCheck"] },
+        {
+            value = "casterInstance",
+            label = L["Content.DungeonsAndRaids"],
+            desc = L["BuffPanel.Show.Instance.Desc"],
+        },
+        SHOW_ALWAYS_PLAIN,
+    }, { label = L["BuffPanel.Show.Others"], hint = hint, desc = desc })
 end
 
 local SHOW_MODELS = {
@@ -110,7 +135,21 @@ local SHOW_MODELS = {
         return MakeModeShowModel("soulstoneVisibility", options)
     end,
     manaGem = function()
-        return MakeModeShowModel("manaGemVisibility", { SHOW_READY_CHECK, SHOW_ALWAYS })
+        return MakeModeShowModel("manaGemVisibility", { SHOW_READY_CHECK, SHOW_ALWAYS_PLAIN })
+    end,
+    conjuredFood = function()
+        return MakeConjureShowModel(
+            "conjuredFoodVisibility",
+            L["BuffPanel.ConjuredFood.Hint"],
+            L["BuffPanel.ConjuredFood.Others.Desc"]
+        )
+    end,
+    conjuredWater = function()
+        return MakeConjureShowModel(
+            "conjuredWaterVisibility",
+            L["BuffPanel.ConjuredWater.Hint"],
+            L["BuffPanel.ConjuredWater.Others.Desc"]
+        )
     end,
 }
 
@@ -124,7 +163,7 @@ local WHERE_CATEGORY = "category"
 ---@type DropdownOption[]
 local WHERE_OPTIONS = {
     { label = L["BuffPanel.Where.Category"], value = WHERE_CATEGORY },
-    { label = L["BuffPanel.Where.Instances"], value = "instance" },
+    { label = L["Content.DungeonsAndRaids"], value = "instance" },
     { label = L["BuffPanel.Where.Dungeon"], value = "dungeon" },
     { label = L["BuffPanel.Where.Raid"], value = "raid" },
 }
@@ -1896,19 +1935,29 @@ local function AddShowRow(layout, info)
         return
     end
 
+    if showModel.hint then
+        AddDrawerHint(layout, showModel.hint)
+    end
+
     local descLines = {}
     for _, option in ipairs(showModel.options) do
         if option.desc then
             descLines[#descLines + 1] = option.label .. ": " .. option.desc
         end
     end
+    local descParts = { showModel.desc }
+    if #descLines > 0 then
+        descParts[#descParts + 1] = table.concat(descLines, "\n")
+    end
+    local desc = table.concat(descParts, "\n\n")
+    local label = showModel.label or L["BuffPanel.Show"]
     local drop = Components.Dropdown(body, {
-        label = L["BuffPanel.Show"],
+        label = label,
         labelWidth = DRAWER_LABEL_W,
         width = DRAWER_FIELD_W,
         options = showModel.options,
         get = showModel.get,
-        tooltip = #descLines > 0 and { title = L["BuffPanel.Show"], desc = table.concat(descLines, "\n") } or nil,
+        tooltip = desc ~= "" and { title = label, desc = desc } or nil,
         onChange = showModel.set,
     })
     trackHolder(drop)

@@ -473,6 +473,8 @@ local CategorySettingKeys = {
     glowYOffset = "VisualsRefresh",
     -- Per-category missing glow
     showMissingGlow = "VisualsRefresh",
+    showExpirationBounce = "VisualsRefresh",
+    showMissingBounce = "VisualsRefresh",
     missingGlowType = "VisualsRefresh",
     missingGlowColor = "VisualsRefresh",
     missingGlowSize = "VisualsRefresh",
@@ -554,6 +556,8 @@ local DefaultSettingKeys = {
     glowYOffset = "VisualsRefresh",
     -- Missing glow
     showMissingGlow = "VisualsRefresh",
+    showExpirationBounce = "VisualsRefresh",
+    showMissingBounce = "VisualsRefresh",
     missingGlowType = "VisualsRefresh",
     missingGlowColor = "VisualsRefresh",
     missingGlowSize = "VisualsRefresh",
@@ -579,6 +583,8 @@ local DefaultSettingKeys = {
     healthstoneLowStock = "DisplayRefresh",
     healthstoneThreshold = "DisplayRefresh",
     manaGemVisibility = "DisplayRefresh",
+    conjuredWaterVisibility = "DisplayRefresh",
+    conjuredFoodVisibility = "DisplayRefresh",
     repairThreshold = "DisplayRefresh",
     repairHideInCombat = "VisibilityRefresh",
     reagentRestedOnly = "DisplayRefresh",

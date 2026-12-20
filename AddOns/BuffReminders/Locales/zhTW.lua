@@ -252,13 +252,13 @@ L["ChatRequest.atrophicNumbingPoison"] = "請補上萎縮/麻痺毒藥"
 L["ChatRequest.attackPower"] = "請補上戰鬥怒吼的增益"
 L["ChatRequest.bronze"] = "請補上青銅龍的祝福增益"
 L["ChatRequest.devotionAura"] = "請補上虔誠光環"
-L["ChatRequest.healthstone"] = "請給我治療石"
+L["ChatRequest.healthstone"] = "請給治療石"
 L["ChatRequest.intellect"] = "請補上祕法智力的增益"
-L["ChatRequest.mageFood"] = "法師請放餐點桌"
+L["ChatRequest.mageFood"] = "請放餐桌"
 L["ChatRequest.paladinBlessing"] = "請給我%s"
 L["ChatRequest.shadowProtection"] = "請補上暗影防護增益"
 L["ChatRequest.skyfury"] = "請補上天怒增益"
-L["ChatRequest.soulstone"] = "請補上靈魂石"
+L["ChatRequest.soulstone"] = "請幫隊友綁靈魂石"
 L["ChatRequest.stamina"] = "請補上真言術：韌的增益"
 L["ChatRequest.thorns"] = "請給我荊棘術"
 L["ChatRequest.versatility"] = "請補上野性印記的增益"
@@ -1144,3 +1144,47 @@ L["Tracker.Custom.Unknown"] = "未知ID %d"
 L["Tracker.ShowSwipe"] = "顯示持續時間轉圈"
 L["Tracker.ShowTooltips.Desc"] = "這些圖示不需要點擊，只需要移動滑鼠。"
 L["WhatsNew.Tag"] = "新增"
+
+L["Overlay.NoWater"] = "沒有\n飲水"
+
+L["Buff.ConjuredFood"] = "魔法食物"
+
+L["Buff.ConjuredWater"] = "魔法飲水"
+
+L["Options.ExpiringBounce"] = "即將結束時彈跳"
+
+L["Options.MissingBounce"] = "缺少時彈跳"
+
+L["Options.BounceMissingPets"] = "缺少寵物時彈跳"
+
+L["Options.Bounce"] = "彈跳"
+
+L["Options.Alerts"] = "提醒"
+
+L["Options.Alerts.WhenMissing"] = "缺少時"
+
+L["Options.Alerts.WhenExpiring"] = "即將結束時"
+
+L["Options.Alerts.WhenExpiringOrRunningLow"] = "即將結束或數量不足時"
+
+L["Options.Alerts.LowStock.Desc"] = "消耗品剩餘次數不足時也會提醒，例如治療石。"
+
+L["ChatRequest.conjuredWater"] = "請給法師飲水"
+
+L["ChatRequest.conjuredFood"] = "請給法師食物"
+
+L["ChatRequest.paladinAura"] = "請開聖騎士光環"
+
+L["BuffPanel.Show.Others"] = "其他玩家"
+
+L["BuffPanel.ConjuredWater.Others.Desc"] = "隊伍中有法師時，其他使用法力的玩家也會顯示。點擊可向法師要求飲水。"
+
+L["BuffPanel.Show.Instance.Desc"] = "準備確認時也會顯示。"
+
+L["BuffPanel.ConjuredWater.Hint"] = "法師沒有飲水時就會顯示。"
+
+L["BuffPanel.ConjuredFood.Others.Desc"] = "隊伍中有法師時，其他玩家也會顯示。點擊可向法師要求食物。"
+
+L["BuffPanel.ConjuredFood.Hint"] = "法師沒有食物時就會顯示。"
+
+L["Content.DungeonsAndRaids"] = "地下城與團隊副本"
