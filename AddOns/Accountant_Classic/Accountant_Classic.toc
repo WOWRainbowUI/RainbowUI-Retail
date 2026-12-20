@@ -20,7 +20,7 @@
 ## Title-zhCN: |cFF00FF00[信息]|rAccountant Classic
 ## Notes-zhCN: |cff00CC33追踪每个角色的所有收入与支出状况，并可显示当日小计、当周小计、以及自有记录起的总计。并可显示所有角色的总金额。|r
 ## Author: arith, kamusis
-## Version: v2.33.00
+## Version: v2.33.01
 ## AddonCompartmentFunc: AccountantClassic_ButtonOnClick
 ## IconTexture: Interface\AddOns\Accountant_Classic\Images\AccountantClassicButton-Up
 ## Category: Other
@@ -36,11 +36,11 @@
 ## OptionalDeps: LibStub, CallbackHandler-1.0, Ace3, LibDBIcon-1.0, !LibUIDropDownMenu, LibBabble-SubZone-3.0, LibCurrencyInfo
 ## SavedVariables: Accountant_ClassicSaveData, Accountant_ClassicDB, Accountant_Classic_NewDB, Accountant_ClassicZoneDB, Accountant_ClassicHistory, Accountant_Classic_CurrencyDB
 ## X-Credits: Sabaki, Shadow, Rophy
-## X-Date: 2026-12-18T14:50:55Z
+## X-Date: 2026-12-19T15:41:27Z
 ## X-Website: https://www.curseforge.com/wow/addons/accountant-classic
 ## X-License: GPLv2
 ## X-Category: Information
-## X-Localizations: enUS, frFR, deDE, zhCN, zhTW, koKR, esES, esMX, ptBR, ruRU
+## X-Localizations: enUS, frFR, deDE, zhCN, zhTW, koKR, esES, esMX, itIT, ptBR, ruRU
 ## X-Curse-Project-ID: 4344
 ## X-WoWI-ID: 17044
 

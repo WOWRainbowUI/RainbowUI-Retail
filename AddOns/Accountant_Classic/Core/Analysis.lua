@@ -28,6 +28,7 @@ local format = string.format
 local floor, max, min, log10 = math.floor, math.max, math.min, math.log10
 local tsort = table.sort
 local CreateFrame, UIParent, GameTooltip = _G.CreateFrame, _G.UIParent, _G.GameTooltip
+local CreateFont, BreakUpLargeNumbers = _G.CreateFont, _G.BreakUpLargeNumbers
 -- C_CurrencyInfo.GetCoinTextureString replaces the deprecated global; keep the global
 -- as a fallback for clients without it.
 local C_CurrencyInfo = _G.C_CurrencyInfo
@@ -51,7 +52,8 @@ local MAX_DAILY_SLOTS, MAX_WEEKLY_SLOTS, MAX_MONTHLY_SLOTS = 92, 60, 96
 -- Layout, relative to the top left of the window.
 local CONTENT_LEFT, CONTENT_RIGHT = 24, 744
 local TABS_TOP = -90
-local PLOT_LEFT, PLOT_WIDTH = 72, 662
+-- PLOT_LEFT leaves room for axis labels of large amounts, e.g. "2,000,000g".
+local PLOT_LEFT, PLOT_WIDTH = 88, 646
 local FLOW_TOP, FLOW_HEIGHT = -140, 114
 local BALANCE_TOP, BALANCE_HEIGHT = -288, 146
 local GRID_STEPS = 4
@@ -77,13 +79,31 @@ local function getAddon()
 	return _G.Accountant_Classic
 end
 
+---Gold with thousand separators when the "breakupnumbers" option is on,
+---as in the main window.
+---@param gold number Whole gold
+---@return string
+local function groupDigits(gold)
+	local addon = getAddon()
+	local profile = addon and addon.db and addon.db.profile
+	if BreakUpLargeNumbers and (not profile or profile.breakupnumbers) then
+		return BreakUpLargeNumbers(gold)
+	end
+	return format("%d", gold)
+end
+
+---Gold / silver / copper with coin icons, formatted like the main window.
 ---@param copper integer?
 ---@return string
 local function money(copper)
 	if not copper then return "-" end
 	local negative = copper < 0
 	local abs = negative and -copper or copper
-	local text = GetCoinTextureString and GetCoinTextureString(abs) or History.FormatCopper(abs)
+	local addon = getAddon()
+	local text = abs > 0 and addon and addon.GetFormattedValue and addon:GetFormattedValue(abs)
+	if not text or text == "" then
+		text = GetCoinTextureString and GetCoinTextureString(abs) or History.FormatCopper(abs)
+	end
 	if negative then return "|cffff2020-"..text.."|r" end
 	return text
 end
@@ -101,7 +121,12 @@ end
 ---@return string
 local function shortMoney(copper)
 	if copper <= 0 then return "0" end
-	if copper >= 10000 then return trim(copper / 10000, "g") end
+	if copper >= 10000 then
+		local gold = copper / 10000
+		-- Large amounts are whole steps, so only they need separators.
+		if gold >= 1000 and gold == floor(gold) then return groupDigits(gold).."g" end
+		return trim(gold, "g")
+	end
 	if copper >= 100 then return trim(copper / 100, "s") end
 	return format("%dc", floor(copper + 0.5))
 end
@@ -228,7 +253,10 @@ text(frame, nil, "GameFontHighlightSmall", "TOPLEFT", 75, -72):SetText(L["Net Pr
 frame.IncomeValue = text(frame, "IncomeValue", "NumberFontNormal", "TOPRIGHT", 330, -40)
 frame.ExpenseValue = text(frame, "ExpenseValue", "NumberFontNormal", "TOPRIGHT", 330, -56)
 frame.NetValue = text(frame, "NetValue", "NumberFontNormal", "TOPRIGHT", 330, -72)
-frame.BalanceValue = text(frame, "BalanceValue", "GameFontHighlightSmall", "TOPRIGHT", CONTENT_RIGHT, -72, "RIGHT")
+-- Balance and the balance it is compared with, on two lines between the
+-- totals and the character dropdown, so that large amounts have room.
+frame.BalanceValue = text(frame, "BalanceValue", "GameFontHighlightSmall", "TOPLEFT", 350, -56, "LEFT")
+frame.OpeningValue = text(frame, "OpeningValue", "GameFontHighlightSmall", "TOPLEFT", 350, -72, "LEFT")
 
 frame.EmptyText = text(frame, "EmptyText", "GameFontDisable", "CENTER", 384, -280)
 frame.EmptyText:SetText(L["No history recorded yet."])
@@ -356,8 +384,10 @@ for index, caption in ipairs({ L["Overview"], L["Categories"], L["By zone"], L["
 	tabs[index] = tab
 end
 
--- Period buttons, right-aligned in the tab row.
-local PERIOD_BUTTON_WIDTH, PERIOD_BUTTON_GAP = 52, 4
+-- Period buttons, right-aligned in the tab row. Each is as wide as its
+-- caption needs, at least PERIOD_BUTTON_WIDTH, so long translations such as
+-- "Depuis le début" do not run into the next button.
+local PERIOD_BUTTON_WIDTH, PERIOD_BUTTON_GAP, PERIOD_BUTTON_PADDING = 52, 4, 14
 ---@type ACAnalysisPeriodButton[]
 local periodButtons = {}
 frame.PeriodButtons = periodButtons
@@ -368,10 +398,18 @@ local function updatePeriodButtons()
 	end
 end
 
+---Width of a period button for caption.
+---@param button Button
+---@return number
+local function periodButtonWidth(button)
+	local fontString = button:GetFontString()
+	local width = fontString and fontString:GetStringWidth() or 0
+	return max(PERIOD_BUTTON_WIDTH, floor(width + PERIOD_BUTTON_PADDING + 0.5))
+end
+
 for index, days in ipairs(PERIODS) do
-	local x = CONTENT_RIGHT - (#PERIODS - index + 1) * (PERIOD_BUTTON_WIDTH + PERIOD_BUTTON_GAP) + PERIOD_BUTTON_GAP
 	local caption = days == ALL_TIME and L["All time"] or format(L["%d days"], days)
-	local button = createTabButton("Period"..index, x, PERIOD_BUTTON_WIDTH, caption) --[[@as ACAnalysisPeriodButton]]
+	local button = createTabButton("Period"..index, 0, PERIOD_BUTTON_WIDTH, caption) --[[@as ACAnalysisPeriodButton]]
 	button.index = index
 	button.days = days
 	button:SetScript("OnClick", function(self)
@@ -382,6 +420,31 @@ for index, days in ipairs(PERIODS) do
 		refresh()
 	end)
 	periodButtons[index] = button
+end
+-- Place the buttons right to left now that their widths are known. The
+-- selected caption uses GameFontHighlightSmall, the same size as
+-- GameFontNormalSmall, so the widths do not change on selection.
+do
+	local right = CONTENT_RIGHT
+	for index = #periodButtons, 1, -1 do
+		local button = periodButtons[index]
+		local width = periodButtonWidth(button)
+		button:SetWidth(width)
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", frame, "TOPLEFT", right - width, TABS_TOP)
+		right = right - width - PERIOD_BUTTON_GAP
+	end
+	-- Long period captions: narrow the page tabs, which leave room around
+	-- their captions, so that they stay clear of the period buttons.
+	local room = right - 8 - CONTENT_LEFT
+	local tabWidth = floor((room - (#tabs - 1) * 4) / #tabs)
+	if tabWidth < 92 then
+		for index, tab in ipairs(tabs) do
+			tab:SetWidth(tabWidth)
+			tab:ClearAllPoints()
+			tab:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_LEFT + (index - 1) * (tabWidth + 4), TABS_TOP)
+		end
+	end
 end
 -- Bottom edge of the tab row.
 local tabLine = frame:CreateTexture(nil, "ARTWORK")
@@ -422,6 +485,15 @@ local balanceTitle = text(overview, "BalanceTitle", "GameFontNormal", "TOPLEFT",
 legend(overview, COLOR_INCOME, L["Incomings"], 0, 0,
 	legend(overview, COLOR_EXPENSE, L["Outgoings"], PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 18))
 
+-- Axis labels, one point smaller than GameFontHighlightSmall so that large
+-- amounts fit left of the plots.
+local axisFont = CreateFont(FRAME_NAME.."AxisFont")
+axisFont:CopyFontObject(_G.GameFontHighlightSmall)
+do
+	local file, size, flags = axisFont:GetFont()
+	if file and size then axisFont:SetFont(file, size - 1, flags or "") end
+end
+
 ---Plot area with horizontal grid lines and axis labels.
 ---@param parent Frame Page
 ---@param name string
@@ -443,7 +515,8 @@ local function createPlot(parent, name, top, height)
 		line:SetPoint("BOTTOMRIGHT", plot, "BOTTOMRIGHT", 0, height * step / GRID_STEPS)
 		line:SetColorTexture(1, 1, 1, step == 0 and 0.35 or 0.10)
 		plot.grid[step] = line
-		local label = plot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		local label = plot:CreateFontString(nil, "OVERLAY")
+		label:SetFontObject(axisFont)
 		label:SetPoint("RIGHT", plot, "BOTTOMLEFT", -4, height * step / GRID_STEPS)
 		label:SetJustifyH("RIGHT")
 		plot.labels[step] = label
@@ -1207,6 +1280,7 @@ refresh = function()
 		frame.ExpenseValue:SetText("")
 		frame.NetValue:SetText("")
 		frame.BalanceValue:SetText("")
+		frame.OpeningValue:SetText("")
 		return
 	end
 
@@ -1232,10 +1306,11 @@ refresh = function()
 				break
 			end
 		end
-		frame.BalanceValue:SetText(format(L["Balance: %s (start of tracking: %s)"], money(balances.closing), money(first)))
+		frame.OpeningValue:SetText(format(L["Start of tracking: %s"], money(first)))
 	else
-		frame.BalanceValue:SetText(format(L["Balance: %s (%d days ago: %s)"], money(balances.closing), selectedDays, money(balances.opening)))
+		frame.OpeningValue:SetText(format(L["%d days ago: %s"], selectedDays, money(balances.opening)))
 	end
+	frame.BalanceValue:SetText(format(L["Balance: %s"], money(balances.closing)))
 
 	if selectedPage == PAGE_OVERVIEW then
 		drawOverview(History:GetDailySeries(scope, fromDay, today), balances)
