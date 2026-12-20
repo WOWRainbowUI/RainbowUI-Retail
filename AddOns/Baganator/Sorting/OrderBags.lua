@@ -45,6 +45,17 @@ local function RemoveIgnoredSlotsFromOneList(list, bagIDs, bagChecks, isEnd, lef
   end
 end
 
+local function RemoveLockedSlotsFromOneList(list, bagIDs)
+  local locked = addonTable.LockItemsManager.slots
+  for i = #list, 1, -1 do
+    local item = list[i]
+    local bag = bagIDs[item.from.bagIndex]
+    if locked[bag] and locked[bag][item.from.slot] then
+      table.remove(list, i)
+    end
+  end
+end
+
 -- We keep an index so that the order is consistent after sort application and
 -- resorting of the bag items.
 local function SetIndexes(list, bagIDs)
@@ -95,9 +106,18 @@ local function GetUsableBags(bagIDs, indexesToUse, bagChecks, isReverse)
 end
 
 local function GetPositionStores(bagIDsAvailable, bagSizes)
+  local locked = addonTable.LockItemsManager.slots
   local stores = {}
   for _, bagID in ipairs(bagIDsAvailable) do
-    stores[bagID] = {first = 1, last = bagSizes[bagID]}
+    stores[bagID] = table.create(bagSizes[bagID])
+    for i = 1, bagSizes[bagID] do
+      if not locked[bagID] or not locked[bagID][i] then
+        table.insert(stores[bagID], i)
+      end
+    end
+    if #stores[bagID] == 0 then
+      stores[bagID] = nil
+    end
   end
 
   return stores
@@ -110,7 +130,12 @@ local function RemoveIgnoredSlotsFromStores(bagStores, bagSizes, bagChecks, bagI
     for index = #regularBags, 1, -1 do
       local bagID = regularBags[index]
       if bagSizes[bagID] > left then
-        bagStores[bagID].last = bagStores[bagID].last - left
+        local max = bagSizes[bagID] - left
+        for i = #bagStores[bagID], 1, -1 do
+          if bagStores[bagID][i] > max then
+            table.remove(bagStores[bagID], i)
+          end
+        end
         left = 0
         break
       elseif bagSizes[bagID] == left then
@@ -125,7 +150,12 @@ local function RemoveIgnoredSlotsFromStores(bagStores, bagSizes, bagChecks, bagI
   else
     for _, bagID in ipairs(regularBags) do
       if bagSizes[bagID] > left then
-        bagStores[bagID].first = bagStores[bagID].first + left
+        local min = left + 1
+        for i = #bagStores[bagID], 1 do
+          if bagStores[bagID][i] < min then
+            table.remove(bagStores[bagID], i)
+          end
+        end
         left = 0
         break
       elseif bagSizes[bagID] == left then
@@ -199,6 +229,10 @@ function addonTable.Sorting.ApplyBagOrdering(bags, bagIDs, indexesToUse, bagChec
 
   if ignoreCount > 0 then
     RemoveIgnoredSlotsFromOneList(oneList, bagIDs, bagChecks, ignoreAtEnd, ignoreCount)
+  end
+
+  if next(addonTable.LockItemsManager.slots) then
+    RemoveLockedSlotsFromOneList(oneList, bagIDs)
   end
 
   addonTable.Sorting.AddSortKeys(oneList)
@@ -278,10 +312,11 @@ function addonTable.Sorting.ApplyBagOrdering(bags, bagIDs, indexesToUse, bagChec
       for bagIndex, bagID in ipairs(bagIDsInverted) do
         if (not specialsOnly and not bagChecks.checks[bagID]) or (bagChecks.checks[bagID] and bagChecks.checks[bagID](item)) then
           item.processed = true
-          local slot = bagStores[bagID].last
+          local allSlots = bagStores[bagID]
+          local slot = allSlots[#allSlots]
           QueueSwap(item, bagID, slot, bagIDs, moveQueue0, moveQueue1)
-          bagStores[bagID].last = slot - 1
-          if bagStores[bagID].first == slot then
+          table.remove(allSlots)
+          if #bagStores[bagID] == 0 then
             table.remove(bagIDsInverted, bagIndex)
           end
           break
@@ -296,10 +331,11 @@ function addonTable.Sorting.ApplyBagOrdering(bags, bagIDs, indexesToUse, bagChec
       for bagIndex, bagID in ipairs(bagIDsAvailable) do
         if (not specialsOnly and not bagChecks.checks[bagID]) or (bagChecks.checks[bagID] and bagChecks.checks[bagID](item)) then
           item.processed = true
-          local slot = bagStores[bagID].first
+          local allSlots = bagStores[bagID]
+          local slot = allSlots[1]
           QueueSwap(item, bagID, slot, bagIDs, moveQueue0, moveQueue1)
-          bagStores[bagID].first = slot + 1
-          if bagStores[bagID].last == slot then
+          table.remove(allSlots, 1)
+          if #bagStores[bagID] == 0 then
             table.remove(bagIDsAvailable, bagIndex)
           end
           break

@@ -1,11 +1,11 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## Title: Baganator
-## Version: 875
+## Version: 876
 ## Author: plusmouse
 ## OptionalDeps: Syndicator, Masque
 ## PrivateSavedVariables: 1
 ## SavedVariables: BAGANATOR_CONFIG
-## SavedVariablesPerCharacter: BAGANATOR_CURRENT_PROFILE
+## SavedVariablesPerCharacter: BAGANATOR_CURRENT_PROFILE, BAGANATOR_LOCKED_SLOTS
 ## IconTexture: Interface\AddOns\Baganator\Assets\logo.tga
 ## AddonCompartmentFunc: Baganator_AddonCompartmentCallback
 ## Category-enUS: Inventory
@@ -97,6 +97,7 @@ ItemViewCommon\AnchorSetter.lua
 ItemViewCommon\ShowBlizzardBagPreferences.lua
 ItemViewCommon\LinkGamepadGrid.lua
 ItemViewCommon\GamepadMenu.lua
+ItemViewCommon\LockItems.lua
 ItemViewCommon\Initialize.lua
 SingleViews\Pools.lua
 SingleViews\ComputeGamepadGrid.lua
@@ -175,3 +176,4 @@ Compatibility\ItemLevels.lua
 Compatibility\AuctionValue.lua
 Compatibility\BankType.lua
 Compatibility\Unusable.lua
+Compatibility\ItemLocking.lua

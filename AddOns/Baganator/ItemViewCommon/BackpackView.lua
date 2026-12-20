@@ -50,6 +50,9 @@ function BaganatorItemViewCommonBackpackViewMixin:OnLoad()
     function() self:Transfer() end,
     function() return self.isLive and self:IsTransferActive() end
   )
+  self.ButtonsManager:AddButton("topRight", "lockItems", nil, function()
+    return self.isLive
+  end)
   self.ButtonsManager:AddButton("topRight", "sort",
     function(_, button) self:CombineStacksAndSort(button == "RightButton") end,
     function() return self.isLive end,

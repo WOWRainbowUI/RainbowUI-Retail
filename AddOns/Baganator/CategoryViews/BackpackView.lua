@@ -56,7 +56,7 @@ function BaganatorCategoryViewBackpackViewMixin:OnLoad()
   self.LiveLayouts = {}
   self.CachedLayouts = {}
 
-  self.splitStacksDueToSocketing = false
+  self.splitStacks = {}
 
   self.LayoutManager = CreateFrame("Frame", nil, self)
   Mixin(self.LayoutManager, addonTable.CategoryViews.BagLayoutMixin)
@@ -85,22 +85,36 @@ function BaganatorCategoryViewBackpackViewMixin:OnLoad()
 
   addonTable.AddBagTransferActivationCallback(function()
     self.ButtonsManager:Arrange()
-    local oldState = self.splitStacksDueToTransfer
-    self.splitStacksDueToTransfer = false
+    local oldState = self.splitStacks.transfer
+    self.splitStacks.transfer = nil
     for _, info in ipairs(addonTable.BagTransfers) do
       if info.condition() then
-        self.splitStacksDueToTransfer = true
+        self.splitStacks.transfer = true
       end
     end
-    if oldState ~= self.splitStacksDueToTransfer and self:IsVisible() then
+    if oldState ~= self.splitStacks.transfer and self:IsVisible() then
       self:UpdateForCharacter(self.lastCharacter, self.isLive)
     end
   end)
 
   addonTable.CallbackRegistry:RegisterCallback("ItemContextChanged",  function()
-    local oldSplit = self.splitStacksDueToSocketing
-    self.splitStacksDueToSocketing = addonTable.Compatibility.Context.Socket
-    if self.splitStacksDueToSocketing ~= oldSplit and self:IsVisible() then
+    local oldSplit = self.splitStacks.socketing
+    self.splitStacks.socketing = addonTable.Compatibility.Context.Socket or nil
+    if self.splitStacks.socketing ~= oldSplit and self:IsVisible() then
+      self:UpdateForCharacter(self.lastCharacter, self.isLive)
+    end
+  end)
+
+  addonTable.CallbackRegistry:RegisterCallback("LockItemsModeStart", function()
+    self.splitStacks.locking = true
+    if self:IsVisible() then
+      self:UpdateForCharacter(self.lastCharacter, self.isLive)
+    end
+  end)
+
+  addonTable.CallbackRegistry:RegisterCallback("LockItemsModeFinish", function()
+    self.splitStacks.locking = nil
+    if self:IsVisible() then
       self:UpdateForCharacter(self.lastCharacter, self.isLive)
     end
   end)
@@ -205,7 +219,7 @@ function BaganatorCategoryViewBackpackViewMixin:UpdateForCharacter(character, is
   local sideSpacing, topSpacing = addonTable.Utilities.GetSpacing()
 
   local oldIsGrouping = self.isGrouping
-  self.isGrouping = addonTable.Config.Get(addonTable.Config.Options.CATEGORY_ITEM_GROUPING) and (not self.splitStacksDueToTransfer and not self.splitStacksDueToSocketing or not self.isLive)
+  self.isGrouping = addonTable.Config.Get(addonTable.Config.Options.CATEGORY_ITEM_GROUPING) and (not next(self.splitStacks) or not self.isLive)
   if self.isGrouping ~= oldIsGrouping then
     self.refreshState[addonTable.Constants.RefreshReason.Layout] = true
     self.searchToApply = true

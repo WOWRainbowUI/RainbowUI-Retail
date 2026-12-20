@@ -73,9 +73,10 @@ local settings = {
 
   BUTTONS = {key = "buttons", default = {
     bank = "default", guild = "hide", allCharacters = "default", bagSlots = "default",
-    lockItems = addonTable.Constants.IsClassic and "default" or "hide", swap = "hide",
-    toggleGrouping = "hide", transfer = "default", sort = "default", customise = "default"}
-  },
+    lockItems = "default", swap = "hide", toggleGrouping = "hide", transfer = "default",
+    sort = "default", customise = "default"
+  } },
+  BUTTONS_MIGRATION = {key = "buttons_migration", default = 0 },
 
   DEBUG_TIMERS = {key = "debug_timers", default = false},
   DEBUG_KEYWORDS = {key = "debug_keywords", default = false},
