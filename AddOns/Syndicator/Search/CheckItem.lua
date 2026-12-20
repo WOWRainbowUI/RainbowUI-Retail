@@ -864,6 +864,19 @@ local function UniqueCheck(details)
   return false
 end
 
+local function LibraryBookCheck(details)
+  local isUnique = UniqueCheck(details)
+  if isUnique ~= true then
+    return isUnique
+  end
+  local isSoulbound = SoulboundCheck(details)
+  if isSoulbound ~= true then
+    return isSoulbound
+  end
+  GetClassSubClass(details)
+  return details.classID == Enum.ItemClass.Reagent and details.subClassID == Enum.ItemReagentSubclass.Reagent
+end
+
 -- Additional check for quest items because some are tagged wrong
 local function QuestCheck(details)
   GetTooltipInfoSpell(details)
@@ -1111,6 +1124,7 @@ AddKeywordLocalised("KEYWORD_STAFF", StaffCheck, addonTable.Locales.GROUP_WEAPON
 AddKeywordLocalised("KEYWORD_RING", RingCheck, addonTable.Locales.GROUP_ARMOR_TYPE)
 AddKeywordLocalised("KEYWORD_REAGENT", ReagentCheck, addonTable.Locales.GROUP_ITEM_TYPE)
 AddKeywordLocalised("KEYWORD_SPELL_REAGENT", SpellReagentCheck, addonTable.Locales.GROUP_ITEM_TYPE)
+AddKeywordLocalised("KEYWORD_LIBRARY_BOOK", LibraryBookCheck, addonTable.Locales.GROUP_ITEM_DETAIL)
 AddKeywordLocalised("KEYWORD_FOOD", FoodCheck, addonTable.Locales.GROUP_ITEM_TYPE)
 AddKeywordLocalised("KEYWORD_DRINK", FoodCheck, addonTable.Locales.GROUP_ITEM_TYPE)
 AddKeywordLocalised("KEYWORD_POTION", PotionCheck, addonTable.Locales.GROUP_ITEM_TYPE)

@@ -52,6 +52,7 @@ L["WARBAND"] = "Warband"
 
 L["KEYWORD_REAGENT"] = "reagent"
 L["KEYWORD_SPELL_REAGENT"] = "spell reagent"
+L["KEYWORD_LIBRARY_BOOK"] = "library book"
 L["KEYWORD_PET"] = "pet"
 L["KEYWORD_BATTLE_PET"] = "battle pet"
 L["KEYWORD_SOULBOUND"] = "soulbound"
@@ -570,3 +571,5 @@ Locales.zhCN["KEYWORD_SPELL_REAGENT"] = "施法材料"
 
 Locales.zhTW["GROUP_DAMAGE_TYPE"] = "傷害類型"
 Locales.zhCN["GROUP_DAMAGE_TYPE"] = "伤害类型"
+Locales.zhTW["KEYWORD_LIBRARY_BOOK"] = "圖書館書籍"
+Locales.zhCN["KEYWORD_LIBRARY_BOOK"] = "图书馆书籍"
