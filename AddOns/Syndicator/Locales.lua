@@ -60,6 +60,7 @@ L["WARBAND"] = "Warband"
 
 L["KEYWORD_REAGENT"] = "reagent"
 L["KEYWORD_SPELL_REAGENT"] = "spell reagent"
+L["KEYWORD_LIBRARY_BOOK"] = "library book"
 L["KEYWORD_PET"] = "pet"
 L["KEYWORD_BATTLE_PET"] = "battle pet"
 L["KEYWORD_SOULBOUND"] = "soulbound"

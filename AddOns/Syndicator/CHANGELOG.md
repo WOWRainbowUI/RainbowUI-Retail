@@ -1,15 +1,7 @@
 # Syndicator
 
-## [295](https://github.com/TheMouseNest/Syndicator/tree/295) (2026-12-07)
-[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/294...295) 
+## [296](https://github.com/TheMouseNest/Syndicator/tree/296) (2026-12-19)
+[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/295...296) 
 
-- Simplify  
-- Fix the patterns  
-- Final tweaks to spell damage keywords  
-- Fix again  
-- Fix another typo  
-- Fix typo  
-- Modify damage school search to use keywords  
-- Enable searching for damage school  
-- Fix wrong constant  
-- Remove global locales table and deduplicate  
+- Forever PTR: Update constant to not use removed function  
+- Forever: Add "library book" keyword for mage books  
