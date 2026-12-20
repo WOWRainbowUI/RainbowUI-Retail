@@ -1,23 +1,25 @@
 # BuffReminders
 
-## [v7.3.5](https://github.com/zerbiniandrea/BuffReminders/tree/v7.3.5) (2026-12-16)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.3.4...v7.3.5) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
+## [v7.3.6](https://github.com/zerbiniandrea/BuffReminders/tree/v7.3.6) (2026-12-19)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.3.5...v7.3.6) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### New Features ✨
 
+- **Alerts:** group the glow and bounce options by missing and expiring, in a new Alerts section
+- **Bounce:** add an option to bounce the icon of a missing or expiring buff
+- **Chat-requests:** reword the default chat requests in one style, like "Arcane Intellect pls"
 - **WoW Forever:**
-  - **Camp:** dismount before you sit when you click the camp reminder
-  - **Warlock:** add a No sacrifice choice to the Demonic Sacrifice settings
+  - **Chat-requests:** let players ask for a paladin aura in chat with "Paladin aura pls"
+  - **Consumables:**
+    - Add a Conjured Water reminder for mages, and a water request for mana users
+    - Add a Conjured Food reminder for mages, and a food request for everyone
+  - **Expiration:** shorten the default expiration warning to 3 min, or 1 min for short buffs
 
 ### Bug Fixes 🐛
 
-- **Pets:** summon your remembered demon when the demon row of the content is empty
+- **Layout:** update the movers while the display is hidden
 - **WoW Forever:**
-  - **Warlock:** show the pet reminders in combat for Soul Link warlocks without Demonic Pact
-
-### Localization 🌐
-
-- Updated translations: zhTW
+  - **Mana-gem:** label the Always choice of the Mana Gem without "for everyone", since only mages see it
 
 ### Other Changes 🔧
 
