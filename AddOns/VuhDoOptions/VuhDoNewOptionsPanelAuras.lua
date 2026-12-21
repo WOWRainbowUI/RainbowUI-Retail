@@ -14,6 +14,13 @@ local VUHDO_PANEL_AURAS_MAX_DISPLAY_LIMIT = 40;
 VUHDO_PANEL_AURAS_SELECTED_ANCHOR = nil;
 VUHDO_PANEL_AURAS_ANCHOR_COMBO_MODEL = { };
 
+VUHDO_AURA_ANCHOR_DURATION_MODE_COMBO_MODEL = {
+	{ VUHDO_SPELL_DURATION_MODE_INHERIT, VUHDO_I18N_GLOBAL },
+	{ VUHDO_SPELL_DURATION_MODE_THRESHOLD, VUHDO_I18N_THRESHOLD },
+	{ VUHDO_SPELL_DURATION_MODE_FULL, VUHDO_I18N_FULL_DURATION },
+	{ VUHDO_SPELL_DURATION_MODE_ALIVE, VUHDO_I18N_ALIVE_TIME_INLINE },
+};
+
 VUHDO_AURA_GROWTH_DIR_OPTIONS = {
 	{ "LEFT", VUHDO_I18N_LEFT },
 	{ "RIGHT", VUHDO_I18N_RIGHT },
@@ -92,6 +99,8 @@ local sDefaultAnchorEntry = {
 	["rangeFade"] = 2,
 	["colorOnPandemic"] = 2,
 	["flashOnPandemic"] = 2,
+	["timerThreshold"] = 10,
+	["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT,
 	["colorMode"] = "default",
 	["iconType"] = 1,
 	["stackType"] = 1,
@@ -554,6 +563,25 @@ function VUHDO_setControlVisibility(aContentPanel, aControlName, anIsVisible)
 
 	return;
 
+end
+
+
+
+do
+	--
+	local tText;
+	function VUHDO_panelAurasCenterButtonText(aButton)
+
+		tText = _G[aButton:GetName() .. "Text"];
+
+		tText:ClearAllPoints();
+		VUHDO_PixelUtil.SetPoint(tText, "CENTER", aButton, "CENTER", 0, 0);
+		tText:SetJustifyH("CENTER");
+		tText:SetJustifyV("MIDDLE");
+
+		return;
+
+	end
 end
 
 
@@ -1223,6 +1251,8 @@ function VUHDO_panelAurasRebindContentPanel()
 		return;
 	end
 
+	_G[tContentPanel:GetName() .. "TimerSettingsFrame"]:Hide();
+
 	tSlider = _G[tContentPanel:GetName() .. "OffsetXSlider"];
 	tDeleteButton = _G[tContentPanel:GetParent():GetName() .. "DeleteButton"];
 
@@ -1526,6 +1556,89 @@ function VUHDO_panelAurasRebindContentPanel()
 
 	return;
 
+end
+
+
+
+do
+	--
+	local tDurationMode;
+	function VUHDO_panelAurasDurationModeChanged(aRootPane)
+
+		tDurationMode = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"][tostring(VUHDO_PANEL_AURAS_SELECTED_ANCHOR)]["durationMode"];
+
+		VUHDO_setControlEnabled(aRootPane, "TimerThresholdSlider", tDurationMode == VUHDO_SPELL_DURATION_MODE_THRESHOLD);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tSettingsFrame;
+	local tRootPane;
+	local tCombo;
+	local tSlider;
+	local tAnchorData;
+	function VUHDO_panelAurasTimerSettingsClicked(aButton)
+
+		tSettingsFrame = _G[aButton:GetParent():GetName() .. "TimerSettingsFrame"];
+
+		if tSettingsFrame:IsShown() or not VUHDO_PANEL_AURAS_SELECTED_ANCHOR then
+			tSettingsFrame:Hide();
+
+			return;
+		end
+
+		VuhDoLnfIconTextDialog:Hide();
+
+		tAnchorData = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["AURA_ANCHORS"][tostring(VUHDO_PANEL_AURAS_SELECTED_ANCHOR)];
+
+		if tAnchorData["durationMode"] == nil then
+			tAnchorData["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT;
+		end
+
+		if tAnchorData["timerThreshold"] == nil then
+			tAnchorData["timerThreshold"] = 10;
+		end
+
+		tRootPane = _G[tSettingsFrame:GetName() .. "RootPane"];
+		tCombo = _G[tRootPane:GetName() .. "DurationModeCombo"];
+		tSlider = _G[tRootPane:GetName() .. "TimerThresholdSlider"];
+
+		VUHDO_panelAurasAnchorFieldComboOnLoad(tCombo, "durationMode", VUHDO_AURA_ANCHOR_DURATION_MODE_COMBO_MODEL);
+		VUHDO_panelAurasAnchorControlSetModel(tSlider, "timerThreshold");
+
+		tSettingsFrame:Show();
+
+		VUHDO_lnfComboBoxInitFromModel(tCombo);
+		VUHDO_lnfSliderInitFromModel(_G[tSlider:GetName() .. "Slider"]);
+
+		VUHDO_panelAurasDurationModeChanged(tRootPane);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tContentPanelName;
+	function VUHDO_panelAurasTextSettingsClicked(aButton, aName)
+
+		tContentPanelName = aButton:GetParent():GetName();
+
+		_G[tContentPanelName .. "TimerSettingsFrame"]:Hide();
+		VUHDO_lnfStandardFontInitFromModel(aButton:GetAttribute("model"), aName, aButton, _G[tContentPanelName .. "TimerSettingsButton"]);
+
+		return;
+
+	end
 end
 
 

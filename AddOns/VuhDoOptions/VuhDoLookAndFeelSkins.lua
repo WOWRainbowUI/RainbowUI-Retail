@@ -583,6 +583,15 @@ end
 
 
 --
+function VUHDO_lnfSkinGetAccentColor()
+
+	return VUHDO_lnfSkinGetActiveEntry()["accentColor"];
+
+end
+
+
+
+--
 local tTextures;
 function VUHDO_lnfSkinResolveTexture(aKey)
 

@@ -79,6 +79,7 @@ local ClickBindingType = Enum.ClickBindingType;
 local ClickBindingInteraction = Enum.ClickBindingInteraction;
 
 local sIsCliqueCompat;
+local sSecretsEnabled = VUHDO_SECRETS_ENABLED;
 local sEmpty = { };
 local sKeyDumpActions = { };
 local sKeyDumpActionList = { };
@@ -673,7 +674,9 @@ local tString;
 local function VUHDO_getInternalKeyString()
 	tString = "";
 	for tIndex, tEntries in pairs(VUHDO_SPELLS_KEYBOARD["INTERNAL"]) do
-		tString = format("%sself:SetBindingClick(0, [=[%s]=], self:GetName(), \"ik%d\");", tString, tEntries[2] or "", tIndex);
+		if (tEntries[2] or "") ~= "" then
+			tString = format("%sself:SetBindingClick(0, [=[%s]=], self:GetName(), \"ik%d\");", tString, tEntries[2], tIndex);
+		end
 	end
 	return tString;
 end
@@ -1456,12 +1459,15 @@ end
 
 
 --
+local tIsCharmed;
 function VUHDO_keyDumpPrintState(aNumPetSpells)
+
+	tIsCharmed = UnitIsCharmed("player");
 
 	VUHDO_Msg("|cffFFA500** State:|r");
 	VUHDO_Msg(format("  |cffB0E0E6Pet:|r %s |cffB0E0E6Charmed:|r %s |cffB0E0E6Possess Bar:|r %s |cffB0E0E6Pet Spells:|r %s |cffB0E0E6Combat:|r %s",
 		VUHDO_keyDumpFormatYesNo(UnitExists("pet")),
-		VUHDO_keyDumpFormatYesNo(UnitIsCharmed("player")),
+		(sSecretsEnabled and issecretvalue(tIsCharmed)) and VUHDO_registerDebugOutputSecret("State", "Player", "charmed", "%s", tIsCharmed) or VUHDO_keyDumpFormatYesNo(tIsCharmed),
 		VUHDO_keyDumpFormatYesNo(IsPossessBarVisible()),
 		VUHDO_keyDumpFormatValue(aNumPetSpells or 0),
 		VUHDO_keyDumpFormatYesNo(InCombatLockdown())));

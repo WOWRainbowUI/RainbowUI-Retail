@@ -23,6 +23,7 @@ local pcall = pcall;
 local GetClassColor = C_ClassColor and C_ClassColor.GetClassColor;
 local CreateColor = CreateColor;
 local issecretvalue = issecretvalue;
+local canaccesstable = canaccesstable;
 
 local VUHDO_IMMEDIATE = Enum.StatusBarInterpolation.Immediate;
 
@@ -52,6 +53,7 @@ local VUHDO_ANCHOR_COORD_GETTERS = {
 	BOTTOMRIGHT = function(aPanel) return aPanel:GetRight(), aPanel:GetBottom(); end,
 };
 
+local sSecretsEnabled = VUHDO_SECRETS_ENABLED;
 local sIsNotInChina = GetLocale() ~= "zhCN" and GetLocale() ~= "zhTW" and GetLocale() ~= "koKR";
 local sLocaleAlphabet =VUHDO_FONT_LOCALE_ALPHABETS[GetLocale()];
 
@@ -334,30 +336,36 @@ end
 
 
 
---
-local tColorMixin;
-function VUHDO_getBlizzardClassColorMixin(aClassFile)
+do
+	--
+	local tColorMixin;
+	local tClassColorR;
+	local tClassColorG;
+	local tClassColorB;
+	local tClassColorA;
+	function VUHDO_getBlizzardClassColorMixin(aClassFile, aDestColor)
 
-	if not aClassFile or not GetClassColor then
-		return nil;
+		if not aClassFile or not GetClassColor then
+			return nil;
+		end
+
+		tColorMixin = GetClassColor(aClassFile);
+
+		if not tColorMixin or not canaccesstable(tColorMixin) then
+			return nil;
+		end
+
+		tClassColorR, tClassColorG, tClassColorB, tClassColorA = tColorMixin["r"], tColorMixin["g"], tColorMixin["b"], tColorMixin["a"];
+
+		if aDestColor and aDestColor["SetRGBA"] then
+			aDestColor:SetRGBA(tClassColorR, tClassColorG, tClassColorB, tClassColorA);
+
+			return aDestColor;
+		end
+
+		return CreateColor(tClassColorR, tClassColorG, tClassColorB, tClassColorA);
+
 	end
-
-	tColorMixin = GetClassColor(aClassFile);
-
-	if not tColorMixin then
-		return nil;
-	end
-
-	if tColorMixin.GetRGBA then
-		return tColorMixin;
-	end
-
-	if tColorMixin["r"] and tColorMixin["g"] and tColorMixin["b"] then
-		return CreateColor(tColorMixin["r"], tColorMixin["g"], tColorMixin["b"], tColorMixin["a"] or 1);
-	end
-
-	return nil;
-
 end
 
 
@@ -1689,6 +1697,14 @@ do
 
 	--
 	local tSourceFillTexture;
+	local tULx;
+	local tULy;
+	local tLLx;
+	local tLLy;
+	local tURx;
+	local tURy;
+	local tLRx;
+	local tLRy;
 	function VUHDO_copyStatusBarFillTexture(aDestTexture, aSourceBar)
 
 		tSourceFillTexture = VUHDO_copyStatusBarTextureImage(aDestTexture, aSourceBar);
@@ -1697,7 +1713,12 @@ do
 			return;
 		end
 
-		aDestTexture:SetTexCoord(tSourceFillTexture:GetTexCoord());
+		tULx, tULy, tLLx, tLLy, tURx, tURy, tLRx, tLRy = tSourceFillTexture:GetTexCoord();
+
+		if not sSecretsEnabled or not (issecretvalue(tULx) or issecretvalue(tULy) or issecretvalue(tLLx) or issecretvalue(tLLy)
+			or issecretvalue(tURx) or issecretvalue(tURy) or issecretvalue(tLRx) or issecretvalue(tLRy)) then
+			aDestTexture:SetTexCoord(tULx, tULy, tLLx, tLLy, tURx, tURy, tLRx, tLRy);
+		end
 
 		VUHDO_PixelUtil.ApplySettings(aDestTexture);
 

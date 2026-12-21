@@ -42,11 +42,27 @@ VUHDO_AURA_GROUPS_CAN_COLOR_BAR = false;
 VUHDO_AURA_GROUPS_CAN_COLOR_TEXT = false;
 VUHDO_AURA_GROUPS_CAN_GLOW_BAR = false;
 VUHDO_AURA_GROUPS_GLOW_BAR_STYLE = "none";
-VUHDO_AURA_GROUPS_SOUND = nil;
+VUHDO_AURA_GROUPS_SOUND_ADDED = nil;
+VUHDO_AURA_GROUPS_SOUND_STACKS = nil;
+VUHDO_AURA_GROUPS_SOUND_REMOVED = nil;
+VUHDO_AURA_GROUPS_SOUND_THROTTLE = VUHDO_DEFAULT_AURA_SOUND_THROTTLE;
+VUHDO_AURA_GROUPS_SOUND_CHANNEL = VUHDO_DEFAULT_SOUND_CHANNEL;
+VUHDO_AURA_GROUPS_SOUND_COMBO_MODEL = { };
+VUHDO_AURA_GROUPS_SOUND_CHANNEL_COMBO_MODEL = {
+	{ "Master", VUHDO_I18N_AURA_SOUND_CHANNEL_MASTER },
+	{ "SFX", VUHDO_I18N_AURA_SOUND_CHANNEL_SFX },
+	{ "Music", VUHDO_I18N_AURA_SOUND_CHANNEL_MUSIC },
+	{ "Ambience", VUHDO_I18N_AURA_SOUND_CHANNEL_AMBIENCE },
+	{ "Dialog", VUHDO_I18N_AURA_SOUND_CHANNEL_DIALOG },
+};
 VUHDO_AURA_GROUPS_ENABLED = true;
 VUHDO_AURA_GROUPS_STRICT_ORDER = false;
 VUHDO_AURA_GROUPS_IGNORE_COMBO_MODEL = { };
 VUHDO_AURA_GROUPS_IGNORE_SELECTED = "";
+VUHDO_SPELL_ENTRY_SOUND_ADDED = nil;
+VUHDO_SPELL_ENTRY_SOUND_STACKS = nil;
+VUHDO_SPELL_ENTRY_SOUND_REMOVED = nil;
+VUHDO_SPELL_ENTRY_SOUND_COMBO_MODEL = { };
 
 VUHDO_AURA_GROUPS_AURAS_SELECTED = "HARMFUL";
 VUHDO_AURA_GROUPS_PRESET_SELECTED = "";
@@ -82,8 +98,16 @@ VUHDO_AURA_GROUPS_ADD_SPELL_COMBO_MODEL = { };
 VUHDO_SPELL_ENTRY_MINE = true;
 VUHDO_SPELL_ENTRY_OTHERS = false;
 VUHDO_SPELL_ENTRY_IS_NAME_MATCH = false;
-VUHDO_SPELL_ENTRY_DURATION_MODE = VUHDO_SPELL_DURATION_MODE_THRESHOLD;
+VUHDO_SPELL_ENTRY_DURATION_MODE = VUHDO_SPELL_DURATION_MODE_INHERIT;
 VUHDO_SPELL_ENTRY_TIMER_THRESHOLD = 10;
+
+VUHDO_SPELL_ENTRY_DURATION_MODE_COMBO_MODEL = {
+	{ VUHDO_SPELL_DURATION_MODE_INHERIT, VUHDO_I18N_DEFAULT },
+	{ VUHDO_SPELL_DURATION_MODE_THRESHOLD, VUHDO_I18N_THRESHOLD },
+	{ VUHDO_SPELL_DURATION_MODE_FULL, VUHDO_I18N_FULL_DURATION },
+	{ VUHDO_SPELL_DURATION_MODE_ALIVE, VUHDO_I18N_ALIVE_TIME_INLINE },
+};
+
 VUHDO_SPELL_ENTRY_GLOW_STYLE = "none";
 
 VUHDO_GLOW_STYLE_COMBO_MODEL = { };
@@ -225,6 +249,9 @@ local sAuraGroupEntryItems = { };
 local sSpellEntrySettingsGroupId = nil;
 local sSpellEntrySettingsEntryIdx = nil;
 local sSpellEntryIsNumeric = false;
+local sSpellEntrySoundComboNames = { "SoundAddedCombo", "SoundStacksCombo", "SoundRemovedCombo" };
+local sSoundWidgetNames = { "SoundAddedCombo", "SoundStacksCombo", "SoundRemovedCombo", "ThrottleSlider", "ChannelCombo" };
+local sSoundSettingsRootPaneName = "VuhDoNewOptionsAuraGroupsSoundSettingsFrameRootPane";
 
 
 
@@ -1351,8 +1378,7 @@ do
 	local tAddEmptyButton;
 	local tIgnoreListButton;
 	local tConditionsPanel;
-	local tSoundCombo;
-	local tSoundLabel;
+	local tSoundsButton;
 	local tFrame;
 	function VUHDO_initAuraGroupsRightPanel()
 
@@ -1387,8 +1413,7 @@ do
 		tEnabledCheck = _G["VuhDoNewOptionsAuraGroupsStorePanelEnabledCheckButton"];
 		tIgnoreListButton = _G["VuhDoNewOptionsAuraGroupsStorePanelIgnoreListButton"];
 		tConditionsPanel = _G["VuhDoNewOptionsAuraGroupsStorePanelConditionsPanel"];
-		tSoundCombo = _G["VuhDoNewOptionsAuraGroupsStorePanelSoundCombo"];
-		tSoundLabel = _G["VuhDoNewOptionsAuraGroupsStorePanelSoundLabel"];
+		tSoundsButton = _G["VuhDoNewOptionsAuraGroupsStorePanelSoundsButton"];
 
 		if tDeleteButton then
 			if tGroup and not tIsBuiltIn then
@@ -1774,23 +1799,30 @@ do
 			end
 		end
 
-		if tSoundLabel and tSoundCombo and tGroup then
-			tSoundLabel:SetShown(true);
-			tSoundCombo:SetShown(true);
+		if tSoundsButton and tGroup then
+			tSoundsButton:SetShown(true);
 
-			VUHDO_AURA_GROUPS_SOUND = tGroup["sound"];
+			VUHDO_AURA_GROUPS_SOUND_ADDED = tGroup["sound"];
+			VUHDO_AURA_GROUPS_SOUND_STACKS = tGroup["soundStacks"];
+			VUHDO_AURA_GROUPS_SOUND_REMOVED = tGroup["soundRemoved"];
+			VUHDO_AURA_GROUPS_SOUND_THROTTLE = tGroup["soundThrottle"] or VUHDO_DEFAULT_AURA_SOUND_THROTTLE;
+			VUHDO_AURA_GROUPS_SOUND_CHANNEL = tGroup["soundChannel"] or VUHDO_DEFAULT_SOUND_CHANNEL;
 
-			VUHDO_lnfComboBoxInitFromModel(tSoundCombo);
+			if (tGroup["type"] or VUHDO_AURA_GROUP_TYPE_FILTER) == VUHDO_AURA_GROUP_TYPE_FILTER then
+				VUHDO_lnfSetTooltip(tSoundsButton, VUHDO_I18N_TT.K935);
+			else
+				VUHDO_lnfSetTooltip(tSoundsButton, VUHDO_I18N_TT.K934);
+			end
 
 			if tIsBuiltIn then
-				tSoundLabel:SetAlpha(0.5);
-				tSoundCombo:Disable();
-				tSoundCombo:SetAlpha(0.5);
+				tSoundsButton:Disable();
+				tSoundsButton:SetAlpha(0.5);
 			else
-				tSoundLabel:SetAlpha(1);
-				tSoundCombo:Enable();
-				tSoundCombo:SetAlpha(1);
+				tSoundsButton:Enable();
+				tSoundsButton:SetAlpha(1);
 			end
+
+			VUHDO_auraGroupsRefreshSoundsPanel();
 		end
 
 		if tColorTypeCombo and tGroup then
@@ -1983,7 +2015,11 @@ do
 			VUHDO_AURA_GROUPS_CAN_COLOR_BAR = false;
 			VUHDO_AURA_GROUPS_CAN_COLOR_TEXT = false;
 			VUHDO_AURA_GROUPS_CAN_GLOW_BAR = false;
-			VUHDO_AURA_GROUPS_SOUND = nil;
+			VUHDO_AURA_GROUPS_SOUND_ADDED = nil;
+			VUHDO_AURA_GROUPS_SOUND_STACKS = nil;
+			VUHDO_AURA_GROUPS_SOUND_REMOVED = nil;
+			VUHDO_AURA_GROUPS_SOUND_THROTTLE = VUHDO_DEFAULT_AURA_SOUND_THROTTLE;
+			VUHDO_AURA_GROUPS_SOUND_CHANNEL = VUHDO_DEFAULT_SOUND_CHANNEL;
 			VUHDO_AURA_GROUPS_SHOW_ON = VUHDO_AURA_GROUP_UNIT_SCOPE_BOTH;
 
 			if tNameEditBox then
@@ -2036,17 +2072,10 @@ do
 				tPrioritySlider:SetAlpha(0.5);
 			end
 
-			if tSoundLabel then
-				tSoundLabel:Show();
-				tSoundLabel:SetAlpha(0.5);
-			end
-
-			if tSoundCombo then
-				tSoundCombo:Show();
-				tSoundCombo:Disable();
-				tSoundCombo:SetAlpha(0.5);
-
-				VUHDO_lnfComboBoxInitFromModel(tSoundCombo);
+			if tSoundsButton then
+				tSoundsButton:Show();
+				tSoundsButton:Disable();
+				tSoundsButton:SetAlpha(0.5);
 			end
 
 			if tColorTypeCombo then
@@ -2462,31 +2491,245 @@ end
 
 
 
---
-local tOldValue = nil;
-local tSuccess;
-function VUHDO_auraGroupsSoundSelect(aComboBox, aValue, anArrayModel)
+do
+	--
+	local tGroup;
+	local function VUHDO_auraGroupsSetSound(aComboBox, aKey, aValue)
 
-	if sRefreshDepth > 0 then
-		return;
-	end
-
-	if sSelectedGroupId and VUHDO_CONFIG["AURA_GROUPS"] and VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId] then
-		VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId]["sound"] = (aValue ~= nil and aValue ~= "") and aValue or nil;
-
-		VUHDO_markAuraGroupChanged(sSelectedGroupId, false, true);
-	end
-
-	if aValue ~= nil and tOldValue ~= aValue then
-		tSuccess = VUHDO_playSoundFile(aValue);
-
-		if tSuccess then
-			tOldValue = aValue;
+		if sRefreshDepth > 0 or aValue == _G[aComboBox:GetAttribute("model")] then
+			return;
 		end
+
+		tGroup = sSelectedGroupId and VUHDO_CONFIG["AURA_GROUPS"] and VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId];
+
+		if tGroup then
+			tGroup[aKey] = (aValue ~= nil and aValue ~= "") and aValue or nil;
+
+			VUHDO_markAuraGroupChanged(sSelectedGroupId, false, true);
+		end
+
+		if aValue ~= nil and aValue ~= "" then
+			VUHDO_playSoundFile(aValue, tGroup and tGroup["soundChannel"]);
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_auraGroupsSoundAddedSelect(aComboBox, aValue, anArrayModel)
+
+		VUHDO_auraGroupsSetSound(aComboBox, "sound", aValue);
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_auraGroupsSoundStacksSelect(aComboBox, aValue, anArrayModel)
+
+		VUHDO_auraGroupsSetSound(aComboBox, "soundStacks", aValue);
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_auraGroupsSoundRemovedSelect(aComboBox, aValue, anArrayModel)
+
+		VUHDO_auraGroupsSetSound(aComboBox, "soundRemoved", aValue);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tGroup;
+	function VUHDO_auraGroupsSoundThrottleChanged(aComponent, aValue)
+
+		if sRefreshDepth > 0 then
+			return;
+		end
+
+		tGroup = sSelectedGroupId and VUHDO_CONFIG["AURA_GROUPS"] and VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId];
+
+		if tGroup then
+			tGroup["soundThrottle"] = aValue;
+
+			VUHDO_markAuraGroupChanged(sSelectedGroupId, false, true);
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tGroup;
+	function VUHDO_auraGroupsSoundChannelSelect(aComboBox, aValue, anArrayModel)
+
+		if sRefreshDepth > 0 then
+			return;
+		end
+
+		tGroup = sSelectedGroupId and VUHDO_CONFIG["AURA_GROUPS"] and VUHDO_CONFIG["AURA_GROUPS"][sSelectedGroupId];
+
+		if tGroup then
+			tGroup["soundChannel"] = aValue;
+
+			VUHDO_markAuraGroupChanged(sSelectedGroupId, false, true);
+		end
+
+		return;
+
+	end
+end
+
+
+
+--
+function VUHDO_auraGroupsRebuildSoundComboModel()
+
+	twipe(VUHDO_AURA_GROUPS_SOUND_COMBO_MODEL);
+
+	VUHDO_AURA_GROUPS_SOUND_COMBO_MODEL[1] = { nil, VUHDO_I18N_AURA_SOUND_OFF };
+
+	for tCnt = 2, #VUHDO_SOUNDS do
+		VUHDO_AURA_GROUPS_SOUND_COMBO_MODEL[#VUHDO_AURA_GROUPS_SOUND_COMBO_MODEL + 1] = VUHDO_SOUNDS[tCnt];
 	end
 
 	return;
 
+end
+
+
+
+do
+	--
+	local tWidget;
+	local tIsBuiltIn;
+	function VUHDO_auraGroupsRefreshSoundsPanel()
+
+		VUHDO_auraGroupsRebuildSoundComboModel();
+
+		tIsBuiltIn = not sSelectedGroupId or not (VUHDO_CONFIG["AURA_GROUPS"] or { })[sSelectedGroupId];
+
+		sRefreshDepth = sRefreshDepth + 1;
+
+		for _, tWidgetName in ipairs(sSoundWidgetNames) do
+			tWidget = _G[sSoundSettingsRootPaneName .. tWidgetName];
+
+			if tWidget then
+				tWidget:SetAlpha(tIsBuiltIn and 0.5 or 1);
+
+				if tWidgetName == "ThrottleSlider" then
+					tWidget = _G[tWidget:GetName() .. "Slider"];
+
+					VUHDO_lnfSliderInitFromModel(tWidget);
+				else
+					VUHDO_lnfComboBoxInitFromModel(tWidget);
+				end
+
+				if tIsBuiltIn then
+					tWidget:Disable();
+				else
+					tWidget:Enable();
+				end
+			end
+		end
+
+		sRefreshDepth = sRefreshDepth - 1;
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tFrame;
+	function VUHDO_auraGroupsSoundsClicked()
+
+		tFrame = _G["VuhDoNewOptionsAuraGroupsSoundSettingsFrame"];
+
+		if tFrame:IsShown() then
+			tFrame:Hide();
+
+			return;
+		end
+
+		VUHDO_auraGroupsRefreshSoundsPanel();
+		tFrame:Show();
+
+		return;
+
+	end
+
+
+
+	--
+	function VUHDO_auraGroupsSoundsHide()
+
+		_G["VuhDoNewOptionsAuraGroupsSoundSettingsFrame"]:Hide();
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	function VUHDO_spellEntrySettingsRebuildSoundComboModel()
+
+		twipe(VUHDO_SPELL_ENTRY_SOUND_COMBO_MODEL);
+
+		VUHDO_SPELL_ENTRY_SOUND_COMBO_MODEL[1] = { nil, VUHDO_I18N_DEFAULT };
+		VUHDO_SPELL_ENTRY_SOUND_COMBO_MODEL[2] = { "", VUHDO_I18N_AURA_SOUND_OFF };
+
+		for tCnt = 2, #VUHDO_SOUNDS do
+			VUHDO_SPELL_ENTRY_SOUND_COMBO_MODEL[#VUHDO_SPELL_ENTRY_SOUND_COMBO_MODEL + 1] = VUHDO_SOUNDS[tCnt];
+		end
+
+		return;
+
+	end
+
+
+
+	--
+	local tGroup;
+	function VUHDO_spellEntrySettingsSoundPreview(aComboBox, aValue, anArrayModel)
+
+		if sRefreshDepth > 0 or aValue == _G[aComboBox:GetAttribute("model")] then
+			return;
+		end
+
+		if aValue ~= nil and aValue ~= "" then
+			tGroup = sSpellEntrySettingsGroupId and VUHDO_getAuraGroupRaw(sSpellEntrySettingsGroupId);
+
+			VUHDO_playSoundFile(aValue, tGroup and tGroup["soundChannel"]);
+		end
+
+		return;
+
+	end
 end
 
 
@@ -3271,7 +3514,7 @@ function VUHDO_auraGroupsListAddSpell()
 		["isNameMatch"] = tIsNameMatch,
 		["mine"] = true,
 		["others"] = false,
-		["durationMode"] = VUHDO_SPELL_DURATION_MODE_THRESHOLD,
+		["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT,
 		["timerThreshold"] = 10,
 		["glowIcon"] = false,
 		["glowIconColor"] = nil,
@@ -3441,8 +3684,6 @@ local tFrame;
 local tRootPane;
 local tTitleLabel;
 local tSpellName;
-local tControl;
-local tMode;
 function VUHDO_auraGroupEntrySpellButtonClicked(aButton)
 
 	tItemPanel = aButton:GetParent();
@@ -3495,24 +3736,6 @@ function VUHDO_auraGroupEntrySpellButtonClicked(aButton)
 
 	if tRootPane then
 		VUHDO_spellEntrySettingsUpdateTimerSliderEnabled(tRootPane);
-
-		tMode = VUHDO_SPELL_ENTRY_DURATION_MODE or VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-
-		tControl = _G[tRootPane:GetName() .. "FullDurationCheckButton"];
-
-		if tControl then
-			tControl:SetChecked(tMode == VUHDO_SPELL_DURATION_MODE_FULL);
-
-			VUHDO_lnfCheckButtonClicked(tControl);
-		end
-
-		tControl = _G[tRootPane:GetName() .. "AliveTimeCheckButton"];
-
-		if tControl then
-			tControl:SetChecked(tMode == VUHDO_SPELL_DURATION_MODE_ALIVE);
-
-			VUHDO_lnfCheckButtonClicked(tControl);
-		end
 	end
 
 	return;
@@ -3533,7 +3756,7 @@ function VUHDO_spellEntrySettingsInitFromEntry(anEntry)
 	VUHDO_SPELL_ENTRY_IS_NAME_MATCH = tEntry["isNameMatch"] == true;
 	sSpellEntryIsNumeric = type(tEntry["value"]) == "number";
 
-	VUHDO_SPELL_ENTRY_DURATION_MODE = tEntry["durationMode"] or VUHDO_SPELL_DURATION_MODE_THRESHOLD;
+	VUHDO_SPELL_ENTRY_DURATION_MODE = tEntry["durationMode"] or VUHDO_SPELL_DURATION_MODE_INHERIT;
 	VUHDO_SPELL_ENTRY_TIMER_THRESHOLD = tEntry["timerThreshold"] or 10;
 	VUHDO_SPELL_ENTRY_GLOW_STYLE = tEntry["glowIconStyle"] or (tEntry["glowIcon"] == true and VUHDO_DEFAULT_AURA_GLOW_STYLE or "none");
 
@@ -3556,6 +3779,12 @@ function VUHDO_spellEntrySettingsInitFromEntry(anEntry)
 
 	VUHDO_SPELL_ENTRY_SETTINGS["PANDEMIC_COLOR"] = tEntry["pandemicColor"] and VUHDO_deepCopyTable(tEntry["pandemicColor"])
 		or VUHDO_deepCopyTable(VUHDO_PANEL_SETUP.BAR_COLORS["AURA_PANDEMIC"]);
+
+	VUHDO_spellEntrySettingsRebuildSoundComboModel();
+
+	VUHDO_SPELL_ENTRY_SOUND_ADDED = tEntry["sound"];
+	VUHDO_SPELL_ENTRY_SOUND_STACKS = tEntry["soundStacks"];
+	VUHDO_SPELL_ENTRY_SOUND_REMOVED = tEntry["soundRemoved"];
 
 	return;
 
@@ -3601,6 +3830,10 @@ function VUHDO_spellEntrySettingsSaveToEntry()
 	tEntry["flashOnPandemic"] = VUHDO_SPELL_ENTRY_FLASH_ON_PANDEMIC;
 
 	tEntry["pandemicColor"] = VUHDO_deepCopyTable(VUHDO_SPELL_ENTRY_SETTINGS["PANDEMIC_COLOR"]);
+
+	tEntry["sound"] = VUHDO_SPELL_ENTRY_SOUND_ADDED;
+	tEntry["soundStacks"] = VUHDO_SPELL_ENTRY_SOUND_STACKS;
+	tEntry["soundRemoved"] = VUHDO_SPELL_ENTRY_SOUND_REMOVED;
 
 	VUHDO_initEntrySettingsCache();
 
@@ -3651,48 +3884,9 @@ end
 
 
 --
-local tButton;
-local tRootPane;
-local tFullDuration;
-local tAliveTime;
-local tNewChecked;
-function VUHDO_spellEntryDurationModeClicked(aButton)
+function VUHDO_spellEntryDurationModeChanged(aRootPane)
 
-	tButton = aButton;
-	tRootPane = tButton:GetParent();
-
-	if not tRootPane then
-		return;
-	end
-
-	tFullDuration = _G[tRootPane:GetName() .. "FullDurationCheckButton"];
-	tAliveTime = _G[tRootPane:GetName() .. "AliveTimeCheckButton"];
-
-	if not tFullDuration or not tAliveTime then
-		return;
-	end
-
-	tNewChecked = tButton:GetChecked();
-
-	if tButton == tFullDuration then
-		if tNewChecked then
-			tAliveTime:SetChecked(false);
-			VUHDO_SPELL_ENTRY_DURATION_MODE = VUHDO_SPELL_DURATION_MODE_FULL;
-		else
-			VUHDO_SPELL_ENTRY_DURATION_MODE = VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-		end
-	else
-		if tNewChecked then
-			tFullDuration:SetChecked(false);
-			VUHDO_SPELL_ENTRY_DURATION_MODE = VUHDO_SPELL_DURATION_MODE_ALIVE;
-		else
-			VUHDO_SPELL_ENTRY_DURATION_MODE = VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-		end
-	end
-
-	VUHDO_lnfCheckButtonClicked(tFullDuration);
-	VUHDO_lnfCheckButtonClicked(tAliveTime);
-	VUHDO_spellEntrySettingsUpdateTimerSliderEnabled(tRootPane);
+	VUHDO_spellEntrySettingsUpdateTimerSliderEnabled(aRootPane);
 	VUHDO_spellEntrySettingsChanged();
 
 	return;
@@ -3704,7 +3898,6 @@ end
 --
 local tRootPane;
 local tControl;
-local tMode;
 local function VUHDO_initSpellEntrySettingsFromModel(aFrame)
 
 	if not aFrame then
@@ -3736,22 +3929,10 @@ local function VUHDO_initSpellEntrySettingsFromModel(aFrame)
 		tControl:SetShown(sSpellEntryIsNumeric);
 	end
 
-	tControl = _G[tRootPane:GetName() .. "FullDurationCheckButton"];
+	tControl = _G[tRootPane:GetName() .. "DurationModeCombo"];
 
 	if tControl then
-		tMode = VUHDO_SPELL_ENTRY_DURATION_MODE or VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-
-		tControl:SetChecked(tMode == VUHDO_SPELL_DURATION_MODE_FULL);
-		VUHDO_lnfCheckButtonClicked(tControl);
-	end
-
-	tControl = _G[tRootPane:GetName() .. "AliveTimeCheckButton"];
-
-	if tControl then
-		tMode = VUHDO_SPELL_ENTRY_DURATION_MODE or VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-
-		tControl:SetChecked(tMode == VUHDO_SPELL_DURATION_MODE_ALIVE);
-		VUHDO_lnfCheckButtonClicked(tControl);
+		VUHDO_lnfComboBoxInitFromModel(tControl);
 	end
 
 	VUHDO_spellEntrySettingsUpdateTimerSliderEnabled(tRootPane);
@@ -3827,6 +4008,14 @@ local function VUHDO_initSpellEntrySettingsFromModel(aFrame)
 	if tControl then
 		VUHDO_lnfColorSwatchInitFromModel(tControl);
 		VUHDO_lnfUpdateComponentsByConstraints(tControl);
+	end
+
+	for _, tControlName in ipairs(sSpellEntrySoundComboNames) do
+		tControl = _G[tRootPane:GetName() .. tControlName];
+
+		if tControl then
+			VUHDO_lnfComboBoxInitFromModel(tControl);
+		end
 	end
 
 	return;

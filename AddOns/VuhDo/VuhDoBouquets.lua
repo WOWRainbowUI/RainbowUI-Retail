@@ -52,6 +52,7 @@ local VUHDO_renderNonAuraListSlots;
 local VUHDO_deferSyncOverlaysForUnit;
 local VUHDO_incrementAlphaChainConfigVersion;
 local VUHDO_isDispelNameHostile;
+local VUHDO_applyAliveTimeButtonSetup;
 
 local VUHDO_BOUQUETS = { };
 local VUHDO_RAID = { };
@@ -250,6 +251,7 @@ local function VUHDO_bouquetsInitLocalOverridesFunctions()
 	VUHDO_getAuraGroup = _G["VUHDO_getAuraGroup"];
 	VUHDO_getAuraGroupForUnit = _G["VUHDO_getAuraGroupForUnit"];
 	VUHDO_applyAuraGroupScopeFlags = _G["VUHDO_applyAuraGroupScopeFlags"];
+	VUHDO_applyAliveTimeButtonSetup = _G["VUHDO_applyAliveTimeButtonSetup"];
 	VUHDO_isAuraGroupContainerExpressible = _G["VUHDO_isAuraGroupContainerExpressible"];
 	VUHDO_invalidateAllOverlayPlans = _G["VUHDO_invalidateAllOverlayPlans"];
 	VUHDO_invalidateAuraContainerTemplateCache = _G["VUHDO_invalidateAuraContainerTemplateCache"];
@@ -4993,6 +4995,21 @@ end
 
 
 
+--
+local function VUHDO_getBouquetSpellItemFilterString(anItem)
+
+	if anItem["mine"] ~= false and anItem["others"] ~= true then
+		return "HELPFUL|PLAYER";
+	elseif anItem["others"] == true and anItem["mine"] == false then
+		return "HELPFUL|!PLAYER";
+	end
+
+	return "HELPFUL";
+
+end
+
+
+
 do
 	--
 	local tResolved;
@@ -5079,13 +5096,7 @@ do
 		end
 
 		if tSpellId then
-			if anItem["mine"] ~= false and anItem["others"] ~= true then
-				tFilterString = "HELPFUL|PLAYER";
-			elseif anItem["others"] == true and anItem["mine"] == false then
-				tFilterString = "HELPFUL|!PLAYER";
-			else
-				tFilterString = "HELPFUL";
-			end
+			tFilterString = VUHDO_getBouquetSpellItemFilterString(anItem);
 
 			tinsert(aResult, {
 				["itemIndex"] = anItemIndex,
@@ -5502,6 +5513,9 @@ do
 	local tHasAuraGroupItem;
 	local tSpellItemCount;
 	local tDispelItemCount;
+	local tAliveItemCount;
+	local tSpellFilterString;
+	local tHasMixedSources;
 	local tIsExpressible;
 	function VUHDO_isBouquetContainerGroupExpressible(aBouquetName)
 
@@ -5519,6 +5533,9 @@ do
 		tHasAuraGroupItem = false;
 		tSpellItemCount = 0;
 		tDispelItemCount = 0;
+		tAliveItemCount = 0;
+		tSpellFilterString = nil;
+		tHasMixedSources = false;
 
 		if type(tBouquet) == "table" then
 			for tCnt = 1, #tBouquet do
@@ -5532,11 +5549,21 @@ do
 					tDispelItemCount = tDispelItemCount + 1;
 				elseif not tSpecial and not VUHDO_strempty(tName) and VUHDO_resolveAuraContainerSpellId(tName) then
 					tSpellItemCount = tSpellItemCount + 1;
+
+					if tItem["alive"] then
+						tAliveItemCount = tAliveItemCount + 1;
+					end
+
+					if not tSpellFilterString then
+						tSpellFilterString = VUHDO_getBouquetSpellItemFilterString(tItem);
+					elseif tSpellFilterString ~= VUHDO_getBouquetSpellItemFilterString(tItem) then
+						tHasMixedSources = true;
+					end
 				end
 			end
 		end
 
-		if tHasAuraGroupItem or (tSpellItemCount > 0 and tDispelItemCount > 0) then
+		if tHasAuraGroupItem or (tSpellItemCount > 0 and tDispelItemCount > 0) or (tAliveItemCount > 0 and tAliveItemCount < tSpellItemCount) or tHasMixedSources then
 			tIsExpressible = false;
 		else
 			tIsExpressible = tSpellItemCount > 0 or tDispelItemCount > 0;
@@ -5590,11 +5617,11 @@ do
 	local tDispelCount;
 	local tStaticIcon;
 	local tStaticColor;
+	local tIsAliveTime;
+	local tSpellFilterString;
 	local tSyntheticGroup;
 	local tCandidateFilters;
 	local tFilterString;
-	local tMineOthersMode;
-	local tEntryMineMode;
 	local tHasHostileDispelName;
 	local tHasFriendlyDispelName;
 	local tIsHarmful;
@@ -5618,7 +5645,8 @@ do
 		tDispelCount = 0;
 		tStaticIcon = nil;
 		tStaticColor = nil;
-		tMineOthersMode = nil;
+		tIsAliveTime = false;
+		tSpellFilterString = nil;
 
 		for tCnt = 1, #tBouquet do
 			tItem = tBouquet[tCnt];
@@ -5637,23 +5665,11 @@ do
 						["value"] = tName,
 					};
 
-					if tItem["mine"] ~= false and tItem["others"] ~= true then
-						tEntryMineMode = "mine";
-					elseif tItem["others"] == true and tItem["mine"] == false then
-						tEntryMineMode = "others";
-					elseif tItem["mine"] ~= false and tItem["others"] == true then
-						tEntryMineMode = "both";
-					else
-						tEntryMineMode = nil;
+					if tItem["alive"] then
+						tIsAliveTime = true;
 					end
 
-					if tEntryMineMode then
-						if tMineOthersMode and tMineOthersMode ~= tEntryMineMode then
-							tMineOthersMode = nil;
-						else
-							tMineOthersMode = tEntryMineMode;
-						end
-					end
+					tSpellFilterString = VUHDO_getBouquetSpellItemFilterString(tItem);
 				end
 			elseif sDispelSpecialToDispelName[tName] then
 				tDispelTypes = tDispelTypes or { };
@@ -5680,13 +5696,7 @@ do
 			};
 
 			tCandidateFilters = VUHDO_resolveGroupCandidateFilters(tSyntheticGroup, nil);
-			tFilterString = "HELPFUL";
-
-			if tMineOthersMode == "mine" then
-				tFilterString = "HELPFUL|PLAYER";
-			elseif tMineOthersMode == "others" then
-				tFilterString = "HELPFUL|!PLAYER";
-			end
+			tFilterString = tSpellFilterString;
 		elseif tDispelCount > 0 and tEntryCount == 0 then
 			tCandidateFilters = {
 				["includeDispelTypes"] = tDispelTypes,
@@ -5727,6 +5737,7 @@ do
 				["durationText"] = true,
 				["applicationCount"] = true,
 				["mouseMotion"] = false,
+				["isAliveTime"] = tIsAliveTime,
 			},
 		};
 
@@ -5815,6 +5826,10 @@ do
 				end
 
 				tButtonSetup["frameLevelOffset"] = tFrameLevelOffset;
+
+				if tItem["alive"] then
+					VUHDO_applyAliveTimeButtonSetup(tButtonSetup);
+				end
 
 				if tItem["icon"] and tItem["icon"] ~= 1 and VUHDO_CUSTOM_ICONS[tItem["icon"]] then
 					tButtonSetup["staticIcon"] = VUHDO_CUSTOM_ICONS[tItem["icon"]][2];

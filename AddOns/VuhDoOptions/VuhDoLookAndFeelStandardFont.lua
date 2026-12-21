@@ -1,9 +1,99 @@
+local max = math.max;
+local min = math.min;
+local floor = math.floor;
+local format = string.format;
+
 local sPanelName = "VuhDoLnfIconTextDialogRootPane";
 local sLastName = nil;
 local sTable = nil;
 
+do
+	--
+	local tOptionsFrame;
+	local tButtonScaleRatio;
+	local tOptionsScaleRatio;
+	local tWidth;
+	local tHeight;
+	local tBoundsLeft;
+	local tBoundsRight;
+	local tBoundsTop;
+	local tBoundsBottom;
+	local tLeft;
+	local tBottom;
+	function VUHDO_lnfStandardFontSetPosition(aPanel, aButton, anAlignFrame)
+
+		tOptionsFrame = VuhDoNewOptionsTabbedFrame;
+
+		aPanel:ClearAllPoints();
+
+		if anAlignFrame then
+			VUHDO_PixelUtil.SetPoint(aPanel, "BOTTOMRIGHT", anAlignFrame, "TOPRIGHT", 0, 4);
+
+			return;
+		end
+
+		if not tOptionsFrame or not tOptionsFrame:IsShown() then
+			VUHDO_PixelUtil.SetPoint(aPanel, "CENTER", "UIParent", "CENTER", 0, 0);
+
+			return;
+		end
+
+		if not aButton then
+			VUHDO_PixelUtil.SetPoint(aPanel, "CENTER", tOptionsFrame, "CENTER", 0, 0);
+
+			return;
+		end
+
+		tButtonScaleRatio = aButton:GetEffectiveScale() / aPanel:GetEffectiveScale();
+		tOptionsScaleRatio = tOptionsFrame:GetEffectiveScale() / aPanel:GetEffectiveScale();
+
+		tWidth = aPanel:GetWidth();
+		tHeight = aPanel:GetHeight();
+
+		tBoundsLeft = min(tOptionsFrame:GetLeft() * tOptionsScaleRatio, aButton:GetLeft() * tButtonScaleRatio);
+		tBoundsRight = max(tOptionsFrame:GetRight() * tOptionsScaleRatio, aButton:GetRight() * tButtonScaleRatio);
+		tBoundsTop = max(tOptionsFrame:GetTop() * tOptionsScaleRatio, aButton:GetTop() * tButtonScaleRatio);
+		tBoundsBottom = min(tOptionsFrame:GetBottom() * tOptionsScaleRatio, aButton:GetBottom() * tButtonScaleRatio);
+
+		tLeft = (aButton:GetLeft() + aButton:GetRight()) * 0.5 * tButtonScaleRatio - tWidth * 0.5;
+		tBottom = aButton:GetTop() * tButtonScaleRatio + 4;
+
+		if tBottom + tHeight > tBoundsTop then
+			tBottom = aButton:GetBottom() * tButtonScaleRatio - 4 - tHeight;
+		end
+
+		tLeft = max(tBoundsLeft, min(tLeft, tBoundsRight - tWidth));
+		tBottom = max(tBoundsBottom, min(tBottom, tBoundsTop - tHeight));
+
+		VUHDO_PixelUtil.SetPoint(aPanel, "BOTTOMLEFT", "UIParent", "BOTTOMLEFT", tLeft, tBottom);
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tAccentColor;
+	function VUHDO_lnfStandardFontGetNameColorCode()
+
+		tAccentColor = VUHDO_lnfSkinGetAccentColor();
+
+		if not tAccentColor then
+			return "|c00000099";
+		end
+
+		return format("|cff%02x%02x%02x", floor(tAccentColor[1] * 255 + 0.5), floor(tAccentColor[2] * 255 + 0.5), floor(tAccentColor[3] * 255 + 0.5));
+
+	end
+end
+
+
+
 --
-function VUHDO_lnfStandardFontInitFromModel(aModel, aName, aParent)
+function VUHDO_lnfStandardFontInitFromModel(aModel, aName, aButton, anAlignFrame)
 	local tTable = VUHDO_lnfGetValueFrom(aModel);
 	local tComponent;
 	local tPanel = VuhDoLnfIconTextDialog;
@@ -22,7 +112,7 @@ function VUHDO_lnfStandardFontInitFromModel(aModel, aName, aParent)
 
 
 	tComponent = _G[sPanelName .. "TitleLabelLabel"];
-	tComponent:SetText(VUHDO_I18N_ICON_TEXT_SETTINGS .. " |c00000099" .. (aName or "?") .. "|r");
+	tComponent:SetText(VUHDO_I18N_ICON_TEXT_SETTINGS .. " " .. VUHDO_lnfStandardFontGetNameColorCode() .. (aName or "?") .. "|r");
 
 	tComponent = _G[sPanelName .. "AnchorTextureLeftRadioButton"];
 	VUHDO_lnfSetRadioModel(tComponent, aModel .. ".ANCHOR", "LEFT");
@@ -71,14 +161,8 @@ function VUHDO_lnfStandardFontInitFromModel(aModel, aName, aParent)
 	tComponent = _G[sPanelName .. "OutlineCheckButton"];
 	VUHDO_lnfSetModel(tComponent, aModel .. ".USE_OUTLINE");
 
-	tPanel:ClearAllPoints();
-
-	if VuhDoNewOptionsTabbedFrame and VuhDoNewOptionsTabbedFrame:IsShown() then
-		VUHDO_PixelUtil.SetPoint(tPanel, "CENTER", VuhDoNewOptionsTabbedFrame, "CENTER", 0, 0);
-	else
-		VUHDO_PixelUtil.SetPoint(tPanel, "CENTER", "UIParent", "CENTER", 0, 0);
-	end
-
+	tPanel:SetScale((VUHDO_OPTIONS_SETTINGS and VUHDO_OPTIONS_SETTINGS["scale"]) or 1);
+	VUHDO_lnfStandardFontSetPosition(tPanel, aButton, anAlignFrame);
 	tPanel:Show();
 	VUHDO_lnfSkinApplyToFrameTree(tPanel);
 

@@ -582,7 +582,6 @@ do
 	local tAnimKey;
 	local tGlowSettings;
 	local tButton;
-	local tSuccess;
 	local tIconTexture;
 	function VUHDO_onAnimationFinished(self)
 
@@ -632,9 +631,9 @@ do
 					tButton = VUHDO_findButtonFromChild(tIconButton);
 
 					if tButton then
-						tSuccess, tIconTexture = pcall(VUHDO_getBarIcon, tButton, self["iconIndex"]);
+						tIconTexture = VUHDO_getBarIcon(tButton, self["iconIndex"]);
 
-						if tSuccess and tIconTexture and tIconTexture.SetTexCoord then
+						if tIconTexture then
 							tIconTexture:SetTexCoord(.08, .92, .08, .92);
 						end
 					end
@@ -657,7 +656,6 @@ do
 	local tBarIconFrameBackground;
 	local tGlowSettings;
 	local tButton;
-	local tSuccess;
 	local tIconTexture;
 	local tR;
 	local tG;
@@ -728,9 +726,9 @@ do
 					tButton = VUHDO_findButtonFromChild(tBarIconFrameBackground);
 
 					if tButton then
-						tSuccess, tIconTexture = pcall(VUHDO_getBarIcon, tButton, tState["iconIndex"]);
+						tIconTexture = VUHDO_getBarIcon(tButton, tState["iconIndex"]);
 
-						if tSuccess and tIconTexture and tIconTexture.SetTexCoord then
+						if tIconTexture then
 							tIconTexture:SetTexCoord(.08, .92, .08, .92);
 						end
 					end

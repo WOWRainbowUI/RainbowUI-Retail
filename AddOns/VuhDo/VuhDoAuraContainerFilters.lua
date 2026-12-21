@@ -59,7 +59,6 @@ local VUHDO_AURA_LIST_ENTRY_EMPTY;
 local VUHDO_BOUQUET_RESTRICTED_AURA_CONTAINER;
 local VUHDO_BOUQUET_RESTRICTED_NON_AURA;
 local VUHDO_BOUQUET_RESTRICTED_MIXED;
-local VUHDO_SPELL_DURATION_MODE_THRESHOLD;
 local VUHDO_SPELL_NAME_TO_ID;
 local VUHDO_DEFAULT_AURA_GROUPS;
 local VUHDO_BUFF_WATCH_AURA_SPELL_IDS;
@@ -93,6 +92,11 @@ local VUHDO_buildBouquetAuraFilterPieces;
 local VUHDO_isBouquetContainerGroupExpressible;
 local VUHDO_applyBarButtonSetupFields;
 local VUHDO_getAuraDurationTextOptions;
+local VUHDO_applyAliveTimeButtonSetup;
+local VUHDO_resolveAuraTimerThreshold;
+local VUHDO_resolveAuraDurationMode;
+local VUHDO_getAuraListEntryTimerThreshold;
+local VUHDO_getAuraListEntryDurationMode;
 local VUHDO_getAuraBarDispelOverlayOptions;
 local VUHDO_getTriStateBool;
 local VUHDO_resolveAuraTriState;
@@ -226,7 +230,6 @@ function VUHDO_auraContainerFiltersInitLocalOverrides()
 	VUHDO_BOUQUET_RESTRICTED_AURA_CONTAINER = _G["VUHDO_BOUQUET_RESTRICTED_AURA_CONTAINER"];
 	VUHDO_BOUQUET_RESTRICTED_NON_AURA = _G["VUHDO_BOUQUET_RESTRICTED_NON_AURA"];
 	VUHDO_BOUQUET_RESTRICTED_MIXED = _G["VUHDO_BOUQUET_RESTRICTED_MIXED"];
-	VUHDO_SPELL_DURATION_MODE_THRESHOLD = _G["VUHDO_SPELL_DURATION_MODE_THRESHOLD"];
 	VUHDO_SPELL_NAME_TO_ID = _G["VUHDO_SPELL_NAME_TO_ID"];
 	VUHDO_DEFAULT_AURA_GROUPS = _G["VUHDO_DEFAULT_AURA_GROUPS"];
 	VUHDO_BUFF_WATCH_AURA_SPELL_IDS = _G["VUHDO_BUFF_WATCH_AURA_SPELL_IDS"];
@@ -259,6 +262,11 @@ function VUHDO_auraContainerFiltersInitLocalOverrides()
 	VUHDO_isBouquetContainerGroupExpressible = _G["VUHDO_isBouquetContainerGroupExpressible"];
 	VUHDO_applyBarButtonSetupFields = _G["VUHDO_applyBarButtonSetupFields"];
 	VUHDO_getAuraDurationTextOptions = _G["VUHDO_getAuraDurationTextOptions"];
+	VUHDO_applyAliveTimeButtonSetup = _G["VUHDO_applyAliveTimeButtonSetup"];
+	VUHDO_resolveAuraTimerThreshold = _G["VUHDO_resolveAuraTimerThreshold"];
+	VUHDO_resolveAuraDurationMode = _G["VUHDO_resolveAuraDurationMode"];
+	VUHDO_getAuraListEntryTimerThreshold = _G["VUHDO_getAuraListEntryTimerThreshold"];
+	VUHDO_getAuraListEntryDurationMode = _G["VUHDO_getAuraListEntryDurationMode"];
 	VUHDO_getAuraBarDispelOverlayOptions = _G["VUHDO_getAuraBarDispelOverlayOptions"];
 	VUHDO_getTriStateBool = _G["VUHDO_getTriStateBool"];
 	VUHDO_resolveAuraTriState = _G["VUHDO_resolveAuraTriState"];
@@ -1732,12 +1740,12 @@ do
 			tSlotCandidateFilters["excludeSpellIDs"] = anExcludeSpellIds;
 		end
 
-		tAnchorDurationMode = aAnchorButtonSetup["durationMode"] or VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-		tAnchorTimerThreshold = aAnchorButtonSetup["timerThreshold"] or 9.99;
+		tAnchorDurationMode = aAnchorButtonSetup["durationMode"] or VUHDO_resolveAuraDurationMode(nil);
+		tAnchorTimerThreshold = aAnchorButtonSetup["timerThreshold"] or VUHDO_resolveAuraTimerThreshold(nil, nil);
 		tAnchorShowTimer = aAnchorButtonSetup["durationText"];
 
-		tSlotEntryDurationMode = anEntry["durationMode"] or VUHDO_SPELL_DURATION_MODE_THRESHOLD;
-		tSlotEntryTimerThreshold = anEntry["timerThreshold"] or 9.99;
+		tSlotEntryDurationMode = VUHDO_getAuraListEntryDurationMode(anEntry) or tAnchorDurationMode;
+		tSlotEntryTimerThreshold = VUHDO_getAuraListEntryTimerThreshold(anEntry) or tAnchorTimerThreshold;
 
 		tSlotEntryShowTimer = VUHDO_getTriStateBool(anEntry, "showTimer", nil);
 		tSlotEntryShowStacks = VUHDO_getTriStateBool(anEntry, "showStacks", nil);
@@ -1901,6 +1909,12 @@ do
 		aBouquetSlotTemplate["buttonSetup"]["mouseMotion"] = aAnchorButtonSetup["mouseMotion"];
 		aBouquetSlotTemplate["buttonSetup"]["disableMouse"] = aAnchorButtonSetup["disableMouse"];
 		aBouquetSlotTemplate["buttonSetup"]["durationTextOptions"] = aAnchorButtonSetup["durationTextOptions"];
+		aBouquetSlotTemplate["buttonSetup"]["durationMode"] = aAnchorButtonSetup["durationMode"];
+		aBouquetSlotTemplate["buttonSetup"]["timerThreshold"] = aAnchorButtonSetup["timerThreshold"];
+
+		if aBouquetSlotTemplate["buttonSetup"]["isAliveTime"] then
+			VUHDO_applyAliveTimeButtonSetup(aBouquetSlotTemplate["buttonSetup"]);
+		end
 
 		if anIsBar then
 			VUHDO_applyBarButtonSetupFields(aBouquetSlotTemplate["buttonSetup"], anAnchorConfig);
@@ -1940,8 +1954,8 @@ do
 
 		return format("%s|%s|%s|%s|%s|%s|%s|%s",
 			VUHDO_resolveListEntrySlotFilter(aGroup, anEntry),
-			tostring(anEntry["durationMode"] or VUHDO_SPELL_DURATION_MODE_THRESHOLD),
-			tostring(anEntry["timerThreshold"] or 9.99),
+			tostring(VUHDO_getAuraListEntryDurationMode(anEntry)),
+			tostring(VUHDO_getAuraListEntryTimerThreshold(anEntry)),
 			tostring(VUHDO_getTriStateBool(anEntry, "showTimer", nil)),
 			tostring(VUHDO_getTriStateBool(anEntry, "showStacks", nil)),
 			tostring(VUHDO_getTriStateBool(anEntry, "showClock", nil)),
@@ -2831,7 +2845,7 @@ do
 		tStaticOffsetX = tContainerLayout["staticOffsetX"] or 0;
 		tStaticOffsetY = tContainerLayout["staticOffsetY"] or 0;
 
-		tAnchorButtonSetup = VUHDO_buildAnchorButtonSetup(anAnchorConfig, tPixelWidth, tPixelHeight, tIsBar, tGroup, tBarWidth, tBarHeight);
+		tAnchorButtonSetup = VUHDO_buildAnchorButtonSetup(anAnchorConfig, tPixelWidth, tPixelHeight, tIsBar, tBarWidth, tBarHeight);
 
 		if tIsBar and tPanelNum and ((VUHDO_PANEL_SETUP[tPanelNum] or sEmpty)["PANEL_COLOR"] or sEmpty)["barTexture"] then
 			tAnchorButtonSetup["barTexture"] = VUHDO_PANEL_SETUP[tPanelNum]["PANEL_COLOR"]["barTexture"];
@@ -3374,39 +3388,5 @@ function VUHDO_resolveAnchorLayout(anAnchorConfig)
 	};
 
 	return tContainerLayout, tGroupLayout;
-
-end
-
-
-
---
-local tDurationMode;
-local tTimerThreshold;
-local tEntryDurationMode;
-local tEntryTimerThreshold;
-function VUHDO_resolveGroupTimerSettings(aGroup)
-
-	if not aGroup or (aGroup["type"] or VUHDO_AURA_GROUP_TYPE_FILTER) ~= VUHDO_AURA_GROUP_TYPE_LIST then
-		return VUHDO_SPELL_DURATION_MODE_THRESHOLD, 9.99;
-	end
-
-	tDurationMode = nil;
-	tTimerThreshold = nil;
-
-	for _, tEntry in ipairs(aGroup["entries"] or sEmpty) do
-		if tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_SPELL then
-			tEntryDurationMode = tEntry["durationMode"];
-			tEntryTimerThreshold = tEntry["timerThreshold"];
-
-			if tDurationMode == nil then
-				tDurationMode = tEntryDurationMode;
-				tTimerThreshold = tEntryTimerThreshold;
-			elseif tDurationMode ~= tEntryDurationMode or tTimerThreshold ~= tEntryTimerThreshold then
-				return VUHDO_SPELL_DURATION_MODE_THRESHOLD, 9.99;
-			end
-		end
-	end
-
-	return tDurationMode or VUHDO_SPELL_DURATION_MODE_THRESHOLD, tTimerThreshold or 9.99;
 
 end

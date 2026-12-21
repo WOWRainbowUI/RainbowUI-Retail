@@ -270,6 +270,70 @@
 						</Scripts>
 					</Frame>
 
+					<Frame name="$parentDurationModeLabel" inherits="VuhDoLabelFrameTemplate">
+						<Size>
+							<AbsDimension x="150" y="18" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT" relativeTo="$parentWarningLabel" relativePoint="TOPLEFT">
+								<Offset>
+									<AbsDimension x="278" y="0" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Layers>
+							<Layer>
+								<FontString name="$parentLabel" text="VUHDO_I18N_DURATION_MODE" justifyH="LEFT" inherits="VuDoDefaultFontTemplate">
+								</FontString>
+							</Layer>
+						</Layers>
+					</Frame>
+
+					<Button name="$parentDurationModeCombo" inherits="VuhDoComboBoxTemplate">
+						<Size>
+							<AbsDimension x="150" y="24" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT" relativeTo="$parentDurationModeLabel" relativePoint="BOTTOMLEFT">
+								<Offset>
+									<AbsDimension x="0" y="-2" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnLoad>
+								VUHDO_setComboModel(self, "VUHDO_PANEL_SETUP.AURA_DEFAULTS.durationMode", VUHDO_AURA_DEFAULTS_DURATION_MODE_COMBO_MODEL);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K930);
+								self:SetAttribute("custom_function_post", VUHDO_colorsAurasDurationModeChanged);
+							</OnLoad>
+							<OnShow>
+								VUHDO_lnfPatchFont(self, "Text");
+								VUHDO_lnfComboBoxInitFromModel(self);
+								VUHDO_colorsAurasDurationModeChanged(self:GetParent());
+							</OnShow>
+						</Scripts>
+					</Button>
+
+					<Frame name="$parentTimerThresholdSlider" inherits="VuhDoHSliderTemplate">
+						<Size>
+							<AbsDimension x="150" y="50" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT" relativeTo="$parentDurationModeCombo" relativePoint="BOTTOMLEFT">
+								<Offset>
+									<AbsDimension x="0" y="-8" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnLoad>
+								VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.AURA_DEFAULTS.timerThreshold");
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_AURA_TIMER_THRESHOLD, 1, 30, " " .. VUHDO_I18N_SECS, 1);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K927);
+							</OnLoad>
+						</Scripts>
+					</Frame>
+
 
 				</Frames>
 			</Frame>

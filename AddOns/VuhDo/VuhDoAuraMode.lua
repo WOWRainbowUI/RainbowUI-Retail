@@ -24,6 +24,7 @@ local VUHDO_refreshListBouquetsForUnit;
 local VUHDO_initNativeAuraSounds;
 local VUHDO_rebuildSoundEnabledAuraGroups;
 local VUHDO_clearNativeAuraSounds;
+local VUHDO_auraGroupHasAnySound;
 local VUHDO_invalidateOverlayBuildKeys;
 
 local sSecretsEnabled = false;
@@ -56,6 +57,7 @@ function VUHDO_auraModeInitLocalOverrides()
 	VUHDO_initNativeAuraSounds = _G["VUHDO_initNativeAuraSounds"];
 	VUHDO_rebuildSoundEnabledAuraGroups = _G["VUHDO_rebuildSoundEnabledAuraGroups"];
 	VUHDO_clearNativeAuraSounds = _G["VUHDO_clearNativeAuraSounds"];
+	VUHDO_auraGroupHasAnySound = _G["VUHDO_auraGroupHasAnySound"];
 	VUHDO_invalidateOverlayBuildKeys = _G["VUHDO_invalidateOverlayBuildKeys"];
 
 	VUHDO_syncOverlaysForUnit = _G["VUHDO_deferSyncOverlaysForUnit"];
@@ -147,7 +149,6 @@ end
 
 
 --
-local tSound;
 local tGroupType;
 function VUHDO_hasConfiguredAuraGroupSounds()
 
@@ -156,9 +157,7 @@ function VUHDO_hasConfiguredAuraGroupSounds()
 	end
 
 	for _, tGroup in pairs(VUHDO_CONFIG["AURA_GROUPS"]) do
-		tSound = tGroup["sound"];
-
-		if (tSound or "") ~= "" then
+		if VUHDO_auraGroupHasAnySound(tGroup) then
 			tGroupType = tGroup["type"] or VUHDO_AURA_GROUP_TYPE_FILTER;
 
 			if tGroupType == VUHDO_AURA_GROUP_TYPE_FILTER or tGroupType == VUHDO_AURA_GROUP_TYPE_LIST then

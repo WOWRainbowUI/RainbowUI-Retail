@@ -590,7 +590,7 @@ do
 					tClassId = nil;
 
 					tInfo["hasSecretClass"] = true;
-					tInfo["blizzardClassColor"] = VUHDO_getBlizzardClassColorMixin(tClassName);
+					tInfo["blizzardClassColor"] = VUHDO_getBlizzardClassColorMixin(tClassName, tInfo["blizzardClassColor"]);
 				else
 					tClassId = VUHDO_CLASS_IDS[tClassName];
 

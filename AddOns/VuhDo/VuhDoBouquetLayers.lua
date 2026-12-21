@@ -54,7 +54,6 @@ local VUHDO_decompressIfCompressed;
 local VUHDO_getBouquetGlobalOpacityNames;
 local VUHDO_isAuraDataRestricted;
 local VUHDO_isAuraModeContainers;
-local VUHDO_copyStatusBarFillTexture;
 local VUHDO_getBouquetLayerTemplate;
 local VUHDO_invalidatePanelButtonInits;
 local VUHDO_deferSyncOverlaysForUnit;
@@ -179,7 +178,6 @@ function VUHDO_bouquetLayersInitLocalOverrides()
 	VUHDO_getBouquetGlobalOpacityNames = _G["VUHDO_getBouquetGlobalOpacityNames"];
 	VUHDO_isAuraDataRestricted = _G["VUHDO_isAuraDataRestricted"];
 	VUHDO_isAuraModeContainers = _G["VUHDO_isAuraModeContainers"];
-	VUHDO_copyStatusBarFillTexture = _G["VUHDO_copyStatusBarFillTexture"];
 	VUHDO_getBouquetLayerTemplate = _G["VUHDO_getBouquetLayerTemplate"];
 	VUHDO_invalidatePanelButtonInits = _G["VUHDO_invalidatePanelButtonInits"];
 	VUHDO_deferSyncOverlaysForUnit = _G["VUHDO_deferSyncOverlaysForUnit"];
@@ -198,23 +196,51 @@ end
 
 
 --
+local tBarFillTexture;
+local function VUHDO_anchorBarFillMask(aFillMask, aBar)
+
+	tBarFillTexture = aBar:GetStatusBarTexture();
+
+	aFillMask:ClearAllPoints();
+
+	if tBarFillTexture then
+		VUHDO_PixelUtil.SetPoint(aFillMask, "TOPLEFT", tBarFillTexture, "TOPLEFT", 0, 0);
+		VUHDO_PixelUtil.SetPoint(aFillMask, "BOTTOMRIGHT", tBarFillTexture, "BOTTOMRIGHT", 0, 0);
+	end
+
+	return;
+
+end
+
+
+
+--
 local tOverlay;
 local tTargetOverlays;
-local tFillAnchorRegion;
+local tFillMask;
 local tTexture;
 local function VUHDO_applyBooleanOverlayFillTexture(aTexture, aTarget, aTargetType)
 
-	if aTargetType == VUHDO_TARGET_TYPE_BAR then
-		tFillAnchorRegion = aTarget:GetStatusBarTexture() or aTarget;
-	else
-		tFillAnchorRegion = aTarget;
-	end
-
 	aTexture:ClearAllPoints();
-	aTexture:SetAllPoints(tFillAnchorRegion);
+	aTexture:SetAllPoints(aTarget);
 
 	if aTargetType == VUHDO_TARGET_TYPE_BAR then
-		if not VUHDO_copyStatusBarFillTexture(aTexture, aTarget) then
+		tFillMask = aTexture["fillMask"];
+
+		if not tFillMask then
+			tFillMask = aTarget:CreateMaskTexture();
+			aTexture["fillMask"] = tFillMask;
+
+			tFillMask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "NEAREST");
+
+			VUHDO_PixelUtil.ApplySettings(tFillMask);
+
+			aTexture:AddMaskTexture(tFillMask);
+		end
+
+		VUHDO_anchorBarFillMask(tFillMask, aTarget);
+
+		if not VUHDO_copyStatusBarTextureUnclipped(aTexture, aTarget) then
 			aTexture:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMP", "CLAMP", "NEAREST");
 
 			VUHDO_PixelUtil.ApplySettings(aTexture);
@@ -1284,25 +1310,6 @@ end
 
 do
 	--
-	local tFillTexture;
-	local function VUHDO_anchorBarGradientLayerMask(aMask, aBar)
-
-		tFillTexture = aBar:GetStatusBarTexture();
-
-		aMask:ClearAllPoints();
-
-		if tFillTexture then
-			VUHDO_PixelUtil.SetPoint(aMask, "TOPLEFT", tFillTexture, "TOPLEFT", 0, 0);
-			VUHDO_PixelUtil.SetPoint(aMask, "BOTTOMRIGHT", tFillTexture, "BOTTOMRIGHT", 0, 0);
-		end
-
-		return;
-
-	end
-
-
-
-	--
 	local tSourceTexture;
 	local tSourceAtlas;
 	local tSourceFile;
@@ -1391,7 +1398,7 @@ do
 
 		VUHDO_PixelUtil.ApplySettings(tGradientMask);
 
-		VUHDO_anchorBarGradientLayerMask(tGradientMask, aBar);
+		VUHDO_anchorBarFillMask(tGradientMask, aBar);
 
 		tGradientTexture:AddMaskTexture(tGradientMask);
 

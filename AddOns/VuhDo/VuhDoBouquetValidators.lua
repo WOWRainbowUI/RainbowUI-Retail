@@ -12,6 +12,8 @@ local UnitIsTapDenied = UnitIsTapDenied;
 local GetTime = GetTime;
 local floor = floor;
 local issecretvalue = issecretvalue;
+local xpcall = xpcall;
+local tostring = tostring;
 local _;
 
 local VUHDO_RAID = { };
@@ -89,9 +91,10 @@ end
 
 
 --
-local function VUHDO_customFlagErrorHandler()
+local function VUHDO_customFlagErrorHandler(anError)
 
 	DEFAULT_CHAT_FRAME:AddMessage(VUHDO_I18N_ERROR_CUSTOM_FLAG_EXECUTE, 1.0, 0.0, 0.0);
+	DEFAULT_CHAT_FRAME:AddMessage(tostring(anError), 1.0, 0.0, 0.0);
 	DEFAULT_CHAT_FRAME:AddMessage(debugstack(1, 2, 0), 1.0, 0.0, 0.0);
 	DEFAULT_CHAT_FRAME:AddMessage(VUHDO_I18N_ERROR_INVALID_VALIDATOR, 1.0, 0.0, 0.0);
 

@@ -92,7 +92,9 @@ local UnitExists = UnitExists;
 local UnitGUID = UnitGUID;
 local GetShapeshiftFormInfo = GetShapeshiftFormInfo;
 local issecretvalue = issecretvalue;
-local AbbreviateNumbers = AbbreviateNumbers;
+local CreateCurve = C_CurveUtil and C_CurveUtil.CreateCurve;
+local CreateSecondsFormatter = C_StringUtil and C_StringUtil.CreateSecondsFormatter;
+local CreateDurationTextBinding = C_DurationUtil and C_DurationUtil.CreateDurationTextBinding;
 local ShouldSpellAuraBeSecret = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret;
 
 local sSecretsEnabled = VUHDO_SECRETS_ENABLED;
@@ -108,32 +110,6 @@ local VUHDO_BUFF_TARGET_MODE_FOCUS;
 
 local VUHDO_WEAPON_ENCHANT_IDS;
 
-local sTimeAbbrevData = {
-	["breakpointData"] = {
-		{
-			["breakpoint"] = 3600,
-			["abbreviation"] = "h",
-			["significandDivisor"] = 60,
-			["fractionDivisor"] = 60,
-			["abbreviationIsGlobal"] = false,
-		},
-		{
-			["breakpoint"] = 60,
-			["abbreviation"] = "m",
-			["significandDivisor"] = 60,
-			["fractionDivisor"] = 1,
-			["abbreviationIsGlobal"] = false,
-		},
-		{
-			["breakpoint"] = 0,
-			["abbreviation"] = "s",
-			["significandDivisor"] = 1,
-			["fractionDivisor"] = 1,
-			["abbreviationIsGlobal"] = false,
-		},
-	},
-};
-
 local pairs = pairs;
 local ipairs = ipairs;
 local twipe = table.wipe;
@@ -143,6 +119,7 @@ local format = format;
 local sConfig = { };
 local sRebuffSecs;
 local sRebuffPerc;
+local sBuffSwatchTimerFormatter;
 
 -----------------------------------------------------------------------------
 function VUHDO_buffWatchInitLocalOverrides()
@@ -1813,21 +1790,69 @@ do
 
 
 	--
+	local tMaxIntervalCurve;
+	local function VUHDO_buildBuffSwatchTimerFormatter()
+
+		tMaxIntervalCurve = CreateCurve();
+		tMaxIntervalCurve:SetType(Enum.LuaCurveType.Step);
+		tMaxIntervalCurve:AddPoint(0, Enum.SecondsFormatterInterval.Seconds);
+		tMaxIntervalCurve:AddPoint(60, Enum.SecondsFormatterInterval.Minutes);
+		tMaxIntervalCurve:AddPoint(3600, Enum.SecondsFormatterInterval.Hours);
+
+		sBuffSwatchTimerFormatter = CreateSecondsFormatter();
+		sBuffSwatchTimerFormatter:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter);
+		sBuffSwatchTimerFormatter:SetStripIntervalWhitespace(Enum.SecondsFormatterIntervalWhitespace.StripIgnoreLocale);
+		sBuffSwatchTimerFormatter:SetRounding(Enum.SecondsFormatterRounding.Truncate);
+		sBuffSwatchTimerFormatter:SetCanRoundUpLastUnit(true);
+		sBuffSwatchTimerFormatter:SetMinInterval(Enum.SecondsFormatterInterval.Seconds);
+		sBuffSwatchTimerFormatter:SetMaxIntervalCurve(tMaxIntervalCurve);
+		sBuffSwatchTimerFormatter:SetDesiredUnitCount(1);
+
+		return;
+
+	end
+
+
+
+	--
 	local tCountStr;
 	local tRemainingSeconds;
-	local tDurationText;
 	local tTimerLabel;
+	local tDurationTextBinding;
 	local function VUHDO_setBuffSwatchTimer(aSwatchName, aSecsNum, aCount, aDuration)
 
 		tTimerLabel = _G[aSwatchName .. "TimerLabelLabel"];
+		tDurationTextBinding = tTimerLabel["durationTextBinding"];
 
 		if aDuration then
-			tRemainingSeconds = aDuration:GetRemainingDuration();
-			tDurationText = AbbreviateNumbers(tRemainingSeconds, sTimeAbbrevData);
+			if not tDurationTextBinding then
+				if not sBuffSwatchTimerFormatter then
+					VUHDO_buildBuffSwatchTimerFormatter();
+				end
 
-			tTimerLabel:SetText(tDurationText or "");
+				tDurationTextBinding = CreateDurationTextBinding();
+				tDurationTextBinding:SetFontString(tTimerLabel);
+				tDurationTextBinding:SetFormatter(sBuffSwatchTimerFormatter);
+				tDurationTextBinding:SetZeroDurationText("");
+
+				tTimerLabel["durationTextBinding"] = tDurationTextBinding;
+			end
+
+			tDurationTextBinding:SetDuration(aDuration);
+			tDurationTextBinding:SetEnabled(true);
+
+			tRemainingSeconds = aDuration:GetRemainingDuration();
+
 			tTimerLabel:SetAlpha(tRemainingSeconds or 0);
-		elseif (aSecsNum or -1) >= 0 then
+
+			return;
+		end
+
+		if tDurationTextBinding then
+			tDurationTextBinding:SetEnabled(false);
+		end
+
+		if (aSecsNum or -1) >= 0 then
 			tCountStr = ((issecretvalue(aCount) and sSecretsEnabled) or (not issecretvalue(aCount) and (aCount or 0) > 0 and not VUHDO_BUFF_SETTINGS["CONFIG"]["HIDE_CHARGES"]))
 				and format("|cffffffff%dx |r", aCount) or "";
 			tTimerLabel:SetText(format("%s%d:%02d", tCountStr, aSecsNum / 60, aSecsNum % 60));
