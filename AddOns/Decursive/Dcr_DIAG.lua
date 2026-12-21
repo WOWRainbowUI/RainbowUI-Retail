@@ -1,7 +1,7 @@
 --[[
     This file is part of Decursive.
 
-    Decursive (v 2.9.0-RC5) add-on for World of Warcraft UI
+    Decursive (v 2.9.0-RC6) add-on for World of Warcraft UI
     Copyright (C) 2006-2026 John Wellesz (Decursive AT 2072productions.com) ( http://www.2072productions.com/to/decursive.php )
 
     Decursive is free software: you can redistribute it and/or modify
@@ -24,7 +24,7 @@
     Decursive is distributed in the hope that it will be useful,
     but WITHOUT ANY WARRANTY.
 
-    This file was last updated on 2026-10-04T20:39:26Z
+    This file was last updated on 2026-12-20T20:10:13Z
 --]]
 -------------------------------------------------------------------------------
 
@@ -118,7 +118,7 @@ local DebugTextTable    = T._DebugTextTable;
 local Reported          = {};
 
 local UNPACKAGED = "@pro" .. "ject-version@";
-local VERSION = "2.9.0-RC5";
+local VERSION = "2.9.0-RC6";
 
 if not T._LoadedFiles then
     T._LoadedFiles = {};
@@ -342,7 +342,7 @@ do
         local dbclud = T.Dcr.Status and T.Dcr.Status.delayedUnDebuffOccurences or -1
 
 
-        DebugHeader = ("%s\n2.9.0-RC5  %s(%s)  CT: %0.4f D: %s %s %s DTl: %d DE: %d nDrE: %d Embeded: %s W: %d (LA: %d TAMU: %d) TA: %d NDRTA: %d BUIE: %d dbc: [d:%d-%d, u:%d-%d] TI: [dc:%d, lc:%d, y:%d, LEBY:%d, LB:%d, TTE:%u] (%s, %s, %s, %s)"):format(instructionsHeader, -- "%s\n
+        DebugHeader = ("%s\n2.9.0-RC6  %s(%s)  CT: %0.4f D: %s %s %s DTl: %d DE: %d nDrE: %d Embeded: %s W: %d (LA: %d TAMU: %d) TA: %d NDRTA: %d BUIE: %d dbc: [d:%d-%d, u:%d-%d] TI: [dc:%d, lc:%d, y:%d, LEBY:%d, LB:%d, TTE:%u] (%s, %s, %s, %s)"):format(instructionsHeader, -- "%s\n
         tostring(DC.MyClass), tostring(UnitLevel("player") or "??"), NiceTime(), date(), GetLocale(), -- %s(%s)  CT: %0.4f D: %s %s
         BugGrabber and "BG" .. (T.BugGrabber and "e" or "") or "NBG", -- %s
         #DebugTextTable / 2, -- DTl: %d
@@ -409,13 +409,32 @@ Active no case version:
             local knownSIDCount = 0;
             local result = ""
 
+            local knownSIDsToType = DC.KNOWN_SIDS_to_TYPES
+
             if not DC.RESTRICTED_AURAS then return "N/A (not RESTRICTED_AURAS)" end
 
             if D.db and D.db.global and type(D.db.global.t_SpellIDsSoundReg) == "table" then
-                for _ in pairs(D.db.global.t_SpellIDsSoundReg) do
+                local newDiscoveredSpells = {}
+
+                for sid, t in pairs(D.db.global.t_SpellIDsSoundReg) do
                     knownSIDCount = knownSIDCount + 1;
+
+                    -- log the spell if we do not know it or if it's missclassified
+                    if not knownSIDsToType[sid] or knownSIDsToType[sid] ~= t.spellType then
+
+                        if not newDiscoveredSpells[t.spellType] then
+                            newDiscoveredSpells[t.spellType] = {}
+                        end
+
+                        newDiscoveredSpells[t.spellType][#newDiscoveredSpells[t.spellType] + 1] = knownSIDsToType[sid] and sid or -sid
+                    end
                 end
-                return ("Extra Spell IDs registered for sound: %d"):format(knownSIDCount)
+
+                local allAddedSpells = D:tAsString(newDiscoveredSpells)
+
+                local byType = {}
+
+                return ("Discovered Spell IDs registered for sound #: %d\nExtra or missclasified by type: %s"):format(knownSIDCount, allAddedSpells)
             else
                 return "D.db.global.t_SpellIDsSoundReg not available or not a table"
             end
@@ -1247,4 +1266,4 @@ do
     end
 end
 
-T._LoadedFiles["Dcr_DIAG.lua"] = "2.9.0-RC5";
+T._LoadedFiles["Dcr_DIAG.lua"] = "2.9.0-RC6";
