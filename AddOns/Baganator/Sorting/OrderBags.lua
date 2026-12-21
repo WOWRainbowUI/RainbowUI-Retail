@@ -151,7 +151,7 @@ local function RemoveIgnoredSlotsFromStores(bagStores, bagSizes, bagChecks, bagI
     for _, bagID in ipairs(regularBags) do
       if bagSizes[bagID] > left then
         local min = left + 1
-        for i = #bagStores[bagID], 1 do
+        for i = #bagStores[bagID], 1, -1 do
           if bagStores[bagID][i] < min then
             table.remove(bagStores[bagID], i)
           end
