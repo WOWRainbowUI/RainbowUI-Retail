@@ -955,7 +955,7 @@ function addonTable.Designer.LayoutManagerMixin:MarkSelected(details)
     local current = self.selection[1]
     if not current or current.kind == details.kind and (
       not details.resource or
-      (current.resource.kind == "class" and tCompare(details.resource, current.resource)) or
+      (current.resource.kind == "class" and tCompare(details.resource, current.resource, 20)) or
       (current.resource.kind == "aura" and details.resource.kind == current.resource.kind) or
       (current.resource.kind == "auraMissing" and details.resource.kind == current.resource.kind) or
       (current.resource.kind == "ability" and details.resource.kind == current.resource.kind) or

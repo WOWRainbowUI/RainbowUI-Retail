@@ -292,8 +292,10 @@ function addonTable.Designer.GenerateOptionsFromDetails(detailsList)
     frame:Hide()
   end)
 
+  local suspendUpdate = false
+
   addonTable.CallbackRegistry:RegisterCallback("Designer.Layout", function()
-    if frame:IsVisible() then
+    if frame:IsVisible() and not suspendUpdate then
       frame:Update()
     end
   end)
@@ -302,7 +304,10 @@ function addonTable.Designer.GenerateOptionsFromDetails(detailsList)
     if frame.details and frame.details.preset then
       addonTable.Core.SavePreset(frame.details.preset, frame.details.___origin or frame.details, true)
     end
+    suspendUpdate = true
     addonTable.CallbackRegistry:TriggerEvent("Designer.Layout")
+    suspendUpdate = false
+    frame:Update()
   end)
 
   frame:SetScript("OnHide", function()
