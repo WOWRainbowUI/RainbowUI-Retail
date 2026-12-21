@@ -3,7 +3,7 @@
 
 	<Script file="VuhDoLookAndFeelStandardFont.lua" />
 
-	<Frame name="VuhDoLnfIconTextDialog" toplevel="true" frameStrata="FULLSCREEN_DIALOG" hidden="true" movable="true" enableMouse="true" enableKeyboard="true" inherits="VuhDoFrameTemplate">
+	<Frame name="VuhDoLnfIconTextDialog" parent="UIParent" toplevel="true" frameStrata="FULLSCREEN_DIALOG" hidden="true" movable="true" enableMouse="true" enableKeyboard="true" inherits="VuhDoFrameTemplate">
 		<Size>
 			<AbsDimension x="320" y="220" />
 		</Size>

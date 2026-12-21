@@ -62,6 +62,10 @@ local VUHDO_getClassColor;
 local VUHDO_backColor;
 local VUHDO_safeColorFromTable;
 local VUHDO_resolveAuraTriState;
+local VUHDO_resolveAuraTimerThreshold;
+local VUHDO_resolveAuraDurationMode;
+local VUHDO_getAuraListEntryTimerThreshold;
+local VUHDO_getAuraListEntryDurationMode;
 local VUHDO_getAuraGroup;
 local VUHDO_getAuraGroupForUnit;
 local VUHDO_getAnchorTriStateBool;
@@ -414,6 +418,7 @@ local sTimeAbbrevData = {
 local sCurves = {
 	["timerVisible"] = nil,
 	["timerVisibleElapsed"] = nil,
+	["timerVisibleByThreshold"] = { },
 	["flashZone"] = nil,
 	["fadeAlpha"] = nil,
 	["fadeAlphaByThreshold"] = { },
@@ -429,6 +434,7 @@ local sAuraTimer = {
 	["isAlive"] = { },
 	["durationMode"] = { },
 	["timerThreshold"] = { },
+	["timerVisibleCurve"] = { },
 	["frame"] = nil,
 	["animGroup"] = nil,
 	["animation"] = nil,
@@ -504,6 +510,10 @@ function VUHDO_barCustomizerAurasInitLocalOverrides()
 	VUHDO_safeColorFromTable = _G["VUHDO_safeColorFromTable"];
 	VUHDO_setAnchorSlotAuraId = _G["VUHDO_setAnchorSlotAuraId"];
 	VUHDO_resolveAuraTriState = _G["VUHDO_resolveAuraTriState"];
+	VUHDO_resolveAuraTimerThreshold = _G["VUHDO_resolveAuraTimerThreshold"];
+	VUHDO_resolveAuraDurationMode = _G["VUHDO_resolveAuraDurationMode"];
+	VUHDO_getAuraListEntryTimerThreshold = _G["VUHDO_getAuraListEntryTimerThreshold"];
+	VUHDO_getAuraListEntryDurationMode = _G["VUHDO_getAuraListEntryDurationMode"];
 	VUHDO_getAuraGroup = _G["VUHDO_getAuraGroup"];
 	VUHDO_getAuraGroupForUnit = _G["VUHDO_getAuraGroupForUnit"];
 	VUHDO_isPanelPopulated = _G["VUHDO_isPanelPopulated"];
@@ -648,8 +658,8 @@ function VUHDO_initEntrySettingsCache()
 						sEntrySettingsCache["colorIconColor"][tGroupId][tEntryIndex] = tEntry["colorIconColor"];
 						sEntrySettingsCache["fadeThreshold"][tGroupId][tEntryIndex] = tEntry["fadeThreshold"];
 						sEntrySettingsCache["flashThreshold"][tGroupId][tEntryIndex] = tEntry["flashThreshold"];
-						sEntrySettingsCache["durationMode"][tGroupId][tEntryIndex] = tEntry["durationMode"];
-						sEntrySettingsCache["timerThreshold"][tGroupId][tEntryIndex] = tEntry["timerThreshold"];
+						sEntrySettingsCache["durationMode"][tGroupId][tEntryIndex] = VUHDO_getAuraListEntryDurationMode(tEntry);
+						sEntrySettingsCache["timerThreshold"][tGroupId][tEntryIndex] = VUHDO_getAuraListEntryTimerThreshold(tEntry);
 					end
 				end
 			end
@@ -837,6 +847,30 @@ VUHDO_AURA_IGNORE_GLOBAL_HANDLER_FRAME:SetScript("OnEvent", function(self, anEve
 	end
 
 end);
+
+
+
+do
+	--
+	local tCurve;
+	function VUHDO_getAuraTimerVisibleCurve(aTimerThreshold)
+
+		tCurve = sCurves["timerVisibleByThreshold"][aTimerThreshold];
+
+		if not tCurve then
+			tCurve = CreateCurve();
+			tCurve:SetType(Enum.LuaCurveType.Step);
+			tCurve:AddPoint(0, 0);
+			tCurve:AddPoint(0.1, 1);
+			tCurve:AddPoint(aTimerThreshold, 0);
+
+			sCurves["timerVisibleByThreshold"][aTimerThreshold] = tCurve;
+		end
+
+		return tCurve;
+
+	end
+end
 
 
 
@@ -1051,11 +1085,8 @@ do
 	local tCurve;
 	function VUHDO_initAuraDurationCurves()
 
-		sCurves["timerVisible"] = CreateCurve();
-		sCurves["timerVisible"]:SetType(Enum.LuaCurveType.Step);
-		sCurves["timerVisible"]:AddPoint(0, 0);
-		sCurves["timerVisible"]:AddPoint(0.1, 1);
-		sCurves["timerVisible"]:AddPoint(9.99, 0);
+		twipe(sCurves["timerVisibleByThreshold"]);
+		sCurves["timerVisible"] = VUHDO_getAuraTimerVisibleCurve(VUHDO_resolveAuraTimerThreshold(nil, nil));
 
 		sCurves["timerVisibleElapsed"] = CreateCurve();
 		sCurves["timerVisibleElapsed"]:SetType(Enum.LuaCurveType.Step);
@@ -1179,7 +1210,7 @@ do
 					tTimerVisibility = tDurationObj:EvaluateElapsedDuration(sCurves["timerVisibleElapsed"]);
 				else
 					tRemainingSeconds = tDurationObj:GetRemainingDuration();
-					tTimerVisibility = tDurationObj:EvaluateRemainingDuration(sCurves["timerVisible"]);
+					tTimerVisibility = tDurationObj:EvaluateRemainingDuration(sAuraTimer["timerVisibleCurve"][tFontString] or sCurves["timerVisible"]);
 				end
 
 				tDurationMode = sAuraTimer["durationMode"][tFontString];
@@ -1270,7 +1301,7 @@ do
 
 
 	--
-	function VUHDO_registerAuraTimerText(aFontString, aDurationObj, anIsAliveTime, aDurationMode, aTimerThreshold)
+	function VUHDO_registerAuraTimerText(aFontString, aDurationObj, anIsAliveTime, aDurationMode, aTimerThreshold, aTimerVisibleCurve)
 
 		if not aFontString or not aDurationObj then
 			return;
@@ -1284,6 +1315,7 @@ do
 		sAuraTimer["isAlive"][aFontString] = anIsAliveTime or false;
 		sAuraTimer["durationMode"][aFontString] = aDurationMode;
 		sAuraTimer["timerThreshold"][aFontString] = aTimerThreshold;
+		sAuraTimer["timerVisibleCurve"][aFontString] = aTimerVisibleCurve;
 
 		if VUHDO_auraTimerGetLiveCount() == 1 and sAuraTimer["animGroup"] then
 			sAuraTimer["animGroup"]:Play();
@@ -1310,6 +1342,7 @@ do
 		sAuraTimer["isAlive"][aFontString] = nil;
 		sAuraTimer["durationMode"][aFontString] = nil;
 		sAuraTimer["timerThreshold"][aFontString] = nil;
+		sAuraTimer["timerVisibleCurve"][aFontString] = nil;
 		sAuraTimer["count"] = sAuraTimer["count"] - 1;
 
 		if VUHDO_auraTimerGetLiveCount() == 0 and sAuraTimer["animGroup"] then
@@ -3767,8 +3800,10 @@ do
 	local tEntryIndex;
 	local tEntryOverride;
 	local tDurationMode;
-	local tTimerThreshold;
+	local tEntryTimerThreshold;
 	local tHasSecretDuration;
+	local tIsAliveTime;
+	local tTimerVisibleCurve;
 	function VUHDO_updateAuraTimerAndStacks(aTimerText, aCountText, aChargeTexture, anAnchorConfig, anAuraData, aDurationObj, aUnit, aPanelNum, anAnchorIndex)
 
 		if aTimerText then
@@ -3785,27 +3820,30 @@ do
 			if tShowTimer and aDurationObj and sCurves["timerVisible"] then
 				tHasSecretDuration = aDurationObj:HasSecretValues();
 
-				if anAuraData["isAliveTime"] then
+				tDurationMode = tGroupId and tEntryIndex and sEntrySettingsCache["durationMode"][tGroupId] and sEntrySettingsCache["durationMode"][tGroupId][tEntryIndex]
+					or VUHDO_resolveAuraDurationMode(anAnchorConfig["durationMode"]);
+				tEntryTimerThreshold = tGroupId and tEntryIndex and sEntrySettingsCache["timerThreshold"][tGroupId] and sEntrySettingsCache["timerThreshold"][tGroupId][tEntryIndex];
+				tTimerVisibleCurve = VUHDO_getAuraTimerVisibleCurve(tEntryTimerThreshold or VUHDO_resolveAuraTimerThreshold(anAnchorConfig["durationMode"], anAnchorConfig["timerThreshold"]));
+				tIsAliveTime = anAuraData["isAliveTime"] or tDurationMode == VUHDO_SPELL_DURATION_MODE_ALIVE;
+
+				if tIsAliveTime then
 					tRemainingSeconds = aDurationObj:GetElapsedDuration();
 					tTimerVisibility = aDurationObj:EvaluateElapsedDuration(sCurves["timerVisibleElapsed"]);
 				else
 					tRemainingSeconds = aDurationObj:GetRemainingDuration();
-					tTimerVisibility = aDurationObj:EvaluateRemainingDuration(sCurves["timerVisible"]);
+					tTimerVisibility = aDurationObj:EvaluateRemainingDuration(tTimerVisibleCurve);
 				end
-
-				tDurationMode = tGroupId and tEntryIndex and sEntrySettingsCache["durationMode"][tGroupId] and sEntrySettingsCache["durationMode"][tGroupId][tEntryIndex];
-				tTimerThreshold = tGroupId and tEntryIndex and sEntrySettingsCache["timerThreshold"][tGroupId] and sEntrySettingsCache["timerThreshold"][tGroupId][tEntryIndex];
 
 				if tDurationMode == VUHDO_SPELL_DURATION_MODE_FULL then
 					tTimerVisibility = 1;
-				elseif (tDurationMode == nil or tDurationMode == VUHDO_SPELL_DURATION_MODE_THRESHOLD) and tTimerThreshold and tRemainingSeconds and not anAuraData["isAliveTime"] and not tHasSecretDuration then
-					tTimerVisibility = (tRemainingSeconds <= tTimerThreshold) and 1 or 0;
+				elseif tDurationMode == VUHDO_SPELL_DURATION_MODE_THRESHOLD and tEntryTimerThreshold and tRemainingSeconds and not tIsAliveTime and not tHasSecretDuration then
+					tTimerVisibility = (tRemainingSeconds <= tEntryTimerThreshold) and 1 or 0;
 				end
 
 				tDurationText = AbbreviateNumbers(tRemainingSeconds, sTimeAbbrevData);
 				aTimerText:SetText(tDurationText or "");
 
-				if sCurves["timerColor"] and not anAuraData["isAliveTime"] then
+				if sCurves["timerColor"] and not tIsAliveTime then
 					tTimerColorMixin = aDurationObj:EvaluateRemainingDuration(sCurves["timerColor"]);
 					aTimerText:SetTextColor(tTimerColorMixin:GetRGBA());
 				elseif anAnchorConfig["TIMER_TEXT"] and anAnchorConfig["TIMER_TEXT"]["COLOR"] then
@@ -3816,7 +3854,7 @@ do
 
 				aTimerText:SetAlpha(tTimerVisibility);
 
-				VUHDO_registerAuraTimerText(aTimerText, aDurationObj, anAuraData["isAliveTime"], tDurationMode, tTimerThreshold);
+				VUHDO_registerAuraTimerText(aTimerText, aDurationObj, tIsAliveTime, tDurationMode, tEntryTimerThreshold, tTimerVisibleCurve);
 			else
 				VUHDO_unregisterAuraTimerText(aTimerText);
 

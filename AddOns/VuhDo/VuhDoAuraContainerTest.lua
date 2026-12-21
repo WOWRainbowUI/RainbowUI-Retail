@@ -3,9 +3,18 @@ local _;
 local pairs = pairs;
 local ipairs = ipairs;
 local next = next;
+local select = select;
+local type = type;
+local unpack = unpack;
+local tostring = tostring;
 local format = string.format;
+local strrep = string.rep;
+local strsub = string.sub;
+local strupper = string.upper;
+local gsub = string.gsub;
 local tinsert = table.insert;
 local tconcat = table.concat;
+local tsort = table.sort;
 local twipe = table.wipe;
 
 local InCombatLockdown = InCombatLockdown;
@@ -14,7 +23,12 @@ local UnitExists = UnitExists;
 local UnitCanAssist = UnitCanAssist;
 local UnitCanAttack = UnitCanAttack;
 local UnitIsPlayerControlledOrGroupMember = UnitIsPlayerControlledOrGroupMember;
-local gsub = string.gsub;
+
+local VUHDO_AURA_DIAG_COLOR_SECTION = "|cffFFA500";
+local VUHDO_AURA_DIAG_COLOR_ITEM = "|cffB0E0E6";
+local VUHDO_AURA_DIAG_COLOR_FIELD = "|cff98FB98";
+
+local sEmpty = { };
 
 local sAuraDiagVerbose = false;
 local sAuraDiagIndicator = nil;
@@ -23,47 +37,204 @@ local sAuraDiagCanApplyHelpfulIdentity = false;
 local sAuraDiagCanApplyHarmfulIdentity = false;
 local sAuraDiagAuraFilterRestricted = false;
 local sAuraDiagDisconnected = false;
+local sAuraDiagSectionTitle = "";
+local sAuraDiagParentLabel = "";
+local sAuraDiagHasResolvedSecret = false;
 
-local sAuraDiagNilAllowlist = {
-	["ownsBackgroundFill"] = true,
-	["backgroundFillHidden"] = true,
-	["lastSyncedEnabled"] = true,
-};
+
+
+--
+function VUHDO_auraDiagFormatValue(aValue)
+
+	if aValue == nil then
+		return nil;
+	end
+
+	if issecretvalue(aValue) then
+		return { ["format"] = type(aValue) == "number" and "%.3g" or "%s", ["valueCount"] = 1, aValue };
+	end
+
+	if aValue == true then
+		return "yes";
+	end
+
+	if aValue == false then
+		return "no";
+	end
+
+	if type(aValue) == "number" and aValue % 1 ~= 0 then
+		return format("%.3g", aValue);
+	end
+
+	return tostring(aValue);
+
+end
+
+
+
+--
+function VUHDO_auraDiagDefaultToUnset(aValue)
+
+	if aValue == nil then
+		return "unset";
+	end
+
+	return aValue;
+
+end
+
+
+
+--
+function VUHDO_auraDiagGetIdentityGateName(aGate)
+
+	if aGate == nil then
+		return nil;
+	end
+
+	if aGate == VUHDO_AURA_IDENTITY_GATE_HELPFUL then
+		return "helpful";
+	end
+
+	if aGate == VUHDO_AURA_IDENTITY_GATE_HARMFUL then
+		return "harmful";
+	end
+
+	return tostring(aGate);
+
+end
+
+
+
+--
+function VUHDO_auraDiagEmitHeader(aTitle)
+
+	sAuraDiagSectionTitle = "";
+	sAuraDiagParentLabel = "";
+
+	VUHDO_MsgC(format("|cffFFD100--- %s ---|r", aTitle));
+
+	return;
+
+end
+
+
+
+--
+function VUHDO_auraDiagEmitSection(aTitle)
+
+	sAuraDiagSectionTitle = aTitle;
+	sAuraDiagParentLabel = "";
+
+	VUHDO_MsgC(format("%s** %s:|r", VUHDO_AURA_DIAG_COLOR_SECTION, aTitle));
+
+	return;
+
+end
 
 
 
 do
 	--
-	local tCompactVal;
-	function VUHDO_auraDiagCompactVal(aValue, aKey)
+	local function VUHDO_auraDiagBuildItemName(aLabel)
 
-		if aValue == nil then
-			if aKey and sAuraDiagNilAllowlist[aKey] then
-				return "-";
+		if aLabel == nil then
+			return "";
+		end
+
+		if sAuraDiagParentLabel ~= "" and aLabel ~= sAuraDiagParentLabel then
+			return format("%s > %s", sAuraDiagParentLabel, aLabel);
+		end
+
+		return aLabel;
+
+	end
+
+
+
+	--
+	function VUHDO_auraDiagResolveText(aFormattedValue, aLabel, aPairLabel)
+
+		if type(aFormattedValue) ~= "table" then
+			return aFormattedValue;
+		end
+
+		sAuraDiagHasResolvedSecret = true;
+
+		return VUHDO_registerDebugOutputSecret(sAuraDiagSectionTitle, VUHDO_auraDiagBuildItemName(aLabel), aPairLabel or "", aFormattedValue["format"], unpack(aFormattedValue, 1, aFormattedValue["valueCount"]));
+
+	end
+
+
+
+	--
+	local tParts = { };
+	local tPairLabel;
+	local tPairValue;
+	local tPairText;
+	local tFlagPrefix;
+	local tFlagName;
+	local tLinePrefix;
+	function VUHDO_auraDiagEmitItem(aDepth, aLabel, ...)
+
+		if aDepth == 1 then
+			sAuraDiagParentLabel = aLabel or "";
+		end
+
+		twipe(tParts);
+
+		for tIdx = 1, select("#", ...), 2 do
+			tPairLabel = select(tIdx, ...);
+			tPairValue = select(tIdx + 1, ...);
+
+			if tPairLabel then
+				tFlagPrefix = strsub(tPairLabel, 1, 1);
+
+				if tFlagPrefix == "!" or tFlagPrefix == "+" then
+					tFlagName = strsub(tPairLabel, 2);
+
+					if issecretvalue(tPairValue) then
+						tinsert(tParts, format("%s%s:|r %s", VUHDO_AURA_DIAG_COLOR_FIELD, tFlagName, VUHDO_registerDebugOutputSecret(sAuraDiagSectionTitle, VUHDO_auraDiagBuildItemName(aLabel), tFlagName, "%s", tPairValue)));
+					elseif tFlagPrefix == "+" then
+						if tPairValue then
+							tinsert(tParts, format("%s%s|r", VUHDO_AURA_DIAG_COLOR_FIELD, tFlagName));
+						end
+					elseif tPairValue ~= nil then
+						tinsert(tParts, format("%s%s:|r %s", VUHDO_AURA_DIAG_COLOR_FIELD, tFlagName, tPairValue and "yes" or "no"));
+					end
+				else
+					if type(tPairValue) == "table" then
+						tPairText = tPairValue;
+					else
+						tPairText = VUHDO_auraDiagFormatValue(tPairValue);
+					end
+
+					tPairText = VUHDO_auraDiagResolveText(tPairText, aLabel, tPairLabel);
+
+					if tPairText ~= nil then
+						if tPairLabel == "" then
+							tinsert(tParts, tPairText);
+						else
+							tinsert(tParts, format("%s%s:|r %s", VUHDO_AURA_DIAG_COLOR_FIELD, tPairLabel, tPairText));
+						end
+					end
+				end
 			end
-
-			return nil;
 		end
 
-		if issecretvalue(aValue) then
-			return "?";
+		tLinePrefix = strrep("  ", aDepth) .. (aDepth >= 2 and "- " or "");
+
+		if aLabel and aLabel ~= "" then
+			if #tParts > 0 then
+				VUHDO_MsgC(format("%s%s%s:|r %s", tLinePrefix, VUHDO_AURA_DIAG_COLOR_ITEM, VUHDO_escapeAuraDiagFilterString(aLabel), tconcat(tParts, ", ")));
+			else
+				VUHDO_MsgC(format("%s%s%s|r", tLinePrefix, VUHDO_AURA_DIAG_COLOR_ITEM, VUHDO_escapeAuraDiagFilterString(aLabel)));
+			end
+		elseif #tParts > 0 then
+			VUHDO_MsgC(format("%s%s", tLinePrefix, tconcat(tParts, ", ")));
 		end
 
-		if aValue == true then
-			return "1";
-		end
-
-		if aValue == false then
-			return "0";
-		end
-
-		if type(aValue) == "number" then
-			tCompactVal = format("%.3g", aValue);
-
-			return tCompactVal;
-		end
-
-		return tostring(aValue);
+		return;
 
 	end
 end
@@ -78,7 +249,23 @@ function VUHDO_auraDiagCompactRgba(aR, aG, aB, aA)
 	end
 
 	if issecretvalue(aR) or issecretvalue(aG) or issecretvalue(aB) or issecretvalue(aA) then
-		return "?";
+		if aR == nil then
+			aR = 0;
+		end
+
+		if aG == nil then
+			aG = 0;
+		end
+
+		if aB == nil then
+			aB = 0;
+		end
+
+		if aA == nil then
+			aA = 1;
+		end
+
+		return { ["format"] = "%.3g/%.3g/%.3g/%.3g", ["valueCount"] = 4, aR, aG, aB, aA };
 	end
 
 	return format("%.3g/%.3g/%.3g/%.3g", aR or 0, aG or 0, aB or 0, aA or 1);
@@ -100,21 +287,34 @@ end
 
 
 
+--
+function VUHDO_auraDiagIsObjectReadable(anObject)
+
+	return anObject ~= nil and anObject:CanBeAccessedInContext();
+
+end
+
+
+
 do
 	--
-	local tDiagR;
-	local tDiagG;
-	local tDiagB;
-	local tDiagA;
+	local tR;
+	local tG;
+	local tB;
+	local tA;
 	function VUHDO_auraDiagCompactTextureRgba(aTexture)
 
 		if not aTexture then
 			return nil;
 		end
 
-		tDiagR, tDiagG, tDiagB, tDiagA = aTexture:GetVertexColor();
+		if not VUHDO_auraDiagIsObjectReadable(aTexture) then
+			return "unreadable";
+		end
 
-		return VUHDO_auraDiagCompactRgba(tDiagR, tDiagG, tDiagB, tDiagA);
+		tR, tG, tB, tA = aTexture:GetVertexColor();
+
+		return VUHDO_auraDiagCompactRgba(tR, tG, tB, tA);
 
 	end
 end
@@ -129,47 +329,19 @@ function VUHDO_auraDiagCompactSize(aWidth, aHeight)
 	end
 
 	if issecretvalue(aWidth) or issecretvalue(aHeight) then
-		return "?";
+		if aWidth == nil then
+			aWidth = 0;
+		end
+
+		if aHeight == nil then
+			aHeight = 0;
+		end
+
+		return { ["format"] = "%.3gx%.3g", ["valueCount"] = 2, aWidth, aHeight };
 	end
 
 	return format("%.3gx%.3g", aWidth or 0, aHeight or 0);
 
-end
-
-
-
-do
-	--
-	local tAuraDiagParts;
-	local tArgCount;
-	local tKey;
-	local tVal;
-	local tCompactVal;
-	function VUHDO_auraDiagLine(aPrefix, ...)
-
-		tAuraDiagParts = { aPrefix };
-		tArgCount = select("#", ...);
-
-		for tIdx = 1, tArgCount, 2 do
-			tKey = select(tIdx, ...);
-			tVal = select(tIdx + 1, ...);
-
-			if tKey then
-				tCompactVal = VUHDO_auraDiagCompactVal(tVal, tKey);
-
-				if tCompactVal ~= nil then
-					tinsert(tAuraDiagParts, tKey .. "=" .. tCompactVal);
-				elseif type(tVal) == "string" then
-					tinsert(tAuraDiagParts, tKey .. "=" .. tVal);
-				end
-			end
-		end
-
-		VUHDO_MsgC(tconcat(tAuraDiagParts, " "));
-
-		return;
-
-	end
 end
 
 
@@ -181,32 +353,7 @@ function VUHDO_escapeAuraDiagFilterString(aFilterString)
 		return aFilterString;
 	end
 
-	return gsub(aFilterString, "|", "||");
-
-end
-
-
-
---
-function VUHDO_formatAuraDiagValue(aValue)
-
-	if aValue == nil then
-		return "-";
-	end
-
-	if issecretvalue(aValue) then
-		return "?";
-	end
-
-	if aValue == true then
-		return "1";
-	end
-
-	if aValue == false then
-		return "0";
-	end
-
-	return tostring(aValue);
+	return (gsub(aFilterString, "|", "||"));
 
 end
 
@@ -216,16 +363,17 @@ do
 	--
 	local tCandidateSpellIds;
 	local tCandidateSpellIdList;
-	local tCandidateDispelNames;
+	local tCandidateDispelTypes;
+	local tCandidateDispelTypeList;
 	local tSpellIdSummary;
 	function VUHDO_auraDiagFormatCandidateSummary(aCandidateFilters, aGroupButtonSetup)
 
 		if aGroupButtonSetup and (aGroupButtonSetup["dispelFill"] or aGroupButtonSetup["dispelIcon"]) then
-			return "dispel", nil;
+			return "dispel (automatic)", nil;
 		end
 
 		if not aCandidateFilters then
-			return "-", nil;
+			return "none", nil;
 		end
 
 		tCandidateSpellIds = aCandidateFilters["includeSpellIDs"];
@@ -237,7 +385,7 @@ do
 				tinsert(tCandidateSpellIdList, tSpellId);
 			end
 
-			table.sort(tCandidateSpellIdList);
+			tsort(tCandidateSpellIdList);
 
 			if #tCandidateSpellIdList <= 5 then
 				tSpellIdSummary = { };
@@ -246,27 +394,27 @@ do
 					tinsert(tSpellIdSummary, tostring(tCandidateSpellIdList[tCnt]));
 				end
 
-				return "spellIDs=" .. tconcat(tSpellIdSummary, ","), #tCandidateSpellIdList;
+				return format("spells %s", tconcat(tSpellIdSummary, ",")), #tCandidateSpellIdList;
 			end
 
-			return "spellIDs=" .. #tCandidateSpellIdList, #tCandidateSpellIdList;
+			return format("%d spells", #tCandidateSpellIdList), #tCandidateSpellIdList;
 		end
 
-		tCandidateDispelNames = aCandidateFilters["includeDispelTypes"];
+		tCandidateDispelTypes = aCandidateFilters["includeDispelTypes"];
 
-		if tCandidateDispelNames then
-			tCandidateSpellIdList = { };
+		if tCandidateDispelTypes then
+			tCandidateDispelTypeList = { };
 
-			for tDispelName, _ in pairs(tCandidateDispelNames) do
-				tinsert(tCandidateSpellIdList, tDispelName);
+			for tDispelType, _ in pairs(tCandidateDispelTypes) do
+				tinsert(tCandidateDispelTypeList, tDispelType);
 			end
 
-			table.sort(tCandidateSpellIdList);
+			tsort(tCandidateDispelTypeList);
 
-			return "dispel=" .. tconcat(tCandidateSpellIdList, ","), nil;
+			return format("dispel types %s", tconcat(tCandidateDispelTypeList, ",")), nil;
 		end
 
-		return "-", nil;
+		return "none", nil;
 
 	end
 
@@ -279,12 +427,12 @@ do
 	local tBranchFilterStrings;
 	local tDroppedKeyList;
 	local tDroppedTokenList;
-	local tDroppedKeySummary;
+	local tDroppedSummary;
 	local tCandidateBranches;
 	function VUHDO_auraDiagFormatCandidateBranchSummary(aResolvedFilters)
 
 		if not aResolvedFilters then
-			return "-", 0, nil;
+			return "none", 0, nil;
 		end
 
 		tCandidateBranches = aResolvedFilters["candidateBranches"];
@@ -292,9 +440,9 @@ do
 
 		if not tCandidateBranches or #tCandidateBranches == 0 then
 			tBranchCandidateSummary = VUHDO_auraDiagFormatCandidateSummary(aResolvedFilters["candidateFilters"], nil);
-			tBranchFilterString = aResolvedFilters["filterString"] or "-";
+			tBranchFilterString = aResolvedFilters["filterString"] or "none";
 
-			return tBranchCandidateSummary .. " filter=" .. tBranchFilterString, 1, nil;
+			return format("%s, filter %s", tBranchCandidateSummary, tBranchFilterString), 1, nil;
 		end
 
 		tBranchSummaryParts = { };
@@ -303,26 +451,26 @@ do
 
 		for tBranchCnt = 1, #tCandidateBranches do
 			tBranchCandidateSummary = VUHDO_auraDiagFormatCandidateSummary(tCandidateBranches[tBranchCnt], nil);
-			tBranchFilterString = (tBranchFilterStrings and tBranchFilterStrings[tBranchCnt]) or aResolvedFilters["filterString"] or "-";
+			tBranchFilterString = (tBranchFilterStrings and tBranchFilterStrings[tBranchCnt]) or aResolvedFilters["filterString"] or "none";
 
-			tinsert(tBranchSummaryParts, tostring(tBranchCnt) .. ":" .. tBranchCandidateSummary .. " filter=" .. tBranchFilterString);
+			tinsert(tBranchSummaryParts, format("(%d) %s, filter %s", tBranchCnt, tBranchCandidateSummary, tBranchFilterString));
 		end
 
-		tDroppedKeySummary = nil;
+		tDroppedSummary = nil;
 
 		if tDroppedKeyList and #tDroppedKeyList > 0 then
-			tDroppedKeySummary = tconcat(tDroppedKeyList, ",");
+			tDroppedSummary = format("keys %s", tconcat(tDroppedKeyList, ","));
 		end
 
 		if tDroppedTokenList and #tDroppedTokenList > 0 then
-			if tDroppedKeySummary then
-				tDroppedKeySummary = tDroppedKeySummary .. ";tokens:" .. tconcat(tDroppedTokenList, ",");
+			if tDroppedSummary then
+				tDroppedSummary = format("%s; tokens %s", tDroppedSummary, tconcat(tDroppedTokenList, ","));
 			else
-				tDroppedKeySummary = "tokens:" .. tconcat(tDroppedTokenList, ",");
+				tDroppedSummary = format("tokens %s", tconcat(tDroppedTokenList, ","));
 			end
 		end
 
-		return tconcat(tBranchSummaryParts, ";"), #tCandidateBranches, tDroppedKeySummary;
+		return tconcat(tBranchSummaryParts, "; "), #tCandidateBranches, tDroppedSummary;
 
 	end
 end
@@ -336,7 +484,7 @@ function VUHDO_auraDiagMatchesIndicator(aIndicatorKey)
 		return true;
 	end
 
-	return string.upper(aIndicatorKey) == string.upper(sAuraDiagIndicator);
+	return strupper(aIndicatorKey) == strupper(sAuraDiagIndicator);
 
 end
 
@@ -353,11 +501,11 @@ do
 	local tSlotTemplate;
 	local tShouldSuppress;
 	local tCanAttack;
-	local tSlotShouldShow;
+	local tShouldShowSlot;
 	local tMixedEntryIndex;
 	local tMixedItemIndex;
 	local tPriorityCutoff;
-	local tPrioritySuppress;
+	local tIsPrioritySuppressed;
 	local tCandidateFilters;
 	local tTemplateKey;
 	local tSlotFrames;
@@ -365,7 +513,6 @@ do
 	local tHasFrame;
 	local tAppliedCandidateSuppress;
 	local tStaticSlots;
-	local tStaticSlot;
 	local tStaticSlotIndex;
 	local tStaticEntryIndex;
 	local tStaticItemIndex;
@@ -375,15 +522,14 @@ do
 	local tListSlots;
 	local tListSlotData;
 	local tPanelNum;
+	local tKeyDriftText;
 	function VUHDO_dumpAuraContainerSlotDiagnostics(aButtonName, anAnchorIndex, aContainerData, aSlots, aUnit)
 
 		tMixedPriorityCutoffs = aContainerData["mixedPriorityCutoffs"];
 
 		if tMixedPriorityCutoffs and next(tMixedPriorityCutoffs) then
 			for tCutoffEntryIndex, tCutoffItemIndex in pairs(tMixedPriorityCutoffs) do
-				VUHDO_auraDiagLine("mixedPriorityCutoff",
-					"button", aButtonName,
-					"anchor", anAnchorIndex,
+				VUHDO_auraDiagEmitItem(2, "Mixed priority cutoff",
 					"entry", tCutoffEntryIndex,
 					"item", tCutoffItemIndex);
 			end
@@ -396,7 +542,7 @@ do
 		if tSlotTemplateRefs and aSlots then
 			tEngineSlotCnt = 0;
 
-			for tSlotIndex, tSlot in ipairs(aSlots) do
+			for _, tSlot in ipairs(aSlots) do
 				if tSlot and not tSlot["isStaticBouquetSlot"] then
 					tEngineSlotCnt = tEngineSlotCnt + 1;
 					tTemplateRef = tSlotTemplateRefs[tEngineSlotCnt];
@@ -407,43 +553,45 @@ do
 						tTemplateKey = tSlotTemplate and tSlotTemplate["key"];
 						tShouldSuppress = VUHDO_isAuraDisplaySuppressed(tTemplateRef);
 						tCanAttack = VUHDO_AURA_CONTAINER_GATE_STATE["canAttack"];
-						tSlotShouldShow = not tShouldSuppress;
+						tShouldShowSlot = not tShouldSuppress;
 
 						if tSlotTemplate and tSlotTemplate["friendlyOnly"] and tCanAttack then
-							tSlotShouldShow = false;
+							tShouldShowSlot = false;
 						end
 
 						tMixedEntryIndex = tSlotTemplate and tSlotTemplate["mixedEntryIndex"];
 						tMixedItemIndex = tSlotTemplate and tSlotTemplate["mixedItemIndex"];
 						tPriorityCutoff = tMixedPriorityCutoffs and tMixedEntryIndex and tMixedPriorityCutoffs[tMixedEntryIndex];
-						tPrioritySuppress = tMixedItemIndex and tPriorityCutoff and tMixedItemIndex > tPriorityCutoff;
+						tIsPrioritySuppressed = tMixedItemIndex and tPriorityCutoff and tMixedItemIndex > tPriorityCutoff;
 
-						if tPrioritySuppress then
-							tSlotShouldShow = false;
+						if tIsPrioritySuppressed then
+							tShouldShowSlot = false;
 						end
 
 						tSlotFrame = tSlotFrames and tRecordedKey and tSlotFrames[tRecordedKey];
 						tHasFrame = tSlotFrame ~= nil;
 						tAppliedCandidateSuppress = aContainerData["appliedSlotCandidateSuppress"] and aContainerData["appliedSlotCandidateSuppress"][tRecordedKey];
+						tKeyDriftText = nil;
 
-						VUHDO_auraDiagLine("containerSlot",
-							"i", tEngineSlotCnt,
-							"engineKey", tRecordedKey,
-							"templateKey", tTemplateKey,
-							"drift", (tTemplateKey and tTemplateKey ~= tRecordedKey) and 1 or 0,
-							"hasFrame", tHasFrame and 1 or 0,
+						if tTemplateKey and tTemplateKey ~= tRecordedKey then
+							tKeyDriftText = format("engine %s vs template %s", tostring(tRecordedKey), tostring(tTemplateKey));
+						end
+
+						VUHDO_auraDiagEmitItem(2, format("Slot %d [%s]", tEngineSlotCnt, tostring(tRecordedKey)),
+							"!hidden", not tShouldShowSlot,
+							"!has frame", tHasFrame,
+							"key drift", tKeyDriftText,
 							"filter", VUHDO_escapeAuraDiagFilterString(tSlotTemplate and tSlotTemplate["filterString"]),
 							"candidates", VUHDO_auraDiagFormatCandidateSummary(tSlotTemplate and tSlotTemplate["candidateFilters"], nil),
-							"identityGate", tTemplateRef["identityGate"],
-							"compound", tTemplateRef["isCompoundFilterString"],
-							"suppress", tShouldSuppress,
-							"slotSuppress", aContainerData["lastSlotSuppress"] and aContainerData["lastSlotSuppress"][tRecordedKey],
-							"appliedCandidateSuppress", tAppliedCandidateSuppress and 1 or 0,
-							"mixedEntry", tMixedEntryIndex,
-							"mixedItem", tMixedItemIndex,
-							"priorityCutoff", tPriorityCutoff,
-							"prioritySuppress", tPrioritySuppress and 1 or 0,
-							"effectiveSuppress", tSlotShouldShow and 0 or 1);
+							"identity gate", VUHDO_auraDiagGetIdentityGateName(tTemplateRef["identityGate"]),
+							"+compound filter", tTemplateRef["isCompoundFilterString"],
+							"+suppressed", tShouldSuppress,
+							"+slot suppressed", aContainerData["lastSlotSuppress"] and aContainerData["lastSlotSuppress"][tRecordedKey],
+							"+candidate suppress applied", tAppliedCandidateSuppress,
+							"mixed entry", tMixedEntryIndex,
+							"mixed item", tMixedItemIndex,
+							"priority cutoff", tPriorityCutoff,
+							"+priority suppressed", tIsPrioritySuppressed);
 					end
 				end
 			end
@@ -451,8 +599,7 @@ do
 			for tSlotIndex, tSlot in ipairs(aSlots) do
 				tCandidateFilters = tSlot["candidateFilters"];
 
-				VUHDO_auraDiagLine("containerSlot",
-					"i", tSlotIndex,
+				VUHDO_auraDiagEmitItem(2, format("Slot %d", tSlotIndex),
 					"filter", VUHDO_escapeAuraDiagFilterString(tSlot["filterString"]),
 					"candidates", VUHDO_auraDiagFormatCandidateSummary(tCandidateFilters, nil));
 			end
@@ -483,17 +630,14 @@ do
 					tStaticAlpha = tStaticFrame:GetAlpha();
 				end
 
-				VUHDO_auraDiagLine("staticSlot",
-					"button", aButtonName,
-					"anchor", anAnchorIndex,
-					"key", tStaticSlotKey,
-					"slotIndex", tStaticSlotIndex,
-					"entryIndex", tStaticEntryIndex,
-					"itemIndex", tStaticItemIndex,
-					"bouquet", tStaticSlot["bouquetName"],
-					"mixed", tStaticSlot["isMixedBouquetItem"] and 1 or 0,
-					"listActive", tListSlotData and tListSlotData["isActive"] and 1 or 0,
-					"shown", tStaticShown,
+				VUHDO_auraDiagEmitItem(2, format("Static slot [%s]", tostring(tStaticSlotKey)),
+					"slot index", tStaticSlotIndex,
+					"entry index", tStaticEntryIndex,
+					"item index", tStaticItemIndex,
+					"bouquet", tStaticSlot["bouquetName"] and format("\"%s\"", tStaticSlot["bouquetName"]) or nil,
+					"+mixed bouquet item", tStaticSlot["isMixedBouquetItem"],
+					"!list active", (tListSlotData and tListSlotData["isActive"]) and true or false,
+					"!shown", tStaticShown,
 					"alpha", tStaticAlpha);
 			end
 		end
@@ -507,12 +651,74 @@ end
 
 do
 	--
+	local tSignatureFields;
+	local function VUHDO_auraDiagBuildFrameRunSignature(aFrameRunState)
+
+		tSignatureFields = {
+			aFrameRunState["shown"],
+			aFrameRunState["size"],
+			aFrameRunState["points"],
+			aFrameRunState["color"],
+			aFrameRunState["fillShown"],
+			aFrameRunState["fillAlpha"],
+			aFrameRunState["fillLayer"],
+			aFrameRunState["maskPoints"],
+			aFrameRunState["alpha"],
+			aFrameRunState["hasSecret"] and tostring(aFrameRunState["index"]) or "",
+		};
+
+		return tconcat(tSignatureFields, "|");
+
+	end
+
+
+
+	--
+	local function VUHDO_auraDiagSetFrameRunState(aFrameRunState, aText)
+
+		aFrameRunState["shown"] = aText;
+		aFrameRunState["size"] = aText;
+		aFrameRunState["points"] = aText;
+		aFrameRunState["color"] = aText;
+		aFrameRunState["alpha"] = aText;
+		aFrameRunState["fillShown"] = aText;
+		aFrameRunState["fillAlpha"] = aText;
+		aFrameRunState["fillLayer"] = aText;
+		aFrameRunState["maskPoints"] = aText;
+
+		return;
+
+	end
+
+
+
+	--
+	local function VUHDO_auraDiagEmitFrameRunLine(aLabel, aFrameRunState)
+
+		VUHDO_auraDiagEmitItem(3, aLabel,
+			"shown", aFrameRunState["shown"],
+			"size", aFrameRunState["size"],
+			"points", aFrameRunState["points"],
+			"colour", aFrameRunState["color"],
+			"alpha", aFrameRunState["alpha"],
+			"fill shown", aFrameRunState["fillShown"],
+			"fill alpha", aFrameRunState["fillAlpha"],
+			"fill layer", aFrameRunState["fillLayer"],
+			"mask points", aFrameRunState["maskPoints"]);
+
+		return;
+
+	end
+
+
+
+	--
 	local tFrameRunStates;
 	local tFrameRunState;
 	local tFrameRunStart;
 	local tFrameRunEnd;
-	local tFrameRunSig;
-	local tFrameRunNextSig;
+	local tFrameRunSignature;
+	local tNextFrameRunSignature;
 	local tFrameRunRange;
 	local tGroupFrameCount;
 	local tAuraFrame;
@@ -521,30 +727,11 @@ do
 	local tAuraFrameHeight;
 	local tFillTexture;
 	local tFillMask;
+	local tIsFillReadable;
+	local tIsMaskReadable;
 	local tFillLayer;
 	local tFillSublevel;
-	local tFrameRunSigFields;
-	local function VUHDO_auraDiagChainFrameRunSig(aFrameRunState)
-
-		tFrameRunSigFields = {
-			aFrameRunState["shown"],
-			aFrameRunState["size"],
-			aFrameRunState["pts"],
-			aFrameRunState["rgba"],
-			aFrameRunState["fillShown"],
-			aFrameRunState["fillAlpha"],
-			aFrameRunState["fillLayer"],
-			aFrameRunState["maskPts"],
-			aFrameRunState["alpha"],
-		};
-
-		return table.concat(tFrameRunSigFields, "|");
-
-	end
-
-
-
-	--
+	local tFrameContext;
 	function VUHDO_auraDiagEmitChainFrameRuns(aGroupIndex, aGroupKey, aContainer)
 
 		tGroupFrameCount = aContainer:GetAuraGroupFrameCount(aGroupKey);
@@ -558,6 +745,8 @@ do
 		for tGroupFrameIndex = 1, tGroupFrameCount do
 			tAuraFrame = aContainer:GetAuraGroupFrame(aGroupKey, tGroupFrameIndex);
 			tFrameRunState = { };
+			tFrameContext = format("Group %d frame %d", aGroupIndex, tGroupFrameIndex);
+			sAuraDiagHasResolvedSecret = false;
 
 			if tAuraFrame then
 				tCanAccess = tAuraFrame:CanBeAccessedInContext();
@@ -566,69 +755,54 @@ do
 					tAuraFrameWidth, tAuraFrameHeight = tAuraFrame:GetSize();
 					tFillTexture = tAuraFrame["FillTexture"];
 					tFillMask = tAuraFrame["VuhDoFillMask"];
+					tIsFillReadable = VUHDO_auraDiagIsObjectReadable(tFillTexture);
+					tIsMaskReadable = VUHDO_auraDiagIsObjectReadable(tFillMask);
 
-					tFrameRunState["shown"] = VUHDO_auraDiagCompactVal(tAuraFrame:IsShown()) or "?";
-					tFrameRunState["size"] = VUHDO_auraDiagCompactSize(tAuraFrameWidth, tAuraFrameHeight) or "?";
-					tFrameRunState["pts"] = VUHDO_auraDiagCompactVal(tAuraFrame:GetNumPoints()) or "?";
-					tFrameRunState["rgba"] = VUHDO_auraDiagCompactTextureRgba(tFillTexture) or "-";
-					tFrameRunState["alpha"] = VUHDO_auraDiagCompactVal(tAuraFrame:GetAlpha()) or "?";
+					tFrameRunState["shown"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tAuraFrame:IsShown()), tFrameContext, "shown") or "unknown";
+					tFrameRunState["size"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagCompactSize(tAuraFrameWidth, tAuraFrameHeight), tFrameContext, "size") or "unknown";
+					tFrameRunState["points"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tAuraFrame:GetNumPoints()), tFrameContext, "points") or "unknown";
+					tFrameRunState["color"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagCompactTextureRgba(tFillTexture), tFrameContext, "colour") or "none";
+					tFrameRunState["alpha"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tAuraFrame:GetAlpha()), tFrameContext, "alpha") or "unknown";
 
-					if tFillTexture then
+					if tIsFillReadable then
 						tFillLayer, tFillSublevel = tFillTexture:GetDrawLayer();
-						tFrameRunState["fillShown"] = VUHDO_auraDiagCompactVal(tFillTexture:IsShown()) or "?";
-						tFrameRunState["fillAlpha"] = VUHDO_auraDiagCompactVal(tFillTexture:GetAlpha()) or "?";
-						tFrameRunState["fillLayer"] = format("%s/%s", VUHDO_auraDiagCompactVal(tFillLayer) or "?", VUHDO_auraDiagCompactVal(tFillSublevel) or "?");
+						tFrameRunState["fillShown"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tFillTexture:IsShown()), tFrameContext, "fill shown") or "unknown";
+						tFrameRunState["fillAlpha"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tFillTexture:GetAlpha()), tFrameContext, "fill alpha") or "unknown";
+						tFrameRunState["fillLayer"] = format("%s/%s", VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tFillLayer), tFrameContext, "fill layer") or "unknown", VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tFillSublevel), tFrameContext, "fill sublevel") or "unknown");
+					elseif tFillTexture then
+						tFrameRunState["fillShown"] = "unreadable";
+						tFrameRunState["fillAlpha"] = "unreadable";
+						tFrameRunState["fillLayer"] = "unreadable";
 					else
-						tFrameRunState["fillShown"] = "-";
-						tFrameRunState["fillAlpha"] = "-";
-						tFrameRunState["fillLayer"] = "-";
+						tFrameRunState["fillShown"] = "none";
+						tFrameRunState["fillAlpha"] = "none";
+						tFrameRunState["fillLayer"] = "none";
 					end
 
-					if tFillMask then
-						tFrameRunState["maskPts"] = VUHDO_auraDiagCompactVal(tFillMask:GetNumPoints()) or "?";
+					if tIsMaskReadable then
+						tFrameRunState["maskPoints"] = VUHDO_auraDiagResolveText(VUHDO_auraDiagFormatValue(tFillMask:GetNumPoints()), tFrameContext, "mask points") or "unknown";
+					elseif tFillMask then
+						tFrameRunState["maskPoints"] = "unreadable";
 					else
-						tFrameRunState["maskPts"] = "-";
+						tFrameRunState["maskPoints"] = "none";
 					end
 				else
-					tFrameRunState["shown"] = "?";
-					tFrameRunState["size"] = "?";
-					tFrameRunState["pts"] = "?";
-					tFrameRunState["rgba"] = "-";
-					tFrameRunState["alpha"] = "?";
-					tFrameRunState["fillShown"] = "?";
-					tFrameRunState["fillAlpha"] = "?";
-					tFrameRunState["fillLayer"] = "?";
-					tFrameRunState["maskPts"] = "?";
+					VUHDO_auraDiagSetFrameRunState(tFrameRunState, "unreadable");
+					tFrameRunState["color"] = "none";
 				end
 			else
-				tFrameRunState["shown"] = "-";
-				tFrameRunState["size"] = "-";
-				tFrameRunState["pts"] = "-";
-				tFrameRunState["rgba"] = "-";
-				tFrameRunState["alpha"] = "-";
-				tFrameRunState["fillShown"] = "-";
-				tFrameRunState["fillAlpha"] = "-";
-				tFrameRunState["fillLayer"] = "-";
-				tFrameRunState["maskPts"] = "-";
+				VUHDO_auraDiagSetFrameRunState(tFrameRunState, "missing");
 			end
 
+			tFrameRunState["hasSecret"] = sAuraDiagHasResolvedSecret;
+			tFrameRunState["index"] = tGroupFrameIndex;
 			tFrameRunStates[tGroupFrameIndex] = tFrameRunState;
 
 			if sAuraDiagVerbose then
-				VUHDO_auraDiagLine("chainFrame", "g", aGroupIndex, "i", tGroupFrameIndex,
-					"shown", tFrameRunState["shown"],
-					"size", tFrameRunState["size"],
-					"pts", tFrameRunState["pts"],
-					"rgba", tFrameRunState["rgba"],
-					"alpha", tFrameRunState["alpha"],
-					"fillShown", tFrameRunState["fillShown"],
-					"fillAlpha", tFrameRunState["fillAlpha"],
-					"fillLayer", tFrameRunState["fillLayer"],
-					"maskPts", tFrameRunState["maskPts"]);
+				VUHDO_auraDiagEmitFrameRunLine(format("Group %d frame %d", aGroupIndex, tGroupFrameIndex), tFrameRunState);
 
 				if tAuraFrame and tCanAccess and tAuraFrame["ShadowBar"] then
-					VUHDO_auraDiagEmitOverlayShadowBar("chainFrameShadow", nil, nil,
-						nil, format("g%d:i%d", aGroupIndex, tGroupFrameIndex), tAuraFrame["ShadowBar"], nil);
+					VUHDO_auraDiagEmitOverlayShadowBar(4, format("Group %d frame %d shadow bar", aGroupIndex, tGroupFrameIndex), tAuraFrame["ShadowBar"], nil);
 				end
 			end
 		end
@@ -639,39 +813,30 @@ do
 
 		tFrameRunStart = 1;
 		tFrameRunState = tFrameRunStates[1];
-		tFrameRunSig = VUHDO_auraDiagChainFrameRunSig(tFrameRunState);
+		tFrameRunSignature = VUHDO_auraDiagBuildFrameRunSignature(tFrameRunState);
 
 		for tGroupFrameIndex = 2, tGroupFrameCount + 1 do
 			if tGroupFrameIndex <= tGroupFrameCount then
 				tFrameRunState = tFrameRunStates[tGroupFrameIndex];
-				tFrameRunNextSig = VUHDO_auraDiagChainFrameRunSig(tFrameRunState);
+				tNextFrameRunSignature = VUHDO_auraDiagBuildFrameRunSignature(tFrameRunState);
 			else
-				tFrameRunNextSig = nil;
+				tNextFrameRunSignature = nil;
 			end
 
-			if tFrameRunNextSig ~= tFrameRunSig then
+			if tNextFrameRunSignature ~= tFrameRunSignature then
 				tFrameRunEnd = tGroupFrameIndex - 1;
 				tFrameRunState = tFrameRunStates[tFrameRunStart];
 
 				if tFrameRunStart == tFrameRunEnd then
-					tFrameRunRange = tostring(tFrameRunStart);
+					tFrameRunRange = format("frame %d", tFrameRunStart);
 				else
-					tFrameRunRange = format("%d-%d", tFrameRunStart, tFrameRunEnd);
+					tFrameRunRange = format("frames %d-%d", tFrameRunStart, tFrameRunEnd);
 				end
 
-				VUHDO_auraDiagLine("chainFrames", "g", aGroupIndex, "range", tFrameRunRange,
-					"shown", tFrameRunState["shown"],
-					"size", tFrameRunState["size"],
-					"pts", tFrameRunState["pts"],
-					"rgba", tFrameRunState["rgba"],
-					"alpha", tFrameRunState["alpha"],
-					"fillShown", tFrameRunState["fillShown"],
-					"fillAlpha", tFrameRunState["fillAlpha"],
-					"fillLayer", tFrameRunState["fillLayer"],
-					"maskPts", tFrameRunState["maskPts"]);
+				VUHDO_auraDiagEmitFrameRunLine(format("Group %d %s", aGroupIndex, tFrameRunRange), tFrameRunState);
 
 				tFrameRunStart = tGroupFrameIndex;
-				tFrameRunSig = tFrameRunNextSig;
+				tFrameRunSignature = tNextFrameRunSignature;
 			end
 		end
 
@@ -720,19 +885,19 @@ do
 	local tGroupFilterString;
 	local tGroupCandidateFilters;
 	local tCandidateSummary;
-	local tElemSize;
+	local tElementSize;
 	local tLiveSize;
 	local tMetaGroupKey;
 	local tChainBaselineRgba;
 	local tStoredBaselineRgba;
 	local tGroupDiagTemplate;
 	local tIdentityGate;
-	local tCompound;
+	local tIsCompoundFilter;
 	local tShouldSuppress;
-	local tDiagR;
-	local tDiagG;
-	local tDiagB;
-	local tDiagA;
+	local tR;
+	local tG;
+	local tB;
+	local tA;
 	function VUHDO_dumpFillChainDiagnostics(aContainerData, aContainerTemplate)
 
 		tContainer = aContainerData["container"];
@@ -740,15 +905,15 @@ do
 		if tContainer then
 			tContainerWidth, tContainerHeight = tContainer:GetSize();
 
-			VUHDO_auraDiagLine("fillChainContainer",
-				"shown", tContainer:IsShown(),
-				"enabled", tContainer:IsEnabled(),
-				"visible", tContainer:IsVisible(),
-				"alpha", VUHDO_auraDiagCompactVal(tContainer:GetAlpha()),
+			VUHDO_auraDiagEmitItem(2, "Fill chain container",
+				"!shown", tContainer:IsShown(),
+				"!enabled", tContainer:IsEnabled(),
+				"!visible", tContainer:IsVisible(),
+				"alpha", tContainer:GetAlpha(),
 				"strata", tContainer:GetFrameStrata(),
 				"size", VUHDO_auraDiagCompactSize(tContainerWidth, tContainerHeight),
-				"frameLevel", tContainer:GetFrameLevel(),
-				"suppressed", aContainerData["groupsSuppressed"] and 1 or 0);
+				"frame level", tContainer:GetFrameLevel(),
+				"+suppressed", aContainerData["groupsSuppressed"]);
 		end
 
 		tOverlayHostFrame = aContainerTemplate["overlayHostFrame"];
@@ -756,8 +921,8 @@ do
 		if tOverlayHostFrame then
 			tOverlayHostWidth, tOverlayHostHeight = tOverlayHostFrame:GetSize();
 
-			VUHDO_auraDiagLine("fillChainHost",
-				"clipsChildren", tOverlayHostFrame:DoesClipChildren(),
+			VUHDO_auraDiagEmitItem(2, "Fill chain host",
+				"!clips children", tOverlayHostFrame:DoesClipChildren(),
 				"size", VUHDO_auraDiagCompactSize(tOverlayHostWidth, tOverlayHostHeight));
 		end
 
@@ -808,17 +973,17 @@ do
 					tMagicBackingColor = tBackingColorMap and tBackingColorMap["Magic"];
 
 					if tMagicFillColor then
-						tDiagR, tDiagG, tDiagB, tDiagA = tMagicFillColor:GetRGBA();
-						tMagicFillRgba = VUHDO_auraDiagCompactRgba(tDiagR, tDiagG, tDiagB, tDiagA);
+						tR, tG, tB, tA = tMagicFillColor:GetRGBA();
+						tMagicFillRgba = VUHDO_auraDiagCompactRgba(tR, tG, tB, tA);
 					end
 
 					if tMagicBackingColor then
-						tDiagR, tDiagG, tDiagB, tDiagA = tMagicBackingColor:GetRGBA();
-						tMagicBackingRgba = VUHDO_auraDiagCompactRgba(tDiagR, tDiagG, tDiagB, tDiagA);
+						tR, tG, tB, tA = tMagicBackingColor:GetRGBA();
+						tMagicBackingRgba = VUHDO_auraDiagCompactRgba(tR, tG, tB, tA);
 					end
 				end
 
-				tElemSize = VUHDO_auraDiagCompactSize(tGroupLayout and tGroupLayout["elementWidth"], tGroupLayout and tGroupLayout["elementHeight"]);
+				tElementSize = VUHDO_auraDiagCompactSize(tGroupLayout and tGroupLayout["elementWidth"], tGroupLayout and tGroupLayout["elementHeight"]);
 				tLiveSize = VUHDO_auraDiagCompactSize(tLiveBarWidth, tLiveBarHeight);
 				tGroupDiagTemplate = {
 					["filterString"] = tGroupFilterString,
@@ -826,7 +991,7 @@ do
 				};
 
 				tIdentityGate = tChainGroupMetaEntry and tChainGroupMetaEntry["identityGate"] or VUHDO_getTemplateIdentityGate(tGroupDiagTemplate);
-				tCompound = tChainGroupMetaEntry and tChainGroupMetaEntry["isCompoundFilterString"] or VUHDO_isCompoundFilterStringTemplate(tGroupDiagTemplate);
+				tIsCompoundFilter = tChainGroupMetaEntry and tChainGroupMetaEntry["isCompoundFilterString"] or VUHDO_isCompoundFilterStringTemplate(tGroupDiagTemplate);
 				tShouldSuppress = VUHDO_isAuraDisplaySuppressed(tGroupDiagTemplate, {
 					["isDisconnected"] = sAuraDiagDisconnected,
 					["canApplyHelpfulIdentity"] = sAuraDiagCanApplyHelpfulIdentity,
@@ -834,24 +999,22 @@ do
 					["isAuraFilterRestricted"] = sAuraDiagAuraFilterRestricted,
 				});
 
-				VUHDO_auraDiagLine("chainGroup",
-					"g", tGroupIndex,
-					"key", tGroupKey,
-					"groupKey", tMetaGroupKey ~= tGroupKey and tMetaGroupKey or nil,
+				VUHDO_auraDiagEmitItem(2, format("Chain group %d [%s]", tGroupIndex, tostring(tGroupKey)),
+					"group key", tMetaGroupKey ~= tGroupKey and tMetaGroupKey or nil,
 					"filter", VUHDO_escapeAuraDiagFilterString(tGroupFilterString),
 					"candidates", tCandidateSummary,
-					"identityGate", tIdentityGate,
-					"compound", tCompound,
-					"suppress", tShouldSuppress and 1 or 0,
-					"enabled", tLastSyncedGroupEnabled and tLastSyncedGroupEnabled[tGroupKey],
-					"elem", tElemSize,
-					"live", tLiveSize ~= tElemSize and tLiveSize or nil,
-					"dispelFill", tGroupButtonSetup and tGroupButtonSetup["dispelFill"],
-					"dispelIcon", tGroupButtonSetup and tGroupButtonSetup["dispelIcon"],
-					"shadowValueMode", tGroupButtonSetup and tGroupButtonSetup["shadowValueMode"],
-					"rgba", VUHDO_auraDiagCompactColorTable(tStaticColor),
-					"mapMagicFill", tMagicFillRgba,
-					"mapMagicBacking", tMagicBackingRgba ~= tMagicFillRgba and tMagicBackingRgba or nil);
+					"identity gate", VUHDO_auraDiagGetIdentityGateName(tIdentityGate),
+					"+compound filter", tIsCompoundFilter,
+					"!suppressed", tShouldSuppress and true or false,
+					"!enabled", tLastSyncedGroupEnabled and tLastSyncedGroupEnabled[tGroupKey],
+					"element size", tElementSize,
+					"live size", tLiveSize ~= tElementSize and tLiveSize or nil,
+					"+dispel fill", tGroupButtonSetup and tGroupButtonSetup["dispelFill"],
+					"+dispel icon", tGroupButtonSetup and tGroupButtonSetup["dispelIcon"],
+					"shadow value mode", tGroupButtonSetup and tGroupButtonSetup["shadowValueMode"],
+					"colour", VUHDO_auraDiagCompactColorTable(tStaticColor),
+					"magic fill colour", tMagicFillRgba,
+					"magic backing colour", tMagicBackingRgba ~= tMagicFillRgba and tMagicBackingRgba or nil);
 
 				if tContainer and tGroupKey then
 					VUHDO_auraDiagEmitChainFrameRuns(tGroupIndex, tGroupKey, tContainer);
@@ -876,16 +1039,16 @@ do
 		tChainBaselineRgba = VUHDO_auraDiagCompactTextureRgba(tChainBaselineTexture);
 		tStoredBaselineRgba = VUHDO_auraDiagCompactColorTable(tStoredBaselineColor);
 
-		VUHDO_auraDiagLine("chainBaseline",
-			"ownsBackgroundFill", aContainerData["ownsBackgroundFill"],
-			"backgroundFillHidden", aContainerData["backgroundFillHidden"],
-			"lastSyncedEnabled", aContainerData["lastSyncedEnabled"],
-			"frameShown", tChainBaselineFrame and tChainBaselineFrame:IsShown(),
-			"texShown", tChainBaselineTexture and tChainBaselineTexture:IsShown(),
-			"maskPoints", tChainBaselineMask and tChainBaselineMask:GetNumPoints(),
-			"targetBarTexAlpha", tTargetAlpha,
-			"baselineRgba", tChainBaselineRgba,
-			"storedRgba", tStoredBaselineRgba);
+		VUHDO_auraDiagEmitItem(2, "Chain baseline",
+			"owns background fill", VUHDO_auraDiagDefaultToUnset(aContainerData["ownsBackgroundFill"]),
+			"background fill hidden", VUHDO_auraDiagDefaultToUnset(aContainerData["backgroundFillHidden"]),
+			"last synced enabled", VUHDO_auraDiagDefaultToUnset(aContainerData["lastSyncedEnabled"]),
+			"frame shown", tChainBaselineFrame and tChainBaselineFrame:IsShown(),
+			"texture shown", tChainBaselineTexture and tChainBaselineTexture:IsShown(),
+			"mask points", tChainBaselineMask and tChainBaselineMask:GetNumPoints(),
+			"target bar texture alpha", tTargetAlpha,
+			"baseline colour", tChainBaselineRgba,
+			"stored colour", tStoredBaselineRgba);
 
 		return;
 
@@ -911,9 +1074,15 @@ do
 	local tShadowBackground;
 	local tSublevelSlot;
 	local tStaticColor;
-	function VUHDO_auraDiagEmitOverlayShadowBar(aPrefix, aButtonName, aIndicatorKey, aEntryKey, aSlotKey, aShadowBar, aButtonSetup)
+	function VUHDO_auraDiagEmitOverlayShadowBar(aDepth, aLabel, aShadowBar, aButtonSetup)
 
 		if not aShadowBar then
+			return;
+		end
+
+		if not VUHDO_auraDiagIsObjectReadable(aShadowBar) then
+			VUHDO_auraDiagEmitItem(aDepth, aLabel, "", "unreadable");
+
 			return;
 		end
 
@@ -923,6 +1092,21 @@ do
 		tShadowTexture = aShadowBar:GetStatusBarTexture();
 		tShadowBackground = aShadowBar["ShadowBackground"];
 
+		if not VUHDO_auraDiagIsObjectReadable(tShadowTexture) then
+			tShadowTexture = nil;
+		end
+
+		if not VUHDO_auraDiagIsObjectReadable(tShadowBackground) then
+			tShadowBackground = nil;
+		end
+
+		tShadowTexLayer = nil;
+		tShadowTexSublevel = nil;
+		tShadowTexR = nil;
+		tShadowTexG = nil;
+		tShadowTexB = nil;
+		tShadowTexA = nil;
+
 		if tShadowTexture then
 			tShadowTexLayer, tShadowTexSublevel = tShadowTexture:GetDrawLayer();
 			tShadowTexR, tShadowTexG, tShadowTexB, tShadowTexA = tShadowTexture:GetVertexColor();
@@ -931,36 +1115,24 @@ do
 		tSublevelSlot = aButtonSetup and aButtonSetup["sublevelSlots"] and aButtonSetup["sublevelSlots"][2];
 		tStaticColor = aButtonSetup and aButtonSetup["staticColor"];
 
-		VUHDO_auraDiagLine(aPrefix,
-			"button", aButtonName,
-			"indicator", aIndicatorKey,
-			"entry", aEntryKey,
-			"slotKey", aSlotKey,
-			"isDuration", aShadowBar["isDuration"] and 1 or 0,
-			"shown", aShadowBar:IsShown(),
-			"frameLevel", aShadowBar:GetFrameLevel(),
-			"width", tShadowBarWidth,
-			"height", tShadowBarHeight,
-			"numPoints", aShadowBar:GetNumPoints(),
+		VUHDO_auraDiagEmitItem(aDepth, aLabel,
+			"+duration", aShadowBar["isDuration"],
+			"!shown", aShadowBar:IsShown(),
+			"frame level", aShadowBar:GetFrameLevel(),
+			"size", VUHDO_auraDiagCompactSize(tShadowBarWidth, tShadowBarHeight),
+			"points", aShadowBar:GetNumPoints(),
 			"value", tShadowBarValue,
-			"minValue", tShadowBarMin,
-			"maxValue", tShadowBarMax,
-			"texLayer", tShadowTexture and format("%s/%s", tostring(tShadowTexLayer), tostring(tShadowTexSublevel)),
-			"texR", tShadowTexR,
-			"texG", tShadowTexG,
-			"texB", tShadowTexB,
-			"texA", tShadowTexA,
-			"texShown", tShadowTexture and tShadowTexture:IsShown(),
-			"shadowBgShown", tShadowBackground and tShadowBackground:IsShown(),
-			"shadowValueMode", aButtonSetup and aButtonSetup["shadowValueMode"],
-			"staticColorR", tStaticColor and tStaticColor["R"],
-			"staticColorG", tStaticColor and tStaticColor["G"],
-			"staticColorB", tStaticColor and tStaticColor["B"],
-			"staticColorO", tStaticColor and tStaticColor["O"],
-			"barTexture", aButtonSetup and aButtonSetup["barTexture"],
-			"barInverted", aButtonSetup and aButtonSetup["barInverted"],
-			"subLayer", tSublevelSlot and tSublevelSlot["layer"],
-			"subSublevel", tSublevelSlot and tSublevelSlot["sublevel"]);
+			"min", tShadowBarMin,
+			"max", tShadowBarMax,
+			"texture layer", tShadowTexture and format("%s/%s", tostring(tShadowTexLayer), tostring(tShadowTexSublevel)) or nil,
+			"texture colour", VUHDO_auraDiagCompactRgba(tShadowTexR, tShadowTexG, tShadowTexB, tShadowTexA),
+			"!texture shown", tShadowTexture and tShadowTexture:IsShown(),
+			"!background shown", tShadowBackground and tShadowBackground:IsShown(),
+			"shadow value mode", aButtonSetup and aButtonSetup["shadowValueMode"],
+			"static colour", VUHDO_auraDiagCompactColorTable(tStaticColor),
+			"bar texture", aButtonSetup and aButtonSetup["barTexture"],
+			"!bar inverted", aButtonSetup and aButtonSetup["barInverted"],
+			"sublevel", tSublevelSlot and format("%s/%s", tostring(tSublevelSlot["layer"]), tostring(tSublevelSlot["sublevel"])) or nil);
 
 		return;
 
@@ -971,11 +1143,28 @@ end
 
 do
 	--
+	local tBarColors;
+	local function VUHDO_auraDiagEmitDispelOverlaySetup(aFilterString)
+
+		tBarColors = VUHDO_PANEL_SETUP and VUHDO_PANEL_SETUP["BAR_COLORS"];
+
+		VUHDO_auraDiagEmitItem(2, "Dispel overlay setup",
+			"show dispel overlay", tBarColors and tBarColors["showDispelOverlay"],
+			"indicator type", tBarColors and tBarColors["dispelIndicatorType"],
+			"filter", VUHDO_escapeAuraDiagFilterString(aFilterString));
+
+		return;
+
+	end
+
+
+
+	--
 	local tOverlayContainers;
 	local tSlotHostData;
 	local tSlotHostContainer;
 	local tSlotFrame;
-	local tSlotFrameReadable;
+	local tIsSlotFrameReadable;
 	local tFillTexture;
 	local tFillLayer;
 	local tFillSublevel;
@@ -988,8 +1177,6 @@ do
 	local tGroupFrameCount;
 	local tAuraFrame;
 	local tShouldSuppress;
-	local tBarColors;
-	local sEmpty = { };
 	local tIsShown;
 	local tIsEnabled;
 	local tIsVisible;
@@ -1006,33 +1193,32 @@ do
 	local tCandidateFilters;
 	local tHasStaticColor;
 	local tSlots;
-	local tSlot;
+	local tContainerButtonSetup;
 	local tTargetBarTexture;
 	local tTargetBarAlpha;
-	local tWarnParts;
-	local tWarnField;
+	local tWarnings;
 	local tSlotButtonSetup;
 	local tSlotStaticColor;
 	local tSlotSublevelSlot;
+	local tContainerSublevelSlot;
 	function VUHDO_dumpAuraOverlayDiagnostics(aButtonName)
 
 		tSlotHostData = VUHDO_OVERLAY_SLOT_HOSTS and VUHDO_OVERLAY_SLOT_HOSTS[aButtonName];
 		tSlotHostContainer = tSlotHostData and tSlotHostData["container"];
 
 		if tSlotHostContainer then
-			VUHDO_auraDiagLine("overlaySlotHost",
-				"button", aButtonName,
-				"slotCount", tSlotHostData["slotOrder"] and #tSlotHostData["slotOrder"] or 0,
-				"shown", tSlotHostContainer:IsShown(),
-				"enabled", tSlotHostContainer:IsEnabled(),
+			VUHDO_auraDiagEmitItem(1, "Overlay slot host",
+				"slots", tSlotHostData["slotOrder"] and #tSlotHostData["slotOrder"] or 0,
+				"!shown", tSlotHostContainer:IsShown(),
+				"!enabled", tSlotHostContainer:IsEnabled(),
 				"unit", tSlotHostContainer:GetUnit(),
-				"frameLevel", tSlotHostContainer:GetFrameLevel(),
-				"hostGated", tSlotHostData["lastHostGated"] and 1 or 0);
+				"frame level", tSlotHostContainer:GetFrameLevel(),
+				"+host gated", tSlotHostData["lastHostGated"]);
 
 			for tSlotKey, tSlotRecord in pairs(tSlotHostData["slotRecords"] or sEmpty) do
 				if VUHDO_auraDiagMatchesIndicator(tSlotRecord["indicatorKey"]) then
 					tSlotFrame = tSlotRecord["slotFrame"];
-					tSlotFrameReadable = tSlotFrame and not tSlotFrame:IsForbidden();
+					tIsSlotFrameReadable = VUHDO_auraDiagIsObjectReadable(tSlotFrame);
 					tShouldSuppress = VUHDO_isAuraDisplaySuppressed(tSlotRecord, {
 						["isDisconnected"] = sAuraDiagDisconnected,
 						["canApplyHelpfulIdentity"] = sAuraDiagCanApplyHelpfulIdentity,
@@ -1043,57 +1229,52 @@ do
 					tFillLayer = nil;
 					tFillSublevel = nil;
 
-					if tSlotFrameReadable and tSlotFrame["FillTexture"] then
+					if tIsSlotFrameReadable and tSlotFrame["FillTexture"] then
 						tFillTexture = tSlotFrame["FillTexture"];
-						tFillLayer, tFillSublevel = tFillTexture:GetDrawLayer();
+
+						if VUHDO_auraDiagIsObjectReadable(tFillTexture) then
+							tFillLayer, tFillSublevel = tFillTexture:GetDrawLayer();
+						else
+							tFillLayer = "unreadable";
+						end
 					end
 
 					tSlotButtonSetup = tSlotRecord["buttonSetup"];
 					tSlotStaticColor = tSlotButtonSetup and tSlotButtonSetup["staticColor"];
 					tSlotSublevelSlot = tSlotButtonSetup and tSlotButtonSetup["sublevelSlots"] and tSlotButtonSetup["sublevelSlots"][2];
 
-					VUHDO_auraDiagLine("overlaySlot",
-						"button", aButtonName,
-						"indicator", tSlotRecord["indicatorKey"],
-						"entry", tSlotRecord["entryKey"],
-						"slotKey", tSlotKey,
-						"shown", tSlotFrameReadable and tSlotFrame:IsShown(),
-						"filter", VUHDO_escapeAuraDiagFilterString(tSlotRecord["filterString"]),
-						"appliedFilter", VUHDO_escapeAuraDiagFilterString(tSlotRecord["appliedFilterString"]),
-						"candidates", VUHDO_auraDiagFormatCandidateSummary(tSlotRecord["candidateFilters"], nil),
-						"friendlyOnly", tSlotRecord["friendlyOnly"],
-						"hostileOnly", tSlotRecord["hostileOnly"],
-						"identityGate", tSlotRecord["identityGate"],
-						"compound", tSlotRecord["isCompoundFilterString"],
-						"suppress", tShouldSuppress and 1 or 0,
-						"appliedSuppress", tSlotRecord["appliedSuppress"] and 1 or 0,
-						"lastSyncedEnabled", tSlotHostData["lastSyncedSlotEnabled"] and tSlotHostData["lastSyncedSlotEnabled"][tSlotKey],
-						"fillLayer", tFillLayer and format("%s/%s", tostring(tFillLayer), tostring(tFillSublevel)),
-						"frameLevel", tSlotFrameReadable and tSlotFrame:GetFrameLevel(),
-						"forbidden", tSlotFrame and not tSlotFrameReadable and 1 or nil,
-						"auraGroupBarGlow", tSlotRecord["auraGroupBarGlow"] and 1 or 0,
-						"shadowValueMode", tSlotButtonSetup and tSlotButtonSetup["shadowValueMode"],
-						"staticColorR", tSlotStaticColor and tSlotStaticColor["R"],
-						"staticColorG", tSlotStaticColor and tSlotStaticColor["G"],
-						"staticColorB", tSlotStaticColor and tSlotStaticColor["B"],
-						"staticColorO", tSlotStaticColor and tSlotStaticColor["O"],
-						"barTexture", tSlotButtonSetup and tSlotButtonSetup["barTexture"],
-						"barInverted", tSlotButtonSetup and tSlotButtonSetup["barInverted"],
-						"subLayer", tSlotSublevelSlot and tSlotSublevelSlot["layer"],
-						"subSublevel", tSlotSublevelSlot and tSlotSublevelSlot["sublevel"]);
+					VUHDO_auraDiagEmitItem(1, format("Overlay slot %s / %s [%s]", tostring(tSlotRecord["indicatorKey"]), tostring(tSlotRecord["entryKey"]), tostring(tSlotKey)),
+						"!shown", tIsSlotFrameReadable and tSlotFrame:IsShown(),
+						"+forbidden", tSlotFrame and not tIsSlotFrameReadable,
+						"frame level", tIsSlotFrameReadable and tSlotFrame:GetFrameLevel(),
+						"fill layer", tFillLayer and (tFillSublevel and format("%s/%s", tostring(tFillLayer), tostring(tFillSublevel)) or tFillLayer),
+						"!suppressed", tShouldSuppress and true or false,
+						"+suppress applied", tSlotRecord["appliedSuppress"],
+						"last synced enabled", VUHDO_auraDiagDefaultToUnset(tSlotHostData["lastSyncedSlotEnabled"] and tSlotHostData["lastSyncedSlotEnabled"][tSlotKey]),
+						"+friendly only", tSlotRecord["friendlyOnly"],
+						"+hostile only", tSlotRecord["hostileOnly"],
+						"+bar glow", tSlotRecord["auraGroupBarGlow"]);
 
-					if tSlotFrameReadable and tSlotFrame["ShadowBar"] then
-						VUHDO_auraDiagEmitOverlayShadowBar("overlaySlotShadow", aButtonName, tSlotRecord["indicatorKey"],
-							tSlotRecord["entryKey"], tSlotKey, tSlotFrame["ShadowBar"], tSlotButtonSetup);
+					VUHDO_auraDiagEmitItem(2, "Filter",
+						"filter", VUHDO_escapeAuraDiagFilterString(tSlotRecord["filterString"]),
+						"applied filter", VUHDO_escapeAuraDiagFilterString(tSlotRecord["appliedFilterString"]),
+						"candidates", VUHDO_auraDiagFormatCandidateSummary(tSlotRecord["candidateFilters"], nil),
+						"identity gate", VUHDO_auraDiagGetIdentityGateName(tSlotRecord["identityGate"]),
+						"+compound filter", tSlotRecord["isCompoundFilterString"]);
+
+					VUHDO_auraDiagEmitItem(2, "Look",
+						"shadow value mode", tSlotButtonSetup and tSlotButtonSetup["shadowValueMode"],
+						"colour", VUHDO_auraDiagCompactColorTable(tSlotStaticColor),
+						"bar texture", tSlotButtonSetup and tSlotButtonSetup["barTexture"],
+						"!bar inverted", tSlotButtonSetup and tSlotButtonSetup["barInverted"],
+						"sublevel", tSlotSublevelSlot and format("%s/%s", tostring(tSlotSublevelSlot["layer"]), tostring(tSlotSublevelSlot["sublevel"])) or nil);
+
+					if tIsSlotFrameReadable and tSlotFrame["ShadowBar"] then
+						VUHDO_auraDiagEmitOverlayShadowBar(2, "Shadow bar", tSlotFrame["ShadowBar"], tSlotButtonSetup);
 					end
 
 					if tSlotRecord["indicatorKey"] == "DISPEL_OVERLAY" then
-						tBarColors = VUHDO_PANEL_SETUP and VUHDO_PANEL_SETUP["BAR_COLORS"];
-
-						VUHDO_auraDiagLine("dispelOverlay",
-							"showDispelOverlay", tBarColors and tBarColors["showDispelOverlay"],
-							"dispelIndicatorType", tBarColors and tBarColors["dispelIndicatorType"],
-							"filter", VUHDO_escapeAuraDiagFilterString(tSlotRecord["filterString"]));
+						VUHDO_auraDiagEmitDispelOverlaySetup(tSlotRecord["filterString"]);
 					end
 				end
 			end
@@ -1102,7 +1283,7 @@ do
 		tOverlayContainers = VUHDO_OVERLAY_CONTAINERS[aButtonName];
 
 		if not tOverlayContainers and not tSlotHostContainer then
-			VUHDO_auraDiagLine("overlays", "button", aButtonName, "count", 0);
+			VUHDO_auraDiagEmitItem(1, "Overlays", "", "none");
 
 			return;
 		end
@@ -1140,7 +1321,8 @@ do
 						tHasStaticColor = tContainerData["overlayStaticColor"] ~= nil;
 
 						tSlots = tContainerTemplate and tContainerTemplate["slots"];
-						tSlot = tSlots and tSlots[1] and tSlots[1]["buttonSetup"];
+						tContainerButtonSetup = tSlots and tSlots[1] and tSlots[1]["buttonSetup"];
+						tContainerSublevelSlot = tContainerButtonSetup and tContainerButtonSetup["sublevelSlots"] and tContainerButtonSetup["sublevelSlots"][1];
 
 						tTargetBar = tContainerData["overlayTargetBar"];
 
@@ -1152,37 +1334,35 @@ do
 							tTargetBarAlpha = nil;
 						end
 
-						tWarnParts = { };
+						tWarnings = { };
 
 						if tContainerAlpha ~= nil and not issecretvalue(tContainerAlpha) and tContainerAlpha ~= 1 then
-							tinsert(tWarnParts, "alpha");
+							tinsert(tWarnings, format("alpha %s", VUHDO_auraDiagFormatValue(tContainerAlpha)));
 						end
 
 						if tEffectiveAlpha ~= nil and not issecretvalue(tEffectiveAlpha) and tEffectiveAlpha ~= 1 then
-							tinsert(tWarnParts, "effAlpha");
+							tinsert(tWarnings, format("effective alpha %s", VUHDO_auraDiagFormatValue(tEffectiveAlpha)));
 						end
 
 						if tParentShown == false then
-							tinsert(tWarnParts, "parentShown");
+							tinsert(tWarnings, "parent hidden");
 						end
 
 						if tParentAlpha ~= nil and not issecretvalue(tParentAlpha) and tParentAlpha ~= 1 then
-							tinsert(tWarnParts, "parentAlpha");
+							tinsert(tWarnings, format("parent alpha %s", VUHDO_auraDiagFormatValue(tParentAlpha)));
 						end
 
 						if tParentClips then
-							tinsert(tWarnParts, "parentClips");
+							tinsert(tWarnings, "parent clips children");
 						end
 
 						if tContainerUnit and sAuraDiagUnit and tContainerUnit ~= sAuraDiagUnit then
-							tinsert(tWarnParts, "unit");
+							tinsert(tWarnings, format("container unit %s differs from dumped unit", tostring(tContainerUnit)));
 						end
 
 						if tIsVisible == false and tIsShown then
-							tinsert(tWarnParts, "visible");
+							tinsert(tWarnings, "shown but not visible");
 						end
-
-						tWarnField = #tWarnParts > 0 and tconcat(tWarnParts, ",") or nil;
 
 						tShouldSuppress = VUHDO_isAuraDisplaySuppressed(tContainerData, {
 							["isDisconnected"] = sAuraDiagDisconnected,
@@ -1191,79 +1371,78 @@ do
 							["isAuraFilterRestricted"] = sAuraDiagAuraFilterRestricted,
 						});
 
-						VUHDO_auraDiagLine("overlay",
-							"button", aButtonName,
-							"indicator", tIndicatorKey,
-							"entry", tEntryKey,
-							"shown", tIsShown,
-							"enabled", tIsEnabled,
-							"visible", tIsVisible,
-							"alpha", VUHDO_auraDiagCompactVal(tContainerAlpha),
+						VUHDO_auraDiagEmitItem(1, format("Overlay %s / %s", tostring(tIndicatorKey), tostring(tEntryKey)),
+							"!shown", tIsShown,
+							"!enabled", tIsEnabled,
+							"!visible", tIsVisible,
+							"alpha", tContainerAlpha,
 							"strata", tContainer:GetFrameStrata(),
 							"size", VUHDO_auraDiagCompactSize(tContainerWidth, tContainerHeight),
-							"parent", tParentName,
-							"warn", tWarnField,
-							"friendlyOnly", tContainerData["friendlyOnly"],
-							"hostileOnly", tContainerData["hostileOnly"],
-							"identityGate", tContainerData["identityGate"],
-							"suppress", tShouldSuppress and 1 or 0,
-							"lastSyncedEnabled", tContainerData["lastSyncedEnabled"],
-							"ownsBackgroundFill", tContainerData["ownsBackgroundFill"],
-							"backgroundFillHidden", tContainerData["backgroundFillHidden"],
-							"targetBarTexAlpha", tTargetBarAlpha,
+							"frame level", tContainer:GetFrameLevel(),
+							"parent", tParentName);
+
+						if #tWarnings > 0 then
+							VUHDO_auraDiagEmitItem(2, "Warnings", "", tconcat(tWarnings, ", "));
+						end
+
+						VUHDO_auraDiagEmitItem(2, "Filter",
 							"filter", VUHDO_escapeAuraDiagFilterString(tFilterString),
-							"hasStaticColor", tHasStaticColor and 1 or 0,
-							"candidates", VUHDO_auraDiagFormatCandidateSummary(tCandidateFilters, tSlot),
-							"shadowValueMode", tSlot and tSlot["shadowValueMode"],
-							"sublevelLayer", tSlot and tSlot["sublevelSlots"] and tSlot["sublevelSlots"][1] and tSlot["sublevelSlots"][1]["layer"],
-							"sublevel", tSlot and tSlot["sublevelSlots"] and tSlot["sublevelSlots"][1] and tSlot["sublevelSlots"][1]["sublevel"],
-							"buildSignature", tContainerData["buildSignature"],
-							"filterSignature", tContainerData["filterSignature"],
-							"frameLevel", tContainer:GetFrameLevel(),
-							"suppressed", tContainerData["groupsSuppressed"] and 1 or 0);
+							"candidates", VUHDO_auraDiagFormatCandidateSummary(tCandidateFilters, tContainerButtonSetup),
+							"identity gate", VUHDO_auraDiagGetIdentityGateName(tContainerData["identityGate"]),
+							"+friendly only", tContainerData["friendlyOnly"],
+							"+hostile only", tContainerData["hostileOnly"]);
+
+						VUHDO_auraDiagEmitItem(2, "State",
+							"!suppressed", tShouldSuppress and true or false,
+							"+groups suppressed", tContainerData["groupsSuppressed"],
+							"last synced enabled", VUHDO_auraDiagDefaultToUnset(tContainerData["lastSyncedEnabled"]),
+							"owns background fill", VUHDO_auraDiagDefaultToUnset(tContainerData["ownsBackgroundFill"]),
+							"background fill hidden", VUHDO_auraDiagDefaultToUnset(tContainerData["backgroundFillHidden"]),
+							"target bar texture alpha", tTargetBarAlpha);
+
+						VUHDO_auraDiagEmitItem(2, "Look",
+							"+static colour", tHasStaticColor,
+							"shadow value mode", tContainerButtonSetup and tContainerButtonSetup["shadowValueMode"],
+							"sublevel layer", tContainerSublevelSlot and tContainerSublevelSlot["layer"],
+							"sublevel", tContainerSublevelSlot and tContainerSublevelSlot["sublevel"]);
+
+						VUHDO_auraDiagEmitItem(2, "Signatures",
+							"build", tContainerData["buildSignature"],
+							"filter", tContainerData["filterSignature"]);
 
 						if tContainerTemplate and tContainerTemplate["isFillChain"] then
 							VUHDO_dumpFillChainDiagnostics(tContainerData, tContainerTemplate);
 						end
 
 						if tIndicatorKey == "DISPEL_OVERLAY" then
-							tBarColors = VUHDO_PANEL_SETUP and VUHDO_PANEL_SETUP["BAR_COLORS"];
-
-							VUHDO_auraDiagLine("dispelOverlay",
-								"showDispelOverlay", tBarColors and tBarColors["showDispelOverlay"],
-								"dispelIndicatorType", tBarColors and tBarColors["dispelIndicatorType"],
-								"filter", VUHDO_escapeAuraDiagFilterString(tFilterString));
+							VUHDO_auraDiagEmitDispelOverlaySetup(tFilterString);
 
 							tGroupKey = tContainerData["groupKeys"] and tContainerData["groupKeys"][1];
 
 							if tGroupKey then
 								tGroupFrameCount = tContainer:GetAuraGroupFrameCount(tGroupKey);
 
-								VUHDO_auraDiagLine("dispelOverlayFrames",
-									"groupKey", tGroupKey,
-									"frameCount", tGroupFrameCount);
+								VUHDO_auraDiagEmitItem(2, "Dispel overlay frames",
+									"group key", tGroupKey,
+									"frame count", tGroupFrameCount);
 
 								if sAuraDiagVerbose then
 									for tGroupFrameIndex = 1, tGroupFrameCount do
 										tAuraFrame = tContainer:GetAuraGroupFrame(tGroupKey, tGroupFrameIndex);
 
 										if tAuraFrame and tAuraFrame:CanBeAccessedInContext() then
-											VUHDO_auraDiagLine("dispelFrame", "i", tGroupFrameIndex,
-												"fillRgba", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["FillTexture"]),
-												"gradRgba", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["GradientTexture"]),
-												"borderRgba", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["BorderTexture"]),
-												"iconRgba", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["DispelIconTexture"]));
+											VUHDO_auraDiagEmitItem(3, format("Dispel frame %d", tGroupFrameIndex),
+												"fill colour", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["FillTexture"]),
+												"gradient colour", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["GradientTexture"]),
+												"border colour", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["BorderTexture"]),
+												"icon colour", VUHDO_auraDiagCompactTextureRgba(tAuraFrame["DispelIconTexture"]));
 										end
 									end
 								end
 							end
 						end
 					else
-						VUHDO_auraDiagLine("overlay",
-							"button", aButtonName,
-							"indicator", tIndicatorKey,
-							"entry", tEntryKey,
-							"container", "-");
+						VUHDO_auraDiagEmitItem(1, format("Overlay %s / %s", tostring(tIndicatorKey), tostring(tEntryKey)), "", "no container");
 					end
 				end
 			end
@@ -1289,7 +1468,7 @@ do
 	local tBackgroundBarValue;
 	local tBackgroundBarTexture;
 	local tBackgroundBarTextureAlpha;
-	function VUHDO_dumpBackgroundBarDiagnostics(aButton, aButtonName)
+	function VUHDO_dumpBackgroundBarDiagnostics(aButton)
 
 		if not aButton then
 			return;
@@ -1298,7 +1477,7 @@ do
 		tBackgroundBar = VUHDO_getHealthBar(aButton, 3);
 
 		if not tBackgroundBar then
-			VUHDO_auraDiagLine("backgroundBar", "button", aButtonName, "bar", "-");
+			VUHDO_auraDiagEmitItem(1, "Background bar", "", "none");
 
 			return;
 		end
@@ -1319,13 +1498,13 @@ do
 			tBackgroundBarEffectiveAlpha = nil;
 		end
 
-		VUHDO_auraDiagLine("backgroundBar", "button", aButtonName,
-			"shown", tBackgroundBarShown,
-			"rgba", VUHDO_auraDiagCompactRgba(tBackgroundBarR, tBackgroundBarG, tBackgroundBarB, tBackgroundBarA),
+		VUHDO_auraDiagEmitItem(1, "Background bar",
+			"!shown", tBackgroundBarShown,
+			"colour", VUHDO_auraDiagCompactRgba(tBackgroundBarR, tBackgroundBarG, tBackgroundBarB, tBackgroundBarA),
 			"value", tBackgroundBarValue,
 			"alpha", tBackgroundBarAlpha,
-			"effAlpha", tBackgroundBarEffectiveAlpha,
-			"texAlpha", tBackgroundBarTextureAlpha);
+			"effective alpha", tBackgroundBarEffectiveAlpha,
+			"texture alpha", tBackgroundBarTextureAlpha);
 
 		return;
 
@@ -1336,17 +1515,35 @@ end
 
 do
 	--
+	local function VUHDO_auraDiagCompareAnchorEntries(anEntryA, anEntryB)
+
+		if anEntryA["panels"][1] ~= anEntryB["panels"][1] then
+			return anEntryA["panels"][1] < anEntryB["panels"][1];
+		end
+
+		return anEntryA["anchor"] < anEntryB["anchor"];
+
+	end
+
+
+
+	--
 	local tPanelAnchors;
 	local tPanelAnchorSignatureMap;
-	local tPanelAnchorSigEntry;
+	local tPanelAnchorEntry;
+	local tPanelAnchorEntries;
 	local tPanelList;
 	local tPanelListStr;
 	local tSignature;
 	local tFilterString;
 	local tResolvedLayout;
+	local tPanelsWithoutAnchors;
+	local tGroupId;
 	function VUHDO_dumpAuraPanelAnchors()
 
 		tPanelAnchorSignatureMap = { };
+		tPanelAnchorEntries = { };
+		tPanelsWithoutAnchors = { };
 
 		for tPanelNum = 1, VUHDO_MAX_PANELS do
 			if VUHDO_isPanelVisible(tPanelNum) then
@@ -1368,49 +1565,58 @@ do
 								tostring(tResolvedLayout and tResolvedLayout["horizontalDir"] or "n/a"),
 								tostring(tResolvedLayout and tResolvedLayout["verticalDir"] or "n/a"));
 
-							tPanelAnchorSigEntry = tPanelAnchorSignatureMap[tSignature];
+							tPanelAnchorEntry = tPanelAnchorSignatureMap[tSignature];
 
-							if not tPanelAnchorSigEntry then
-								tPanelAnchorSigEntry = {
+							if not tPanelAnchorEntry then
+								tPanelAnchorEntry = {
 									["panels"] = { },
 									["anchor"] = tAnchorIndex,
 									["groupId"] = tAnchorConfig["groupId"],
 									["filter"] = tFilterString,
 									["maxDisplay"] = tAnchorConfig["maxDisplay"] or 5,
-									["isFixedLayout"] = tResolvedLayout and tResolvedLayout["isFixedLayout"] and 1 or 0,
+									["isFixedLayout"] = (tResolvedLayout and tResolvedLayout["isFixedLayout"]) and true or false,
 									["layoutAxis"] = tResolvedLayout and tResolvedLayout["layoutAxis"] or "n/a",
 									["horizontalDir"] = tResolvedLayout and tResolvedLayout["horizontalDir"] or "n/a",
 									["verticalDir"] = tResolvedLayout and tResolvedLayout["verticalDir"] or "n/a",
 								};
 
-								tPanelAnchorSignatureMap[tSignature] = tPanelAnchorSigEntry;
+								tPanelAnchorSignatureMap[tSignature] = tPanelAnchorEntry;
+								tinsert(tPanelAnchorEntries, tPanelAnchorEntry);
 							end
 
-							tPanelList = tPanelAnchorSigEntry["panels"];
+							tPanelList = tPanelAnchorEntry["panels"];
 							tPanelList[#tPanelList + 1] = tPanelNum;
 						end
 					end
 				else
-					VUHDO_auraDiagLine("panelAnchors", "panel", tPanelNum, "anchors", "-");
+					tinsert(tPanelsWithoutAnchors, tPanelNum);
 				end
 			end
 		end
 
-		for _, tPanelAnchorSigEntry in pairs(tPanelAnchorSignatureMap) do
-			table.sort(tPanelAnchorSigEntry["panels"]);
-			tPanelListStr = tconcat(tPanelAnchorSigEntry["panels"], ",");
+		if #tPanelsWithoutAnchors > 0 then
+			VUHDO_auraDiagEmitItem(1, format("Panels %s", tconcat(tPanelsWithoutAnchors, ",")), "", "no aura anchors");
+		end
 
-			VUHDO_auraDiagLine("panelAnchors",
-				"panels", tPanelListStr,
-				"anchor", tPanelAnchorSigEntry["anchor"],
-				"group", tPanelAnchorSigEntry["groupId"],
-				"groupName", tPanelAnchorSigEntry["groupId"] and format("\"%s\"", VUHDO_getAuraGroupDisplayName(tPanelAnchorSigEntry["groupId"])) or nil,
-				"filter", tPanelAnchorSigEntry["filter"],
-				"maxDisplay", tPanelAnchorSigEntry["maxDisplay"],
-				"isFixedLayout", tPanelAnchorSigEntry["isFixedLayout"],
-				"layoutAxis", tPanelAnchorSigEntry["layoutAxis"],
-				"horizontalDir", tPanelAnchorSigEntry["horizontalDir"],
-				"verticalDir", tPanelAnchorSigEntry["verticalDir"]);
+		for tCnt = 1, #tPanelAnchorEntries do
+			tsort(tPanelAnchorEntries[tCnt]["panels"]);
+		end
+
+		tsort(tPanelAnchorEntries, VUHDO_auraDiagCompareAnchorEntries);
+
+		for tCnt = 1, #tPanelAnchorEntries do
+			tPanelAnchorEntry = tPanelAnchorEntries[tCnt];
+			tPanelListStr = tconcat(tPanelAnchorEntry["panels"], ",");
+			tGroupId = tPanelAnchorEntry["groupId"];
+
+			VUHDO_auraDiagEmitItem(1, format("Panels %s / anchor %s", tPanelListStr, tostring(tPanelAnchorEntry["anchor"])),
+				"group", tGroupId and format("%s \"%s\"", tostring(tGroupId), tostring(VUHDO_getAuraGroupDisplayName(tGroupId))) or nil,
+				"filter", tPanelAnchorEntry["filter"],
+				"max display", tPanelAnchorEntry["maxDisplay"],
+				"!fixed layout", tPanelAnchorEntry["isFixedLayout"],
+				"axis", tPanelAnchorEntry["layoutAxis"],
+				"horizontal", tPanelAnchorEntry["horizontalDir"],
+				"vertical", tPanelAnchorEntry["verticalDir"]);
 		end
 
 		return;
@@ -1436,15 +1642,13 @@ do
 	local tCanColorGroup;
 	local tGroupId;
 	local tGroup;
-	local tResolved;
+	local tResolvedFilters;
 	local tButtons;
 	local tButtonName;
 	local tButtonAnchors;
 	local tContainer;
-	local tWidth;
-	local tHeight;
-	local tIsShown;
-	local tIsEnabled;
+	local tContainerWidth;
+	local tContainerHeight;
 	local tContainerUnit;
 	local tContainerTemplate;
 	local tGroups;
@@ -1463,7 +1667,7 @@ do
 	local tPrototypeCount;
 	local tBranchCandidateSummary;
 	local tBranchCount;
-	local tDroppedBranchKeys;
+	local tDroppedBranchSummary;
 	local tCanApplyHelpfulIdentity;
 	local tCanApplyHarmfulIdentity;
 	function VUHDO_dumpAuraDiagnostics(aUnit, anIndicatorKey, anIsVerbose)
@@ -1473,36 +1677,44 @@ do
 		sAuraDiagIndicator = anIndicatorKey;
 		sAuraDiagUnit = aUnit;
 
-		VUHDO_auraDiagLine("auraDiag", "section", "start", "unit", aUnit);
-		VUHDO_auraDiagLine("auraDiag",
-			"auraModeContainers", VUHDO_isAuraModeContainers(),
-			"auraDataRestricted", VUHDO_isAuraDataRestricted(),
-			"combatLockdown", InCombatLockdown(),
-			"forceAuraMode", VUHDO_FORCE_AURA_MODE == nil and "auto" or VUHDO_FORCE_AURA_MODE,
-			"forceRestricted", VUHDO_FORCE_AURA_DATA_RESTRICTED,
-			"secretsEnabled", VUHDO_SECRETS_ENABLED,
-			"overlayRebuildPending", VUHDO_OVERLAYS_REBUILD_PENDING,
-			"overlayConfigGeneration", VUHDO_getOverlayConfigGeneration(),
-			"containerBuilds", VUHDO_AURA_CONTAINER_METRICS["builds"]["container"] or 0,
-			"containerReleases", VUHDO_AURA_CONTAINER_METRICS["releases"]["container"] or 0,
-			"slotHostBuilds", VUHDO_AURA_CONTAINER_METRICS["builds"]["slotHost"] or 0,
-			"overlaySlotBuilds", VUHDO_AURA_CONTAINER_METRICS["builds"]["overlaySlot"] or 0);
+		VUHDO_auraDiagEmitHeader(format("Aura Diagnostics: %s%s%s", aUnit,
+			anIndicatorKey and format(", indicator %s", anIndicatorKey) or "",
+			sAuraDiagVerbose and ", verbose" or ""));
+
+		VUHDO_auraDiagEmitSection("Mode");
+
+		VUHDO_auraDiagEmitItem(1, "State",
+			"containers mode", VUHDO_isAuraModeContainers(),
+			"aura data restricted", VUHDO_isAuraDataRestricted(),
+			"in combat", InCombatLockdown(),
+			"secrets enabled", VUHDO_SECRETS_ENABLED);
+
+		VUHDO_auraDiagEmitItem(1, "Forced",
+			"aura mode", VUHDO_FORCE_AURA_MODE == nil and "auto" or VUHDO_FORCE_AURA_MODE,
+			"aura data restricted", VUHDO_FORCE_AURA_DATA_RESTRICTED);
 
 		tOverlayZeroPlanCount, tOverlayZeroPlanLastReason = VUHDO_getOverlayZeroPlanDiagnostics();
-
-		VUHDO_auraDiagLine("auraDiag",
-			"overlayZeroPlanCount", tOverlayZeroPlanCount or 0,
-			"overlayZeroPlanLastReason", tOverlayZeroPlanLastReason,
-			"pendingContainerBuilds", VUHDO_getPendingContainerBuildCount(),
-			"pendingOverlayBuilds", VUHDO_getPendingOverlayBuildCount());
-
 		tHasAnyOverlays, tIsAuraModeContainers, tIsAuraDataRestricted, tIsBarColorsDispelOverlayConfigured = VUHDO_getOverlayBuildGateState();
 
-		VUHDO_auraDiagLine("overlayGate",
-			"hasAnyOverlays", tHasAnyOverlays,
-			"auraModeContainers", tIsAuraModeContainers,
-			"auraDataRestricted", tIsAuraDataRestricted,
-			"showDispelOverlay", tIsBarColorsDispelOverlayConfigured);
+		VUHDO_auraDiagEmitItem(1, "Overlay gate",
+			"has overlays", tHasAnyOverlays,
+			"containers mode", tIsAuraModeContainers,
+			"aura data restricted", tIsAuraDataRestricted,
+			"dispel overlay configured", tIsBarColorsDispelOverlayConfigured);
+
+		VUHDO_auraDiagEmitItem(1, "Overlay builds",
+			"rebuild pending", VUHDO_OVERLAYS_REBUILD_PENDING and true or false,
+			"config generation", VUHDO_getOverlayConfigGeneration(),
+			"pending containers", VUHDO_getPendingContainerBuildCount(),
+			"pending overlays", VUHDO_getPendingOverlayBuildCount(),
+			"zero-plan count", tOverlayZeroPlanCount or 0,
+			"last zero-plan reason", tOverlayZeroPlanLastReason);
+
+		VUHDO_auraDiagEmitItem(1, "Build counts",
+			"containers", VUHDO_AURA_CONTAINER_METRICS["builds"]["container"] or 0,
+			"container releases", VUHDO_AURA_CONTAINER_METRICS["releases"]["container"] or 0,
+			"slot hosts", VUHDO_AURA_CONTAINER_METRICS["builds"]["slotHost"] or 0,
+			"overlay slots", VUHDO_AURA_CONTAINER_METRICS["builds"]["overlaySlot"] or 0);
 
 		VUHDO_rewriteAuraContainerGateState(aUnit);
 
@@ -1518,53 +1730,64 @@ do
 		sAuraDiagAuraFilterRestricted = tIsAuraFilterRestricted;
 		sAuraDiagDisconnected = tIsDisconnected and true or false;
 
-		VUHDO_auraDiagLine("gates",
+		VUHDO_auraDiagEmitSection(format("Unit gates: %s", aUnit));
+
+		VUHDO_auraDiagEmitItem(1, "Unit",
 			"exists", UnitExists(aUnit),
-			"canAssist4", VUHDO_formatAuraDiagValue(UnitCanAssist("player", aUnit, true, true)),
-			"groupMember", VUHDO_formatAuraDiagValue(UnitIsPlayerControlledOrGroupMember(aUnit)),
-			"canAttack", VUHDO_formatAuraDiagValue(UnitCanAttack("player", aUnit)),
-			"canApplyHelpfulIdentity", tCanApplyHelpfulIdentity,
-			"canApplyHarmfulIdentity", tCanApplyHarmfulIdentity,
-			"filterRestricted", tIsAuraFilterRestricted,
-			"disconnected", tIsDisconnected and 1 or 0,
 			"connected", tUnitInfo and tUnitInfo["connected"],
-			"visible", tUnitInfo and VUHDO_formatAuraDiagValue(tUnitInfo["visible"]),
-			"phaseReason", tPhaseReason);
+			"disconnected", tIsDisconnected and true or false,
+			"visible", tUnitInfo and tUnitInfo["visible"],
+			"phase reason", tPhaseReason);
+
+		VUHDO_auraDiagEmitItem(1, "Relation",
+			"can assist", UnitCanAssist("player", aUnit, true, true),
+			"group member", UnitIsPlayerControlledOrGroupMember(aUnit),
+			"can attack", UnitCanAttack("player", aUnit));
+
+		VUHDO_auraDiagEmitItem(1, "Aura gates",
+			"can apply helpful identity", tCanApplyHelpfulIdentity,
+			"can apply harmful identity", tCanApplyHarmfulIdentity,
+			"aura filter restricted", tIsAuraFilterRestricted);
 
 		tCanColorBarGroups = VUHDO_getCanColorBarGroups();
 
-		VUHDO_auraDiagLine("canColorBarGroups", "count", #tCanColorBarGroups);
+		VUHDO_auraDiagEmitSection(format("Bar colour groups (%d)", #tCanColorBarGroups));
 
 		for tGroupCnt = 1, #tCanColorBarGroups do
 			tCanColorGroup = tCanColorBarGroups[tGroupCnt];
 			tGroupId = tCanColorGroup["groupId"];
 			tGroup = VUHDO_getAuraGroup(tGroupId);
-			tResolved = tGroup and VUHDO_getAuraGroupResolvedFilters(tGroup);
-			tBranchCandidateSummary, tBranchCount, tDroppedBranchKeys = VUHDO_auraDiagFormatCandidateBranchSummary(tResolved);
+			tResolvedFilters = tGroup and VUHDO_getAuraGroupResolvedFilters(tGroup);
+			tBranchCandidateSummary, tBranchCount, tDroppedBranchSummary = VUHDO_auraDiagFormatCandidateBranchSummary(tResolvedFilters);
 
-			VUHDO_auraDiagLine("canColorBarGroup",
-				"i", tGroupCnt,
-				"groupId", tGroupId,
-				"name", format("\"%s\"", VUHDO_getAuraGroupDisplayName(tGroupId)),
+			VUHDO_auraDiagEmitItem(1, format("%d. \"%s\" [group %s]", tGroupCnt, tostring(VUHDO_getAuraGroupDisplayName(tGroupId)), tostring(tGroupId)),
 				"type", tGroup and (tGroup["type"] or VUHDO_AURA_GROUP_TYPE_FILTER),
-				"colorType", tCanColorGroup["colorType"],
-				"unitScope", tCanColorGroup["unitScope"] or VUHDO_AURA_GROUP_UNIT_SCOPE_BOTH,
-				"scopeMatched", tGroup and VUHDO_isAuraGroupInScopeForUnit(tCanColorGroup, aUnit) and 1 or 0,
-				"canColorBar", tCanColorGroup["canColorBar"],
-				"canGlowBar", tCanColorGroup["canGlowBar"],
-				"groupResolves", tGroup ~= nil and 1 or 0,
-				"expressible", tResolved and tResolved["expressible"],
-				"candidateBranches", tBranchCount,
-				"candidateBranchSummary", tBranchCandidateSummary,
-				"candidateBranchDropped", tDroppedBranchKeys);
+				"colour type", tCanColorGroup["colorType"],
+				"unit scope", tCanColorGroup["unitScope"] or VUHDO_AURA_GROUP_UNIT_SCOPE_BOTH,
+				"!in scope for unit", (tGroup and VUHDO_isAuraGroupInScopeForUnit(tCanColorGroup, aUnit)) and true or false,
+				"!can colour bar", tCanColorGroup["canColorBar"],
+				"!can glow bar", tCanColorGroup["canGlowBar"],
+				"!group resolves", tGroup ~= nil,
+				"!expressible", tResolvedFilters and tResolvedFilters["expressible"]);
+
+			VUHDO_auraDiagEmitItem(2, format("Candidates (%d branches)", tBranchCount), "", tBranchCandidateSummary);
+			VUHDO_auraDiagEmitItem(2, "Dropped", "", tDroppedBranchSummary);
 		end
 
+		VUHDO_auraDiagEmitSection("Panel anchors");
+
 		VUHDO_dumpAuraPanelAnchors();
+
+		if not sAuraDiagIndicator then
+			VUHDO_dumpAuraSoundDiagnostics(aUnit);
+		end
 
 		tButtons = VUHDO_getUnitButtonsSafe(aUnit);
 
 		if not tButtons or not next(tButtons) then
-			VUHDO_auraDiagLine("auraDiag", "section", "end", "reason", "noButtons");
+			VUHDO_auraDiagEmitSection("Buttons");
+			VUHDO_auraDiagEmitItem(1, "No unit buttons found for this unit");
+			VUHDO_auraDiagEmitHeader("End of Aura Diagnostics");
 
 			return;
 		end
@@ -1573,20 +1796,18 @@ do
 			tButtonName = tButton:GetName();
 
 			if tButtonName then
+				tPanelNum = VUHDO_BUTTON_CACHE[tButton];
 				tOverlayBuildKey = VUHDO_getOverlayBuildKeyForButton(tButtonName);
 				tOverlayConfigGeneration = VUHDO_getOverlayConfigGeneration();
 
-				VUHDO_auraDiagLine("button",
-					"name", tButtonName,
-					"overlayBuildKey", tOverlayBuildKey,
-					"overlayConfigGeneration", tOverlayConfigGeneration,
-					"buildKeyCurrent", tOverlayBuildKey == tOverlayConfigGeneration and 1 or 0);
+				VUHDO_auraDiagEmitSection(format("Button %s (panel %s)", tButtonName, tostring(tPanelNum)));
 
-				tPanelNum = VUHDO_BUTTON_CACHE[tButton];
+				VUHDO_auraDiagEmitItem(1, "Overlay build",
+					"key", tOverlayBuildKey,
+					"config generation", tOverlayConfigGeneration,
+					"+stale", tOverlayBuildKey ~= tOverlayConfigGeneration);
 
-				VUHDO_auraDiagLine("button",
-					"name", tButtonName,
-					"indicatorConfigPresent", tPanelNum and VUHDO_INDICATOR_CONFIG[tPanelNum] ~= nil and 1 or 0);
+				VUHDO_auraDiagEmitItem(1, "Indicator config", "", (tPanelNum and VUHDO_INDICATOR_CONFIG[tPanelNum] ~= nil) and "present" or "missing");
 
 				if tPanelNum and VUHDO_INDICATOR_CONFIG[tPanelNum] then
 					for tIndicatorKey, _ in pairs(VUHDO_INDICATOR_OVERLAY_TARGETS) do
@@ -1596,12 +1817,10 @@ do
 							if tIndicatorBouquetName and tIndicatorBouquetName ~= "" then
 								tPrototypeGeneration, tPrototypeCount = VUHDO_getOverlayPrototypeCacheDiagnostics(tPanelNum, tIndicatorKey, tIndicatorBouquetName);
 
-								VUHDO_auraDiagLine("overlayBouquet",
-									"button", tButtonName,
-									"indicator", tIndicatorKey,
-									"bouquet", tIndicatorBouquetName,
-									"prototypeGeneration", tPrototypeGeneration,
-									"prototypeCount", tPrototypeCount);
+								VUHDO_auraDiagEmitItem(1, format("Overlay bouquet %s", tIndicatorKey),
+									"bouquet", format("\"%s\"", tIndicatorBouquetName),
+									"prototype generation", tPrototypeGeneration,
+									"prototype count", tPrototypeCount);
 							end
 						end
 					end
@@ -1611,41 +1830,36 @@ do
 					if tBackgroundBouquetName and tBackgroundBouquetName ~= "" then
 						tBouquetActiveEntry = VUHDO_UNIT_AURA_BOUQUET_ACTIVE[aUnit] and VUHDO_UNIT_AURA_BOUQUET_ACTIVE[aUnit][tBackgroundBouquetName];
 
-						VUHDO_auraDiagLine("bouquetActive",
-							"button", tButtonName,
-							"bouquet", tBackgroundBouquetName,
-							"active", tBouquetActiveEntry == true and 1 or 0);
+						VUHDO_auraDiagEmitItem(1, "Background bouquet",
+							"bouquet", format("\"%s\"", tBackgroundBouquetName),
+							"!active", tBouquetActiveEntry == true);
 					end
 				end
 
 				tButtonAnchors = VUHDO_AURA_CONTAINERS[tButtonName];
 
 				if not tButtonAnchors then
-					VUHDO_auraDiagLine("button", "name", tButtonName, "containers", "-");
+					VUHDO_auraDiagEmitItem(1, "Anchors", "", "none");
 				else
 					for tAnchorIndex, tContainerData in pairs(tButtonAnchors) do
 						tContainer = tContainerData and tContainerData["container"];
 
 						if tContainer then
-							tWidth, tHeight = tContainer:GetSize();
-							tIsShown = tContainer:IsShown();
-							tIsEnabled = tContainer:IsEnabled();
+							tContainerWidth, tContainerHeight = tContainer:GetSize();
 							tContainerUnit = tContainer:GetUnit();
 							tContainerTemplate = tContainerData["containerTemplate"];
 							tGroups = tContainerTemplate and tContainerTemplate["groups"];
 							tSlots = tContainerTemplate and tContainerTemplate["slots"];
 
-							VUHDO_auraDiagLine("buttonContainer",
-								"button", tButtonName,
-								"anchor", tAnchorIndex,
-								"shown", tIsShown,
-								"enabled", tIsEnabled,
+							VUHDO_auraDiagEmitItem(1, format("Anchor %s", tostring(tAnchorIndex)),
+								"!shown", tContainer:IsShown(),
+								"!enabled", tContainer:IsEnabled(),
 								"unit", tContainerUnit,
-								"size", VUHDO_auraDiagCompactSize(tWidth, tHeight),
-								"lastSyncedUnit", tContainerData["lastSyncedUnit"],
-								"lastSyncedRestricted", tContainerData["lastSyncedRestricted"],
-								"containerSuppressed", tContainerData["lastContainerSuppressed"] and 1 or 0,
-								"suppressed", tContainerData["groupsSuppressed"] and 1 or 0);
+								"size", VUHDO_auraDiagCompactSize(tContainerWidth, tContainerHeight),
+								"last synced unit", tContainerData["lastSyncedUnit"],
+								"last synced restricted", tContainerData["lastSyncedRestricted"],
+								"+container suppressed", tContainerData["lastContainerSuppressed"],
+								"+groups suppressed", tContainerData["groupsSuppressed"]);
 
 							tGroupTemplateRefs = tContainerData["groupTemplateRefs"];
 							tGroupKeys = tContainerData["groupKeys"];
@@ -1657,44 +1871,37 @@ do
 									if tTemplateRef then
 										tShouldSuppress = VUHDO_isAuraDisplaySuppressed(tTemplateRef);
 
-										VUHDO_auraDiagLine("containerGroup",
-											"i", tGroupCnt,
-											"key", tGroupKeys and tGroupKeys[tGroupCnt],
+										VUHDO_auraDiagEmitItem(2, format("Group %d [%s]", tGroupCnt, tostring(tGroupKeys and tGroupKeys[tGroupCnt])),
 											"filter", VUHDO_escapeAuraDiagFilterString(tTemplateRef["template"] and tTemplateRef["template"]["filterString"]),
 											"candidates", VUHDO_auraDiagFormatCandidateSummary(tTemplateRef["template"] and tTemplateRef["template"]["candidateFilters"], nil),
-											"identityGate", tTemplateRef["identityGate"],
-											"compound", tTemplateRef["isCompoundFilterString"],
-											"suppress", tShouldSuppress);
+											"identity gate", VUHDO_auraDiagGetIdentityGateName(tTemplateRef["identityGate"]),
+											"+compound filter", tTemplateRef["isCompoundFilterString"],
+											"!suppressed", tShouldSuppress and true or false);
 									end
 								end
 							elseif tGroups then
-								for tGroupIndex, tGroup in ipairs(tGroups) do
-									VUHDO_auraDiagLine("containerGroup",
-										"i", tGroupIndex,
-										"key", tGroup["key"],
-										"layoutIndex", tGroup["layout"] and tGroup["layout"]["layoutIndex"],
-										"filter", VUHDO_escapeAuraDiagFilterString(tGroup["filterString"]),
-										"candidates", VUHDO_auraDiagFormatCandidateSummary(tGroup["candidateFilters"], nil),
-										"maxFrames", tGroup["maxFrameCount"]);
+								for tGroupIndex, tContainerGroup in ipairs(tGroups) do
+									VUHDO_auraDiagEmitItem(2, format("Group %d [%s]", tGroupIndex, tostring(tContainerGroup["key"])),
+										"layout index", tContainerGroup["layout"] and tContainerGroup["layout"]["layoutIndex"],
+										"filter", VUHDO_escapeAuraDiagFilterString(tContainerGroup["filterString"]),
+										"candidates", VUHDO_auraDiagFormatCandidateSummary(tContainerGroup["candidateFilters"], nil),
+										"max frames", tContainerGroup["maxFrameCount"]);
 								end
 							end
 
 							VUHDO_dumpAuraContainerSlotDiagnostics(tButtonName, tAnchorIndex, tContainerData, tSlots, aUnit);
 						else
-							VUHDO_auraDiagLine("buttonContainer",
-								"button", tButtonName,
-								"anchor", tAnchorIndex,
-								"container", "-");
+							VUHDO_auraDiagEmitItem(1, format("Anchor %s", tostring(tAnchorIndex)), "", "no container");
 						end
 					end
 				end
 
 				VUHDO_dumpAuraOverlayDiagnostics(tButtonName);
-				VUHDO_dumpBackgroundBarDiagnostics(tButton, tButtonName);
+				VUHDO_dumpBackgroundBarDiagnostics(tButton);
 			end
 		end
 
-		VUHDO_auraDiagLine("auraDiag", "section", "end");
+		VUHDO_auraDiagEmitHeader("End of Aura Diagnostics");
 
 		return;
 

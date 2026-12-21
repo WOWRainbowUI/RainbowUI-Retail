@@ -197,7 +197,7 @@ local function VUHDO_fillCustomInfo(aUnit)
 		tInfo["hasSecretClass"] = issecretvalue(tClassName);
 
 		if tInfo["hasSecretClass"] then
-			tInfo["blizzardClassColor"] = VUHDO_getBlizzardClassColorMixin(tClassName);
+			tInfo["blizzardClassColor"] = VUHDO_getBlizzardClassColorMixin(tClassName, tInfo["blizzardClassColor"]);
 		else
 			tInfo["blizzardClassColor"] = nil;
 		end

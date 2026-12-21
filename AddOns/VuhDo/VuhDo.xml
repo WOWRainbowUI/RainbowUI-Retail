@@ -18,6 +18,7 @@
 	<Script file="VuhDoReadyCheck.lua" />
 	<Script file="VuhDoUnitEventHandler.lua" />
 	<Script file="VuhDoEventHandler.lua" />
+	<Script file="VuhDoDebugOutput.lua" />
 	<Script file="VuhDoAuraColors.lua" />
 	<Script file="VuhDoDebuffs.lua" />
 	<Script file="VuhDoBouquetValidatorsSpellTrace.lua" />

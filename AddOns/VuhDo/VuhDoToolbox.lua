@@ -42,6 +42,7 @@ local floor = floor;
 local pairs = pairs;
 local next = next;
 local type = type;
+local pcall = pcall;
 local abs = abs;
 local GetAuraDataBySlot = C_UnitAuras and C_UnitAuras.GetAuraDataBySlot;
 local GetAuraDataBySpellName = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName;
@@ -2260,7 +2261,7 @@ end
 
 
 --
-function VUHDO_playSoundFile(aSound)
+function VUHDO_playSoundFile(aSound, aChannel)
 
 	if (aSound and (aSound == "Interface\\Quiet.ogg" or aSound == "Interface\\Quiet.mp3")) then
 		-- sweep and reset any sound settings referencing the old 'none' LSM default	
@@ -2290,7 +2291,7 @@ function VUHDO_playSoundFile(aSound)
 		return true;
 	end
 
-	local tSuccess, tError = pcall(PlaySoundFile, aSound);
+	local tSuccess, tError = pcall(PlaySoundFile, aSound, aChannel or VUHDO_DEFAULT_SOUND_CHANNEL);
 
 	if not tSuccess then
 		VUHDO_Msg(format(VUHDO_I18N_PLAY_SOUND_FILE_ERR, aSound, tError));

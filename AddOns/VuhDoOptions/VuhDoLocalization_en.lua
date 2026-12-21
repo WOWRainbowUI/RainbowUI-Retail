@@ -775,8 +775,8 @@ VUHDO_I18N_TT.K720 = "Check to orient aura bars vertically instead of horizontal
 VUHDO_I18N_TT.K721 = "Check to rotate the bar fill direction by 180 degrees.";
 VUHDO_I18N_TT.K722 = "Check to invert the bar fill direction.";
 VUHDO_I18N_TT.K723 = "Check to reserve fixed slots for auras based on max columns and rows. Without fixed slots some bouquets can show more than one icon.";
-VUHDO_I18N_TT.K724 = "Click to configure the font for stack count text.";
-VUHDO_I18N_TT.K725 = "Click to configure the font for timer text.";
+VUHDO_I18N_TT.K724 = "Click to configure the stack count text.";
+VUHDO_I18N_TT.K725 = "Click to configure the timer text.";
 VUHDO_I18N_TT.K726 = "Click to remove this entry from the list.";
 VUHDO_I18N_TT.K727 = "Click to move this entry up in the list.";
 VUHDO_I18N_TT.K728 = "Click to move this entry down in the list.";
@@ -829,7 +829,7 @@ VUHDO_I18N_TT.K774 = "Fade icon when remaining duration is at or below this thre
 VUHDO_I18N_TT.K775 = "Override flash on low setting for this spell (On/Default/Off).";
 VUHDO_I18N_TT.K776 = "Flash icon when remaining duration is at or below this threshold.";
 VUHDO_I18N_TT.K777 = "Live preview of how the icon will appear with current settings.";
-VUHDO_I18N_TT.K778 = "Play this sound when a new aura matching this group is detected on a unit.";
+VUHDO_I18N_TT.K778 = "Play this sound when an aura matching this group is added to a unit.";
 VUHDO_I18N_TT.K779 = "Select a LibOrbitGlow style for the unit button border when this aura group is active.";
 VUHDO_I18N_TT.K780 = "Click to set the glow color for custom color types. My Dispels and All Dispels use debuff colors.";
 VUHDO_I18N_TT.K781 = "Click to open spell entry settings.";
@@ -977,6 +977,18 @@ VUHDO_I18N_TT.K923 = "Setup sharing / communication properties for transmitting 
 VUHDO_I18N_TT.K924 = "Enable data sharing to be able to receive profile etc. data from other VuhDo users.";
 VUHDO_I18N_TT.K925 = "Maximum number of auras to display.";
 VUHDO_I18N_TT.K926 = "Check to show auras in exact list order when Fixed Slots is off.";
+VUHDO_I18N_TT.K927 = "Timer text is shown only when the remaining duration is below this value.";
+VUHDO_I18N_TT.K930 = "Select how timer text is shown.";
+VUHDO_I18N_TT.K931 = "Select how timer text is shown. Default inherits from the aura anchor.";
+VUHDO_I18N_TT.K932 = "Click to configure the timer text mode and threshold for this anchor.";
+VUHDO_I18N_TT.K933 = "Select how timer text is shown. Global inherits from Colors > Auras.";
+VUHDO_I18N_TT.K934 = "Click to set sounds that play when a matching aura is added, gains stacks or is removed.";
+VUHDO_I18N_TT.K935 = "Click to set sounds that play when a matching aura is added, gains stacks or is removed.\n\n|cffff8800Filter groups cannot play sounds in restricted content (Mythic+, raid encounters, rated PvP).|r";
+VUHDO_I18N_TT.K936 = "Play this sound when an aura matching this group gains stacks.";
+VUHDO_I18N_TT.K937 = "Play this sound when an aura matching this group is removed from a unit.";
+VUHDO_I18N_TT.K938 = "Minimum time in seconds between plays of the same sound for this group.";
+VUHDO_I18N_TT.K939 = "Sound channel used to play the sounds of this group.";
+VUHDO_I18N_TT.K940 = "Override the group's sound for this spell. Default uses the group's sound. Off plays no sound for this spell.";
 
 -- TBCC game version specific strings (tooltip IDs begin at K900)
 
@@ -1907,3 +1919,24 @@ VUHDO_I18N_RESET_DEFAULT_KEY_LAYOUTS_QUESTION = "Are you sure that you want to r
 VUHDO_I18N_IMPORT_STRING_PASTED = "[ %d characters pasted ]";
 
 VUHDO_I18N_AURA_GROUP_STRICT_ORDER = "Strict\nOrder";
+
+VUHDO_I18N_AURA_TIMER_THRESHOLD = "Timer Threshold";
+VUHDO_I18N_DURATION_MODE = "Timer Mode";
+VUHDO_I18N_THRESHOLD = "Threshold";
+VUHDO_I18N_AURA_TIMER_TEXT = "Timer\nText";
+VUHDO_I18N_AURA_STACKS_TEXT = "Stacks\nText";
+VUHDO_I18N_AURA_TIMER_MODE = "Timer\nMode";
+VUHDO_I18N_TIMER_SETTINGS = "Timer Settings";
+
+VUHDO_I18N_SOUNDS = "Sounds";
+VUHDO_I18N_AURA_SOUND_ADDED = "Aura added";
+VUHDO_I18N_AURA_SOUND_STACKS = "Stacks increased";
+VUHDO_I18N_AURA_SOUND_REMOVED = "Aura removed";
+VUHDO_I18N_AURA_SOUND_THROTTLE = "Throttle";
+VUHDO_I18N_AURA_SOUND_CHANNEL = "Channel";
+VUHDO_I18N_AURA_SOUND_CHANNEL_MASTER = "Master";
+VUHDO_I18N_AURA_SOUND_CHANNEL_SFX = "Sound Effects";
+VUHDO_I18N_AURA_SOUND_CHANNEL_MUSIC = "Music";
+VUHDO_I18N_AURA_SOUND_CHANNEL_AMBIENCE = "Ambience";
+VUHDO_I18N_AURA_SOUND_CHANNEL_DIALOG = "Dialog";
+VUHDO_I18N_AURA_SOUND_OFF = "Off";

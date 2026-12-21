@@ -12,6 +12,7 @@ local ceil = math.ceil;
 local min = math.min;
 local max = math.max;
 local xpcall = xpcall;
+local geterrorhandler = geterrorhandler;
 
 local InCombatLockdown = InCombatLockdown;
 local RemovePrivateAuraAnchor = C_UnitAuras and C_UnitAuras.RemovePrivateAuraAnchor;
@@ -2714,6 +2715,8 @@ end
 --
 local tRedrawErrorStack;
 local function VUHDO_deferredRedrawErrorHandler(anError)
+
+	geterrorhandler()(anError);
 
 	tRedrawErrorStack = debugstack(1, 20, 3);
 

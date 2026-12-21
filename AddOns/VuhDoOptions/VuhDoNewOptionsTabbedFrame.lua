@@ -92,64 +92,131 @@ end
 
 
 
---
-function VUHDO_tabbedPanelOkayClicked(aButton)
-	if InCombatLockdown() then
-		VUHDO_Msg(VUHDO_I18N_OPTIONS_CANNOT_SAVE_IN_COMBAT, 1, 0.4, 0.4);
+do
+	--
+	local function VUHDO_areValuesEqual(aValue, anotherValue)
 
-		return;
-	end
+		if type(aValue) ~= "table" or type(anotherValue) ~= "table" then
+			if type(aValue) == "number" and type(anotherValue) == "number" then
+				return format("%0.4f", aValue) == format("%0.4f", anotherValue);
+			end
 
-	VUHDO_B_CONFIG = nil;
-	VUHDO_B_INDICATOR_CONFIG = nil;
-	VUHDO_B_PANEL_SETUP = nil;
-	VUHDO_B_SPELL_ASSIGNMENTS = nil;
-	VUHDO_B_BUFF_SETTINGS = nil;
-	VUHDO_B_SPELL_CONFIG = nil;
-	VUHDO_B_SPELLS_KEYBOARD = nil;
-	VUHDO_B_BOUQUETS = nil;
-	VUHDO_B_POWER_TYPE_COLORS = nil;
-	VUHDO_B_BUFF_ORDER = nil;
-	VUHDO_B_HOSTILE_SPELL_ASSIGNMENTS = nil;
-	VUHDO_B_USER_CLASS_COLORS = nil;
-	VUHDO_B_USER_CLASS_GRADIENT_COLORS = nil;
-	VUHDO_B_AURA_IGNORE_LIST = nil;
-
-	VUHDO_initKeyboardMacros();
-	VUHDO_fixHotSettings();
-	VUHDO_initFromSpellbook();
-	VUHDO_registerAllBouquets(false);
-
-	VUHDO_clearUndefinedModelEntries();
-	VUHDO_rewritePanelModels();
-
-	local _, tProfile = VUHDO_getProfileNamedCompressed(VUHDO_CONFIG["CURRENT_PROFILE"]);
-	if (VUHDO_CURRENT_PROFILE == "") then
-		VUHDO_CONFIG["CURRENT_PROFILE"] = "";
-	elseif (tProfile ~= nil and tProfile["LOCKED"]) then
-		VUHDO_Msg(format(VUHDO_I18N_PROFILE_LOCKED_NOT_SAVED, tProfile["NAME"]));
-	else
-		local tSkinsPanel = _G["VuhDoNewOptionsToolsSkins"];
-
-		if tSkinsPanel and VUHDO_isAutoProfilesModified() then
-			VUHDO_skinsSaveAutoProfileButtonEnablement(tSkinsPanel, VUHDO_CONFIG["CURRENT_PROFILE"]);
-			VUHDO_resetAutoProfilesModified();
+			return aValue == anotherValue;
 		end
 
-		VUHDO_saveCurrentProfile();
-		VUHDO_CURRENT_PROFILE = VUHDO_CONFIG["CURRENT_PROFILE"];
+		for tKey, tValue in pairs(aValue) do
+			if not VUHDO_areValuesEqual(tValue, anotherValue[tKey]) then
+				return false;
+			end
+		end
+
+		for tKey in pairs(anotherValue) do
+			if aValue[tKey] == nil then
+				return false;
+			end
+		end
+
+		return true;
+
 	end
 
-	VUHDO_invalidateBindingCodeCache();
-	VUHDO_initAllBurstCaches();
-	VUHDO_trimSpellAssignments(VUHDO_SPELL_ASSIGNMENTS);
-	VUHDO_trimSpellAssignments(VUHDO_HOSTILE_SPELL_ASSIGNMENTS);
-	VUHDO_reloadUI(true);
 
-	VUHDO_MAY_DEBUFF_ANIM = true;
-	VuhDoNewOptionsTabbedFrame:Hide();
 
-	VUHDO_timeReloadUI(3);
+	--
+	local tBackupPanelSetup;
+	local tBackupConfig;
+	local tBackupAnchors;
+	local function VUHDO_isAuraConfigChanged()
+
+		if not VUHDO_SPELL_CONFIG["IS_LOAD_AURAS"] or not VUHDO_B_PANEL_SETUP or not VUHDO_B_CONFIG then
+			return false;
+		end
+
+		tBackupPanelSetup = VUHDO_decompressIfCompressed(VUHDO_B_PANEL_SETUP);
+		tBackupConfig = VUHDO_decompressIfCompressed(VUHDO_B_CONFIG);
+
+		for tPanelNum = 1, VUHDO_MAX_PANELS do
+			tBackupAnchors = tBackupPanelSetup[tPanelNum] and tBackupPanelSetup[tPanelNum]["AURA_ANCHORS"];
+
+			if not VUHDO_areValuesEqual(VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"], tBackupAnchors) then
+				return true;
+			end
+		end
+
+		return not VUHDO_areValuesEqual(VUHDO_CONFIG["AURA_GROUPS"], tBackupConfig["AURA_GROUPS"])
+			or not VUHDO_areValuesEqual(VUHDO_CONFIG["AURA_GROUP_DISABLED"], tBackupConfig["AURA_GROUP_DISABLED"]);
+
+	end
+
+
+
+	--
+	local tIsAuraConfigChanged;
+	local tProfile;
+	local tSkinsPanel;
+	function VUHDO_tabbedPanelOkayClicked(aButton)
+		if InCombatLockdown() then
+			VUHDO_Msg(VUHDO_I18N_OPTIONS_CANNOT_SAVE_IN_COMBAT, 1, 0.4, 0.4);
+
+			return;
+		end
+
+		VUHDO_trimSpellAssignments(VUHDO_SPELL_ASSIGNMENTS);
+		VUHDO_trimSpellAssignments(VUHDO_HOSTILE_SPELL_ASSIGNMENTS);
+
+		tIsAuraConfigChanged = VUHDO_isAuraConfigChanged();
+
+		VUHDO_B_CONFIG = nil;
+		VUHDO_B_INDICATOR_CONFIG = nil;
+		VUHDO_B_PANEL_SETUP = nil;
+		VUHDO_B_SPELL_ASSIGNMENTS = nil;
+		VUHDO_B_BUFF_SETTINGS = nil;
+		VUHDO_B_SPELL_CONFIG = nil;
+		VUHDO_B_SPELLS_KEYBOARD = nil;
+		VUHDO_B_BOUQUETS = nil;
+		VUHDO_B_POWER_TYPE_COLORS = nil;
+		VUHDO_B_BUFF_ORDER = nil;
+		VUHDO_B_HOSTILE_SPELL_ASSIGNMENTS = nil;
+		VUHDO_B_USER_CLASS_COLORS = nil;
+		VUHDO_B_USER_CLASS_GRADIENT_COLORS = nil;
+		VUHDO_B_AURA_IGNORE_LIST = nil;
+
+		VUHDO_initKeyboardMacros();
+		VUHDO_fixHotSettings();
+		VUHDO_initFromSpellbook();
+		VUHDO_registerAllBouquets(false);
+
+		VUHDO_clearUndefinedModelEntries();
+		VUHDO_rewritePanelModels();
+
+		_, tProfile = VUHDO_getProfileNamedCompressed(VUHDO_CONFIG["CURRENT_PROFILE"]);
+		if (VUHDO_CURRENT_PROFILE == "") then
+			VUHDO_CONFIG["CURRENT_PROFILE"] = "";
+		elseif (tProfile ~= nil and tProfile["LOCKED"]) then
+			VUHDO_Msg(format(VUHDO_I18N_PROFILE_LOCKED_NOT_SAVED, tProfile["NAME"]));
+		else
+			tSkinsPanel = _G["VuhDoNewOptionsToolsSkins"];
+
+			if tSkinsPanel and VUHDO_isAutoProfilesModified() then
+				VUHDO_skinsSaveAutoProfileButtonEnablement(tSkinsPanel, VUHDO_CONFIG["CURRENT_PROFILE"]);
+				VUHDO_resetAutoProfilesModified();
+			end
+
+			VUHDO_saveCurrentProfile();
+			VUHDO_CURRENT_PROFILE = VUHDO_CONFIG["CURRENT_PROFILE"];
+		end
+
+		VUHDO_saveOptionsToSelectedKeyLayout(tIsAuraConfigChanged);
+
+		VUHDO_invalidateBindingCodeCache();
+		VUHDO_initAllBurstCaches();
+		VUHDO_reloadUI(true);
+
+		VUHDO_MAY_DEBUFF_ANIM = true;
+		VuhDoNewOptionsTabbedFrame:Hide();
+
+		VUHDO_timeReloadUI(3);
+	end
 end
 
 

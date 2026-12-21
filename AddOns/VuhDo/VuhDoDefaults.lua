@@ -2483,6 +2483,8 @@ VUHDO_DEFAULT_AURA_DEFAULTS = {
 	["rangeFade"] = true,
 	["colorOnPandemic"] = false,
 	["flashOnPandemic"] = false,
+	["timerThreshold"] = 10,
+	["durationMode"] = VUHDO_SPELL_DURATION_MODE_THRESHOLD,
 };
 
 
@@ -2993,6 +2995,8 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 		["rangeFade"] = 2,
 		["colorOnPandemic"] = 2,
 		["flashOnPandemic"] = 2,
+		["timerThreshold"] = 10,
+		["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT,
 		["colorMode"] = "default",
 		["iconType"] = 1,
 		["stackType"] = 1,
@@ -3051,6 +3055,8 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 		["rangeFade"] = 2,
 		["colorOnPandemic"] = 2,
 		["flashOnPandemic"] = 2,
+		["timerThreshold"] = 10,
+		["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT,
 		["colorMode"] = "default",
 		["iconType"] = 1,
 		["stackType"] = 1,
@@ -3106,6 +3112,8 @@ VUHDO_DEFAULT_AURA_ANCHORS = {
 		["dispelBorder"] = 2,
 		["colorOnPandemic"] = 2,
 		["flashOnPandemic"] = 2,
+		["timerThreshold"] = 10,
+		["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT,
 		["colorMode"] = "default",
 		["iconType"] = 1,
 		["stackType"] = 1,

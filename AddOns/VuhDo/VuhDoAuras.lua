@@ -53,7 +53,12 @@ local VUHDO_refreshListBouquetsForUnit;
 local VUHDO_isAuraDataRestricted;
 local VUHDO_isAuraModeContainers;
 local VUHDO_needsUnitAuraEvent;
-local VUHDO_checkAuraGroupSounds;
+local VUHDO_checkAuraGroupSoundsAdded;
+local VUHDO_checkAuraGroupSoundsUpdated;
+local VUHDO_checkAuraGroupSoundsRemoved;
+local VUHDO_rebuildAuraSoundTracking;
+local VUHDO_needsAuraSoundTracking;
+local VUHDO_auraGroupHasAnySound;
 local VUHDO_getPlayerDispelTypeNames;
 local VUHDO_getPlayerPurgeDispelTypeNames;
 local VUHDO_shouldDropRestrictedAuraEvent;
@@ -92,7 +97,7 @@ local VUHDO_ACTIVE_AURA_FILTERS = VUHDO_ACTIVE_AURA_FILTERS;
 VUHDO_AURA_SPELL_TO_BOUQUETS = VUHDO_AURA_SPELL_TO_BOUQUETS or { };
 local VUHDO_AURA_SPELL_TO_BOUQUETS = VUHDO_AURA_SPELL_TO_BOUQUETS;
 
-VUHDO_AURA_MIGRATION_VERSION = 12;
+VUHDO_AURA_MIGRATION_VERSION = 14;
 local VUHDO_AURA_MIGRATION_VERSION = VUHDO_AURA_MIGRATION_VERSION;
 
 VUHDO_AURA_GROUP_COLOR_OFF = 1;
@@ -288,7 +293,12 @@ do
 		VUHDO_isAuraDataRestricted = _G["VUHDO_isAuraDataRestricted"];
 		VUHDO_isAuraModeContainers = _G["VUHDO_isAuraModeContainers"];
 		VUHDO_needsUnitAuraEvent = _G["VUHDO_needsUnitAuraEvent"];
-		VUHDO_checkAuraGroupSounds = _G["VUHDO_checkAuraGroupSounds"];
+		VUHDO_checkAuraGroupSoundsAdded = _G["VUHDO_checkAuraGroupSoundsAdded"];
+		VUHDO_checkAuraGroupSoundsUpdated = _G["VUHDO_checkAuraGroupSoundsUpdated"];
+		VUHDO_checkAuraGroupSoundsRemoved = _G["VUHDO_checkAuraGroupSoundsRemoved"];
+		VUHDO_rebuildAuraSoundTracking = _G["VUHDO_rebuildAuraSoundTracking"];
+		VUHDO_needsAuraSoundTracking = _G["VUHDO_needsAuraSoundTracking"];
+		VUHDO_auraGroupHasAnySound = _G["VUHDO_auraGroupHasAnySound"];
 		VUHDO_getPlayerDispelTypeNames = _G["VUHDO_getPlayerDispelTypeNames"];
 		VUHDO_getPlayerPurgeDispelTypeNames = _G["VUHDO_getPlayerPurgeDispelTypeNames"];
 		VUHDO_shouldDropRestrictedAuraEvent = _G["VUHDO_shouldDropRestrictedAuraEvent"];
@@ -907,7 +917,7 @@ do
 			if tGroup["enabled"] ~= false then
 				tEffectiveColorType = tGroup["colorType"] or VUHDO_AURA_GROUP_COLOR_OFF;
 
-				if tEffectiveColorType >= VUHDO_AURA_GROUP_COLOR_DISPEL or (tGroup["sound"] and tGroup["sound"] ~= "") then
+				if tEffectiveColorType >= VUHDO_AURA_GROUP_COLOR_DISPEL or VUHDO_auraGroupHasAnySound(tGroup) then
 					tActiveGroupIds[tGroupId] = true;
 				end
 			end
@@ -918,7 +928,7 @@ do
 				if tGroup["enabled"] ~= false and not (VUHDO_CONFIG["AURA_GROUP_DISABLED"] and VUHDO_CONFIG["AURA_GROUP_DISABLED"][tGroupId]) then
 					tEffectiveColorType = tGroup["colorType"] or VUHDO_AURA_GROUP_COLOR_OFF;
 
-					if tEffectiveColorType >= VUHDO_AURA_GROUP_COLOR_DISPEL or (tGroup["sound"] and tGroup["sound"] ~= "") then
+					if tEffectiveColorType >= VUHDO_AURA_GROUP_COLOR_DISPEL or VUHDO_auraGroupHasAnySound(tGroup) then
 						tActiveGroupIds[tGroupId] = true;
 					end
 				end
@@ -1744,6 +1754,63 @@ end
 
 do
 	--
+	local tTimerThreshold;
+	function VUHDO_resolveAuraTimerThreshold(anAnchorDurationMode, anAnchorTimerThreshold)
+
+		tTimerThreshold = anAnchorDurationMode == VUHDO_SPELL_DURATION_MODE_THRESHOLD and anAnchorTimerThreshold;
+
+		if not tTimerThreshold then
+			tTimerThreshold = ((VUHDO_PANEL_SETUP or sEmpty)["AURA_DEFAULTS"] or sEmpty)["timerThreshold"] or VUHDO_DEFAULT_AURA_DEFAULTS["timerThreshold"];
+		end
+
+		return tTimerThreshold - 0.01;
+
+	end
+end
+
+
+
+--
+function VUHDO_resolveAuraDurationMode(anAnchorDurationMode)
+
+	if anAnchorDurationMode and anAnchorDurationMode ~= VUHDO_SPELL_DURATION_MODE_INHERIT then
+		return anAnchorDurationMode;
+	end
+
+	return ((VUHDO_PANEL_SETUP or sEmpty)["AURA_DEFAULTS"] or sEmpty)["durationMode"] or VUHDO_DEFAULT_AURA_DEFAULTS["durationMode"];
+
+end
+
+
+
+--
+function VUHDO_getAuraListEntryTimerThreshold(anEntry)
+
+	if anEntry["durationMode"] == VUHDO_SPELL_DURATION_MODE_THRESHOLD and anEntry["timerThreshold"] then
+		return anEntry["timerThreshold"] - 0.01;
+	end
+
+	return nil;
+
+end
+
+
+
+--
+function VUHDO_getAuraListEntryDurationMode(anEntry)
+
+	if anEntry["durationMode"] == VUHDO_SPELL_DURATION_MODE_INHERIT then
+		return nil;
+	end
+
+	return anEntry["durationMode"];
+
+end
+
+
+
+do
+	--
 	local tCachedData;
 	local tAuraInstanceId;
 	local tSpellId;
@@ -2244,7 +2311,25 @@ function VUHDO_onUnitAura(aUnit, aUpdateInfo)
 
 		if aUpdateInfo and aUpdateInfo["addedAuras"] then
 			for _, tAura in pairs(aUpdateInfo["addedAuras"]) do
-				VUHDO_checkAuraGroupSounds(aUnit, tAura);
+				VUHDO_checkAuraGroupSoundsAdded(aUnit, tAura);
+			end
+		end
+
+		if VUHDO_needsAuraSoundTracking() then
+			if not aUpdateInfo or aUpdateInfo["isFullUpdate"] then
+				VUHDO_rebuildAuraSoundTracking(aUnit);
+			else
+				if aUpdateInfo["updatedAuraInstanceIDs"] then
+					for _, tAuraInstanceId in pairs(aUpdateInfo["updatedAuraInstanceIDs"]) do
+						VUHDO_checkAuraGroupSoundsUpdated(aUnit, VUHDO_getAuraDataByInstanceId(aUnit, tAuraInstanceId));
+					end
+				end
+
+				if aUpdateInfo["removedAuraInstanceIDs"] then
+					for _, tAuraInstanceId in pairs(aUpdateInfo["removedAuraInstanceIDs"]) do
+						VUHDO_checkAuraGroupSoundsRemoved(aUnit, tAuraInstanceId);
+					end
+				end
 			end
 		end
 
@@ -2445,7 +2530,7 @@ do
 			return;
 		end
 
-		VUHDO_checkAuraGroupSounds(aUnit, anAuraData);
+		VUHDO_checkAuraGroupSoundsAdded(aUnit, anAuraData);
 
 		if VUHDO_UNIT_BUTTONS_PANEL[aUnit] then
 			for tPanelNum, _ in pairs(VUHDO_UNIT_BUTTONS_PANEL[aUnit]) do
@@ -3487,6 +3572,198 @@ end
 
 do
 	--
+	local tDurationMode;
+	local tTimerThreshold;
+	local tEntryDurationMode;
+	local tEntryTimerThreshold;
+	local tHasSpellEntry;
+	local function VUHDO_getCommonSpellEntryTimerSettings(aGroup)
+
+		if not aGroup or aGroup["type"] ~= VUHDO_AURA_GROUP_TYPE_LIST then
+			return nil, nil;
+		end
+
+		tDurationMode = nil;
+		tTimerThreshold = nil;
+		tHasSpellEntry = false;
+
+		for _, tEntry in ipairs(aGroup["entries"] or sEmpty) do
+			if tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_SPELL then
+				tEntryDurationMode = tEntry["durationMode"];
+				tEntryTimerThreshold = tEntry["timerThreshold"];
+
+				if not tHasSpellEntry then
+					tHasSpellEntry = true;
+
+					tDurationMode = tEntryDurationMode;
+					tTimerThreshold = tEntryTimerThreshold;
+				elseif tDurationMode ~= tEntryDurationMode or tTimerThreshold ~= tEntryTimerThreshold then
+					return nil, nil;
+				end
+			end
+		end
+
+		return tDurationMode, tTimerThreshold;
+
+	end
+
+
+
+	--
+	local tPanelSetup;
+	local tAuraGroups;
+	local tAnchors;
+	local tCommonDurationMode;
+	local tCommonTimerThreshold;
+	function VUHDO_migrateAuraAnchorTimerSettings()
+
+		tPanelSetup = _G["VUHDO_PANEL_SETUP"];
+
+		if not tPanelSetup then
+			return;
+		end
+
+		tAuraGroups = (_G["VUHDO_CONFIG"] or sEmpty)["AURA_GROUPS"] or sEmpty;
+
+		for tPanelNum = 1, VUHDO_MAX_PANELS do
+			tAnchors = tPanelSetup[tPanelNum] and tPanelSetup[tPanelNum]["AURA_ANCHORS"];
+
+			for _, tAnchor in pairs(tAnchors or sEmpty) do
+				tCommonDurationMode, tCommonTimerThreshold = VUHDO_getCommonSpellEntryTimerSettings(tAuraGroups[tAnchor["groupId"]]);
+
+				if tAnchor["durationMode"] == nil then
+					if tCommonDurationMode == VUHDO_SPELL_DURATION_MODE_FULL or tCommonDurationMode == VUHDO_SPELL_DURATION_MODE_ALIVE then
+						tAnchor["durationMode"] = tCommonDurationMode;
+					elseif tCommonDurationMode == VUHDO_SPELL_DURATION_MODE_THRESHOLD and tCommonTimerThreshold
+						and tCommonTimerThreshold ~= _G["VUHDO_DEFAULT_AURA_DEFAULTS"]["timerThreshold"] then
+						tAnchor["durationMode"] = VUHDO_SPELL_DURATION_MODE_THRESHOLD;
+						tAnchor["timerThreshold"] = tCommonTimerThreshold;
+					else
+						tAnchor["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT;
+					end
+				end
+
+				if tAnchor["timerThreshold"] == nil then
+					tAnchor["timerThreshold"] = _G["VUHDO_DEFAULT_AURA_DEFAULTS"]["timerThreshold"];
+				end
+			end
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tAuraGroups;
+	function VUHDO_migrateAuraSpellEntryTimerSettings()
+
+		tAuraGroups = (_G["VUHDO_CONFIG"] or sEmpty)["AURA_GROUPS"] or sEmpty;
+
+		for _, tGroup in pairs(tAuraGroups) do
+			for _, tEntry in ipairs(tGroup["entries"] or sEmpty) do
+				if tEntry["entryType"] == VUHDO_AURA_LIST_ENTRY_SPELL and tEntry["durationMode"] == VUHDO_SPELL_DURATION_MODE_THRESHOLD
+					and tEntry["timerThreshold"] == _G["VUHDO_DEFAULT_AURA_DEFAULTS"]["timerThreshold"] then
+					tEntry["durationMode"] = VUHDO_SPELL_DURATION_MODE_INHERIT;
+				end
+			end
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
+	local tGroupId;
+	local tGroup;
+	local tIsChanged;
+	local function VUHDO_clearAuraAnchorsHotListFixedSlots(aAuraAnchors, aAuraGroups, aDefaultGroups)
+
+		tIsChanged = false;
+
+		for _, tAnchor in pairs(aAuraAnchors or sEmpty) do
+			tGroupId = tAnchor["groupId"];
+
+			if tAnchor["fixedSlots"] and ("MY_HOTS" == tGroupId or "ALL_HOTS" == tGroupId) then
+				tGroup = aAuraGroups[tGroupId] or aDefaultGroups[tGroupId];
+
+				if tGroup and tGroup["type"] == VUHDO_AURA_GROUP_TYPE_LIST then
+					tAnchor["fixedSlots"] = false;
+
+					tIsChanged = true;
+				end
+			end
+		end
+
+		return tIsChanged;
+
+	end
+
+
+
+	--
+	local tPanelSetup;
+	local tAuraGroups;
+	local tDefaultGroups;
+	local tProfilePanelSetup;
+	local tLayoutAnchors;
+	local tIsProfileChanged;
+	function VUHDO_migrateAuraAnchorHotListFixedSlots()
+
+		tPanelSetup = _G["VUHDO_PANEL_SETUP"];
+
+		if not tPanelSetup then
+			return;
+		end
+
+		tAuraGroups = (_G["VUHDO_CONFIG"] or sEmpty)["AURA_GROUPS"] or sEmpty;
+		tDefaultGroups = _G["VUHDO_DEFAULT_AURA_GROUPS"] or sEmpty;
+
+		for tPanelNum = 1, VUHDO_MAX_PANELS do
+			VUHDO_clearAuraAnchorsHotListFixedSlots((tPanelSetup[tPanelNum] or sEmpty)["AURA_ANCHORS"], tAuraGroups, tDefaultGroups);
+		end
+
+		for _, tProfile in pairs(_G["VUHDO_PROFILES"] or sEmpty) do
+			tProfilePanelSetup = VUHDO_decompressIfCompressed(tProfile["PANEL_SETUP"]) or sEmpty;
+			tIsProfileChanged = false;
+
+			for tPanelNum = 1, VUHDO_MAX_PANELS do
+				if VUHDO_clearAuraAnchorsHotListFixedSlots((tProfilePanelSetup[tPanelNum] or sEmpty)["AURA_ANCHORS"], tAuraGroups, tDefaultGroups) then
+					tIsProfileChanged = true;
+				end
+			end
+
+			if tIsProfileChanged and "string" == type(tProfile["PANEL_SETUP"]) then
+				tProfile["PANEL_SETUP"] = VUHDO_compressTable(tProfilePanelSetup);
+			end
+		end
+
+		for _, tLayout in pairs(_G["VUHDO_SPELL_LAYOUTS"] or sEmpty) do
+			for tPanelNum, tStoredAnchors in pairs(tLayout["AURAS"] or sEmpty) do
+				tLayoutAnchors = VUHDO_decompressOrCopy(tStoredAnchors);
+
+				if VUHDO_clearAuraAnchorsHotListFixedSlots(tLayoutAnchors, tAuraGroups, tDefaultGroups) then
+					tLayout["AURAS"][tPanelNum] = VUHDO_compressTable(tLayoutAnchors);
+				end
+			end
+		end
+
+		return;
+
+	end
+end
+
+
+
+do
+	--
 	local tDebuff;
 	local tAuraAnchors;
 	local tPoint;
@@ -4063,8 +4340,14 @@ do
 			VUHDO_migrateAuraIgnoreListInvalidKeys();
 		end
 
-		if tCurrentMigrationVersion < 12 then
+		if tCurrentMigrationVersion < 13 then
 			VUHDO_migrateAuraDefaultsMissingKeys();
+			VUHDO_migrateAuraAnchorTimerSettings();
+			VUHDO_migrateAuraSpellEntryTimerSettings();
+		end
+
+		if tCurrentMigrationVersion < 14 then
+			VUHDO_migrateAuraAnchorHotListFixedSlots();
 		end
 
 		tPanelSetup["AURA_MIGRATION_VERSION"] = VUHDO_AURA_MIGRATION_VERSION;

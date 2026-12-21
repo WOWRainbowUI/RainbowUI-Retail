@@ -168,7 +168,8 @@ local VUHDO_customizeIconText;
 local VUHDO_resolveAuraTriState;
 local VUHDO_isAuraDataRestricted;
 local VUHDO_isAuraModeContainers;
-local VUHDO_resolveGroupTimerSettings;
+local VUHDO_resolveAuraTimerThreshold;
+local VUHDO_resolveAuraDurationMode;
 local VUHDO_startAuraButtonGlow;
 local VUHDO_getDispelTypeColorMap;
 local VUHDO_getDispelTypeColorMapOpaque;
@@ -405,7 +406,7 @@ do
 			return sAuraTimerFormatterFull;
 		end
 
-		tTimerThreshold = aTimerThreshold or 9.99;
+		tTimerThreshold = aTimerThreshold or VUHDO_resolveAuraTimerThreshold(nil, nil);
 		tFormatter = sAuraTimerFormattersByThreshold[tTimerThreshold];
 
 		if not tFormatter then
@@ -454,7 +455,7 @@ do
 			tColorCurve:AddPoint(0, CreateColor(1, 1, 1, 0));
 			tColorCurve:AddPoint(0.1, CreateColor(1, 0.2, 0.2, 1));
 			tColorCurve:AddPoint(4.9, CreateColor(1, 1, 1, 1));
-			tColorCurve:AddPoint((aTimerThreshold or 9.99) + 0.01, CreateColor(1, 1, 1, 0));
+			tColorCurve:AddPoint((aTimerThreshold or VUHDO_resolveAuraTimerThreshold(nil, nil)) + 0.01, CreateColor(1, 1, 1, 0));
 
 			sAuraTimerColorCurvesByThreshold[aTimerThreshold] = tColorCurve;
 		end
@@ -505,6 +506,21 @@ end
 
 
 --
+function VUHDO_applyAliveTimeButtonSetup(aButtonSetup)
+
+	aButtonSetup["durationMode"] = VUHDO_SPELL_DURATION_MODE_ALIVE;
+
+	if aButtonSetup["durationText"] then
+		aButtonSetup["durationTextOptions"] = VUHDO_getAuraDurationTextOptions(VUHDO_SPELL_DURATION_MODE_ALIVE, aButtonSetup["timerThreshold"]);
+	end
+
+	return;
+
+end
+
+
+
+--
 function VUHDO_auraContainerInitLocalOverrides()
 
 	VUHDO_PANEL_SETUP = _G["VUHDO_PANEL_SETUP"];
@@ -537,7 +553,8 @@ function VUHDO_auraContainerInitLocalOverrides()
 	VUHDO_resolveAuraTriState = _G["VUHDO_resolveAuraTriState"];
 	VUHDO_isAuraDataRestricted = _G["VUHDO_isAuraDataRestricted"];
 	VUHDO_isAuraModeContainers = _G["VUHDO_isAuraModeContainers"];
-	VUHDO_resolveGroupTimerSettings = _G["VUHDO_resolveGroupTimerSettings"];
+	VUHDO_resolveAuraTimerThreshold = _G["VUHDO_resolveAuraTimerThreshold"];
+	VUHDO_resolveAuraDurationMode = _G["VUHDO_resolveAuraDurationMode"];
 	VUHDO_startAuraButtonGlow = _G["VUHDO_startAuraButtonGlow"];
 	VUHDO_getDispelTypeColorMap = _G["VUHDO_getDispelTypeColorMap"];
 	VUHDO_getDispelTypeColorMapOpaque = _G["VUHDO_getDispelTypeColorMapOpaque"];
@@ -5067,12 +5084,13 @@ local tIconType;
 local tIsColorPandemic;
 local tIsFlashPandemic;
 local tPandemicColor;
-function VUHDO_buildAnchorButtonSetup(anAnchorConfig, aPixelWidth, aPixelHeight, anIsBar, aGroup, aBarWidth, aBarHeight)
+function VUHDO_buildAnchorButtonSetup(anAnchorConfig, aPixelWidth, aPixelHeight, anIsBar, aBarWidth, aBarHeight)
 
 	tDispelBorder = VUHDO_resolveAuraTriState(anAnchorConfig["dispelBorder"], "dispelBorder");
 	tShowTooltip = VUHDO_resolveAuraTriState(anAnchorConfig["showTooltip"], "showTooltip");
 
-	tDurationMode, tTimerThreshold = VUHDO_resolveGroupTimerSettings(aGroup);
+	tDurationMode = VUHDO_resolveAuraDurationMode(anAnchorConfig["durationMode"]);
+	tTimerThreshold = VUHDO_resolveAuraTimerThreshold(anAnchorConfig["durationMode"], anAnchorConfig["timerThreshold"]);
 
 	tIconType = anAnchorConfig["iconType"] or 1;
 

@@ -231,52 +231,109 @@ function VUHDO_keyLayoutApplyOnClick(aButton)
 end
 
 
---
-local tPreviousLayout;
-function VUHDO_saveKeyLayoutCallback(aDecision)
-	if (VUHDO_YES == aDecision) then
-		tPreviousLayout = VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT] or { };
+do
+	--
+	local function VUHDO_buildKeyLayoutFire()
 
-		VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT] = {
-			["NAME"] = VUHDO_CURR_LAYOUT, 
-			["MOUSE"] = VUHDO_compressTable(VUHDO_SPELL_ASSIGNMENTS),
-			["HOSTILE_MOUSE"] = VUHDO_compressTable(VUHDO_HOSTILE_SPELL_ASSIGNMENTS),
-			["KEYS"] = VUHDO_compressTable(VUHDO_SPELLS_KEYBOARD),
-			["FIRE"] = {
-				["T1"] = VUHDO_SPELL_CONFIG["IS_FIRE_TRINKET_1"],
-				["T2"] = VUHDO_SPELL_CONFIG["IS_FIRE_TRINKET_2"],
-				["I1"] = VUHDO_SPELL_CONFIG["IS_FIRE_CUSTOM_1"],
-				["I2"] = VUHDO_SPELL_CONFIG["IS_FIRE_CUSTOM_2"],
-				["I1N"] = VUHDO_SPELL_CONFIG["FIRE_CUSTOM_1_SPELL"],
-				["I2N"] = VUHDO_SPELL_CONFIG["FIRE_CUSTOM_2_SPELL"],
-				["T3"] = VUHDO_SPELL_CONFIG["IS_FIRE_GLOVES"],
-				["I1U"] = VUHDO_SPELL_CONFIG["custom1Unit"],
-				["I2U"] = VUHDO_SPELL_CONFIG["custom2Unit"],
-			},
-			["AURAS"] = { },
-			["DEFAULT_ID"] = tPreviousLayout["DEFAULT_ID"],
-			["DEFAULT_VERSION"] = tPreviousLayout["DEFAULT_VERSION"],
-			["DEFAULT_ANCHORS_VERSION"] = tPreviousLayout["DEFAULT_ANCHORS_VERSION"],
-			["AURA_GROUPS"] = VUHDO_compressTable(VUHDO_CONFIG["AURA_GROUPS"]),
-			["AURA_GROUP_DISABLED"] = VUHDO_compressTable(VUHDO_CONFIG["AURA_GROUP_DISABLED"]),
+		return {
+			["T1"] = VUHDO_SPELL_CONFIG["IS_FIRE_TRINKET_1"],
+			["T2"] = VUHDO_SPELL_CONFIG["IS_FIRE_TRINKET_2"],
+			["I1"] = VUHDO_SPELL_CONFIG["IS_FIRE_CUSTOM_1"],
+			["I2"] = VUHDO_SPELL_CONFIG["IS_FIRE_CUSTOM_2"],
+			["I1N"] = VUHDO_SPELL_CONFIG["FIRE_CUSTOM_1_SPELL"],
+			["I2N"] = VUHDO_SPELL_CONFIG["FIRE_CUSTOM_2_SPELL"],
+			["T3"] = VUHDO_SPELL_CONFIG["IS_FIRE_GLOVES"],
+			["I1U"] = VUHDO_SPELL_CONFIG["custom1Unit"],
+			["I2U"] = VUHDO_SPELL_CONFIG["custom2Unit"],
 		};
 
+	end
+
+
+
+	--
+	local function VUHDO_saveAurasToKeyLayout(aLayout)
+
+		aLayout["AURAS"] = { };
+
 		for tPanelNum = 1, VUHDO_MAX_PANELS do
-			VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT]["AURAS"][tPanelNum] = VUHDO_compressTable(VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"]);
+			aLayout["AURAS"][tPanelNum] = VUHDO_compressTable(VUHDO_PANEL_SETUP[tPanelNum]["AURA_ANCHORS"]);
 		end
 
-		VUHDO_SPEC_LAYOUTS["selected"] = VUHDO_CURR_LAYOUT;
+		aLayout["AURA_GROUPS"] = VUHDO_compressTable(VUHDO_CONFIG["AURA_GROUPS"]);
+		aLayout["AURA_GROUP_DISABLED"] = VUHDO_compressTable(VUHDO_CONFIG["AURA_GROUP_DISABLED"]);
+		aLayout["ANCHORS"] = nil;
 
-		if VUHDO_IS_DEFAULT_LAYOUT then
-			VUHDO_DEFAULT_LAYOUT = VUHDO_CURR_LAYOUT;
-		elseif VUHDO_DEFAULT_LAYOUT == VUHDO_CURR_LAYOUT then
-			VUHDO_DEFAULT_LAYOUT = nil;
+		return;
+
+	end
+
+
+
+	--
+	local tPreviousLayout;
+	function VUHDO_saveKeyLayoutCallback(aDecision)
+		if (VUHDO_YES == aDecision) then
+			tPreviousLayout = VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT] or { };
+
+			VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT] = {
+				["NAME"] = VUHDO_CURR_LAYOUT,
+				["MOUSE"] = VUHDO_compressTable(VUHDO_SPELL_ASSIGNMENTS),
+				["HOSTILE_MOUSE"] = VUHDO_compressTable(VUHDO_HOSTILE_SPELL_ASSIGNMENTS),
+				["KEYS"] = VUHDO_compressTable(VUHDO_SPELLS_KEYBOARD),
+				["FIRE"] = VUHDO_buildKeyLayoutFire(),
+				["DEFAULT_ID"] = tPreviousLayout["DEFAULT_ID"],
+				["DEFAULT_VERSION"] = tPreviousLayout["DEFAULT_VERSION"],
+				["DEFAULT_ANCHORS_VERSION"] = tPreviousLayout["DEFAULT_ANCHORS_VERSION"],
+			};
+
+			VUHDO_saveAurasToKeyLayout(VUHDO_SPELL_LAYOUTS[VUHDO_CURR_LAYOUT]);
+
+			VUHDO_SPEC_LAYOUTS["selected"] = VUHDO_CURR_LAYOUT;
+
+			if VUHDO_IS_DEFAULT_LAYOUT then
+				VUHDO_DEFAULT_LAYOUT = VUHDO_CURR_LAYOUT;
+			elseif VUHDO_DEFAULT_LAYOUT == VUHDO_CURR_LAYOUT then
+				VUHDO_DEFAULT_LAYOUT = nil;
+			end
+
+			VUHDO_Msg(format(VUHDO_I18N_KEY_LAYOUT_SAVED, VUHDO_CURR_LAYOUT));
+
+			VUHDO_initKeyLayoutComboModel();
+			VUHDO_lnfComboBoxInitFromModel(VuhDoNewOptionsToolsKeyLayoutsStorePanelLayoutCombo);
+		end
+	end
+
+
+
+	--
+	local tSelectedName;
+	local tSelectedLayout;
+	function VUHDO_saveOptionsToSelectedKeyLayout(anIsAuraConfigChanged)
+
+		tSelectedName = VUHDO_SPEC_LAYOUTS["selected"];
+
+		if (tSelectedName or "") == "" then
+			return;
 		end
 
-		VUHDO_Msg(format(VUHDO_I18N_KEY_LAYOUT_SAVED, VUHDO_CURR_LAYOUT));
+		tSelectedLayout = VUHDO_SPELL_LAYOUTS[tSelectedName];
 
-		VUHDO_initKeyLayoutComboModel();
-		VUHDO_lnfComboBoxInitFromModel(VuhDoNewOptionsToolsKeyLayoutsStorePanelLayoutCombo);
+		if not tSelectedLayout then
+			return;
+		end
+
+		tSelectedLayout["MOUSE"] = VUHDO_compressTable(VUHDO_SPELL_ASSIGNMENTS);
+		tSelectedLayout["HOSTILE_MOUSE"] = VUHDO_compressTable(VUHDO_HOSTILE_SPELL_ASSIGNMENTS);
+		tSelectedLayout["KEYS"] = VUHDO_compressTable(VUHDO_SPELLS_KEYBOARD);
+		tSelectedLayout["FIRE"] = VUHDO_buildKeyLayoutFire();
+
+		if anIsAuraConfigChanged and VUHDO_SPELL_CONFIG["IS_LOAD_AURAS"] then
+			VUHDO_saveAurasToKeyLayout(tSelectedLayout);
+		end
+
+		return;
+
 	end
 end
 
