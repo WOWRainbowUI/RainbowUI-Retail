@@ -13,6 +13,8 @@ addonTable.Constants = {
   IsEra = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC,
   IsClassic = WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE,
 
+  IsPrivateSVs = build >= 120200,
+
   ButtonFrameOffset = 5,
 
   DefaultFont = "Arial Narrow",
