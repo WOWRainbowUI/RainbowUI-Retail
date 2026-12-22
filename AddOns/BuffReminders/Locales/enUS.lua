@@ -164,6 +164,7 @@ english["Overlay.NoDetectInvisibility"] = "NO\nDETECT\nINVIS"
 english["Overlay.NoTouchOfWeakness"] = "NO\nTOUCH"
 english["Overlay.NoThorns"] = "NO\nTHORNS"
 english["Overlay.NoOath"] = "NO\nOATH"
+english["Overlay.NoFireShield"] = "NO\nFIRE\nSHIELD"
 english["Overlay.NoFearWard"] = "NO\nFEAR\nWARD"
 english["Overlay.NoBuff"] = "NO\nBUFF"
 english["Overlay.NoRune"] = "NO\nRUNE"
@@ -328,6 +329,7 @@ english["Buff.WarlockArmor"] = "Demon Skin/Armor"
 english["Buff.DetectInvisibility"] = "Detect Invisibility"
 english["Buff.Thorns"] = "Thorns"
 english["Buff.OathOfLight"] = "Oath of Light"
+english["Buff.FireShield"] = "Fire Shield"
 english["Buff.FearWard"] = "Fear Ward"
 -- Consumable
 english["Buff.AugmentRune"] = "Augment Rune"
@@ -382,6 +384,8 @@ english["Tooltip.TankHint"] = "(tank)"
 english["Tooltip.TankTarget"] = "Tank Target"
 english["Tooltip.ThornsTank.Desc"] =
     "In a group, checks your tanks (Tank role or Main Tank) and a click casts Thorns on them. Solo or with no tank, it checks you."
+english["Tooltip.FireShieldTank.Desc"] =
+    "Shows while your Imp is out. In a group, checks your tanks (Tank role or Main Tank) and a click has your Imp cast Fire Shield on them. Solo or with no tank, it checks you. Thorns counts as covered."
 english["Tooltip.DemonSetup"] = "Demon Setup"
 english["Tooltip.DemonSetup.Desc"] =
     "Shows the next step of your demon setup. With Soul Link, link your demon. With Demonic Pact, sacrifice a demon, summon a different one, then link it."
@@ -412,15 +416,63 @@ english["Profile.Switched"] = "Switched to profile '%s'."
 -- MOVERS
 -- ============================================================================
 english["Mover.SetPosition"] = "Set Position"
-english["Mover.AnchorFrame"] = "Anchor Frame"
-english["Mover.AnchorPoint"] = "Anchor Point"
-english["Mover.NoneScreenCenter"] = "None (Screen Center)"
+english["Groups.Main"] = "Main"
+english["Mover.AnchorFrame"] = "Anchor frame"
+english["Mover.AnchorPoint"] = "Anchor point"
+english["Mover.Screen"] = "Screen"
 english["Mover.Apply"] = "Apply"
 english["Mover.BuffAnchor"] = "Buff Anchor"
+english["Mover.GroupEmpty"] = "%s (empty)"
 english["Mover.DragTooltip"] = "Drag to reposition\nClick to toggle coordinate editor"
-english["Mover.MainEmpty"] = "Main (empty)"
-english["Mover.MainAll"] = "Main (all)"
-english["Mover.Detached"] = "Detached"
+
+-- ============================================================================
+-- GROUPS PAGE
+-- ============================================================================
+english["Groups.New"] = "New group"
+english["Groups.DefaultName"] = "Group %d"
+english["Groups.Rename"] = "Rename"
+english["Groups.Manage"] = "Manage"
+english["Groups.RenameEntry"] = "Rename..."
+english["Groups.DuplicateLayout"] = "New group with this layout"
+english["Groups.DeleteEntry"] = "Delete group..."
+english["Groups.CopyName"] = "%s copy"
+english["Groups.Show"] = "Show"
+english["Groups.Show.Desc"] = "Off hides the frame and every member in it. The members stay in this group."
+english["Groups.Hidden"] = "Hidden"
+english["Groups.HiddenSummary"] = "Hidden: %s"
+english["Groups.Sort"] = "Order"
+english["Groups.Sort.Fixed"] = "As listed"
+english["Groups.Sort.Missing"] = "Missing first"
+english["Groups.Sort.Expiring"] = "Expiring first"
+english["Groups.Sort.Ties"] = "Ties keep the order of the list below."
+english["Groups.Empty"] = "No members. Use Move to group on a category or a buff."
+english["Groups.MoveUp"] = "Move up"
+english["Groups.MoveDown"] = "Move down"
+english["Groups.MoveTo"] = "Move to"
+english["Groups.BuffOf"] = "%s buff"
+english["Groups.BuffOfOff"] = "%s buff, off"
+english["Groups.CategoryShowsIn"] = "Its category shows in %s."
+english["Groups.BuffElsewhere"] = "1 buff in %s"
+english["Groups.BuffsElsewhere"] = "%d buffs in %s"
+english["Groups.BuffsElsewhereMany"] = "%d buffs in other groups"
+english["Groups.BuffInGroup"] = "%s: %s"
+english["Groups.WithCategory"] = "With its category (%s)"
+english["Groups.Here"] = "%s (here)"
+english["Groups.Off"] = "%s (off)"
+english["Groups.NewGroupEntry"] = "New group..."
+english["Groups.PerRow"] = "%d per row"
+english["Groups.OneRow"] = "One row"
+english["Groups.NoAnchorFrame"] = "Pick an anchor frame first."
+english["Groups.Group"] = "Group"
+english["Groups.Group.BuffDesc"] = "Pick a group to show this buff apart from its category."
+english["Groups.EditLink"] = "Edit group"
+-- %s is the group name
+english["BuffRow.Glyph.Group"] = "Group: %s"
+-- %s is the group name
+english["BuffRow.Glyph.GroupOff"] = "%s is off, so this buff does not show."
+english["Dialog.RenameGroup"] = 'New name for the group "%s":'
+english["Dialog.DeleteGroup"] =
+    'Delete group "%s"? Its categories move to Main, and its buffs go back to the group of their category.'
 
 -- ============================================================================
 -- DISPLAY
@@ -450,7 +502,6 @@ english["Tab.DisplayBehavior"] = "Display/Behavior"
 english["Sidebar.AddonSettings"] = "Addon Settings"
 english["Sidebar.Buffs"] = "Buffs"
 english["Sidebar.LookBehavior"] = "Look & Behavior"
-english["Sidebar.WhereWhen"] = "Where & When"
 -- Externals (present-based display)
 english["Externals.Title"] = "External Buffs"
 english["CombatBuffs.Title"] = "Combat Buffs"
@@ -506,7 +557,7 @@ english["Tracker.Custom.GrabMore"] = "and %d more"
 english["Page.General"] = "General"
 english["Page.Addon"] = "Addon"
 english["Page.Visibility"] = "Visibility"
-english["Page.Frames"] = "Frames"
+english["Page.Groups"] = "Groups"
 english["Page.Categories"] = "Categories"
 english["Band.Look"] = "Look"
 english["Band.Behavior"] = "Behavior"
@@ -523,7 +574,6 @@ english["Page.CustomAnchors"] = "Custom Anchors"
 english["Section.Tracking"] = "Tracking"
 english["Section.TrackingOverrides"] = "Tracking Overrides"
 english["Section.TrackingOverrides.Desc"] = "If two apply, the strictest wins."
-english["DisabledReason.PvPDisabled"] = 'Turn on PvP in "Show in" first.'
 
 -- ============================================================================
 -- OPTIONS: SOUND ALERTS
@@ -619,8 +669,6 @@ english["Options.Glow.YOffset"] = "Y Offset"
 -- ============================================================================
 -- OPTIONS: CONTENT VISIBILITY
 -- ============================================================================
-english["Options.HidePvPMatchStart"] = "Hide when PvP match starts"
-english["Options.HidePvPMatchStart.Desc"] = "Hides once the preparation phase ends."
 english["Options.ReadyCheckOnly"] = "Show only on ready check"
 english["Options.ReadyCheckOnly.Desc"] = "For 15 seconds after a ready check starts."
 english["Options.Visibility"] = "Visibility"
@@ -759,8 +807,7 @@ english["Options.TextPositions.Badge.Desc"] = 'The quality letter of the item in
 english["Options.Interaction"] = "Interaction"
 english["Options.TextOverlays"] = "Text & overlays"
 english["Options.ItemFilters"] = "Items"
-english["Options.Direction.Desc"] = "Sets the main frame, and each own frame that has no direction of its own."
-english["Frames.MainFrame"] = "Main frame"
+english["Options.Direction.Desc"] = "The way the icons of this group grow from its anchor."
 english["Options.IconsPerRow"] = "Icons per row"
 english["Options.IconsPerRow.Desc"] = "A full line of icons starts a new line. Off keeps all icons on one line."
 english["Options.WrapDirection"] = "Wrap direction"
@@ -782,11 +829,8 @@ english["Options.SubIconReveal.Desc"] =
 english["Options.SubIconReveal.Hover"] = "On hover"
 english["Options.RequestBuffInChat"] = "Request missing buffs in chat"
 english["Options.RequestBuffInChat.Tooltip"] = "Click a missing buff your class can't cast to ask your group for it."
-english["Options.ChatRequest.Wait"] = "Wait 5 s between requests"
-english["Options.ChatRequest.Wait.Desc"] =
-    "Stops double clicks from spamming chat. If your requests do not show in chat, turn this off."
 english["Options.ChatRequest.ResetMessages"] = "Reset messages"
-english["ChatRequests.Customize.Desc"] = "The wait between requests and the message of each buff."
+english["ChatRequests.Customize.Desc"] = "The message of each buff."
 english["ChatRequests.Messages.Custom"] = "Custom: %s"
 english["ChatRequests.DialogTitle"] = "Chat requests"
 english["ChatRequests.Restore"] = "Restore: %s"
@@ -903,6 +947,10 @@ english["Options.PoisonLethal"] = "Lethal"
 english["Options.PoisonNonLethal"] = "Non-Lethal"
 english["Options.PoisonMoveUp"] = "Move up in priority"
 english["Options.PoisonMoveDown"] = "Move down in priority"
+english["Options.PoisonChoiceRow"] = "Show other poisons as choices"
+english["Options.PoisonChoiceRow.Desc"] =
+    "The reminder icon opens a row with the other checked poisons in your bags. Click one to apply it to the same weapon."
+english["DisabledReason.CategoryClickToCast"] = 'Turn on "Click to cast" under %s first.'
 
 -- ============================================================================
 -- OPTIONS: BUFF SETTINGS GEAR ICONS
@@ -923,15 +971,8 @@ english["WhatsNew.Tag"] = "NEW"
 -- OPTIONS: LAYOUT
 -- ============================================================================
 english["Options.Layout"] = "Layout"
-english["Options.ShowsIn"] = "Shows in"
-english["Options.ShowsIn.Main"] = "Main frame"
-english["Options.ShowsIn.Own"] = "Its own frame"
 
-english["Options.DisplayOrder"] = "Stacking Order"
-
--- Frames page
-english["Layout.DetachedIcons"] = "Detached Icons"
-english["Layout.NoDetached"] = 'No detached icons. Choose "Own frame" in the settings of a buff on the Reminders page.'
+-- Groups page
 english["Layout.FrameNotFound"] = "Not found now. It shows in the anchor menus once its addon creates it."
 
 -- Buff panel
@@ -949,13 +990,17 @@ english["BuffRow.Option.Runeforge"] = "Runeforge"
 english["BuffRow.Option.Reagents"] = "Reagents"
 -- Row state glyphs
 english["BuffRow.Glyph.Sound"] = "Sound alert"
-english["BuffRow.Glyph.Detached"] = "Detached icon"
-english["BuffRow.Glyph.Detached.Desc"] = "Placed freely. Change it in Settings or on the Frames page."
 english["Options.SearchReminders"] = "Search reminders"
 english["Options.SearchReminders.Desc"] = "Find a reminder by its name, a spell name, or a class name."
 -- %d is the number of matching reminders
 english["Options.SearchCount"] = "%d found"
 english["Options.SearchEmpty"] = "No reminder matches this search."
+english["Options.PanelZoom"] = "Panel zoom"
+english["Options.ZoomIn"] = "Zoom in"
+english["Options.ZoomOut"] = "Zoom out"
+-- %d is the lowest zoom and %d the highest, in percent
+english["Options.PanelZoom.AtLimit"] = "Panel zoom runs from %d%% to %d%%."
+english["Options.PanelZoom.AtFit"] = "The panel already fills the screen."
 -- %s is the option name
 english["BuffPanel.EditOption"] = "Edit %s"
 english["BuffPanel.TrackedItems"] = "Tracked items"
@@ -1056,9 +1101,6 @@ english["BuffPanel.MageArmor.Ice"] = "Frost/Ice Armor"
 english["BuffPanel.MageArmor.Hint"] =
     "A click casts the selected armor. Any armor counts."
 english["BuffPanel.Sound"] = "Sound"
-english["BuffPanel.Detached"] = "Own frame (detached)"
-english["BuffPanel.Detached.Desc"] =
-    "Move it on the Frames page or with frames unlocked."
 english["BuffPanel.Show.ReadyCheck"] = "Only at ready checks"
 english["BuffPanel.Show.ReadyCheckSolo"] = "Ready checks, and when solo"
 english["BuffPanel.Show.Caster"] = "Always for warlocks"
@@ -1072,12 +1114,6 @@ english["BuffPanel.ConjuredWater.Hint"] = "Mages see it whenever they have no wa
 english["BuffPanel.ConjuredFood.Others.Desc"] =
     "Other players, while a mage is in the group. A click asks the mage for food."
 english["BuffPanel.ConjuredFood.Hint"] = "Mages see it whenever they have no food."
-english["DisabledReason.NotDetached"] = 'Turn on "Own frame" first.'
-english["Options.DisplayOrder.Note"] = "Categories in their own frame are not listed."
-
--- Detached Icons
-english["DetachedIcons.Reattach"] = "Return to category"
-english["DetachedIcons.ResetPos"] = "Reset position"
 
 -- ============================================================================
 -- OPTIONS: APPEARANCE
@@ -1119,7 +1155,7 @@ english["Options.Override.Overriding"] = "Overriding defaults"
 english["Options.Customize"] = "Customize"
 -- A line of a "Customize" tooltip: a changed setting and its value, for example "Lines: 12".
 english["Options.TunedValue"] = "%s: %s"
-english["Options.ResetPosition"] = "Reset Position"
+english["Options.ResetPosition"] = "Reset position"
 english["Options.MasqueNote"] = "Masque styles the icons. Disable the BuffReminders group in Masque to change this."
 
 -- ============================================================================
@@ -1182,6 +1218,9 @@ english["Options.BuffTracking.Override.OutsideInstances.Desc"] = "Scenarios and 
 english["Options.BuffTracking.Override.Combat"] = "In combat"
 english["Options.BuffTracking.Override.Combat.Desc"] =
     "In combat, the addon tracks only buffs that the game does not hide from addons."
+english["Options.BuffTracking.Override.PvPMatch"] = "In a PvP match"
+english["Options.BuffTracking.Override.PvPMatch.Desc"] =
+    "In an arena or a battleground, after the preparation phase ends. Players spread out, so most cannot buff you or take your buffs."
 english["Options.BuffTracking.Override.Leveling"] = "While leveling"
 
 -- ============================================================================
@@ -1408,7 +1447,7 @@ english["Options.ResetToDefaults"] = "Reset to Defaults"
 english["Options.Min"] = "min"
 
 -- ============================================================================
--- COMPONENTS (UI/Components.lua)
+-- COMPONENTS
 -- ============================================================================
 -- Content filter tooltip
 english["Content.ClickToFilter"] = "Click to filter by %s difficulty"
@@ -1508,6 +1547,8 @@ english["Common.HideInCombat"] = "Hide in combat"
 english["Common.ShowTooltips"] = "Show tooltips"
 english["Common.MainHand"] = "Main Hand"
 english["Common.OffHand"] = "Off Hand"
+english["Common.AlreadyFirst"] = "Already first."
+english["Common.AlreadyLast"] = "Already last."
 
 -- Direction labels
 english["Direction.Left"] = "Left"

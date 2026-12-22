@@ -12,7 +12,8 @@ local BR = ns
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
+local Cascade = BR.Options.Cascade
+local ScopeLabel = Cascade.ScopeLabel
 
 local GetScopeSetting = BR.Config.GetScopeSetting
 local AllSettingKey = BR.Config.AllSettingKey
@@ -20,9 +21,6 @@ local AllSettingKey = BR.Config.AllSettingKey
 local COL_PADDING = BR.Options.Constants.COL_PADDING
 local PAGE_TOP_PADDING = BR.Options.Constants.PAGE_TOP_PADDING
 local SCROLLBAR_WIDTH = BR.Options.Constants.SCROLLBAR_WIDTH
-
----@class ScopeOption : DropdownOption
----@field ownCount? number The values that the scope stores itself, absent when it stores none
 
 -- The aura tracker scopes are not in CATEGORY_ORDER, because no consumer of that list
 -- applies to a Blizzard-rendered container.
@@ -34,7 +32,7 @@ local TRACKER_SCOPES = {}
 local ALL_SCOPE = "all"
 ---@type PreviewScope[]
 local SCOPES = { ALL_SCOPE }
-for _, entry in ipairs(Helpers.INHERITING_SCOPES) do
+for _, entry in ipairs(Cascade.INHERITING_SCOPES) do
     SCOPES[#SCOPES + 1] = entry.scope
     TRACKER_SCOPES[entry.scope] = entry.tracker
 end
@@ -56,11 +54,52 @@ local HEADER_H = STRIP_TOP + BAR_H
 -- The status line sits this far under the scope title.
 local STATUS_TOP_GAP = 2
 local STATUS_H = 14
----How many settings a scope stores itself. The "all" scope is the source, so it has none.
----@param scope PreviewScope
+---The text that names a set of scopes, and its argument: the name of a single scope, or the count.
+---@param base string A locale key with the variants ".One" (a scope name) and ".Trackers"
+---@param entries InheritingScope[]
+---@return string pattern, string|number scopes
+local function ScopesText(base, entries)
+    if #entries == 1 then
+        return L[base .. ".One"], ScopeLabel(entries[1].scope)
+    end
+    for _, entry in ipairs(entries) do
+        if entry.tracker then
+            return L[base .. ".Trackers"], #entries
+        end
+    end
+    return L[base], #entries
+end
+
+---The names of the scopes as one list, for example "Raid, Pet and Loadout".
+---@param entries InheritingScope[]
+---@return string
+local function JoinScopeNames(entries)
+    local names = {}
+    for i, entry in ipairs(entries) do
+        names[i] = ScopeLabel(entry.scope)
+    end
+    local count = #names
+    if count == 1 then
+        return names[1]
+    end
+    return L["Keep.Own.And"]:format(table.concat(names, L["Keep.Own.Separator"], 1, count - 1), names[count])
+end
+
+---The sentence that names the scopes that keep their own value of a unit, or nil for no scope.
+---@param owners InheritingScope[] The scopes that store their own value of the unit
+---@return string?
+local function KeepOwnText(owners)
+    if #owners == 0 then
+        return nil
+    end
+    local pattern = #owners == 1 and L["Keep.Own.One"] or L["Keep.Own"]
+    return pattern:format(JoinScopeNames(owners))
+end
+
+---How many settings a scope stores itself.
+---@param entry InheritingScope
 ---@return number
-local function CountOwnValues(scope)
-    local entry = Helpers.InheritingScopeOf(scope)
+local function CountOwnValues(entry)
     local keys = {}
     -- A table that is not a value itself can hold values, for example the content visibility leaves.
     local function CollectIn(settings, prefix)
@@ -73,8 +112,8 @@ local function CountOwnValues(scope)
             end
         end
     end
-    CollectIn(entry.settings() or {}, "")
-    return #Helpers.OwnSettings(entry, keys)
+    CollectIn(entry.settings(), "")
+    return #Cascade.OwnSettings(entry, keys)
 end
 
 local KEEP_LINE_H = 34
@@ -82,35 +121,20 @@ local KEEP_LINE_H = 34
 local KEEP_OWN_LINE_H = 28
 local KEEP_BAR_MAX_H = KEEP_LINE_H + KEEP_OWN_LINE_H
 
----A note line that truncates in a long locale. While it is cut off, its tooltip prints the whole line.
----@param parent Frame
----@return FontString text
-local function CreateTruncatingNote(parent)
-    local text = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    text:SetJustifyH("LEFT")
-    text:SetWordWrap(false)
-    BR.ApplyNoteColor(text)
-    local hover = CreateFrame("Frame", nil, parent)
-    hover:SetAllPoints(text)
-    hover:EnableMouse(true)
-    hover:SetScript("OnEnter", function(self)
-        if text:IsTruncated() then
-            BR.ShowTooltip(self, text:GetText(), nil, "ANCHOR_TOP")
-        end
-    end)
-    hover:SetScript("OnLeave", BR.HideTooltip)
-    return text
-end
+---@class KeepBar : Frame
+---@field Update fun(self: KeepBar)
+---@field Track fun(self: KeepBar, key: string, oldValue: any)
+---@field Dismiss fun(self: KeepBar)
 
 ---The bar at the bottom of the viewport that follows an edit in All categories. It offers to keep
 ---the old value of the unit in each scope that followed it. A second line names the scopes that
 ---keep their own value of the unit, and offers to make them follow.
----@param scrollFrame table
+---@param scrollFrame ScrollableContainerFrame
 ---@param level number
----@return table bar With :Track(key, oldValue), :Update() and :Dismiss()
+---@return KeepBar
 local function CreateKeepBar(scrollFrame, level)
     local tokens = BR.Theme.keepBar
-    local bar = CreateFrame("Frame", nil, scrollFrame)
+    local bar = CreateFrame("Frame", nil, scrollFrame) --[[@as KeepBar]]
     bar:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMLEFT", 0, 0)
     bar:SetPoint("BOTTOMRIGHT", scrollFrame, "BOTTOMRIGHT", -SCROLLBAR_WIDTH, 0)
     bar:SetHeight(KEEP_LINE_H)
@@ -165,7 +189,7 @@ local function CreateKeepBar(scrollFrame, level)
     ---@return boolean
     local function unitChanged()
         for key in pairs(isUnitKey) do
-            if not Helpers.SameValue(old[key], readNew(key)) then
+            if not Cascade.SameValue(old[key], readNew(key)) then
                 return true
             end
         end
@@ -177,10 +201,9 @@ local function CreateKeepBar(scrollFrame, level)
     firstLine:SetPoint("TOPRIGHT")
     firstLine:SetHeight(KEEP_LINE_H)
 
-    local closeButton = BR.CreateButton(bar, "x", function()
+    local closeButton = BR.CreateCloseButton(bar, function()
         bar:Dismiss()
-    end, nil, BR.Theme.closeButton)
-    closeButton:SetSize(22, 22)
+    end)
     closeButton:SetPoint("RIGHT", firstLine, "RIGHT", -6, 0)
 
     local keepButton
@@ -189,9 +212,9 @@ local function CreateKeepBar(scrollFrame, level)
             return
         end
         local entries = {}
-        for _, entry in ipairs(Helpers.InheritingScopes(unit.keys, false)) do
+        for _, entry in ipairs(Cascade.InheritingScopes(unit.keys, false)) do
             entries[#entries + 1] = {
-                label = Helpers.ScopeLabel(entry.scope),
+                label = Cascade.ScopeLabel(entry.scope),
                 onClick = function()
                     for key, value in pairs(old) do
                         if entry.inherits(key) then
@@ -216,12 +239,13 @@ local function CreateKeepBar(scrollFrame, level)
 
     local followButton = BR.CreateButton(ownLine, "", function()
         if unit then
-            Helpers.FollowUnit(unit.keys)
+            Cascade.FollowUnit(unit.keys)
             Components.RefreshAll()
         end
     end)
 
-    local ownMessage = CreateTruncatingNote(ownLine)
+    local ownMessage = Components.TruncatingText(ownLine, "GameFontHighlightSmall")
+    BR.ApplyNoteColor(ownMessage)
     ownMessage:SetPoint("LEFT", ownLine, "LEFT", COL_PADDING, 0)
     ownMessage:SetPoint("RIGHT", followButton, "LEFT", -8, 0)
 
@@ -252,25 +276,25 @@ local function CreateKeepBar(scrollFrame, level)
         if not unit then
             return
         end
-        local followers = Helpers.InheritingScopes(unit.keys, false)
-        local owners = Helpers.InheritingScopes(unit.keys, true)
+        local followers = Cascade.InheritingScopes(unit.keys, false)
+        local owners = Cascade.InheritingScopes(unit.keys, true)
         if (#followers == 0 and #owners == 0) or not unitChanged() then
             bar:Dismiss()
             return
         end
         if #followers > 0 then
             if unit.list then
-                local pattern, scopes = Helpers.ScopesText("Keep.Changed", followers)
+                local pattern, scopes = ScopesText("Keep.Changed", followers)
                 message:SetText(pattern:format(unit.label, scopes))
                 keepButton:SetText(L["Keep.Button.Old"])
             else
-                local pattern, scopes = Helpers.ScopesText("Keep.Message", followers)
+                local pattern, scopes = ScopesText("Keep.Message", followers)
                 message:SetText(pattern:format(unit.label, unit.format(readNew), scopes))
                 keepButton:SetText(L["Keep.Button"]:format(unit.format(readOld)))
             end
         end
         if #owners > 0 then
-            ownMessage:SetText(L["Keep.Own.Bar"]:format(unit.label, Helpers.KeepOwnText(owners)))
+            ownMessage:SetText(L["Keep.Own.Bar"]:format(unit.label, KeepOwnText(owners)))
             followButton:SetText(#owners == 1 and L["Keep.Follow.One"] or L["Keep.Follow"])
         end
         Arrange(#followers > 0, #owners > 0)
@@ -282,7 +306,7 @@ local function CreateKeepBar(scrollFrame, level)
     ---@param key string
     ---@param oldValue any
     function bar:Track(key, oldValue)
-        local keyUnit = Helpers.CascadeUnitOf(key)
+        local keyUnit = Cascade.UnitOf(key)
         if not keyUnit then
             return
         end
@@ -354,7 +378,7 @@ local function Build(content, scrollFrame)
         end
 
         -- The resize hooks let the template size the frame and grow the page.
-        BR.Options.Pages.BuffTemplate.Build(frame, scrollFrame, scope, {
+        BR.Options.Pages.BuffTemplate.Build(frame, scrollFrame, scope --[[@as CategoryName]], {
             appearancePadding = APPEARANCE_PADDING,
             onAppearanceResize = UpdatePageHeight,
         })
@@ -386,9 +410,9 @@ local function Build(content, scrollFrame)
     end
 
     -- Dividers part All categories, the categories, and the aura trackers.
-    ---@return (ScopeOption|"divider")[]
+    ---@return DropdownEntry[]
     local function ScopeOptions()
-        local options = {} ---@type (ScopeOption|"divider")[]
+        local options = {} ---@type DropdownEntry[]
         local wasTracker = false
         for i, scope in ipairs(SCOPES) do
             local isTracker = TRACKER_SCOPES[scope] ~= nil
@@ -397,12 +421,7 @@ local function Build(content, scrollFrame)
                 options[#options + 1] = "divider"
             end
             wasTracker = isTracker
-            local count = scope ~= ALL_SCOPE and CountOwnValues(scope) or 0
-            options[#options + 1] = {
-                label = Helpers.ScopeLabel(scope),
-                value = scope,
-                ownCount = count > 0 and count or nil,
-            }
+            options[#options + 1] = { label = Cascade.ScopeLabel(scope), value = scope }
         end
         return options
     end
@@ -427,25 +446,27 @@ local function Build(content, scrollFrame)
     ruleRight:SetPoint("BOTTOMRIGHT")
 
     local markTokens = BR.Theme.overrideMark
+    local countParts = {} ---@type table<MenuItem, { text: FontString, dot: table }>
     local countWidth = Components.MeasureSharedLabelWidth({ "00" }, "GameFontHighlightSmall", 0)
     scopeDropdown = Components.TitleDropdown(bar, {
         options = ScopeOptions(),
         width = 200,
         itemTailWidth = OWN_COUNT_GAP + markTokens.dotSize + DOT_GAP + countWidth,
         itemInit = function(item, _, opt)
-            local countText = item.ownCountText
-            if not countText then
-                countText = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                countText:SetPoint("RIGHT", -8, 0)
-                BR.ApplyNoteColor(countText)
+            local parts = countParts[item]
+            if not parts then
+                local text = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                text:SetPoint("RIGHT", -8, 0)
+                BR.ApplyNoteColor(text)
                 local dot = Components.Dot(item, markTokens.dotSize, markTokens.dot)
-                dot:SetPoint("RIGHT", countText, "LEFT", -DOT_GAP, 0)
-                item.ownCountText, item.ownCountDot = countText, dot
+                dot:SetPoint("RIGHT", text, "LEFT", -DOT_GAP, 0)
+                parts = { text = text, dot = dot }
+                countParts[item] = parts
             end
-            local count = (opt --[[@as ScopeOption]]).ownCount
-            countText:SetText(count and tostring(count) or "")
-            countText:SetShown(count ~= nil)
-            item.ownCountDot:SetShown(count ~= nil)
+            local count = opt.value ~= ALL_SCOPE and CountOwnValues(Cascade.InheritingScopeOf(opt.value)) or 0
+            parts.text:SetText(tostring(count))
+            parts.text:SetShown(count > 0)
+            parts.dot:SetShown(count > 0)
         end,
         get = function()
             return activeScope
@@ -460,7 +481,8 @@ local function Build(content, scrollFrame)
     local status = CreateFrame("Frame", nil, bar)
     local statusDot = Components.Dot(status, markTokens.dotSize, markTokens.dot)
     statusDot:SetPoint("LEFT", 0, 0)
-    local statusText = CreateTruncatingNote(status)
+    local statusText = Components.TruncatingText(status, "GameFontHighlightSmall")
+    BR.ApplyNoteColor(statusText)
     statusText:SetPoint("RIGHT")
 
     -- The RIGHT anchor sets the vertical center, so its y must sit STATUS_H / 2 under the top anchor.
@@ -480,15 +502,16 @@ local function Build(content, scrollFrame)
             return
         end
         local count = 0
-        if scope == ALL_SCOPE then
-            statusText:SetText(L["Scope.Status.All"])
-        else
-            count = CountOwnValues(scope)
+        local entry = Cascade.FindInheritingScope(scope)
+        if entry then
+            count = CountOwnValues(entry)
             if count == 0 then
                 statusText:SetText(L["Scope.Status.Follows"])
             else
                 statusText:SetText(count == 1 and L["Scope.Status.Own.One"] or L["Scope.Status.Own"]:format(count))
             end
+        else
+            statusText:SetText(L["Scope.Status.All"])
         end
         statusDot:SetShown(count > 0)
         statusText:SetPoint("LEFT", count > 0 and markTokens.dotSize + 5 or 0, 0)
@@ -508,14 +531,8 @@ local function Build(content, scrollFrame)
         onPartsChange = PlaceStatusEnd,
     })
 
-    -- The counts follow every write and every profile switch.
-    local function RefreshScopeCounts()
-        scopeDropdown.dropdown:SetOptions(ScopeOptions())
-        scopeDropdown:SetValue(activeScope)
-        UpdateStatus()
-    end
-    BR.CallbackRegistry:RegisterCallback("SettingChanged", RefreshScopeCounts)
-    BR.CallbackRegistry:RegisterCallback("ProfileChanged", RefreshScopeCounts)
+    BR.CallbackRegistry:RegisterCallback("SettingChanged", UpdateStatus)
+    BR.CallbackRegistry:RegisterCallback("ProfileRefreshed", UpdateStatus)
 
     -- The bar hides with the hidden viewport, so its OnHide does not fire on this dismiss.
     scrollFrame:HookScript("OnHide", function()
@@ -532,7 +549,7 @@ local function Build(content, scrollFrame)
         -- A write to a scope changes the followers of the unit.
         if keepBar:IsShown() then
             local scope = path:match("^categorySettings%.([^.]+)%.") or TRACKER_SCOPES[path:match("^([^.]+)%.")]
-            if Helpers.InheritingScopeOf(scope) then
+            if Cascade.FindInheritingScope(scope) then
                 keepBar:Update()
             end
         end
@@ -542,8 +559,6 @@ local function Build(content, scrollFrame)
     end)
 
     Activate(ALL_SCOPE)
-    -- The counts find the units through the controls of All categories, which Activate builds.
-    RefreshScopeCounts()
 end
 
 BR.Options.Pages.categories = {

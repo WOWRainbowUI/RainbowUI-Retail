@@ -3,53 +3,36 @@ local _, ns = ...
 local BR = ns
 
 -- ============================================================================
--- BUFF ROW FACTORY (shared)
+-- BUFF ROW
 -- ============================================================================
--- One row per tracked buff, at a single fixed height (ITEM_HEIGHT):
---
---   [x] icon(s)  Buff Name ....... [where][sound][pin]  <trailing link>
---
--- Buffs that share a `groupId` collapse into one row. Its spell list and icon
--- set are the union of the group members.
+-- Buffs that share a `groupId` collapse into one row, with the union of their spells and icons.
 
 local L = BR.L
 local Components = BR.Components
-
-local BuffGroups = BR.BuffGroups
+local GroupChoices = BR.Options.GroupChoices
+local Groups = BR.Groups
 
 local GetBuffIcons = BR.Icons.GetBuffIcons
-local IsIconDetached = BR.Helpers.IsIconDetached
 
 local ITEM_HEIGHT = BR.Options.Constants.ITEM_HEIGHT
+local CHEVRON_INLINE = Components.CHEVRON_INLINE
+local CHEVRON_LABEL_GAP = Components.CHEVRON_LABEL_GAP
 
--- Plain ASCII, because the bundled CJK and Cyrillic fonts lack the U+203A chevron. The
--- marker stays out of the locale strings, so translators never carry it.
-local CHEVRON = " >"
+local Tokens = BR.Theme.buffRow
+local TAG_TOKENS = Tokens.groupTag
+local TAG_STYLE = { top = TAG_TOKENS.fill, bottom = TAG_TOKENS.fill, edge = TAG_TOKENS.edge, line = BR.THEME_CLEAR }
 
--- Trailing link colors by state. Gold when the buff has its own options, orange
--- when that option still needs setup, gray for the generic "Settings".
-local LINK_IDLE = { 0.55, 0.55, 0.58 }
-local LINK_HOVER = BR.Colors.Accent
-local GOLD_IDLE = { 0.82, 0.68, 0.24 }
-local GOLD_HOVER = BR.Colors.Accent
-local WARN_IDLE = { 0.95, 0.48, 0.32 }
-local WARN_HOVER = { 1, 0.6, 0.42 }
-
-local GLYPH_IDLE = { 0.62, 0.70, 0.75 }
-local GLYPH_HOVER = { 0.85, 0.92, 0.97 }
-
--- Mirrors the Checkbox factory's info-icon trailing space (INFO_ICON_GAP + INFO_ICON_W).
-local INFO_ICON_TRAILING = 18
--- Gap reserved between the label zone and the trailing cluster (link + glyphs).
 local LINK_GAP = 8
 local GLYPH_SIZE = 13
+local TAG_HEIGHT = 14
+local TAG_MAX_WIDTH = 90
+local TAG_PAD = 4
 local GLYPH_GAP = 5
 local GLYPH_TO_LINK_GAP = 7
 local MATCH_HINT_GAP = 6
 local MATCH_HINT_PREFIX = "\194\183 "
 
 local SOUND_ATLAS = "chatframe-button-icon-voicechat"
-local PIN_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\detach.tga"
 
 ---@type table<string, string>
 local WHERE_LABELS = {}
@@ -75,35 +58,44 @@ end
 ---@type table<string, fun()>
 local openersByKey = {}
 
-local function OpenPanel(key, displayName, icons, readyCheckOnly, freeConsumable, anchor)
+---@param entry BuffIndexEntry
+local function OpenPanel(entry, icons, readyCheckOnly, freeConsumable, anchor)
     BR.Options.Dialogs.BuffPanel.Show({
-        key = key,
-        displayName = displayName,
+        entry = entry,
         icons = icons,
         readyCheckOnly = readyCheckOnly,
         freeConsumable = freeConsumable,
     }, anchor)
 end
 
+---@class BuffRowGlyph : Button
+---@field paint fun(hovered: boolean)
+---@field dynamicTitle? string
+---@field dynamicDesc? string
+---@field content? ConsumableContent
+---@field empty? boolean
+---@field groupName? string
+---@field groupOff? boolean
+
 ---A glyph face of one texture.
----@param applyTexture fun(tex: table)
----@return fun(btn: table): fun(hovered: boolean)
+---@param applyTexture fun(tex: Texture)
+---@return fun(btn: BuffRowGlyph): fun(hovered: boolean)
 local function TextureFace(applyTexture)
     return function(btn)
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
         applyTexture(tex)
         return function(hovered)
-            tex:SetVertexColor(unpack(hovered and GLYPH_HOVER or GLYPH_IDLE))
+            BR.SetThemeVertexColor(tex, hovered and Tokens.glyphHover or Tokens.glyph)
         end
     end
 end
 
 -- One state glyph in the trailing cluster. buildFace draws on the button and returns its painter.
 -- The glyph starts hidden, and the sync pass shows it.
----@param buildFace fun(btn: table): fun(hovered: boolean)
+---@param buildFace fun(btn: BuffRowGlyph): fun(hovered: boolean)
 local function CreateGlyph(parent, buildFace, tooltipTitle, tooltipDesc)
-    local btn = CreateFrame("Button", nil, parent)
+    local btn = CreateFrame("Button", nil, parent) --[[@as BuffRowGlyph]]
     btn:SetSize(GLYPH_SIZE, GLYPH_SIZE)
     btn:SetFrameLevel(parent:GetFrameLevel() + 5)
     local paint = buildFace(btn)
@@ -111,7 +103,7 @@ local function CreateGlyph(parent, buildFace, tooltipTitle, tooltipDesc)
     btn.paint = paint
     btn:SetScript("OnEnter", function(self)
         paint(true)
-        BR.ShowTooltip(self, tooltipTitle, self.dynamicDesc or tooltipDesc, "ANCHOR_RIGHT")
+        BR.ShowTooltip(self, self.dynamicTitle or tooltipTitle, self.dynamicDesc or tooltipDesc, "ANCHOR_RIGHT")
     end)
     btn:SetScript("OnLeave", function()
         paint(false)
@@ -122,7 +114,7 @@ local function CreateGlyph(parent, buildFace, tooltipTitle, tooltipDesc)
 end
 
 -- The narrowed content of a consumable, as segments of the content bar.
----@param btn table
+---@param btn BuffRowGlyph
 ---@return fun(hovered: boolean)
 local function WhereFace(btn)
     local chip = Components.ContentChip(btn, GLYPH_SIZE)
@@ -136,18 +128,40 @@ local function WhereFace(btn)
     end
 end
 
-local function CreateBuffRow(
-    parent,
-    x,
-    y,
-    icons,
-    key,
-    displayName,
-    infoTooltip,
-    readyCheckOnly,
-    freeConsumable,
-    rowWidth
-)
+-- The name of the own group of a buff, cut at TAG_MAX_WIDTH. The tooltip title holds the whole name.
+---@param btn BuffRowGlyph
+---@return fun(hovered: boolean)
+local function GroupTagFace(btn)
+    btn:SetHeight(TAG_HEIGHT)
+    BR.PaintSurface(BR.CreateSurface(btn), TAG_STYLE)
+    local text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("LEFT", TAG_PAD, 0)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    return function(hovered)
+        local name = btn.groupName
+        if not name then
+            return
+        end
+        text:SetWidth(0)
+        text:SetText(name)
+        local textW = math.min(math.ceil(text:GetStringWidth()), TAG_MAX_WIDTH - TAG_PAD * 2)
+        text:SetWidth(textW)
+        btn:SetWidth(textW + TAG_PAD * 2)
+        local color = Tokens.glyph
+        if btn.groupOff then
+            color = BR.Theme.textDisabled
+        elseif hovered then
+            color = Tokens.glyphHover
+        end
+        BR.SetThemeTextColor(text, color)
+    end
+end
+
+---@param entry BuffIndexEntry The entry of the buff, or of the first member of a group
+---@return number y, CheckboxHolder holder, fun(term?: string) setMatchHint
+local function CreateBuffRow(parent, x, y, icons, entry, infoTooltip, readyCheckOnly, freeConsumable, rowWidth)
+    local key, displayName = entry.settingKey, entry.name
     local holder = Components.Checkbox(parent, {
         label = displayName,
         icons = icons,
@@ -169,23 +183,22 @@ local function CreateBuffRow(
     local settingsBtn = CreateFrame("Button", nil, holder)
 
     local function openPanel()
-        OpenPanel(key, displayName, icons, readyCheckOnly, freeConsumable, settingsBtn)
+        OpenPanel(entry, icons, readyCheckOnly, freeConsumable, settingsBtn)
     end
     openersByKey[key] = openPanel
 
     settingsBtn:SetFrameLevel(holder:GetFrameLevel() + 5)
     local settingsText = settingsBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    settingsText:SetPoint("RIGHT", 0, 0)
+    local settingsMark = Components.Chevron(settingsBtn, CHEVRON_INLINE, "right")
+    settingsMark:SetPoint("RIGHT", 0, 0)
+    settingsText:SetPoint("RIGHT", settingsMark, "LEFT", -CHEVRON_LABEL_GAP, 0)
+    ---@param c RGBA
+    local function TintLink(c)
+        settingsText:SetTextColor(c[1], c[2], c[3])
+        settingsMark:SetVertexColor(c[1], c[2], c[3])
+    end
     settingsBtn:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 
-    local pinGlyph = CreateGlyph(
-        holder,
-        TextureFace(function(t)
-            t:SetTexture(PIN_TEXTURE)
-        end),
-        L["BuffRow.Glyph.Detached"],
-        L["BuffRow.Glyph.Detached.Desc"]
-    )
     local soundGlyph = CreateGlyph(
         holder,
         TextureFace(function(t)
@@ -195,6 +208,7 @@ local function CreateBuffRow(
         nil
     )
     local whereGlyph = CreateGlyph(holder, WhereFace, L["BuffPanel.Where"], nil)
+    local groupTag = CreateGlyph(holder, GroupTagFace, nil, nil)
 
     local labelEnd = holder.infoIcon or holder.label
     local newTag = Components.NewTag(holder)
@@ -207,7 +221,7 @@ local function CreateBuffRow(
     matchHint:Hide()
 
     local labelNaturalW = holder.label:GetStringWidth()
-    local infoTrailing = holder.infoIcon and INFO_ICON_TRAILING or 0
+    local infoTrailing = holder.infoIcon and Components.TIP_ICON_TRAILING or 0
 
     -- Repaints the trailing cluster from the buff's live state. Registered as a
     -- refreshable below, because the drawer edits these values and calls RefreshAll.
@@ -216,34 +230,43 @@ local function CreateBuffRow(
         local isSpecial, warn = BuffPanel.GetSpecialState(key)
         local idle, hover
         if isSpecial then
-            idle = warn and WARN_IDLE or GOLD_IDLE
-            hover = warn and WARN_HOVER or GOLD_HOVER
-            settingsText:SetText(L["BuffRow.Extras"] .. CHEVRON)
+            idle = warn and Tokens.warn or Tokens.extras
+            hover = warn and Tokens.warnHover or Tokens.extrasHover
+            settingsText:SetText(L["BuffRow.Extras"])
         else
-            idle = LINK_IDLE
-            hover = LINK_HOVER
-            settingsText:SetText(L["BuffPanel.SettingsLink"] .. CHEVRON)
+            idle = Tokens.link
+            hover = Tokens.linkHover
+            settingsText:SetText(L["BuffPanel.SettingsLink"])
         end
         settingsBtn.idleColor = idle
         settingsBtn.hoverColor = hover
         settingsBtn.warn = warn
-        settingsText:SetTextColor(unpack(idle))
-        settingsBtn:SetSize(settingsText:GetStringWidth() + 4, 16)
+        TintLink(idle)
+        settingsBtn:SetSize(settingsText:GetStringWidth() + CHEVRON_LABEL_GAP + CHEVRON_INLINE + 4, 16)
 
-        -- Lay visible glyphs out right-to-left: [where][sound][pin] <link>.
+        -- Lay visible glyphs out right-to-left: [where][sound][group] <link>.
         local sounds = BR.profile.buffSounds
         local sound = sounds and sounds[key]
         local hasSound = sound ~= nil
-        local hasPin = IsIconDetached(key)
         soundGlyph.dynamicDesc = sound and BR.Sounds.Label(sound) or nil
         local content, empty = BuffPanel.GetWhere(key)
         whereGlyph.content, whereGlyph.empty = content, empty
         whereGlyph.dynamicDesc = WhereDesc(content, empty)
         whereGlyph.paint(false)
+        local groupId = Groups.OwnGroup(key)
+        if groupId then
+            local name = Groups.Name(groupId)
+            local off = not Groups.Get(groupId).enabled
+            local shownIn = GroupChoices.CategoryShowsIn(entry)
+            groupTag.groupName, groupTag.groupOff = name, off
+            groupTag.dynamicTitle = L["BuffRow.Glyph.Group"]:format(name)
+            groupTag.dynamicDesc = off and L["BuffRow.Glyph.GroupOff"]:format(name) .. "\n" .. shownIn or shownIn
+            groupTag.paint(false)
+        end
 
         local anchor, anchorGap = settingsBtn, GLYPH_TO_LINK_GAP
         local trailingW = settingsBtn:GetWidth()
-        for _, g in ipairs({ { pinGlyph, hasPin }, { soundGlyph, hasSound }, { whereGlyph, content ~= nil } }) do
+        for _, g in ipairs({ { groupTag, groupId ~= nil }, { soundGlyph, hasSound }, { whereGlyph, content ~= nil } }) do
             local glyph, active = g[1], g[2]
             if active then
                 glyph:ClearAllPoints()
@@ -274,9 +297,8 @@ local function CreateBuffRow(
     syncTrailing()
     settingsBtn.Refresh = syncTrailing
     tinsert(BR.RefreshableComponents, settingsBtn)
-    ---Shows the search term that kept the row, when the row name does not show it.
     ---@param term? string
-    function holder:SetMatchHint(term)
+    local function setMatchHint(term)
         if term then
             matchHint:SetText(MATCH_HINT_PREFIX .. term)
         end
@@ -284,18 +306,18 @@ local function CreateBuffRow(
     end
 
     settingsBtn:SetScript("OnEnter", function(self)
-        settingsText:SetTextColor(unpack(self.hoverColor or LINK_HOVER))
+        TintLink(self.hoverColor or Tokens.linkHover)
         if self.warn then
             BR.ShowTooltip(self, displayName, L["BuffRow.Extras.Warn"], "ANCHOR_RIGHT", true)
         end
     end)
     settingsBtn:SetScript("OnLeave", function(self)
-        settingsText:SetTextColor(unpack(self.idleColor or LINK_IDLE))
+        TintLink(self.idleColor or Tokens.link)
         BR.HideTooltip()
     end)
     settingsBtn:SetScript("OnClick", openPanel)
 
-    return y - ITEM_HEIGHT, holder
+    return y - ITEM_HEIGHT, holder, setMatchHint
 end
 
 -- Merge per-buff icon lists from every member of a group, deduped, in declared order.
@@ -337,24 +359,30 @@ local function AddBuffSearchTerms(terms, seen, buff)
 end
 
 ---@class BuffRowSearch
----@field frame table Row holder, with SetMatchHint
+---@field frame CheckboxHolder
+---@field setMatchHint fun(term?: string) Shows the search term that kept the row, when the row name does not show it
 ---@field terms string[] The row name first, then spell and class names
 ---@field lowerTerms string[]
 
+---@param holder CheckboxHolder
+---@param setMatchHint fun(term?: string)
+---@param terms string[]
 ---@return BuffRowSearch
-local function SearchRow(holder, terms)
+local function SearchRow(holder, setMatchHint, terms)
     local lowerTerms = {}
     for i, term in ipairs(terms) do
         lowerTerms[i] = term:lower()
     end
-    return { frame = holder, terms = terms, lowerTerms = lowerTerms }
+    return { frame = holder, setMatchHint = setMatchHint, terms = terms, lowerTerms = lowerTerms }
 end
 
+---@param entries BuffIndexEntry[]
 ---@param rows? BuffRowSearch[] Receives each row frame and its search terms
-local function RenderBuffArray(parent, x, y, buffArray, rowWidth, rows)
+local function RenderBuffArray(parent, x, y, entries, rowWidth, rows)
     -- Bucket grouped buffs so the row factory sees one logical entry per groupId.
     local groupMembers = {}
-    for _, buff in ipairs(buffArray) do
+    for _, entry in ipairs(entries) do
+        local buff = entry.def
         if buff.groupId then
             groupMembers[buff.groupId] = groupMembers[buff.groupId] or {}
             tinsert(groupMembers[buff.groupId], buff)
@@ -362,17 +390,16 @@ local function RenderBuffArray(parent, x, y, buffArray, rowWidth, rows)
     end
 
     local seenGroups = {}
-    for _, buff in ipairs(buffArray) do
+    for _, entry in ipairs(entries) do
+        local buff = entry.def
         if buff.groupId then
             if not seenGroups[buff.groupId] then
                 seenGroups[buff.groupId] = true
                 local members = groupMembers[buff.groupId]
-                local groupInfo = BuffGroups[buff.groupId]
                 local readyCheckOnly = false
                 local freeConsumable = false
-                local displayName = groupInfo and groupInfo.displayName or buff.name
                 local terms, seen = {}, {}
-                AddSearchTerm(terms, seen, displayName)
+                AddSearchTerm(terms, seen, entry.name)
                 for _, m in ipairs(members) do
                     if m.readyCheckMode or m.readyCheckSetting then
                         readyCheckOnly = true
@@ -382,32 +409,30 @@ local function RenderBuffArray(parent, x, y, buffArray, rowWidth, rows)
                     end
                     AddBuffSearchTerms(terms, seen, m)
                 end
-                local holder
-                y, holder = CreateBuffRow(
+                local holder, setMatchHint
+                y, holder, setMatchHint = CreateBuffRow(
                     parent,
                     x,
                     y,
                     MergeGroupIcons(members),
-                    buff.groupId,
-                    displayName,
+                    entry,
                     buff.infoTooltip,
                     readyCheckOnly,
                     freeConsumable,
                     rowWidth
                 )
                 if rows then
-                    rows[#rows + 1] = SearchRow(holder, terms)
+                    rows[#rows + 1] = SearchRow(holder, setMatchHint, terms)
                 end
             end
         else
-            local holder
-            y, holder = CreateBuffRow(
+            local holder, setMatchHint
+            y, holder, setMatchHint = CreateBuffRow(
                 parent,
                 x,
                 y,
                 GetBuffIcons(buff),
-                buff.key,
-                buff.name,
+                entry,
                 buff.infoTooltip,
                 (buff.readyCheckMode or buff.readyCheckSetting) ~= nil,
                 buff.freeConsumable,
@@ -416,7 +441,7 @@ local function RenderBuffArray(parent, x, y, buffArray, rowWidth, rows)
             if rows then
                 local terms = {}
                 AddBuffSearchTerms(terms, {}, buff)
-                rows[#rows + 1] = SearchRow(holder, terms)
+                rows[#rows + 1] = SearchRow(holder, setMatchHint, terms)
             end
         end
     end

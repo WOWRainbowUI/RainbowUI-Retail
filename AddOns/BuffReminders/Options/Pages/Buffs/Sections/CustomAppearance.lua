@@ -10,20 +10,25 @@ local BR = ns
 local L = BR.L
 local Components = BR.Components
 
-local Helpers = BR.Options.Helpers
-local LayoutSectionHeader = Helpers.LayoutSectionHeader
+local SectionLayout = BR.Options.SectionLayout
+local Cascade = BR.Options.Cascade
 
----@param ctx table The section context. ctx.category nil is All categories
----@param layout table
+---@return string
+local function IconStyleBorderReason()
+    return L["DisabledReason.IconStyleFrame"]:format(L["Options.IconStyle.Modern"])
+end
+
+---@param ctx SectionContext
+---@param layout VerticalLayout
 local function BuildAppearance(ctx, layout)
-    local category = ctx.category ---@type CategoryName?
+    local category = ctx.category
     local parent = ctx.content
-    local scope = Helpers.SectionScope(category)
+    local scope = Cascade.SectionScope(category)
     local path, read = scope.path, scope.read
 
-    LayoutSectionHeader(layout, parent, L["Options.Appearance"])
+    SectionLayout.Header(layout, parent, L["Options.Appearance"])
 
-    Helpers.LayoutSubsectionHeader(layout, parent, L["Options.Icons"])
+    SectionLayout.SubsectionHeader(layout, parent, L["Options.Icons"])
     local appFrame = CreateFrame("Frame", nil, parent)
     layout:Add(appFrame, 0)
     local grid = Components.AppearanceGrid(appFrame, {
@@ -57,7 +62,7 @@ local function BuildAppearance(ctx, layout)
         end,
         masqueCheck = BR.Masque.IsActive,
         borderBlocked = BR.IconStyle.UsesBlizzardArt,
-        borderBlockedReason = Helpers.IconStyleBorderReason,
+        borderBlockedReason = IconStyleBorderReason,
     })
     appFrame:SetSize(grid.frame:GetWidth(), grid.height)
     layout:Space(grid.height)

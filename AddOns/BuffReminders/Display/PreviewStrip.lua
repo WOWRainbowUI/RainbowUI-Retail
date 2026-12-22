@@ -8,7 +8,6 @@ local L = BR.L
 local Pixels = BR.Pixels
 local TextPositions = BR.TextPositions
 local SetRowCover = BR.TextAnchors.SetRowCover
-local IsCategorySplit = BR.Helpers.IsCategorySplit
 local SampleExpiringLead = BR.TestMode.SampleExpiringLead
 local FillSampleEntry = BR.TestMode.FillSampleEntry
 
@@ -33,7 +32,8 @@ local WipeStyleCaches = Internals.WipeStyleCaches
 -- click overlay, snooze or render pass reaches them. The render functions of Display paint fake
 -- entries on them, and the display modes draw plain sub-icons on a frame with _br_sample.
 
----@alias PreviewScope "all"|CategoryName|AuraTrackerScope
+---@alias InheritingScopeName CategoryName|AuraTrackerScope
+---@alias PreviewScope "all"|InheritingScopeName
 ---@alias PreviewSampleState "missing"|"expiring"|"count"
 ---@alias PreviewRefreshCause "setting"|"profile"|"buffLists"
 
@@ -105,7 +105,7 @@ end
 ---@return string
 local function SampleName(sample)
     local category = sample.category
-    local categoryName, stateName = BR.CATEGORY_LABELS[category], STATE_NAMES[sample.state]
+    local categoryName, stateName = BR.CATEGORIES[category].label, STATE_NAMES[sample.state]
     if not ShowsOwnBuff(category) then
         return SAMPLE_FORMAT:format(categoryName, stateName)
     end
@@ -205,19 +205,19 @@ local function SubIconReach(frame, width, height)
     return -minX, maxX - width, maxY - height, -minY
 end
 
----Place the frames like the display frame of a layout category, then fit the canvas around them,
----with the labels and the sub-icons outside the frames.
+---Place the frames like the display frame of a group, then fit the canvas around them, with the
+---labels and the sub-icons outside the frames.
 ---@param strip PreviewStrip
 ---@param frames BuffFrame[]
----@param layoutCategory string
+---@param groupId string
 ---@return number width Canvas units
 ---@return number height Canvas units. 0 for no frame
-local function LayoutIcons(strip, frames, layoutCategory)
+local function LayoutIcons(strip, frames, groupId)
     if #frames == 0 then
         return 0, 0
     end
     local canvas, row = strip.canvas, strip.row
-    PositionFrames(row, frames, layoutCategory)
+    PositionFrames(row, frames, groupId)
     local rowWidth, rowHeight = row:GetSize()
     local minX, minY, maxX, maxY = 0, 0, rowWidth, rowHeight
     for _, frame in ipairs(frames) do
@@ -309,11 +309,14 @@ local function ShowSamples(strip, samples, frames)
     return restartIn
 end
 
----The category whose frame layout the icons of a scope take: a split category, or else the main display.
+---The group whose layout the icons of a scope take: the group of a category, or else Main.
 ---@param scope PreviewScope
 ---@return string
-local function ScopeLayoutCategory(scope)
-    return scope ~= "all" and IsCategorySplit(scope) and scope or "main"
+local function ScopeGroup(scope)
+    if scope == "all" then
+        return BR.Groups.MAIN
+    end
+    return BR.Groups.OfCategory(scope --[[@as CategoryName]])
 end
 
 ---Show and place the samples of the scope of a strip.
@@ -330,7 +333,7 @@ local function DrawStrip(strip, samples, tracker)
     if tracker then
         restartIn = trackerRestart
     else
-        width, height = LayoutIcons(strip, frames, ScopeLayoutCategory(strip.scope))
+        width, height = LayoutIcons(strip, frames, ScopeGroup(strip.scope))
     end
     width, height = PlaceCanvas(strip, width, height)
     return width, height, restartIn
@@ -350,7 +353,7 @@ local function RefreshStrip(strip, cause)
     local scope = strip.scope
     local tracker ---@type AuraTrackerScope?
     if scope == "all" then
-        for _, category in ipairs(BR.AVAILABLE_CATEGORIES) do
+        for _, category in ipairs(BR.AvailableCategories()) do
             local def = BR.PreviewSamples.Buff(category)
             if def then
                 samples[#samples + 1] = { category = category, def = def, state = SampleStates(category)[1] }

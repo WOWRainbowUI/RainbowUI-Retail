@@ -19,7 +19,7 @@ local DRAWER_BODY_TOP = 40
 
 local drawer, drawerBody, drawerIcon, drawerTitle, catcher
 local drawerTween ---@type PanelTween?
-local drawerHolders = {}
+local drawerHolders = {} ---@type Frame[]
 
 local function Hide()
     if drawer then
@@ -55,7 +55,7 @@ local function EnsureDrawer()
     catcher:SetScript("OnMouseDown", Hide)
 
     drawer = CreateFrame("Frame", "BuffRemindersDrawer", UIParent)
-    drawer._br_optionsSurface = true
+    BR.MarkOptionsSurface(drawer)
     drawer:SetSize(DRAWER_W, 100)
     drawer:SetFrameStrata("FULLSCREEN_DIALOG")
     drawer:SetFrameLevel(230)
@@ -110,8 +110,8 @@ end
 ---Open the drawer with a body built by `fill`, under the shared header.
 ---@param title string
 ---@param icon number|string|nil
----@param anchor? table Frame to anchor the drawer beside
----@param fill fun(layout: table, body: table, width: number, relayout: fun())
+---@param anchor? Frame The drawer opens beside it
+---@param fill fun(layout: VerticalLayout, body: Frame, width: number, relayout: fun())
 ---@param width? number Card width, nil = WIDTH
 local function Open(title, icon, anchor, fill, width)
     EnsureDrawer()
@@ -185,7 +185,7 @@ BR.Options.Dialogs.Drawer = {
     Hide = Hide,
     ---Unregister a component holder of the body when the drawer closes. Valid only inside an
     ---Open fill callback.
-    ---@param holder table
+    ---@param holder Frame
     Track = function(holder)
         tinsert(drawerHolders, holder)
     end,

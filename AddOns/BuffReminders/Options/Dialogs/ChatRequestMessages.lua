@@ -12,7 +12,8 @@ local L = BR.L
 local Components = BR.Components
 local Theme = BR.Theme
 local ChatRequest = BR.ChatRequest
-local Helpers = BR.Options.Helpers
+local DialogShell = BR.Options.DialogShell
+local SectionLayout = BR.Options.SectionLayout
 local C = BR.Options.Constants
 
 local DIALOG_W = 480
@@ -31,27 +32,20 @@ local GLYPH_SIZE = 16
 local GLYPH_GAP = 4
 local MAX_LETTERS = 120
 
-local Dialog = Helpers.CreateDialog({
+local Dialog = DialogShell.Create({
     name = "BuffRemindersChatRequestMessagesDialog",
     width = DIALOG_W,
     bodyInset = { x = MARGIN, y = BODY_TOP },
 })
 
----The settings of the dialog that differ from their defaults, one per line, or nil for none.
+---The buffs with a custom message, as one line, or nil for none.
 ---@return string?
 local function Changes()
-    local lines = {}
-    if BR.profile.chatRequestCooldown ~= BR.defaults.chatRequestCooldown then
-        lines[#lines + 1] = L["Options.TunedValue"]:format(L["Options.ChatRequest.Wait"], L["Common.Off"])
-    end
     local names = ChatRequest.CustomizedNames()
-    if names then
-        lines[#lines + 1] = L["ChatRequests.Messages.Custom"]:format(table.concat(names, ", "))
-    end
-    if #lines == 0 then
+    if not names then
         return nil
     end
-    return table.concat(lines, "\n")
+    return L["ChatRequests.Messages.Custom"]:format(table.concat(names, ", "))
 end
 
 local function Show()
@@ -87,29 +81,12 @@ local function Show()
         return ChatRequest.CustomizedNames() ~= nil
     end
 
-    -- A client bug drops the chat dispatch for some players. For those players, the cooldown off is the fix.
-    local cooldownHolder = Dialog:Track(Components.Checkbox(body, {
-        label = L["Options.ChatRequest.Wait"],
-        get = function()
-            return BR.profile.chatRequestCooldown
-        end,
-        tooltip = { title = L["Options.ChatRequest.Wait"], desc = L["Options.ChatRequest.Wait.Desc"] },
-        enabled = function()
-            return BR.profile.requestBuffInChat
-        end,
-        disabledReason = L["DisabledReason.ChatRequestsOff"],
-        onChange = function(checked)
-            BR.Config.Set("chatRequestCooldown", checked)
-            Components.RefreshAll()
-        end,
-    }))
-    layout:Add(cooldownHolder, nil, 0)
-
-    local labels = BR.Options.GetCategoryLabels()
-    for _, cat in ipairs(ChatRequest.Categories()) do
+    for i, cat in ipairs(ChatRequest.Categories()) do
         -- Rows of one shape give no group cue, so the gap before each header carries the grouping.
-        layout:Space(BEFORE_HEADER_GAP - SECTION_GAP)
-        Helpers.LayoutSubsectionHeader(layout, body, labels[cat])
+        if i > 1 then
+            layout:Space(BEFORE_HEADER_GAP - SECTION_GAP)
+        end
+        SectionLayout.SubsectionHeader(layout, body, BR.CATEGORIES[cat].title)
         for _, def in ipairs(ChatRequest.BuffsIn(cat)) do
             local row = { key = def.key, name = def.name, default = ChatRequest.DefaultMessage(def.key, def.name) }
             local frame = CreateFrame("Frame", nil, body)
@@ -165,16 +142,15 @@ local function Show()
         end
     end
 
-    local rowsRefresher = Dialog:Track({
-        Refresh = function()
-            for _, row in ipairs(rows) do
-                -- The OnTextChanged hook paints a focused row from its typed text.
-                if not row.input.editBox:HasFocus() then
-                    PaintRow(row, ChatRequest.CustomMessage(row.key, row.name) ~= nil)
-                end
+    local rowsRefresher = Dialog:Track(CreateFrame("Frame", nil, body) --[[@as ComponentHolder]])
+    function rowsRefresher:Refresh()
+        for _, row in ipairs(rows) do
+            -- The OnTextChanged hook paints a focused row from its typed text.
+            if not row.input.editBox:HasFocus() then
+                PaintRow(row, ChatRequest.CustomMessage(row.key, row.name) ~= nil)
             end
-        end,
-    })
+        end
+    end
     tinsert(BR.RefreshableComponents, rowsRefresher)
 
     local resetMessages = Dialog:Track(BR.CreateButton(body, L["Options.ChatRequest.ResetMessages"], function()

@@ -13,7 +13,9 @@ local BR = ns
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
+local SectionLayout = BR.Options.SectionLayout
+local TextRows = BR.Options.TextRows
+local Cascade = BR.Options.Cascade
 local TextPositions = BR.TextPositions
 local PreviewSamples = BR.PreviewSamples
 local OverlayTextOf = BR.OverlayTextOf
@@ -29,13 +31,13 @@ local SIZE_MIN = 6
 local FONT = "GameFontHighlightSmall"
 
 ---@class LabelExtraContext
----@field parent table
----@field layout table
+---@field parent Frame
+---@field layout VerticalLayout
 ---@field isOn fun(): boolean
 ---@field reason string
 ---@field width number
 ---@field columns ColumnGrid
----@field scope LabelScope
+---@field scope SectionScope
 ---@field category CategoryName
 ---@field label IconLabel
 ---@field spec LabelSpec
@@ -68,7 +70,7 @@ local function PreviewBuff(category, label)
     if category then
         return PreviewSamples.Buff(category)
     end
-    for _, each in ipairs(BR.AVAILABLE_CATEGORIES) do
+    for _, each in ipairs(BR.AvailableCategories()) do
         if TextPositions.HasLabel(each, label) then
             return PreviewSamples.Buff(each)
         end
@@ -172,8 +174,19 @@ local function TextWidth(text)
     return Components.MeasureSharedLabelWidth({ text }, FONT, 0)
 end
 
----@class LabelScope : SectionScope
----@field unit fun(keys: string[], name: string, format: CascadeFormat, setting?: string): OverrideState? mark, but nil in a category that does not inherit the first key
+---The mark of a control, but nil in a category that does not inherit the first key.
+---@param scope SectionScope
+---@param keys string[]
+---@param name string
+---@param format CascadeFormat
+---@param setting? string
+---@return OverrideState?
+local function Unit(scope, keys, name, format, setting)
+    local category = scope.category
+    if not category or Cascade.InheritingScopeOf(category).inherits(keys[1]) then
+        return scope.mark(keys, name, { format = format }, setting)
+    end
+end
 
 ---@return number
 local function SpotWidth()
@@ -186,19 +199,19 @@ end
 
 ---The link that opens the X and Y offsets of a label in the drawer. In a category, the reset clears
 ---the own offset, so the label follows All categories again.
----@param scope LabelScope
----@param parent table
+---@param scope SectionScope
+---@param parent Frame
 ---@param keys IconLabelKeys
 ---@param name string The name of the row
 ---@param gate OffsetLinkGate
 ---@return TextLink
 local function OffsetLink(scope, parent, keys, name, gate)
-    local unit = scope.unit({ keys.x, keys.y }, OFFSET_UNIT:format(name), Helpers.OffsetFormat(keys), name)
+    local unit = Unit(scope, { keys.x, keys.y }, OFFSET_UNIT:format(name), TextRows.OffsetFormat(keys), name)
     local canReset
     if unit then
         canReset = unit.isOwn
     end
-    return Helpers.OffsetLink(parent, {
+    return TextRows.OffsetLink(parent, {
         title = name,
         keys = keys,
         max = OFFSET_MAX,
@@ -233,9 +246,9 @@ end
 ---A row of label controls: the toggle, the size, the spot, and the link that opens the offsets.
 ---While the label is off, every control but the toggle is disabled. The controls sit on the lines
 ---of the grid, whatever the indent.
----@param scope LabelScope
----@param parent table
----@param layout table
+---@param scope SectionScope
+---@param parent Frame
+---@param layout VerticalLayout
 ---@param columns ColumnGrid
 ---@param config LabelControlsConfig
 ---@return fun(): boolean isOn
@@ -270,7 +283,7 @@ local function BuildControls(scope, parent, layout, columns, config)
         end,
         enabled = gate,
         disabledReason = config.gateReason,
-        override = scope.unit({ keys.show }, SHOWN_UNIT:format(name), Helpers.ToggleFormat(keys.show), name),
+        override = Unit(scope, { keys.show }, SHOWN_UNIT:format(name), Cascade.ToggleFormat(keys.show), name),
     })
     check:SetPoint("LEFT", row, "LEFT", 0, 0)
 
@@ -288,7 +301,7 @@ local function BuildControls(scope, parent, layout, columns, config)
         end,
         enabled = Enabled,
         disabledReason = Reason,
-        override = scope.unit({ keys.size }, SIZE_UNIT:format(name), function(get)
+        override = Unit(scope, { keys.size }, SIZE_UNIT:format(name), function(get)
             return UnitText(get(keys.size), "px")
         end, name),
     })
@@ -308,7 +321,7 @@ local function BuildControls(scope, parent, layout, columns, config)
         end,
         enabled = Enabled,
         disabledReason = Reason,
-        override = scope.unit({ keys.zone }, SPOT_UNIT:format(name), function(get)
+        override = Unit(scope, { keys.zone }, SPOT_UNIT:format(name), function(get)
             return ZONE_NAMES[knownZone(get(keys.zone))]
         end, name),
     })
@@ -510,9 +523,9 @@ local SPECS = {
 local ROW_ORDER = { "count", "timer", "statusWord", "caption", "stackCount", "itemDetails", "badge" }
 
 ---The row of one label, and under it the extra controls of the category.
----@param scope LabelScope
----@param parent table
----@param layout table
+---@param scope SectionScope
+---@param parent Frame
+---@param layout VerticalLayout
 ---@param label IconLabel
 ---@param columns ColumnGrid
 ---@param lacking? CategoryName In All categories, the one category that does not draw the label
@@ -531,7 +544,7 @@ local function BuildRow(scope, parent, layout, label, columns, lacking)
         lines[#lines + 1] = CHOICE_DESCS[choice]
     end
     if lacking then
-        lines[#lines + 1] = L["Options.Labels.NotIn"]:format(Helpers.ScopeLabel(lacking))
+        lines[#lines + 1] = L["Options.Labels.NotIn"]:format(Cascade.ScopeLabel(lacking))
     end
 
     local isOn, reason = BuildControls(scope, parent, layout, columns, {
@@ -567,9 +580,9 @@ local function BuildRow(scope, parent, layout, label, columns, lacking)
 end
 
 ---The row with the text color and the text opacity, which every label of the scope uses.
----@param scope LabelScope
----@param parent table
----@param layout table
+---@param scope SectionScope
+---@param parent Frame
+---@param layout VerticalLayout
 ---@param columns ColumnGrid
 local function BuildSharedRow(scope, parent, layout, columns)
     local row = CreateFrame("Frame", nil, parent)
@@ -586,7 +599,7 @@ local function BuildSharedRow(scope, parent, layout, columns)
         onChange = function(r, g, b)
             scope.write("textColor", { r, g, b })
         end,
-        override = scope.unit({ "textColor" }, colorName, function(get)
+        override = Unit(scope, { "textColor" }, colorName, function(get)
             return Components.FormatColor(get("textColor"))
         end),
     })
@@ -611,7 +624,7 @@ local function BuildSharedRow(scope, parent, layout, columns)
         onChange = function(value)
             scope.write("textAlpha", value / 100)
         end,
-        override = scope.unit({ "textAlpha" }, opacityName, function(get)
+        override = Unit(scope, { "textAlpha" }, opacityName, function(get)
             return UnitText(Percent(get("textAlpha")), "%")
         end),
     })
@@ -638,33 +651,45 @@ local function Columns()
         ),
         mid1 = sizeWidth,
         mid2 = Components.DropdownHolderWidth(0, SpotWidth()),
-        tail = Helpers.OffsetLinkWidth(OFFSET_MAX),
+        tail = TextRows.OffsetLinkWidth(OFFSET_MAX),
         field = ChoiceWidth(),
         name2 = TextWidth(L["Appearance.TextOpacity"]),
     }
 end
 
----@param ctx table
----@param layout table
-local function Build(ctx, layout)
-    local category = ctx.category ---@type CategoryName?
-    local parent = ctx.content
-
-    local scope = Helpers.SectionScope(category) --[[@as LabelScope]]
-    scope.unit = function(keys, name, format, setting)
-        if not category or Helpers.InheritingScopeOf(category).inherits(keys[1]) then
-            return scope.mark(keys, name, { format = format }, setting)
+---Whether All categories shows a control: every category of the client uses it, or all but one.
+---@param uses fun(category: CategoryName): boolean
+---@return boolean shown
+---@return CategoryName? lacking The one category that does not use the control, which its tooltip names
+local function InEveryCategory(uses)
+    local lacking
+    for _, category in ipairs(BR.AvailableCategories()) do
+        if not uses(category) then
+            if lacking then
+                return false, nil
+            end
+            lacking = category
         end
     end
+    return true, lacking
+end
 
-    Helpers.LayoutSectionHeader(layout, parent, L["Options.Labels"])
+---@param ctx SectionContext
+---@param layout VerticalLayout
+local function Build(ctx, layout)
+    local category = ctx.category
+    local parent = ctx.content
+
+    local scope = Cascade.SectionScope(category)
+
+    SectionLayout.Header(layout, parent, L["Options.Labels"])
     local columns = ctx.columns
     BuildSharedRow(scope, parent, layout, columns)
     for _, label in ipairs(ROW_ORDER) do
         if TextPositions.HasLabel(category, label) then
             local lacking
             if not category then
-                _, lacking = Helpers.InEveryCategory(function(each)
+                _, lacking = InEveryCategory(function(each)
                     return TextPositions.HasLabel(each, label)
                 end)
             end

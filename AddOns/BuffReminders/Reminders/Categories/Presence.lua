@@ -8,12 +8,21 @@ local Reminders = BR.Reminders
 local GameContext = BR.GameContext
 local Roster = GameContext.Roster
 local IsBuffEnabled = BR.Config.IsBuffEnabled
-local GetBuffSettingKey = BR.Config.GetBuffSettingKey
+local SettingKeyOf = BR.BuffIndex.SettingKeyOf
 local HasCasterForBuff = Roster.HasCasterForBuff
 local currentValidUnits = Roster.GetValidUnits()
 local IsInCombat = GameContext.IsInCombat
-local HasPresenceBuff = BR.Auras.HasPresence
-local IsAuraTrackable = BR.Auras.IsTrackable
+local IncludesNPCs = Roster.IncludesNPCs
+local Auras = BR.Auras
+local UnitHasBuff = Auras.Has
+local HasFromPlayer = Auras.HasFromPlayer
+local HasOwnCopy = Auras.HasOwnCopy
+local IsAuraTrackable = Auras.IsTrackable
+local LeadOf = BR.WarningLead.Of
+local WarningCopy = BR.WarningCopy
+local BeginScan = WarningCopy.BeginScan
+local AddCopy = WarningCopy.AddCopy
+local ScanResult = WarningCopy.ScanResult
 local Observe = BR.TargetMemory.Observe
 local BuffTargets = BR.BuffTargets
 local ResolveTarget = BuffTargets.Resolve
@@ -22,6 +31,52 @@ local PicksUnit = BuffTargets.PicksUnit
 local SCOPE_HIDDEN = BR.TrackingMode.HIDDEN
 local GetTrackingScope = BR.TrackingMode.ScopeFor
 local playerClass = GameContext.PLAYER_CLASS
+local ipairs = ipairs
+
+---Check if anyone in the group has a presence buff active
+---@param spellIDs SpellID
+---@param playerOnly? boolean Only check the player, not the group
+---@param playerCastOnly? boolean Count only auras cast by the player (copies = "own" for the caster class)
+---@param partyOnly? boolean In a raid, look only in the player's subgroup
+---@param threshold number Input of WarningLead.Of
+---@param floor number Input of WarningLead.Of
+---@param share number Input of WarningLead.Of
+---@return boolean hasBuff
+---@return number? minRemaining
+---@return RosterUnit? targetEntry
+---@return number? minLead
+---@return number? nextSlack
+local function HasPresenceBuff(spellIDs, playerOnly, playerCastOnly, partyOnly, threshold, floor, share)
+    if playerOnly or #currentValidUnits <= 1 then
+        local hasBuff, remaining, duration, _
+        if playerCastOnly then
+            hasBuff, remaining, duration = HasFromPlayer("player", spellIDs)
+        else
+            hasBuff, remaining, _, duration = UnitHasBuff("player", spellIDs)
+        end
+        local lead = remaining and LeadOf(duration, threshold, floor, share)
+        return hasBuff, lead and remaining, nil, lead
+    end
+
+    BeginScan(threshold, floor, share)
+    local countNPCs = IncludesNPCs()
+
+    for _, data in ipairs(currentValidUnits) do
+        if (data.isPlayer or countNPCs) and (data.inPlayerParty or not partyOnly) then
+            local hasBuff, remaining, duration, _
+            if playerCastOnly then
+                hasBuff, remaining, duration = HasOwnCopy(data.unit, spellIDs)
+            else
+                hasBuff, remaining, _, duration = UnitHasBuff(data.unit, spellIDs)
+            end
+            if hasBuff and AddCopy(data, remaining, duration) then
+                return ScanResult()
+            end
+        end
+    end
+
+    return ScanResult()
+end
 
 -- A casterCheck replaces the aura read for the caster class.
 ---@param buff PresenceBuff
@@ -48,7 +103,7 @@ local handler = {
     list = BR.BuffData.buffTables.presence,
     groupRefresh = true,
     groupSpells = function(add)
-        BR.CategoryShared.AddBuffSpells(BR.BuffData.buffTables.presence, add)
+        BR.GroupSpells.AddBuffSpells(BR.BuffData.buffTables.presence, add)
     end,
     skipsTrackability = UsesCasterCheck,
     resetScratch = function()
@@ -68,7 +123,7 @@ local handler = {
             and PicksUnit(ResolveTarget(buff, "presence"))
             and not IsInCombat()
             and #currentValidUnits > 1
-            and IsBuffEnabled(GetBuffSettingKey(buff))
+            and IsBuffEnabled(SettingKeyOf(buff.key))
             and (not ctx.restricted or IsAuraTrackable(buff))
         then
             -- The buff lives on the target, so a player-only scan never finds it.

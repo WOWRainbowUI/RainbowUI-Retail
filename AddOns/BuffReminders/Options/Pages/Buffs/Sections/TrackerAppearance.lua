@@ -16,12 +16,14 @@ local BR = ns
 local L = BR.L
 local Components = BR.Components
 
-local Helpers = BR.Options.Helpers
-local LayoutSectionHeader = Helpers.LayoutSectionHeader
+local SectionLayout = BR.Options.SectionLayout
+local TextRows = BR.Options.TextRows
+local Cascade = BR.Options.Cascade
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
 
 local CASTER_NAME_OFFSET_MAX = 50
+local DIRECTION_FIELD_W = 110
 
 ---The reads and paths of one tracker scope, shared by the builders of its tab.
 ---@param scope AuraTrackerScope
@@ -36,7 +38,7 @@ local function NewModel(scope)
     ---@param text MarkText
     ---@return OverrideState
     function m.Mark(keys, _, text)
-        return Helpers.MarkOverride(scope, keys, text)
+        return Cascade.MarkOverride(scope, keys, text)
     end
     function m.IsCasterNameShown()
         return m.Setting("showCasterName")
@@ -49,15 +51,16 @@ local function NewModel(scope)
     return m
 end
 
+---@param layout VerticalLayout
 ---@param columns ColumnGrid
 local function BuildLayout(parent, layout, m, columns)
-    LayoutSectionHeader(layout, parent, L["Options.Layout"])
+    SectionLayout.Header(layout, parent, L["Options.Layout"])
 
     local dirHolder = Components.Dropdown(parent, {
         label = L["Direction.Label"],
         labelWidth = columns:LabelWidth(),
         width = columns:FieldWidth(),
-        options = Helpers.DirectionOptions(false),
+        options = Components.DirectionOptions(false),
         get = function()
             return m.Setting("growDirection")
         end,
@@ -68,11 +71,12 @@ local function BuildLayout(parent, layout, m, columns)
     layout:Add(dirHolder, nil, COMPONENT_GAP)
 end
 
+---@param layout VerticalLayout
 ---@param columns ColumnGrid
 local function BuildAppearance(parent, layout, m, columns)
-    LayoutSectionHeader(layout, parent, L["Options.Appearance"])
+    SectionLayout.Header(layout, parent, L["Options.Appearance"])
 
-    Helpers.LayoutSubsectionHeader(layout, parent, L["Options.Icons"])
+    SectionLayout.SubsectionHeader(layout, parent, L["Options.Icons"])
     local gridFrame = CreateFrame("Frame", nil, parent)
     layout:Add(gridFrame, 0)
     local grid = Components.AppearanceGrid(gridFrame, {
@@ -106,21 +110,22 @@ local function BuildAppearance(parent, layout, m, columns)
             Components.RefreshAll()
         end,
         zoomMax = 40,
-        spacingMin = 0,
+        spacing = true,
     })
     gridFrame:SetSize(grid.frame:GetWidth(), grid.height)
     layout:Space(grid.height)
 end
 
+---@param layout VerticalLayout
 local function BuildOverlays(parent, layout, m)
-    LayoutSectionHeader(layout, parent, L["Options.TextOverlays"])
+    SectionLayout.Header(layout, parent, L["Options.TextOverlays"])
 
     local labelWidth = Components.MeasureSharedLabelWidth({
         L["Tracker.Countdown"],
         L["Tracker.CasterName"],
     })
 
-    local _, countdownLast = Helpers.LayoutTextRow(layout, parent, {
+    local _, countdownLast = TextRows.Layout(layout, parent, {
         label = L["Tracker.Countdown"],
         labelWidth = labelWidth,
         sizes = {
@@ -139,7 +144,7 @@ local function BuildOverlays(parent, layout, m)
         },
     })
 
-    Helpers.LayoutTextRow(layout, parent, {
+    TextRows.Layout(layout, parent, {
         label = L["Tracker.CasterName"],
         labelWidth = labelWidth,
         toggle = {
@@ -149,7 +154,7 @@ local function BuildOverlays(parent, layout, m)
                 Components.RefreshAll()
             end,
             kinds = {
-                options = Helpers.ICON_SIDE_OPTIONS,
+                options = Components.ICON_SIDE_OPTIONS,
                 get = function()
                     return m.Setting("casterNamePosition")
                 end,
@@ -205,8 +210,9 @@ local function BuildOverlays(parent, layout, m)
     swipeHolder:SetPoint("LEFT", countdownLast, "RIGHT", 14, 0)
 end
 
+---@param layout VerticalLayout
 local function BuildInteraction(parent, layout, m)
-    LayoutSectionHeader(layout, parent, L["Options.Interaction"])
+    SectionLayout.Header(layout, parent, L["Options.Interaction"])
 
     local tooltipHolder = Components.Checkbox(parent, {
         label = L["Common.ShowTooltips"],
@@ -221,22 +227,31 @@ local function BuildInteraction(parent, layout, m)
     layout:Add(tooltipHolder, nil, COMPONENT_GAP)
 end
 
+---@param ctx SectionContext
+---@param layout VerticalLayout
 local function Build(ctx, layout)
     local parent = ctx.content
     local m = NewModel(ctx.scope)
 
-    Helpers.LayoutBandHeader(layout, parent, L["Band.Look"])
+    SectionLayout.BandHeader(layout, parent, L["Band.Look"])
     BuildAppearance(parent, layout, m, ctx.columns)
     BuildLayout(parent, layout, m, ctx.columns)
     BuildOverlays(parent, layout, m)
 
-    Helpers.LayoutBandHeader(layout, parent, L["Band.Behavior"])
+    SectionLayout.BandHeader(layout, parent, L["Band.Behavior"])
     BuildInteraction(parent, layout, m)
 end
 
 ---@return ColumnTracks
 local function Columns()
-    return { name = Components.DropdownLabelWidth(L["Direction.Label"]) }
+    local labels = {}
+    for i, option in ipairs(Components.DirectionOptions(false)) do
+        labels[i] = option.label
+    end
+    return {
+        name = Components.DropdownLabelWidth(L["Direction.Label"]),
+        field = Components.DropdownWidth(labels, DIRECTION_FIELD_W),
+    }
 end
 
 BR.Options.BuffSections.TrackerAppearance = Build

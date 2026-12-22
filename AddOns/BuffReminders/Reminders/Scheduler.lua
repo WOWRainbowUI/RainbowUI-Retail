@@ -53,7 +53,7 @@ local auraEventsNarrow -- nil forces the first call to register
 
 ---@return boolean
 local function GroupStateIgnored()
-    return GameContext.IsInCombat() or GameContext.IsAlone()
+    return GameContext.IsInCombat() or GameContext.Roster.IsAlone()
 end
 
 local function UpdateAuraEventRegistration()
@@ -230,7 +230,7 @@ local handlers = {
     PLAYER_ENTERING_WORLD = function()
         worldEntered = true
         -- A snooze ends at a loading screen, before the first compute of the new zone.
-        Reminders.EndSnoozes("all")
+        BR.Snoozes.EndAll()
         UpdateAuraEventRegistration()
         if not GameContext.IsInCombat() then
             StartUpdates()

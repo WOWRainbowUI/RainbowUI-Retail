@@ -7,21 +7,29 @@ local BR = ns
 local Reminders = BR.Reminders
 local GameContext = BR.GameContext
 local Roster = GameContext.Roster
-local IsPlayerSpellCached = GameContext.Spells.IsKnown
 local KnowsAnySpell = GameContext.Spells.KnowsAny
+local IsPlayerSpellCached = GameContext.Spells.IsKnown
+local AsSpellList = GameContext.Spells.AsList
+local PetFirstKnownSpell = GameContext.Pets.FirstKnownSpell
 local IncludesNPCs = Roster.IncludesNPCs
 local HasCasterForBuff = Roster.HasCasterForBuff
 local IsPlayerTank = Roster.IsPlayerTank
 local IsUnitTank = Roster.IsUnitTank
+local GetUnitRole = Roster.GetUnitRole
 local currentValidUnits = Roster.GetValidUnits()
-local IsAlone = GameContext.IsAlone
+local IsAlone = GameContext.Roster.IsAlone
 local IsInCombat = GameContext.IsInCombat
 local Auras = BR.Auras
 local UnitHasBuff = Auras.Has
 local IsPlayerSource = Auras.IsPlayerSource
-local IsPlayerBuffActive = Auras.IsPlayerBuffActive
-local LeadOf = Auras.Lead.Of
-local LeadPick = Auras.Lead.Pick
+local IsPetSource = Auras.IsPetSource
+local HasOwnCopy = Auras.HasOwnCopy
+local LeadOf = BR.WarningLead.Of
+local WarningCopy = BR.WarningCopy
+local PickWarningCopy = WarningCopy.Pick
+local BeginScan = WarningCopy.BeginScan
+local AddCopy = WarningCopy.AddCopy
+local ScanResult = WarningCopy.ScanResult
 local Observe = BR.TargetMemory.Observe
 local ResolveTarget = BR.BuffTargets.Resolve
 local TrackingMode = BR.TrackingMode
@@ -35,14 +43,82 @@ local playerClass = GameContext.PLAYER_CLASS
 local UnitIsUnit = UnitIsUnit
 local ipairs = ipairs
 local pairs = pairs
-local type = type
 local wipe = wipe
+
+---Whether the caster of the buff knows one of its spells.
+---@param buff TargetedBuff
+---@return boolean
+local function KnowsBuffSpell(buff)
+    if buff.castBy == "pet" then
+        return PetFirstKnownSpell(AsSpellList(buff.spellID)) ~= nil
+    end
+    return KnowsAnySpell(buff.spellID)
+end
+
+---Whether the caster of the buff cast the aura. A nil or secret source reads false.
+---@param buff TargetedBuff
+---@param sourceUnit string?
+---@return boolean
+local function IsCasterSource(buff, sourceUnit)
+    if buff.castBy == "pet" then
+        return IsPetSource(sourceUnit)
+    end
+    return IsPlayerSource(sourceUnit)
+end
+
+---Whether the unit has the buff, or an aura that counts as the buff.
+---@param buff TargetedBuff
+---@param unit string
+---@return boolean hasBuff
+---@return number? remainingTime nil when an aura that counts as the buff is up, which needs no renewal
+---@return string? sourceUnit
+---@return number? duration
+local function HasBuffOrCover(buff, unit)
+    local coveredBy = buff.coveredBy
+    if coveredBy and UnitHasBuff(unit, coveredBy) then
+        return true
+    end
+    return UnitHasBuff(unit, buff.spellID)
+end
+
+---Check if player's buff is active on anyone in the group
+---@param spellID number
+---@param role? RoleType Only check units with this role
+---@param threshold number Input of WarningLead.Of
+---@param floor number Input of WarningLead.Of
+---@param share number Input of WarningLead.Of
+---@return boolean
+---@return number? minRemaining
+---@return RosterUnit? targetEntry
+---@return number? minLead
+---@return number? nextSlack
+local function IsPlayerBuffActive(spellID, role, threshold, floor, share)
+    BeginScan(threshold, floor, share)
+    local hasBeneficiary = not role
+    local countNPCs = IncludesNPCs()
+    for _, data in ipairs(currentValidUnits) do
+        if data.isPlayer or countNPCs then
+            if not role or GetUnitRole(data) == role then
+                hasBeneficiary = true
+                local hasOwn, remaining, duration = HasOwnCopy(data.unit, spellID)
+                if hasOwn and AddCopy(data, remaining, duration) then
+                    return ScanResult()
+                end
+            end
+        end
+    end
+    -- With no living member of the role, nothing needs a cast.
+    if not hasBeneficiary then
+        return true
+    end
+    return ScanResult()
+end
 
 ---Reminder state of an "ally" or "allyOrSelf" buff: one copy of the player's cast on any member.
 ---@param buff TargetedBuff
----@param threshold number Input of Lead.Of
----@param floor number Input of Lead.Of
----@param share number Input of Lead.Of
+---@param threshold number Input of WarningLead.Of
+---@param floor number Input of WarningLead.Of
+---@param share number Input of WarningLead.Of
 ---@return boolean? shouldShow nil when the player cannot provide this buff
 ---@return number? remainingTime
 ---@return number? lead Lead of the copy that remainingTime reads
@@ -53,7 +129,7 @@ local function AllyTargetState(buff, threshold, floor, share)
         return nil
     end
 
-    local spellID = (type(spellIDs) == "table" and spellIDs[1] or spellIDs) --[[@as number]]
+    local spellID = AsSpellList(spellIDs)[1]
     if not IsPlayerSpellCached(spellID) then
         return nil
     end
@@ -92,19 +168,18 @@ local farTanksByKey = {}
 
 ---Reminder state of a "tankOrSelf" buff. The caster checks the first tank in range who
 ---lacks the buff, else the first such tank, else the player when the group has no tank. With every tank buffed,
----the click goes to the tank whose copy of the player Lead.Pick chose. A tank of another class checks themselves,
----if a caster who can cast the buff is in the group.
+---the click goes to the tank whose copy of the player WarningCopy.Pick chose. A tank of another class checks
+---themselves, if a caster who can cast the buff is in the group.
 ---@param buff TargetedBuff
 ---@param playerOnly boolean
----@param threshold number Input of Lead.Of
----@param floor number Input of Lead.Of
----@param share number Input of Lead.Of
+---@param threshold number Input of WarningLead.Of
+---@param floor number Input of WarningLead.Of
+---@param share number Input of WarningLead.Of
 ---@return boolean? shouldShow nil when the player can neither cast nor request the buff
 ---@return number? remainingTime
 ---@return number? lead Lead of the copy that remainingTime reads
 ---@return number? nextSlack Seconds until the next tank copy enters its window
 local function TankOrSelfState(buff, playerOnly, threshold, floor, share)
-    local spellIDs = buff.spellID
     if playerClass ~= buff.class then
         if
             not buff.chatRequestable
@@ -116,7 +191,7 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor, share)
             return nil
         end
     else
-        if not KnowsAnySpell(spellIDs) then
+        if not KnowsBuffSpell(buff) then
             return nil
         end
         local target, farTarget, renewTarget, hasTank = nil, nil, nil, false
@@ -132,7 +207,7 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor, share)
                     hasTank = true
                     -- A phased member cannot receive a cast.
                     if not data.isPhased then
-                        local has, remaining, sourceUnit, duration = UnitHasBuff(data.unit, spellIDs)
+                        local has, remaining, sourceUnit, duration = HasBuffOrCover(buff, data.unit)
                         if not has then
                             if not OutOfRange(buff, data.unit) then
                                 target = data
@@ -147,11 +222,11 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor, share)
                         end
                         -- The copy of another caster can be stronger than the recast, which then fails.
                         local lead = remaining
-                            and IsPlayerSource(sourceUnit)
+                            and IsCasterSource(buff, sourceUnit)
                             and LeadOf(duration, threshold, floor, share)
                         if remaining and lead then
                             minRemaining, minLead, nextSlack =
-                                LeadPick(remaining, lead, minRemaining, minLead, nextSlack)
+                                PickWarningCopy(remaining, lead, minRemaining, minLead, nextSlack)
                             if minRemaining == remaining and minLead == lead then
                                 renewTarget = data
                             end
@@ -170,8 +245,8 @@ local function TankOrSelfState(buff, playerOnly, threshold, floor, share)
             return false, minRemaining, minLead, nextSlack
         end
     end
-    local hasBuff, remaining, sourceUnit, duration = UnitHasBuff("player", spellIDs)
-    if not (remaining and (playerClass ~= buff.class or IsPlayerSource(sourceUnit))) then
+    local hasBuff, remaining, sourceUnit, duration = HasBuffOrCover(buff, "player")
+    if not (remaining and (playerClass ~= buff.class or IsCasterSource(buff, sourceUnit))) then
         return not hasBuff
     end
     local lead = LeadOf(duration, threshold, floor, share)
@@ -195,7 +270,7 @@ local function RecordClickTargetRange(buff, restricted)
     if restricted or IsInCombat() then
         return false
     end
-    local unit = BR.ClickActions.GetCastUnit(buff, "targeted")
+    local unit = BR.ClickTargets.GetCastUnit(buff, "targeted")
     if not unit then
         return false
     end
@@ -228,7 +303,11 @@ local handler = {
     list = BR.BuffData.buffTables.targeted,
     groupRefresh = true,
     groupSpells = function(add)
-        BR.CategoryShared.AddBuffSpells(BR.BuffData.buffTables.targeted, add)
+        local list = BR.BuffData.buffTables.targeted
+        BR.GroupSpells.AddBuffSpells(list, add)
+        for _, buff in ipairs(list) do
+            BR.GroupSpells.AddSpellIDs(buff.coveredBy, add)
+        end
     end,
     prepare = function(ctx)
         local trackingMode = ctx.trackingMode

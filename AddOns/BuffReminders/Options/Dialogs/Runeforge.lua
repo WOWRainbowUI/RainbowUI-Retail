@@ -51,7 +51,7 @@ end
 -- Tab to open on each build: the player's current spec. Frost splits into
 -- dual-wield and two-handed.
 local function DefaultTabKey()
-    local specId = BR.GameContext.GetPlayerSpecId()
+    local specId = BR.GameContext.Spec.GetPlayerSpecId()
     if specId == Spec.DeathKnightFrost then
         return BR.GameContext.Equipment.HasOffHandWeapon() and "frostdw" or "frost2h"
     elseif specId == Spec.DeathKnightUnholy then
@@ -61,7 +61,7 @@ local function DefaultTabKey()
 end
 
 ---Render the runeforge editor into `parent`. Returns the height consumed (px).
----@param parent table Frame to parent the editor into
+---@param parent Frame The parent of the editor
 ---@param opts InlineEditorOpts
 ---@return number height
 local function BuildInline(parent, opts)
@@ -167,10 +167,10 @@ local function BuildInline(parent, opts)
             local colWidth = width / 2
             local mhLabel = content:CreateFontString(nil, "OVERLAY", RUNE_LABEL_FONT)
             mhLabel:SetPoint("TOPLEFT", 0, -2)
-            mhLabel:SetText("|cffffcc00" .. L["Common.MainHand"] .. "|r")
+            mhLabel:SetText(BR.TITLE_COLOR_CODE .. L["Common.MainHand"] .. "|r")
             local ohLabel = content:CreateFontString(nil, "OVERLAY", RUNE_LABEL_FONT)
             ohLabel:SetPoint("TOPLEFT", colWidth, -2)
-            ohLabel:SetText("|cffffcc00" .. L["Common.OffHand"] .. "|r")
+            ohLabel:SetText(BR.TITLE_COLOR_CODE .. L["Common.OffHand"] .. "|r")
 
             local dwLabelWidth = colWidth - 46
             CreateRuneCheckboxes(content, tabDef.specId, "dw_mainhand", 6, -DW_LABEL_HEIGHT, dwLabelWidth)

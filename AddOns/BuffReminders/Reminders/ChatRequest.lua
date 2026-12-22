@@ -11,16 +11,14 @@ local L = BR.L
 
 local ChatRequest = {}
 
--- The scan order fixes the order of the results. The virtual categories (custom and
+-- The scan order fixes the order of the results. The user-authored categories (custom and
 -- loadout) are absent: no UI can flag them, so they never carry `chatRequestable`.
-local CATEGORY_ORDER = BR.STATIC_CATEGORIES
+local STATIC_CATEGORIES = BR.STATIC_CATEGORIES
 
 ---@type table<string, table[]>
 local buffsByCategory
 local categoryList
 local categorySet
----@type table<string, table>
-local defsByKey
 
 -- BR.BuffData.buffTables is static after load (custom buffs are not scanned), so one
 -- build is safe to cache for the session.
@@ -28,8 +26,7 @@ local function build()
     buffsByCategory = {}
     categoryList = {}
     categorySet = {}
-    defsByKey = {}
-    for _, cat in ipairs(CATEGORY_ORDER) do
+    for _, cat in ipairs(STATIC_CATEGORIES) do
         local tbl = BR.BuffData.buffTables[cat]
         if tbl then
             for _, def in ipairs(tbl) do
@@ -41,7 +38,6 @@ local function build()
                     end
                     local list = buffsByCategory[cat]
                     list[#list + 1] = def
-                    defsByKey[def.key] = def
                 end
             end
         end
@@ -102,12 +98,10 @@ end
 ---@param fallbackName string? used only when no locale entry exists
 ---@return string?
 function ChatRequest.DefaultMessage(key, fallbackName)
-    if not defsByKey then
-        build()
-    end
     local text = L["ChatRequest." .. key]
-    local def = defsByKey[key]
-    if text and def and def.chatRequestSpell then
+    local entry = BR.BuffIndex.ByKey(key)
+    local def = entry and entry.def
+    if text and def and def.chatRequestable and def.chatRequestSpell then
         local spellID = def.chatRequestSpell()
         -- A translation with another format sequence must not throw.
         local ok, formatted = pcall(string.format, text, spellID and BR.GetSpellName(spellID) or def.name)

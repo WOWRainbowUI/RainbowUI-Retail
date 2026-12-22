@@ -12,12 +12,19 @@ local BR = ns
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
+local SectionLayout = BR.Options.SectionLayout
 
-local LayoutSectionHeader = Helpers.LayoutSectionHeader
-local LayoutSectionNote = Helpers.LayoutSectionNote
-local MakeProfileGetter = Helpers.MakeProfileGetter
-local MakeProfileSetter = Helpers.MakeProfileSetter
+local function MakeProfileGetter(key)
+    return function()
+        return BR.profile[key]
+    end
+end
+
+local function MakeProfileSetter(key)
+    return function(value)
+        BR.Config.Set(key, value)
+    end
+end
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
 local COL_PADDING = BR.Options.Constants.COL_PADDING
@@ -83,7 +90,7 @@ local HIDE_WHEN_ROWS = {
 }
 
 local function BuildHideWhenSection(content, layout)
-    LayoutSectionHeader(layout, content, L["Options.HideWhen"])
+    SectionLayout.Header(layout, content, L["Options.HideWhen"])
 
     for _, row in ipairs(HIDE_WHEN_ROWS) do
         if row.shown ~= false then
@@ -116,11 +123,12 @@ local FIELD_W = 220
 ---@param contentWidth number
 ---@return ColumnGrid
 local function Columns(contentWidth)
-    return BR.Options.Helpers.PageColumns(contentWidth, {
+    return SectionLayout.PageColumns(contentWidth, {
         name = Components.MeasureSharedLabelWidth({
             L["Options.BuffTracking"],
             L["Options.BuffTracking.Override.OutsideInstances"],
             L["Options.BuffTracking.Override.Combat"],
+            L["Options.BuffTracking.Override.PvPMatch"],
             L["Options.BuffTracking.Override.Leveling"],
         }),
         field = FIELD_W,
@@ -129,7 +137,7 @@ end
 
 ---@param columns ColumnGrid
 local function BuildTrackingSection(content, layout, columns)
-    LayoutSectionHeader(layout, content, L["Section.Tracking"])
+    SectionLayout.Header(layout, content, L["Section.Tracking"])
 
     local trackingModeHolder = Components.Dropdown(content, {
         label = L["Options.BuffTracking"],
@@ -166,7 +174,7 @@ local function BuildTrackingSection(content, layout, columns)
             },
         },
         get = function()
-            return BR.Config.Get("buffTrackingMode")
+            return BR.profile.buffTrackingMode
         end,
         tooltip = {
             title = L["Options.BuffTracking"],
@@ -205,8 +213,8 @@ end
 
 ---@param columns ColumnGrid
 local function BuildTrackingOverridesSection(content, layout, columns)
-    LayoutSectionHeader(layout, content, L["Section.TrackingOverrides"])
-    LayoutSectionNote(layout, content, L["Section.TrackingOverrides.Desc"])
+    SectionLayout.Header(layout, content, L["Section.TrackingOverrides"])
+    SectionLayout.Note(layout, content, L["Section.TrackingOverrides.Desc"])
 
     local function OverrideDropdown(cfg)
         local holder = Components.Dropdown(content, {
@@ -251,6 +259,15 @@ local function BuildTrackingOverridesSection(content, layout, columns)
     })
 
     OverrideDropdown({
+        label = L["Options.BuffTracking.Override.PvPMatch"],
+        path = "pvpMatchMode",
+        tooltip = {
+            title = L["Options.BuffTracking.Override.PvPMatch"],
+            desc = L["Options.BuffTracking.Override.PvPMatch.Desc"],
+        },
+    })
+
+    OverrideDropdown({
         label = L["Options.BuffTracking.Override.Leveling"],
         path = "levelingMode",
         -- The same applies while leveling: the display already hides.
@@ -262,7 +279,7 @@ local function BuildTrackingOverridesSection(content, layout, columns)
 end
 
 ---@param content Frame
----@param scrollFrame table
+---@param scrollFrame ScrollableContainerFrame
 local function Build(content, scrollFrame)
     local columns = Columns(scrollFrame:GetContentWidth())
     local layout = Components.VerticalLayout(content, { x = COL_PADDING, y = PAGE_TOP_PADDING })

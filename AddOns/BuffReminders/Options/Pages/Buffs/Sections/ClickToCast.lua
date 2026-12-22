@@ -9,9 +9,9 @@ local BR = ns
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
-
-local LayoutSectionHeader = Helpers.LayoutSectionHeader
+local SectionLayout = BR.Options.SectionLayout
+local SubIcons = BR.Options.SubIcons
+local Cascade = BR.Options.Cascade
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
 local DEPENDENT_INDENT = BR.Options.Constants.DEPENDENT_INDENT
@@ -26,7 +26,8 @@ local GROUP_CAST_OPTIONS = {
 ---@param category CategoryName
 ---@return boolean
 local function SetsSideHere(category)
-    return BR.CHOICE_ROW_CATEGORIES[category] == true and not BR.ITEM_ROW_MODE_KEYS[category]
+    local info = BR.CATEGORIES[category]
+    return info.choiceRow and info.itemRowModeKey == nil
 end
 
 ---@return boolean
@@ -44,16 +45,18 @@ local function HasGroupRanks()
     return false
 end
 
+---@param ctx SectionContext
+---@param layout VerticalLayout
 local function Build(ctx, layout)
     local category = ctx.category
     local parent = ctx.content
-    local scope = Helpers.SectionScope(category)
+    local scope = Cascade.SectionScope(category)
 
     local function isClickable()
         return scope.read("clickable")
     end
 
-    LayoutSectionHeader(layout, parent, L["Options.Interaction"])
+    SectionLayout.Header(layout, parent, L["Options.Interaction"])
 
     local clickableHolder = Components.Checkbox(parent, {
         label = L["Options.ClickToCast"],
@@ -90,7 +93,7 @@ local function Build(ctx, layout)
         local specIconHolder = Components.Checkbox(parent, {
             label = L["Options.PetSpecIcon"],
             get = function()
-                return BR.Config.Get("defaults.petSpecIconOnHover")
+                return BR.profile.defaults.petSpecIconOnHover
             end,
             enabled = isClickable,
             disabledReason = L["DisabledReason.ClickToCast"],
@@ -111,7 +114,7 @@ local function Build(ctx, layout)
             width = ctx.columns:FieldWidth(),
             options = GROUP_CAST_OPTIONS,
             get = function()
-                return BR.Config.Get("defaults.groupCastMode")
+                return BR.profile.defaults.groupCastMode
             end,
             enabled = isClickable,
             disabledReason = L["DisabledReason.ClickToCast"],
@@ -123,7 +126,7 @@ local function Build(ctx, layout)
         layout:Add(groupCastHolder, nil, COMPONENT_GAP)
     end
     if category and SetsSideHere(category) then
-        local sideHolder = Helpers.SubIconSideDropdown(
+        local sideHolder = SubIcons.SideDropdown(
             parent,
             category,
             ctx.columns:LabelWidth(DEPENDENT_INDENT),
@@ -157,9 +160,9 @@ end
 ---@return ColumnTracks
 local function Columns()
     local side = { name = 0, field = 0 }
-    for category in pairs(BR.CHOICE_ROW_CATEGORIES) do
+    for _, category in ipairs(BR.CATEGORY_ORDER) do
         if SetsSideHere(category) then
-            side = Helpers.SubIconSideColumns()
+            side = SubIcons.SideColumns()
             break
         end
     end

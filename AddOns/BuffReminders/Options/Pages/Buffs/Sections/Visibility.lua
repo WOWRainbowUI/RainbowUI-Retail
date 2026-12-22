@@ -5,12 +5,12 @@ local BR = ns
 -- ============================================================================
 -- BUFF PAGE SECTION: Visibility
 -- ============================================================================
--- The content bar, the ready check choice and the PvP match choice, for one category or for
--- All categories. The PvP choice is disabled while the PvP segment is off.
+-- The content bar and the ready check choice, for one category or for All categories.
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
+local SectionLayout = BR.Options.SectionLayout
+local Cascade = BR.Options.Cascade
 
 local GetCategoryVisibility = BR.Config.GetCategoryVisibility
 local VisibilityKey = BR.Config.VisibilityKey
@@ -25,7 +25,6 @@ local LEAF_KEYS = {}
 for i, leaf in ipairs(LEAVES) do
     LEAF_KEYS[i] = VisibilityKey(leaf.key, leaf.diffKey)
 end
-local PVP_MATCH_KEY = VisibilityKey("hideInPvPMatch")
 
 ---@class ContentLeafGroup
 ---@field title string
@@ -121,7 +120,7 @@ local function MakeStore(scope)
     }
     if category then
         store.isOwn = function(key, diffKey)
-            return Helpers.MarkOverride(category, { VisibilityKey(key, diffKey) }).isOwn()
+            return Cascade.MarkOverride(category, { VisibilityKey(key, diffKey) }).isOwn()
         end
     end
     return store
@@ -153,14 +152,13 @@ local function NarrowedNote()
         return nil
     end
     local names, seen = {}, {}
-    for _, buff in ipairs(BR.BuffData.buffTables.consumable) do
-        local key = buff.groupId or buff.key
+    for _, entry in ipairs(BR.BuffIndex.EntriesOf("consumable")) do
+        local key = entry.settingKey
         local content = BR.Options.Dialogs.BuffPanel.GetWhere(key)
         if content and not seen[key] then
             seen[key] = true
-            local group = buff.groupId and BR.BuffGroups[buff.groupId]
             names[content] = names[content] or {}
-            table.insert(names[content], group and group.displayName or buff.name)
+            table.insert(names[content], entry.name)
         end
     end
     local clauses = {}
@@ -177,11 +175,11 @@ local function NarrowedNote()
 end
 
 local function IsFreeSeparate()
-    return BR.Config.Get("defaults.freeConsumableMode") == "override"
+    return BR.profile.defaults.freeConsumableMode == "override"
 end
 
 ---@param parent Frame
----@param layout table
+---@param layout VerticalLayout
 local function AddFreeConsumablesRow(parent, layout)
     local label = L["Options.FreeConsumables.Separate"]
     local checkbox = Components.Checkbox(parent, {
@@ -207,14 +205,14 @@ local function AddFreeConsumablesRow(parent, layout)
     layout:AddRow({ { checkbox, x }, { bar, x + checkbox:GetWidth() + LABEL_GAP } }, SECTION_GAP)
 end
 
----@param ctx table
----@param layout table
+---@param ctx SectionContext
+---@param layout VerticalLayout
 local function Build(ctx, layout)
-    local category = ctx.category ---@type CategoryName?
+    local category = ctx.category
     local parent = ctx.content
-    local scope = Helpers.SectionScope(category)
+    local scope = Cascade.SectionScope(category)
 
-    Helpers.LayoutSectionHeader(layout, parent, L["Options.Visibility"])
+    SectionLayout.Header(layout, parent, L["Options.Visibility"])
 
     local barOverride = scope.mark(LEAF_KEYS, L["Options.Visibility"], { format = BarFormat, list = true })
     local visToggles = Components.VisibilityToggles(parent, {
@@ -225,7 +223,7 @@ local function Build(ctx, layout)
     })
     if category == "consumable" then
         layout:Add(visToggles, nil, COMPONENT_GAP)
-        Helpers.LayoutDynamicNote(
+        SectionLayout.DynamicNote(
             layout,
             parent,
             COL_PADDING,
@@ -233,7 +231,7 @@ local function Build(ctx, layout)
             NarrowedNote,
             ctx.relayout
         )
-        if BR.Visibility.HAS_FREE_CONSUMABLE_FILTER then
+        if BR.HAS_FREE_CONSUMABLE_FILTER then
             AddFreeConsumablesRow(parent, layout)
         end
     else
@@ -255,26 +253,6 @@ local function Build(ctx, layout)
         end,
     })
     layout:Add(readyCheckHolder, nil, COMPONENT_GAP)
-
-    local hideInPvPMatchHolder = Components.Checkbox(parent, {
-        label = L["Options.HidePvPMatchStart"],
-        get = function()
-            return GetCategoryVisibility(category, "hideInPvPMatch")
-        end,
-        enabled = function()
-            return GetCategoryVisibility(category, "pvp")
-        end,
-        override = scope.markToggle(PVP_MATCH_KEY, L["Options.HidePvPMatchStart"]),
-        disabledReason = L["DisabledReason.PvPDisabled"],
-        tooltip = {
-            title = L["Options.HidePvPMatchStart"],
-            desc = L["Options.HidePvPMatchStart.Desc"],
-        },
-        onChange = function(checked)
-            BR.Config.Set(scope.path(PVP_MATCH_KEY), checked)
-        end,
-    })
-    layout:Add(hideInPvPMatchHolder, nil, COMPONENT_GAP)
 end
 
 BR.Options.BuffSections.Visibility = Build

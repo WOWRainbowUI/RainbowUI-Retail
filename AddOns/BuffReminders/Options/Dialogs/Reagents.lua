@@ -59,7 +59,7 @@ local function ClassGroups()
 end
 
 ---Render the reagent editor into `parent`. Returns the height consumed (px).
----@param parent table Frame to parent the editor into
+---@param parent Frame The parent of the editor
 ---@param opts InlineEditorOpts
 ---@return number height
 local function BuildInline(parent, opts)
@@ -70,7 +70,7 @@ local function BuildInline(parent, opts)
         label = L["Options.Reagent.RestedOnly"],
         holderWidth = width,
         get = function()
-            return BR.Config.Get("defaults.reagentRestedOnly") ~= false
+            return BR.profile.defaults.reagentRestedOnly
         end,
         tooltip = { title = L["Options.Reagent.RestedOnly"], desc = L["Options.Reagent.RestedOnly.Desc"] },
         onChange = function(checked)
@@ -87,10 +87,10 @@ local function BuildInline(parent, opts)
         label = dropLabel,
         holderWidth = width - DEPENDENT_INDENT,
         get = function()
-            return BR.Config.Get("defaults.reagentDropWarning") ~= false
+            return BR.profile.defaults.reagentDropWarning
         end,
         enabled = function()
-            return BR.Config.Get("defaults.reagentRestedOnly") ~= false
+            return BR.profile.defaults.reagentRestedOnly
         end,
         disabledReason = L["DisabledReason.ReagentDropWarning"],
         tooltip = { title = dropLabel, desc = L["Options.Reagent.DropWarning.Desc"] },

@@ -8,10 +8,10 @@ local BR = ns
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
+local SectionLayout = BR.Options.SectionLayout
+local Cascade = BR.Options.Cascade
 
-local FormatMinutes = Helpers.FormatMinutes
-local AuraLead = BR.Auras.Lead.Of
+local LeadOf = BR.WarningLead.Of
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
 
@@ -21,7 +21,7 @@ local PREVIEW_MINUTES = { 10, 15, 30, 60, 120 }
 ---@param threshold number Minutes
 ---@return string
 local function DescribeThreshold(threshold)
-    local share = BR.profile.defaults.expirationShare / 100
+    local share = BR.profile.defaults.expirationShare
     local lines = { L["Options.ExpirationWarning.Desc"] }
     if threshold == 0 then
         return lines[1]
@@ -29,13 +29,13 @@ local function DescribeThreshold(threshold)
     tinsert(lines, "")
     tinsert(lines, L["Options.ExpirationPreview.Header"])
     for _, minutes in ipairs(PREVIEW_MINUTES) do
-        local lead = AuraLead(minutes * 60, threshold * 60, 0, share) / 60
+        local lead = LeadOf(minutes * 60, threshold, 0, share) / 60
         local capped = lead >= threshold
         local lasts = minutes .. " " .. L["Options.Min"]
         if capped then
             lasts = string.format(L["Options.ExpirationPreview.OrMore"], lasts)
         end
-        tinsert(lines, string.format(L["Options.ExpirationPreview.Line"], lasts, FormatMinutes(lead)))
+        tinsert(lines, string.format(L["Options.ExpirationPreview.Line"], lasts, Cascade.MinutesFormat(lead)))
         if capped then
             break
         end
@@ -46,16 +46,16 @@ end
 ---@param read CascadeRead
 ---@return string
 local function ThresholdFormat(read)
-    return FormatMinutes(read("expirationThreshold"))
+    return Cascade.MinutesFormat(read("expirationThreshold"))
 end
 
----@param ctx table
----@param layout table
+---@param ctx SectionContext
+---@param layout VerticalLayout
 local function Build(ctx, layout)
     local parent = ctx.content
-    local scope = Helpers.SectionScope(ctx.category)
+    local scope = Cascade.SectionScope(ctx.category)
 
-    Helpers.LayoutSubsectionHeader(layout, parent, L["Options.Expiration"])
+    SectionLayout.SubsectionHeader(layout, parent, L["Options.Expiration"])
 
     local thresholdHolder = Components.Slider(parent, {
         label = L["Options.ExpirationWarning"],
@@ -65,7 +65,7 @@ local function Build(ctx, layout)
         min = 0,
         max = 45,
         step = 1,
-        formatValue = FormatMinutes,
+        formatValue = Cascade.MinutesFormat,
         tooltip = {
             title = L["Options.ExpirationWarning"],
             desc = function()

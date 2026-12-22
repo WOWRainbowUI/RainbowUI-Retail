@@ -35,6 +35,7 @@ local BR = ns
 local tinsert = table.insert
 local GetTime = GetTime
 local OverlayTextOf = BR.OverlayTextOf
+local CanBuffExpire = BR.CanBuffExpire
 
 local TargetMemory = BR.TargetMemory
 local GameContext = BR.GameContext
@@ -47,13 +48,13 @@ local currentValidUnits = Roster.GetValidUnits()
 local activeNames = Roster.GetActiveNames()
 local GetCurrentContentType = GameContext.GetContentType
 local GetCurrentDifficultyKey = GameContext.GetDifficultyKey
-local GetDifficultyIDCached = GameContext.GetDifficultyID
-local Difficulty = BR.Difficulty
 local IsInCompetitivePvP = GameContext.IsInCompetitivePvP
-local IsAlone = GameContext.IsAlone
-local GetPlayerSpecId = GameContext.GetPlayerSpecId
-local IsCategoryVisibleForContent = BR.Visibility.IsCategoryVisibleForContent
-local GetBuffSettingKey = BR.Config.GetBuffSettingKey
+local IsAlone = GameContext.Roster.IsAlone
+local GetPlayerSpecId = GameContext.Spec.GetPlayerSpecId
+local Visibility = BR.Visibility
+local IsCategoryVisibleForContent = Visibility.IsCategoryVisibleForContent
+local Snoozes = BR.Snoozes
+local SettingKeyOf = BR.BuffIndex.SettingKeyOf
 local IsBuffEnabled = BR.Config.IsBuffEnabled
 
 -- ============================================================================
@@ -68,77 +69,6 @@ local Reminders = {
 }
 
 local playerClass = GameContext.PLAYER_CLASS
-
----@alias SnoozeScope "reminder"|"category"|"all"
-
----@class SnoozeRecord
----@field rest? boolean The snooze started in a rest area and ends when the player leaves it
-
--- A snooze ends at the next loading screen. A reload clears it.
----@type table<SnoozeScope, table<string, SnoozeRecord>> Id: the reminder key, the category, or "all"
-local snoozes = { reminder = {}, category = {}, all = {} }
-
-do
-    ---@param record SnoozeRecord
-    ---@return boolean
-    local function HasEnded(record)
-        return record.rest == true and not GameContext.IsResting()
-    end
-
-    ---@param which "ended"|"all" "ended": the snoozes whose rest area the player left
-    ---@return number remaining
-    function Reminders.EndSnoozes(which)
-        local remaining = 0
-        for _, records in pairs(snoozes) do
-            for id, record in pairs(records) do
-                if which == "all" or HasEnded(record) then
-                    records[id] = nil
-                else
-                    remaining = remaining + 1
-                end
-            end
-        end
-        return remaining
-    end
-
-    ---@return number count The active snoozes. Changes no state
-    function Reminders.CountSnoozes()
-        local count = 0
-        for _, records in pairs(snoozes) do
-            for _, record in pairs(records) do
-                if not HasEnded(record) then
-                    count = count + 1
-                end
-            end
-        end
-        return count
-    end
-
-    -- The buff data is static, so the group of each key is read once.
-    ---@type table<string, string>?
-    local groupOfKey
-
-    ---A reminder snooze of a grouped buff is stored under its groupId.
-    ---@param entry ReminderEntry
-    ---@return boolean
-    function Reminders.IsEntrySnoozed(entry)
-        if snoozes.all.all or snoozes.category[entry.category] or snoozes.reminder[entry.key] then
-            return true
-        end
-        if not groupOfKey then
-            groupOfKey = {}
-            for _, buffs in pairs(BR.BuffData.buffTables) do
-                for _, buff in ipairs(buffs) do
-                    if buff.groupId then
-                        groupOfKey[buff.key] = buff.groupId
-                    end
-                end
-            end
-        end
-        local groupId = groupOfKey[entry.key]
-        return groupId ~= nil and snoozes.reminder[groupId] ~= nil
-    end
-end
 
 local Auras = BR.Auras
 local IsAuraTrackable = Auras.IsTrackable
@@ -204,7 +134,7 @@ function BuffGates.PassesReadyCheck(buff, db)
         return false
     end
     local overrides = db.readyCheckOnlyOverrides
-    return overrides ~= nil and overrides[buff.groupId or buff.key] == false
+    return overrides ~= nil and overrides[SettingKeyOf(buff.key)] == false
 end
 
 ---How the caller detects the buff. glow: the action bar glow stands in for an unreadable aura.
@@ -219,9 +149,9 @@ end
 ---@field hideExpiring boolean
 ---@field trackingMode BuffTrackingMode
 ---@field visible boolean Content visibility of the category. true when the category checks it per buff
----@field threshold number Input of Lead.Of
----@field floor number Input of Lead.Of
----@field share number Input of Lead.Of
+---@field threshold number Input of WarningLead.Of
+---@field floor number Input of WarningLead.Of
+---@field share number Input of WarningLead.Of
 
 ---@type RefreshContext
 local refreshCtx = {
@@ -233,7 +163,7 @@ local refreshCtx = {
     visible = false,
     threshold = 0,
     floor = 0,
-    share = 0.25,
+    share = 0,
 }
 
 ---The checks that every buff of every category passes. The caller adds the checks of its category.
@@ -243,7 +173,7 @@ local refreshCtx = {
 ---@return boolean passes
 ---@return GatePath? path
 function BuffGates.PassesGate(buff, handler, ctx)
-    if not IsBuffEnabled(GetBuffSettingKey(buff)) or not ctx.visible then
+    if not IsBuffEnabled(SettingKeyOf(buff.key)) or not ctx.visible then
         return false
     end
     local specId = buff.requireSpecId
@@ -331,14 +261,13 @@ end
 ---Load the warning lead inputs of a category into refreshCtx.
 ---@param cat CategoryName
 local function LoadCategoryLead(cat)
-    refreshCtx.threshold = (BR.Config.GetCategorySetting(cat, "expirationThreshold") or 15) * 60
+    local defs = BR.profile.defaults
+    refreshCtx.threshold = BR.Config.GetCategorySetting(cat, "expirationThreshold")
+    refreshCtx.share = defs.expirationShare
     -- In an M0 dungeon (before a keystone goes in), the pre-key threshold forces a refresh.
-    local defs = BR.profile and BR.profile.defaults
-    refreshCtx.share = (defs and defs.expirationShare or 25) / 100
-    local preKey = defs and defs.preKeyThreshold or 0
     local floor = 0
-    if preKey > 0 and GetCurrentContentType() == "dungeon" and GetCurrentDifficultyKey() == "mythic" then
-        floor = preKey * 60
+    if GetCurrentContentType() == "dungeon" and GetCurrentDifficultyKey() == "mythic" then
+        floor = defs.preKeyThreshold
     end
     refreshCtx.floor = floor
 end
@@ -381,7 +310,7 @@ end
 ---If remaining time is below the lead, mark entry as visible+expiring with glow.
 ---@param entry ReminderEntry
 ---@param remaining? number
----@param lead? number Lead.Of of the aura, nil when it never warns
+---@param lead? number WarningLead.Of of the aura, nil when it never warns
 ---@param nextSlack? number Seconds until another copy enters its window
 ---@return boolean wasSet true if the entry was marked as expiring
 local function TrySetEntryExpiring(entry, remaining, lead, nextSlack)
@@ -415,7 +344,7 @@ function BuffGates.GlowShows(buff)
     for _, id in ipairs(AsSpellList(spellID)) do
         if IsPlayerSpellCached(id) then
             anyKnown = true
-            if GameContext.IsSpellGlowing(id) then
+            if GameContext.Glows.IsSpellGlowing(id) then
                 anyGlowing = true
                 break
             end
@@ -434,7 +363,7 @@ end
 ---@class EmitRecord
 ---@field state? EmitState nil: the reminder does not show
 ---@field remaining? number
----@field lead? number Lead.Of of the copy that remaining reads
+---@field lead? number WarningLead.Of of the copy that remaining reads
 ---@field nextSlack? number
 ---@field text? string Count text of a count state, else the overlay text in place of the text of the buff
 ---@field icon? number|string Texture of a visible entry
@@ -447,12 +376,11 @@ end
 local emitRecord = {}
 
 ---Whether the expiring state of a present buff can show in this refresh.
+---@param category CategoryName
 ---@param buff BuffDef
 ---@return boolean
-local function ExpiryWanted(buff)
-    return buff.expiryWarning ~= "never"
-        and not buff.showWhenPresent
-        and (buff.expiryWarning == "inCombat" or not refreshCtx.hideExpiring)
+local function ExpiryWanted(category, buff)
+    return CanBuffExpire(category, buff) and (buff.expiryWarning == "inCombat" or not refreshCtx.hideExpiring)
 end
 
 local function ClearEmitRecord()
@@ -501,7 +429,7 @@ local function EmitEntry(entry, buff)
         elseif lead then
             NoteTimedChange(out.remaining, lead, out.nextSlack)
         end
-    elseif state == "present" and ExpiryWanted(buff) then
+    elseif state == "present" and ExpiryWanted(entry.category, buff) then
         TrySetEntryExpiring(entry, out.remaining, lead, out.nextSlack)
     end
     local shown = entry.visible
@@ -677,7 +605,7 @@ local function IsWithheld(entry)
     if suppressor and suppressor.visible then
         return true
     end
-    return anySnoozed and Reminders.IsEntrySnoozed(entry)
+    return anySnoozed and Snoozes.IsEntrySnoozed(entry)
 end
 
 ---Publish the visible entries in visibleByCategory. Each list records whether it is in sortOrder.
@@ -779,74 +707,18 @@ local function Refresh(refreshMode)
         end
     end
 
-    anySnoozed = Reminders.EndSnoozes("ended") > 0
+    anySnoozed = Snoozes.PruneEnded() > 0
     PublishVisible(Reminders.entries, IsWithheld)
-end
-
----Start a snooze. A new snooze replaces the snooze of the same scope and id.
----@param scope SnoozeScope
----@param id? string The reminder key or the category. Ignored for "all"
----@return SnoozeRecord? record nil when a "reminder" or "category" snooze has no id
-function Reminders.Snooze(scope, id)
-    if scope == "all" then
-        id = "all"
-    elseif not id then
-        return nil
-    end
-    ---@type SnoozeRecord
-    local record = { rest = GameContext.IsResting() or nil }
-    snoozes[scope][id] = record
-    return record
 end
 
 ---Whether aura queries return secret values in the current context.
 ---@type fun(): boolean
 Reminders.IsRestricted = BR.Restrictions.AurasRestricted
 
----@alias HideAllReason "dead"|"decorDuel"|"solo"|"resting"|"combat"|"vehicle"|"taxi"|"mounted"|"legacyInstance"|"leveling"
-
----The reason to hide every display frame, or nil to show them. Safe to call every render pass.
----@param db BRProfile
----@return HideAllReason?
-local function GetHideAllReason(db)
-    if GameContext.IsDeadOrGhost() then
-        return "dead"
-    end
-    if GetDifficultyIDCached() == Difficulty.DecorDuel then
-        return "decorDuel"
-    end
-    if db.showOnlyInGroup and IsAlone() then
-        return "solo"
-    end
-    -- A sleeping bag makes the player rest, but its countdown must stay visible.
-    if db.hideWhileResting and GameContext.IsResting() and not Auras.SleepingBagRest() then
-        return "resting"
-    end
-    if db.hideInCombat and GameContext.IsInCombat() then
-        return "combat"
-    end
-    if db.hideAllInVehicle and GameContext.IsInVehicle() then
-        return "vehicle"
-    end
-    if db.hideOnTaxi and GameContext.IsOnTaxi() then
-        return "taxi"
-    end
-    if db.hideWhileMounted and GameContext.IsMounted() and not GameContext.IsOnTaxi() then
-        return "mounted"
-    end
-    if db.hideInLegacyInstances and GameContext.IsLegacyInstance() then
-        return "legacyInstance"
-    end
-    if db.hideWhileLeveling and GameContext.GetPlayerLevel() < GameContext.GetMaxExpansionLevel() then
-        return "leveling"
-    end
-    return nil
-end
-
 ---@param refreshMode? RefreshMode
 function Reminders.Compute(refreshMode)
     refreshMode = refreshMode or "full"
-    Reminders.hideReason = GetHideAllReason(BR.profile)
+    Reminders.hideReason = Visibility.HideAllReason(BR.profile)
     if not Reminders.hideReason then
         Refresh(refreshMode)
     end
@@ -863,7 +735,7 @@ end
 
 ---Whether the UNIT_AURA payload of a group unit can change tracked buff state.
 ---@param unit string
----@param updateInfo table?
+---@param updateInfo UnitAuraUpdateInfo?
 ---@return boolean
 function Reminders.GroupAuraUpdateMatters(unit, updateInfo)
     for _, handler in pairs(CategoryHandlers) do
