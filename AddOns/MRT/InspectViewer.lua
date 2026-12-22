@@ -1601,7 +1601,7 @@ function module.options:Load()
 						for k,statName in ipairs(module.db.statsList) do
 							local statValue = data[statName]
 							if statValue and statValue >= 10 then
-								if module.db.baseStats[statName] then
+								if module.db.baseStats[statName] and not ExRT.isFE then
 									local classCount = module.db.classIDs[class]
 									if classCount then
 										statValue = statValue + module.db.baseStats[statName][classCount]
@@ -1611,7 +1611,7 @@ function module.options:Load()
 										end
 									end
 								end
-								if k <= 3 then
+								if k <= 3 and not ExRT.isFE then
 									statValue = statValue * 1.05
 								end
 								result = result .. module.db.statsListName[k] .. ": " ..floor(statValue)..", "
@@ -2045,15 +2045,21 @@ function module.options:Load()
 						local ilvl_def = format("%.2f",data.ilvl or 0)
 						line.ilvl:SetText(ilvl_def)
 
+						if ExRT.isFE then
+							line.class.texture:SetTexture("")
+							line.ilvl:SetText("")
+						end
+
 						local tree = parentModule.db.inspectTrees[spec]
 						if tree then
+							local FEVerticalFix = ExRT.isFE and 15 or 0
 							for j=1,#tree do
 								local node = tree[j]
 								local x = (node.x - tree.minX) / (tree.maxX - tree.minX) * (line.WIDTH - 16 - 20)
-								local y = (node.y - tree.minY) / (tree.maxY - tree.minY) * (line.HEIGHT - 16 - 10)
+								local y = (node.y - tree.minY) / (tree.maxY - tree.minY) * (line.HEIGHT - 16 - 10 - FEVerticalFix)
 	
 								local icon = line:GetTalentIcon(j,true)
-								icon:SetPoint("TOPLEFT",x+10,-y-5)
+								icon:SetPoint("TOPLEFT",x+10,-y-5-FEVerticalFix)
 	
 								local _,_,spellTexture = GetSpellInfo(node.spellID)
 								icon.texture:SetTexture(spellTexture)
