@@ -793,3 +793,5 @@ L["ItemEvaluator ThirdParty Found Format"] = "找到相容插件：%s";
 L["Camera Movement Invalid Due To Gamepad UI"] = "啟用暴雪的遊戲控制器介面時，鏡頭無法水平移動。";
 
 L["Restart Quest"] = "重新開始"
+
+L["Mouse Button Already Bound Warning Format"] = "此滑鼠按鍵已綁定至「%s」，若在介面外點擊，可能會觸發該動作。";

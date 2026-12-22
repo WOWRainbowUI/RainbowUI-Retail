@@ -6,7 +6,7 @@ local CameraUtil = addon.CameraUtil;
 local ThemeUtil = addon.ThemeUtil;
 local TooltipFrame = addon.SharedTooltip;
 local KeyboardControl = addon.KeyboardControl;
-local NameplateGossip = addon.NameplateGossip;
+--local NameplateGossip = addon.NameplateGossip;
 local AlertFrame = addon.AlertFrame;    --top right of the screen
 local ExperienceBar = addon.CreateStatusBar(nil, "xp");
 local ChatFrame = addon.ChatFrame;
@@ -15,7 +15,7 @@ local PlaySound = addon.PlaySound;
 local IsAutoSelectOption = addon.IsAutoSelectOption;
 local GetDBBool = addon.GetDBBool;
 local SwipeEmulator = addon.SwipeEmulator;
-local GossipDataProvider = addon.GossipDataProvider;
+local GossipDataProvider = addon.GossipDataProvider; ---@type DUIGoosipDataProvider
 local HeaderWidgetManger = addon.HeaderWidgetManger;
 local IS_MODERN_WOW = not addon.IS_CLASSIC;
 
@@ -743,6 +743,7 @@ function DUIDialogBaseMixin:UseQuestLayout(state)
         local questID = GetQuestID();
         isQuestChanged = self.questID ~= questID;
         self.questID = questID;
+        self.retainQuestScrollOffset = not isQuestChanged;
 
         if (not self.questLayout) or forceUpdate then
             self.questLayout = true;
@@ -796,6 +797,7 @@ function DUIDialogBaseMixin:UseQuestLayout(state)
         self.questLayout = false;
         self.questID = nil;
         self.questIsFromGossip = nil;
+        self.retainQuestScrollOffset = nil;
         self.scrollViewHeight = self.scrollFrameBaseHeight;
         --self.ScrollFrame:SetPoint("TOPLEFT", self, "TOPLEFT", PADDING_H, -PADDING_TOP);
         self.ScrollFrame:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -42);
@@ -912,7 +914,14 @@ function DUIDialogBaseMixin:IsScrollPassObjectives()
 end
 
 function DUIDialogBaseMixin:ResetScroll()
+    self.previousScrollOffset = self.ScrollFrame:GetScrollTarget();
     self.ScrollFrame:ResetScroll();
+end
+
+function DUIDialogBaseMixin:RestoreScrollOffset()
+    if self.retainQuestScrollOffset and self.previousScrollOffset then
+        self.ScrollFrame:SnapTo(self.previousScrollOffset);
+    end
 end
 
 function DUIDialogBaseMixin:SetScrollable(scrollable)
@@ -987,8 +996,8 @@ function DUIDialogBaseMixin:SetQuestTextRange(questTextRange)
 end
 
 local function SortFunc_GossipOrder(a, b)
-    local override1 = GossipDataProvider:GetOverrideOrder(a.gossipOptionID);
-    local override2 = GossipDataProvider:GetOverrideOrder(b.gossipOptionID);
+    local override1 = GossipDataProvider:GetGossipOverrideOrder(a.gossipOptionID);
+    local override2 = GossipDataProvider:GetGossipOverrideOrder(b.gossipOptionID);
 
     if override1 and override2 and override1 ~= override2 then
         return override1 < override2;
@@ -1035,11 +1044,16 @@ addon.SortFunc_GossipPrioritizeQuest = SortFunc_GossipPrioritizeQuest;
 
 local function SortFunc_PrioritizeCompleteQuest(a, b)
     if a.isComplete ~= b.isComplete then
-        return a.isComplete
+        return a.isComplete;
     elseif a.isAvailableQuest ~= b.isAvailableQuest then
-        return a.isAvailableQuest
+        return a.isAvailableQuest;
     else
-        return a.originalOrder < b.originalOrder
+        local priorityA = GossipDataProvider:GetQuestSortPriority(a.questID);
+        local priorityB = GossipDataProvider:GetQuestSortPriority(b.questID);
+        if priorityA ~= priorityB then
+            return priorityA > priorityB;
+        end
+        return a.originalOrder < b.originalOrder;
     end
 end
 
@@ -1637,8 +1651,6 @@ function DUIDialogBaseMixin:HandleQuestDetail(playFadeIn)
     rewardList, self.chooseItems = addon.BuildRewardList();
 
     if rewardList and #rewardList > 0 then
-        self:RegisterEvent("QUEST_ITEM_UPDATE");
-
         offsetY = offsetY + PARAGRAPH_SPACING;
         local subheader = self:AcquireAndSetSubHeader( (#rewardList == 1 and L["Reward"]) or L["Rewards"] );
         subheader:SetPoint("TOPLEFT", self.ContentFrame, "TOPLEFT", PADDING_H * FRAME_SIZE_MULTIPLIER, -offsetY);
@@ -1894,8 +1906,6 @@ function DUIDialogBaseMixin:HandleQuestComplete(playFadeIn)
     end
 
     if rewardList and #rewardList > 0 then
-        self:RegisterEvent("QUEST_ITEM_UPDATE");
-
         offsetY = offsetY + PARAGRAPH_SPACING;
         local subheader = self:AcquireAndSetSubHeader( (#rewardList == 1 and L["Reward"]) or L["Rewards"] );
         subheader:SetPoint("TOPLEFT", self.ContentFrame, "TOPLEFT", PADDING_H * FRAME_SIZE_MULTIPLIER, -offsetY);
@@ -2491,6 +2501,7 @@ function DUIDialogBaseMixin:OnShow()
     self:RegisterEvent("PLAYER_REGEN_DISABLED");
     self:RegisterEvent("LOADING_SCREEN_ENABLED");
     self:RegisterEvent("ADVENTURE_MAP_OPEN");
+    self:RegisterEvent("QUEST_ITEM_UPDATE");
 
     if IS_MODERN_WOW then
         self:RegisterEvent("PLAYER_CHOICE_UPDATE");   --Watch TRAIT_SYSTEM_INTERACTION_STARTED
@@ -2525,6 +2536,7 @@ function DUIDialogBaseMixin:OnHide()
     self.selectedGossipIndex = nil;
     self.consumeGossipClose = nil;
     self.questIsFromGossip = nil;
+    self.questHasRewards = nil;
     self.chooseItems = nil;
     self.handler = nil;
     self.handlerArgs = nil;
@@ -2532,6 +2544,8 @@ function DUIDialogBaseMixin:OnHide()
     self.hintText = nil;
     self.translatorEnabled = nil;
     self.contentHeight = 0;
+    self.retainQuestScrollOffset = nil;
+    self.previousScrollOffset = nil;
 
     self:UnregisterEvent("GOSSIP_SHOW");
     self:UnregisterEvent("GOSSIP_CLOSED");
@@ -2611,10 +2625,14 @@ function DUIDialogBaseMixin:ClearButtonHighlight(optionButton)
     end
 end
 
-function DUIDialogBaseMixin:UpdateRewards()
+function DUIDialogBaseMixin:UpdateQuestItems()
     if self.questLayout and self.handler then
         --New items might appear after "QUEST_ITEM_UPDATE"
         --self.itemButtonPool:CallActive("Refresh");
+
+        if not (self.questHasRewards or (self.handler == "HandleQuestDetail" or self.handler == "HandleQuestProgress")) then
+            return;
+        end
 
         if not self.rewardUpdator then
             self.rewardUpdator = CreateFrame("Frame", self);
@@ -2630,6 +2648,7 @@ function DUIDialogBaseMixin:UpdateRewards()
                 f:SetScript("OnUpdate", nil);
                 if self.questLayout and self.handler and self:IsShown() then
                     self[self.handler](self);
+                    self:RestoreScrollOffset();
                 end
             end
         end
@@ -2642,7 +2661,7 @@ end
 
 function DUIDialogBaseMixin:OnEvent(event, ...)
     if event == "QUEST_ITEM_UPDATE" then
-        self:UpdateRewards();
+        self:UpdateQuestItems();
     elseif event == "GOSSIP_SHOW" then
         self.keepGossipHistory = true;
     elseif event == "GOSSIP_CLOSED" then
@@ -3093,10 +3112,12 @@ do  --Quest Rewards
 
     local GetQuestItemInfoLootType = API.GetQuestItemInfoLootType;
 
+    ---Used to format a list of items like rewards or required items.
     function DUIDialogBaseMixin:FormatRewards(offsetY, rewardList)
         -- 4 x 2 Grid Layout:
         -- ItemButton: 2x2
         -- SmallItemButton: 1x1
+
         local baseOffsetX = PADDING_H * FRAME_SIZE_MULTIPLIER;
         local chooseItems = self.chooseItems;
 
@@ -3203,6 +3224,8 @@ do  --Quest Rewards
                 end
             end
         end
+
+        self.questHasRewards = true;
 
         local width, height = GridLayout:GetWrappedSize();
 
@@ -3620,7 +3643,7 @@ do  --Generic Settings Registry
     end
     CallbackRegistry:Register("UseRoleplayName", Settings_UseRoleplayName);
 
-    local function GenericOnSettingsChanged(dbValue, userInput)
+    local function GenericOnSettingsChanged(_, userInput)
         if userInput then
             MainFrame:OnSettingsChanged();
         end
