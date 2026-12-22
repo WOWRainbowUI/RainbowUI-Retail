@@ -180,6 +180,21 @@ local function CreateInviteList(text)
 	end
 	return list
 end
+if ExRT.isFE then
+	function CreateInviteList(text)
+		local list = {}
+		if not text then 
+			return list
+		end
+		for c in text:gmatch("[^\n;,\t]+") do
+			c = c:trim()
+			if c ~= "" then
+				list[#list+1] = c
+			end
+		end
+		return list
+	end
+end
 
 local function DisbandBut()
 	local n = GetNumGroupMembers() or 0

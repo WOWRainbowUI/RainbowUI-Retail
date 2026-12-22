@@ -753,7 +753,7 @@ function module.main:ADDON_LOADED()
 end
 
 function module.main:PLAYER_SPECIALIZATION_CHANGED(arg)
-	if arg and UnitName(arg) then
+	if arg and UnitName(arg) and (not issecretvalue or not issecretvalue(UnitName(arg))) then
 		local name = UnitCombatlogname(arg)
 		if not name then return end
 		module.db.inspectDB[name] = nil
@@ -1388,9 +1388,11 @@ function module.main:UNIT_INVENTORY_CHANGED(arg)
 	if ExRT.isClassic and not ExRT.isLK then	--Temp fix for 'Unknown unit' or 'Out of Range' errors
 		return
 	end
-	if arg=='player' then return end
+	if (issecretvalue and (issecretvalue(arg) or issecretvalue(UnitName(arg)))) or (arg=='player') then 
+		return 
+	end
 	local name = UnitCombatlogname(arg or "?")
-	if name and name ~= ExRT.SDB.charName then
+	if name and name ~= UnitCombatlogname("player") then
 		module.db.inspectItemsOnly[name] = true
 		module.db.inspectQuery[name] = GetTime()
 	end
