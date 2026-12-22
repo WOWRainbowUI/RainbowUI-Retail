@@ -3,9 +3,13 @@ local _, ns = ...
 local BR = ns
 
 -- Content visibility: whether the settings allow a category, a custom buff, a loadout rule or a
--- free consumable in the current content, and which row of a per-content grid applies.
+-- free consumable in the current content. The hide-all reason: whether the settings hide every
+-- display frame in the current state of the player.
 
 local GameContext = BR.GameContext
+local Auras = BR.Auras
+local Difficulty = BR.Difficulty
+local CATEGORIES = BR.CATEGORIES
 local GetCategoryVisibility = BR.Config.GetCategoryVisibility
 local GetCategorySetting = BR.Config.GetCategorySetting
 local GetCurrentContentType = GameContext.GetContentType
@@ -25,49 +29,12 @@ for contentType, diffDbKey in pairs({
     end
 end
 
-local CONTENT_GRID_ROWS = BR.CONTENT_GRID_ROWS
-
----Row of the per-content grid settings for the current content.
----@return ContentGridRow
-local function GetContentRow()
-    return CONTENT_GRID_ROWS[GetCurrentContentType()] or "world"
-end
-
----Row of a per-talent-group grid setting for the active talent group.
----@return string
-local function GetTalentGroupRow()
-    return "spec" .. BR.GameContext.GetPlayerSpecGroup()
-end
-
----Whether a per-content grid allows a choice. A saved row holds only the keys
----that the user toggled, and an unchecked choice is stored as false. A missing
----key follows the code default.
----@param setting string Key of the grid in profile.defaults
----@param row string
----@param key string
----@return boolean
-local function IsContentChoiceAllowed(setting, row, key)
-    local defaults = BR.profile.defaults
-    local prefs = defaults and defaults[setting]
-    local saved = type(prefs) == "table" and prefs[row]
-    local allowed
-    if type(saved) == "table" then
-        allowed = saved[key]
-    end
-    if allowed == nil then
-        local defaultGrid = BR.defaults.defaults[setting]
-        local defaultRow = defaultGrid and defaultGrid[row]
-        allowed = defaultRow and defaultRow[key]
-    end
-    return allowed == true
-end
-
 ---Whether a category is visible for the current content type
 ---@param category CategoryName
 ---@param skipReadyCheck? boolean True for a caller with its own ready check gate
 ---@return boolean
 local function IsCategoryVisibleForContent(category, skipReadyCheck)
-    if GameContext.IsInVehicle() and category ~= "raid" and category ~= "presence" then
+    if GameContext.IsInVehicle() and not CATEGORIES[category].showsInVehicle then
         return false
     end
     local contentType = GetCurrentContentType()
@@ -77,13 +44,6 @@ local function IsCategoryVisibleForContent(category, skipReadyCheck)
     local diffKey = GetCurrentDifficultyKey()
     local diffDbKey = CONTENT_DIFF_DB_KEYS[contentType]
     if diffKey and diffDbKey and not GetCategoryVisibility(category, diffDbKey, diffKey) then
-        return false
-    end
-    if
-        contentType == "pvp"
-        and not GameContext.IsPvPPrepPhase()
-        and GetCategoryVisibility(category, "hideInPvPMatch")
-    then
         return false
     end
     if
@@ -195,8 +155,6 @@ local function IsLoadoutRuleVisibleForContent(rule)
     return true
 end
 
-local HAS_FREE_CONSUMABLE_FILTER = BR.ByClient({ retail = true, forever = false })
-
 ---Whether a free consumable is visible under its override visibility settings
 ---@param db BRProfile
 ---@return boolean
@@ -217,24 +175,53 @@ local function IsFreeConsumableVisible(db)
             return false
         end
     end
-    -- The PvP match toggle of the consumable category applies.
-    if
-        contentType == "pvp"
-        and not GameContext.IsPvPPrepPhase()
-        and GetCategoryVisibility("consumable", "hideInPvPMatch")
-    then
-        return false
-    end
     return true
 end
 
+---@alias HideAllReason "dead"|"decorDuel"|"solo"|"resting"|"combat"|"vehicle"|"taxi"|"mounted"|"legacyInstance"|"leveling"
+
+---The reason to hide every display frame, or nil to show them. Safe to call every render pass.
+---@param db BRProfile
+---@return HideAllReason?
+local function HideAllReason(db)
+    if GameContext.IsDeadOrGhost() then
+        return "dead"
+    end
+    if GameContext.GetDifficultyID() == Difficulty.DecorDuel then
+        return "decorDuel"
+    end
+    if db.showOnlyInGroup and GameContext.Roster.IsAlone() then
+        return "solo"
+    end
+    -- A sleeping bag makes the player rest, but its countdown must stay visible.
+    if db.hideWhileResting and GameContext.IsResting() and not Auras.SleepingBagRest() then
+        return "resting"
+    end
+    if db.hideInCombat and GameContext.IsInCombat() then
+        return "combat"
+    end
+    if db.hideAllInVehicle and GameContext.IsInVehicle() then
+        return "vehicle"
+    end
+    if db.hideOnTaxi and GameContext.IsOnTaxi() then
+        return "taxi"
+    end
+    if db.hideWhileMounted and GameContext.IsMounted() and not GameContext.IsOnTaxi() then
+        return "mounted"
+    end
+    if db.hideInLegacyInstances and GameContext.IsLegacyInstance() then
+        return "legacyInstance"
+    end
+    if db.hideWhileLeveling and GameContext.GetPlayerLevel() < GameContext.GetMaxExpansionLevel() then
+        return "leveling"
+    end
+    return nil
+end
+
 BR.Visibility = {
-    GetContentRow = GetContentRow,
-    GetTalentGroupRow = GetTalentGroupRow,
-    IsContentChoiceAllowed = IsContentChoiceAllowed,
     IsCategoryVisibleForContent = IsCategoryVisibleForContent,
     IsCustomBuffVisibleForContent = IsCustomBuffVisibleForContent,
     IsLoadoutRuleVisibleForContent = IsLoadoutRuleVisibleForContent,
     IsFreeConsumableVisible = IsFreeConsumableVisible,
-    HAS_FREE_CONSUMABLE_FILTER = HAS_FREE_CONSUMABLE_FILTER,
+    HideAllReason = HideAllReason,
 }

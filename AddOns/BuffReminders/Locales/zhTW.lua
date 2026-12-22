@@ -38,7 +38,6 @@ L["Category.ConsumableNote"] = "（藥水、食物、符文、刀油）"
 L["Category.UtilityNote"] = "(雜務以及非增益的提醒)"
 L["Category.PresenceNote"] = "（至少需要一人）"
 L["Category.SelfNote"] = "（僅對自己施放的增益）"
-L["Category.PetNote"] = "（寵物召喚提示）"
 L["Category.CustomNote"] = "（按法術ID追蹤增益或高亮）"
 L["Category.LoadoutNote"] = "(當我的裝備或天賦與內容不符時提醒我)"
 L["Category.LoadoutTLXNote"] = "已偵測到天賦構建範例 - 它的構建出現在天賦構建選擇器中。"
@@ -86,6 +85,7 @@ L["Overlay.NoAura"] = "沒有\n光環"
 L["Overlay.Duplicate"] = "重複"
 L["Overlay.NoStone"] = "沒有\n糖"
 L["Overlay.NoGem"] = "沒有\n寶石"
+L["Overlay.NoWater"] = "沒有\n水"
 L["Overlay.NoSoulstone"] = "沒有\n靈魂石"
 L["Overlay.NoSoulstoneInBags"] = "背包中\n無靈魂石"
 L["Overlay.UseScroll"] = "使用\n卷軸"
@@ -319,6 +319,8 @@ L["Buff.Food"] = "食物"
 L["Buff.MageFood"] = "法師餐點"
 L["Buff.Healthstone"] = "治療石"
 L["Buff.ManaGem"] = "法力寶石"
+L["Buff.ConjuredFood"] = "魔法食品"
+L["Buff.ConjuredWater"] = "魔法水"
 L["Buff.SoulstoneItem"] = "靈魂石 (背包中)"
 L["Buff.Scroll"] = "卷軸"
 L["Buff.HeadmastersCharge"] = "院長之杖"
@@ -391,15 +393,63 @@ L["Profile.Switched"] = "已切換至設定檔 '%s'。"
 -- MOVERS
 -- ============================================================================
 L["Mover.SetPosition"] = "設定位置"
+L["Groups.Main"] = "主要"
 L["Mover.AnchorFrame"] = "定位點框架"
 L["Mover.AnchorPoint"] = "定位點位置"
-L["Mover.NoneScreenCenter"] = "無（螢幕中心）"
+L["Mover.Screen"] = "螢幕"
 L["Mover.Apply"] = "套用"
 L["Mover.BuffAnchor"] = "增益定位點"
+L["Mover.GroupEmpty"] = "%s (空)"
 L["Mover.DragTooltip"] = "拖動以調整位置\n點擊以打開/關閉坐標編輯器"
-L["Mover.MainEmpty"] = "主界面（空）"
-L["Mover.MainAll"] = "主界面（全部）"
-L["Mover.Detached"] = "已分離"
+
+-- ============================================================================
+-- GROUPS PAGE
+-- ============================================================================
+L["Groups.New"] = "新群組"
+L["Groups.DefaultName"] = "群組 %d"
+L["Groups.Rename"] = "重命名"
+L["Groups.Manage"] = "管理"
+L["Groups.RenameEntry"] = "重命名..."
+L["Groups.DuplicateLayout"] = "包含此佈局的新群組"
+L["Groups.DeleteEntry"] = "刪除群組..."
+L["Groups.CopyName"] = "%s 複製"
+L["Groups.Show"] = "顯示"
+L["Groups.Show.Desc"] = "「關閉」會隱藏框架及其中的所有成員。這些成員仍會保留在此群組內。"
+L["Groups.Hidden"] = "隱藏"
+L["Groups.HiddenSummary"] = "隱藏：%s"
+L["Groups.Sort"] = "順序"
+L["Groups.Sort.Fixed"] = "如所列"
+L["Groups.Sort.Missing"] = "缺少優先"
+L["Groups.Sort.Expiring"] = "到期優先"
+L["Groups.Sort.Ties"] = "若出現並列情形，則維持下方列表的順序。"
+L["Groups.Empty"] = "沒有成員。請在類別或增益效果上使用「移至群組」。"
+L["Groups.MoveUp"] = "上移"
+L["Groups.MoveDown"] = "下移"
+L["Groups.MoveTo"] = "移至"
+L["Groups.BuffOf"] = "%s 增益"
+L["Groups.BuffOfOff"] = "%s 增益，關閉"
+L["Groups.CategoryShowsIn"] = "其類別顯示於 %s。"
+L["Groups.BuffElsewhere"] = "%s 中的1個增益"
+L["Groups.BuffsElsewhere"] = "%s 中的%d個增益"
+L["Groups.BuffsElsewhereMany"] = "其他隊伍中的%d個增益"
+L["Groups.BuffInGroup"] = "%s：%s"
+L["Groups.WithCategory"] = "包含其類別 (%s)"
+L["Groups.Here"] = "%s (這裡)"
+L["Groups.Off"] = "%s (關閉)"
+L["Groups.NewGroupEntry"] = "新群組..."
+L["Groups.PerRow"] = "每列%d個"
+L["Groups.OneRow"] = "一列"
+L["Groups.NoAnchorFrame"] = "先選一個定位框架。"
+L["Groups.Group"] = "群組"
+L["Groups.Group.BuffDesc"] = "選擇一個群組，以便將此增益效果顯示在所屬類別之外。"
+L["Groups.EditLink"] = "編輯群組"
+-- %s is the group name
+L["BuffRow.Glyph.Group"] = "群組：%s"
+-- %s is the group name
+L["BuffRow.Glyph.GroupOff"] = "%s 為關閉，因此不會顯示此增益。"
+L["Dialog.RenameGroup"] = '群組「%s」的新名稱：'
+L["Dialog.DeleteGroup"] =
+    '刪除群組「%s」嗎？其中的類別將移至「主要」，而增益效果則會歸回各自類別所屬的群組。'
 
 -- ============================================================================
 -- DISPLAY
@@ -428,7 +478,6 @@ L["Tab.DisplayBehavior"] = "顯示/行為"
 L["Sidebar.AddonSettings"] = "插件設定"
 L["Sidebar.Buffs"] = "增益"
 L["Sidebar.LookBehavior"] = "外觀與行為"
-L["Sidebar.WhereWhen"] = "時間與地點"
 -- Externals (present-based display)
 L["Externals.Title"] = "外來增益"
 L["CombatBuffs.Title"] = "戰鬥增益"
@@ -484,7 +533,7 @@ L["Tracker.Custom.GrabMore"] = "還有 %d 個"
 L["Page.General"] = "通用"
 L["Page.Addon"] = "插件"
 L["Page.Visibility"] = "可見性"
-L["Page.Frames"] = "框架"
+L["Page.Groups"] = "群組"
 L["Page.Categories"] = "類別"
 L["Band.Look"] = "外觀"
 L["Band.Behavior"] = "行為"
@@ -501,7 +550,6 @@ L["Page.CustomAnchors"] = "自訂定位"
 L["Section.Tracking"] = "追蹤"
 L["Section.TrackingOverrides"] = "追蹤覆寫"
 L["Section.TrackingOverrides.Desc"] = "若兩者皆適用，則以最嚴格者為準。"
-L["DisabledReason.PvPDisabled"] = "請先在「顯示於」中開啟 PvP。"
 
 -- ============================================================================
 -- OPTIONS: SOUND ALERTS
@@ -535,13 +583,21 @@ L["Options.SlugOutline.Desc"] = "邊緣更平滑，但輪廓看起來可能會�
 -- ============================================================================
 -- OPTIONS: GLOW SETTINGS
 -- ============================================================================
-L["Options.GlowReminderIcons.CpuWarning"] =
-    "每偵發光動畫，因此只要圖示處於開啟狀態，就會消耗CPU資源。預設關閉。"
-L["Options.ExpiringGlow"] = "過期發光"
+L["Options.GlowReminderIcons.CpuWarning"] = "「發光」效果會為每一幀進行動畫處理，因此在顯示圖示時會消耗 CPU 資源。"
+L["Options.ExpiringGlow"] = "到期發光"
 L["Options.MissingGlow"] = "缺失發光"
 L["Options.GlowMissingPets"] = "缺失寵物發光"
-L["Options.Expiration"] = "過期"
+L["Options.ExpiringBounce"] = "到期彈跳"
+L["Options.MissingBounce"] = "缺失彈跳"
+L["Options.BounceMissingPets"] = "彈跳缺失寵物"
+L["Options.Expiration"] = "到期"
 L["Options.Glow"] = "發光"
+L["Options.Bounce"] = "彈跳"
+L["Options.Alerts"] = "警告"
+L["Options.Alerts.WhenMissing"] = "當缺失時"
+L["Options.Alerts.WhenExpiring"] = "當到期時"
+L["Options.Alerts.WhenExpiringOrRunningLow"] = "當即將到期或快用完時"
+L["Options.Alerts.LowStock.Desc"] = "此外，當消耗品（例如「治療石」）的可用次數即將耗盡時。"
 L["Options.UseCustomColor"] = "使用自訂顏色"
 L["Options.UseCustomColor.Desc"] =
     "啟用後會降低觸發發光的飽和度並更改顏色。\n可能看起來不如預設觸發發光清晰。"
@@ -588,8 +644,6 @@ L["Options.Glow.YOffset"] = "Y軸偏移"
 -- ============================================================================
 -- OPTIONS: CONTENT VISIBILITY
 -- ============================================================================
-L["Options.HidePvPMatchStart"] = "PvP比賽開始時隱藏"
-L["Options.HidePvPMatchStart.Desc"] = "準備階段結束後隱藏。"
 L["Options.ReadyCheckOnly"] = "僅在準備確認時顯示"
 L["Options.ReadyCheckOnly.Desc"] = "僅在準備確認後的15秒內顯示此類別中的增益。"
 L["Options.Visibility"] = "顯示條件"
@@ -729,7 +783,6 @@ L["Options.Interaction"] = "互動"
 L["Options.TextOverlays"] = "文字 & 遮蓋層"
 L["Options.ItemFilters"] = "物品"
 L["Options.Direction.Desc"] = "設定主框架，以及各個本身未指定方向的框架。"
-L["Frames.MainFrame"] = "主框架"
 L["Options.IconsPerRow"] = "每列圖示數"
 L["Options.IconsPerRow.Desc"] = "完整圖示列會另起一行；關閉則讓所有圖示維持在同一行。"
 L["Options.WrapDirection"] = "換行方向"
@@ -744,18 +797,15 @@ L["Options.ClickToCast.Custom.Desc"] =
     "使該類別圖示在右鍵選單和懸停高亮顯示時可點選。即使此功能關閉，具有自訂點擊操作的增益效果仍可點擊。"
 L["Options.RightClickMenu"] = "右鍵點擊: 暫停和設定選單"
 L["Options.RightClickMenu.Desc"] =
-    "右鍵點擊需要點擊多次才能打開的提醒圖示，即可開啟選單。此選單可以暫停提醒、暫停其所屬類別或暫停所有提醒，並開啟提醒的設定。此選單僅在非戰鬥狀態下可用。如果此選項關閉，則右鍵單擊與左鍵單擊的功能相同。"
+     "在非戰鬥狀態下，按右鍵會開啟選單，可選擇暫停或開啟設定。若關閉此功能，按右鍵的效果將與左鍵相同。\n\n當進入下一個讀取畫面，或是離開起始的城市或旅館時，暫停狀態便會結束。 |cFFFFD100/br snooze|r 暫停所有提醒，並再次顯示。"
 L["Options.SubIconReveal"] = "顯示替代的"
 L["Options.SubIconReveal.Desc"] =
-    "某些提醒會顯示替代方案的小圖示。例如：背包中的其他消耗品、其他祝福、其他追蹤功能、營地功能，以及團隊或單人版本的團隊增益效果。啟用「懸停時」後，當遊標停留在提醒圖示上時，這些圖示就會顯示。點擊圖示即可使用對應的替代方案。點選操作需要在提醒類別（「類別」標籤頁）中啟用「點擊施放」選項。如果「點擊施放」選項關閉，消耗品圖示會顯示您的物品，但無法點擊，其他替代方案也不會顯示。"
+    "某些提醒會顯示替代方案的小圖示。例如：背包中的其他消耗品、其他祝福、其他追蹤功能、營地功能，以及團隊或單人版本的團隊增益效果。或是另一種版本的團隊增益效果。若該類別已啟用「點擊施放」，點擊圖示即可使用。"
 L["Options.SubIconReveal.Hover"] = "懸停時"
 L["Options.RequestBuffInChat"] = "在聊天中請求缺失的增益"
 L["Options.RequestBuffInChat.Tooltip"] = "點選你職業無法施放的缺失增益，向你的隊友請求幫助。"
-L["Options.ChatRequest.Wait"] = "請求之間等待 5 秒"
-L["Options.ChatRequest.Wait.Desc"] =
-    "防止因雙擊導致聊天頻道被洗版。若您的請求未顯示於聊天頻道中，請關閉此功能。"
 L["Options.ChatRequest.ResetMessages"] = "重設訊息"
-L["ChatRequests.Customize.Desc"] = "請求之間的等待時間，以及各項增益效果的訊息。"
+L["ChatRequests.Customize.Desc"] = "各項增益效果的訊息。"
 L["ChatRequests.Messages.Custom"] = "自訂：%s"
 L["ChatRequests.DialogTitle"] = "聊天請求"
 L["ChatRequests.Restore"] = "恢復: %s"
@@ -775,7 +825,10 @@ L["ChatRequest.devotionAura"] = "請補上虔誠光環"
 L["ChatRequest.soulstone"] = "請綁定靈魂石"
 L["ChatRequest.healthstone"] = "請給我治療石"
 L["ChatRequest.mageFood"] = "法師請放餐點桌"
+L["ChatRequest.conjuredWater"] = "法師請給水"
+L["ChatRequest.conjuredFood"] = "法師請給食物"
 L["ChatRequest.thorns"] = "請給我荊棘術"
+L["ChatRequest.paladinAura"] = "聖騎請補上光環"
 L["ChatRequest.paladinBlessing"] = "請給我%s"
 
 -- ============================================================================
@@ -869,6 +922,10 @@ L["Options.PoisonLethal"] = "致命"
 L["Options.PoisonNonLethal"] = "非致命"
 L["Options.PoisonMoveUp"] = "優先級上升"
 L["Options.PoisonMoveDown"] = "優先級下降"
+L["Options.PoisonChoiceRow"] = "將其他毒藥列為選項"
+L["Options.PoisonChoiceRow.Desc"] =
+    "提醒圖示會開啟一行，其中包含您背包中已勾選的其他毒藥。點擊其中一個即可將其應用於同一武器。"
+L["DisabledReason.CategoryClickToCast"] = '請先在 %s 下開啟「點擊施放」。'
 
 -- ============================================================================
 -- OPTIONS: BUFF SETTINGS GEAR ICONS
@@ -889,18 +946,9 @@ L["WhatsNew.Tag"] = "新"
 -- OPTIONS: LAYOUT
 -- ============================================================================
 L["Options.Layout"] = "佈局"
-L["Options.ShowsIn"] = "顯示於"
-L["Options.ShowsIn.Main"] = "主框架"
-L["Options.ShowsIn.Own"] = "自有的框架"
 
-L["Options.DisplayOrder"] = "堆疊順序"
-
--- Frames page
-L["Layout.DetachedIcons"] = "分離的圖示"
-L["Layout.NoDetached"] =
-    '沒有獨立的圖示。從所有增益頁面上的設定面板中分離增益 ("自己的框架")。'
-L["Layout.FrameNotFound"] =
-    "該框架目前在遊戲中不存在。 \n一旦其插件創建它，它將出現在定位點下拉列表中。"
+-- Groups page
+L["Layout.FrameNotFound"] = "目前找不到。一旦相關附加元件建立該項目，它就會出現在定位點選單中。"
 
 -- Buff panel
 L["BuffPanel.SettingsLink"] = "設定"
@@ -917,14 +965,17 @@ L["BuffRow.Option.Runeforge"] = "符文鎔鑄"
 L["BuffRow.Option.Reagents"] = "材料"
 -- Row state glyphs
 L["BuffRow.Glyph.Sound"] = "聲音警報"
-L["BuffRow.Glyph.Detached"] = "獨立的圖示"
-L["BuffRow.Glyph.Detached.Desc"] =
-    "該圖示可以自由放置在螢幕上。在增益的設定或佈局頁面上進行管理。"
 L["Options.SearchReminders"] = "搜尋提醒"
 L["Options.SearchReminders.Desc"] = "按名稱、法術名稱或職業名稱尋找提醒。"
 -- %d is the number of matching reminders
 L["Options.SearchCount"] = "%d 找到"
 L["Options.SearchEmpty"] = "沒有找到與此搜尋相符的提醒。"
+L["Options.PanelZoom"] = "面板縮放"
+L["Options.ZoomIn"] = "放大"
+L["Options.ZoomOut"] = "縮小"
+-- %d is the lowest zoom and %d the highest, in percent
+L["Options.PanelZoom.AtLimit"] = "面板縮放範圍為 %d%% 至 %d%%。"
+L["Options.PanelZoom.AtFit"] = "面板已經填滿了螢幕。"
 -- %s is the option name
 L["BuffPanel.EditOption"] = "編輯 %s"
 L["BuffPanel.TrackedItems"] = "追蹤的物品"
@@ -934,7 +985,6 @@ L["ConsumableItems.NoMatch"] = "沒有符合搜尋條件的物品。"
 L["BuffPanel.Show"] = "顯示"
 L["BuffPanel.Where"] = "何處"
 L["BuffPanel.Where.Category"] = "與類別相同"
-L["Content.DungeonsAndRaids"] = "地下城與團隊副本"
 L["BuffPanel.Where.Dungeon"] = "僅限地下城"
 L["BuffPanel.Where.Raid"] = "僅限團隊副本"
 L["BuffPanel.Where.Desc"] = "此提醒僅限於您所選的內容。「消耗品」類別中的顯示設定（包含難度設定）依然適用，因此這項功能僅能進一步縮小範圍。"
@@ -948,7 +998,8 @@ L["BuffPanel.DriveBy.AllowPvP.Desc"] =
     "給已開啟 PvP 模式的玩家加增益效果也會使你被標記為 PvP 玩家。關閉此功能後，除非你也被標記為 PvP 玩家，否則其他已標記的玩家將被忽略。"
 L["BuffPanel.DriveBy.Greeting"] = "問候"
 L["BuffPanel.DriveBy.Greeting.Desc"] =
-    "增益效果生效後，你可以密語或使用表情動作與該玩家互動，每位玩家每局限一次。戰鬥中不可使用。\n\n{name} = 玩家名字，{spell} = 增益。"
+    "每場遊戲中，每位玩家限用一次；需在增益效果生效後。戰鬥中不可使用。"
+L["BuffPanel.DriveBy.Tokens"] = "{name} = 玩家名字，{spell} = 增益"
 L["BuffPanel.DriveBy.Greeting.None"] = "沒什麼"
 L["BuffPanel.DriveBy.Greeting.Whisper"] = "密語"
 L["BuffPanel.DriveBy.Greeting.Emote"] = "表情"
@@ -967,6 +1018,7 @@ L["BuffPanel.WarlockDemon.Warn"] = "當不同的惡魔出現時發出警告"
 L["BuffPanel.WarlockDemon.Hint"] = "空列允許任何惡魔。"
 L["BuffPanel.SacrificeDemon.Hint"] =
     "在每個天賦組中選擇要獻祭的惡魔。如果已有其他惡魔可用，點擊會先召喚它。"
+L["BuffPanel.SacrificeDemon.None"] = "沒有獻祭"
 L["BuffPanel.WarlockDemon.World"] = "世界"
 L["BuffPanel.WarlockDemon.Dungeon.Desc"] = "還涵蓋場景和探究。"
 L["BuffPanel.WarlockDemon.Felguard"] = "如果有天賦的話，惡魔學識總是會召喚惡魔守衛。"
@@ -1023,20 +1075,19 @@ L["BuffPanel.MageArmor.Ice"] = "霜/冰甲術"
 L["BuffPanel.MageArmor.Hint"] =
     "選擇每場戰鬥中要使用的護甲。任何護甲都符合要求。"
 L["BuffPanel.Sound"] = "聲音"
-L["BuffPanel.Detached"] = "自己的框架 (分離)"
-L["BuffPanel.Detached.Desc"] =
-    "將此增益從其所屬類別中取出，放到一個獨立的框架中。\n從佈局頁面或解鎖框架來定位它。"
 L["BuffPanel.Show.ReadyCheck"] = "僅在準備確認時"
 L["BuffPanel.Show.ReadyCheckSolo"] = "準備確認，以及當單獨時"
 L["BuffPanel.Show.Caster"] = "術士總是可見"
 L["BuffPanel.Show.Caster.Desc"] = "其他人則只在準備確認時看到它。"
 L["BuffPanel.Show.Always"] = "永遠可見，所有人"
-L["DisabledReason.NotDetached"] = "請先開啟「自有框架」。"
-L["Options.DisplayOrder.Note"] = "位於獨立框架內的類別不會被列出。"
-
--- Detached Icons
-L["DetachedIcons.Reattach"] = "返回到類別"
-L["DetachedIcons.ResetPos"] = "重置位置"
+L["BuffPanel.Show.Others"] = "其他人"
+L["BuffPanel.ConjuredWater.Others.Desc"] =
+    "當隊伍中有法師時，其他法力使用者可透過點擊向法師索取水。"
+L["BuffPanel.Show.Instance.Desc"] = "在準備確認期間也會顯示。"
+L["BuffPanel.ConjuredWater.Hint"] = "法師在沒有水的時候，就會看到它。"
+L["BuffPanel.ConjuredFood.Others.Desc"] =
+    "當隊伍中有法師時，其他玩家可透過點擊向法師索取食物。"
+L["BuffPanel.ConjuredFood.Hint"] = "法師在沒有食物的時候，就會看到它。"
 
 -- ============================================================================
 -- OPTIONS: APPEARANCE
@@ -1142,6 +1193,9 @@ L["Options.BuffTracking.Override.OutsideInstances.Desc"] =
 L["Options.BuffTracking.Override.Combat"] = "戰鬥中"
 L["Options.BuffTracking.Override.Combat.Desc"] =
     "戰鬥時使用的追蹤模式。例如，縮小為「僅我的增益」可在戰鬥外保留其他職業增益的提醒以便喊話，進入戰鬥後則隱藏。"
+L["Options.BuffTracking.Override.PvPMatch"] = "在PvP對戰中"
+L["Options.BuffTracking.Override.PvPMatch.Desc"] =
+    "在競技場或戰場中，準備階段結束後，玩家會分散開來；因此，大多數人將無法對你施放增益效果，也無法獲取你身上的增益效果。"
 L["Options.BuffTracking.Override.Leveling"] = "升級過程中"
 
 -- ============================================================================
@@ -1153,8 +1207,8 @@ L["Options.SelectProfile"] = "選擇設定檔"
 L["Options.Profile"] = "設定檔"
 L["Options.CopyFrom"] = "複製自"
 L["Options.Delete"] = "刪除"
-L["Options.PerSpecProfiles"] = "按專精設定檔"
-L["Options.PerSpecProfiles.Enable"] = "啟用按專精設定檔"
+L["Options.PerSpecProfiles"] = "個別專精設定檔"
+L["Options.PerSpecProfiles.Enable"] = "啟用個別專精設定檔"
 
 -- ============================================================================
 -- OPTIONS: IMPORT/EXPORT
@@ -1179,8 +1233,7 @@ L["Dialog.Cancel"] = "取消"
 L["Dialog.DeleteCustomBuff"] = '是否刪除自訂增益 "%s"？'
 L["Dialog.DeleteProfile"] = '是否刪除設定檔 "%s"？你將無法復原它。'
 L["Dialog.DeleteLoadout"] = '是否刪除天賦構建提醒 "%s"？'
-L["Dialog.ResetProfile"] =
-    "是否將當前設定檔重置為預設值？\n\n當前設定檔的所有自訂設置將被刪除並重載UI。"
+L["Dialog.ResetProfile"] = "將目前設定檔設為預設值？這會重新載入使用者介面。"
 L["Dialog.Reset"] = "重置"
 L["Dialog.Reload"] = "重載"
 L["Dialog.ReloadLanguage"] = "新語言將在使用者介面重新載入後生效。\n現在重載嗎？"
@@ -1369,7 +1422,7 @@ L["Options.ResetToDefaults"] = "重置為預設值"
 L["Options.Min"] = "分鐘"
 
 -- ============================================================================
--- COMPONENTS (UI/Components.lua)
+-- COMPONENTS
 -- ============================================================================
 -- Content filter tooltip
 L["Content.ClickToFilter"] = "點擊以按 %s 難度過濾"
@@ -1431,7 +1484,7 @@ L["Appearance.TextOpacity"] = "文字透明度"
 
 -- Slider tooltip
 L["Component.AdjustValue"] = "調整數值"
-L["Component.AdjustValue.Desc"] = "點擊輸入或使用鼠標滾輪。"
+L["Component.AdjustValue.Desc"] = "點擊以輸入數值。使用 - 和 + 按鈕進行調整；按住 Shift 鍵可進行較大幅度的調整。"
 L["Component.AdjustValue.ClickHint"] = "點擊數字即可輸入具體數值"
 
 -- Dropdown menu search
@@ -1468,6 +1521,8 @@ L["Common.HideInCombat"] = "戰鬥中隱藏"
 L["Common.ShowTooltips"] = "顯示工具提示"
 L["Common.MainHand"] = "主手"
 L["Common.OffHand"] = "副手"
+L["Common.AlreadyFirst"] = "已經是最先了。"
+L["Common.AlreadyLast"] = "已經是最後了"
 
 -- Direction labels
 L["Direction.Left"] = "左"
@@ -1493,6 +1548,7 @@ L["Content.AnyDungeon"] = "地下城"
 L["Content.Dungeon"] = "地下城"
 L["Content.Raids"] = "團隊副本"
 L["Content.Raid"] = "團隊副本"
+L["Content.DungeonsAndRaids"] = "地下城與團隊副本"
 L["Content.PvP"] = "PvP"
 
 -- Scenario difficulty

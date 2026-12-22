@@ -1,27 +1,33 @@
 # BuffReminders
 
-## [v7.3.6](https://github.com/zerbiniandrea/BuffReminders/tree/v7.3.6) (2026-12-19)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.3.5...v7.3.6) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
+## [v7.4.0](https://github.com/zerbiniandrea/BuffReminders/tree/v7.4.0) (2026-12-21)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.3.6...v7.4.0) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### New Features ✨
 
-- **Alerts:** group the glow and bounce options by missing and expiring, in a new Alerts section
-- **Bounce:** add an option to bounce the icon of a missing or expiring buff
-- **Chat-requests:** reword the default chat requests in one style, like "Arcane Intellect pls"
+- **Chat-requests:** always wait 5 s between buff requests and remove the option
+- **Consumables:** show the item cooldown swipe on consumables
+- **Groups:** add groups of categories and buffs, each with its own position and layout
+- **Settings:**
+  - Sharpen the arrows and chevrons, and number the rows of reorderable lists
+  - Polish the settings look, with warmer retail colors and a tidier header
+  - Move the Visibility and Groups pages under Look & Behavior
+- **Visibility:** narrow the tracking mode in a PvP match, in place of hiding categories
 - **WoW Forever:**
-  - **Chat-requests:** let players ask for a paladin aura in chat with "Paladin aura pls"
-  - **Consumables:**
-    - Add a Conjured Water reminder for mages, and a water request for mana users
-    - Add a Conjured Food reminder for mages, and a food request for everyone
-  - **Expiration:** shorten the default expiration warning to 3 min, or 1 min for short buffs
+  - **Fire-shield:** add a reminder to keep the Imp's Fire Shield on your tanks
+  - **Poisons:** add an option to show the other poisons as small icons to apply
 
 ### Bug Fixes 🐛
 
-- **Layout:** update the movers while the display is hidden
-- **WoW Forever:**
-  - **Mana-gem:** label the Always choice of the Mana Gem without "for everyone", since only mages see it
+- **Chat-requests:** send buff requests when cast on key down is off
+- **Drive-by:** check each buff's own aura on your target
+- **Soulstone:** remind you and cast the soulstone on yourself while solo
+
+### Localization 🌐
+
+- Updated translations: zhTW
 
 ### Other Changes 🔧
 
-- 3 internal changes (code cleanup, build and docs). The full changelog lists each one.
+- 42 internal changes (code cleanup, build and docs). The full changelog lists each one.
 

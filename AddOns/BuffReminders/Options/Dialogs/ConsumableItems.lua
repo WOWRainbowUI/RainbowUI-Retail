@@ -23,7 +23,7 @@ local ROW_H = 22
 local ID_W = 56
 local FALLBACK_ICON = 134400
 
-local Dialog = BR.Options.Helpers.CreateDialog({
+local Dialog = BR.Options.DialogShell.Create({
     name = "BuffRemindersConsumableItemsDialog",
     width = DIALOG_W,
     height = DIALOG_H,
@@ -97,7 +97,7 @@ local function Show(category, title, icon)
     empty:SetPoint("TOPLEFT", 0, 0)
     empty:SetText(L["ConsumableItems.NoMatch"])
 
-    ---@type { itemID: number, holder: table }[]
+    ---@type { itemID: number, holder: CheckboxHolder }[]
     local rows = {}
     for itemID in pairs(BR.ConsumableData.items[category]) do
         local holder = Dialog:Track(Components.Checkbox(content, {

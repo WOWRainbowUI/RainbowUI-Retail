@@ -299,13 +299,9 @@ L["Profile.Switched"] = "已切换至配置文件 '%s'。"
 L["Mover.SetPosition"] = "设置位置"
 L["Mover.AnchorFrame"] = "锚点框体"
 L["Mover.AnchorPoint"] = "锚点位置"
-L["Mover.NoneScreenCenter"] = "无（屏幕中心）"
 L["Mover.Apply"] = "应用"
 L["Mover.BuffAnchor"] = "增益锚点"
 L["Mover.DragTooltip"] = "拖动以调整位置\n点击以打开/关闭坐标编辑器"
-L["Mover.MainEmpty"] = "主界面（空）"
-L["Mover.MainAll"] = "主界面（全部）"
-L["Mover.Detached"] = "已分离"
 
 -- ============================================================================
 -- DISPLAY
@@ -406,8 +402,6 @@ L["Options.Glow.YOffset"] = "Y轴偏移"
 -- ============================================================================
 -- OPTIONS: CONTENT VISIBILITY
 -- ============================================================================
-L["Options.HidePvPMatchStart"] = "PvP比赛开始时隐藏"
-L["Options.HidePvPMatchStart.Desc"] = "PvP比赛开始后（准备阶段结束）隐藏此类别。"
 L["Options.ReadyCheckOnly"] = "仅在就位确认时显示"
 L["Options.ReadyCheckOnly.Desc"] = "仅在就位确认发起后的15秒内显示此类别中的增益。"
 L["Options.Visibility"] = "显示条件"
@@ -538,12 +532,8 @@ L["Options.DelveFoodTimer.Desc"] =
 -- OPTIONS: LAYOUT
 -- ============================================================================
 L["Options.Layout"] = "布局"
-L["Options.DisplayOrder"] = "堆叠顺序"
 
 -- Layout page
-L["Layout.DetachedIcons"] = "已独立图标"
-L["Layout.NoDetached"] =
-    '暂无独立图标。可在“提示项”页面的增益设置面板中分离增益（“独立框体”）。'
 L["Layout.FrameNotFound"] =
     "该框体当前在游戏中不存在。\n一旦对应的插件创建了该框体，它就会出现在锚点下拉菜单中。"
 
@@ -553,19 +543,12 @@ L["BuffRow.Extras"] = "选项"
 L["BuffRow.Option.Poisons"] = "毒药"
 L["BuffRow.Option.Runeforge"] = "符文熔铸"
 L["BuffRow.Glyph.Sound"] = "声音警报"
-L["BuffRow.Glyph.Detached"] = "独立图标"
 L["BuffPanel.EditOption"] = "编辑 %s"
 L["BuffPanel.Show"] = "显示"
 L["BuffPanel.Where"] = "显示地点"
 L["BuffPanel.Where.Dungeon"] = "仅地下城"
 L["BuffPanel.Where.Raid"] = "仅团队副本"
 L["BuffPanel.Sound"] = "声音"
-L["BuffPanel.Detached"] = "独立框体 (分离)"
-L["DisabledReason.NotDetached"] = "该增益未被分离 - 它位于其所属类别的框体内部。"
-
--- Detached Icons
-L["DetachedIcons.Reattach"] = "恢复至所属类别"
-L["DetachedIcons.ResetPos"] = "重置位置"
 
 -- ============================================================================
 -- OPTIONS: APPEARANCE
@@ -767,7 +750,7 @@ L["Options.ResetToDefaults"] = "重置为默认值"
 L["Options.Min"] = "分钟"
 
 -- ============================================================================
--- COMPONENTS (UI/Components.lua)
+-- COMPONENTS
 -- ============================================================================
 -- Content filter tooltip
 L["Content.ClickToFilter"] = "点击以按 %s 难度过滤"
@@ -793,8 +776,6 @@ L["Appearance.Alpha"] = "透明度"
 -- Slider tooltip
 L["Component.AdjustValue"] = "调整数值"
 L["Component.AdjustValue.ClickHint"] = "点击数字以输入具体数值"
-
--- Scope tag for globally-stored controls on category pages
 
 -- Disabled-control explanations
 L["Component.DisabledReason.Title"] = "为何此项被禁用？"

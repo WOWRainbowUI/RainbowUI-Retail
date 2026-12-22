@@ -11,12 +11,10 @@ local Components = BR.Components
 local CreateButton = BR.CreateButton
 local StyleEditBox = BR.StyleEditBox
 
-local ValidateSpellID = BR.Helpers.ValidateSpellID
+local ValidateSpell = BR.GameContext.Spells.Validate
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
 local SECTION_GAP = BR.Options.Constants.SECTION_GAP
-
-local BORDER_R, BORDER_G, BORDER_B = unpack(BR.Colors.Border)
 
 local DIALOG_WIDTH = 396
 local CONTENT_LEFT = 18
@@ -30,7 +28,8 @@ local TARGET_SLOT_H = 44
 local FOOTER_H = BR.Options.Constants.DIALOG_FOOTER_H
 local FOOTER_INSET = BR.Options.Constants.DIALOG_FOOTER_INSET
 
-local TLX_SOURCE = BR.Loadouts.TLX_SOURCE
+local LoadoutFacts = BR.GameContext.Loadouts
+local TalentLoadoutEx = BR.GameContext.TalentLoadoutEx
 local WOW_SOURCE = "wow"
 
 -- The loadout picker merges WoW loadouts and Talent Loadout Ex loadouts into one
@@ -45,7 +44,7 @@ end
 -- onTearDown releases the last batch.
 local dynChildren = {}
 
-local Dialog = BR.Options.Helpers.CreateDialog({
+local Dialog = BR.Options.DialogShell.Create({
     name = "BuffRemindersLoadoutDialog",
     width = DIALOG_WIDTH,
     height = 360,
@@ -70,16 +69,16 @@ end
 
 local function LayoutSectionHeader(layout, parent, text)
     local header = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    header:SetText("|cffffcc00" .. text .. "|r")
-    layout:AddText(header, 14, COMPONENT_GAP)
+    header:SetText(BR.TITLE_COLOR_CODE .. text .. "|r")
+    layout:AddRegion(header, 14, COMPONENT_GAP)
     return header
 end
 
 local function LayoutSeparator(layout, parent)
     local sep = parent:CreateTexture(nil, "ARTWORK")
     sep:SetHeight(1)
-    BR.SetThemeColorTexture(sep, { BORDER_R, BORDER_G, BORDER_B, 0.6 })
-    layout:Add(sep, 1, COMPONENT_GAP)
+    BR.SetThemeColorTexture(sep, BR.Theme.sectionSeparator)
+    layout:AddRegion(sep, 1, COMPONENT_GAP)
     sep:SetWidth(CONTENT_W)
 end
 
@@ -115,12 +114,12 @@ local function Show(existingKey, refreshPanelCallback)
     -- The save handler reads the state below.
     local requireType = (editingRule and editingRule.require) or "gear"
 
-    local sets = BR.Loadouts.ListEquipmentSets()
+    local sets = LoadoutFacts.ListEquipmentSets()
     local selectedSetID = editingRule and editingRule.gear and editingRule.gear.setID
 
-    local specID = BR.Loadouts.GetCurrentSpecID()
+    local specID = BR.GameContext.Spec.GetPlayerSpecId()
     local loadoutEntries = {}
-    for _, lo in ipairs(BR.Loadouts.ListLoadouts(specID)) do
+    for _, lo in ipairs(LoadoutFacts.ListLoadouts(specID)) do
         loadoutEntries[#loadoutEntries + 1] = {
             id = LoadoutEntryId(WOW_SOURCE, lo.configID),
             source = WOW_SOURCE,
@@ -128,9 +127,13 @@ local function Show(existingKey, refreshPanelCallback)
             name = lo.name,
         }
     end
-    for _, lo in ipairs(BR.TalentLoadoutEx.ListLoadouts()) do
-        loadoutEntries[#loadoutEntries + 1] =
-            { id = LoadoutEntryId(TLX_SOURCE, lo.name), source = TLX_SOURCE, name = lo.name, icon = lo.icon }
+    for _, lo in ipairs(TalentLoadoutEx.ListLoadouts()) do
+        loadoutEntries[#loadoutEntries + 1] = {
+            id = LoadoutEntryId(TalentLoadoutEx.SOURCE, lo.name),
+            source = TalentLoadoutEx.SOURCE,
+            name = lo.name,
+            icon = lo.icon,
+        }
     end
 
     local selected = editingRule and editingRule.loadout
@@ -149,7 +152,7 @@ local function Show(existingKey, refreshPanelCallback)
     end
     local instancesExpanded = #instances > 0
 
-    local allInstances = BR.Loadouts.ListCurrentInstances()
+    local allInstances = LoadoutFacts.ListCurrentInstances()
     local function InstancesForScope()
         local kind = (scope == "raid") and "raid" or (scope == "dungeon" and "dungeon") or nil
         if not kind then
@@ -251,7 +254,7 @@ local function Show(existingKey, refreshPanelCallback)
         local options = {}
         for _, e in ipairs(loadoutEntries) do
             -- The tag tells the sources apart when a WoW loadout and a TLEx loadout share a name.
-            local label = (e.source == TLX_SOURCE) and (e.name .. "  " .. L["Loadout.TLXTag"]) or e.name
+            local label = (e.source == TalentLoadoutEx.SOURCE) and (e.name .. "  " .. L["Loadout.TLXTag"]) or e.name
             options[#options + 1] = { value = e.id, label = label }
         end
         loadoutWidget = Components.Dropdown(targetSlot, {
@@ -465,7 +468,7 @@ local function Show(existingKey, refreshPanelCallback)
             require = requireType,
             when = whenToStore,
             clickToFix = true,
-            class = select(2, UnitClass("player")), -- Colors the binding label in the list.
+            class = BR.GameContext.PLAYER_CLASS, -- Colors the binding label in the list.
         }
 
         if requireType == "gear" then
@@ -481,7 +484,7 @@ local function Show(existingKey, refreshPanelCallback)
                 end
             end
             rule.gear = { setID = selectedSetID, name = setName }
-            rule.character = BR.Loadouts.GetCurrentCharacterKey() -- setID is per-character
+            rule.character = LoadoutFacts.CharacterKey() -- setID is per-character
             rule.icon = setIcon
             rule.name = typedName ~= "" and typedName or setName or L["Category.LoadoutReminders"]
             rule.overlayText = setName or rule.name
@@ -497,15 +500,15 @@ local function Show(existingKey, refreshPanelCallback)
                 UIErrorsFrame:AddMessage(L["Loadout.NoLoadoutSelected"], 1, 0.3, 0.3)
                 return
             end
-            rule.specID = specID > 0 and specID or nil -- 0 means no spec, and 0 is truthy in Lua.
-            local _, _, _, specIcon = GetSpecializationInfoByID(specID)
-            if entry.source == TLX_SOURCE then
+            rule.specID = specID
+            local specIcon = LoadoutFacts.SpecIcon(specID)
+            if entry.source == TalentLoadoutEx.SOURCE then
                 -- TLEx loadouts are account-wide per class and spec, so the rule binds to the
                 -- spec only. Detection matches the name through the TLEx API.
-                rule.loadout = { name = entry.name, source = TLX_SOURCE }
+                rule.loadout = { name = entry.name, source = TalentLoadoutEx.SOURCE }
                 rule.icon = entry.icon or specIcon
             else
-                rule.character = BR.Loadouts.GetCurrentCharacterKey() -- configID is per character and per spec.
+                rule.character = LoadoutFacts.CharacterKey() -- configID is per character and per spec.
                 rule.loadout = { name = entry.name, configID = entry.configID }
                 rule.icon = specIcon
             end
@@ -515,14 +518,14 @@ local function Show(existingKey, refreshPanelCallback)
             local spellID = tonumber(talentEditBox:GetText())
             local valid, spellName, spellIcon = false, nil, nil
             if spellID then
-                valid, spellName, spellIcon = ValidateSpellID(spellID)
+                valid, spellName, spellIcon = ValidateSpell(spellID)
             end
             if not valid then
                 UIErrorsFrame:AddMessage(L["Loadout.InvalidSpell"], 1, 0.3, 0.3)
                 return
             end
             rule.spellID = spellID
-            rule.specID = specID > 0 and specID or nil -- Talents live in a spec tree, so the rule binds to the spec.
+            rule.specID = specID -- Talents live in a spec tree, so the rule binds to the spec.
             rule.icon = spellIcon
             rule.name = typedName ~= "" and typedName or spellName or L["Loadout.Require.Talent"]
             rule.overlayText = spellName or L["Loadout.Require.Talent"]

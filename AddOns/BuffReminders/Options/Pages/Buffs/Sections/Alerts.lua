@@ -10,17 +10,18 @@ local BR = ns
 
 local L = BR.L
 local Components = BR.Components
-local Helpers = BR.Options.Helpers
+local SectionLayout = BR.Options.SectionLayout
+local Cascade = BR.Options.Cascade
 local GlowDrawer = BR.Options.Dialogs.GlowDrawer
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
 
 local ROW_H = 26
 
----@class GlowScope : SectionScope
+---@class GlowScope
+---@field section SectionScope
 ---@field prefix GlowKeyPrefix
 ---@field name string The full unit name, which titles the drawer
----@field stored fun(key: string): boolean True while the scope stores a value of the key
 ---@field override? OverrideState The mark of the glow unit. Absent in All categories
 
 ---@param kind AlertKind
@@ -78,7 +79,7 @@ local function GlowFormat(kind)
                 break
             end
         end
-        return Helpers.JoinParts(parts)
+        return Cascade.JoinParts(parts)
     end
 end
 
@@ -122,15 +123,14 @@ end
 ---@param name string
 ---@return GlowScope
 local function NewGlowScope(category, kind, name)
-    local scope = Helpers.SectionScope(category) --[[@as GlowScope]]
-    scope.prefix = GlowPrefix(kind)
-    scope.name = name
-    scope.override = scope.mark(GlowUnitKeys(kind), name, { format = GlowFormat(kind), listOwn = true })
-    scope.stored = function(key)
-        local settings = scope.settings()
-        return settings ~= nil and settings[key] ~= nil
-    end
-    return scope
+    local section = Cascade.SectionScope(category)
+    ---@type GlowScope
+    return {
+        section = section,
+        prefix = GlowPrefix(kind),
+        name = name,
+        override = section.mark(GlowUnitKeys(kind), name, { format = GlowFormat(kind), listOwn = true }),
+    }
 end
 
 ---Whether a row tooltip notes that the expiring alerts also fire on a low stock of consumable charges.
@@ -144,15 +144,16 @@ end
 
 ---One glow row, added to the layout. While the kind is off, every control but the checkbox is
 ---disabled.
----@param ctx table The section context. ctx.category nil is All categories
----@param layout table
+---@param ctx SectionContext
+---@param layout VerticalLayout
 ---@param kind AlertKind
 ---@param name string The unit name, which the marks and the drawer print out of the row
 ---@param label string The visible name of the row
 local function LayoutGlowRow(ctx, layout, kind, name, label)
     local columns = ctx.columns
     local scope = NewGlowScope(ctx.category, kind, name)
-    local read, prefix = scope.read, scope.prefix
+    local section = scope.section
+    local read, prefix = section.read, scope.prefix
     local enableKey = GlowEnableKey(kind)
 
     local offReason = L["DisabledReason.TurnOnLabel"]:format(label)
@@ -174,7 +175,7 @@ local function LayoutGlowRow(ctx, layout, kind, name, label)
         tooltip = { title = label, desc = desc },
         get = IsOn,
         onChange = function(checked)
-            scope.write(enableKey, checked)
+            section.write(enableKey, checked)
         end,
         override = scope.override,
     })
@@ -189,7 +190,7 @@ local function LayoutGlowRow(ctx, layout, kind, name, label)
             return color[1], color[2], color[3], color[4] or 1
         end,
         onChange = function(r, g, b, a)
-            scope.write(prefix .. "Color", { r, g, b, a or 1 })
+            section.write(prefix .. "Color", { r, g, b, a or 1 })
         end,
         enabled = function()
             return IsOn() and not select(3, BR.Glow.ResolveLook(read, prefix))
@@ -212,7 +213,7 @@ local function LayoutGlowRow(ctx, layout, kind, name, label)
             return (BR.Glow.ResolveLook(read, prefix))
         end,
         onChange = function(value)
-            scope.write(prefix .. "Type", value)
+            section.write(prefix .. "Type", value)
         end,
         enabled = IsOn,
         disabledReason = offReason,
@@ -244,13 +245,13 @@ local function LayoutGlowRow(ctx, layout, kind, name, label)
 end
 
 ---One bounce row, added to the layout.
----@param ctx table The section context. ctx.category nil is All categories
----@param layout table
+---@param ctx SectionContext
+---@param layout VerticalLayout
 ---@param kind AlertKind
 ---@param name string The unit name, which the marks print out of the row
 ---@param label string The visible name of the row
 local function LayoutBounceRow(ctx, layout, kind, name, label)
-    local scope = Helpers.SectionScope(ctx.category)
+    local scope = Cascade.SectionScope(ctx.category)
     local key = BounceEnableKey(kind)
     local tooltip
     if NotesLowStock(ctx.category, kind) then
@@ -271,22 +272,24 @@ local function LayoutBounceRow(ctx, layout, kind, name, label)
 end
 
 ---The Alerts section of a category, and of All categories for ctx.category nil.
+---@param ctx SectionContext
+---@param layout VerticalLayout
 local function BuildAlerts(ctx, layout)
-    local category = ctx.category ---@type CategoryName?
+    local category = ctx.category
     local glow, bounce = L["Options.Glow"], L["Options.Bounce"]
     local pet = category == "pet"
     local missingGlow = pet and L["Options.GlowMissingPets"] or L["Options.MissingGlow"]
     local missingBounce = pet and L["Options.BounceMissingPets"] or L["Options.MissingBounce"]
-    Helpers.LayoutSectionHeader(layout, ctx.content, L["Options.Alerts"])
-    Helpers.LayoutSubsectionHeader(layout, ctx.content, L["Options.Alerts.WhenMissing"])
+    SectionLayout.Header(layout, ctx.content, L["Options.Alerts"])
+    SectionLayout.SubsectionHeader(layout, ctx.content, L["Options.Alerts.WhenMissing"])
     LayoutGlowRow(ctx, layout, "missing", missingGlow, glow)
     LayoutBounceRow(ctx, layout, "missing", missingBounce, bounce)
-    if not category or Helpers.HasExpiration(category) then
+    if not category or BR.PreviewSamples.ExpiringBuff(category) ~= nil then
         local header = L["Options.Alerts.WhenExpiring"]
         if category == "consumable" and BR.CHARGED_CONSUMABLE then
             header = L["Options.Alerts.WhenExpiringOrRunningLow"]
         end
-        Helpers.LayoutSubsectionHeader(layout, ctx.content, header)
+        SectionLayout.SubsectionHeader(layout, ctx.content, header)
         LayoutGlowRow(ctx, layout, "expiring", L["Options.ExpiringGlow"], glow)
         LayoutBounceRow(ctx, layout, "expiring", L["Options.ExpiringBounce"], bounce)
     end

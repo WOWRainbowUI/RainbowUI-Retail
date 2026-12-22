@@ -6,7 +6,7 @@ local BR = ns
 
 local Reminders = BR.Reminders
 local GameContext = BR.GameContext
-local ShouldShowSelfBuff = BR.CategoryShared.ShouldShowSelfBuff
+local ShouldShowSelfBuff = BR.SelfBuffCheck.ShouldShowSelfBuff
 local IsCategoryVisibleForContent = BR.Visibility.IsCategoryVisibleForContent
 local IsPlayerSpellCached = GameContext.Spells.IsKnown
 local IsPlayerMounted = GameContext.IsMounted
@@ -44,7 +44,7 @@ local handler = {
         return IsCategoryVisibleForContent("pet") and not (IsPlayerMounted() or IsPetDismountSuppressed())
     end,
     prepare = function()
-        BR.PetHelpers.ObservePet(playerClass)
+        BR.PetSummons.ObservePet(playerClass)
     end,
     ---@param buff SelfBuff
     gate = function(buff, ctx)
@@ -58,10 +58,7 @@ local handler = {
     end,
     ---@param buff SelfBuff
     decorate = function(buff, _, entry)
-        local actions = BR.PetHelpers.GetBuffPetActions(buff, playerClass)
-        if actions and #actions > 0 then
-            entry.petActions = actions
-        end
+        entry.petActions = BR.PetSummons.GetBuffPetActions(buff, playerClass)
     end,
 }
 

@@ -6,291 +6,15 @@ local BR = ns
 -- TYPE DEFINITIONS
 -- ============================================================================
 
----@alias IconStyle "modern"|"blizzard"
----@alias SubIconReveal "hover"|"always"
----@alias PlacedItemOrder "first"|"last"
----@alias IconDisplayMode "icon_only"|"sub_icons"|"expanded"
-
----@class DefaultSettings
----@field iconSize number
----@field squareIcon boolean
----@field iconWidth? number
----@field timerTextSize number Screen pixels
----@field captionTextSize number Screen pixels
----@field showTimer boolean
----@field timerZone TextZone
----@field timerX number
----@field timerY number
----@field showStatusWord boolean
----@field statusWordTextSize number Screen pixels
----@field statusWordZone TextZone
----@field statusWordX number
----@field statusWordY number
----@field showCaption boolean
----@field captionZone TextZone
----@field captionX number
----@field captionY number
----@field iconAlpha number
----@field textAlpha number
----@field textColor RGBA
----@field spacing number
----@field iconZoom number
----@field borderSize number
----@field iconStyle IconStyle Global only. "blizzard" draws the action-button frame and mask
----@field showExpirationGlow boolean
----@field showMissingGlow boolean
----@field showExpirationBounce boolean
----@field showMissingBounce boolean
----@field expirationThreshold number
----@field expirationShare? number Percent of a buff duration
----@field preKeyThreshold number
----@field countdownStyle CountdownStyle Global only
----@field roundMinutesUp boolean Global only. false rounds the minutes of a countdown down
----@field glowType number
----@field glowColor? RGBA
----@field glowSize number
----@field glowPixelLines? number
----@field glowPixelFrequency? number
----@field glowPixelLength? number
----@field glowAutocastParticles? number
----@field glowAutocastFrequency? number
----@field glowAutocastScale? number
----@field glowBorderFrequency? number
----@field glowProcDuration? number
----@field glowProcStartAnim? boolean
----@field glowProcUseCustomColor? boolean
----@field glowXOffset? number
----@field glowYOffset? number
----@field missingGlowType? number
----@field missingGlowColor? RGBA
----@field missingGlowSize? number
----@field missingGlowPixelLines? number
----@field missingGlowPixelFrequency? number
----@field missingGlowPixelLength? number
----@field missingGlowAutocastParticles? number
----@field missingGlowAutocastFrequency? number
----@field missingGlowAutocastScale? number
----@field missingGlowBorderFrequency? number
----@field missingGlowProcDuration? number
----@field missingGlowProcStartAnim? boolean
----@field missingGlowProcUseCustomColor? boolean
----@field missingGlowXOffset? number
----@field missingGlowYOffset? number
----@field fontFace? string
----@field textOutline? "NONE"|"OUTLINE"|"THICKOUTLINE"|"MONOCHROME"|"OUTLINE, MONOCHROME"|"THICKOUTLINE, MONOCHROME"
----@field slugOutline? boolean
----@field missingItems MissingItemsMode
----@field contentVisibility ContentVisibility
----@field showOnlyOnReadyCheck boolean
----@field delveFoodOnly? boolean
----@field delveFoodTimer? boolean
----@field freeConsumableMode "follow"|"override"
----@field freeConsumableVisibility ContentVisibility
----@field healthstoneVisibility? CasterReadyCheckMode
----@field healthstoneThreshold? number
----@field healthstoneLowStock? boolean
----@field manaGemVisibility? "readyCheck"|"always"
----@field conjuredWaterVisibility? CasterInstanceMode
----@field conjuredFoodVisibility? CasterInstanceMode
----@field soulstoneVisibility? ReadyCheckMode
----@field soulstoneHideCooldown? boolean
----@field soulstonePinnedTarget? string
----@field repairThreshold? number Durability percent
----@field repairHideInCombat? boolean
----@field reagentThresholds? table<string, number> Reagent key -> count. nil = the warnBelow of the reagent
----@field reagentRestedOnly? boolean
----@field reagentDropWarning? boolean
----@field campLightFire? boolean
----@field ammoThresholdStacks? number
----@field ammoThresholdShots? number
----@field groupCastMode? GroupCastMode
----@field driveByGreeting? "none"|"whisper"|"emote"
----@field driveByWhisper? string Greeting whisper. nil = the localized default
----@field driveByEmote? string Emote token for DoEmote, or "CUSTOM" for driveByEmoteText
----@field driveByEmoteText? string Custom greeting emote. nil = the localized default
----@field driveByAllowPvP? boolean Drive-by buffs also offer PvP-flagged targets
----@field shamanImbues? table<string, table<string, boolean>> Talent group row -> the imbue that the click casts, at
----most one (WoW Forever)
----@field placeAtPlayer? boolean
----@field foodMacroBefore string Macro lines that run before a click eats the food
----@field foodMacroAfter string Macro lines that run after a click eats the food
----@field consumableDisplayMode IconDisplayMode
----@field clickable? boolean
----@field clickableHighlight? boolean
----@field showDescriptionTooltips? boolean
----@field tooltipModifier? "SHIFT"|"CTRL"|"ALT" Key that hover tooltips wait for. nil: no key
----@field rightClickMenu? boolean false: the right click does the left-click action
----@field subIconReveal? SubIconReveal
----@field hideLegacyConsumables? boolean
----@field preferReusableRunes? boolean
----@field placedItemOrder PlacedItemOrder Whether a click uses a feast or a cauldron before or after the other items
----@field ignoredConsumableItems? table<number, true> Item ID -> true. The bag scan skips the item
----@field petDisplayMode IconDisplayMode
----@field petSpecIconOnHover? boolean
----@field petLabelClasses? table<ClassName, boolean>
----@field useFelDomination? boolean
----@field warlockDemons? table<string, table<WarlockDemonKey, boolean>> Content row -> allowed demon keys
----@field warlockSacrificeDemons? table<string, table<SacrificeDemonKey, boolean>> Talent group row -> the demon to
----sacrifice, exactly one (WoW Forever)
----@field warlockStones? table<string, table<string, boolean>> Talent group row -> the picked stone, at most one (WoW
----Forever)
----@field warlockWrongDemon? boolean
----@field warriorStances? table<string, table<string, boolean>> Talent group row -> allowed stance keys (WoW Forever)
----@field druidForms? table<string, table<string, boolean>> Talent group row -> allowed form keys (WoW Forever)
----@field paladinBlessingsByClass? table<string, (string|false)[]> Class token -> blessing keys in priority order
----@field paladinBlessingScope? "group"|"self"
----@field trackingSpells? table<TrackingKind, table<string, boolean>> Tracking kind -> allowed spell keys (WoW Forever)
----@field paladinAuraOrder? table<string, (string|false)[]> Content row -> aura keys in priority order. An empty row
----accepts any aura
----@field thornsRequest? boolean A tank of another class sees a Thorns request reminder
----@field righteousFuryShow? "tank"|"always"
----@field battleShoutWithoutRage? BattleShoutWithoutRage
----@field battleShoutSeconds number Seconds before the end of Battle Shout when its reminder warns
----@field sleepingBagSeconds? number Seconds before the end of Well-Rested when the sleeping bag reminder warns
----@field mageArmors? table<string, table<string, boolean>> Content row -> the armor that the icon shows and the click
----casts, at most one (WoW Forever)
-
----@alias LayoutDirection "CENTER"|"LEFT"|"RIGHT"|"UP"|"DOWN"
----@alias IconsPerRow integer|"off"
----On a horizontal frame, the next row stacks down forward and up backward. On a vertical frame, the next
----column stacks right forward and left backward.
----@alias WrapDirection "forward"|"backward"
-
----@class CategorySetting
----@field position CategoryPosition
----@field anchorFrame? string Frame name the category anchors to. nil: the screen
----@field anchorPoint? string
----@field iconSize? number
----@field squareIcon? boolean
----@field iconWidth? number
----@field countTextSize? number
----@field timerTextSize? number
----@field captionTextSize? number
----@field stackCountTextSize? number
----@field itemDetailsTextSize? number
----@field badgeTextSize? number
----@field showCount? boolean
----@field countZone? TextZone
----@field countX? number
----@field countY? number
----@field showTimer? boolean
----@field timerZone? TextZone
----@field timerX? number
----@field timerY? number
----@field showStatusWord? boolean
----@field statusWordTextSize? number
----@field statusWordZone? TextZone
----@field statusWordX? number
----@field statusWordY? number
----@field showCaption? boolean
----@field captionZone? TextZone
----@field captionX? number
----@field captionY? number
----@field showStackCount? boolean
----@field stackCountZone? TextZone
----@field stackCountX? number
----@field stackCountY? number
----@field showItemDetails? boolean
----@field itemDetailsZone? TextZone
----@field itemDetailsX? number
----@field itemDetailsY? number
----@field showBadge? boolean
----@field badgeZone? TextZone
----@field badgeX? number
----@field badgeY? number
----@field showSubStackCount? boolean
----@field subStackCountTextSize? number
----@field subStackCountZone? TextZone
----@field subStackCountX? number
----@field subStackCountY? number
----@field showSubBadge? boolean
----@field subBadgeTextSize? number
----@field subBadgeZone? TextZone
----@field subBadgeX? number
----@field subBadgeY? number
----@field iconAlpha? number
----@field textAlpha? number
----@field textColor? RGBA
----@field spacing? number
----@field layoutDirection? LayoutDirection nil follows the main frame
----@field iconsPerRow? IconsPerRow nil follows the main frame
----@field wrapDirection? WrapDirection nil follows the main frame
----@field lineSpacing? number Extra space between wrapped lines. nil follows the main frame
----@field iconZoom? number
----@field borderSize? number
----@field showExpirationGlow? boolean
----@field showMissingGlow? boolean
----@field showExpirationBounce? boolean
----@field showMissingBounce? boolean
----@field expirationThreshold? number
----@field glowType? number
----@field glowColor? RGBA
----@field glowSize? number
----@field glowPixelLines? number
----@field glowPixelFrequency? number
----@field glowPixelLength? number
----@field glowAutocastParticles? number
----@field glowAutocastFrequency? number
----@field glowAutocastScale? number
----@field glowBorderFrequency? number
----@field glowProcDuration? number
----@field glowProcStartAnim? boolean
----@field glowProcUseCustomColor? boolean
----@field glowXOffset? number
----@field glowYOffset? number
----@field missingGlowType? number
----@field missingGlowColor? RGBA
----@field missingGlowSize? number
----@field missingGlowPixelLines? number
----@field missingGlowPixelFrequency? number
----@field missingGlowPixelLength? number
----@field missingGlowAutocastParticles? number
----@field missingGlowAutocastFrequency? number
----@field missingGlowAutocastScale? number
----@field missingGlowBorderFrequency? number
----@field missingGlowProcDuration? number
----@field missingGlowProcStartAnim? boolean
----@field missingGlowProcUseCustomColor? boolean
----@field missingGlowXOffset? number
----@field missingGlowYOffset? number
----@field split? boolean
----@field clickable? boolean
----@field clickableHighlight? boolean
----@field showOnlyOnReadyCheck? boolean
----@field contentVisibility? ContentVisibility The leaves that differ from All categories
----@field showDescriptionTooltips? boolean Loadout ignores it
----@field priority? number
----@field subIconSide? IconSide The side where a row of alternatives opens
-
----@class RaidCategorySetting: CategorySetting
----@field captionContent CaptionContent
-
----@class ConsumableCategorySetting: CategorySetting
----@field showQualityIcon boolean The crafted quality tier icon of an item
-
----A new category needs a field here and a member of the CategoryName alias in Core.lua.
----@class AllCategorySettings
----@field main CategorySetting
----@field raid RaidCategorySetting
----@field presence CategorySetting
----@field targeted CategorySetting
----@field self CategorySetting
----@field pet CategorySetting
----@field consumable ConsumableCategorySetting
----@field utility CategorySetting
----@field custom CategorySetting
----@field loadout CategorySetting
-
 ---@class IconContainer: Frame
 ---@field wrapExtra number How far the lines after the first reach past it on the cross axis
 
----@class CategoryFrame: IconContainer
----@field category CategoryName
-
----@class DetachedIconEntry
----@field position {x: number, y: number}
-
----@alias DetachedIcons table<string, DetachedIconEntry>
+---@class ArtCooldown: Cooldown
+---@field _br_region? Region
+---@field _br_insetX? number
+---@field _br_insetY? number
+---@field _br_actionLook? boolean
+---@field _br_hideNumbers? boolean
 
 ---@class BuffFrame: Frame
 ---@field key string
@@ -320,7 +44,7 @@ local BR = ns
 ---@field isExtraFrame? boolean
 ---@field mainFrame? BuffFrame
 ---@field _br_pet_action? PetAction
----@field _br_item? table                   -- Consumable item an expanded extra frame shows
+---@field _br_item? BagItem                 -- Consumable item an expanded extra frame shows
 ---@field _br_subIcon? boolean             -- A plain sub-icon of test mode or the preview, not a layout frame
 ---@field _br_pet_label_key? string        -- Cache key for pet label updates
 ---@field _br_count_word? boolean        -- The count text holds a word, like NO PET, so the status word label owns it
@@ -334,12 +58,12 @@ local BR = ns
 ---@field _br_pet_name_text? FontString    -- Pet name label below icon
 ---@field _br_pet_family_text? FontString  -- Pet spec label below name
 ---@field _br_pet_extra_text? FontString   -- Spirit Beast label below spec
----@field _cachedItems? table|false
----@field countdown? Cooldown
----@field countdownTextHost? Frame Keeps the texts above countdown
+---@field _cachedItems? BagItem[]|false
+---@field countdown? ArtCooldown
+---@field labelHost Frame
 ---@field iconFrameArt? Texture
 ---@field iconMask? MaskTexture
----@field itemCooldown? Cooldown
+---@field itemCooldown? ArtCooldown
 ---@field _br_rowItems? table[]
 ---@field _br_rowStart? number
 ---@field _br_rowKind? RowKind
@@ -356,6 +80,7 @@ local tsort, tconcat = table.sort, table.concat
 
 local L = BR.L
 local GameContext = BR.GameContext
+local ItemCooldown = GameContext.Items.GetCooldown
 
 local DEFAULT_BORDER_SIZE = BR.DEFAULT_BORDER_SIZE
 local DEFAULT_ICON_ZOOM = BR.DEFAULT_ICON_ZOOM
@@ -382,73 +107,15 @@ local masqueGroup = Masque and Masque:Group("BuffReminders")
 BuffReminders = {}
 
 local BUFF_TABLES = BR.BuffData.buffTables
+local BuffIndex = BR.BuffIndex
+local SettingKeyOf = BuffIndex.SettingKeyOf
+local Snoozes = BR.Snoozes
 
-local SelfBuffs = BUFF_TABLES.self
-
--- A grouped buff stores its settings under its groupId.
-local buffKeyToSettingKey = {}
-for _, category in ipairs(BR.STATIC_CATEGORIES) do
-    for _, buff in ipairs(BUFF_TABLES[category]) do
-        if buff.groupId then
-            buffKeyToSettingKey[buff.key] = buff.groupId
-        end
-    end
-end
-
--- ============================================================================
--- BUFF HELPER FUNCTIONS
--- ============================================================================
-
----Generate a unique key for a custom buff
----@param spellID SpellID
----@return string
-local function GenerateCustomBuffKey(spellID)
-    local id = type(spellID) == "table" and spellID[1] or spellID
-    local base = "custom_" .. id .. "_" .. time()
-    -- time() has one-second resolution, so two buffs added in the same second
-    -- get the same base key. The second one must not replace the first.
-    local existing = BR.profile and BR.profile.customBuffs
-    if not existing or not existing[base] then
-        return base
-    end
-    local suffix = 2
-    while existing[base .. "_" .. suffix] do
-        suffix = suffix + 1
-    end
-    return base .. "_" .. suffix
-end
-
----Validate a spell ID exists via GetSpellInfo
----@param spellID number
----@return boolean valid
----@return string? name
----@return number? iconID
-local function ValidateSpellID(spellID)
-    local name, _, iconID
-    pcall(function()
-        local info = C_Spell.GetSpellInfo(spellID)
-        if info then
-            name = info.name
-            iconID = info.iconID
-        end
-    end)
-    return name ~= nil, name, iconID
-end
-
-local function ValidateItemID(itemID)
-    local name, iconID
-    pcall(function()
-        name = C_Item.GetItemNameByID(itemID)
-        iconID = C_Item.GetItemIconByID(itemID)
-    end)
-    return name ~= nil, name, iconID
-end
-
-local IsVerticalDirection = BR.Config.IsVerticalDirection
-
-local defaults = BR.defaults
-
-local mainFrame ---@type IconContainer
+local Groups = BR.Groups
+local IsVerticalDirection = Groups.IsVerticalDirection
+-- One container per group, by group id. Each is created on first use.
+local groupFrames = {} ---@type table<string, IconContainer>
+local framesReady = false
 ---@type table<string, BuffFrame>
 local buffFrames = {}
 -- Per-category index over buffFrames (category -> key -> frame). Per-category
@@ -480,10 +147,7 @@ local function UnregisterBuffFrame(key)
     buffFrames[key] = nil
 end
 
----@type table<CategoryName, CategoryFrame>
-local categoryFrames = {}
-local detachedFrames = {} -- Per-icon containers of detached icons
-local CATEGORIES = BR.CATEGORY_ORDER
+local CATEGORY_ORDER = BR.CATEGORY_ORDER
 
 local previouslyVisibleKeys = {} ---@type table<string, boolean>
 
@@ -492,96 +156,57 @@ local suppressSound = true
 local soundPlayedThisCycle = {} ---@type table<string, boolean>
 
 -- A layout signature joins the visible frame keys. An unchanged signature skips the repositioning.
-local lastMainSignature = ""
-local lastSplitSignatures = {} ---@type table<string, string>
-BR.CATEGORY_LABELS = {
-    raid = L["Category.Raid"],
-    presence = L["Category.Presence"],
-    targeted = L["Category.Targeted"],
-    self = L["Category.Self"],
-    pet = L["Category.Pet"],
-    consumable = L["Category.Consumable"],
-    utility = L["Category.Utility"],
-    custom = L["Category.Custom"],
-    loadout = L["Category.Loadout"],
-}
-
--- The options UI and the movers list only these. Frames, defaults and state keep every category.
-BR.AVAILABLE_CATEGORIES = {}
-for _, category in ipairs(CATEGORIES) do
-    if BR.IsCategoryAvailable(category) then
-        BR.AVAILABLE_CATEGORIES[#BR.AVAILABLE_CATEGORIES + 1] = category
-    end
-end
+local lastSignatures = {} ---@type table<string, string>
 
 -- Created early, so that the split modules can add to it.
 BR.Display = BR.Display or {}
 
----Check if a category is split into its own frame
----@param category string
----@return boolean
-local function IsCategorySplit(category)
-    local db = BR.profile
-    local catSettings = db.categorySettings and db.categorySettings[category]
-    return catSettings ~= nil and catSettings.split == true
-end
-
----Resolve the key detach state is stored under. The options drawer stores
----detachment per setting key (the groupId for grouped buffs), while state
----entries and frames carry the individual buff key.
----@param key string Buff key or groupId
+---The group that shows the frame of a buff. An extra frame shows in the group of its main frame.
+---@param frame BuffFrame
 ---@return string
-local function GetDetachKey(key)
-    return buffKeyToSettingKey[key] or key
+local function GroupOfFrame(frame)
+    local main = frame.mainFrame or frame
+    return Groups.OfBuff(SettingKeyOf(main.key), main.buffCategory)
 end
 
----Check if an individual icon is detached from its container
----@param key string Buff key or groupId
----@return boolean
-local function IsIconDetached(key)
-    local db = BR.profile
-    return db.detachedIcons ~= nil and db.detachedIcons[GetDetachKey(key)] ~= nil
-end
-
-local DETACHED_DEFAULT_POS = { x = 0, y = 0 }
-
----Get the saved position for a detached icon
----@param key string Buff key or groupId
----@return table position {x, y}
-local function GetDetachedPosition(key)
-    local db = BR.profile
-    local detachEntry = db.detachedIcons and db.detachedIcons[GetDetachKey(key)]
-    if detachEntry then
-        return detachEntry.position or DETACHED_DEFAULT_POS
+---The width and the height of an icon.
+---@param category? CategoryName nil gives the size of All categories
+---@return number width
+---@return number height
+local function IconDimensions(category)
+    local GetSetting = BR.Config.GetCategorySetting
+    local height = GetSetting(category, "iconSize")
+    if GetSetting(category, "squareIcon") then
+        return height, height
     end
-    return DETACHED_DEFAULT_POS
+    return GetSetting(category, "iconWidth"), height
 end
 
----Build the effective settings table for a category. "main" reads the global defaults.
----@param category string
----@return table A table with all effective settings for this category
+---The effective settings of a category that style its frames.
+---@class CategoryStyle
+---@field iconWidth number
+---@field iconSize number
+---@field iconAlpha number
+---@field textAlpha number
+---@field textColor RGBA
+---@field iconZoom number
+---@field borderSize number
+---@field labels table<IconLabel, LabelStyle>
+---@field subLabels table<SubIconLabel, LabelStyle>
+---@field shownCaption? CaptionContent
+---@field showQualityIcon boolean
+---@field subIconSide? IconSide
+---@field expiringGlowOn boolean
+---@field missingGlowOn boolean
+---@field expiringBounceOn boolean
+---@field missingBounceOn boolean
+
+---@param category CategoryName
+---@return CategoryStyle
 local function BuildCategorySettings(category)
     local GetSetting = BR.Config.GetCategorySetting
     local catSettings = BR.profile.categorySettings[category]
-
-    local result = {}
-    result.position = catSettings.position
-    result.split = catSettings and catSettings.split or false
-
-    local iconSize = GetSetting(category, "iconSize")
-    result.iconSize = iconSize
-    result.iconWidth = not GetSetting(category, "squareIcon") and GetSetting(category, "iconWidth") or iconSize
-    result.iconAlpha = GetSetting(category, "iconAlpha")
-    result.textAlpha = GetSetting(category, "textAlpha")
-    result.textColor = GetSetting(category, "textColor")
-    result.spacing = GetSetting(category, "spacing")
-    result.iconZoom = GetSetting(category, "iconZoom")
-    result.borderSize = GetSetting(category, "borderSize")
-    local GetFrameLayoutSetting = BR.Config.GetFrameLayoutSetting
-    result.growDirection = GetFrameLayoutSetting(category, "layoutDirection")
-    result.iconsPerRow = GetFrameLayoutSetting(category, "iconsPerRow")
-    result.wrapDirection = GetFrameLayoutSetting(category, "wrapDirection")
-    result.lineSpacing = GetFrameLayoutSetting(category, "lineSpacing")
+    local iconWidth, iconSize = IconDimensions(category)
 
     local labels = {} ---@type table<IconLabel, LabelStyle>
     for _, label in ipairs(LABELS) do
@@ -594,29 +219,35 @@ local function BuildCategorySettings(category)
             shown = TextPositions.IsShown(category, label),
         }
     end
-    result.labels = labels
     local subLabels = {} ---@type table<SubIconLabel, LabelStyle>
     for label in pairs(TextPositions.SUB_KEYS) do
         local zone, x, y, size, shown = TextPositions.GetSub(category, label)
         subLabels[label] = { zone = zone, x = x, y = y, size = size, shown = shown }
     end
-    result.subLabels = subLabels
-    result.shownCaption = TextPositions.ShownCaption(category)
-    result.showQualityIcon = category == "consumable" and BR.profile.categorySettings.consumable.showQualityIcon
-    result.subIconSide = catSettings.subIconSide
-
-    result.expiringGlowOn = GetSetting(category, "showExpirationGlow")
-    result.missingGlowOn = GetSetting(category, "showMissingGlow")
-    result.expiringBounceOn = GetSetting(category, "showExpirationBounce")
-    result.missingBounceOn = GetSetting(category, "showMissingBounce")
-
-    return result
+    return {
+        iconWidth = iconWidth,
+        iconSize = iconSize,
+        iconAlpha = GetSetting(category, "iconAlpha"),
+        textAlpha = GetSetting(category, "textAlpha"),
+        textColor = GetSetting(category, "textColor"),
+        iconZoom = GetSetting(category, "iconZoom"),
+        borderSize = GetSetting(category, "borderSize"),
+        labels = labels,
+        subLabels = subLabels,
+        shownCaption = TextPositions.ShownCaption(category),
+        showQualityIcon = category == "consumable" and BR.profile.categorySettings.consumable.showQualityIcon,
+        subIconSide = catSettings.subIconSide,
+        expiringGlowOn = GetSetting(category, "showExpirationGlow"),
+        missingGlowOn = GetSetting(category, "showMissingGlow"),
+        expiringBounceOn = GetSetting(category, "showExpirationBounce"),
+        missingBounceOn = GetSetting(category, "showMissingBounce"),
+    }
 end
 
 -- Memo for BuildCategorySettings, which render paths call per frame. A setting or profile
 -- change wipes it. Each render pass also wipes it, for a write that skips Config.Set.
 -- Callers must treat the returned table as read-only.
-local categorySettingsCache = {} ---@type table<string, table>
+local categorySettingsCache = {} ---@type table<string, CategoryStyle>
 
 local function WipeCategorySettingsCache()
     wipe(categorySettingsCache)
@@ -625,8 +256,8 @@ BR.CallbackRegistry:RegisterCallback("SettingChanged", WipeCategorySettingsCache
 BR.CallbackRegistry:RegisterCallback("ProfileChanged", WipeCategorySettingsCache)
 
 ---Get settings for a category with inheritance from defaults (memoized)
----@param category string
----@return table A table with all effective settings for this category
+---@param category CategoryName
+---@return table
 local function GetCategorySettings(category)
     local settings = categorySettingsCache[category]
     if not settings then
@@ -636,19 +267,12 @@ local function GetCategorySettings(category)
     return settings
 end
 
----The category whose settings style a frame.
----@param frame BuffFrame
----@return string
-local function GetStyleCategory(frame)
-    return frame.buffCategory or "main"
-end
-
 ---The font size in screen pixels of the count text of a frame: the size of the label of its
 ---current text, from its style category.
 ---@param frame BuffFrame
 ---@return number?
 local function CountFontSize(frame)
-    return GetCategorySettings(GetStyleCategory(frame)).labels[CountLabel(frame)].size
+    return GetCategorySettings(frame.buffCategory).labels[CountLabel(frame)].size
 end
 
 ---Apply the size of a label to its text. A label with no size keeps the font, because its category
@@ -677,7 +301,8 @@ local IsCountdownEntry = BR.Reminders.IsCountdownEntry
 
 local GetBuffIcons = BR.Icons.GetBuffIcons
 local GetBuffTexture = BR.Icons.GetBuffTexture
-local GetPlayerRole = GameContext.GetPlayerRole
+local GetPlayerRole = GameContext.Spec.GetPlayerRole
+local AsSpellList = GameContext.Spells.AsList
 
 ---Resolve the role-dependent texture for a buff at render time. The caller must make
 ---sure that `def.icons.byRole` is present.
@@ -719,18 +344,11 @@ local function InvalidateBuffIconBySpellID(spellID)
     for _, frame in pairs(buffFrames) do
         local def = frame.buffDef
         if def then
-            local sid = def.spellID
-            local matches = sid == spellID
-            if not matches and type(sid) == "table" then
-                for _, id in ipairs(sid) do
-                    if id == spellID then
-                        matches = true
-                        break
-                    end
+            for _, id in ipairs(AsSpellList(def.spellID)) do
+                if id == spellID then
+                    BR.Icons.InvalidateBuffIcons(def)
+                    break
                 end
-            end
-            if matches then
-                BR.Icons.InvalidateBuffIcons(def)
             end
         end
     end
@@ -742,8 +360,10 @@ local ResetLayoutSignatures
 
 -- Render wipes and reuses these tables on each cycle.
 local reusableVisibleKeys = {} ---@type table<string, boolean>
-local reusableMainBuffs = {}
-local reusableDetachedSink = {} -- Throw-away target for detached consumable post-processing
+local reusableGroupFrames = {} ---@type table<string, BuffFrame[]>
+local reusableOwnEntries = {} ---@type table<string, ReminderEntry[]>
+local reusableRenderedGroups = {} ---@type table<string, true>
+local NO_ENTRIES = {}
 local sortComparator = function(a, b)
     return a.sortOrder < b.sortOrder
 end
@@ -789,8 +409,8 @@ local function UsesBlizzardIconStyle()
 end
 
 -- Glow settings, filled once per render cycle.
-local expiringGlowCache = {} ---@type table<string, table>
-local missingGlowCache = {} ---@type table<string, table>
+local expiringGlowCache = {} ---@type table<string, GlowSettings>
+local missingGlowCache = {} ---@type table<string, GlowSettings>
 
 ---Wipe the per-cycle memos of the category settings and the glow settings.
 local function WipeStyleCaches()
@@ -802,7 +422,7 @@ end
 ---Get the glow settings for a category and alert kind, read once per render cycle.
 ---@param category string
 ---@param kind AlertKind
----@return table
+---@return GlowSettings
 local function GetCachedGlowSettings(category, kind)
     local cache = kind == "missing" and missingGlowCache or expiringGlowCache
     local cached = cache[category]
@@ -816,7 +436,7 @@ local function GetCachedGlowSettings(category, kind)
     local typeIndex, color = BR.Glow.ResolveLook(function(key)
         return GetSetting(category, key)
     end, prefix)
-    local size = GetSetting(category, prefix .. "Size") or 2
+    local size = GetSetting(category, prefix .. "Size") or BR.defaults.defaults.glowSize
     local xOff = GetSetting(category, prefix .. "XOffset") or 0
     local yOff = GetSetting(category, prefix .. "YOffset") or 0
 
@@ -898,7 +518,7 @@ end
 ---@param frame BuffFrame
 ---@param overlayText? string
 ---@param shouldGlow? boolean
----@param cachedGlow? {typeIndex: number, color: RGBA, size: number}
+---@param cachedGlow? GlowSettings
 local function ShowTextFrame(frame, overlayText, shouldGlow, cachedGlow)
     frame.stackCount:Hide()
     ClearConsumableOverlays(frame)
@@ -912,13 +532,14 @@ local function ShowTextFrame(frame, overlayText, shouldGlow, cachedGlow)
     SetExpirationGlow(frame, shouldGlow or false, cachedGlow)
 end
 
----The width of the caption of a category. 0 leaves the text its own width. A name caption
+---The width of the caption of a frame. 0 leaves the text its own width. A name caption
 ---reaches a quarter of the gap on each side, so it never overlaps the caption of the next icon.
----@param settings table The settings of the category
+---@param frame BuffFrame
+---@param settings CategoryStyle
 ---@return number
-local function CaptionWidth(settings)
+local function CaptionWidth(frame, settings)
     if settings.shownCaption == "name" then
-        return settings.iconWidth + settings.spacing / 2
+        return settings.iconWidth + Groups.Get(GroupOfFrame(frame)).spacing / 2
     end
     return 0
 end
@@ -960,13 +581,13 @@ local EXT_DIRECTION_ANCHORS = {
 }
 BR.EXT_DIRECTION_ANCHORS = EXT_DIRECTION_ANCHORS
 
--- Returns nil when the category has no valid external anchor frame.
-local function ResolveAnchorParent(catKey)
-    local db = BR.profile
-    local catSettings = db.categorySettings and db.categorySettings[catKey]
-    local frame = BR.ResolveAnchorFrame(catSettings and catSettings.anchorFrame)
+-- Returns nil when the group has no valid external anchor frame.
+---@param groupId string
+local function ResolveAnchorParent(groupId)
+    local group = Groups.Get(groupId)
+    local frame = BR.ResolveAnchorFrame(group.anchorFrame)
     if frame then
-        return frame, catSettings.anchorPoint or "CENTER"
+        return frame, group.anchorPoint or "CENTER"
     end
     return nil, nil
 end
@@ -1013,16 +634,16 @@ do
         return 0, sign * share * extra
     end
 
-    ---The anchor of the container of a category key. The growth direction picks the point of the
+    ---The anchor of the container of a group. The growth direction picks the point of the
     ---container, so the first icon stays at the saved position.
-    ---@param catKey string "main" or a category
+    ---@param groupId string
     ---@return FramePoint point
-    ---@return Frame? anchorFrame nil anchors to the screen center
+    ---@return Region? anchorFrame nil anchors to the screen center
     ---@return FramePoint? anchorPoint
-    function ContainerAnchor(catKey)
-        local direction = GetCategorySettings(catKey).growDirection
+    function ContainerAnchor(groupId)
+        local direction = Groups.Get(groupId).layoutDirection
         local point = DIRECTION_ANCHORS[direction]
-        local extFrame, extPoint = ResolveAnchorParent(catKey)
+        local extFrame, extPoint = ResolveAnchorParent(groupId)
         if extFrame then
             local byDirection = EXT_DIRECTION_ANCHORS[extPoint]
             return byDirection and byDirection[direction] or point, extFrame, extPoint
@@ -1032,13 +653,13 @@ do
 
     ---Anchor a container at a saved position, on its anchor frame or else on the screen center.
     ---@param container IconContainer
-    ---@param catKey string "main" or a category
+    ---@param groupId string
     ---@param x number
     ---@param y number
-    function AnchorContainer(container, catKey, x, y)
-        local settings = GetCategorySettings(catKey)
-        local point, extFrame, extPoint = ContainerAnchor(catKey)
-        local shiftX, shiftY = WrapShift(point, settings.growDirection, settings.wrapDirection, container.wrapExtra)
+    function AnchorContainer(container, groupId, x, y)
+        local group = Groups.Get(groupId)
+        local point, extFrame, extPoint = ContainerAnchor(groupId)
+        local shiftX, shiftY = WrapShift(point, group.layoutDirection, group.wrapDirection, container.wrapExtra)
         container:ClearAllPoints()
         if extFrame then
             local roundX, roundY = Pixels.Round(shiftX, container), Pixels.Round(shiftY, container)
@@ -1063,38 +684,37 @@ do
     ---@field last integer Index of the last frame
     ---@field length number Main axis length
     ---@field crossSize number Cross axis size of the largest frame
-    ---@field spacing number The largest spacing of its frames
     ---@field above number The tallest labels above its frames, on a horizontal frame
     ---@field below number The tallest labels below its frames, on a horizontal frame
     ---@field gap? number The cross axis gap to the next line
 
     ---Size frames from the settings of their category, size the container to fit them, and place
-    ---them along the growth direction of a layout category. A line holds at most the icons per row
-    ---of that category, and each next line stacks past it in the wrap direction. A frame smaller
-    ---than the largest of its line centers on the cross axis.
+    ---them along the growth direction of a group. A line holds at most the icons per row of the
+    ---group, and each next line stacks past it in the wrap direction. A frame smaller than the
+    ---largest of its line centers on the cross axis.
     ---@param container Frame
     ---@param frames BuffFrame[]
-    ---@param layoutCategory string "main" or a split category
+    ---@param groupId string
     ---@return number extra How far the lines after the first reach past it on the cross axis
-    function PositionFrames(container, frames, layoutCategory)
+    function PositionFrames(container, frames, groupId)
         local count = #frames
         if count == 0 then
             return 0
         end
-        local layout = GetCategorySettings(layoutCategory)
-        local direction = layout.growDirection
+        local layout = Groups.Get(groupId)
+        local direction = layout.layoutDirection
         local isVertical = IsVerticalDirection(direction)
         local perLine = layout.iconsPerRow == "off" and count or layout.iconsPerRow
-        local mains, crosses, spacings = {}, {}, {}
+        local spacing = Pixels.Snap(layout.spacing, container, true)
+        local mains, crosses = {}, {}
         local maxMain, maxCross = 0, 0
         for i, frame in ipairs(frames) do
-            local settings = GetCategorySettings(GetStyleCategory(frame))
+            local settings = GetCategorySettings(frame.buffCategory)
             local height = Pixels.Snap(settings.iconSize, container)
             local width = Pixels.Snap(settings.iconWidth, container)
             frame:SetSize(width, height)
             mains[i] = isVertical and height or width
             crosses[i] = isVertical and width or height
-            spacings[i] = Pixels.Snap(settings.spacing, container, true)
             maxMain = max(maxMain, mains[i])
             maxCross = max(maxCross, crosses[i])
         end
@@ -1109,17 +729,15 @@ do
                 last = min(first + perLine - 1, count),
                 length = 0,
                 crossSize = 0,
-                spacing = spacings[first],
                 above = 0,
                 below = 0,
             }
             for i = first, line.last do
                 line.length = line.length + mains[i]
                 if i < line.last then
-                    line.length = line.length + max(spacings[i], spacings[i + 1])
+                    line.length = line.length + spacing
                 end
                 line.crossSize = max(line.crossSize, crosses[i])
-                line.spacing = max(line.spacing, spacings[i])
                 if not isVertical then
                     local frame = frames[i]
                     line.above = max(line.above, Pixels.Snap(frame._br_labelsAbove or 0, container))
@@ -1130,7 +748,7 @@ do
             if previous then
                 -- The labels that hang between two rows take room of the gap.
                 local labels = backward and previous.above + line.below or previous.below + line.above
-                previous.gap = max(previous.spacing, line.spacing) + labels + lineSpacing
+                previous.gap = spacing + labels + lineSpacing
                 totalCross = totalCross + previous.gap
             end
             totalCross = totalCross + line.crossSize
@@ -1169,7 +787,7 @@ do
                     frame:SetPoint(point, container, point, mainOffset, crossOffset)
                 end
                 if i < line.last then
-                    cursor = cursor + mains[i] + max(spacings[i], spacings[i + 1])
+                    cursor = cursor + mains[i] + spacing
                 end
             end
             if line.gap then
@@ -1180,36 +798,32 @@ do
     end
 end
 
-local function CreateDetachedFrame(key)
-    local pos = GetDetachedPosition(key)
-    local frame = CreateFrame("Frame", "BuffReminders_Detached_" .. key, UIParent)
-    frame:SetSize(64, 64) -- PositionDetachedIcon sets the real size
-    frame:SetPoint("CENTER", UIParent, "CENTER", pos.x or 0, pos.y or 0)
-    frame:EnableMouse(false)
-    frame:Hide()
-    return frame
-end
-
-local function CreateCategoryFrame(category)
-    local pos = GetCategorySettings(category).position
-    local frame = CreateFrame("Frame", "BuffReminders_Category_" .. category, UIParent) --[[@as CategoryFrame]]
-    frame:SetSize(200, 50)
-    frame.wrapExtra = 0
-    AnchorContainer(frame, category, pos.x, pos.y)
-    frame.category = category
-    frame:EnableMouse(false)
-
-    frame:Hide()
+---The container of a group, created on first use.
+---@param groupId string
+---@return IconContainer
+local function GetGroupFrame(groupId)
+    local frame = groupFrames[groupId]
+    if not frame then
+        local name = groupId == Groups.MAIN and "BuffRemindersFrame" or "BuffReminders_Group_" .. groupId
+        frame = CreateFrame("Frame", name, UIParent) --[[@as IconContainer]]
+        frame:SetSize(200, 50)
+        frame.wrapExtra = 0
+        local pos = Groups.Get(groupId).position
+        AnchorContainer(frame, groupId, pos.x, pos.y)
+        frame:EnableMouse(false)
+        frame:Hide()
+        groupFrames[groupId] = frame
+    end
     return frame
 end
 
 ---Width of the icon art inside the border, for the overlays that scale with the icon. It
 ---reads the settings, not the snapped frame size, so a UI scale change keeps every font
 ---size, and the set of shared Font objects stays small.
----@param frame table
+---@param frame BuffFrame
 ---@return number
 local function ArtSize(frame)
-    local catSettings = GetCategorySettings(GetStyleCategory(frame))
+    local catSettings = GetCategorySettings(frame.buffCategory)
     local width = catSettings.iconWidth
     return width - 2 * (frame._br_artBorder or 0)
 end
@@ -1226,7 +840,7 @@ local function SizeBlizzardIconArt(frame, width, height)
 end
 
 ---Create the hidden action-button frame and mask on a frame with an `icon` texture.
----@param frame table
+---@param frame BuffFrame|SubIconButton
 function BLIZZARD_ICON_ART.CreateArt(frame)
     -- Above the icon, below the count and overlay text.
     frame.iconFrameArt = frame:CreateTexture(nil, "ARTWORK", nil, 7)
@@ -1248,9 +862,9 @@ end
 
 ---Anchor a cooldown over an icon region. With the frame art shown, the swipe keeps
 ---inside the art. Safe to call every render pass.
----@param cd table The Cooldown frame
----@param region table The region that the swipe covers
----@param artFrame table The frame that holds the art
+---@param cd ArtCooldown
+---@param region Region The region that the swipe covers
+---@param artFrame BuffFrame|SubIconButton The frame that holds the art
 function BLIZZARD_ICON_ART.AnchorCooldown(cd, region, artFrame)
     local insetX, insetY = 0, 0
     if artFrame._br_masked then
@@ -1268,18 +882,51 @@ function BLIZZARD_ICON_ART.AnchorCooldown(cd, region, artFrame)
     cd:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", -insetX, insetY)
 end
 
----Give an item cooldown the look of an action-bar cooldown while the frame art shows:
----no bling. Safe to call every render pass.
----@param cd table The Cooldown frame
----@param artFrame table The frame that holds the art
-function BLIZZARD_ICON_ART.StyleItemCooldown(cd, artFrame)
-    local actionLook = artFrame._br_masked == true
-    if cd._br_actionLook == actionLook then
+---Create the frame that holds the labels of an icon: its texts and its quality icon. Borders,
+---glows and cooldowns are child frames, which draw over every region of the icon, so the
+---labels sit on a frame above them.
+---@param owner Frame
+---@return Frame
+local function CreateLabelHost(owner)
+    local host = CreateFrame("Frame", nil, owner)
+    host:SetAllPoints()
+    host:SetFrameLevel(owner:GetFrameLevel() + 10)
+    host:EnableMouse(false)
+    return host
+end
+
+---Show the running cooldown of a bag item over region, or clear it. While the frame art
+---shows, the cooldown has the look of an action-bar cooldown: no bling. A consumed item
+---shows no countdown number. Safe to call every render pass.
+---@param owner BuffFrame|SubIconButton
+---@param region Region The region that the swipe covers
+---@param item BagItem?
+local function ApplyItemCooldown(owner, region, item)
+    local start, duration = ItemCooldown(item and item.itemID)
+    local cd = owner.itemCooldown
+    if not (item and start and duration) then
+        if cd then
+            cd:Clear()
+        end
         return
     end
-    cd._br_actionLook = actionLook
-    cd:SetDrawEdge(false)
-    cd:SetDrawBling(not actionLook)
+    if not cd then
+        cd = CreateFrame("Cooldown", nil, owner, "CooldownFrameTemplate") --[[@as ArtCooldown]]
+        cd:EnableMouse(false)
+        cd:SetDrawEdge(false)
+        owner.itemCooldown = cd
+    end
+    cd:SetFrameLevel(owner:GetFrameLevel() + 1)
+    BLIZZARD_ICON_ART.AnchorCooldown(cd, region, owner)
+    local actionLook = owner._br_masked == true
+    local hideNumbers = not item.permanent
+    if cd._br_actionLook ~= actionLook or cd._br_hideNumbers ~= hideNumbers then
+        cd._br_actionLook, cd._br_hideNumbers = actionLook, hideNumbers
+        cd:SetDrawBling(not actionLook)
+        cd:SetHideCountdownNumbers(hideNumbers)
+        cd.noCooldownCount = hideNumbers
+    end
+    cd:SetCooldown(start, duration)
 end
 
 -- The textures get no position. Call UpdateIconStyling after this.
@@ -1387,13 +1034,13 @@ local function UpdateIconStyling(frame, catSettings)
     frame.icon:SetTexCoord(xInset, 1 - xInset, yInset, 1 - yInset)
 end
 
-local BUFF_KEY_TO_CATEGORY = BR.BUFF_KEY_TO_CATEGORY
+local CONSUMABLE_KIND_OF_BUFF = BR.CONSUMABLE_KIND_OF_BUFF
 
----True when the category shows a tooltip on hover. A loadout frame owns its mouse.
----@param category? string
+---True when the category shows a tooltip on hover.
+---@param category? CategoryName
 ---@return boolean
 local function IsDescriptionTooltipOn(category)
-    if not category or category == "loadout" then
+    if not category or BR.CATEGORIES[category].ownsClicks then
         return false
     end
     return BR.Config.GetCategorySetting(category, "showDescriptionTooltips") == true
@@ -1422,7 +1069,7 @@ end)
 
 ---Run `show` now, or, if the user set a tooltip modifier, each time that key goes
 ---down while the cursor stays on `owner`. Pair every call with EndHoverTooltip on leave.
----@param owner table The hovered frame
+---@param owner Frame The hovered frame
 ---@param show fun() Draws the tooltip on owner
 ---@param fallback? fun() Draws a short tooltip while the key is up
 local function ShowHoverTooltip(owner, show, fallback)
@@ -1441,7 +1088,7 @@ local function ShowHoverTooltip(owner, show, fallback)
     end
 end
 
----@param owner table The frame that the cursor left
+---@param owner Frame The frame that the cursor left
 local function EndHoverTooltip(owner)
     if hoverOwner ~= owner then
         return
@@ -1460,8 +1107,7 @@ local frameLocked = true
 -- take the clicks. A frame gets hover events only when its category shows the description
 -- tooltip, so the world beneath stays reachable. Unlocked frames take no mouse at all.
 local function ApplyBuffFrameMouse(frame, category)
-    -- WireLoadoutFrameClick owns the scripts of a loadout frame.
-    if category == "loadout" then
+    if BR.CATEGORIES[category].ownsClicks then
         frame:EnableMouse(frameLocked)
         return
     end
@@ -1487,13 +1133,13 @@ local function StyleCountdownText(frame)
     if not frame.countdown then
         return
     end
-    BR.CountdownText.Style(frame.countdown, GetCategorySettings(GetStyleCategory(frame)))
+    BR.CountdownText.Style(frame.countdown, GetCategorySettings(frame.buffCategory))
 end
 
 ---Paint every text of an icon frame in the text color and alpha of its style category.
 ---@param frame BuffFrame
 local function PaintIconTexts(frame)
-    local catSettings = GetCategorySettings(GetStyleCategory(frame))
+    local catSettings = GetCategorySettings(frame.buffCategory)
     local color, alpha = catSettings.textColor, catSettings.textAlpha
     for _, entry in ipairs(ICON_TEXTS) do
         local text = frame[entry.field]
@@ -1507,7 +1153,7 @@ end
 ---text anchors, text color and alpha. Safe to call on every style refresh.
 ---@param frame BuffFrame
 local function StyleIconFrame(frame)
-    local catSettings = GetCategorySettings(GetStyleCategory(frame))
+    local catSettings = GetCategorySettings(frame.buffCategory)
     frame:SetSize(catSettings.iconWidth, catSettings.iconSize)
     -- Before the text anchors: the icon style sets their inset.
     UpdateIconStyling(frame, catSettings)
@@ -1523,7 +1169,7 @@ local function StyleIconFrame(frame)
     end
     if frame.caption then
         ApplyFont(frame.caption, labels.caption.size)
-        frame.caption:SetWidth(CaptionWidth(catSettings))
+        frame.caption:SetWidth(CaptionWidth(frame, catSettings))
     end
     StyleCountdownText(frame)
     AnchorLabels(frame, catSettings.labels)
@@ -1542,7 +1188,7 @@ local function CreateIconFrame(parent, name, category)
     frame.buffCategory = category
     CreateIconTextures(frame, nil)
     -- Masque skins the frame at its size when it adds it.
-    local catSettings = GetCategorySettings(GetStyleCategory(frame))
+    local catSettings = GetCategorySettings(frame.buffCategory)
     frame:SetSize(catSettings.iconWidth, catSettings.iconSize)
     -- Skins such as Caith style the Normal texture.
     if masqueGroup then
@@ -1551,8 +1197,9 @@ local function CreateIconFrame(parent, name, category)
             Normal = frame.border,
         })
     end
-    frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
-    frame.stackCount = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    frame.labelHost = CreateLabelHost(frame)
+    frame.count = frame.labelHost:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+    frame.stackCount = frame.labelHost:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     frame.stackCount:Hide()
     StyleIconFrame(frame)
     frame:EnableMouse(false)
@@ -1561,18 +1208,7 @@ local function CreateIconFrame(parent, name, category)
 end
 
 local function CreateBuffFrame(buff, category)
-    local parent
-    if IsIconDetached(buff.key) then
-        local detachKey = GetDetachKey(buff.key)
-        if not detachedFrames[detachKey] then
-            detachedFrames[detachKey] = CreateDetachedFrame(detachKey)
-        end
-        parent = detachedFrames[detachKey]
-    elseif category and IsCategorySplit(category) and categoryFrames[category] then
-        parent = categoryFrames[category]
-    else
-        parent = mainFrame
-    end
+    local parent = GetGroupFrame(Groups.OfBuff(SettingKeyOf(buff.key), category))
     local frame = CreateIconFrame(parent, "BuffReminders_" .. buff.key, category)
     frame.key = buff.key
     frame.spellIDs = buff.spellID
@@ -1614,39 +1250,9 @@ local function GetOrCreateExtraFrame(frame, index)
     return extra
 end
 
--- Categories sorted by priority. A config change clears the cache.
-local cachedSortedCategories = nil
-
-local function InvalidateSortedCategories()
-    cachedSortedCategories = nil
-end
-
-local function GetSortedCategories()
-    if cachedSortedCategories then
-        return cachedSortedCategories
-    end
-    local db = BR.profile
-    local sorted = {}
-    for i, category in ipairs(CATEGORIES) do
-        sorted[#sorted + 1] = { name = category, index = i }
-    end
-    tsort(sorted, function(a, b)
-        local aPri = db.categorySettings and db.categorySettings[a.name] and db.categorySettings[a.name].priority
-            or defaults.categorySettings[a.name].priority
-        local bPri = db.categorySettings and db.categorySettings[b.name] and db.categorySettings[b.name].priority
-            or defaults.categorySettings[b.name].priority
-        if aPri == bPri then
-            return a.index < b.index
-        end
-        return aPri < bPri
-    end)
-    cachedSortedCategories = sorted
-    return sorted
-end
-
 ---Build a signature string from a list of frames: the buff key of each, and the snapped reach
 ---of its labels, which sets the gap between wrapped rows.
----@param frames table[]
+---@param frames BuffFrame[]
 ---@return string
 local function BuildLayoutSignature(frames)
     if #frames == 0 then
@@ -1665,128 +1271,35 @@ local function BuildLayoutSignature(frames)
     return tconcat(keys, ",")
 end
 
-local function PositionMainContainer(mainFrameBuffs)
-    if #mainFrameBuffs > 0 then
-        local sig = BuildLayoutSignature(mainFrameBuffs)
-        if sig == lastMainSignature then
-            return
-        end
-        lastMainSignature = sig
-
-        mainFrame.wrapExtra = PositionFrames(mainFrame, mainFrameBuffs, "main")
-        local pos = GetCategorySettings("main").position
-        AnchorContainer(mainFrame, "main", pos.x, pos.y)
-        mainFrame:Show()
-    else
-        lastMainSignature = ""
-        mainFrame:Hide()
-    end
-end
-
-local function PositionSplitCategory(category, frames)
-    local catFrame = categoryFrames[category]
-    if not catFrame then
-        return
-    end
-
+---Place the visible frames of a group in its container, or hide an empty container.
+---@param groupId string
+---@param frames BuffFrame[]
+local function PositionGroup(groupId, frames)
+    local container = GetGroupFrame(groupId)
     if #frames > 0 then
         local sig = BuildLayoutSignature(frames)
-        if sig == (lastSplitSignatures[category] or "") then
+        if sig == lastSignatures[groupId] then
             return
         end
-        lastSplitSignatures[category] = sig
+        lastSignatures[groupId] = sig
 
-        catFrame.wrapExtra = PositionFrames(catFrame, frames, category)
-        local pos = GetCategorySettings(category).position
-        AnchorContainer(catFrame, category, pos.x, pos.y)
-        catFrame:Show()
+        container.wrapExtra = PositionFrames(container, frames, groupId)
+        local pos = Groups.Get(groupId).position
+        AnchorContainer(container, groupId, pos.x, pos.y)
+        container:Show()
     else
-        lastSplitSignatures[category] = ""
-        catFrame:Hide()
+        lastSignatures[groupId] = ""
+        container:Hide()
     end
-end
-
-local function PositionSplitCategories(visibleByCategory)
-    for _, category in ipairs(CATEGORIES) do
-        local catFrame = categoryFrames[category]
-        if catFrame then
-            if IsCategorySplit(category) then
-                local entries = visibleByCategory[category]
-                if not entries or #entries == 0 then
-                    -- An empty category still gets a position. The mover owns its visibility.
-                    PositionSplitCategory(category, {})
-                end
-            else
-                catFrame:Hide()
-            end
-        end
-    end
-end
-
-local function PositionDetachedIcon(key, frame)
-    local container = detachedFrames[GetDetachKey(key)]
-    if not container then
-        return
-    end
-
-    local effectiveCat = GetStyleCategory(frame)
-    local catSettings = GetCategorySettings(effectiveCat)
-    local iconSize = Pixels.Snap(catSettings.iconSize, container)
-    local iconWidth = Pixels.Snap(catSettings.iconWidth, container)
-
-    local totalFrames = 1
-    if frame.extraFrames then
-        for _, extra in ipairs(frame.extraFrames) do
-            if extra:IsShown() and not extra._br_subIcon then
-                totalFrames = totalFrames + 1
-            end
-        end
-    end
-
-    -- The visible frames stack horizontally.
-    local spacing = totalFrames > 1 and Pixels.Snap(catSettings.spacing or defaults.defaults.spacing, container, true)
-        or 0
-    local totalWidth = totalFrames * iconWidth + (totalFrames - 1) * spacing
-    container:SetSize(totalWidth, iconSize)
-
-    local pos = GetDetachedPosition(key)
-    container:ClearAllPoints()
-    Pixels.SetPoint(container, "CENTER", pos.x or 0, pos.y or 0)
-
-    frame:SetSize(iconWidth, iconSize)
-    frame:ClearAllPoints()
-    if totalFrames > 1 then
-        frame:SetPoint("LEFT", container, "LEFT", 0, 0)
-        local offset = iconWidth + spacing
-        for _, extra in ipairs(frame.extraFrames) do
-            if extra:IsShown() and not extra._br_subIcon then
-                extra:SetSize(iconWidth, iconSize)
-                extra:ClearAllPoints()
-                extra:SetPoint("LEFT", container, "LEFT", offset, 0)
-                offset = offset + iconWidth + spacing
-            end
-        end
-    else
-        frame:SetPoint("CENTER", container, "CENTER", 0, 0)
-    end
-
-    container:Show()
 end
 
 local function HideAllDisplayFrames()
-    mainFrame:Hide()
-    for _, category in ipairs(CATEGORIES) do
-        if categoryFrames[category] then
-            categoryFrames[category]:Hide()
-        end
-    end
-    for _, container in pairs(detachedFrames) do
+    for _, container in pairs(groupFrames) do
         container:Hide()
     end
     wipe(previouslyVisibleKeys)
     -- A matching signature returns before the Show call, so the hidden frames would stay hidden.
-    lastMainSignature = ""
-    wipe(lastSplitSignatures)
+    wipe(lastSignatures)
     for _, frame in pairs(buffFrames) do
         frame:Hide()
         if frame.extraFrames then
@@ -1808,7 +1321,7 @@ local function ApplyItemText(frame, field, style, text)
     local fontString = frame[field]
     if style.shown and text then
         if not fontString then
-            fontString = frame:CreateFontString(nil, "OVERLAY")
+            fontString = frame.labelHost:CreateFontString(nil, "OVERLAY")
             frame[field] = fontString
             ApplyLabelFont(fontString, style.size)
             PaintIconTexts(frame)
@@ -1823,10 +1336,10 @@ end
 ---Apply the item labels to a frame: the stat label, the quality letter in its color, and the
 ---quality icon.
 ---@param frame BuffFrame
----@param item table Bucket item with .statLabel, .badge, and .qualityAtlas fields
+---@param item BagItem
 ---@param iconSize number? Icon art width for the overlay sizes. Nil reads it from the frame.
 local function ApplyConsumableOverlays(frame, item, iconSize)
-    local settings = GetCategorySettings(GetStyleCategory(frame))
+    local settings = GetCategorySettings(frame.buffCategory)
     local labels = settings.labels
     ApplyItemText(frame, "statLabel", labels.itemDetails, item.statLabel)
     local color = item.badge and BR.ConsumableData.badgeColors[item.badge]
@@ -1834,10 +1347,7 @@ local function ApplyConsumableOverlays(frame, item, iconSize)
     -- The crafted quality tier, in the bottom-left corner.
     if settings.showQualityIcon and item.qualityAtlas then
         if not frame.qualityIcon then
-            local holder = CreateFrame("Frame", nil, frame)
-            holder:SetAllPoints()
-            holder:SetFrameLevel(frame:GetFrameLevel() + 10)
-            frame.qualityIcon = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+            frame.qualityIcon = frame.labelHost:CreateTexture(nil, "OVERLAY", nil, 7)
         end
         BR.SubIcons.PlaceQualityIcon(
             frame.qualityIcon,
@@ -1851,32 +1361,6 @@ local function ApplyConsumableOverlays(frame, item, iconSize)
     elseif frame.qualityIcon then
         frame.qualityIcon:Hide()
     end
-end
-
--- A permanent item is never consumed, so its icon carries its cooldown where a
--- consumed item carries a stack count. The Cooldown frame is built on first use.
----@param frame BuffFrame
----@param item table?
-local function ApplyItemCooldown(frame, item)
-    local start, duration
-    if item and item.permanent then
-        start, duration = BR.SecureButtons.GetItemCooldown(item.itemID)
-    end
-    if not (start and duration) then
-        if frame.itemCooldown then
-            frame.itemCooldown:Clear()
-        end
-        return
-    end
-    if not frame.itemCooldown then
-        local cd = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate") --[[@as Cooldown]]
-        cd:SetFrameLevel(frame:GetFrameLevel() + 1)
-        cd:EnableMouse(false)
-        frame.itemCooldown = cd
-    end
-    BLIZZARD_ICON_ART.AnchorCooldown(frame.itemCooldown, frame.icon, frame)
-    BLIZZARD_ICON_ART.StyleItemCooldown(frame.itemCooldown, frame)
-    frame.itemCooldown:SetCooldown(start, duration)
 end
 
 ---Countdown toward endTime. The engine draws the number, and a duration adds a sweep that
@@ -1893,25 +1377,14 @@ local function ApplyCountdown(frame, endTime, duration)
         return
     end
     if not widget then
-        widget = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate") --[[@as Cooldown]]
+        widget = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate") --[[@as ArtCooldown]]
         widget:SetDrawBling(false)
         widget:SetDrawEdge(false)
         widget.noCooldownCount = true
         widget:EnableMouse(false)
-        -- The sweep is a child frame, so it draws over every region of the icon.
-        -- The texts go on a carrier above it.
-        local textHost = CreateFrame("Frame", nil, frame)
-        textHost:SetAllPoints()
-        textHost:EnableMouse(false)
-        ---@diagnostic disable-next-line: undefined-field
-        frame.count:SetParent(textHost)
-        ---@diagnostic disable-next-line: undefined-field
-        frame.stackCount:SetParent(textHost)
         frame.countdown = widget
-        frame.countdownTextHost = textHost
         StyleCountdownText(frame)
     end
-    frame.countdownTextHost:SetFrameLevel(widget:GetFrameLevel() + 2)
     BLIZZARD_ICON_ART.AnchorCooldown(widget, frame.icon, frame)
     widget:SetDrawSwipe(duration ~= nil)
     duration = duration or max(endTime - GetTime(), 0)
@@ -1922,7 +1395,7 @@ end
 ---then anchor the labels. Call after the texts are set.
 ---@param frame BuffFrame
 local function ApplyLabels(frame)
-    local settings = GetCategorySettings(GetStyleCategory(frame))
+    local settings = GetCategorySettings(frame.buffCategory)
     if CountLabel(frame) == "statusWord" then
         if not settings.labels.statusWord.shown then
             frame.count:Hide()
@@ -1964,11 +1437,11 @@ end
 -- Bag items for a consumable frame, memoized for the render cycle. false records an empty result.
 -- A preview sample holds its sample items in the memo.
 ---@param frame BuffFrame
----@return table[]|false|nil items nil when the frame shows no bag items
+---@return BagItem[]|false|nil items nil when the frame shows no bag items
 local function GetCachedItems(frame)
     local items = frame._cachedItems
-    if items == nil and BUFF_KEY_TO_CATEGORY[frame.key] then
-        items = BR.ClickActions.GetConsumableItems(frame.buffDef) or false
+    if items == nil and CONSUMABLE_KIND_OF_BUFF[frame.key] then
+        items = BR.ConsumableCategory.GetClickItems(frame.buffDef) or false
         frame._cachedItems = items
     end
     return items
@@ -1994,11 +1467,11 @@ local function ResolveConsumableFrame(frame)
         frame.stackCount:SetText(BR.SubIcons.FormatStackCount(items[1]))
         frame.stackCount:Show()
         ApplyConsumableOverlays(frame, items[1], mainSize)
-        ApplyItemCooldown(frame, items[1])
+        ApplyItemCooldown(frame, frame.icon, items[1])
         return true
     end
     RestoreFallbackIcon(frame)
-    ApplyItemCooldown(frame, nil)
+    ApplyItemCooldown(frame, frame.icon, nil)
     SetIconDesaturated(frame.icon, true)
     return false
 end
@@ -2024,12 +1497,12 @@ local function ClickCastTexture(frame, entry)
         or frame.buffCategory ~= "raid"
         or not def
         or not def.castOnMissing
-        or not BR.ClickActions.RowOf(def)
+        or not BR.ClickTargets.RowOf(def)
         or not BR.Config.CanOpenRow("raid")
     then
         return nil
     end
-    local spellID = BR.ClickActions.RaidPickCast(def --[[@as RaidBuff]])
+    local spellID = BR.ClickTargets.RaidPickCast(def --[[@as RaidBuff]])
     return spellID and GetBuffTexture(spellID) or nil
 end
 
@@ -2048,10 +1521,10 @@ end
 ---@return string?
 local function CaptionText(frame, entry)
     local category = frame.buffCategory
-    local settings = GetCategorySettings(GetStyleCategory(frame))
+    local settings = GetCategorySettings(frame.buffCategory)
     local content = settings.shownCaption
     if content == "ownBuff" then
-        local inGroup = IsPlainFrame(frame) or not GameContext.IsAlone()
+        local inGroup = IsPlainFrame(frame) or not GameContext.Roster.IsAlone()
         if frame.isPlayerBuff and inGroup then
             return L["Overlay.Buff"]
         end
@@ -2077,11 +1550,11 @@ local function ApplyCaption(frame, entry)
         return
     end
     if not caption then
-        local settings = GetCategorySettings(GetStyleCategory(frame))
+        local settings = GetCategorySettings(frame.buffCategory)
         caption = frame:CreateFontString(nil, "OVERLAY")
         caption:SetWordWrap(true)
         caption:SetJustifyH("CENTER")
-        caption:SetWidth(CaptionWidth(settings))
+        caption:SetWidth(CaptionWidth(frame, settings))
         ApplyFont(caption, settings.labels.caption.size)
         frame.caption = caption
         PaintIconTexts(frame)
@@ -2143,7 +1616,7 @@ local function RenderVisibleEntry(frame, entry)
                 -- behind the running aura first, so the icon and the aura agree when the
                 -- player carries it. With no bag item, entry.dynamicIcon shows the running consumable.
                 local item = items and items[1] or nil
-                ApplyItemCooldown(frame, item)
+                ApplyItemCooldown(frame, frame.icon, item)
                 if item then
                     if item.icon then
                         frame.icon:SetTexture(item.icon)
@@ -2180,7 +1653,7 @@ end
 local function ShowPlainSubIcons(frame, first, count, fill)
     local size, spacing = BR.SubIcons.Metrics(ArtSize(frame))
     size, spacing = Pixels.Snap(size, frame), Pixels.Snap(spacing, frame)
-    local side = GetCategorySettings(GetStyleCategory(frame)).subIconSide
+    local side = GetCategorySettings(frame.buffCategory).subIconSide
     local width, height = frame:GetWidth(), frame:GetHeight()
     local hostInset = frame._br_borderInset or 0
     for i = 1, count do
@@ -2229,8 +1702,8 @@ local function FillItemSubIcon(extra, item)
     extra.icon:SetTexture(item.icon)
     extra.count:Hide()
     ClearConsumableOverlays(extra)
-    ApplyItemCooldown(extra, item)
-    local settings = GetCategorySettings(GetStyleCategory(extra))
+    ApplyItemCooldown(extra, extra.icon, item)
+    local settings = GetCategorySettings(extra.buffCategory)
     BR.SubIcons.ApplyItemLabels(
         extra,
         extra.stackCount,
@@ -2244,7 +1717,7 @@ end
 ---Apply consumable display mode (sub-icons or expanded extra frames) to a consumable frame.
 ---@param frame BuffFrame
 ---@param entry ReminderEntry
----@param frameList table[] List to append extra frames to (for positioning)
+---@param frameList BuffFrame[] List to append extra frames to (for positioning)
 ---@param parentFrame Frame? Parent for extra frames
 local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
     -- Hide the extra frames first, so a state change leaves no orphan.
@@ -2293,7 +1766,7 @@ local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
                 extra:SetSize(frame:GetWidth(), frame:GetHeight())
                 extra.icon:SetTexture(items[i].icon)
                 extra.stackCount:SetText(BR.SubIcons.FormatStackCount(items[i]))
-                ApplyItemCooldown(extra, items[i])
+                ApplyItemCooldown(extra, extra.icon, items[i])
                 extra.count:Hide()
                 extra.stackCount:Show()
                 extra:Show()
@@ -2312,7 +1785,7 @@ end
 ---@param frame BuffFrame
 ---@param pet PetLabel?
 local function UpdatePetLabels(frame, pet)
-    local settings = GetCategorySettings(GetStyleCategory(frame))
+    local settings = GetCategorySettings(frame.buffCategory)
     local classLabelsOff = playerClass and BR.profile.defaults.petLabelClasses[playerClass] == false
     if not pet or not settings.labels.caption.shown or classLabelsOff then
         if frame._br_pet_label_key then
@@ -2333,7 +1806,7 @@ local function UpdatePetLabels(frame, pet)
     -- The anchors step over the border inset, and ApplyFont reads the shared font and outline,
     -- so the cache key holds them. AnchorLabels places the name on each call.
     local size = settings.labels.caption.size
-    local width = CaptionWidth(settings)
+    local width = CaptionWidth(frame, settings)
     local cacheKey = format(
         "%s:%s:%s:%d:%s:%s:%s:%s",
         pet.key,
@@ -2415,13 +1888,14 @@ end
 ---Apply pet display mode to a frame: one icon with sub-icons, extra frames, or one generic icon.
 ---@param frame BuffFrame
 ---@param entry ReminderEntry
----@param frameList? table[] List to append extra frames to (for positioning)
+---@param frameList? BuffFrame[] List to append extra frames to (for positioning)
 local function ApplyPetDisplayMode(frame, entry, frameList)
     local plain = IsPlainFrame(frame)
     if plain then
         SetRowCover(frame, false)
     end
-    if not entry.petActions or #entry.petActions == 0 or not frame:IsShown() then
+    local actions = entry.petActions
+    if not actions or #actions == 0 or not frame:IsShown() then
         frame._br_pet_action = nil
         UpdatePetLabels(frame, nil)
         BR.SecureButtons.SetItemRow(frame, nil)
@@ -2435,40 +1909,38 @@ local function ApplyPetDisplayMode(frame, entry, frameList)
             UpdatePetLabels(extra, nil)
         end
     end
-    local petMode = BR.profile.defaults.petDisplayMode
+    local expanded = BR.profile.defaults.petDisplayMode == "expanded"
 
-    if petMode == "expanded" then
-        local first = entry.petActions[1]
+    if expanded then
+        local first = actions[1]
         frame.icon:SetTexture(first.icon)
         frame.count:Hide()
         frame._br_pet_action = first
         UpdatePetLabels(frame, first)
     else
-        local gi = entry.petActions.genericIndex or 1
-        local preferredAction = entry.petActions[gi]
-        -- A list with genericIndex names one pet to summon, so the icon shows that pet.
-        local texture = entry.petActions.genericIndex and preferredAction and preferredAction.icon
-            or ResolveFrameTexture(frame)
+        local pick = actions.pick
+        local texture = pick and pick.icon or ResolveFrameTexture(frame)
         if texture then
             frame.icon:SetTexture(texture)
         end
-        frame._br_pet_action = preferredAction
-        UpdatePetLabels(frame, preferredAction)
+        frame._br_pet_action = actions.main
+        UpdatePetLabels(frame, actions.main)
     end
     BR.SecureButtons.ReapplyPetSpecIconIfHovered(frame)
 
     local cachedGlow = entry.category and GetCachedGlowSettings(entry.category, AlertKindOf(entry)) or nil
     local extraIndex = 0
-    for i, action in ipairs(entry.petActions) do
-        local showAsExtra = (petMode == "expanded" and i >= 2)
-            or (petMode ~= "expanded" and action.spellID == BR.PetHelpers.REVIVE_PET_ID)
-        if showAsExtra then
+    if expanded then
+        for i = 2, #actions do
             extraIndex = extraIndex + 1
-            SetupPetExtraFrame(frame, extraIndex, action, entry, cachedGlow, frameList)
+            SetupPetExtraFrame(frame, extraIndex, actions[i], entry, cachedGlow, frameList)
         end
+    elseif actions.revive then
+        extraIndex = 1
+        SetupPetExtraFrame(frame, extraIndex, actions.revive, entry, cachedGlow, frameList)
     end
 
-    local choices = BR.Config.ItemRowOpens("pet") and entry.petActions.choices
+    local choices = BR.Config.ItemRowOpens("pet") and actions.choices
     if not plain then
         BR.SecureButtons.SetItemRow(frame, choices, 1, "pet")
     elseif choices and #choices > 0 then
@@ -2486,8 +1958,8 @@ end
 ---@param scope SnoozeScope
 ---@param id? string The reminder key or the category. Ignored for "all"
 ---@param label string The name of what the snooze hides
-function BR.Snooze(scope, id, label)
-    local record = BR.Reminders.Snooze(scope, id)
+local function Snooze(scope, id, label)
+    local record = Snoozes.Start(scope, id)
     if not record then
         return
     end
@@ -2497,23 +1969,10 @@ function BR.Snooze(scope, id, label)
 end
 
 local function ClearSnoozes()
-    BR.Reminders.EndSnoozes("all")
+    Snoozes.EndAll()
     BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
     print("|cff00ccffBuffReminders:|r " .. L["Display.UnsnoozeChat"])
 end
-
--- The names that a category snooze shows in the menu and in chat.
-local SNOOZE_CATEGORY_LABELS = {
-    raid = L["Category.RaidBuffs"],
-    presence = L["Category.PresenceBuffs"],
-    targeted = L["Category.TargetedBuffs"],
-    self = L["Category.SelfBuffs"],
-    pet = L["Category.PetReminders"],
-    consumable = L["Category.Consumables"],
-    utility = L["Category.UtilityReminders"],
-    custom = L["Category.CustomBuffs"],
-    loadout = L["Category.LoadoutReminders"],
-}
 
 ---Open the right-click menu of a reminder. Out of combat only.
 ---@param frame BuffFrame The buff frame, or one of its extra frames
@@ -2523,37 +1982,39 @@ function BR.Display.OpenReminderMenu(frame)
     end
     local host = frame.isExtraFrame and frame.mainFrame or frame
     local category = host.buffCategory
-    local groupId = host.buffDef and host.buffDef.groupId
-    local group = groupId and BR.BuffGroups[groupId]
-    local key = groupId or host.key
-    local name = group and group.displayName or host.displayName or key
-    local categoryLabel = SNOOZE_CATEGORY_LABELS[category] or category
+    local entry = BuffIndex.ByKey(host.key)
+    if not entry then
+        return
+    end
+    local key = entry.settingKey
+    local name = entry.name
+    local categoryLabel = BR.CATEGORIES[category].title
     BR.Components.OpenContextMenu(frame, {
         {
             label = format(L["Menu.Snooze"], name),
             onClick = function()
-                BR.Snooze("reminder", key, name)
+                Snooze("reminder", key, name)
             end,
         },
         {
             label = format(L["Menu.Snooze"], categoryLabel),
             onClick = function()
-                BR.Snooze("category", category, categoryLabel)
+                Snooze("category", category, categoryLabel)
             end,
         },
         {
             label = L["Menu.SnoozeAll"],
             onClick = function()
-                BR.Snooze("all", nil, L["Menu.AllReminders"])
+                Snooze("all", nil, L["Menu.AllReminders"])
             end,
         },
         "divider",
-        { label = L["Menu.UnsnoozeAll"], onClick = ClearSnoozes, disabled = BR.Reminders.CountSnoozes() == 0 },
+        { label = L["Menu.UnsnoozeAll"], onClick = ClearSnoozes, disabled = Snoozes.Count() == 0 },
         "divider",
         {
             label = L["Menu.Settings"],
             onClick = function()
-                BR.Options.OpenReminderSettings(host.buffDef, category)
+                BR.Options.OpenReminderSettings(entry)
             end,
         },
     })
@@ -2561,7 +2022,7 @@ end
 
 -- Play the sound of a buff when its icon first appears.
 local function TryPlayBuffSound(key, buffSounds)
-    local settingKey = buffKeyToSettingKey[key] or key
+    local settingKey = SettingKeyOf(key)
     -- A group sound plays once per cycle.
     if soundPlayedThisCycle[settingKey] then
         return
@@ -2577,6 +2038,55 @@ local function TryPlayBuffSound(key, buffSounds)
 end
 
 do
+    -- The buff sounds of the current render. nil skips every sound check of the cycle.
+    local renderSounds ---@type table<string, string>?
+
+    ---Render an entry and add its frame and the extra frames of its display mode to sink.
+    ---@param entry ReminderEntry
+    ---@param sink BuffFrame[]
+    local function ShowEntry(entry, sink)
+        local frame = buffFrames[entry.key]
+        if not frame then
+            return
+        end
+        RenderVisibleEntry(frame, entry)
+        if renderSounds and not previouslyVisibleKeys[entry.key] then
+            TryPlayBuffSound(entry.key, renderSounds)
+        end
+        sink[#sink + 1] = frame
+        reusableVisibleKeys[entry.key] = true
+        if entry.category == "consumable" then
+            ApplyConsumableDisplayMode(frame, entry, sink, frame:GetParent())
+        elseif entry.category == "pet" then
+            ApplyPetDisplayMode(frame, entry, sink)
+        end
+    end
+
+    local groupEntries = {} ---@type ReminderEntry[]
+    -- table.sort is not stable, so the member order of each entry breaks the ties.
+    local fixedIndex = {} ---@type table<ReminderEntry, integer>
+
+    ---@type table<GroupSortMode, fun(a: ReminderEntry, b: ReminderEntry): boolean>
+    local SORT_COMPARATORS = {
+        missingFirst = function(a, b)
+            local aMissing, bMissing = AlertKindOf(a) == "missing", AlertKindOf(b) == "missing"
+            if aMissing ~= bMissing then
+                return aMissing
+            end
+            return fixedIndex[a] < fixedIndex[b]
+        end,
+        expiringFirst = function(a, b)
+            local aEnd, bEnd = a.expiresAt, b.expiresAt
+            if aEnd and bEnd and aEnd ~= bEnd then
+                return aEnd < bEnd
+            end
+            if (aEnd == nil) ~= (bEnd == nil) then
+                return aEnd ~= nil
+            end
+            return fixedIndex[a] < fixedIndex[b]
+        end,
+    }
+
     ---@param visibleByCategory table<CategoryName, VisibleEntryList>
     ---@param refreshMode RefreshMode
     ---@param hideReason HideAllReason?
@@ -2588,7 +2098,7 @@ do
             wipe(categorySettingsCache)
         else
             WipeStyleCaches()
-            for key in pairs(BUFF_KEY_TO_CATEGORY) do
+            for key in pairs(CONSUMABLE_KIND_OF_BUFF) do
                 local frame = buffFrames[key]
                 if frame then
                     InvalidateCachedItems(frame)
@@ -2603,67 +2113,78 @@ do
             return
         end
 
-        local anyVisible = false
-
-        -- nil skips every sound check of the cycle.
-        local buffSounds = (not IsTestModeOn() and not suppressSound) and BR.profile.buffSounds or nil
-        if buffSounds and not next(buffSounds) then
-            buffSounds = nil
+        renderSounds = (not IsTestModeOn() and not suppressSound) and BR.profile.buffSounds or nil
+        if renderSounds and not next(renderSounds) then
+            renderSounds = nil
         end
         wipe(soundPlayedThisCycle)
 
         wipe(reusableVisibleKeys)
-        wipe(reusableMainBuffs)
+        for _, list in pairs(reusableOwnEntries) do
+            wipe(list)
+        end
 
-        for _, catEntry in ipairs(GetSortedCategories()) do
-            local category = catEntry.name
+        -- The entries of a buff with a group of its own wait for the place of its member.
+        local anyVisible = false
+        for _, category in ipairs(CATEGORY_ORDER) do
             local entries = visibleByCategory[category]
-
             if entries and #entries > 0 then
                 if not entries._sorted then
                     tsort(entries, sortComparator)
                 end
                 anyVisible = true
-
-                local split = IsCategorySplit(category)
-                local sink = split and {} or reusableMainBuffs
                 for _, entry in ipairs(entries) do
-                    local frame = buffFrames[entry.key]
-                    if frame then
-                        RenderVisibleEntry(frame, entry)
-                        if buffSounds and not previouslyVisibleKeys[entry.key] then
-                            TryPlayBuffSound(entry.key, buffSounds)
+                    local settingKey = SettingKeyOf(entry.key)
+                    if Groups.OwnGroup(settingKey) then
+                        local list = reusableOwnEntries[settingKey]
+                        if not list then
+                            list = {}
+                            reusableOwnEntries[settingKey] = list
                         end
-                        if IsIconDetached(entry.key) then
-                            PositionDetachedIcon(entry.key, frame)
-                        else
-                            sink[#sink + 1] = frame
+                        list[#list + 1] = entry
+                    end
+                end
+            end
+        end
+
+        wipe(reusableRenderedGroups)
+        for _, groupId in ipairs(Groups.Ids()) do
+            local sink = reusableGroupFrames[groupId]
+            if sink then
+                wipe(sink)
+            else
+                sink = {}
+                reusableGroupFrames[groupId] = sink
+            end
+            local group = Groups.Get(groupId)
+            if group.enabled then
+                wipe(groupEntries)
+                for _, member in ipairs(Groups.Members(groupId)) do
+                    if member.kind == "category" then
+                        for _, entry in ipairs(visibleByCategory[member.key] or NO_ENTRIES) do
+                            if not Groups.OwnGroup(SettingKeyOf(entry.key)) then
+                                groupEntries[#groupEntries + 1] = entry
+                            end
                         end
-                        reusableVisibleKeys[entry.key] = true
-                        if category == "consumable" then
-                            if IsIconDetached(entry.key) then
-                                wipe(reusableDetachedSink)
-                                ApplyConsumableDisplayMode(frame, entry, reusableDetachedSink, frame:GetParent())
-                                PositionDetachedIcon(entry.key, frame)
-                            else
-                                ApplyConsumableDisplayMode(frame, entry, sink, frame:GetParent())
-                            end
-                        elseif category == "pet" then
-                            if IsIconDetached(entry.key) then
-                                -- The first positioning pass sees the extras of the last render.
-                                -- A second pass fits the container to the current ones.
-                                ApplyPetDisplayMode(frame, entry, nil)
-                                PositionDetachedIcon(entry.key, frame)
-                            else
-                                ApplyPetDisplayMode(frame, entry, sink)
-                            end
+                    else
+                        for _, entry in ipairs(reusableOwnEntries[member.key] or NO_ENTRIES) do
+                            groupEntries[#groupEntries + 1] = entry
                         end
                     end
                 end
-                if split then
-                    PositionSplitCategory(category, sink)
+                local comparator = SORT_COMPARATORS[group.sortMode]
+                if comparator then
+                    wipe(fixedIndex)
+                    for i, entry in ipairs(groupEntries) do
+                        fixedIndex[entry] = i
+                    end
+                    tsort(groupEntries, comparator)
+                end
+                for _, entry in ipairs(groupEntries) do
+                    ShowEntry(entry, sink)
                 end
             end
+            reusableRenderedGroups[groupId] = true
         end
 
         for key in pairs(previouslyVisibleKeys) do
@@ -2681,20 +2202,6 @@ do
                             UpdatePetLabels(extra, nil)
                         end
                     end
-                    local detachKey = GetDetachKey(key)
-                    if detachedFrames[detachKey] then
-                        -- Grouped buffs share one container. It stays while another member is visible.
-                        local containerInUse = false
-                        for visibleKey in pairs(reusableVisibleKeys) do
-                            if GetDetachKey(visibleKey) == detachKey then
-                                containerInUse = true
-                                break
-                            end
-                        end
-                        if not containerInUse then
-                            detachedFrames[detachKey]:Hide()
-                        end
-                    end
                 end
             end
         end
@@ -2704,9 +2211,15 @@ do
         end
         suppressSound = false
 
-        PositionMainContainer(reusableMainBuffs)
-
-        PositionSplitCategories(visibleByCategory)
+        for _, groupId in ipairs(Groups.Ids()) do
+            PositionGroup(groupId, reusableGroupFrames[groupId])
+        end
+        for groupId, container in pairs(groupFrames) do
+            if not reusableRenderedGroups[groupId] then
+                lastSignatures[groupId] = nil
+                container:Hide()
+            end
+        end
 
         if not anyVisible then
             HideAllDisplayFrames()
@@ -2737,14 +2250,14 @@ do
     ---Render the published state, without a compute. Safe only after a change that the compute does not read.
     ---@param refreshMode? RefreshMode
     RenderPublished = function(refreshMode)
-        if not mainFrame then
+        if not framesReady then
             return
         end
         Render(BR.Reminders.visibleByCategory, refreshMode or "full", BR.Reminders.hideReason)
     end
 
     UpdateDisplay = function()
-        if mainFrame then
+        if framesReady then
             BR.CallbackRegistry:TriggerEvent("RenderRequested", true)
         end
     end
@@ -2771,7 +2284,7 @@ local function WireLoadoutFrameClick(frame)
     frame:SetScript("OnMouseUp", function(self, button)
         local db = BR.profile
         if button == "RightButton" and db.defaults.rightClickMenu ~= false then
-            if BR.Config.GetCategorySetting("loadout", "clickable") == true then
+            if BR.Config.IsCategoryClickable("loadout") then
                 BR.Display.OpenReminderMenu(self)
             end
             return
@@ -2779,10 +2292,7 @@ local function WireLoadoutFrameClick(frame)
         if button ~= "LeftButton" and button ~= "RightButton" then
             return
         end
-        local rule = db and db.loadoutReminders and db.loadoutReminders[self.key]
-        if rule and rule.clickToFix then
-            BR.LoadoutActions.ApplyFix(rule)
-        end
+        BR.LoadoutActions.ApplyFix(self.key)
     end)
     -- The highlight matches the click-to-cast overlay and needs no opt-in.
     if not frame.loadoutHighlight then
@@ -2795,29 +2305,12 @@ local function WireLoadoutFrameClick(frame)
 end
 
 local function InitializeFrames()
-    mainFrame = CreateFrame("Frame", "BuffRemindersFrame", UIParent) --[[@as IconContainer]]
-    mainFrame:SetSize(200, 50)
-    mainFrame.wrapExtra = 0
-
-    local pos = GetCategorySettings("main").position
-    AnchorContainer(mainFrame, "main", pos.x, pos.y)
-    mainFrame:EnableMouse(false)
-
-    for _, category in ipairs(CATEGORIES) do
-        categoryFrames[category] = CreateCategoryFrame(category)
+    for _, groupId in ipairs(Groups.Ids()) do
+        GetGroupFrame(groupId)
     end
+    framesReady = true
 
-    -- Pre-create detached container frames for icons detached in saved variables
-    local db = BR.profile
-    if db.detachedIcons then
-        for key in pairs(db.detachedIcons) do
-            detachedFrames[key] = CreateDetachedFrame(key)
-        end
-    end
-
-    BR.Display.mainFrame = mainFrame
-    BR.Display.categoryFrames = categoryFrames
-    BR.Display.detachedFrames = detachedFrames
+    BR.Display.groupFrames = groupFrames
     BR.Display.frames = buffFrames
     BR.Display.framesByCategory = buffFramesByCategory
 
@@ -2834,14 +2327,12 @@ local function InitializeFrames()
     end
 
     ReparentBuffFrames()
-
-    mainFrame:Hide()
 end
 
 ---Create the frame of a custom buff that the user adds at runtime.
 ---@param customBuff CustomBuff
 local function CreateCustomBuffFrameRuntime(customBuff)
-    if not mainFrame then
+    if not framesReady then
         return
     end
     local frame = CreateBuffFrame(customBuff, "custom")
@@ -2853,114 +2344,17 @@ local function CreateCustomBuffFrameRuntime(customBuff)
     ResetLayoutSignatures()
 end
 
----Look up the category of a buff, from its frame or else from BUFF_TABLES.
----@param key string Buff key or groupId
----@return string? category
-local function GetCategoryForBuff(key)
-    local frame = buffFrames[key]
-    if frame then
-        return frame.buffCategory
-    end
-    for catName, buffArray in pairs(BUFF_TABLES) do
-        for _, buff in ipairs(buffArray) do
-            if buff.key == key or buff.groupId == key then
-                return catName
-            end
-        end
-    end
-    return nil
-end
-
----Default position of a detached icon that has none: next to the saved position of its
----source category, else of the main frame. At the screen center the user cannot find it.
----@param key string Buff key
----@return number x, number y
-local function ComputeSmartDetachPosition(key)
-    local DETACH_OFFSET_X, DETACH_OFFSET_Y = 40, -40
-    local db = BR.profile
-    local catSettings = db.categorySettings
-    local category = GetCategoryForBuff(key)
-
-    local sourcePos
-    if category and catSettings and catSettings[category] and catSettings[category].position then
-        sourcePos = catSettings[category].position
-    elseif catSettings and catSettings.main and catSettings.main.position then
-        sourcePos = catSettings.main.position
-    end
-
-    local x = (sourcePos and sourcePos.x or 0) + DETACH_OFFSET_X
-    local y = (sourcePos and sourcePos.y or 0) + DETACH_OFFSET_Y
-    return x, y
-end
-
--- A detach or a position reset writes an entry without a position, which gets the default.
-BR.CallbackRegistry:RegisterCallback("SettingChanged", function(_, path)
-    local key = path:match("^detachedIcons%.([^.]+)")
-    local entry = key and BR.profile.detachedIcons[key]
-    if entry and not entry.position then
-        local x, y = ComputeSmartDetachPosition(key)
-        entry.position = { x = x, y = y }
-    end
-end)
-
--- Parent each buff frame to its detached container, its split category frame, or the main frame.
+-- Parent each buff frame to the container of its group.
 ReparentBuffFrames = function()
     for _, frame in pairs(buffFrames) do
-        local key = frame.key
-        local category = frame.buffCategory
-        if IsIconDetached(key) then
-            local detachKey = GetDetachKey(key)
-            if not detachedFrames[detachKey] then
-                detachedFrames[detachKey] = CreateDetachedFrame(detachKey)
-            end
-            frame:SetParent(detachedFrames[detachKey])
-            frame:ClearAllPoints()
-        elseif category and IsCategorySplit(category) and categoryFrames[category] then
-            frame:SetParent(categoryFrames[category])
-            frame:ClearAllPoints()
-        else
-            frame:SetParent(mainFrame)
-            frame:ClearAllPoints()
-        end
+        frame:SetParent(GetGroupFrame(GroupOfFrame(frame)))
+        frame:ClearAllPoints()
         if frame.extraFrames then
             for _, extra in ipairs(frame.extraFrames) do
                 extra:SetParent(frame:GetParent())
             end
         end
     end
-    -- A reattached icon leaves its detached container behind.
-    local detachedIcons = BR.profile.detachedIcons
-    for detachKey, container in pairs(detachedFrames) do
-        if not (detachedIcons and detachedIcons[detachKey]) then
-            container:Hide()
-        end
-    end
-end
-
----Resolve the display name of a buff or a buff group. Falls back to the raw key.
----@param key string Buff key or groupId
----@return string
-local function GetBuffDisplayName(key)
-    local frame = buffFrames[key]
-    if frame and frame.displayName then
-        return frame.displayName
-    end
-    local db = BR.profile
-    if db and db.customBuffs and db.customBuffs[key] and db.customBuffs[key].name then
-        return db.customBuffs[key].name
-    end
-    for _, buffArray in pairs(BUFF_TABLES) do
-        for _, buff in ipairs(buffArray) do
-            if buff.key == key and buff.name then
-                return buff.name
-            end
-        end
-    end
-    local group = BR.BuffGroups and BR.BuffGroups[key]
-    if group and group.displayName then
-        return group.displayName
-    end
-    return key
 end
 
 ---Masque and the glow pool hold a frame and its extras until this call.
@@ -3018,9 +2412,6 @@ local function RemoveCustomBuffFrame(key)
             BR.SecureButtons.UnregisterSecureHost(frame)
         end
     end
-    if detachedFrames[key] then
-        detachedFrames[key]:Hide()
-    end
     -- The next render then reclaims the slot.
     ResetLayoutSignatures()
 end
@@ -3055,7 +2446,7 @@ end
 ---Create the frame of a loadout rule at runtime.
 ---@param rule LoadoutRule
 local function CreateLoadoutRuleFrameRuntime(rule)
-    if not mainFrame then
+    if not framesReady then
         return
     end
     local frame = CreateBuffFrame(rule, "loadout")
@@ -3072,9 +2463,6 @@ local function RemoveLoadoutRuleFrame(key)
         frame:Hide()
         frame:SetParent(nil)
         UnregisterBuffFrame(key)
-    end
-    if detachedFrames[key] then
-        detachedFrames[key]:Hide()
     end
     ResetLayoutSignatures()
 end
@@ -3123,8 +2511,7 @@ local CallbackRegistry = BR.CallbackRegistry
 
 ---Reset the layout signatures, so that the next render repositions every frame.
 ResetLayoutSignatures = function()
-    lastMainSignature = ""
-    wipe(lastSplitSignatures)
+    wipe(lastSignatures)
 end
 
 CallbackRegistry:RegisterCallback("TestModeChanged", function(_, enabled)
@@ -3154,23 +2541,18 @@ CallbackRegistry:RegisterCallback("VisualsRefresh", function()
     for _, mover in pairs(BR.Movers.GetMoverFrames()) do
         mover:UpdateSize()
     end
-    for _, mover in pairs(BR.Movers.GetDetachedMoverFrames()) do
-        mover:UpdateSize()
-    end
 end)
 
 CallbackRegistry:RegisterCallback("LayoutRefresh", function()
     -- A growth direction change converts the saved positions, so the frames stay in place.
     BR.Movers.ConvertDirectionPositions()
     ResetLayoutSignatures()
-    InvalidateSortedCategories()
 
     RenderPublished()
 end)
 
 local function RefreshDisplay()
     ResetLayoutSignatures()
-    InvalidateSortedCategories()
     UpdateDisplay()
     -- The consumable pass also runs where click to cast is off, to hide the sub-icons
     -- of a display mode change. A setting can change the right-click mode of any overlay.
@@ -3215,7 +2597,6 @@ end)
 
 CallbackRegistry:RegisterCallback("FramesReparent", function()
     ResetLayoutSignatures()
-    InvalidateSortedCategories()
     ReparentBuffFrames()
     UpdateVisuals()
 end)
@@ -3230,31 +2611,6 @@ if masqueGroup then
         end)
     end)
 end
-
-BR.Helpers = {
-    GetCategorySettings = GetCategorySettings,
-    IsCategorySplit = IsCategorySplit,
-    IsIconDetached = IsIconDetached,
-    GetCategoryForBuff = GetCategoryForBuff,
-    GetBuffDisplayName = GetBuffDisplayName,
-    ValidateSpellID = ValidateSpellID,
-    ValidateItemID = ValidateItemID,
-    GenerateCustomBuffKey = GenerateCustomBuffKey,
-    SetBuffSound = function(key, soundName)
-        local db = BR.profile
-        if soundName then
-            if not db.buffSounds then
-                db.buffSounds = {}
-            end
-            db.buffSounds[key] = soundName
-        elseif db.buffSounds then
-            db.buffSounds[key] = nil
-            if not next(db.buffSounds) then
-                db.buffSounds = nil
-            end
-        end
-    end,
-}
 
 local function IsFrameLocked()
     return frameLocked
@@ -3278,30 +2634,19 @@ local function ToggleLock()
 end
 
 BR.Display.ToggleTestMode = BR.TestMode.Toggle
+BR.Display.Snooze = Snooze
 BR.Display.ClearSnoozes = ClearSnoozes
 BR.Display.ToggleLock = ToggleLock
 BR.Display.IsFrameLocked = IsFrameLocked
 BR.Display.SetFrameLocked = SetFrameLocked
 BR.Display.IsTestMode = IsTestModeOn
-BR.Display.ResetCategoryFramePosition = function(category, x, y)
-    BR.Movers.SavePosition(category, x or 0, y or 0)
-    local catSettings = BR.profile.categorySettings and BR.profile.categorySettings[category]
-    if catSettings and (catSettings.anchorFrame or catSettings.anchorPoint) then
-        -- The reset also drops the external anchor. The anchor writes refresh the layout.
-        local prefix = "categorySettings." .. category
-        BR.Config.Set(prefix .. ".anchorPoint", nil)
-        BR.Config.Set(prefix .. ".anchorFrame", nil)
-    else
-        BR.CallbackRegistry:TriggerEvent("LayoutRefresh")
-    end
-end
-
 BR.IconStyle = {
     UsesBlizzardArt = UsesBlizzardIconStyle,
     CreateArt = BLIZZARD_ICON_ART.CreateArt,
     SetArt = SetBlizzardIconArt,
     AnchorCooldown = BLIZZARD_ICON_ART.AnchorCooldown,
-    StyleItemCooldown = BLIZZARD_ICON_ART.StyleItemCooldown,
+    CreateLabelHost = CreateLabelHost,
+    ApplyItemCooldown = ApplyItemCooldown,
 }
 
 BR.Masque = {
@@ -3313,6 +2658,8 @@ BR.Masque = {
 BR.Display.IconStyleLock = IconStyleLock
 BR.Display.AnchorContainer = AnchorContainer
 BR.Display.ContainerAnchor = ContainerAnchor
+BR.Display.GroupOfFrame = GroupOfFrame
+BR.Display.IconDimensions = IconDimensions
 
 -- The repair macro branches on whether the repair mount can be summoned here, and
 -- that answer follows the subzone. Subzone crossings are frequent, so the secure
@@ -3332,16 +2679,16 @@ local eventHandlers = {}
 
 eventHandlers.PLAYER_ENTERING_WORLD = function()
     DisplayFonts.Resolve()
-    if not mainFrame then
+    if not framesReady then
         InitializeFrames()
         BR.SecureButtons.RefreshOverlaySpells()
         -- The client applies some cosmetic overrides after login, for example warlock green
         -- fire on Burning Rush. The resolve also covers a custom buff with the same spell ID.
         C_Timer.After(2, function()
-            for _, def in ipairs(SelfBuffs) do
-                if def.key == "burningRush" then
-                    InvalidateBuffIconBySpellID(def.spellID --[[@as number]])
-                    return
+            local burningRush = BuffIndex.ByKey("burningRush")
+            if burningRush then
+                for _, spellID in ipairs(AsSpellList(burningRush.def.spellID)) do
+                    InvalidateBuffIconBySpellID(spellID)
                 end
             end
         end)
@@ -3436,7 +2783,7 @@ end
 -- calls it every frame, so one refresh covers the calls of a short window.
 local pixelGridPending = false
 local function OnPixelGridChanged()
-    if not mainFrame then
+    if not framesReady then
         -- No layout yet, but the externals can hold pixel-sized fonts already.
         DisplayFonts.Resolve()
         return
@@ -3462,7 +2809,7 @@ end
 
 BR.Scheduler.SetEventListener(eventHandlers)
 
----The Display internals that the preview strip draws its sample icons with.
+---The Display internals that other Display files read.
 BR.Display.Internals = {
     masqueGroup = masqueGroup,
     CreateIconFrame = CreateIconFrame,

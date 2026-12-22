@@ -19,10 +19,6 @@ local MAX_OPENS = 3
 ---@field key? string Row or control that gets a tag
 ---@field expires string Last day that shows the tag, as YYYY-MM-DD
 
----@class WhatsNewRecord
----@field opens integer Panel opens that showed the tag
----@field done boolean
-
 ---@type WhatsNewEntry[]
 local staticEntries = {}
 local providers = {}
@@ -167,7 +163,7 @@ function WhatsNew.IsItemNew(key)
     return unseenItems[key] == true
 end
 
----@param parent table
+---@param parent Frame
 ---@param isNew fun(): boolean
 ---@return Frame tag
 local function CreateTag(parent, isNew)
@@ -195,7 +191,7 @@ function WhatsNew.AttachTag(label, key)
 end
 
 ---A "NEW" tag at the right edge of a sidebar button, shown while `pageId` is new.
----@param button table
+---@param button Button
 ---@param pageId string
 ---@return Frame tag
 function WhatsNew.AttachPageTag(button, pageId)
