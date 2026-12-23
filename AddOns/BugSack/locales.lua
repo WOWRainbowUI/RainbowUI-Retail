@@ -1,4 +1,3 @@
-
 local addonName, addon = ...
 
 local L = {}
