@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.4.0
+## Version: v7.5.0
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -63,6 +63,7 @@ Foundation\Data\Forever\Features\Elixirs.lua
 Foundation\Data\Forever\Features\MiscConsumables.lua
 Foundation\Data\Forever\Features\HeadmastersCharge.lua
 Foundation\Data\Forever\Features\MageConjures.lua
+Foundation\Data\Forever\Features\Tracking.lua
 Foundation\Data\Forever\Buffs.lua
 Foundation\Data\Forever\Externals.lua
 Foundation\Data\Categories.lua
@@ -78,11 +79,13 @@ Foundation\Data\AlertSounds.lua
 Foundation\Settings\Config.lua
 Foundation\Settings\ContentGrids.lua
 Foundation\Settings\Groups.lua
+Foundation\Settings\Hints.lua
 Foundation\Settings\Trackers.lua
 Foundation\Settings\Sounds.lua
 Foundation\Settings\UserBuffs.lua
 Foundation\Settings\PoisonPreferences.lua
 Foundation\Settings\WarningLead.lua
+Foundation\Settings\CustomAnchors.lua
 Reminders\ChatRequest.lua
 Foundation\Context\ConsumableMemory.lua
 Foundation\Context\PetMemory.lua
@@ -104,6 +107,7 @@ Foundation\Context\Ranks.lua
 Reminders\Rules\StanceRules.lua
 Reminders\Rules\PetSummons.lua
 Foundation\Context\Auras.lua
+Foundation\Context\CastMemory.lua
 Reminders\Visibility.lua
 Reminders\BuffTargets.lua
 Reminders\TrackingMode.lua
@@ -128,7 +132,6 @@ Reminders\Categories\Loadout.lua
 Reminders\ClickTargets.lua
 Reminders\ClickActions.lua
 Reminders\Rules\DriveBy.lua
-Reminders\Rules\Tracking.lua
 Reminders\Rules\Reagents.lua
 Reminders\Scheduler.lua
 Foundation\UI\Components.lua
@@ -141,7 +144,9 @@ Display\Bounce.lua
 Display\Display.lua
 Display\PreviewStrip.lua
 Foundation\Settings\ImportExport.lua
+Display\MoveBar.lua
 Display\Movers.lua
+Display\MoveHint.lua
 Display\SubIcons.lua
 Display\SecureButtons.lua
 Display\AuraTracker.lua
@@ -157,10 +162,12 @@ Options\TextRows.lua
 Options\IconStyleChoice.lua
 Options\ListEditor.lua
 Options\DialogShell.lua
+Options\PanelHint.lua
 Options\GroupChoices.lua
 Options\WhatsNew.lua
 Options\Dialogs\Drawer.lua
 Options\Dialogs\GlowDrawer.lua
+Options\Dialogs\CustomAnchors.lua
 Options\Dialogs\CustomBuff.lua
 Options\Dialogs\CustomBuffShare.lua
 Options\Dialogs\ProfileImport.lua
@@ -175,17 +182,15 @@ Options\Dialogs\ChatRequestMessages.lua
 Options\Dialogs\BuffPanel.lua
 Options\Pages\Visibility.lua
 Options\Pages\Groups.lua
-Options\Pages\CustomAnchors.lua
 Options\Pages\General.lua
 Options\Pages\Addon.lua
 Options\Pages\Profiles.lua
-Options\Pages\Buffs\_SubIcons.lua
 Options\Pages\Buffs\Sections\AllCategories.lua
 Options\Pages\Buffs\Sections\Visibility.lua
 Options\Pages\Buffs\Sections\Labels.lua
 Options\Pages\Buffs\Sections\ClickToCast.lua
-Options\Pages\Buffs\Sections\PetDisplay.lua
-Options\Pages\Buffs\Sections\ItemDisplay.lua
+Options\Pages\Buffs\Sections\PetCaption.lua
+Options\Pages\Buffs\Sections\ItemFilters.lua
 Options\Pages\Buffs\Sections\Timing.lua
 Options\Pages\Buffs\Sections\CustomAppearance.lua
 Options\Pages\Buffs\Sections\Alerts.lua

@@ -6,11 +6,12 @@ local BR = ns
 -- The exported state comes from the last refresh.
 
 local Reminders = BR.Reminders
-local NoteChangeIn = Reminders.CategoryAPI.NoteChangeIn
+local FixedLead = Reminders.CategoryAPI.FixedLead
 local GameContext = BR.GameContext
 local KnowsAnySpell = GameContext.Spells.KnowsAny
 local Roster = GameContext.Roster
 local IncludesNPCs = Roster.IncludesNPCs
+local CountClass = Roster.CountClass
 local HasCasterForBuff = Roster.HasCasterForBuff
 local currentValidUnits = Roster.GetValidUnits()
 local allySpecCache = Roster.GetAllySpecs()
@@ -491,13 +492,7 @@ local function CountMissingClassChoice(buff, playerOnly, threshold, floor, share
     local countNPCs = IncludesNPCs() and not GameContext.IsInCombat() and not buff.playersOnly
     local missing, total, minRemaining, firstWanted, minChoice, minLead, nextSlack = 0, 0, nil, nil, nil, nil, nil
     -- The roster includes the player, so a second member of the class is another caster.
-    local casters = 0
-    for _, data in ipairs(currentValidUnits) do
-        if data.class == buff.class then
-            casters = casters + 1
-        end
-    end
-    local memo = readSources and casters > 1 and state.foreign or nil
+    local memo = readSources and CountClass(buff.class) > 1 and state.foreign or nil
     local read = readSources and ReadChoiceCopy or ReadChoicePresence
     local all = state.known
     for _, choice in ipairs(buff.classChoices.choices) do
@@ -580,7 +575,6 @@ local refresh = { readSources = false, missingCountOnly = false }
 ---@class RaidScratch
 ---@field missingUnits? string[]
 ---@field renew? RenewTargets
----@field predicted? number
 ---@field scope TrackingScope
 ---@field requester boolean
 
@@ -591,7 +585,6 @@ local scratch = { scope = SCOPE_HIDDEN, requester = false }
 local handler = {
     list = BR.BuffData.buffTables.raid,
     groupRefresh = true,
-    gateUntracked = true,
     groupSpells = function(add)
         local AddSpellIDs = BR.GroupSpells.AddSpellIDs
         local list = BR.BuffData.buffTables.raid
@@ -633,7 +626,7 @@ local handler = {
         end
     end,
     resetScratch = function()
-        scratch.missingUnits, scratch.renew, scratch.predicted = nil, nil, nil
+        scratch.missingUnits, scratch.renew = nil, nil
         scratch.scope, scratch.requester = SCOPE_HIDDEN, false
     end,
     ---@param buff RaidBuff
@@ -641,14 +634,7 @@ local handler = {
         scratch.missingUnits, scratch.renew = AcquireMissingUnits(buff, ctx.restricted)
     end,
     ---@param buff RaidBuff
-    gate = function(buff, ctx, path)
-        local predict = buff.predictedRemaining
-        if ctx.restricted and predict then
-            scratch.predicted = predict()
-        end
-        if path == "untracked" and scratch.predicted == nil then
-            return false
-        end
+    gate = function(buff, ctx)
         local scope = GetTrackingScope(
             ctx.trackingMode,
             buff.class,
@@ -665,18 +651,11 @@ local handler = {
     end,
     ---@param buff RaidBuff
     detect = function(buff, ctx, out)
-        local predicted, requester, missingUnits = scratch.predicted, scratch.requester, scratch.missingUnits
-        local leadKey = buff.expiryLead
-        local fixedLead = leadKey and ctx.db.defaults[leadKey]
-        local playerOnly = requester or scratch.scope.playerOnly or predicted ~= nil
+        local requester, missingUnits = scratch.requester, scratch.missingUnits
+        local fixedLead = FixedLead(buff)
+        local playerOnly = requester or scratch.scope.playerOnly
         local missing, total, choice
-        if predicted then
-            missing, total = predicted > 0 and 0 or 1, 1
-            if predicted > 0 then
-                NoteChangeIn(predicted)
-                out.remaining, out.lead = predicted, fixedLead
-            end
-        elseif requester then
+        if requester then
             -- Any copy of the buff covers the player, so only a missing buff shows.
             local spellID = buff.chatRequestSpell()
             missing, total = 0, 0

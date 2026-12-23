@@ -300,8 +300,7 @@ L["Mover.SetPosition"] = "设置位置"
 L["Mover.AnchorFrame"] = "锚点框体"
 L["Mover.AnchorPoint"] = "锚点位置"
 L["Mover.Apply"] = "应用"
-L["Mover.BuffAnchor"] = "增益锚点"
-L["Mover.DragTooltip"] = "拖动以调整位置\n点击以打开/关闭坐标编辑器"
+L["Mover.DragTooltip"] = "拖动以调整位置"
 
 -- ============================================================================
 -- DISPLAY
@@ -321,8 +320,6 @@ L["Display.LoginFirstInstall"] =
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
 -- ============================================================================
-L["Tab.DisplayBehavior"] = "显示与行为"
-
 -- Sidebar groups
 L["Sidebar.AddonSettings"] = "插件设置"
 L["Sidebar.Buffs"] = "增益"
@@ -341,7 +338,7 @@ L["Page.Categories"] = "类别"
 L["ChatRequests.DialogTitle"] = "聊天频道请求"
 L["Page.Profiles"] = "配置文件"
 L["Page.Reminders"] = "提示项"
-L["Page.CustomAnchors"] = "自定义锚点"
+L["Groups.CustomAnchors"] = "自定义锚点"
 
 -- Per-category page section headers
 L["Section.Tracking"] = "追踪"
@@ -484,13 +481,11 @@ L["Options.FelDomination.Desc"] = "如果邪能统御在冷却中，则正常召
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
-L["Options.PetDisplay"] = "宠物显示"
 L["Options.PetDisplay.ExpandedDesc"] = "将每个召唤宠物法术显示为单独的图标"
 
 -- ============================================================================
 -- OPTIONS: CONSUMABLE DISPLAY
 -- ============================================================================
-L["Options.ItemDisplay"] = "物品显示"
 L["Options.DisplayMode.IconOnly"] = "仅图标"
 L["Options.ItemDisplay.IconOnlyDesc"] = "显示数量最多的物品"
 L["Options.DisplayMode.Expanded"] = "展开"
@@ -656,7 +651,6 @@ L["Options.LockUnlock.Desc"] = "解锁后将显示锚点手柄，以便调整增
 L["Options.TestAppearance.Desc"] = "使用模拟数据显示选定的增益以预览外观。"
 L["Options.Test"] = "测试"
 L["Options.StopTest"] = "停止测试"
-L["Options.AnchorHint"] = "点击锚点以更新其对齐位置或坐标"
 L["Options.Lock"] = "锁定"
 L["Options.Unlock"] = "解锁"
 
@@ -755,9 +749,6 @@ L["Options.Min"] = "分钟"
 -- Content filter tooltip
 L["Content.ClickToFilter"] = "点击以按 %s 难度过滤"
 
--- Mover labels
-L["Mover.AnchorGrowth"] = "锚点 \194\183 增长方向 %s"
-L["Mover.AnchorGrowthFrame"] = "锚点 \194\183 增长方向 %s \194\183 > %s"
 
 -- Pet labels
 L["Pet.Revive"] = "复活宠物"
@@ -2073,3 +2064,26 @@ L["Groups.DefaultName"] = "分组%d"
 L["Groups.OneRow"] = "单行"
 L["Groups.EditLink"] = "编辑分组"
 L["Dialog.RenameGroup"] = "分组“%s”的新名称："
+
+-- RainbowUI: updated display text.
+L["Mover.DragTooltip"] = "拖曳以移动"
+L["Mover.DragHint"] = "拖曳方框以移动其中的提醒。"
+L["Groups.Note"] = "群组是一组具有独立位置與排列方式的图示。若要在其他位置显示提醒，請将它们移至新群组。"
+L["Groups.Show.Desc"] = "關閉時隱藏此群组的所有图示，提醒仍保留在群组中。"
+L["Groups.Sort"] = "图示順序"
+L["Groups.Empty"] = "尚無提醒。請在其他群组的項目使用「移至」。"
+L["Groups.MoveTo.Desc"] = "移动 %s 中尚未指定群组的增益。若要移动單一增益，請在提醒頁面的設定中指定群组。"
+L["Groups.MoveTo.UserDesc"] = "移动 %s 的所有提醒。"
+L["Groups.SummaryPart"] = "%s：%s"
+L["Groups.CustomAnchors"] = "自訂锚点"
+L["Options.IconStyle.Desc"] = "現代：可調整邊框的平面图示。\n暴雪：與快捷列按鈕相同的外框。"
+L["Hint.Move"] = "拖曳此方框以放置提醒。"
+L["Hint.Move.Later"] = "之後可輸入 /br unlock 移动，或 /br 開啟选項。"
+L["Hint.Unlock"] = "点此移动提醒。"
+L["Hint.Scope"] = "选择分类以查看其外觀與选項。"
+L["BuffPanel.Tracking.PvP"] = "PvP 中"
+L["BuffPanel.Tracking.PvP.Class"] = "仅职业追踪"
+L["BuffPanel.Tracking.PvP.Desc"] = "战场與竞技场。职业追踪仅计算职业列中所选的法术，优先追踪人形生物。"
+L["Options.LockUnlock.Desc"] = "解锁後，每個群组與光環追踪器都会显示方框。解锁期间点击提醒不会施法。"
+L["Options.Unlock"] = "解锁以移动"
+L["Common.Never"] = "永不"

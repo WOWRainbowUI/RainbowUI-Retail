@@ -137,9 +137,7 @@ local hoverTip
 local function HideHoverTip(owner)
     HideLastTargetTooltip()
     BR.Display.EndHoverTooltip(owner)
-    if GameTooltip:IsOwned(owner) then
-        GameTooltip:Hide()
-    end
+    BR.HideTooltipOf(owner)
 end
 
 local function ForgetHoverTip()

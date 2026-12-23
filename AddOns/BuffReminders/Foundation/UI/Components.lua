@@ -358,6 +358,14 @@ end
 BR.ShowTooltip = ShowTooltip
 BR.HideTooltip = HideTooltip
 
+---Hide the GameTooltip of one owner. A frame that hides under the cursor sends no OnLeave.
+---@param owner Frame
+function BR.HideTooltipOf(owner)
+    if GameTooltip:IsOwned(owner) then
+        GameTooltip:Hide()
+    end
+end
+
 ---A GameTooltip that a frame outside the options UI owns stays.
 function BR.HideOptionsTooltip()
     if ownTooltip then
@@ -807,6 +815,65 @@ function Components.ArrowButton(parent, config)
 end
 
 -- ============================================================================
+-- COORDINATE BUTTON
+-- ============================================================================
+
+local PENCIL_TEXTURE = "Interface\\AddOns\\BuffReminders\\Media\\pencil.tga"
+
+---@class CoordinateButtonConfig : ComponentConfig
+---@field label string Titles the hover tooltip
+---@field isOpen fun(): boolean True while the editor of the coordinates shows
+---@field onClick fun()
+
+---@class CoordinateButton : ReasonButton
+---@field Refresh fun(self: CoordinateButton) Call it when the isOpen answer changes
+---@field SetCoords fun(self: CoordinateButton, x: number, y: number) Safe to call on every frame
+
+---The coordinates of an object that the player drags on the screen, and a pencil. A click edits them.
+---@param parent Frame
+---@param config CoordinateButtonConfig
+---@return CoordinateButton
+function Components.CoordinateButton(parent, config)
+    local HEIGHT, PAD, GAP, GLYPH_SIZE = 18, 6, 4, 10
+    local styles = Theme.mover.button
+    local btn = CreateFrame("Button", nil, parent) --[[@as CoordinateButton]]
+    btn:SetHeight(HEIGHT)
+    local surface = CreateSurface(btn)
+    local text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("LEFT", PAD, 0)
+    local glyph = btn:CreateTexture(nil, "OVERLAY")
+    glyph:SetTexture(PENCIL_TEXTURE)
+    glyph:SetSize(GLYPH_SIZE, GLYPH_SIZE)
+    glyph:SetPoint("RIGHT", -PAD, 0)
+
+    local function UpdateVisual()
+        local style = (btn:IsMouseOver() or config.isOpen()) and styles.hover or styles.normal
+        PaintSurface(surface, style)
+        SetTextColor(text, style.text)
+        SetVertexColor(glyph, style.text)
+    end
+    btn.Refresh = UpdateVisual
+
+    local shownX, shownY ---@type number?, number?
+    function btn:SetCoords(x, y)
+        if x == shownX and y == shownY then
+            return
+        end
+        shownX, shownY = x, y
+        text:SetText(x .. ", " .. y)
+        self:SetWidth(PAD + text:GetStringWidth() + GAP + GLYPH_SIZE + PAD)
+    end
+
+    WireButtonHover(btn, config, UpdateVisual, { title = config.label })
+    btn:SetScript("OnClick", function()
+        config.onClick()
+    end)
+    btn:SetCoords(0, 0)
+    UpdateVisual()
+    return btn
+end
+
+-- ============================================================================
 -- ROW HOVER
 -- ============================================================================
 -- One driver finds the hovered row from the frame under the pointer. So a row turns on no mouse
@@ -986,10 +1053,11 @@ end
 ---@param btn Button
 ---@param side ChevronSide The side of the label where the chevron sits
 ---@param isSet? fun(): boolean True while the button shows the set color
+---@param idleLabel? RGBA The label color at idle, nil = the idle color of the chevron
 ---@return Texture glyph
 ---@return fun(label: string) setLabel Sets the label and fits the button to it
 ---@return fun() paint
-local function BuildChevronLabel(btn, side, isSet)
+local function BuildChevronLabel(btn, side, isSet, idleLabel)
     local glyph = Components.Chevron(btn, CHEVRON_INLINE, "right")
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     if side == "before" then
@@ -1007,7 +1075,7 @@ local function BuildChevronLabel(btn, side, isSet)
 
     local function Paint()
         local tokens = Theme.disclosure
-        local c = tokens.idle
+        local c ---@type RGBA?
         if not btn:IsEnabled() then
             c = Theme.textDisabled
         elseif btn:IsMouseOver() then
@@ -1015,8 +1083,8 @@ local function BuildChevronLabel(btn, side, isSet)
         elseif isSet and isSet() then
             c = tokens.set
         end
-        SetTextColor(text, c)
-        SetVertexColor(glyph, c)
+        SetTextColor(text, c or idleLabel or tokens.idle)
+        SetVertexColor(glyph, c or tokens.idle)
     end
 
     return glyph, SetLabel, Paint
@@ -1026,6 +1094,7 @@ end
 ---@field label string
 ---@field get fun(): boolean True while the part shows
 ---@field onToggle fun(open: boolean) The chevron turns at once, unless a motion of the part drives SetProgress
+---@field heading? boolean True for a part with a subject of its own. The label takes the title color
 
 ---@class Disclosure : ReasonButton
 ---@field SetProgress fun(self: Disclosure, e: number) Turns the chevron, 0 closed to 1 open, for the motion of the part
@@ -1038,7 +1107,8 @@ end
 function Components.Disclosure(parent, config)
     local btn = CreateFrame("Button", nil, parent) --[[@as Disclosure]]
     btn:SetHeight(22)
-    local glyph, setLabel, UpdateVisual = BuildChevronLabel(btn, "before")
+    local glyph, setLabel, UpdateVisual =
+        BuildChevronLabel(btn, "before", nil, config.heading and Theme.titleText or nil)
     setLabel(config.label)
 
     local isOpen = false
@@ -1125,14 +1195,15 @@ local CLOSE_INSET = 5
 ---The close button, unplaced. UIPanelCloseButton does not match the addon chrome.
 ---@param parent Frame
 ---@param onClick function
+---@param styles? GlyphButtonStyles Theme.closeButton by default
 ---@return ReasonButton button
-function BR.CreateCloseButton(parent, onClick)
+function BR.CreateCloseButton(parent, onClick, styles)
     local btn = CreateFrame("Button", nil, parent) --[[@as ReasonButton]]
     btn:SetSize(CLOSE_SIZE, CLOSE_SIZE)
     local glyph = btn:CreateTexture(nil, "OVERLAY")
     glyph:SetTexture(CLEAR_GLYPH_TEXTURE)
     glyph:SetSize(CLOSE_GLYPH_SIZE, CLOSE_GLYPH_SIZE)
-    WireGlyphButton(btn, glyph, Theme.closeButton, {})
+    WireGlyphButton(btn, glyph, styles or Theme.closeButton, {})
     btn:SetScript("OnClick", function()
         onClick(btn)
     end)
@@ -6204,126 +6275,121 @@ function Components.VerticalLayout(parent, config)
 end
 
 -- ============================================================================
--- BANNER
+-- CALLOUT
 -- ============================================================================
 
----@class Banner : ComponentHolder
----@field FitHeight fun(self: Banner)
----@field SetText fun(self: Banner, newText: string)
----@field Refresh fun(self: Banner)
+local WEDGE_H = 7
 
----Without config.height, the caller must anchor both sides of the banner, then call :FitHeight(),
----so that later siblings see the final height.
+---@class CalloutAction
+---@field label string
+---@field onClick fun()
+
+---Light stands out from the controls of the panel. Dark matches the windows on the game screen.
+---@alias CalloutLook "light"|"dark"
+
+---@class CalloutConfig
+---@field look CalloutLook
+---@field title? string
+---@field text string
+---@field width number
+---@field pointsDown? boolean The wedge sits at the bottom
+---@field wedgeX? number x of the wedge from the left edge. nil: the center
+---@field actions? CalloutAction[] A row of buttons under the text, in place of the close button
+---@field onClose? fun() Runs on a click of the close button
+
+---A bubble with a wedge that points at a control above or below it. It starts hidden, and
+---the caller places it. Only its buttons take the mouse.
 ---@param parent Frame
----@param config {text: string, icon?: string, color?: string, visible?: function, height?: number, bgAlpha?: number}
----@return Banner
-function Components.Banner(parent, config)
-    local ICON_SIZE = 14
-    local ICON_LEFT = 10
-    local ICON_GAP = 6
-    local TEXT_RIGHT_PAD = 8
-    local TEXT_VERT_PAD = 12
-    local TEXT_NONFLOW_W = ICON_LEFT + ICON_SIZE + ICON_GAP + TEXT_RIGHT_PAD
+---@param config CalloutConfig
+---@return Frame
+function Components.Callout(parent, config)
+    local PAD, GAP, SLIDE = 8, 8, 14
+    local tokens = Theme.callout[config.look]
 
-    local hasExplicitHeight = config.height ~= nil
-    local BANNER_MIN = 26
-    local BANNER_HEIGHT = config.height
-        or max(BANNER_MIN, MeasureTextHeight("Wg", "GameFontHighlightSmall") + TEXT_VERT_PAD)
+    local callout = CreateFrame("Frame", nil, parent)
+    callout:SetFrameLevel(parent:GetFrameLevel() + 50)
+    local box = CreateFrame("Frame", nil, callout)
+    local border = box:CreateTexture(nil, "BACKGROUND", nil, 0)
+    border:SetAllPoints()
+    SetColorTexture(border, tokens.edge)
+    local fill = box:CreateTexture(nil, "BACKGROUND", nil, 1)
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    SetColorTexture(fill, tokens.fill)
 
-    local c = Theme.banner[config.color] or Theme.banner.red
-
-    local holder = CreateFrame("Frame", nil, parent) --[[@as Banner]]
-    holder:SetHeight(BANNER_HEIGHT)
-
-    local bg = holder:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    local bgColor = { unpack(c.bg) }
-    if config.bgAlpha then
-        bgColor[4] = config.bgAlpha
+    local edge, wedgeEdge, away = "TOP", "BOTTOM", 1
+    if config.pointsDown then
+        edge, wedgeEdge, away = "BOTTOM", "TOP", -1
     end
-    bg:SetColorTexture(unpack(bgColor))
-
-    local accentBottom = holder:CreateTexture(nil, "ARTWORK")
-    accentBottom:SetPoint("BOTTOMLEFT")
-    accentBottom:SetPoint("BOTTOMRIGHT")
-    accentBottom:SetHeight(1.5)
-    SetColorTexture(accentBottom, c.accentBottom)
-    local accentLeft = holder:CreateTexture(nil, "ARTWORK")
-    accentLeft:SetPoint("TOPLEFT")
-    accentLeft:SetPoint("BOTTOMLEFT")
-    accentLeft:SetWidth(2)
-    SetColorTexture(accentLeft, c.accentLeft)
-    local bottomLine = holder:CreateTexture(nil, "ARTWORK")
-    bottomLine:SetPoint("BOTTOMLEFT")
-    bottomLine:SetPoint("BOTTOMRIGHT")
-    bottomLine:SetHeight(1)
-    SetColorTexture(bottomLine, c.line)
-
-    local icon = holder:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(ICON_SIZE, ICON_SIZE)
-    icon:SetPoint("LEFT", ICON_LEFT, 0)
-    local iconPath = config.icon or "services-icon-warning"
-    if iconPath:find("\\") or iconPath:find("/") then
-        icon:SetTexture(iconPath)
-    else
-        icon:SetAtlas(iconPath)
+    ---@param row number 0 is the border row of the box, and each next row is closer to the tip
+    ---@param width number
+    ---@param color RGBA
+    ---@param sublevel number
+    local function AddWedgeLine(row, width, color, sublevel)
+        local line = box:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+        line:SetSize(width, 1)
+        SetColorTexture(line, color)
+        line:SetPoint(wedgeEdge, box, config.wedgeX and edge .. "LEFT" or edge, config.wedgeX or 0, away * (row - 1))
+    end
+    for row = 1, WEDGE_H do
+        AddWedgeLine(row, 2 * (WEDGE_H - row + 1), tokens.edge, 0)
+    end
+    -- Row 0 opens the border under the wedge.
+    for row = 0, WEDGE_H - 1 do
+        AddWedgeLine(row, 2 * (WEDGE_H - row), tokens.fill, 2)
     end
 
-    local text = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    text:SetPoint("LEFT", icon, "RIGHT", ICON_GAP, 0)
-    text:SetPoint("RIGHT", -TEXT_RIGHT_PAD, 0)
+    local textWidth = config.width - 2 * PAD
+    local text = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local boxHeight = 2 * PAD
+    local onClose = config.onClose
+    if config.actions then
+        local right ---@type Button?
+        for i = #config.actions, 1, -1 do
+            local action = config.actions[i]
+            local button = BR.CreateButton(box, action.label, action.onClick)
+            if right then
+                button:SetPoint("RIGHT", right, "LEFT", -GAP, 0)
+            else
+                button:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+                boxHeight = boxHeight + GAP + button:GetHeight()
+            end
+            right = button
+        end
+    elseif onClose then
+        BR.CreateCloseButton(box, onClose, tokens.close):SetPoint("TOPRIGHT", -2, -2)
+        textWidth = textWidth - CLOSE_SIZE
+    end
+    local textTop = PAD
+    if config.title then
+        local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", PAD, -PAD)
+        title:SetShadowColor(0, 0, 0, 0)
+        title:SetText(config.title)
+        SetTextColor(title, tokens.text)
+        local titleHeight = MeasureTextHeight(config.title, "GameFontNormal") + GAP
+        textTop = textTop + titleHeight
+        boxHeight = boxHeight + titleHeight
+    end
+    text:SetPoint("TOPLEFT", PAD, -textTop)
+    text:SetWidth(textWidth)
     text:SetJustifyH("LEFT")
-    text:SetText(config.text or "")
-    text:SetTextColor(unpack(c.text))
+    text:SetShadowColor(0, 0, 0, 0)
+    text:SetText(config.text)
+    SetTextColor(text, tokens.text)
 
-    local lastWidth
-    function holder:FitHeight()
-        if hasExplicitHeight then
-            return
-        end
-        local w = holder:GetWidth()
-        if w <= 0 then
-            return
-        end
-        local textW = w - TEXT_NONFLOW_W
-        if textW <= 0 then
-            return
-        end
-        local h = MeasureWrappedHeight(text:GetText(), "GameFontHighlightSmall", textW)
-        if h <= 0 then
-            return
-        end
-        local newH = max(BANNER_MIN, h + TEXT_VERT_PAD)
-        if newH ~= holder:GetHeight() then
-            holder:SetHeight(newH)
-        end
-    end
+    boxHeight = boxHeight + MeasureWrappedHeight(config.text, "GameFontHighlight", textWidth)
+    box:SetSize(config.width, boxHeight)
+    callout:SetSize(config.width, boxHeight + WEDGE_H)
 
-    holder:SetScript("OnSizeChanged", function(_, w)
-        -- FitHeight changes the height, which fires OnSizeChanged again.
-        if w == lastWidth then
-            return
-        end
-        lastWidth = w
-        holder:FitHeight()
+    callout:Hide()
+    callout:SetScript("OnShow", function()
+        Components.Tween(callout, function(e)
+            box:SetPoint(wedgeEdge, 0, -away * SLIDE * (1 - e))
+            box:SetAlpha(e)
+        end)
     end)
-
-    function holder:SetText(newText)
-        text:SetText(newText)
-        holder:FitHeight()
-    end
-
-    function holder:Refresh()
-        if config.visible then
-            holder:SetShown(config.visible())
-        end
-    end
-
-    if config.visible then
-        tinsert(RefreshableComponents, holder)
-    end
-
-    return holder
+    return callout
 end
 
 BR.CreateMenuItem = CreateMenuItem

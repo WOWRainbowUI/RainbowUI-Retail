@@ -16,7 +16,6 @@ local BR = ns
 
 local min = math.min
 local floor = math.floor
-local format = string.format
 local ipairs = ipairs
 local pcall = pcall
 local UnitCanAssist = UnitCanAssist
@@ -24,8 +23,6 @@ local InVehicle = UnitUsingVehicle or UnitInVehicle
 
 local L = BR.L
 local Plain = BR.Secret.Plain
-local TEXCOORD_INSET = BR.TEXCOORD_INSET
-local GetAspectCropInsets = BR.GetAspectCropInsets
 
 local GetEntries = BR.GetTrackerEntries
 local IsScopeEnabled = BR.IsTrackerEnabled
@@ -39,8 +36,6 @@ local MAX_FRAMES = 20
 -- Test mode cap: enough frames to judge spacing and growth direction, few enough
 -- that a player with dozens of buffs does not preview a wall of icons.
 local TEST_MODE_CAP = 3
--- Matches the category movers' label size in Movers.lua.
-local MOVER_LABEL_SIZE = 11
 
 ---@class AuraTrackerSpec
 ---@field scope AuraTrackerScope
@@ -205,9 +200,8 @@ local RECOVERY_EVENTS = {
 -- ============================================================================
 -- Shared by the real buttons and the preview samples, so that the preview draws the same look.
 
----@class TrackerRegions
+---@class TrackerRegions: IconArtParts
 ---@field border Texture
----@field icon Texture
 ---@field cooldown Cooldown
 ---@field textHost Frame
 ---@field duration FontString
@@ -245,12 +239,12 @@ local function CreateRegions(button, cooldownCounts)
 
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints(button)
+    local iconFrameArt, iconMask = BR.IconStyle.CreateRegions(button, icon)
 
     -- The radial sweep over the icon. CooldownFrameTemplate carries the swipe
     -- texture, and a bare Cooldown frame draws nothing. Reverse: the swipe UNCOVERS
     -- the icon as the time runs out.
     local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate") --[[@as Cooldown]]
-    cooldown:SetAllPoints(icon)
     cooldown:SetDrawEdge(false)
     cooldown:SetReverse(true)
     cooldown:SetHideCountdownNumbers(not cooldownCounts)
@@ -278,7 +272,6 @@ local function CreateRegions(button, cooldownCounts)
     end
 
     local count = textHost:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -1, 1)
 
     local casterHost = CreateFrame("Frame", nil, textHost)
     casterHost:SetAllPoints(button)
@@ -289,6 +282,8 @@ local function CreateRegions(button, cooldownCounts)
     return {
         border = border,
         icon = icon,
+        iconFrameArt = iconFrameArt,
+        iconMask = iconMask,
         cooldown = cooldown,
         textHost = textHost,
         duration = duration,
@@ -316,20 +311,16 @@ end
 ---@param regions TrackerRegions
 local function StyleRegions(scope, button, regions)
     local width, height = IconDimensions(scope)
-    local borderSize = GetSetting(scope, "borderSize")
+    local blizzardArt = BR.IconStyle.UsesBlizzardArt()
+    local borderSize = blizzardArt and 0 or GetSetting(scope, "borderSize")
 
     button:SetSize(width, height)
 
-    -- The base crop hides texture edge artifacts, and iconZoom adds to it. The insets
-    -- follow the aspect, so a non-square icon shows a centered slice and does not
-    -- stretch. Blizzard's per-aura update only calls SetTexture, so the crop
-    -- survives every icon swap.
-    local inset = TEXCOORD_INSET + GetSetting(scope, "iconZoom") / 100
-    local artWidth = math.max(1, width - 2 * borderSize)
-    local artHeight = math.max(1, height - 2 * borderSize)
-    local xInset, yInset = GetAspectCropInsets(inset, artWidth, artHeight)
-    regions.icon:SetTexCoord(xInset, 1 - xInset, yInset, 1 - yInset)
-    regions.icon:SetAlpha(GetSetting(scope, "iconAlpha"))
+    -- Blizzard's per-aura update only calls SetTexture, so the crop survives every icon swap.
+    BR.IconStyle.CropIcon(regions.icon, width, height, blizzardArt, borderSize, GetSetting(scope, "iconZoom"))
+    local iconAlpha = GetSetting(scope, "iconAlpha")
+    regions.icon:SetAlpha(iconAlpha)
+    regions.iconFrameArt:SetAlpha(iconAlpha)
 
     -- The call stores nothing on the region, because per-button state on this subtree goes forbidden.
     BR.DisplayFonts.ApplyPixels(regions.duration, GetSetting(scope, "durationSize"))
@@ -344,17 +335,23 @@ local function StyleRegions(scope, button, regions)
     end
 
     -- The border lies inside the button, the same as on the reminder icons.
-    regions.icon:ClearAllPoints()
-    if borderSize > 0 then
+    regions.border:SetAllPoints()
+    regions.border:SetShown(borderSize > 0)
+    local countX, countY = 1, 1
+    if blizzardArt then
+        -- Not the button: its scale can be secret, as its size is.
+        BR.IconStyle.ShowParts(regions, width, height, UIParent)
+        local textInset = regions._br_textInsetRatio
+        countX, countY = floor(width * textInset + 0.5), floor(height * textInset + 0.5)
+    else
+        BR.IconStyle.HideParts(regions)
+        regions.icon:ClearAllPoints()
         regions.icon:SetPoint("TOPLEFT", borderSize, -borderSize)
         regions.icon:SetPoint("BOTTOMRIGHT", -borderSize, borderSize)
-        regions.border:ClearAllPoints()
-        regions.border:SetAllPoints()
-        regions.border:Show()
-    else
-        regions.icon:SetAllPoints()
-        regions.border:Hide()
     end
+    BR.IconStyle.PlaceCooldown(regions.cooldown, regions.icon, blizzardArt and width or 0, blizzardArt and height or 0)
+    regions.count:ClearAllPoints()
+    regions.count:SetPoint("BOTTOMRIGHT", regions.icon, "BOTTOMRIGHT", -countX, countY)
 
     -- Blizzard writes the caster, whose identity is secret in restricted contexts.
     local casterName = regions.casterName
@@ -547,7 +544,6 @@ local function CreateTracker(spec)
         else
             anchorFrame:SetPoint("CENTER", UIParent, "CENTER", x, y)
         end
-        BR.Movers.SyncPopupCoords(moverKey, x, y)
     end
 
     local function ApplyPosition()
@@ -563,20 +559,6 @@ local function CreateTracker(spec)
             local screenPoint = position.point or "CENTER"
             anchorFrame:SetPoint(screenPoint, UIParent, screenPoint, x, y)
         end
-    end
-
-    ---Caption under the mover, matching the category movers.
-    local function UpdateMoverCaption()
-        local mover = anchorFrame and anchorFrame.mover
-        if not mover then
-            return
-        end
-        local settings = BR.profile[scope]
-        local dir = settings.growDirection
-        local label = BR.Movers.AnchorFrameLabel(settings.anchorFrame)
-        mover.anchorText:SetText(
-            label and format(L["Mover.AnchorGrowthFrame"], dir, label) or format(L["Mover.AnchorGrowth"], dir)
-        )
     end
 
     ---Growth is flow-layout state of the container, and unlike per-button styling it is
@@ -695,81 +677,15 @@ local function CreateTracker(spec)
         applyPending = not ok
     end
 
-    ---The green drag box, matching the category movers in Movers.lua. A frame of its own
-    ---rather than a texture on the anchor: it needs HIGH strata to sit above the icons,
-    ---and HIGH strata on the anchor drags the container's whole subtree up with it.
+    ---Not a texture on the anchor: the box needs a strata above the options panel, and that strata
+    ---on the anchor raises the whole subtree of the container.
     local function CreateMover()
-        local mover = CreateFrame("Frame", nil, anchorFrame)
-        mover:SetAllPoints()
-        mover:SetFrameStrata("HIGH")
-        mover:EnableMouse(true)
-        mover:RegisterForDrag("LeftButton")
-
-        local bg = mover:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0, 0.7, 0, 0.6)
-
-        local label = mover:CreateFontString(nil, "OVERLAY")
-        label:SetPoint("BOTTOM", mover, "TOP", 0, 4)
-        mover.label = label
-
-        local anchorText = mover:CreateFontString(nil, "OVERLAY")
-        anchorText:SetPoint("TOP", mover, "BOTTOM", 0, -4)
-        mover.anchorText = anchorText
-
-        -- The mover is built once, so font setting changes must be pushed to its
-        -- labels explicitly. The frame belongs to the addon, not to a forbidden
-        -- button subtree, so the apply is safe.
-        function mover:UpdateFont()
-            BR.DisplayFonts.Apply(self.label, MOVER_LABEL_SIZE)
-            BR.DisplayFonts.Apply(self.anchorText, MOVER_LABEL_SIZE)
-        end
-        -- Must run before SetText: SetText on a font-less FontString raises an error.
-        mover:UpdateFont()
-
-        label:SetTextColor(0.4, 1, 0.4, 1)
-        label:SetText(spec.title)
-        anchorText:SetTextColor(0.4, 1, 0.4, 1)
-
-        BR.SetupTooltip(mover, spec.title, L["Mover.DragTooltip"])
-
-        local function FinishDrag()
-            mover.isDragging = false
-            mover:SetScript("OnUpdate", nil)
-            anchorFrame:StopMovingOrSizing()
-            SavePosition()
-        end
-
-        mover:SetScript("OnDragStart", function(self)
-            GameTooltip:Hide()
-            self.isDragging = true
-            anchorFrame:StartMoving()
-            self:SetScript("OnUpdate", function()
-                local x, y = ComputeCoords()
-                if x then
-                    BR.Movers.SyncPopupCoords(moverKey, x, y)
-                end
-            end)
-        end)
-        mover:SetScript("OnDragStop", FinishDrag)
-        mover:SetScript("OnHide", function(self)
-            if self.isDragging then
-                FinishDrag()
-            end
-        end)
-
-        mover:SetScript("OnMouseUp", function(self, button)
-            if self.isDragging or button ~= "LeftButton" then
-                return
-            end
-            if BR.Movers.ShownCoordinatePopupFor(moverKey) then
-                BR.Movers.HideCoordinatePopup(moverKey)
-            else
-                BR.Movers.ShowCoordinatePopup(moverKey, self)
-            end
-        end)
-
-        mover:Hide()
+        local mover = BR.Movers.CreateBox(anchorFrame, {
+            key = moverKey,
+            coords = ComputeCoords,
+            onDrop = SavePosition,
+        })
+        mover.label:SetText(spec.title)
         return mover
     end
 
@@ -854,8 +770,7 @@ local function CreateTracker(spec)
 
         ApplyPosition()
         anchorFrame:SetSize(IconDimensions(scope))
-        anchorFrame.mover:UpdateFont()
-        UpdateMoverCaption()
+        anchorFrame.mover:UpdateStyle()
         ApplyConfig()
         local suppressed = IsSuppressed()
         anchorFrame:SetShown(not suppressed and not IsWaitingForCombat())
@@ -970,7 +885,6 @@ local function CreateTracker(spec)
                 ApplyPosition()
             end
         end,
-        UpdateLabel = UpdateMoverCaption,
     })
 
     return {
@@ -1017,9 +931,7 @@ combatWatcher:SetScript("OnEvent", function()
 end)
 
 BR.CallbackRegistry:RegisterCallback("AuraTrackersRefresh", RefreshAll)
--- The duration text uses the addon's global font face and outline, which live under
--- `defaults` and fire VisualsRefresh. A change to them must restyle these buttons
--- too. Refresh does nothing while the display is disabled.
+-- The trackers also draw global looks, for example the font, which fire VisualsRefresh.
 BR.CallbackRegistry:RegisterCallback("VisualsRefresh", RefreshAll)
 -- A denied reconfigure (toggled during combat) is retried by the lift watcher.
 BR.CallbackRegistry:RegisterCallback("TestModeChanged", function(_, enabled)

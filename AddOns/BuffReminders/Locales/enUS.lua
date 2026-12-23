@@ -421,13 +421,15 @@ english["Mover.AnchorFrame"] = "Anchor frame"
 english["Mover.AnchorPoint"] = "Anchor point"
 english["Mover.Screen"] = "Screen"
 english["Mover.Apply"] = "Apply"
-english["Mover.BuffAnchor"] = "Buff Anchor"
 english["Mover.GroupEmpty"] = "%s (empty)"
-english["Mover.DragTooltip"] = "Drag to reposition\nClick to toggle coordinate editor"
+english["Mover.DragTooltip"] = "Drag to move"
+english["Mover.DragHint"] = "Drag a box to move its reminders."
 
 -- ============================================================================
 -- GROUPS PAGE
 -- ============================================================================
+english["Groups.Note"] =
+    "A group is a set of icons with its own place and layout on your screen. To show some reminders somewhere else, move them to a new group."
 english["Groups.New"] = "New group"
 english["Groups.DefaultName"] = "Group %d"
 english["Groups.Rename"] = "Rename"
@@ -437,18 +439,21 @@ english["Groups.DuplicateLayout"] = "New group with this layout"
 english["Groups.DeleteEntry"] = "Delete group..."
 english["Groups.CopyName"] = "%s copy"
 english["Groups.Show"] = "Show"
-english["Groups.Show.Desc"] = "Off hides the frame and every member in it. The members stay in this group."
+english["Groups.Show.Desc"] = "Off hides every icon of this group. Its reminders stay in the group."
 english["Groups.Hidden"] = "Hidden"
 english["Groups.HiddenSummary"] = "Hidden: %s"
-english["Groups.Sort"] = "Order"
+english["Groups.Sort"] = "Icon order"
 english["Groups.Sort.Fixed"] = "As listed"
 english["Groups.Sort.Missing"] = "Missing first"
 english["Groups.Sort.Expiring"] = "Expiring first"
 english["Groups.Sort.Ties"] = "Ties keep the order of the list below."
-english["Groups.Empty"] = "No members. Use Move to group on a category or a buff."
+english["Groups.Empty"] = "No reminders yet. Use Move to on a row of another group."
 english["Groups.MoveUp"] = "Move up"
 english["Groups.MoveDown"] = "Move down"
 english["Groups.MoveTo"] = "Move to"
+english["Groups.MoveTo.Desc"] =
+    "Moves the buffs of %s that have no group of their own. To move one buff, set Group in its settings on the Reminders page."
+english["Groups.MoveTo.UserDesc"] = "Moves every reminder of %s."
 english["Groups.BuffOf"] = "%s buff"
 english["Groups.BuffOfOff"] = "%s buff, off"
 english["Groups.CategoryShowsIn"] = "Its category shows in %s."
@@ -462,6 +467,8 @@ english["Groups.Off"] = "%s (off)"
 english["Groups.NewGroupEntry"] = "New group..."
 english["Groups.PerRow"] = "%d per row"
 english["Groups.OneRow"] = "One row"
+english["Groups.SummaryPart"] = "%s: %s"
+english["Groups.CustomAnchors"] = "Custom anchors"
 english["Groups.NoAnchorFrame"] = "Pick an anchor frame first."
 english["Groups.Group"] = "Group"
 english["Groups.Group.BuffDesc"] = "Pick a group to show this buff apart from its category."
@@ -496,8 +503,6 @@ english["Display.LoginFirstInstall"] =
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
 -- ============================================================================
-english["Tab.DisplayBehavior"] = "Display/Behavior"
-
 -- Sidebar groups
 english["Sidebar.AddonSettings"] = "Addon Settings"
 english["Sidebar.Buffs"] = "Buffs"
@@ -568,7 +573,6 @@ english["Scope.Status.Own"] = "%d own values"
 english["Scope.Status.Own.One"] = "1 own value"
 english["Page.Profiles"] = "Profiles"
 english["Page.Reminders"] = "Reminders"
-english["Page.CustomAnchors"] = "Custom Anchors"
 
 -- Per-category page section headers
 english["Section.Tracking"] = "Tracking"
@@ -727,10 +731,9 @@ english["Options.ConsumableWhere.Note"] = "Narrowed on All Buffs. %s"
 -- ============================================================================
 english["Options.Icons"] = "Icons"
 english["Options.IconStyle"] = "Icon style"
-english["Options.IconStyle.Desc"] = "Not used on external buffs or consumable item buttons."
+english["Options.IconStyle.Desc"] = "Modern: flat icons with a border you can adjust.\nBlizzard: framed like your action buttons."
 english["Options.IconStyle.Modern"] = "Modern"
 english["Options.IconStyle.Blizzard"] = "Blizzard"
-english["Options.IconStyle.Forever"] = "Forever"
 -- The name of a label, for example "Caption".
 english["DisabledReason.TurnOnLabel"] = 'Turn on "%s" first.'
 -- The name of a display mode, then the name of the section that holds the Mode option.
@@ -889,7 +892,6 @@ english["Options.FelDomination.Desc"] =
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
-english["Options.PetDisplay"] = "Pet display"
 english["Options.PetDisplay.IconOnlyDesc"] = "Shows the pet to summon"
 english["Options.PetDisplay.SubIconsDesc"] =
     "The other pets show as small icons next to the main icon. \"Show alternatives\" on the General page sets when they show."
@@ -901,7 +903,6 @@ english["Options.CaptionClasses"] = "Caption for"
 -- ============================================================================
 english["Options.ShowQualityIcon"] = "Show quality icon"
 english["Options.ShowQualityIcon.Desc"] = "The crafted quality tier of the item, in the bottom-left corner."
-english["Options.ItemDisplay"] = "Item display"
 -- The label of the icon display mode dropdown.
 english["Options.DisplayMode"] = "Mode"
 english["Options.DisplayMode.IconOnly"] = "Icon only"
@@ -916,7 +917,6 @@ english["Options.SubIconSide"] = "Alternatives side"
 english["Options.MissingItems"] = "Show when not in bags"
 english["Options.MissingItems.Desc"] = "Shows the reminder of a consumable that you do not carry, with a gray icon."
 english["Options.MissingItems.ReadyCheck"] = "During a ready check"
-english["Options.MissingItems.Never"] = "Never"
 english["Options.DelveFoodOnly"] = "Only delve food in delves"
 english["Options.HideLegacyConsumables"] = "Hide legacy consumables"
 english["Options.HideLegacyConsumables.Desc"] =
@@ -966,6 +966,14 @@ english["Options.DelveFoodTimer.Desc"] =
 -- OPTIONS: WHAT'S NEW
 -- ============================================================================
 english["WhatsNew.Tag"] = "NEW"
+
+-- ============================================================================
+-- FIRST-USE HINTS
+-- ============================================================================
+english["Hint.Move"] = "Drag this box to place your reminders."
+english["Hint.Move.Later"] = "Later: /br unlock to move, /br for options."
+english["Hint.Unlock"] = "Click here to move your reminders."
+english["Hint.Scope"] = "Pick a category to see its own look and options."
 
 -- ============================================================================
 -- OPTIONS: LAYOUT
@@ -1065,8 +1073,10 @@ english["BuffPanel.Blessing.AddBackup"] = "Add a backup"
 english["DisabledReason.BlessSelfOnly"] = 'Off while "Only bless myself" is on.'
 english["DisabledReason.BlessingDefaults"] = "All classes use their defaults."
 english["BuffPanel.BlessSelfOnly"] = "Only bless myself"
-english["BuffPanel.Tracking.Hint"] =
-    "The reminder offers the last selected tracking you cast. Any active tracking hides it."
+english["BuffPanel.Tracking.PvP"] = "In PvP"
+english["BuffPanel.Tracking.PvP.Class"] = "Class tracking only"
+english["BuffPanel.Tracking.PvP.Desc"] =
+    "Battlegrounds and arenas. Class tracking counts only the spells selected in the Class row, Track Humanoids first."
 english["BuffPanel.Tracking.Profession"] = "Profession"
 english["BuffPanel.Tracking.Racial"] = "Racial"
 english["BuffPanel.PaladinAura.Hint"] = "A resistance aura always counts."
@@ -1272,14 +1282,14 @@ english["Dialog.Close"] = "Close"
 -- OPTIONS: TEST / LOCK
 -- ============================================================================
 english["Options.LockUnlock"] = "Lock / Unlock"
-english["Options.LockUnlock.Desc"] = "Unlock to show anchor handles for repositioning buff frames."
+english["Options.LockUnlock.Desc"] =
+    "Unlock to show a box for each group and aura tracker. While unlocked, a click on a reminder casts nothing."
 english["Options.TestAppearance.Desc"] =
     "Shows your selected buffs with fake values so you can preview their appearance."
 english["Options.Test"] = "Test"
 english["Options.StopTest"] = "Stop Test"
-english["Options.AnchorHint"] = "Click an anchor to update its anchor point or coordinates"
 english["Options.Lock"] = "Lock"
-english["Options.Unlock"] = "Unlock"
+english["Options.Unlock"] = "Unlock to move"
 
 -- ============================================================================
 -- OPTIONS: CUSTOM BUFF DIALOG
@@ -1459,8 +1469,6 @@ english["DimensionLink.Unlink"] = "Unlink width and height"
 english["DimensionLink.Desc"] = "When linked, changing one updates both."
 
 -- Mover labels
-english["Mover.AnchorGrowth"] = "Anchor · Growth %s"
-english["Mover.AnchorGrowthFrame"] = "Anchor · Growth %s · > %s"
 -- Anchor dropdown: "%s %s" takes the owner (Blizzard, Cell, ...) and the role.
 -- "%s (%s)" takes the role and the frame's own name, for a discovered unit frame.
 english["Mover.AnchorFrameEntry"] = "%s %s"
@@ -1542,6 +1550,7 @@ english["Common.None"] = "None"
 english["Common.On"] = "On"
 english["Common.Off"] = "Off"
 english["Common.Always"] = "Always"
+english["Common.Never"] = "Never"
 english["Common.ResetToDefault"] = "Reset to default"
 english["Common.HideInCombat"] = "Hide in combat"
 english["Common.ShowTooltips"] = "Show tooltips"

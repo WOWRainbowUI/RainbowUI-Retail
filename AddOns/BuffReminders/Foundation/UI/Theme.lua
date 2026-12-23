@@ -107,6 +107,18 @@ end
 ---@field text RGBA
 ---@field glow RGBA Peak color of the pulsing glow behind the text
 
+---@class CalloutTokens
+---@field fill RGBA
+---@field edge RGBA
+---@field text RGBA
+---@field close? GlyphButtonStyles nil: the look of every close button
+
+---@class MoverTokens The box that the player drags on the screen
+---@field body RGBA
+---@field edge RGBA
+---@field text RGBA The name
+---@field button {normal: LabeledStyle, hover: LabeledStyle} The coordinates
+
 ---@class ScrollbarTokens
 ---@field trackInset number
 ---@field trackLeft RGBA
@@ -219,6 +231,24 @@ local function Tooltip(s, title, desc)
     return { top = s.top, bottom = s.bottom, edge = s.edge, line = s.line, title = title, desc = desc }
 end
 
+---A light callout, whose fill no control uses.
+---@param fill RGBA
+---@return CalloutTokens
+local function LightCallout(fill)
+    local ink = { 0.03, 0.02, 0.01, 1 }
+    return {
+        fill = fill,
+        edge = fill,
+        text = ink,
+        close = {
+            normal = Flat(CLEAR, CLEAR, ink),
+            hover = Flat(Alpha(ink, 0.15), CLEAR, ink),
+            pressed = Flat(Alpha(ink, 0.25), CLEAR, ink),
+            disabled = Flat(CLEAR, CLEAR, ink),
+        },
+    }
+end
+
 -- ============================================================================
 -- RETAIL
 -- ============================================================================
@@ -247,6 +277,7 @@ local function BuildRetail()
     local ON = { 0.20, 0.16, 0.05, 1 }
     local ON_HI = { 0.24, 0.19, 0.06, 1 }
     local POP = { 0.110, 0.108, 0.104, 0.98 }
+    local MOVER_TEXT = { 0.4, 1, 0.4, 1 }
 
     local button = {
         normal = Flat(RAISE, HAIR, TEXT),
@@ -364,6 +395,7 @@ local function BuildRetail()
         footerRule = { ends = HAIR, center = HAIR },
         stripMask = Alpha(BODY, 1),
         sectionRule = { ends = Alpha(ACCENT, 0.05), center = Alpha(ACCENT, 0.32) },
+        partRule = { ends = HAIR, center = HAIR },
         sectionSeparator = Alpha(ACCENT, 0.28),
         tabRule = { ends = HAIR, center = HAIR },
 
@@ -486,23 +518,16 @@ local function BuildRetail()
             hover = { left = Alpha(WARM, 0.32), right = Alpha(WARM, 0.32) },
         },
         scrollFade = { height = 16, color = Alpha(BODY, 1) },
-        banner = {
-            red = {
-                bg = { 0.18, 0.06, 0.06, 0.6 },
-                text = { 0.85, 0.7, 0.65 },
-                accentBottom = { 0.7, 0.12, 0.1, 0.8 },
-                accentLeft = CLEAR,
-                line = CLEAR,
-            },
-            orange = {
-                bg = { 0.18, 0.12, 0.04, 0.6 },
-                text = { 0.9, 0.78, 0.6 },
-                accentBottom = { 0.7, 0.45, 0.1, 0.8 },
-                accentLeft = CLEAR,
-                line = CLEAR,
+        ---@type MoverTokens
+        mover = {
+            body = { 0, 0.7, 0, 0.6 },
+            edge = CLEAR,
+            text = MOVER_TEXT,
+            button = {
+                normal = Flat({ 0, 0.3, 0, 0.95 }, Alpha(MOVER_TEXT, 0.35), MOVER_TEXT),
+                hover = Flat({ 0, 0.42, 0, 1 }, MOVER_TEXT, TEXT),
             },
         },
-        mover = { body = { 0, 0.7, 0, 0.6 }, edge = CLEAR, text = { 0.4, 1, 0.4, 1 } },
         cell = {
             edge = HAIR_BOX,
             selected = ACCENT,
@@ -522,6 +547,11 @@ local function BuildRetail()
         search = { glyph = TEXT_DISABLED, glyphActive = ACCENT, clear = TEXT_DISABLED, clearHover = ACCENT },
         ---@type NewTagTokens
         newTag = { text = ACCENT, glow = Alpha(ACCENT, 0.6) },
+        ---@type table<CalloutLook, CalloutTokens>
+        callout = {
+            light = LightCallout({ 0.980, 0.970, 0.945, 1 }),
+            dark = { fill = POP, edge = Alpha(ACCENT, 0.6), text = TEXT },
+        },
         ---@type BuffRowTokens
         buffRow = {
             link = { 0.55, 0.55, 0.58 },
@@ -599,6 +629,9 @@ local function BuildForever()
 
     local SHADE_BLACK = { 0, 0, 0, 1 }
     local FILL_LINE = { 1, 1, 1, 0.35 }
+    local MOVER_BODY = { 0.08, 0.055, 0.03, 0.88 }
+    local MOVER_EDGE = { 0.72, 0.54, 0.29, 1 }
+    local MOVER_TEXT = { 1.0, 0.929, 0.824, 1 }
 
     ---@param state RaisedState
     local function Raised(state)
@@ -702,6 +735,7 @@ local function BuildForever()
         footerRule = { ends = Alpha(P.edgeHover, 0), center = P.edgeHover },
         stripMask = Alpha(P.panelTop, 1),
         sectionRule = { ends = Alpha(P.accent, 0), center = Alpha(P.accent, 1) },
+        partRule = { ends = Alpha(P.edge, 0.35), center = Alpha(P.edge, 1) },
         sectionSeparator = P.frameTop,
         tabRule = { ends = Alpha(P.edgeHover, 0), center = P.edgeHover },
 
@@ -829,23 +863,15 @@ local function BuildForever()
             drag = { left = P.knobTop, right = P.knobBottom },
         },
         scrollFade = { height = 8, color = P.scrollShade },
-        banner = {
-            red = {
-                bg = { 0.16, 0.05, 0.03, 0.7 },
-                text = { 0.94, 0.80, 0.75 },
-                accentBottom = CLEAR,
-                accentLeft = { 0.69, 0.25, 0.18, 1 },
-                line = P.edge,
-            },
-            orange = {
-                bg = Alpha(P.fieldOnBottom, 0.7),
-                text = NOTE,
-                accentBottom = CLEAR,
-                accentLeft = P.edgeActive,
-                line = P.edge,
+        mover = {
+            body = MOVER_BODY,
+            edge = MOVER_EDGE,
+            text = MOVER_TEXT,
+            button = {
+                normal = Flat(MOVER_BODY, MOVER_EDGE, MOVER_TEXT),
+                hover = Labeled(Raised("hover"), TITLE),
             },
         },
-        mover = { body = { 0.08, 0.055, 0.03, 0.88 }, edge = { 0.72, 0.54, 0.29, 1 }, text = { 1.0, 0.929, 0.824, 1 } },
         cell = {
             edge = P.edge,
             selected = P.edgeActive,
@@ -864,6 +890,10 @@ local function BuildForever()
         },
         search = { glyph = P.textDisabled, glyphActive = P.accent, clear = P.textDisabled, clearHover = P.accent },
         newTag = { text = P.knobHoverTop, glow = Alpha(P.accent, 0.55) },
+        callout = {
+            light = LightCallout({ 1, 0.970, 0.910, 1 }),
+            dark = { fill = P.menuBg, edge = P.edgeActive, text = P.text },
+        },
         buffRow = {
             link = P.textIdle,
             linkHover = P.accent,
@@ -1149,6 +1179,18 @@ function BR.CreateRule(parent, layer, colors)
     right:SetHeight(1)
     PaintGradient(right, "HORIZONTAL", colors.center, colors.ends)
     return left, right
+end
+
+---A rule over the whole width of a frame.
+---@param frame Frame
+---@param colors {ends: RGBA, center: RGBA}
+---@param y number The y of the rule, from the top of the frame
+function BR.AddSpanRule(frame, colors, y)
+    local left, right = BR.CreateRule(frame, "ARTWORK", colors)
+    left:SetPoint("TOPLEFT", 0, y)
+    left:SetPoint("TOPRIGHT", frame, "TOP", 0, y)
+    right:SetPoint("TOPLEFT", frame, "TOP", 0, y)
+    right:SetPoint("TOPRIGHT", 0, y)
 end
 
 -- ============================================================================

@@ -398,9 +398,8 @@ L["Mover.AnchorFrame"] = "定位點框架"
 L["Mover.AnchorPoint"] = "定位點位置"
 L["Mover.Screen"] = "螢幕"
 L["Mover.Apply"] = "套用"
-L["Mover.BuffAnchor"] = "增益定位點"
 L["Mover.GroupEmpty"] = "%s (空)"
-L["Mover.DragTooltip"] = "拖動以調整位置\n點擊以打開/關閉坐標編輯器"
+L["Mover.DragTooltip"] = "拖動以調整位置"
 
 -- ============================================================================
 -- GROUPS PAGE
@@ -422,7 +421,6 @@ L["Groups.Sort.Fixed"] = "如所列"
 L["Groups.Sort.Missing"] = "缺少優先"
 L["Groups.Sort.Expiring"] = "到期優先"
 L["Groups.Sort.Ties"] = "若出現並列情形，則維持下方列表的順序。"
-L["Groups.Empty"] = "沒有成員。請在類別或增益效果上使用「移至群組」。"
 L["Groups.MoveUp"] = "上移"
 L["Groups.MoveDown"] = "下移"
 L["Groups.MoveTo"] = "移至"
@@ -433,6 +431,7 @@ L["Groups.BuffElsewhere"] = "%s 中的1個增益"
 L["Groups.BuffsElsewhere"] = "%s 中的%d個增益"
 L["Groups.BuffsElsewhereMany"] = "其他隊伍中的%d個增益"
 L["Groups.BuffInGroup"] = "%s：%s"
+L["Groups.SummaryPart"] = "%s：%s"
 L["Groups.WithCategory"] = "包含其類別 (%s)"
 L["Groups.Here"] = "%s (這裡)"
 L["Groups.Off"] = "%s (關閉)"
@@ -472,8 +471,6 @@ L["Display.LoginFirstInstall"] =
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
 -- ============================================================================
-L["Tab.DisplayBehavior"] = "顯示/行為"
-
 -- Sidebar groups
 L["Sidebar.AddonSettings"] = "插件設定"
 L["Sidebar.Buffs"] = "增益"
@@ -544,7 +541,7 @@ L["Scope.Status.Own"] = "%d 自有的數值"
 L["Scope.Status.Own.One"] = "1 自有的數值"
 L["Page.Profiles"] = "設定檔"
 L["Page.Reminders"] = "提醒"
-L["Page.CustomAnchors"] = "自訂定位"
+L["Groups.CustomAnchors"] = "自訂定位"
 
 -- Per-category page section headers
 L["Section.Tracking"] = "追蹤"
@@ -702,16 +699,15 @@ L["Options.ConsumableWhere.Note"] = "已篩選所有增益效果。 %s"
 -- ============================================================================
 L["Options.Icons"] = "圖示"
 L["Options.IconStyle"] = "圖示樣式"
-L["Options.IconStyle.Desc"] = "不用於外部或消耗品按鈕。"
+L["Options.IconStyle.Desc"] = "現代: 扁平的方形邊框。其他選項: 遊戲中的圓形動作按鈕邊框。"
 L["Options.IconStyle.Modern"] = "現代"
 L["Options.IconStyle.Blizzard"] = "暴雪"
-L["Options.IconStyle.Forever"] = "永恆"
 -- The name of a label, for example "Caption".
 L["DisabledReason.TurnOnLabel"] = '請先開啟 "%s"。'
 -- The name of a display mode, then the name of the section that holds the Mode option.
-L["DisabledReason.DisplayMode"] = '請先在 %s 下將模式設為「%s」。'
+L["DisabledReason.DisplayMode"] = '請先在 %2$s 下將模式設為「%1$s」。'
 -- The name of the Use Custom Color option, then the name of the link that opens it.
-L["DisabledReason.GlowProcArt"] = '觸發使用其自有色彩。請先在 %s 下啟用「%s」。'
+L["DisabledReason.GlowProcArt"] = '觸發使用其自有色彩。請先在 %2$s 下啟用「%1$s」。'
 L["DisabledReason.SquareIcon"] = "該圖示為正方形。若要設定寬度，請點擊「寬度」與「高度」之間的鏈接圖示。"
 L["DisabledReason.IconStyleFrame"] = '此圖示樣式具備自有框架。若要設定邊框，請將「圖示樣式」設為「%s」（一般頁面）。'
 L["DisabledReason.IconStyleMasque"] = "Masque負責圖示的樣式。若要使用此功能，請在 Masque 中停用 BuffReminders 群組。"
@@ -863,7 +859,6 @@ L["Options.FelDomination.Desc"] =
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
-L["Options.PetDisplay"] = "寵物顯示"
 L["Options.PetDisplay.IconOnlyDesc"] = "顯示要召喚的寵物"
 L["Options.PetDisplay.SubIconsDesc"] =
     "其他寵物會以小圖示的形式顯示在主圖示旁邊。您可以在「一般」頁面透過「顯示替代選項」來設定它們何時顯示。"
@@ -875,7 +870,6 @@ L["Options.CaptionClasses"] = "標題在"
 -- ============================================================================
 L["Options.ShowQualityIcon"] = "顯示品質圖示"
 L["Options.ShowQualityIcon.Desc"] = "位於左下角的物品製作品質階級。"
-L["Options.ItemDisplay"] = "物品顯示"
 -- The label of the icon display mode dropdown.
 L["Options.DisplayMode"] = "Mode"
 L["Options.DisplayMode.IconOnly"] = "僅圖示"
@@ -891,7 +885,6 @@ L["Options.SubIconSide"] = "替代方向"
 L["Options.MissingItems"] = "不在背包內時顯示"
 L["Options.MissingItems.Desc"] = "顯示您未持有的消耗品提醒，以灰色圖示呈現。"
 L["Options.MissingItems.ReadyCheck"] = "在準備確認期間"
-L["Options.MissingItems.Never"] = "從不"
 L["Options.DelveFoodOnly"] = "在探究中僅顯示探究食物"
 L["Options.HideLegacyConsumables"] = "隱藏舊版消耗品"
 L["Options.HideLegacyConsumables.Desc"] =
@@ -1039,8 +1032,6 @@ L["BuffPanel.Blessing.AddBackup"] = "新增備用"
 L["DisabledReason.BlessSelfOnly"] = '當"只有祝福我自己"啟用時關閉。'
 L["DisabledReason.BlessingDefaults"] = "所有職業都使用其預設值。"
 L["BuffPanel.BlessSelfOnly"] = "只有祝福我自己"
-L["BuffPanel.Tracking.Hint"] =
-    "提示會顯示您最後選擇施放的追蹤效果；若有任何追蹤效果正在作用中，則會將其隱藏。。"
 L["BuffPanel.Tracking.Profession"] = "專業"
 L["BuffPanel.Tracking.Racial"] = "種族"
 L["BuffPanel.PaladinAura.Hint"] = "抗性光環在生效期間始終有效。"
@@ -1252,7 +1243,6 @@ L["Options.TestAppearance"] = "測試圖示外觀"
 L["Options.TestAppearance.Desc"] = "使用模擬數據顯示選定的增益以預覽外觀。"
 L["Options.Test"] = "測試"
 L["Options.StopTest"] = "停止測試"
-L["Options.AnchorHint"] = "點擊定位點以更改其對齊位置或坐標。"
 L["Options.Lock"] = "鎖定"
 L["Options.Unlock"] = "解鎖"
 
@@ -1434,8 +1424,6 @@ L["DimensionLink.Unlink"] = "取消寬度和高度的連動"
 L["DimensionLink.Desc"] = "連動後，更改其中一個會同時更新兩個。"
 
 -- Mover labels
-L["Mover.AnchorGrowth"] = "定位點 \194\183 增長方向 %s"
-L["Mover.AnchorGrowthFrame"] = "定位點 \194\183 增長方向 %s \194\183 > %s"
 -- Anchor dropdown: "%s %s" takes the owner (Blizzard, Cell, ...) and the role.
 -- "%s (%s)" takes the role and the frame's own name, for a discovered unit frame.
 L["Mover.AnchorFrameEntry"] = "%s %s"
@@ -1516,6 +1504,7 @@ L["Common.None"] = "無"
 L["Common.On"] = "開啟"
 L["Common.Off"] = "關閉"
 L["Common.Always"] = "永遠"
+L["Common.Never"] = "從不"
 L["Common.ResetToDefault"] = "重置回預設"
 L["Common.HideInCombat"] = "戰鬥中隱藏"
 L["Common.ShowTooltips"] = "顯示工具提示"
@@ -2739,3 +2728,26 @@ L["Dialog.ReloadLanguage"] = "重新載入介面後才會套用新的語言。\n
 L["Buff.FireShield"] = "火焰之盾"
 L["Tooltip.FireShieldTank.Desc"] = "小鬼存在時顯示。組隊時檢查坦克（坦克職責或主坦克），點擊可讓小鬼對其施放火焰之盾。單人或沒有坦克時檢查自己。荊棘術也視為已涵蓋。"
 L["Overlay.NoFireShield"] = "缺少\n火焰\n之盾"
+
+-- RainbowUI: updated display text.
+L["Mover.DragTooltip"] = "拖曳以移動"
+L["Mover.DragHint"] = "拖曳方框以移動其中的提醒。"
+L["Groups.Note"] = "群組是一組具有獨立位置與排列方式的圖示。若要在其他位置顯示提醒，請將它們移至新群組。"
+L["Groups.Show.Desc"] = "關閉時隱藏此群組的所有圖示，提醒仍保留在群組中。"
+L["Groups.Sort"] = "圖示順序"
+L["Groups.Empty"] = "尚無提醒。請在其他群組的項目使用「移至」。"
+L["Groups.MoveTo.Desc"] = "移動 %s 中尚未指定群組的增益。若要移動單一增益，請在提醒頁面的設定中指定群組。"
+L["Groups.MoveTo.UserDesc"] = "移動 %s 的所有提醒。"
+L["Groups.SummaryPart"] = "%s：%s"
+L["Groups.CustomAnchors"] = "自訂錨點"
+L["Options.IconStyle.Desc"] = "現代：可調整邊框的平面圖示。\n暴雪：與快捷列按鈕相同的外框。"
+L["Hint.Move"] = "拖曳此方框以放置提醒。"
+L["Hint.Move.Later"] = "之後可輸入 /br unlock 移動，或 /br 開啟選項。"
+L["Hint.Unlock"] = "點此移動提醒。"
+L["Hint.Scope"] = "選擇分類以查看其外觀與選項。"
+L["BuffPanel.Tracking.PvP"] = "PvP 中"
+L["BuffPanel.Tracking.PvP.Class"] = "僅職業追蹤"
+L["BuffPanel.Tracking.PvP.Desc"] = "戰場與競技場。職業追蹤僅計算職業列中所選的法術，優先追蹤人形生物。"
+L["Options.LockUnlock.Desc"] = "解鎖後，每個群組與光環追蹤器都會顯示方框。解鎖期間點擊提醒不會施法。"
+L["Options.Unlock"] = "解鎖以移動"
+L["Common.Never"] = "永不"

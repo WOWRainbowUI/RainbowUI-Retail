@@ -198,6 +198,7 @@ local Spec = BR.Spec
 ---@field paladinBlessingScope? "group"|"self"
 ---@field poisonChoiceRow? boolean
 ---@field trackingSpells? table<TrackingKind, table<string, boolean>> Tracking kind -> allowed spell keys (WoW Forever)
+---@field trackingPvP? TrackingPvPMode
 ---@field paladinAuraOrder? table<string, (string|false)[]> Content row -> aura keys in priority order. An empty row
 ---accepts any aura
 ---@field thornsRequest? boolean A tank of another class sees a Thorns request reminder
@@ -348,7 +349,7 @@ local Spec = BR.Spec
 ---@field sound? string nil = no sound. BR.Sounds owns the value format
 ---@field sounds table<string, string>
 
-local SPACING = BR.ByClient({ retail = 8, forever = 4 })
+local SPACING = 4
 
 ---The defaults of one aura tracker scope.
 ---@param y number Vertical offset from the screen center
@@ -417,11 +418,14 @@ end
 ---@field opens integer Panel opens that showed the tag
 ---@field done boolean
 
+---@alias HintId "move"|"unlock"|"scope"
+
 ---The settings that every profile of the account shares.
 ---@class BRGlobal
 ---@field minimap MinimapButtonSettings
 ---@field language? string A locale code. nil: the locale of the client
 ---@field whatsNew? table<string, WhatsNewRecord>
+---@field hints? table<HintId, integer> How often each unfinished hint showed. nil: the account gets no hints
 -- Removed keys. The login clears them from old saved data.
 ---@field snoozeNoticeShown? any
 ---@field seenVersions? any
@@ -541,9 +545,9 @@ BR.defaults = {
         iconSize = 64,
         squareIcon = true,
         -- Text sizes count screen pixels.
-        timerTextSize = BR.ByClient({ retail = 20, forever = 20 }),
-        statusWordTextSize = BR.ByClient({ retail = 12, forever = 13 }),
-        captionTextSize = BR.ByClient({ retail = 16, forever = 16 }),
+        timerTextSize = 20,
+        statusWordTextSize = 13,
+        captionTextSize = 16,
         -- The labels of an icon. CATEGORY_SEED holds the caption of the categories that show one.
         showTimer = true,
         timerZone = "INSIDE_C",
@@ -708,6 +712,7 @@ BR.defaults = {
                 class = {},
             },
         }),
+        trackingPvP = BR.ByClient({ retail = BR.NONE, forever = "class" }),
         -- The paladin auras of each content row (WoW Forever): the main aura, then the
         -- backup. An empty row accepts any aura. Every slot holds a value, so that AceDB
         -- cannot fill a slot that the user emptied.
@@ -775,10 +780,10 @@ BR.defaults = {
 -- The start look of each label that only some categories draw. Each of those categories gets its own copy.
 ---@type table<IconLabel, { size: number, zone: TextZone }>
 local CATEGORY_LABEL_LOOKS = {
-    count = { size = BR.ByClient({ retail = 20, forever = 20 }), zone = "INSIDE_C" },
-    stackCount = { size = BR.ByClient({ retail = 15, forever = 16 }), zone = "INSIDE_BR" },
+    count = { size = 20, zone = "INSIDE_C" },
+    stackCount = { size = 16, zone = "INSIDE_BR" },
     itemDetails = { size = 14, zone = "INSIDE_TL" },
-    badge = { size = BR.ByClient({ retail = 15, forever = 16 }), zone = "INSIDE_L" },
+    badge = { size = 16, zone = "INSIDE_L" },
 }
 for _, category in ipairs(BR.CATEGORY_ORDER) do
     local labels = BR.CATEGORIES[category].labels
