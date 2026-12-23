@@ -1,6 +1,6 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## Title: Baganator
-## Version: 877
+## Version: 878
 ## Author: plusmouse
 ## OptionalDeps: Syndicator, Masque
 ## PrivateSavedVariables: 1

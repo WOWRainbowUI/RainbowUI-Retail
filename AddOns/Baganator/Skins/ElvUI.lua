@@ -81,6 +81,15 @@ local skinners = {
     table.insert(icons, frame)
     frame.backdrop:SetIgnoreParentScale(true)
     frame.backdrop:SetScale(UIParent:GetScale())
+
+    if frame.SlotLock then
+      frame.SlotLock:Show()
+      frame.SlotLock:SetTexture("Interface/AddOns/Baganator/Assets/Lock.png")
+      frame.SlotLock:SetDesaturated(true)
+      frame.SlotLock:SetPoint("CENTER", frame.icon)
+      frame.SlotLock:SetSize(25, 25)
+      frame.SlotLock:Hide()
+    end
   end,
   IconButton = function(frame)
     S:HandleButton(frame)
