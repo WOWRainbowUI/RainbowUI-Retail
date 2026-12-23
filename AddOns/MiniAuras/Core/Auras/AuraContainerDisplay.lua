@@ -26,6 +26,8 @@ local DEFAULT_GLOW_STYLE = glowStyles.DefaultName
 -- Refilled per Configure, so the icon zoom option reaches displays built after it changed. Every
 -- display without its own crop reads this same one.
 local defaultIconTexCoord = {}
+-- The whole texture, silver frame included.
+local STOCK_ICON_TEX_COORD = { 0, 1, 0, 1 }
 
 -- The style fields StoreStyle copies verbatim from a caller's table. Drives the compare in
 -- StyleDiffersFromStored, the copy in StoreStyle, the clear in GetStyleScratch and the concat in
@@ -45,6 +47,8 @@ local STYLE_FIELDS = {
 	"BorderWithoutDispelType",
 	"Glow",
 	"GlowStealableOnly",
+	"GlowDispelTypes",
+	"PurgeArt",
 	"FontScale",
 	"ShowTooltips",
 	"Pandemic",
@@ -92,6 +96,9 @@ local LABEL_COLOR = { 1, 0.1, 0.1 }
 
 -- How often the deferred restyle retry runs while any display is stale (see RestyleButtons).
 local RESTYLE_RETRY_INTERVAL = 1
+
+local SPACER_BUTTON_SIZE = 1
+
 -- The container's own default unit, and what RequestRefresh points one at to make the engine see
 -- a unit change for a token whose occupant moved.
 local NO_UNIT = "none"
@@ -340,16 +347,34 @@ end
 -- intrinsic OnShow runs in secure context and issues a full refresh. Nothing renders between the
 -- two calls, so the bounce is invisible.
 --
--- It is coalesced to one per display per frame, because a configure pass calls several setters in
+-- A queued bounce is coalesced to one per display per frame, because a configure pass calls several setters in
 -- a row. In combat the flags are left parked, since aura events are frequent enough there to
 -- settle them, and the pending bounce is flushed on the regen event either way.
 
----Adds a display to the queue the next flush drains. The flag is the caller's to set, and it is
----what keeps a display out of the queue twice.
+---Adds a display to the queue the next flush drains, once however often it is asked.
 ---@param instance AuraContainerDisplay
 local function QueueBounce(instance)
+	if instance.BounceQueued then
+		return
+	end
+
+	instance.BounceQueued = true
 	pendingBounceCount = pendingBounceCount + 1
 	pendingBounces[pendingBounceCount] = instance
+end
+
+---@param instance AuraContainerDisplay
+local function Bounce(instance)
+	instance.BouncePending = false
+	instance.BounceUrgent = false
+
+	local frame = instance.Frame
+
+	-- A hidden frame needs no bounce, since the OnShow on its way back arms the processor.
+	if frame:IsShown() then
+		frame:Hide()
+		frame:Show()
+	end
 end
 
 local function FlushPendingBounces()
@@ -374,24 +399,18 @@ local function FlushPendingBounces()
 	for i = 1, count do
 		local instance = flushing[i]
 		flushing[i] = nil
+		instance.BounceQueued = false
 
 		-- In combat only the urgent ones go through. The rest are setter-driven and settle on the
 		-- unit's next aura event, which combat has plenty of. An occupant swap has nothing coming
 		-- that would settle it, so it cannot wait for the regen event.
 		-- A parked display goes back on the queue still flagged, and the regen event is what
 		-- schedules the flush for it.
-		if inCombat and not instance.BounceUrgent then
-			QueueBounce(instance)
-		else
-			instance.BouncePending = false
-			instance.BounceUrgent = false
-
-			local frame = instance.Frame
-
-			-- A hidden frame needs no bounce, since the OnShow on its way back arms the processor.
-			if frame:IsShown() then
-				frame:Hide()
-				frame:Show()
+		if instance.BouncePending then
+			if inCombat and not instance.BounceUrgent then
+				QueueBounce(instance)
+			else
+				Bounce(instance)
 			end
 		end
 	end
@@ -400,10 +419,8 @@ end
 ---@param instance AuraContainerDisplay
 ---@param urgent boolean? Bounce even in combat, for a change nothing else will settle.
 local function MarkBouncePending(instance, urgent)
-	if not instance.BouncePending then
-		instance.BouncePending = true
-		QueueBounce(instance)
-	end
+	instance.BouncePending = true
+	QueueBounce(instance)
 
 	if urgent then
 		instance.BounceUrgent = true
@@ -950,7 +967,7 @@ local function StyleGlow(instance, button, widgets, size)
 	local style = instance.Style
 
 	if auraButtonPaint:GlowWanted(instance, widgets) then
-		auraButtonPaint:ApplyGlowStyle(widgets, button, style.GlowStyleName or DEFAULT_GLOW_STYLE, size)
+		auraButtonPaint:ApplyGlowStyle(widgets, button, auraButtonPaint:GlowStyleName(style), size)
 		glow:Show()
 	else
 		glow:Hide()
@@ -964,7 +981,7 @@ local function StyleGlow(instance, button, widgets, size)
 	-- fill by design.
 	local ringed = style.Glow == true or instance.GroupGlow == true
 		or style.Border == true or auraButtonPaint:DispelColorWanted(instance, widgets)
-	local rounded = ringed and not widgets.Bar
+	local rounded = ringed and not widgets.Bar and not instance.StockIcons
 	if widgets.CornersRounded ~= rounded and widgets.Icon and not instance.IconMask then
 		widgets.CornersRounded = rounded
 		widgets.CornerMask = glowStyles:SetIconCorners(button, widgets.Icon, widgets.Cooldown,
@@ -1501,21 +1518,36 @@ local function InitializeLabelButton(instance, button)
 	StyleButton(instance, button)
 end
 
+---Builds a spacer group's button, which takes up room and nothing else. It stays out of Buttons, so
+---no restyle ever reaches it.
+---@param button table
+local function InitializeSpacerButton(button)
+	button:SetSize(SPACER_BUTTON_SIZE, SPACER_BUTTON_SIZE)
+	button:SetAlpha(0)
+	button:EnableMouse(false)
+end
+
 ---How far one line of icons may reach before it wraps, or nil for a display that never wraps.
 ---@param instance AuraContainerDisplay
 ---@return number?
 local function LineSize(instance)
 	local perLine = instance.PerLine
+	local lineWidth = instance.LineWidth
 
 	if not perLine or perLine < 1 then
-		return nil
+		return lineWidth
 	end
 
 	local size = instance.Size
+	local spacing = instance.Spacing
 	local premium = 0
 
 	for _, group in ipairs(instance.Groups) do
 		local extra = GroupSize(instance, group) - size
+
+		if group.Spacing and group.MaxIcons ~= 0 then
+			spacing = math.max(spacing, group.Spacing)
+		end
 
 		if extra > 0 then
 			premium = premium + extra * math.min(group.MaxIcons or 3, perLine)
@@ -1523,7 +1555,9 @@ local function LineSize(instance)
 	end
 
 	-- Every scaled icon a group can land on one line counts, or a full line wraps early.
-	return perLine * size + perLine * instance.Spacing + premium
+	local byCount = perLine * size + perLine * spacing + premium
+
+	return lineWidth and math.min(byCount, lineWidth) or byCount
 end
 
 ---@param instance AuraContainerDisplay
@@ -1562,12 +1596,25 @@ end
 local function BuildGroupLayout(instance, group)
 	local layout = group.OwnLayout or {}
 	local size = GroupSize(instance, group)
+	local spacing = group.Spacing or instance.Spacing
 
 	group.OwnLayout = layout
-	layout.elementSpacing = instance.Spacing
-	layout.lineSpacing = instance.Spacing
-	layout.elementSpacingX = instance.Spacing
-	layout.elementSpacingY = instance.Spacing
+
+	if group.Spacer then
+		layout.elementWidth = SPACER_BUTTON_SIZE
+		layout.elementHeight = SPACER_BUTTON_SIZE
+		layout.forceNewLine = true
+		-- The button itself makes up the rest of the spacer.
+		layout.groupLineSpacing = group.Spacer - SPACER_BUTTON_SIZE
+		layout.layoutIndex = math.huge
+
+		return layout
+	end
+
+	layout.elementSpacing = spacing
+	layout.lineSpacing = spacing
+	layout.elementSpacingX = spacing
+	layout.elementSpacingY = spacing
 	-- Bars and art are as wide as the style asks and as tall as the size. Icons are square.
 	layout.elementWidth = instance.Texture and TextureWidth(instance)
 		or instance.Bar and BarWidth(instance) or size
@@ -1639,7 +1686,11 @@ local function AddGroup(instance, group)
 		-- The group is captured rather than its colour, because initializeFrame is the only place
 		-- a button can be styled and a button that holds the group can still be recoloured later.
 		initializeFrame = function(button)
-			instance.Initialize(instance, button, group)
+			if group.Spacer then
+				InitializeSpacerButton(button)
+			else
+				instance.Initialize(instance, button, group)
+			end
 		end,
 		layout = BuildGroupLayout(instance, group),
 	})
@@ -1700,7 +1751,9 @@ function M:New(parent, unit, groups, size, spacing, moduleName, options)
 	instance.RestylePending = false
 	defaultIconTexCoord[1], defaultIconTexCoord[2], defaultIconTexCoord[3], defaultIconTexCoord[4] =
 		iconUtil:TexCoord()
-	instance.IconTexCoord = options.IconTexCoord or defaultIconTexCoord
+	instance.StockIcons = options.StockIcons == true
+	instance.IconTexCoord = options.IconTexCoord or (instance.StockIcons and STOCK_ICON_TEX_COORD)
+		or defaultIconTexCoord
 	instance.IconMask = options.IconMask
 	instance.Minimal = options.Minimal == true
 	instance.Label = options.Label
@@ -1751,6 +1804,10 @@ function M:New(parent, unit, groups, size, spacing, moduleName, options)
 
 	instance.Initialize = initialize
 	StoreGroupGlow(instance)
+
+	if options.BeforeGroups then
+		options.BeforeGroups(frame)
+	end
 
 	for _, group in ipairs(groups) do
 		instance.GroupsByKey[group.Key] = group
@@ -1905,7 +1962,8 @@ end
 ---Both halves are needed. UpdateAllAuras from addon context only marks the dirty flags nothing is
 ---armed to consume, hence the bounce. The bounce is urgent because a target swap happens mid-fight,
 ---where the ordinary flags are parked until combat drops.
-function M:RequestRefresh()
+---@param now boolean? Bounce before returning, so the last occupant's auras never get another frame.
+function M:RequestRefresh(now)
 	local frame = self.Frame
 	local unit = frame:GetUnit()
 
@@ -1918,7 +1976,11 @@ function M:RequestRefresh()
 		frame:SetUnit(unit)
 	end
 
-	MarkBouncePending(self, true)
+	if now then
+		Bounce(self)
+	else
+		MarkBouncePending(self, true)
+	end
 end
 
 ---Enables or disables aura tracking. A disabled container unregisters its events.
@@ -2097,9 +2159,9 @@ function M:SetMaxIcons(groupKey, maxIcons, urgent)
 
 	group.MaxIcons = maxIcons
 
-	-- The wrap cap counts how many of a scaled group's icons can share a line, so a budget that
+	-- The wrap cap counts a group's own size and spacing only while it can draw, so a budget that
 	-- moves has to be worked back into it.
-	if group.SizeScale and self.PerLine then
+	if (group.SizeScale or group.Spacing) and self.PerLine then
 		ApplyFlowLayout(self)
 	end
 
@@ -2203,7 +2265,8 @@ end
 ---layout never gets ahead of the buttons.
 ---@param groupKeys string[]
 ---@param scale number?
-function M:SetGroupSizeScale(groupKeys, scale)
+---@param held boolean? Leave the restyle to an ApplyConfig that follows, so the buttons take it once.
+function M:SetGroupSizeScale(groupKeys, scale, held)
 	local changed = false
 
 	for _, groupKey in ipairs(groupKeys) do
@@ -2224,8 +2287,32 @@ function M:SetGroupSizeScale(groupKeys, scale)
 		end
 	end
 
-	if changed then
+	if changed and held then
+		SetRestylePending(self, true)
+	elseif changed then
 		self:RestyleButtons()
+	end
+end
+
+---Sets the gap the named groups leave between their icons and lines. Nil goes back to the display's
+---own. No button changes, so nothing is held back in combat.
+---@param groupKeys string[]
+---@param spacing number?
+function M:SetGroupSpacing(groupKeys, spacing)
+	local changed = false
+
+	for _, groupKey in ipairs(groupKeys) do
+		local group = self.GroupsByKey[groupKey]
+
+		if group and group.Spacing ~= spacing then
+			group.Spacing = spacing
+			changed = true
+		end
+	end
+
+	if changed then
+		ApplyGroupLayout(self)
+		MarkBouncePending(self)
 	end
 end
 
@@ -2313,6 +2400,18 @@ function M:SetPerLine(perLine)
 	end
 
 	self.PerLine = perLine
+	ApplyFlowLayout(self)
+end
+
+---How wide a line may get before the row wraps, on top of any count. Nil leaves the count alone to
+---decide. Container-level like the count, so it can change at any time.
+---@param lineWidth number?
+function M:SetLineWidth(lineWidth)
+	if self.LineWidth == lineWidth then
+		return
+	end
+
+	self.LineWidth = lineWidth
 	ApplyFlowLayout(self)
 end
 
@@ -2571,7 +2670,11 @@ end
 ---StoreStyle, never by a caller.
 ---@field GlowStealableOnly boolean? Narrow the glow to buffs the player can steal or purge, in
 ---StealableColor. Ignored on a client without the engine's stealable filter.
----@field StealableColor number[]? {r, g, b} the stealable-only glow takes. Copied component-wise
+---@field GlowDispelTypes table<string, boolean>? Narrow the glow to helpful auras of these dispel
+---types, in StealableColor. Compared by reference, so a changed set has to be a new table.
+---@field PurgeArt boolean? Draw the glow with the game's own purge highlight in place of the
+---configured glow type. It keeps its own gold while StealableColor is unset.
+---@field StealableColor number[]? {r, g, b} the narrowed glow takes. Copied component-wise
 ---like GlowColor, so callers may pass a reused scratch.
 ---@field LabelFontSize number? Text size for a Label display's fontstrings (default 20). Resolved
 ---from the global db by StoreStyle, never by a caller.
@@ -2611,8 +2714,12 @@ end
 ---@field SizeScale number? What this group's icons are drawn at, as a share of the display's own
 ---size. Unset draws them at it, which is what every group but a deliberately larger one wants.
 ---Changed after creation with SetGroupSizeScale.
+---@field Spacing number? The gap between this group's icons and lines. Unset follows the display.
+---Changed after creation with SetGroupSpacing.
 ---@field LayoutIndex number? Where this group sits in the row, for a display whose groups are not
 ---declared in the order they are drawn in. Unset leaves the engine on declaration order.
+---@field Spacer number? Draws nothing and makes the container this many pixels longer, on a line of
+---its own after every other group, while an aura matches. At least 1. Fixed at creation.
 ---@field OwnLayout table? The layout table this group is declared and re-declared with, refilled
 ---rather than rebuilt so the engine may keep the reference. Never set by a caller.
 ---@field Glow boolean? Whether this group's icons carry the glow, overriding the display-wide
@@ -2644,7 +2751,11 @@ end
 ---@class AuraDisplayOptions
 ---@field IconTexCoord number[]? {left, right, top, bottom} crop applied to every icon.
 ---@field IconMask table? MaskTexture applied to every icon, and to the cooldown swipe.
+---@field StockIcons boolean? Draw the art whole and square, silver frame included, the way the
+---game's own aura buttons do. Overrides the icon zoom option.
 ---@field Minimal boolean? Skip the dispel border and the glow frame.
+---@field BeforeGroups fun(container: table)? Called once with the container before any group is
+---declared on it, which is the last moment it carries no layout restriction.
 ---@field Label string? Render every button as this text and nothing else, no icon, cooldown or
 ---chrome. The engine shows the button while a matching aura is present, so the text works as a
 ---presence-driven warning label with no aura reads. Styled via Style.LabelFontSize/Flags.
@@ -2676,8 +2787,9 @@ end
 ---@class AuraContainerDisplay
 ---@field Frame table The AuraContainer frame (anchor/show/hide through this).
 ---@field PerLine number? Icons per line before the row wraps. Nil never wraps.
+---@field LineWidth number? Pixels a line may take before the row wraps. Nil sets no such limit.
 ---@field LineCapped boolean? Whether a wrap cap has been published to the engine, so dropping
----PerLine can take it back off again.
+---PerLine and LineWidth can take it back off again.
 ---@field Processing boolean? The aura processing policy last published, so an unchanged one
 ---does not cost a full re-parse.
 ---@field NextPendingGroup number? Index into Groups of the next group a deferred build owes.
@@ -2697,6 +2809,7 @@ end
 ---@field RestylePending boolean
 ---@field IconTexCoord number[]?
 ---@field IconMask table?
+---@field StockIcons boolean
 ---@field Minimal boolean
 ---@field Label string?
 ---@field Bar boolean

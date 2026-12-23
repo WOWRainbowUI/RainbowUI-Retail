@@ -3,7 +3,7 @@ local _, addon = ...
 
 ---@class Db
 local dbDefaults = {
-	Version = 88,
+	Version = 91,
 	Profiles = {},
 	ActiveProfile = "Default",
 	AutoSwitch = {},
@@ -47,9 +47,11 @@ local dbDefaults = {
 	-- Not a profile payload key. A cvar belongs to the client, so a profile that never enabled a
 	-- side must not be able to answer for what the client had.
 	FrameAuraCVars = {},
-	-- Temporary. True when first-time setup ran without MiniCCDB, so a legacy table appearing on
+	-- True when first-time setup ran without MiniCCDB, so a legacy table appearing on
 	-- a later login can still be offered for import.
 	MissedLegacyImport = false,
+	-- True when the player said no to that import.
+	DeclinedLegacyImport = false,
 	Modules = {
 		---@class CrowdControlModuleOptions
 		CrowdControl = {
@@ -664,15 +666,13 @@ local dbDefaults = {
 				ShowTooltips = false,
 			},
 		},
-		-- Stands in for Blizzard's own aura rows on the party, raid, target and focus frames, and
-		-- marks a group member who is missing the buff the player's class brings. Each half carries
-		-- its own switch, since replacing the raid frame buffs rarely means wanting the target
-		-- frame taken over too.
+		-- Stands in for Blizzard's own aura rows on the party and raid frames, and marks a group
+		-- member who is missing the buff the player's class brings.
 		--
 		-- Every part switch here is off to start with, because the module takes frames the game
 		-- already draws on.
 		---@class FrameAurasModuleOptions
-		---@field Spells { Disabled: table<number, boolean>, Custom: table<number, boolean> } Opaque to CleanTable, which would otherwise strip every entry against the empty template. See Config/Migrator.
+		---@field Spells { Disabled: table<number, boolean>, Custom: table<number, boolean|string> } Opaque to CleanTable, which would otherwise strip every entry against the empty template. See Config/Migrator.
 		FrameAuras = {
 			-- Where any part of the module may run.
 			Enabled = {
@@ -683,12 +683,16 @@ local dbDefaults = {
 				Raid = true,
 			},
 
+			-- Whether the buff and debuff rows go on the party and raid pet frames as well.
+			ShowPets = false,
+
 			-- Deltas against the curated buff list rather than a copy of it, so the saved variables
 			-- stay small and a later version's curated spells still reach an existing profile.
 			Spells = {
-				-- [spellId] = true, curated entries the user switched off.
+				-- [spellId] = true, listed spells the user switched off.
 				Disabled = {},
-				-- [spellId] = true, ids the user added by hand.
+				-- [spellId] = true or a class token, ids the user added by hand. A token files the id
+				-- on that class page, and true files it under Custom.
 				Custom = {},
 			},
 
@@ -698,6 +702,8 @@ local dbDefaults = {
 				-- A share of the frame's height rather than pixels, because a raid profile and a
 				-- party profile size their frames very differently.
 				Size = 35,
+				-- Larger, because a pet frame is only about half as tall as a member's.
+				PetSize = 60,
 				MaxIcons = 6,
 				PerRow = 3,
 				Padding = 1,
@@ -732,6 +738,7 @@ local dbDefaults = {
 			Debuffs = {
 				Enabled = false,
 				Size = 35,
+				PetSize = 60,
 				MaxIcons = 2,
 				PerRow = 3,
 				Padding = 1,
@@ -778,29 +785,51 @@ local dbDefaults = {
 				Offset = { X = -2, Y = -2 },
 				-- No grow direction, because one mark per frame has nothing to grow.
 			},
-
-			---@class FrameAurasTargetOptions
-			TargetFocus = {
-				Enabled = false,
-				-- Pixels rather than a share of the frame, which is a fixed size here.
-				Size = 22,
-				MaxIcons = 6,
-				PerRow = 6,
-				FontScale = 1.0,
-				-- On, like the group buff row: a friendly target's buffs are worth narrowing to the
-				-- tracked list. It only bites there either way, since a spell-id map is identity
-				-- gated and the engine skips it for a helpful aura on a unit you cannot assist.
-				Filtered = true,
-				ShortBuffsOnly = true,
-				-- Each only bites where it means anything: your own buffs on a unit you can help,
-				-- your own debuffs on one you cannot. An enemy still shows the buffs worth purging.
-				MyBuffs = true,
-				MyDebuffs = true,
-				-- Costs nothing to leave on, since the filter behind it answers "a dispel type you
-				-- can remove" and a class with no purge never lights an icon up.
-				PurgeGlow = true,
-				PurgeColor = { R = 0.35, G = 0.7, B = 1 },
+		},
+		-- Stands in for Blizzard's aura rows on the target and focus frames.
+		---@class TargetFocusAurasModuleOptions
+		---@field Spells { Disabled: table<number, boolean>, Custom: table<number, boolean|string> }
+		TargetFocusAuras = {
+			-- All off to start with, because the module takes frames the game already draws on.
+			Enabled = {
+				World = false,
+				Arena = false,
+				BattleGrounds = false,
+				Dungeons = false,
+				Raid = false,
 			},
+			-- Deltas against the curated buff list, so a later version's spells still reach a profile.
+			Spells = {
+				-- [spellId] = true, listed spells the user switched off.
+				Disabled = {},
+				-- [spellId] = true or a class token, ids the user added by hand. A token files the id
+				-- on that class page, and true files it under Custom.
+				Custom = {},
+			},
+			-- Your own auras are the larger ones, as they are on the game's own frames.
+			Size = 21,
+			OtherSize = 17,
+			-- Two full lines at the default six per row.
+			MaxIcons = 12,
+			PerRow = 6,
+			FontScale = 1.0,
+			-- Every filter is off to start with, so switching this on hides nothing the game showed.
+			-- The engine skips a spell-id map on a unit you cannot assist.
+			Filtered = false,
+			ShortBuffsOnly = false,
+			-- Each only bites where it means anything: your own buffs on a unit you can help,
+			-- your own debuffs on one you cannot. An enemy still shows the buffs worth purging.
+			MyBuffs = false,
+			MyDebuffs = false,
+			-- Costs nothing to leave on, since a class with no purge never lights an icon up.
+			PurgeGlow = true,
+			-- PurgeColor is only used while this is on.
+			PurgeCustomColor = false,
+			PurgeColor = { R = 0.35, G = 0.7, B = 1 },
+			-- The countdown text on the buff row.
+			Buffs = { EnableNumbers = true },
+			-- A nested table here would be replaced on a profile switch, stranding the page's control.
+			ShowDebuffNumbers = true,
 		},
 		---@class PersonalAurasModuleOptions
 		---@field Groups PersonalAuraGroup[] User-authored groups. Opaque to CleanTable, which would otherwise strip every entry against the empty template. See Config/Migrator.

@@ -21,6 +21,7 @@ local modules = {
 	addon.Modules.EnemyKickTrackerModule,
 	addon.Modules.ImportantAurasModule,
 	addon.Modules.FrameAurasModule,
+	addon.Modules.TargetFocusAurasModule,
 	addon.Modules.PersonalAurasModule,
 	addon.Modules.TrinketsModule,
 	addon.Modules.AllyKickTrackerModule,
@@ -42,6 +43,7 @@ local modulesBySettingsKey = {
 	Trinkets = addon.Modules.TrinketsModule,
 	ImportantAuras = addon.Modules.ImportantAurasModule,
 	FrameAuras = addon.Modules.FrameAurasModule,
+	TargetFocusAuras = addon.Modules.TargetFocusAurasModule,
 	PersonalAuras = addon.Modules.PersonalAurasModule,
 }
 -- How long a burst of media registrations is allowed to settle before re-resolving. A media pack
@@ -192,7 +194,7 @@ local function OnEvent(_, event, unit)
 		NotifyChanges()
 		-- After NotifyChanges, because both share one dialog frame and the conflict is the more
 		-- urgent of the two.
-		legacyAddon:WarnIfConflicting()
+		legacyAddon:WarnIfConflicting(db)
 		legacyAddon:OfferMissedImport(db)
 		addon:Refresh()
 	elseif event == "ZONE_CHANGED_NEW_AREA" then
@@ -377,6 +379,8 @@ mini:WaitForAddonLoad(OnAddonLoaded)
 ---@field Frames Frames
 ---@field Pixels Pixels
 ---@field TrackedBuffs TrackedBuffs
+---@field SpellList SpellListFactory
+---@field EnemyDispels EnemyDispels
 ---@field SpellRanks SpellRanks
 ---@field Inspector Inspector
 ---@field IconSlotContainer IconSlotContainer
@@ -405,8 +409,12 @@ mini:WaitForAddonLoad(OnAddonLoaded)
 ---@field Spells FrameAurasSpells
 ---@field PartyAuras FrameAurasPartyAuras
 ---@field ClassBuff FrameAurasClassBuff
----@field TargetAuras FrameAurasTargetAuras
 ---@field Module FrameAurasModule
+
+---@class TargetFocusAuras
+---@field Spells TargetFocusAurasSpells
+---@field Display TargetFocusAurasDisplay
+---@field Module TargetFocusAurasModule
 
 ---@class PersonalAuras
 ---@field Groups PersonalAurasGroups
@@ -463,12 +471,14 @@ mini:WaitForAddonLoad(OnAddonLoaded)
 ---@field CrowdControlModule CrowdControlModule
 ---@field ImportantAurasModule ImportantAurasModule
 ---@field FrameAurasModule FrameAurasModule
+---@field TargetFocusAurasModule TargetFocusAurasModule
 ---@field PersonalAurasModule PersonalAurasModule
 ---@field EnemyKickTracker EnemyKickTracker
 ---@field AllyKickTracker AllyKickTracker
 ---@field Alerts Alerts
 ---@field ImportantAuras ImportantAuras
 ---@field FrameAuras FrameAuras
+---@field TargetFocusAuras TargetFocusAuras
 ---@field PersonalAuras PersonalAuras
 ---@field CrowdControl CrowdControl
 ---@field HealerCrowdControl HealerCrowdControl

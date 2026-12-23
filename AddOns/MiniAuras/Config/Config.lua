@@ -238,6 +238,14 @@ function M:EnsureWindow()
 			end,
 		},
 		{
+			Key = "TargetFocusAuras",
+			Title = L["Target & Focus"],
+			Icon = NAV_ICON_BASE .. "TargetFocusAuras.png",
+			Build = function(content)
+				M.TargetFocusAuras:Build(content)
+			end,
+		},
+		{
 			Key = "Alerts",
 			Title = L["Alerts"],
 			Icon = NAV_ICON_BASE .. "Alerts.png",
@@ -448,6 +456,7 @@ end
 ---@field Apply fun(self: table, settingsKey: string?)
 ---@field Migrator DbMigrator
 ---@field Window table? The options window, nil until EnsureWindow has built it.
+---@field SpellListPage SpellListPage
 ---@field TabController TabReturn? Nil until EnsureWindow has built the window.
 ---@field General GeneralConfig
 ---@field Portraits PortraitsConfig
@@ -461,5 +470,6 @@ end
 ---@field OtherAddons OtherAddonsConfig
 ---@field ImportantAuras ImportantAurasConfig
 ---@field FrameAuras FrameAurasConfig
+---@field TargetFocusAuras TargetFocusAurasConfig
 ---@field PersonalAuras PersonalAurasConfig
 ---@field Miscellaneous MiscellaneousConfig
