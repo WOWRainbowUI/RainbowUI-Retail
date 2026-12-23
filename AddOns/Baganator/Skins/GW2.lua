@@ -393,13 +393,13 @@ local function SkinFrame(details)
 end
 
 local function DisableGW2Defaults()
-  GW.settings.BAG_SHOW_EQUIPMENT_SET_NAME =  false
-  GW.settings.BAG_ITEM_JUNK_ICON_SHOW =  false
-  GW.settings.BAG_ITEM_UPGRADE_ICON_SHOW =  false
-  -- needs to be on otherwise hides border used in Baganator
-  GW.settings.BAG_ITEM_QUALITY_BORDER_SHOW =  true
-  GW.settings.BAG_PROFESSION_BAG_COLOR =  false
-  GW.settings.BAG_SHOW_ILVL =  false
+  GW.settings.bags.items.equipmentSetName = false
+  GW.settings.bags.items.junkIcon = false
+  GW.settings.bags.items.upgradeIcon = false
+   -- needs to be on otherwise hides border used in Baganator
+  GW.settings.bags.items.qualityBorder = true
+  GW.settings.bags.professionBagColor = false
+  GW.settings.bags.items.showItemLevel = false
 end
 
 local function HideBagButtons()

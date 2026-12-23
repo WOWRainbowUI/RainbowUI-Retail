@@ -327,7 +327,6 @@ end
 
 local function AddLockedIcon(button)
   button.SlotLock = button:CreateTexture(nil, "ARTWORK", nil, 7)
-  button.SlotLock:SetPoint("CENTER", UIParent)
   button.SlotLock:SetTexture("Interface/AddOns/Baganator/Assets/Lock.png")
   button.SlotLock:SetPoint("CENTER", button.icon)
   button.SlotLock:SetSize(25, 25)

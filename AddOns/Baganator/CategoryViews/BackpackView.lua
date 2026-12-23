@@ -125,6 +125,7 @@ function BaganatorCategoryViewBackpackViewMixin:NotifyBagUpdate(updatedBags)
 end
 
 function BaganatorCategoryViewBackpackViewMixin:OnEvent(eventName)
+  BaganatorItemViewCommonBackpackViewMixin.OnEvent(self, eventName)
   if eventName == "CURSOR_CHANGED" and self.addToCategoryMode and not C_Cursor.GetCursorItem() then
     self.addToCategoryMode = nil
     if self:IsVisible() then

@@ -25,6 +25,8 @@ function BaganatorItemViewCommonBackpackViewMixin:OnLoad()
     self.layoutType = "ButtonFrameTemplateNoPortrait"
     self.FrameGlow = CreateFrame("Frame", nil, self, "FrameGlowTemplate")
     self.FrameGlow:Hide()
+
+    self:RegisterEvent("PLAYER_REGEN_ENABLED")
   end
 
   self.ButtonsManager = addonTable.Utilities.InitFrameWithMixin(self, addonTable.ItemViewCommon.ButtonsMixin)
@@ -162,6 +164,14 @@ function BaganatorItemViewCommonBackpackViewMixin:OnHide()
   PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE);
   addonTable.Gamepad.AnnounceHide(self)
   addonTable.CallbackRegistry:TriggerEvent("BagHidden")
+end
+
+function BaganatorItemViewCommonBackpackViewMixin:OnEvent(eventName)
+  if eventName == "PLAYER_REGEN_ENABLED" then
+    if self:IsVisible() then
+      addonTable.Gamepad.AnnounceShow(self, false, false)
+    end
+  end
 end
 
 function BaganatorItemViewCommonBackpackViewMixin:SetLiveCharacter(character)

@@ -1,6 +1,8 @@
 # Baganator
 
-## [877](https://github.com/TheMouseNest/Baganator/tree/877) (2026-12-20)
-[Full Changelog](https://github.com/TheMouseNest/Baganator/compare/876...877) 
+## [878](https://github.com/TheMouseNest/Baganator/tree/878) (2026-12-21)
+[Full Changelog](https://github.com/TheMouseNest/Baganator/compare/877...878) 
 
-- Sorting: Fix typo breaking ignore slots at start  
+- Gamepad: If bags opened in combat enable gamepad on bags when combat ends  
+- Fix lock icon being hidden on ElvUI skin  
+- Update GW2 skin  

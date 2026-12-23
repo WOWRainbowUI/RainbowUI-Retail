@@ -50,6 +50,9 @@ local skinners = {
         end
       end)
     end
+    if frame.SlotLock then
+      frame.SlotLock:SetDesaturated(true)
+    end
   end,
   IconButton = function(frame)
     S.Button(frame, {"Icon"})
