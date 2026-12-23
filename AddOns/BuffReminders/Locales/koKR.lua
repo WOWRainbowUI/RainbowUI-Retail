@@ -303,8 +303,7 @@ L["Mover.SetPosition"] = "위치 설정"
 L["Mover.AnchorFrame"] = "앵커 프레임"
 L["Mover.AnchorPoint"] = "앵커 지점"
 L["Mover.Apply"] = "적용"
-L["Mover.BuffAnchor"] = "버프 앵커"
-L["Mover.DragTooltip"] = "드래그로 위치 조정\n클릭으로 좌표 편집기 열기/닫기"
+L["Mover.DragTooltip"] = "드래그로 위치 조정"
 
 -- ============================================================================
 -- DISPLAY
@@ -324,8 +323,6 @@ L["Display.LoginFirstInstall"] =
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
 -- ============================================================================
-L["Tab.DisplayBehavior"] = "표시/동작"
-
 -- Sidebar groups
 L["Sidebar.AddonSettings"] = "애드온 설정"
 L["Sidebar.Buffs"] = "버프"
@@ -387,7 +384,7 @@ L["Page.Categories"] = "카테고리"
 L["ChatRequests.DialogTitle"] = "채팅 요청"
 L["Page.Profiles"] = "프로필"
 L["Page.Reminders"] = "리마인더"
-L["Page.CustomAnchors"] = "사용자 지정 앵커"
+L["Groups.CustomAnchors"] = "사용자 지정 앵커"
 
 -- Per-category page section headers
 L["Section.Tracking"] = "추적"
@@ -540,13 +537,11 @@ L["Options.FelDomination.Desc"] = "지옥 지배가 쿨타임일 땐 소환은 �
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
-L["Options.PetDisplay"] = "소환수 표시"
 L["Options.PetDisplay.ExpandedDesc"] = "각 소환수 주문을 개별 아이콘으로 표시"
 
 -- ============================================================================
 -- OPTIONS: CONSUMABLE DISPLAY
 -- ============================================================================
-L["Options.ItemDisplay"] = "아이템 표시"
 L["Options.DisplayMode.IconOnly"] = "아이콘만 표시"
 L["Options.ItemDisplay.IconOnlyDesc"] = "수량이 가장 많은 아이템 표시"
 L["Options.DisplayMode.Expanded"] = "확장"
@@ -730,7 +725,6 @@ L["Options.TestAppearance.Desc"] =
     "가짜 값으로 선택한 버프를 표시해서 외형을 미리 볼 수 있습니다."
 L["Options.Test"] = "테스트"
 L["Options.StopTest"] = "테스트 중지"
-L["Options.AnchorHint"] = "앵커를 클릭하면 앵커 지점이나 좌표값을 업데이트합니다."
 L["Options.Lock"] = "잠금"
 L["Options.Unlock"] = "잠금 해제"
 
@@ -864,8 +858,6 @@ L["Options.Min"] = "분"
 L["Content.ClickToFilter"] = "클릭하면 %s 난이도별로 필터 설정을 합니다"
 
 -- Mover labels
-L["Mover.AnchorGrowth"] = "앵커 · 증가 방향 %s"
-L["Mover.AnchorGrowthFrame"] = "앵커 · 증가 방향 %s · > %s"
 
 L["Mover.Role.Player"] = "내 프레임"
 L["Mover.Role.Target"] = "대상 프레임"

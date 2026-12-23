@@ -300,8 +300,7 @@ L["Mover.SetPosition"] = "设置位置"
 L["Mover.AnchorFrame"] = "锚点框体"
 L["Mover.AnchorPoint"] = "锚点位置"
 L["Mover.Apply"] = "应用"
-L["Mover.BuffAnchor"] = "增益锚点"
-L["Mover.DragTooltip"] = "拖动以调整位置\n点击以打开/关闭坐标编辑器"
+L["Mover.DragTooltip"] = "拖动以调整位置"
 
 -- ============================================================================
 -- DISPLAY
@@ -321,8 +320,6 @@ L["Display.LoginFirstInstall"] =
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
 -- ============================================================================
-L["Tab.DisplayBehavior"] = "显示与行为"
-
 -- Sidebar groups
 L["Sidebar.AddonSettings"] = "插件设置"
 L["Sidebar.Buffs"] = "增益"
@@ -341,7 +338,7 @@ L["Page.Categories"] = "类别"
 L["ChatRequests.DialogTitle"] = "聊天频道请求"
 L["Page.Profiles"] = "配置文件"
 L["Page.Reminders"] = "提示项"
-L["Page.CustomAnchors"] = "自定义锚点"
+L["Groups.CustomAnchors"] = "自定义锚点"
 
 -- Per-category page section headers
 L["Section.Tracking"] = "追踪"
@@ -484,13 +481,11 @@ L["Options.FelDomination.Desc"] = "如果邪能统御在冷却中，则正常召
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
-L["Options.PetDisplay"] = "宠物显示"
 L["Options.PetDisplay.ExpandedDesc"] = "将每个召唤宠物法术显示为单独的图标"
 
 -- ============================================================================
 -- OPTIONS: CONSUMABLE DISPLAY
 -- ============================================================================
-L["Options.ItemDisplay"] = "物品显示"
 L["Options.DisplayMode.IconOnly"] = "仅图标"
 L["Options.ItemDisplay.IconOnlyDesc"] = "显示数量最多的物品"
 L["Options.DisplayMode.Expanded"] = "展开"
@@ -656,7 +651,6 @@ L["Options.LockUnlock.Desc"] = "解锁后将显示锚点手柄，以便调整增
 L["Options.TestAppearance.Desc"] = "使用模拟数据显示选定的增益以预览外观。"
 L["Options.Test"] = "测试"
 L["Options.StopTest"] = "停止测试"
-L["Options.AnchorHint"] = "点击锚点以更新其对齐位置或坐标"
 L["Options.Lock"] = "锁定"
 L["Options.Unlock"] = "解锁"
 
@@ -755,9 +749,6 @@ L["Options.Min"] = "分钟"
 -- Content filter tooltip
 L["Content.ClickToFilter"] = "点击以按 %s 难度过滤"
 
--- Mover labels
-L["Mover.AnchorGrowth"] = "锚点 \194\183 增长方向 %s"
-L["Mover.AnchorGrowthFrame"] = "锚点 \194\183 增长方向 %s \194\183 > %s"
 
 -- Pet labels
 L["Pet.Revive"] = "复活宠物"

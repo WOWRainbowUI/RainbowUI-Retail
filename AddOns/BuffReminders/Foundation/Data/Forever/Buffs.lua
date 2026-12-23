@@ -371,53 +371,6 @@ local DRIVE_BY_ROW = {
     end,
 }
 
----@alias TrackingKind "profession"|"racial"|"class"
-
----@class TrackingSpell
----@field key string Choice key in defaults.trackingSpells[kind]
----@field spellID number
----@field kind TrackingKind
----@field form? number Stance spell that the cast needs. The game ends the tracking when the form ends
-
--- Minimap tracking spells, in the order of the fallback pick. The game allows one active tracking.
----@type TrackingSpell[]
-BR.TRACKING_SPELLS = {
-    { key = "herbs", spellID = 2383, kind = "profession" }, -- Find Herbs
-    { key = "minerals", spellID = 2580, kind = "profession" }, -- Find Minerals
-    { key = "treasure", spellID = 2481, kind = "racial" }, -- Find Treasure
-    { key = "beasts", spellID = 1494, kind = "class" }, -- Track Beasts
-    { key = "humanoids", spellID = 19883, kind = "class" }, -- Track Humanoids
-    { key = "undead", spellID = 19884, kind = "class" }, -- Track Undead
-    { key = "demons", spellID = 19878, kind = "class" }, -- Track Demons
-    { key = "elementals", spellID = 19880, kind = "class" }, -- Track Elementals
-    { key = "giants", spellID = 19882, kind = "class" }, -- Track Giants
-    { key = "dragonkin", spellID = 19879, kind = "class" }, -- Track Dragonkin
-    { key = "hidden", spellID = 19885, kind = "class" }, -- Track Hidden
-    { key = "humanoidsCat", spellID = 5225, kind = "class", form = 768 }, -- Track Humanoids (Druid), Cat Form
-    { key = "senseUndead", spellID = 5502, kind = "class" }, -- Sense Undead
-    { key = "senseDemons", spellID = 5500, kind = "class" }, -- Sense Demons
-}
-
----@type number[]
-local TRACKING_SPELL_IDS = {}
-for i, spell in ipairs(BR.TRACKING_SPELLS) do
-    TRACKING_SPELL_IDS[i] = spell.spellID
-end
-
----@type SubChoiceRow
-local TRACKING_ROW = {
-    pick = function()
-        local spellID = BR.Tracking.Pick()
-        if spellID then
-            return spellID, "player"
-        end
-        return nil
-    end,
-    others = function(_, _, spellID)
-        return BR.Tracking.Others(spellID)
-    end,
-}
-
 -- Spells have ranks, and every rank ID counts as the buff. Click-to-cast casts the
 -- first ID in spellID that the player knows, so each list starts with the highest rank.
 -- A raid buff lists its single-target ranks before its reagent group version.
@@ -440,6 +393,8 @@ local BUFF_TABLES = {
             castOnMissing = true,
             rangeCheck = "spell",
             groupCast = ARCANE_INTELLECT.groupCast,
+            castMemory = "soleCaster",
+            assumedDuration = 3600,
             chatRequestable = true,
         },
         Take("attackPower"),
@@ -456,6 +411,8 @@ local BUFF_TABLES = {
             castOnMissing = true,
             rangeCheck = "spell",
             groupCast = DIVINE_SPIRIT.groupCast,
+            castMemory = "soleCaster",
+            assumedDuration = 3600,
             -- A talent: only a priest who knows it sees the reminder.
             requiresKnownSpell = true,
         },
@@ -472,6 +429,8 @@ local BUFF_TABLES = {
             castOnMissing = true,
             rangeCheck = "spell",
             groupCast = MARK_OF_THE_WILD.groupCast,
+            castMemory = "soleCaster",
+            assumedDuration = 3600,
             chatRequestable = true,
         },
         Take("paladinBlessing"),
@@ -488,6 +447,8 @@ local BUFF_TABLES = {
             castOnMissing = true,
             rangeCheck = "spell",
             groupCast = POWER_WORD_FORTITUDE.groupCast,
+            castMemory = "soleCaster",
+            assumedDuration = 3600,
             chatRequestable = true,
         },
         {
@@ -632,6 +593,8 @@ local BUFF_TABLES = {
             name = L["Buff.WarlockArmor"],
             class = "WARLOCK",
             overlayText = L["Overlay.NoArmor"],
+            castMemory = "always",
+            assumedDuration = 1800,
         },
         Take("demonicSacrifice"),
         {
@@ -684,6 +647,8 @@ local BUFF_TABLES = {
             clickMacro = function(spellID)
                 return "/cast " .. (BR.GetSpellName(PreferredMageArmor() or spellID) or "")
             end,
+            castMemory = "always",
+            assumedDuration = 1800,
         },
         {
             spellID = {
@@ -709,6 +674,7 @@ local BUFF_TABLES = {
             name = L["Buff.HunterAspect"],
             class = "HUNTER",
             overlayText = L["Overlay.NoAspect"],
+            castMemory = "always",
         },
         {
             spellID = { 10952, 10951, 1006, 602, 7128, 588 },
@@ -716,6 +682,8 @@ local BUFF_TABLES = {
             name = L["Buff.InnerFire"],
             class = "PRIEST",
             overlayText = L["Overlay.NoInnerFire"],
+            castMemory = "always",
+            assumedDuration = 600,
         },
         {
             spellID = 25780,
@@ -725,6 +693,8 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoRighteousFury"],
             visibilityCondition = RighteousFuryWanted,
             infoTooltip = { title = L["Tooltip.TankOnly"], desc = L["Tooltip.RighteousFuryTank.Desc"] },
+            castMemory = "always",
+            assumedDuration = 1800,
         },
         Take("roguePoisons"),
         -- The stance bar shows Shadowform, and it stays readable in combat.
@@ -765,6 +735,8 @@ local BUFF_TABLES = {
             name = L["Buff.TrueshotAura"],
             class = "HUNTER",
             overlayText = L["Overlay.NoAura"],
+            castMemory = "soleCaster",
+            assumedDuration = 1800,
         },
         -- The stance bar stays readable in combat, so this reminder works there.
         {
@@ -1018,9 +990,7 @@ local BUFF_TABLES = {
             groupId = "weaponBuff",
             icons = { textures = { 134727, 135252 } }, -- Brilliant Wizard Oil, Dense Sharpening Stone
             consumableCategory = "weapon",
-            visibilityCondition = function(isAuraRestricted)
-                return not isAuraRestricted
-            end,
+            combatVisibility = "hideInCombat",
             disabledInCompetitivePvP = true,
         },
         {
@@ -1032,8 +1002,9 @@ local BUFF_TABLES = {
             groupId = "weaponBuff",
             icons = { textures = { 134727, 135252 } }, -- Brilliant Wizard Oil, Dense Sharpening Stone
             consumableCategory = "weapon",
-            visibilityCondition = function(isAuraRestricted)
-                return not isAuraRestricted and BR.GameContext.Equipment.HasOffHandWeapon()
+            combatVisibility = "hideInCombat",
+            visibilityCondition = function()
+                return BR.GameContext.Equipment.HasOffHandWeapon()
             end,
             disabledInCompetitivePvP = true,
         },
@@ -1119,27 +1090,7 @@ local BUFF_TABLES = {
             end,
             combatVisibility = BR.BuffGateSettings.RepairCombat,
         },
-        {
-            key = "tracking",
-            name = L["Buff.Tracking"],
-            spellID = TRACKING_SPELL_IDS,
-            icons = {
-                spells = { 2383, 2580, 1494 },
-                dynamic = function()
-                    local spellID = BR.Tracking.Pick()
-                    return spellID and BR.Icons.GetBuffTexture(spellID)
-                end,
-            },
-            overlayText = L["Overlay.NoTracking"],
-            subChoices = TRACKING_ROW,
-            clickSpell = function()
-                return BR.Tracking.Pick()
-            end,
-            customCheck = function()
-                return BR.Tracking.Pick() ~= nil and not BR.GameContext.Spells.IsTrackingActive()
-            end,
-            combatVisibility = "hideInCombat",
-        },
+        Take("tracking"),
     },
 }
 

@@ -386,8 +386,7 @@ L["Mover.SetPosition"] = "Définir la position"
 L["Mover.AnchorFrame"] = "Cadre d'ancrage"
 L["Mover.AnchorPoint"] = "Point d'ancrage"
 L["Mover.Apply"] = "Appliquer"
-L["Mover.BuffAnchor"] = "Ancre des buffs"
-L["Mover.DragTooltip"] = "Glisser pour déplacer\nCliquer pour ouvrir l'éditeur de coordonnées"
+L["Mover.DragTooltip"] = "Glisser pour déplacer"
 
 -- ============================================================================
 -- DISPLAY
@@ -413,8 +412,6 @@ L["Display.LoginFirstInstall"] =
 -- ============================================================================
 -- OPTIONS: NAVIGATION LABELS
 -- ============================================================================
-L["Tab.DisplayBehavior"] = "Affichage/Comportement"
-
 -- Sidebar groups
 L["Sidebar.AddonSettings"] = "Paramètres de l'addon"
 L["Sidebar.Buffs"] = "Buffs"
@@ -475,7 +472,7 @@ L["Page.Categories"] = "Catégories"
 L["ChatRequests.DialogTitle"] = "Demandes en discussion"
 L["Page.Profiles"] = "Profils"
 L["Page.Reminders"] = "Rappels"
-L["Page.CustomAnchors"] = "Ancres perso"
+L["Groups.CustomAnchors"] = "Ancres perso"
 
 -- Per-category page section headers
 L["Section.Tracking"] = "Suivi"
@@ -601,10 +598,9 @@ L["Options.FreeConsumables.Items"] = "Pierres de soins, runes d'augmentation per
 L["Options.Icons"] = "Icônes"
 L["Options.IconStyle"] = "Style d'icône"
 L["Options.IconStyle.Desc"] =
-    "Moderne : une bordure carrée plate. L'autre option : le cadre arrondi des boutons d'action du jeu. Non utilisé sur les buffs externes ni sur les boutons d'objets consommables."
+    "Moderne : une bordure carrée plate. L'autre option : le cadre arrondi des boutons d'action du jeu."
 L["Options.IconStyle.Modern"] = "Moderne"
 L["Options.IconStyle.Blizzard"] = "Blizzard"
-L["Options.IconStyle.Forever"] = "Forever"
 L["DisabledReason.IconStyleMasque"] =
     "Masque gère le style des icônes. Désactivez le groupe BuffReminders dans Masque pour utiliser ceci."
 L["DisabledReason.IconStyleNoArt"] =
@@ -682,13 +678,11 @@ L["Options.FelDomination.Desc"] = "Si Domination corrompue est en recharge, l'in
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
-L["Options.PetDisplay"] = "Affichage des familiers"
 L["Options.PetDisplay.ExpandedDesc"] = "Chaque sort d'invocation de familier avec sa propre icône"
 
 -- ============================================================================
 -- OPTIONS: CONSUMABLE DISPLAY
 -- ============================================================================
-L["Options.ItemDisplay"] = "Affichage des objets"
 L["Options.DisplayMode.IconOnly"] = "Icône seule"
 L["Options.ItemDisplay.IconOnlyDesc"] = "Affiche l'objet que vous avez en plus grand nombre"
 L["Options.DisplayMode.SubIcons"] = "Icônes d'alternatives"
@@ -810,8 +804,6 @@ L["BuffPanel.Blessing.AddBackup"] = "Ajouter un secours"
 L["DisabledReason.BlessSelfOnly"] = "Désactivé tant que « Me bénir seulement moi-même » est activé."
 L["DisabledReason.BlessingDefaults"] = "Toutes les classes utilisent leurs valeurs par défaut."
 L["BuffPanel.BlessSelfOnly"] = "Me bénir seulement moi-même"
-L["BuffPanel.Tracking.Hint"] =
-    "Choisissez les pistages que le rappel peut proposer. Il propose le dernier que vous avez lancé. Un seul pistage peut être actif, et tout pistage actif masque le rappel."
 L["BuffPanel.Tracking.Profession"] = "Métier"
 L["BuffPanel.Tracking.Racial"] = "Racial"
 L["BuffPanel.PaladinAura.Hint"] = "Une aura de résistance compte toujours."
@@ -956,7 +948,6 @@ L["Options.TestAppearance.Desc"] =
     "Affiche les buffs choisis avec de fausses valeurs pour prévisualiser leur apparence."
 L["Options.Test"] = "Test"
 L["Options.StopTest"] = "Arrêter le test"
-L["Options.AnchorHint"] = "Cliquez sur une ancre pour modifier son point d'ancrage ou ses coordonnées"
 L["Options.Lock"] = "Verrouiller"
 L["Options.Unlock"] = "Déverrouiller"
 
@@ -1139,8 +1130,6 @@ L["DimensionLink.Unlink"] = "Délier largeur et hauteur"
 L["DimensionLink.Desc"] = "Une fois liées, modifier l'une met à jour les deux."
 
 -- Mover labels
-L["Mover.AnchorGrowth"] = "Ancre · Croissance %s"
-L["Mover.AnchorGrowthFrame"] = "Ancre · Croissance %s · > %s"
 -- Anchor dropdown: owner (Blizzard, Cell, ...) and role. French puts the role first.
 L["Mover.AnchorFrameEntry"] = "%2$s (%1$s)"
 L["Mover.UnitFrameEntry"] = "%s (%s)"
