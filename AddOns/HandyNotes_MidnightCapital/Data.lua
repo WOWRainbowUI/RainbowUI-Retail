@@ -41,6 +41,20 @@ ns.nodes = {
     [45205560] = { title = L.NODE_CRAFTING_ORDERS_TITLE, category = "professions", icon = "crafting_orders", desc = L.NODE_CRAFTING_ORDERS_DESC, npc = L.NPC_CONSORTIUM_CLERK },
     [44706020] = { title = L.NODE_FISHING_TITLE, category = "professions", icon = "fishing", desc = L.NODE_FISHING_DESC, npc = L.NPC_FISHING_MASTER },
     [56306970] = { title = L.NODE_COOKING_TITLE, category = "professions", icon = "cook", desc = L.NODE_COOKING_DESC, npc = L.NPC_SYLANN },
+
+    -- Primary profession trainers in the Bazaar. skillLine is the base profession,
+    -- used by the "only my professions" option.
+    [46985207] = { title = L.NODE_ALCHEMY_TRAINER_TITLE, category = "professions", icon = "alchemy", npc = L.NPC_ALCHEMY_TRAINER, skillLine = 171 },
+    [43745186] = { title = L.NODE_BLACKSMITHING_TRAINER_TITLE, category = "professions", icon = "blacksmithing", npc = L.NPC_BLACKSMITHING_TRAINER, skillLine = 164 },
+    [47915390] = { title = L.NODE_ENCHANTING_TRAINER_TITLE, category = "professions", icon = "enchanting", npc = L.NPC_ENCHANTING_TRAINER, skillLine = 333 },
+    [43615406] = { title = L.NODE_ENGINEERING_TRAINER_TITLE, category = "professions", icon = "engineering", npc = L.NPC_ENGINEERING_TRAINER, skillLine = 202 },
+    [48205152] = { title = L.NODE_HERBALISM_TRAINER_TITLE, category = "professions", icon = "herbalism", npc = L.NPC_HERBALISM_TRAINER, skillLine = 182 },
+    [46815173] = { title = L.NODE_INSCRIPTION_TRAINER_TITLE, category = "professions", icon = "inscription", npc = L.NPC_INSCRIPTION_TRAINER, skillLine = 773 },
+    [48135500] = { title = L.NODE_JEWELCRAFTING_TRAINER_TITLE, category = "professions", icon = "jewelcrafting", npc = L.NPC_JEWELCRAFTING_TRAINER, skillLine = 755 },
+    [43215579] = { title = L.NODE_LEATHERWORKING_TRAINER_TITLE, category = "professions", icon = "leatherworking", npc = L.NPC_LEATHERWORKING_TRAINER, skillLine = 165 },
+    [42685284] = { title = L.NODE_MINING_TRAINER_TITLE, category = "professions", icon = "mining", npc = L.NPC_MINING_TRAINER, skillLine = 186 },
+    [43275559] = { title = L.NODE_SKINNING_TRAINER_TITLE, category = "professions", icon = "skinning", npc = L.NPC_SKINNING_TRAINER, skillLine = 393 },
+    [48145408] = { title = L.NODE_TAILORING_TRAINER_TITLE, category = "professions", icon = "tailoring", npc = L.NPC_TAILORING_TRAINER, skillLine = 197 },
 }
 
 return ns

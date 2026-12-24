@@ -1,3 +1,10 @@
+## 1.2.0 - Profession Trainers
+
+- Added the 11 primary profession trainers in the Bazaar.
+- The map shows only the trainers of your learned professions by default.
+- Added an "Only trainers for my professions" option to the settings and the world map menu.
+- Added missing translations for the Professions Area map node.
+
 ## 1.1.3 - WoW 12.1.7 Compatibility
 
 - Updated compatibility for WoW 12.1.7.

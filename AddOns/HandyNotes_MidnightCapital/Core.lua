@@ -41,6 +41,15 @@ function Core:OnEnable()
     if ns.InitializeWorldMapOptions then
         ns.InitializeWorldMapOptions()
     end
+
+    self:RegisterEvent("SKILL_LINES_CHANGED", "OnSkillLinesChanged")
+    self:OnSkillLinesChanged()
+end
+
+function Core:OnSkillLinesChanged()
+    if ns.UpdateLearnedProfessions() then
+        self:Refresh()
+    end
 end
 
 function Core:Refresh()
