@@ -11,6 +11,7 @@ The addon is built around an adapter-driven registry. Cooldowns are discovered b
 ## What it supports
 
 - Action bars, including optional stance-bar styling, charge cooldowns, and assisted combat actions. Stance buttons always use the static Action Bars text color rather than threshold colors.
+- Blizzard's pet bar, with the Action Bars settings and threshold colors (optional).
 - Nameplate auras.
 - Blizzard and third-party unit frames.
 - CooldownManager viewers.

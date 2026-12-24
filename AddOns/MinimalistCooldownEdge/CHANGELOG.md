@@ -1,3 +1,10 @@
+## 4.8.0 - Aura Stack Fix and Pet Bar Cooldowns
+
+- Fixed buff and debuff icons showing the stack count of a previous aura in combat.
+- Fixed stack counts staying hidden on nameplates and unit frames after turning off Hide Stack Text.
+- Added pet bar cooldown styling with the Action Bars settings and threshold colors.
+- Added an Action Bars option to turn off pet bar styling.
+
 ## 4.7.9 - Target and Focus Debuff Rows
 
 - Added a Unit Frames option for a dedicated debuff row directly below Blizzard's target and focus frames.

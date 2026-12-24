@@ -69,14 +69,38 @@ local function GetKnownBlizzardButtonFamily(button)
     return nil
 end
 
-local function IsStanceButtonStylingEnabled()
+local function GetActionbarToggle(key, default)
     local profile = MCE.db and MCE.db.profile
     local categories = profile and profile.categories
     local config = categories and categories[CATEGORY.Actionbar]
-    if config and config.stanceButtonEnabled ~= nil then
-        return config.stanceButtonEnabled == true
+    if config and config[key] ~= nil then
+        return config[key] == true
     end
-    return C.Defaults.Actionbar.StanceButtonEnabled == true
+    return default == true
+end
+
+-- ElvUI and Dominos move Blizzard's pet buttons onto their own bars, which
+-- have dedicated adapters.
+local function IsOnBlizzardPetBar(button)
+    local petBar = _G.PetActionBar
+    local current = button
+    for _ = 1, 3 do
+        if not current or MCE:IsForbidden(current) then return false end
+        if petBar and current == petBar then return true end
+        current = current.GetParent and current:GetParent() or nil
+    end
+    return false
+end
+
+local function IsSubtypeAllowed(button, subtype)
+    if subtype == ACTIONBAR_FRAME_TYPE.StanceButton then
+        return GetActionbarToggle("stanceButtonEnabled", C.Defaults.Actionbar.StanceButtonEnabled)
+    end
+    if subtype == ACTIONBAR_FRAME_TYPE.PetButton then
+        return GetActionbarToggle("petButtonEnabled", C.Defaults.Actionbar.PetButtonEnabled)
+            and IsOnBlizzardPetBar(button)
+    end
+    return true
 end
 
 function Adapter:OnEnable()
@@ -86,10 +110,7 @@ end
 
 local function RegisterButton(button, subtype)
     if not button or MCE:IsForbidden(button) or IsDominosManagedButton(button) or IsBT4ManagedButton(button) then return end
-    if subtype == ACTIONBAR_FRAME_TYPE.StanceButton
-       and not IsStanceButtonStylingEnabled() then
-        return
-    end
+    if not IsSubtypeAllowed(button, subtype) then return end
 
     for _, key in ipairs(AB.CooldownKeys) do
         local cd = button[key]
@@ -147,17 +168,14 @@ function Adapter:TryClaim(cooldown)
 
     local family = GetKnownBlizzardButtonFamily(parent)
     local subtype = family and family.subtype or nil
-    if subtype == ACTIONBAR_FRAME_TYPE.StanceButton
-       and not IsStanceButtonStylingEnabled() then
-        return nil
-    end
+    if not IsSubtypeAllowed(parent, subtype) then return nil end
 
     if hasAction then
         RegisterButton(parent, subtype)
         return CATEGORY.Actionbar, subtype
     end
 
-    -- Special Blizzard buttons such as StanceButton1..10 own a standard
+    -- Special Blizzard buttons (StanceButton1..10, PetActionButton1..10) own a standard
     -- cooldown member but do not expose the numeric action slot or secure
     -- action type used by ordinary action buttons. Restrict this fallback to
     -- the exact configured Blizzard globals so unrelated cooldown owners are
