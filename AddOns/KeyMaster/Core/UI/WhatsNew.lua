@@ -33,12 +33,12 @@ local function setWhatsNewContent(parent)
                 <br/>
                 <h2>|cff]]..h2Color..[[Updates:|r</h2>
                 <br/>
-                <p>]]..textBullet..[[Updated to interface 120105</p>
+                <p>]]..textBullet..[[None</p>
                 <br/>
                 <br/>
                 <h2>|cff]]..h2Color..[[Fixes:|r</h2>
                 <br/>
-                <p>]]..textBullet..[[None</p>
+                <p>]]..textBullet..[[Fixed issue brought up by github user icey2488 regarding a lua error for players without a keystone getting one from vendor.</p>
                 <br/>
                 <br/>
                 <h2>|cff]]..h2Color..[[Known Bugs/Issues:|r</h2>
@@ -54,6 +54,13 @@ local function setWhatsNewContent(parent)
         </html>
         ]]
     whatsNewContent:SetHyperlinksEnabled(true)
+    if GetLocale() == "zhTW" then
+        markupText = markupText:gsub("Fixed issue brought up by github user icey2488 regarding a lua error for players without a keystone getting one from vendor%.", "修正 GitHub 使用者 icey2488 回報：沒有鑰石的玩家向商人取得鑰石時發生的 Lua 錯誤。")
+        markupText = markupText:gsub(">None<", ">無<")
+    elseif GetLocale() == "zhCN" then
+        markupText = markupText:gsub("Fixed issue brought up by github user icey2488 regarding a lua error for players without a keystone getting one from vendor%.", "修复 GitHub 用户 icey2488 反馈：没有钥石的玩家从商人处获取钥石时发生的 Lua 错误。")
+        markupText = markupText:gsub(">None<", ">无<")
+    end
     whatsNewContent:SetText(markupText)
 
     -- doesn't work as intended at the moment.
