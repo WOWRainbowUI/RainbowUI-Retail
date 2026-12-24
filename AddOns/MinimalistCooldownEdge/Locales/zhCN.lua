@@ -340,3 +340,8 @@ L["Buff Placement"] = "增益效果位置"
 L["Follow Blizzard's Setting"] = "跟随暴雪设置"
 L["Always Above the Frame"] = "始终位于框体上方"
 L["Below Debuffs"] = "减益效果下方"
+
+-- 補齊英文回退缺漏
+L["Shackled"] = "Shackled"
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% 为完全透明，100% 为完全变暗。Shackled 使用暴雪默认的冷却转圈，此选项只调整其深浅。"
+L["SHACKLED_DESC"] = "设置 Shackled 敌方控制追踪图标的冷却样式。Shackled 自行绘制剩余时间文字；MiniCE 接管字体、大小、颜色及冷却转圈。"

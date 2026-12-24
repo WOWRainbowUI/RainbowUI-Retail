@@ -390,3 +390,8 @@ L["Buff Placement"] = "增益效果位置"
 L["Follow Blizzard's Setting"] = "跟隨暴雪設定"
 L["Always Above the Frame"] = "固定在框架上方"
 L["Below Debuffs"] = "減益效果下方"
+
+-- 補齊英文回退缺漏
+L["Shackled"] = "Shackled"
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% 為完全透明，100% 為完全變暗。Shackled 使用暴雪預設的冷卻掃掠，此選項只調整其深淺。"
+L["SHACKLED_DESC"] = "設定 Shackled 敵方控場追蹤圖示的冷卻樣式。Shackled 自行繪製剩餘時間文字；MiniCE 接管字體、大小、顏色及冷卻掃掠。"
