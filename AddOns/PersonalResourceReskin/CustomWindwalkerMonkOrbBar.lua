@@ -1,3 +1,4 @@
+local UpdateChi   -- set further down; the colour settings call it
 -- Ensure DB is initialized before any usage
 CustomWindwalkerMonkOrbBarDB = CustomWindwalkerMonkOrbBarDB or {
     x = 0, y = -120, orbWidth = 24, orbHeight = 24, locked = false,
@@ -427,7 +428,7 @@ end
 CreateOrbs()
 
 local lastMaxChi = GetMaxChi()
-local function UpdateChi()
+UpdateChi = function()
     local current = UnitPower("player", CHI_TYPE)
     local maxChi = GetMaxChi()
     if maxChi ~= lastMaxChi then

@@ -57,7 +57,7 @@ local function HideBlizzardAltBar()
     if not bar.__ccmBrewHidden then
         bar.__ccmBrewHidden = true
         hooksecurefunc(bar, "Show", function(self)
-            if IsBrewmasterMonk() then
+            if IsBrewmasterMonk() and not (CustomBrewmasterStaggerBarDB and CustomBrewmasterStaggerBarDB.enabled == false) then
                 self:Hide()
                 self:SetAlpha(0)
             end
@@ -534,8 +534,8 @@ local function RegisterEditMode()
         texDropdown[i] = { label = name, value = name }
     end
 
-    LibEditMode:AddFrameSettings(barFrame, {
-        -- 寬度
+    local settings = {
+        -- Width
         {
             kind = LibEditMode.SettingType.Slider,
             name = "計量條寬度",
@@ -812,7 +812,40 @@ local function RegisterEditMode()
             end,
             minValue = -100, maxValue = 100, valueStep = 1,
         },
-    })
+    }
+    LibEditMode:AddFrameSettings(barFrame, settings)
+    -- the same settings are shown in /prr (Options_Main.lua)
+    if _G.PRR_StaggerBarSettings then _G.PRR_StaggerBarSettings(settings) end
+end
+
+-- for the /prr menu -------------------------------------------------------
+_G.PRR_StaggerBarRefresh = function()
+    EvaluateVisibility()
+    if barFrame then RefreshTextSettings() end
+end
+-- place, measured from the middle of the screen; with x, y: move it there
+_G.PRR_StaggerBarPos = function(x, y)
+    if not barFrame then return nil end
+    if x and y then
+        if InCombatLockdown() then return end
+        local db = GetSavedDB()
+        local pos = { point = "CENTER", x = x, y = y }
+        db.position = pos
+        local layout = LibEditMode and LibEditMode.GetActiveLayoutName and LibEditMode:GetActiveLayoutName()
+        if layout then
+            db.layoutPositions = db.layoutPositions or {}
+            db.layoutPositions[layout] = { point = "CENTER", x = x, y = y }
+        end
+        if not db.anchorToPRD then
+            barFrame:ClearAllPoints()
+            barFrame:SetPoint("CENTER", UIParent, "CENTER", x, y)
+        end
+        return
+    end
+    local cx, cy = barFrame:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    if not cx or not ux then return nil end
+    return math.floor(cx - ux + 0.5), math.floor(cy - uy + 0.5)
 end
 ------------------------------------------------------------
 -- Show/hide logic
@@ -824,8 +857,18 @@ EvaluateVisibility = function()
         return
     end
 
-    -- Don't show when mounted (unless user disabled the check)
     local db = GetSavedDB()
+    if db.enabled == false then
+        if barFrame then barFrame:Hide() end
+        local alt = _G.PersonalResourceDisplayFrame and _G.PersonalResourceDisplayFrame.AlternatePowerBar
+        if blizzBarHidden and alt and not InCombatLockdown() then
+            RestoreBlizzardAltBar()
+            alt:Show()
+        end
+        return
+    end
+
+    -- Don't show when mounted (unless user disabled the check)
     if db.hideWhenMounted ~= false and type(IsMounted) == "function" and IsMounted() then
         if barFrame then barFrame:Hide() end
         return

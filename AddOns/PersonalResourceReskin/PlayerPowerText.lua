@@ -31,17 +31,6 @@ local defaults = {
 }
 
 -- SavedVariables
--- DEBUG: log what was loaded from SavedVariables BEFORE CopyDefaults touches it
---[[
-do
-    local existing = rawget(_G, "PlayerPowerTextDB")
-    if type(existing) == "table" then
-        print(string.format("|cffff8800[PPT DEBUG]|r SV loaded: fontSize=%s (type=%s)", tostring(existing.fontSize), type(existing.fontSize)))
-    else
-        print(string.format("|cffff8800[PPT DEBUG]|r SV NOT LOADED (PlayerPowerTextDB is %s) — TOC SavedVariables may be broken", type(existing)))
-    end
-end
---]]
 PlayerPowerTextDB = PlayerPowerTextDB or {}
 
 local function CopyDefaults(dest, src)
@@ -55,31 +44,18 @@ local function CopyDefaults(dest, src)
     end
 end
 CopyDefaults(PlayerPowerTextDB, defaults)
--- print(string.format("|cffff8800[PPT DEBUG]|r After CopyDefaults: fontSize=%s", tostring(PlayerPowerTextDB.fontSize)))
-
--- Trap any subsequent overwrite of PlayerPowerTextDB.fontSize
+-- WoW puts your saved settings in place only after this file has run: fill in
+-- anything they don't have yet once they are there
 do
-    local realDB = PlayerPowerTextDB
-    local proxy = setmetatable({}, {
-        __index = realDB,
-        __newindex = function(t, k, v)
-            if k == "fontSize" then
-                local old = rawget(realDB, "fontSize")
-                if old ~= v then
-                    print(string.format("|cffff0000[PPT TRAP]|r fontSize change: %s -> %s", tostring(old), tostring(v)))
-                    print(debugstack(2, 5, 0))
-                end
-            end
-            rawset(realDB, k, v)
-        end,
-        __pairs = function() return pairs(realDB) end,
-    })
-    -- Note: replacing the global with a proxy table breaks SavedVariables persistence
-    -- because WoW serializes _G.PlayerPowerTextDB by table identity. So instead of
-    -- using a proxy, we'll just hook the slash command path with explicit logging.
-    -- (Proxy disabled — keeping realDB as the global.)
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("ADDON_LOADED")
+    f:SetScript("OnEvent", function(self, _, name)
+        if name ~= "PersonalResourceReskin" then return end
+        self:UnregisterEvent("ADDON_LOADED")
+        if type(PlayerPowerTextDB) ~= "table" then PlayerPowerTextDB = {} end
+        CopyDefaults(PlayerPowerTextDB, defaults)
+    end)
 end
-
 
 -- Deferred: frames may not exist at load time
 local prd, powerBar, text
@@ -266,7 +242,14 @@ function UpdatePowerText()
         end
     end
 
-    if db.textFormat == "percent" and pct then
+    -- hidden numbers (combat): the game gives the percent itself
+    local hasPct = pct ~= nil
+    if not hasPct and UnitPowerPercent and CurveConstants then
+        local ok, v = pcall(UnitPowerPercent, "player", powerType or (UnitPowerType("player")), true, CurveConstants.ScaleTo100)
+        if ok and type(v) == "number" then pct, hasPct = v, true end
+    end
+
+    if db.textFormat == "percent" and hasPct then
         text:SetFormattedText("%.0f%%", pct)
     elseif db.textFormat == "currentmax" and type(cur) == "number" and type(max) == "number" then
         if type(AbbreviateNumbers) == "function" then
@@ -280,7 +263,7 @@ function UpdatePowerText()
         else
             text:SetFormattedText("%d", cur)
         end
-    elseif db.textFormat == "both" and type(cur) == "number" and type(max) == "number" and pct then
+    elseif db.textFormat == "both" and type(cur) == "number" and type(max) == "number" and hasPct then
         -- Show both current/max and percent
         if type(AbbreviateNumbers) == "function" then
             text:SetText(AbbreviateNumbers(cur) .. " / " .. AbbreviateNumbers(max) .. " (" .. string.format("%.0f%%", pct) .. ")")
@@ -394,7 +377,7 @@ sizeSlider:SetValueStep(1)
 sizeSlider:SetObeyStepOnDrag(true)
 do
     local txt = _G["PlayerPowerText_SizeSliderText"]
-    if txt then txt:SetText("Font Size") end
+    if txt then txt:SetText("字體大小") end
     local low = _G["PlayerPowerText_SizeSliderLow"]
     local high = _G["PlayerPowerText_SizeSliderHigh"]
     if low then low:SetText("8") end
@@ -456,9 +439,9 @@ formatDropdown:SetPoint("TOPLEFT", formatLabel, "BOTTOMLEFT", 0, -8)
 UIDropDownMenu_SetWidth(formatDropdown, 160)
 
 local FORMAT_CHOICES = {
-    { key = "currentmax", label = "Current / Max" },
+    { key = "currentmax", label = "目前數值 / 最大值" },
     { key = "current", label = "Current Only" },
-    { key = "percent", label = "Percent" },
+    { key = "percent", label = "百分比" },
 }
 
 

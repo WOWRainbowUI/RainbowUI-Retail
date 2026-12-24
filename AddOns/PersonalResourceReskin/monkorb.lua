@@ -498,7 +498,20 @@ local function UpdateOrbs()
     local numOrbs = (db and db.MonkOrbTracker_numOrbs) or DEFAULT_NUM_ORBS
     bar:SetMinMaxValues(0, numOrbs)
     local count = GetOrbCount()
-    bar:SetValue(count or 0)
+    -- 12.2: in combat the orb count is hidden and a bar refuses it from addon
+    -- code; then the number is shown on the bar instead (text may be hidden)
+    local text = bar.countText
+    if pcall(bar.SetValue, bar, count or 0) then
+        if text then text:Hide() end
+    else
+        bar:SetValue(0)
+        if not text then
+            text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+            bar.countText = text
+        end
+        text:SetShown(pcall(text.SetText, text, count))
+    end
     UpdateTicks(numOrbs)
     MonkOrbTracker:Show()
 end

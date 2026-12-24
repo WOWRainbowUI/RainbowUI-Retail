@@ -2413,9 +2413,9 @@ SlashCmdList["PRR"] = function(msg)
         return
     end
     if type(InterfaceOptionsFrame_OpenToCategory) == "function" then
-        pcall(InterfaceOptionsFrame_OpenToCategory, "Personal Resource Reskin Plus")
-        pcall(InterfaceOptionsFrame_OpenToCategory, "Personal Resource Reskin Plus")
+        pcall(InterfaceOptionsFrame_OpenToCategory, "個人資源條")
+        pcall(InterfaceOptionsFrame_OpenToCategory, "個人資源條")
     elseif Settings and Settings.OpenToCategory then
-        pcall(Settings.OpenToCategory, "Personal Resource Reskin Plus")
+        pcall(Settings.OpenToCategory, "個人資源條")
     end
 end

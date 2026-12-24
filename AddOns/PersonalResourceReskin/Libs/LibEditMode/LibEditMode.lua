@@ -13,7 +13,6 @@ lib.frameCallbacks = lib.frameCallbacks or {}
 lib.frameDefaults = lib.frameDefaults or {}
 lib.frameSettings = lib.frameSettings or {}
 lib.frameButtons = lib.frameButtons or {}
-lib.hiddenFrames = lib.hiddenFrames or {}
 
 lib.anonCallbacksEnter = lib.anonCallbacksEnter or {}
 lib.anonCallbacksExit = lib.anonCallbacksExit or {}
@@ -55,27 +54,15 @@ local function resetDialogs()
 end
 
 local function resetSelection()
-	local inCombat = InCombatLockdown()
 	for frame, selection in next, lib.frameSelections do
 		if selection.isSelected then
-			if not inCombat then
-				frame:SetMovable(false)
-			end
+			frame:SetMovable(false)
 		end
 
-		local frameName = selection.system.GetSystemName()
-		if not lib.isEditing or lib.hiddenFrames[frameName] then
+		if not lib.isEditing then
 			selection:Hide()
 			selection.isSelected = false
-			if lib.isEditing and lib.hiddenFrames[frameName] then
-				if not inCombat then
-					frame:Hide()
-				end
-			end
 		else
-			if not inCombat then
-				frame:Show()
-			end
 			selection:ShowHighlighted()
 		end
 	end
@@ -348,35 +335,13 @@ function lib:AddFrame(frame, callback, default, name)
 	lib.frameDefaults[frame] = default
 
 	if not internal.dialog then
-		if internal.CreateDialog then
-			internal.dialog = internal:CreateDialog()
-			internal.dialog:HookScript("OnHide", function()
-				resetSelection()
-			end)
+		internal.dialog = internal:CreateDialog()
+		internal.dialog:HookScript("OnHide", function()
+			resetSelection()
+		end)
 
-			if not isManagerHooked then
-				hookManager()
-			end
-		elseif not lib._deferredDialogInit then
-			lib._deferredDialogInit = true
-			local initFrame = CreateFrame("Frame")
-			initFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-			initFrame:RegisterEvent("ADDON_LOADED")
-			initFrame:SetScript("OnEvent", function(self)
-				if internal.CreateDialog and not internal.dialog then
-					internal.dialog = internal:CreateDialog()
-					internal.dialog:HookScript("OnHide", function()
-						resetSelection()
-					end)
-					if not isManagerHooked then
-						hookManager()
-					end
-				end
-				if internal.dialog then
-					self:UnregisterAllEvents()
-					self:SetScript("OnEvent", nil)
-				end
-			end)
+		if not isManagerHooked then
+			hookManager()
 		end
 	end
 end
@@ -654,45 +619,6 @@ Returns:
 --]]
 function lib:GetFrameDefaultPosition(frame)
 	return lib.frameDefaults[frame]
-end
-
-function lib:SetFrameEditModeHidden(frameName, hidden)
-	if hidden then
-		lib.hiddenFrames[frameName] = true
-	else
-		lib.hiddenFrames[frameName] = nil
-	end
-	for frame, selection in next, lib.frameSelections do
-		if selection.system.GetSystemName() == frameName then
-			if hidden or not lib.isEditing then
-				selection:Hide()
-				selection.isSelected = false
-				frame:Hide()
-				resetDialogs()
-			else
-				frame:Show()
-				selection:ShowHighlighted()
-			end
-			break
-		end
-	end
-end
-
-function lib:IsFrameEditModeHidden(frameName)
-	return not not lib.hiddenFrames[frameName]
-end
-
-function lib:GetRegisteredFrames()
-	local frames = {}
-	for frame, selection in next, lib.frameSelections do
-		table.insert(frames, {
-			frame = frame,
-			name = selection.system.GetSystemName(),
-			selection = selection,
-		})
-	end
-	table.sort(frames, function(a, b) return a.name < b.name end)
-	return frames
 end
 
 function internal:TriggerCallback(frame, ...)

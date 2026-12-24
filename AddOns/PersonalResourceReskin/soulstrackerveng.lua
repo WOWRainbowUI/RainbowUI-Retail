@@ -94,6 +94,12 @@ local SoulsTrackerVengOptions = {
             set = function(_, val)
                 set({"enabled"}, val)
                 SoulsTrackerVengFrame:SetShown(val)
+                if val then
+                    -- start updating again (it was stopped when turned off)
+                    SoulsTrackerVengFrame:GetScript("OnEvent")(SoulsTrackerVengFrame, "PLAYER_ENTERING_WORLD")
+                else
+                    SoulsTrackerVengFrame:SetScript("OnUpdate", nil)
+                end
             end,
         },
         bgColor = {
@@ -357,6 +363,192 @@ local function GetSoulCount()
     return count
 end
 
+
+-- 12.2: the soul count is a hidden ("secret") number in combat and a status
+-- bar refuses it from addon code. Then the bar is drawn as one piece per
+-- soul, each shown or hidden by a game curve (the hidden number is never
+-- read). If the game refuses that too, the number is shown as text.
+local ShowSoulCount
+local SoulDiag = { path = "無", err = {} }
+local segs, segCurves = {}, {}
+local function SegCurve(i)
+    if segCurves[i] ~= nil then return segCurves[i] end
+    local cv = false
+    if C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType then
+        local ok, c = pcall(C_CurveUtil.CreateCurve)
+        if ok and c then
+            local ok2 = pcall(function()
+                c:SetType(Enum.LuaCurveType.Step)
+                c:AddPoint(0, 0)
+                c:AddPoint(i - 0.5, 1)
+            end)
+            if ok2 then cv = c end
+        end
+    end
+    segCurves[i] = cv
+    return cv
+end
+
+local function HideSegs()
+    for _, t in ipairs(segs) do t:Hide() end
+end
+
+local function CountText()
+    if not bar.countText then
+        bar.countText = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        bar.countText:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    end
+    return bar.countText
+end
+
+local function ShowBySegments(count, numSouls)
+    local w = bar:GetWidth()
+    if not w or w <= 0 then return false end
+    local fill = bar:GetStatusBarTexture()
+    local texPath = fill and fill.GetTexture and fill:GetTexture()
+    local r, g, b, a = bar:GetStatusBarColor()
+    for i = 1, numSouls do
+        local cv = SegCurve(i)
+        if not cv then return false end
+        local t = segs[i]
+        if not t then
+            t = bar:CreateTexture(nil, "ARTWORK")
+            segs[i] = t
+        end
+        if texPath then t:SetTexture(texPath) else t:SetColorTexture(1, 1, 1, 1) end
+        t:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * w / numSouls, 0)
+        t:SetSize(w / numSouls, bar:GetHeight())
+        local ok, alpha = pcall(cv.Evaluate, cv, count)
+        if not ok then SoulDiag.err.evaluate = tostring(alpha); return false end
+        local ok2, e2 = pcall(t.SetAlpha, t, alpha)
+        if not ok2 then SoulDiag.err.alpha = tostring(e2); return false end
+        t:Show()
+    end
+    for i = numSouls + 1, #segs do segs[i]:Hide() end
+    return true
+end
+
+ShowSoulCount = function(count, numSouls)
+    SoulDiag.secret = issecretvalue and issecretvalue(count) or false
+    SoulDiag.isnil = (count == nil)
+    -- normal numbers: the status bar as before
+    local ok, e = pcall(bar.SetValue, bar, count)
+    if ok then
+        SoulDiag.path = "狀態條"
+        HideSegs()
+        if bar.countText then bar.countText:Hide() end
+        return
+    end
+    SoulDiag.err.setvalue = tostring(e)
+    bar:SetValue(0)
+    if ShowBySegments(count, numSouls) then
+        SoulDiag.path = "分段（曲線）"
+        if bar.countText then bar.countText:Hide() end
+        return
+    end
+    HideSegs()
+    local fs = CountText()
+    local ok3, e3 = pcall(fs.SetText, fs, count)
+    if ok3 then fs:Show(); SoulDiag.path = "數字文字" else fs:Hide(); SoulDiag.path = "未繪製"; SoulDiag.err.text = tostring(e3) end
+end
+
+-- 12.2: the game fills the bar itself. An aura container with one slot for the
+-- Soul Fragments buff covers the bar; its stacks (= souls) drive a fill bar.
+-- Made out of combat only (the game doesn't allow it in a fight); until then,
+-- and on older clients, the bar is drawn as before.
+local SOUL_AURA_ID = 203981
+local soulBox, soulBoxLook
+local function SoulLook(db, numSouls)
+    local w = bar:GetWidth()
+    if issecretvalue and issecretvalue(w) then w = 0 end
+    w = math.floor((w or 0) + 0.5)
+    local function C(c) return type(c) == "table" and table.concat({ c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1 }, ",") or "-" end
+    return table.concat({ tostring(db and db.SoulsTrackerVeng_fillingTexture), C(db and db.SoulsTrackerVeng_segmentGradientStart),
+        C(db and db.SoulsTrackerVeng_segmentGradientEnd), tostring(numSouls), tostring(w) }, "|")
+end
+local function SoulBox(db, numSouls)
+    if (select(4, GetBuildInfo()) or 0) < 120200 or not C_AuraContainerUtil then return nil end
+    local look = SoulLook(db, numSouls)
+    if soulBox ~= nil and (soulBoxLook == look or InCombatLockdown()) then return soulBox end
+    if InCombatLockdown() then return nil end
+    -- new look or number of souls: the old one is locked by the game, make a fresh one
+    if soulBox then pcall(soulBox.SetEnabled, soulBox, false); pcall(soulBox.Hide, soulBox) end
+    soulBox, soulBoxLook = false, look
+    if C_AddOns and C_AddOns.IsAddOnLoaded and not C_AddOns.IsAddOnLoaded("Blizzard_AuraContainer") then
+        pcall(C_AddOns.LoadAddOn, "Blizzard_AuraContainer")
+    end
+    local ok, box = pcall(CreateFrame, "AuraContainer", nil, bar, "CustomAuraContainerTemplate")
+    if not ok or not box or type(box.AddAuraSlot) ~= "function" then return false end
+    box:SetAllPoints(bar)
+    local fillOK = false
+    local okSlot = pcall(box.AddAuraSlot, box, "souls", "HELPFUL", {
+        candidateFilters = { includeSpellIDs = { [SOUL_AURA_ID] = true } },
+        initializeFrame = function(button)
+            pcall(button.SetMouseClickEnabled, button, false)
+            pcall(button.SetMouseMotionEnabled, button, false)
+            button:ClearAllPoints()
+            button:SetAllPoints(box)
+            local sb = CreateFrame("StatusBar", nil, button)
+            sb:SetAllPoints(button)
+            local texName = db and db.SoulsTrackerVeng_fillingTexture or "Blizzard"
+            sb:SetStatusBarTexture(LSM and LSM:Fetch("statusbar", texName) or "Interface\\TARGETINGFRAME\\UI-StatusBar")
+            sb:SetStatusBarColor(unpack(SOUL_COLOR))
+            local g1, g2 = db and db.SoulsTrackerVeng_segmentGradientStart, db and db.SoulsTrackerVeng_segmentGradientEnd
+            local tex = sb:GetStatusBarTexture()
+            if g1 and g2 and tex and tex.SetGradient then
+                tex:SetGradient("HORIZONTAL", CreateColor(g1[1], g1[2], g1[3], g1[4]), CreateColor(g2[1], g2[2], g2[3], g2[4]))
+            end
+            -- the dividers again, above the fill
+            local w = bar:GetWidth()
+            if issecretvalue and issecretvalue(w) then w = 0 end
+            for i = 1, (w > 0 and numSouls or 1) - 1 do
+                local t = sb:CreateTexture(nil, "OVERLAY")
+                t:SetColorTexture(0, 0, 0, 1)
+                t:SetPoint("TOP", sb, "TOPLEFT", i * w / numSouls, 0)
+                t:SetPoint("BOTTOM", sb, "BOTTOMLEFT", i * w / numSouls, 0)
+                t:SetWidth(2)
+            end
+            fillOK = pcall(button.SetApplicationBar, button, sb, { minApplications = 0, maxApplications = numSouls })
+        end,
+    })
+    if not okSlot then pcall(box.Hide, box); return false end
+    pcall(box.SetUnit, box, "player")
+    pcall(box.SetEnabled, box, true)
+    pcall(box.UpdateAllAuras, box)
+    SoulDiag.fill = fillOK
+    soulBox = box
+    return box
+end
+
+SLASH_PRRSOULS1 = "/prrsouls"
+SlashCmdList.PRRSOULS = function()
+    local P = function(m) print("|cff66ccffPRR 靈魂|r " .. m) end
+    local raw = C_Spell.GetSpellCastCount and C_Spell.GetSpellCastCount(247454)
+    local sec = issecretvalue and issecretvalue(raw)
+    P(("戰鬥中 %s | 數量 %s | 受保護 %s | 繪製方式：%s | 框架顯示 %s"):format(tostring(InCombatLockdown()),
+        sec and "已隱藏" or tostring(raw), tostring(sec), SoulDiag.path, tostring(SoulsTrackerVengFrame and SoulsTrackerVengFrame:IsShown())))
+    local spec = GetSpecialization and GetSpecialization()
+    P(("專精 %s，資源條 %dx%d"):format(tostring(spec), math.floor(bar:GetWidth() + 0.5), math.floor(bar:GetHeight() + 0.5)))
+    for k, v in pairs(SoulDiag.err) do P("失敗 " .. k .. ": " .. v) end
+    -- is there a power type that also holds the souls? (power is a number the
+    -- bar may use in combat). Shown out of combat, where numbers aren't hidden.
+    if not InCombatLockdown() then
+        local found = {}
+        for i = 0, 30 do
+            local okM, mx = pcall(UnitPowerMax, "player", i)
+            local okV, v = pcall(UnitPower, "player", i)
+            if okM and okV and type(mx) == "number" and mx > 0 and not (issecretvalue and (issecretvalue(mx) or issecretvalue(v))) then
+                local name = "?"
+                for k, n in pairs(Enum.PowerType or {}) do if n == i then name = k end end
+                found[#found + 1] = ("%d %s = %s/%s"):format(i, name, tostring(v), tostring(mx))
+            end
+        end
+        P("能量類型：" .. (#found > 0 and table.concat(found, ", ") or "無"))
+    end
+end
+
 local function ApplySavedOptions()
     local db = PersonalResourceReskin and PersonalResourceReskin.db and PersonalResourceReskin.db.profile
     if not db then return end
@@ -441,6 +633,12 @@ local updateFrequency = 0.066 -- ~15 FPS, configurable if desired
 local function UpdateSouls()
     ApplySavedOptions()
     local db = PersonalResourceReskin and PersonalResourceReskin.db and PersonalResourceReskin.db.profile
+    -- turned off in the options: stay hidden (this used to Show() it again
+    -- on the next update, so unticking "Enable Souls Tracker" did nothing)
+    if db and db.SoulsTrackerVeng_enabled == false then
+        SoulsTrackerVeng:Hide()
+        return
+    end
     
     -- Hook to PRD if anchored
     if db and db.SoulsTrackerVeng_anchorToPRD and not prdHooked then
@@ -454,8 +652,15 @@ local function UpdateSouls()
     end
     local numSouls = (db and db.SoulsTrackerVeng_numSouls) or DEFAULT_NUM_SOULS
     bar:SetMinMaxValues(0, numSouls)
-    local count = GetSoulCount()
-    bar:SetValue(count or 0)
+    if SoulBox(db, numSouls) then
+        -- the game fills the bar; ours is only the background under it
+        SoulDiag.path = "遊戲內建（靈魂碎片增益）"
+        bar:SetValue(0)
+        HideSegs()
+        if bar.countText then bar.countText:Hide() end
+    else
+        ShowSoulCount(GetSoulCount() or 0, numSouls)
+    end
     UpdateTicks(numSouls)
     SoulsTrackerVeng:Show()
 end
@@ -494,6 +699,11 @@ SoulsTrackerVeng:SetScript("OnEvent", function(self, event, ...)
         return
     end
     local db = PersonalResourceReskin and PersonalResourceReskin.db and PersonalResourceReskin.db.profile
+    if db and db.SoulsTrackerVeng_enabled == false then
+        SoulsTrackerVeng:Hide()
+        SoulsTrackerVeng:SetScript("OnUpdate", nil)
+        return
+    end
     local hideWhenMounted = db and db.SoulsTrackerVeng_hideWhenMounted
     if hideWhenMounted and IsMounted() then
         SoulsTrackerVeng:Hide()

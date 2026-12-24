@@ -34,6 +34,23 @@ frame:SetSize(getDB("iconSize", 40)*2 + getDB("iconSpacing", 0), getDB("iconSize
 frame:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
 frame:Hide()
 frame.locked = getDB("locked", true)
+
+-- on the Personal Resource Display, or at its own place on the screen
+local function AnchorGet(key) return getDB(key) end
+local function Place()
+	if PRR_AnchorToPRD and PRR_AnchorToPRD(frame, AnchorGet) then return end
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
+end
+local function CanDrag() return not frame.locked and not getDB("anchorToPRD") end
+-- the saved settings are only there after login (this file runs before that)
+local loginFrame = CreateFrame("Frame")
+loginFrame:RegisterEvent("PLAYER_LOGIN")
+loginFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+loginFrame:SetScript("OnEvent", function()
+	frame.locked = getDB("locked", true)
+	Place()
+end)
 local iconFrames = {}
 local iconSize = getDB("iconSize", 40)
 local iconSpacing = getDB("iconSpacing", 0)
@@ -124,32 +141,34 @@ frame:SetMovable(true)
 frame:EnableMouse(true)
 frame:RegisterForDrag("LeftButton")
 frame:SetScript("OnDragStart", function(self)
-	if not self.locked then
+	if CanDrag() then
 		self:StartMoving()
 	end
 end)
 frame:SetScript("OnDragStop", function(self)
 	self:StopMovingOrSizing()
+	if not CanDrag() then return end
 	local x, y = self:GetCenter()
 	local ux, uy = UIParent:GetCenter()
 	setDB("xOffset", math.floor(x - ux))
 	setDB("yOffset", math.floor(y - uy))
-	self:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
+	Place()
 	UpdateSpenderIcons()
 end)
 frame:SetScript("OnMouseDown", function(self, button)
-	if button == "LeftButton" and not self.locked then
+	if button == "LeftButton" and CanDrag() then
 		self:StartMoving()
 	end
 end)
 frame:SetScript("OnMouseUp", function(self, button)
 	if button == "LeftButton" then
 		self:StopMovingOrSizing()
+		if not CanDrag() then return end
 		local x, y = self:GetCenter()
 		local ux, uy = UIParent:GetCenter()
 		setDB("xOffset", math.floor(x - ux))
 		setDB("yOffset", math.floor(y - uy))
-		self:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
+		Place()
 		UpdateSpenderIcons()
 	end
 end)
@@ -197,92 +216,83 @@ frame:SetScript("OnEvent", OnEvent)
 
 -- Options page
 local NewSpenderTrackerOptions = {
-    type = "group",
-    name = "奧達奇掠奪者監控", -- 奧德拉奇掠奪者追蹤器
-    order = 950,
-    args = {
-        header = {
-            order = 0,
-            type = "header",
-            name = "奧達奇掠奪者監控選項", -- 奧德拉奇掠奪者追蹤器選項
-        },
-        iconSize = {
-            order = 1,
-            type = "range",
-            name = "圖示大小",
-            min = 16,
-            max = 128,
-            step = 1,
-            get = function() return getDB("iconSize", 40) end,
-            set = function(_, val) setDB("iconSize", val); UpdateSpenderIcons() end,
-        },
-        iconSpacing = {
-            order = 2,
-            type = "range",
-            name = "圖示間距",
-            min = 0,
-            max = 64,
-            step = 1,
-            get = function() return getDB("iconSpacing", 0) end,
-            set = function(_, val) setDB("iconSpacing", val); UpdateSpenderIcons() end,
-        },
-        xOffset = {
-            order = 3,
-            type = "range",
-            name = "水平位置",
-            min = -800,
-            max = 800,
-            step = 1,
-            get = function() return getDB("xOffset", 0) end,
-            set = function(_, val) setDB("xOffset", val);
-                frame:SetPoint("CENTER", UIParent, "CENTER", val, getDB("yOffset", 0));
-                UpdateSpenderIcons()
-            end,
-        },
-        yOffset = {
-            order = 4,
-            type = "range",
-            name = "垂直位置",
-            min = -600,
-            max = 600,
-            step = 1,
-            get = function() return getDB("yOffset", 0) end,
-            set = function(_, val) setDB("yOffset", val);
-                frame:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), val);
-                UpdateSpenderIcons()
-            end,
-        },
-        lock = {
-            order = 5,
-            type = "toggle",
-            name = "鎖定圖示",
-            desc = "鎖定/解鎖圖示框架以便拖曳。",
-            get = function() return getDB("locked", true) end,
-            set = function(_, val) setDB("locked", val); frame.locked = val end,
-        },
-        showGlow = {
-            order = 6,
-            type = "toggle",
-            name = "顯示像素發光",
-            desc = "顯示/隱藏圖示上的像素光暈效果。",
-            get = function() return getDB("showGlow", true) end,
-            set = function(_, val) setDB("showGlow", val); UpdateSpenderIcons() end,
-        },
-        test = {
-            order = 7,
-            type = "execute",
-            name = "測試顯示圖示",
-            func = function() ShowSpenderIcons() end,
-        },
-        hide = {
-            order = 8,
-            type = "execute",
-            name = "隱藏圖示",
-            func = function() HideSpenderIcons() end,
-        },
-    },
+	type = "group",
+	name = "奧達奇掠奪者監控",
+	order = 950,
+	args = {
+		header = {
+			order = 0,
+			type = "header",
+			name = "奧達奇掠奪者監控選項",
+		},
+		iconSize = {
+			order = 1,
+			type = "range",
+			name = "圖示大小",
+			min = 16, max = 128, step = 1,
+			get = function() return getDB("iconSize", 40) end,
+			set = function(_, val) setDB("iconSize", val); UpdateSpenderIcons() end,
+		},
+		iconSpacing = {
+			order = 2,
+			type = "range",
+			name = "圖示間距",
+			min = 0, max = 64, step = 1,
+			get = function() return getDB("iconSpacing", 0) end,
+			set = function(_, val) setDB("iconSpacing", val); UpdateSpenderIcons() end,
+		},
+		xOffset = {
+			order = 3,
+			type = "range",
+			name = "水平位置",
+			disabled = function() return getDB("anchorToPRD") and true or false end,
+			min = -800, max = 800, step = 1,
+			get = function() return getDB("xOffset", 0) end,
+			set = function(_, val) setDB("xOffset", val); Place(); UpdateSpenderIcons() end,
+		},
+		yOffset = {
+			order = 4,
+			type = "range",
+			name = "垂直位置",
+			disabled = function() return getDB("anchorToPRD") and true or false end,
+			min = -600, max = 600, step = 1,
+			get = function() return getDB("yOffset", 0) end,
+			set = function(_, val) setDB("yOffset", val); Place(); UpdateSpenderIcons() end,
+		},
+		lock = {
+			order = 5,
+			type = "toggle",
+			name = "鎖定圖示",
+			desc = "鎖定/解鎖圖示框架以便拖曳。",
+			get = function() return getDB("locked", true) end,
+			set = function(_, val) setDB("locked", val); frame.locked = val end,
+		},
+		showGlow = {
+			order = 6,
+			type = "toggle",
+			name = "顯示像素發光",
+			desc = "顯示/隱藏圖示上的像素光暈效果。",
+			get = function() return getDB("showGlow", true) end,
+			set = function(_, val) setDB("showGlow", val); UpdateSpenderIcons() end,
+		},
+		test = {
+			order = 7,
+			type = "execute",
+			name = "測試顯示圖示",
+			func = function() ShowSpenderIcons() end,
+		},
+		hide = {
+			order = 8,
+			type = "execute",
+			name = "隱藏圖示",
+			func = function() HideSpenderIcons() end,
+		},
+	},
 }
 
+if PRR_AnchorOptions then
+	for k, v in pairs(PRR_AnchorOptions(AnchorGet, setDB, Place, 4.5)) do NewSpenderTrackerOptions.args[k] = v end
+end
 _G.NewSpenderTrackerOptions = NewSpenderTrackerOptions
 
 if _G.PersonalResourceReskinPlus_Options then

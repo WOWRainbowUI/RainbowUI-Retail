@@ -2,10 +2,12 @@
 ## Title: Personal Resource Display Reskin
 ## Notes: Reskins the Personal Resource Display bar using LibSharedMedia
 ## Author: Ckraigfriend
-## Version: 1.0.2
+## Version: 1.0.5
 ## Category: Unit Frames
 ## OptionalDeps: Ace3, LibSharedMedia-3.0
 ## SavedVariables: PersonalResourceReskinDB, DevourTextDB, PlayerPowerTextDB, PlayerHealthTextDB, PRDHealthToggleDB, AbsorbBarsBlizzard_Config, CustomEssenceBarDB, CustomHolyPowerBarDB, CustomDeathKnightRuneBarDB, CustomSoulShardBarDB, PRDRightClickMenuConfig, CustomDruidComboBarDB, CustomRogueComboBarDB, CustomMageArcaneOrbDB, CustomWindwalkerMonkOrbBarDB, GuardianIronfurTrackerDB, CustomBrewmasterStaggerBarDB
+## X-Curse-Project-ID: 1412352
+
 # Portions of this addon are based on Enhanced Cooldown Manager by Argium (GPL-3)
 # See README.md and LICENSE for details.
 
