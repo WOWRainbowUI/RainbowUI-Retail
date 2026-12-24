@@ -99,6 +99,10 @@ local RESTYLE_RETRY_INTERVAL = 1
 
 local SPACER_BUTTON_SIZE = 1
 
+-- The engine never lays a container out narrower than this. A display with a CellShare is always
+-- wider than its auras by the same amount, so a chain can overlap every join by it.
+local CELL_OVERLAP = 1
+
 -- The container's own default unit, and what RequestRefresh points one at to make the engine see
 -- a unit change for a token whose occupant moved.
 local NO_UNIT = "none"
@@ -1540,22 +1544,37 @@ local function LineSize(instance)
 
 	local size = instance.Size
 	local spacing = instance.Spacing
-	local premium = 0
+	local premium, widerGap = 0, 0
 
 	for _, group in ipairs(instance.Groups) do
-		local extra = GroupSize(instance, group) - size
+		if group.MaxIcons ~= 0 and not group.Spacer then
+			local drawn = GroupSize(instance, group)
 
-		if group.Spacing and group.MaxIcons ~= 0 then
-			spacing = math.max(spacing, group.Spacing)
-		end
+			widerGap = math.max(widerGap, (group.Spacing or spacing) - spacing)
 
-		if extra > 0 then
-			premium = premium + extra * math.min(group.MaxIcons or 3, perLine)
+			if drawn > size and not group.SharesLine then
+				premium = premium + (drawn - size) * math.min(group.MaxIcons or 3, perLine)
+			end
 		end
 	end
 
 	-- Every scaled icon a group can land on one line counts, or a full line wraps early.
 	local byCount = perLine * size + perLine * spacing + premium
+
+	if widerGap > 0 then
+		local widening = widerGap * perLine
+
+		-- Stops short of one more icon, so a line all of one size keeps its count without the wider gaps.
+		for _, group in ipairs(instance.Groups) do
+			if group.MaxIcons ~= 0 and not group.Spacer then
+				local pitch = GroupSize(instance, group) + spacing
+
+				widening = math.min(widening, pitch - (byCount + spacing) % pitch - 1)
+			end
+		end
+
+		byCount = byCount + math.max(0, widening)
+	end
 
 	return lineWidth and math.min(byCount, lineWidth) or byCount
 end
@@ -1583,6 +1602,10 @@ local function ApplyFlowLayout(instance)
 		-- there is no documented value meaning "no limit".
 		frame:SetFlowLayoutMaximumLineSize(lineSize or math.huge)
 		instance.LineCapped = lineSize ~= nil
+	end
+
+	if instance.CellShare then
+		frame:SetFlowLayoutPadding(0, CELL_OVERLAP, 0, 0)
 	end
 end
 
@@ -1620,6 +1643,12 @@ local function BuildGroupLayout(instance, group)
 		or instance.Bar and BarWidth(instance) or size
 	layout.elementHeight = size
 	layout.layoutIndex = group.LayoutIndex
+
+	if instance.CellShare then
+		layout.elementSpacing = 0
+		layout.elementSpacingX = 0
+		layout.elementWidth = (size + spacing) * instance.CellShare
+	end
 
 	return layout
 end
@@ -1686,7 +1715,7 @@ local function AddGroup(instance, group)
 		-- The group is captured rather than its colour, because initializeFrame is the only place
 		-- a button can be styled and a button that holds the group can still be recoloured later.
 		initializeFrame = function(button)
-			if group.Spacer then
+			if group.Spacer or instance.Blank then
 				InitializeSpacerButton(button)
 			else
 				instance.Initialize(instance, button, group)
@@ -1762,6 +1791,8 @@ function M:New(parent, unit, groups, size, spacing, moduleName, options)
 	instance.Bar = options.Bar == true
 	instance.Texture = options.Texture == true
 	instance.TextOnly = options.TextOnly == true
+	instance.CellShare = options.CellShare
+	instance.Blank = options.Blank == true
 	-- Resolved at creation, because regions can only be added to a button in initializeFrame, so a
 	-- display that skipped them can never grow them later. Opt a pooled display in whenever any
 	-- consumer of the pool might want the reveal.
@@ -2564,7 +2595,8 @@ function M:RestyleButtons()
 	if wowEx:IsAuraStylingRestricted() then
 		-- Held back only to keep buttons already built in step with a layout they have not taken.
 		-- The ones the engine builds next are then born the right size.
-		if #self.Buttons == 0 then
+		-- A blank display keeps no buttons but has to stay in step with the display it measures.
+		if #self.Buttons == 0 and not self.Blank then
 			self.Size = self.PendingSize
 			self.Spacing = self.PendingSpacing
 			CommitGroupScales(self)
@@ -2601,6 +2633,12 @@ function M:RestyleButtons()
 	for _, button in ipairs(self.Buttons) do
 		RestoreCenteredStacks(self, button)
 	end
+end
+
+---How far to overlap neighbouring displays built with a CellShare, so an empty one takes no room.
+---@return number
+function M:GetCellOverlap()
+	return CELL_OVERLAP
 end
 
 ---Positions this display relative to its anchor, chaining after the kick container while a kick
@@ -2716,6 +2754,8 @@ end
 ---Changed after creation with SetGroupSizeScale.
 ---@field Spacing number? The gap between this group's icons and lines. Unset follows the display.
 ---Changed after creation with SetGroupSpacing.
+---@field SharesLine boolean? Set when another group of the same size, open whenever this one is,
+---already makes room for these icons.
 ---@field LayoutIndex number? Where this group sits in the row, for a display whose groups are not
 ---declared in the order they are drawn in. Unset leaves the engine on declaration order.
 ---@field Spacer number? Draws nothing and makes the container this many pixels longer, on a line of
@@ -2770,6 +2810,9 @@ end
 ---@field TextOnly boolean? Build every icon button without art and without a swipe, leaving the
 ---countdown as the whole display. Decided at creation like Label and Bar, because an icon is
 ---registered as a button is built and can never be taken back while auras are secret.
+---@field CellShare number? How much of an icon and its gap each aura takes up, with the gap counted
+---inside the container. Only for a rightward row whose neighbours overlap by GetCellOverlap.
+---@field Blank boolean? Take up room and draw nothing, for measuring a row whose width is secret.
 ---@field Pandemic boolean? Create and register a refresh-window region on every button whose
 ---group has not opted out. It has to be decided at creation, since regions can only be added in
 ---initializeFrame. The Style.Pandemic toggle then shows or hides the reveal per restyle.
@@ -2815,5 +2858,7 @@ end
 ---@field Bar boolean
 ---@field Texture boolean
 ---@field TextOnly boolean
+---@field CellShare number?
+---@field Blank boolean
 ---@field MasqueGroup table?
 ---@field MasqueGroupName string?
