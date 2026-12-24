@@ -34,6 +34,23 @@ frame:SetSize(getDB("iconSize", 40)*2 + getDB("iconSpacing", 0), getDB("iconSize
 frame:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
 frame:Hide()
 frame.locked = getDB("locked", true)
+
+-- on the Personal Resource Display, or at its own place on the screen
+local function AnchorGet(key) return getDB(key) end
+local function Place()
+	if PRR_AnchorToPRD and PRR_AnchorToPRD(frame, AnchorGet) then return end
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
+end
+local function CanDrag() return not frame.locked and not getDB("anchorToPRD") end
+-- the saved settings are only there after login (this file runs before that)
+local loginFrame = CreateFrame("Frame")
+loginFrame:RegisterEvent("PLAYER_LOGIN")
+loginFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+loginFrame:SetScript("OnEvent", function()
+	frame.locked = getDB("locked", true)
+	Place()
+end)
 local iconFrames = {}
 local iconSize = getDB("iconSize", 40)
 local iconSpacing = getDB("iconSpacing", 0)
@@ -124,32 +141,34 @@ frame:SetMovable(true)
 frame:EnableMouse(true)
 frame:RegisterForDrag("LeftButton")
 frame:SetScript("OnDragStart", function(self)
-	if not self.locked then
+	if CanDrag() then
 		self:StartMoving()
 	end
 end)
 frame:SetScript("OnDragStop", function(self)
 	self:StopMovingOrSizing()
+	if not CanDrag() then return end
 	local x, y = self:GetCenter()
 	local ux, uy = UIParent:GetCenter()
 	setDB("xOffset", math.floor(x - ux))
 	setDB("yOffset", math.floor(y - uy))
-	self:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
+	Place()
 	UpdateSpenderIcons()
 end)
 frame:SetScript("OnMouseDown", function(self, button)
-	if button == "LeftButton" and not self.locked then
+	if button == "LeftButton" and CanDrag() then
 		self:StartMoving()
 	end
 end)
 frame:SetScript("OnMouseUp", function(self, button)
 	if button == "LeftButton" then
 		self:StopMovingOrSizing()
+		if not CanDrag() then return end
 		local x, y = self:GetCenter()
 		local ux, uy = UIParent:GetCenter()
 		setDB("xOffset", math.floor(x - ux))
 		setDB("yOffset", math.floor(y - uy))
-		self:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), getDB("yOffset", 0))
+		Place()
 		UpdateSpenderIcons()
 	end
 end)
@@ -226,17 +245,19 @@ local NewSpenderTrackerOptions = {
 			order = 3,
 			type = "range",
 			name = "X Position",
+			disabled = function() return getDB("anchorToPRD") and true or false end,
 			min = -800, max = 800, step = 1,
 			get = function() return getDB("xOffset", 0) end,
-			set = function(_, val) setDB("xOffset", val); frame:SetPoint("CENTER", UIParent, "CENTER", val, getDB("yOffset", 0)); UpdateSpenderIcons() end,
+			set = function(_, val) setDB("xOffset", val); Place(); UpdateSpenderIcons() end,
 		},
 		yOffset = {
 			order = 4,
 			type = "range",
 			name = "Y Position",
+			disabled = function() return getDB("anchorToPRD") and true or false end,
 			min = -600, max = 600, step = 1,
 			get = function() return getDB("yOffset", 0) end,
-			set = function(_, val) setDB("yOffset", val); frame:SetPoint("CENTER", UIParent, "CENTER", getDB("xOffset", 0), val); UpdateSpenderIcons() end,
+			set = function(_, val) setDB("yOffset", val); Place(); UpdateSpenderIcons() end,
 		},
 		lock = {
 			order = 5,
@@ -269,6 +290,9 @@ local NewSpenderTrackerOptions = {
 	},
 }
 
+if PRR_AnchorOptions then
+	for k, v in pairs(PRR_AnchorOptions(AnchorGet, setDB, Place, 4.5)) do NewSpenderTrackerOptions.args[k] = v end
+end
 _G.NewSpenderTrackerOptions = NewSpenderTrackerOptions
 
 if _G.PersonalResourceReskinPlus_Options then

@@ -15,6 +15,7 @@ local function GetPRDPowerBar()
     if prd and prd.PowerBarsContainer and prd.PowerBarsContainer.powerBar then
         return prd.PowerBarsContainer.powerBar
     end
+    if prd and prd.PowerBar then return prd.PowerBar end
     return _G.PersonalResourceDisplayPowerBar
 end
 
@@ -314,9 +315,25 @@ local function UpdateRunes()
                 local w = self:GetWidth()
                 local h = self:GetHeight()
                 self.fill:SetHeight(h)
-                -- Update font size in case bar was resized
+                -- Update font size only when the bar was resized (not every frame)
                 local fontHeight = h or 24
-                self.timerText:SetFont("Fonts\\FRIZQT__.TTF", fontHeight * 0.7, "OUTLINE")
+                if self._fontH ~= fontHeight then
+                    self._fontH = fontHeight
+                    self.timerText:SetFont("Fonts\\FRIZQT__.TTF", fontHeight * 0.7, "OUTLINE")
+                end
+                -- The game sometimes has no rune data (spec change, vehicle, loading
+                -- screen) or hides it: skip this frame instead of erroring
+                local secret = issecretvalue and ((start ~= nil and issecretvalue(start)) or (duration ~= nil and issecretvalue(duration)))
+                if not ready and (type(start) ~= "number" or type(duration) ~= "number" or secret) then
+                    if ready == nil and start == nil then
+                        -- no data at all: show the rune as full, no timer
+                        self.fill:SetPoint("LEFT", self, "LEFT")
+                        self.fill:SetWidth(w)
+                        self.fill:SetAlpha(1)
+                        self.timerText:Hide()
+                    end
+                    return
+                end
                 if ready then
                     self.fill:SetPoint("LEFT", self, "LEFT")
                     self.fill:SetWidth(w)

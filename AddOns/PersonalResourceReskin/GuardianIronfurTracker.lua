@@ -74,9 +74,12 @@ ironfurBar.bg:SetAllPoints(ironfurBar)
 ironfurBar:SetMovable(true)
 ironfurBar:EnableMouse(true)
 ironfurBar:RegisterForDrag("LeftButton")
-ironfurBar:SetScript("OnDragStart", function(self) self:StartMoving() end)
+ironfurBar:SetScript("OnDragStart", function(self)
+    if not GuardianIronfurTrackerDB.locked and not GuardianIronfurTrackerDB.anchorToPRD then self:StartMoving() end
+end)
 ironfurBar:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
+    if GuardianIronfurTrackerDB.anchorToPRD then return end
     local x, y = self:GetCenter()
     local uix, uiy = UIParent:GetCenter()
     local posX = x - uix
@@ -85,6 +88,14 @@ ironfurBar:SetScript("OnDragStop", function(self)
     GuardianIronfurTrackerDB.posY = posY
 end)
 ironfurBar.segments = {}
+
+-- on the Personal Resource Display, or at its own place on the screen
+local function AnchorGet(key) return GuardianIronfurTrackerDB[key] end
+local function PlaceBar()
+    if PRR_AnchorToPRD and PRR_AnchorToPRD(ironfurBar, AnchorGet) then return end
+    ironfurBar:ClearAllPoints()
+    ironfurBar:SetPoint("CENTER", UIParent, "CENTER", GuardianIronfurTrackerDB.posX or 0, GuardianIronfurTrackerDB.posY or -200)
+end
 
 -- Create or update segments
 local function CreateOrUpdateSegments()
@@ -166,7 +177,8 @@ local function InBearForm()
 end
 
 local function UpdateSegments()
-    if not IsGuardianDruid() or not InBearForm() or GuardianIronfurTrackerDB.enabled == false then
+    if not IsGuardianDruid() or not InBearForm() or GuardianIronfurTrackerDB.enabled == false
+        or (GuardianIronfurTrackerDB.hideWhenMounted and IsMounted()) then
         -- Clear all active segments when leaving Bear Form or not eligible
         for i = 1, #activeSegments do
             activeSegments[i] = nil
@@ -193,11 +205,11 @@ local function UpdateSegments()
             local c = GuardianIronfurTrackerDB.segmentColor or {0.5, 0.8, 1, 1}
             seg:SetStatusBarColor(c[1], c[2], c[3], c[4])
             -- Move tick to draining end
-            local barWidth = seg:GetWidth()
+            local barWidth = (GuardianIronfurTrackerDB.width or 180) - 4
             local percent = remaining / GetSegmentDuration()
             percent = math.max(0, math.min(1, percent))
             local tickX = barWidth * percent
-            tickX = math.max(0, math.min(barWidth - seg.tick:GetWidth(), tickX))
+            tickX = math.max(0, math.min(barWidth - 2, tickX))
             seg.tick:ClearAllPoints()
             seg.tick:SetPoint("LEFT", seg, "LEFT", tickX, 0)
             shown = shown + 1
@@ -325,7 +337,9 @@ GuardianIronfurTrackerOptions = {
             desc = "Choose the texture for the Ironfur segments.",
             values = LSM:HashTable("statusbar"),
             get = function()
-                return GuardianIronfurTrackerDB.segmentTexture or "Interface\\TARGETINGFRAME\\UI-StatusBar"
+                -- the default is stored as a file path; the list shows names
+                local t = GuardianIronfurTrackerDB.segmentTexture
+                return t and LSM:HashTable("statusbar")[t] and t or "Blizzard"
             end,
             set = function(_, val)
                 GuardianIronfurTrackerDB.segmentTexture = val
@@ -373,24 +387,24 @@ GuardianIronfurTrackerOptions = {
             order = 8,
             type = "range",
             name = "Horizontal Offset",
+            disabled = function() return GuardianIronfurTrackerDB.anchorToPRD and true or false end,
             min = -400, max = 400, step = 1,
             get = function() return GuardianIronfurTrackerDB.posX or 0 end,
             set = function(_, val)
                 GuardianIronfurTrackerDB.posX = val
-                ironfurBar:ClearAllPoints()
-                ironfurBar:SetPoint("CENTER", UIParent, "CENTER", val, GuardianIronfurTrackerDB.posY or -200)
+                PlaceBar()
             end,
         },
         posY = {
             order = 9,
             type = "range",
             name = "Vertical Offset",
+            disabled = function() return GuardianIronfurTrackerDB.anchorToPRD and true or false end,
             min = -400, max = 400, step = 1,
             get = function() return GuardianIronfurTrackerDB.posY or -200 end,
             set = function(_, val)
                 GuardianIronfurTrackerDB.posY = val
-                ironfurBar:ClearAllPoints()
-                ironfurBar:SetPoint("CENTER", UIParent, "CENTER", GuardianIronfurTrackerDB.posX or 0, val)
+                PlaceBar()
             end,
         },
         fontPosition = {
@@ -440,6 +454,11 @@ GuardianIronfurTrackerOptions = {
 -- Register options as a standalone AceConfig page
 -- Moved to RegisterGuardianIronfurTrackerOptions() to only register for Druids
 
+if PRR_AnchorOptions then
+    for k, v in pairs(PRR_AnchorOptions(AnchorGet, function(k, v) GuardianIronfurTrackerDB[k] = v end, PlaceBar, 7.5)) do
+        GuardianIronfurTrackerOptions.args[k] = v
+    end
+end
 _G.GuardianIronfurTrackerOptions = GuardianIronfurTrackerOptions
 _G.GuardianIronfurTracker_Update = UpdateSegments
 -- Forward declare so it exists for event handler
@@ -472,8 +491,7 @@ local function ApplySavedSettingsToBar()
     ironfurBar:SetWidth(GuardianIronfurTrackerDB.width or 180)
     ironfurBar:SetHeight(GuardianIronfurTrackerDB.height or 24)
     ironfurBar.bg:SetColorTexture(unpack(GuardianIronfurTrackerDB.bgColor or {0.08, 0.08, 0.08, 0.85}))
-    ironfurBar:ClearAllPoints()
-    ironfurBar:SetPoint("CENTER", UIParent, "CENTER", GuardianIronfurTrackerDB.posX or 0, GuardianIronfurTrackerDB.posY or -200)
+    PlaceBar()
     for _, seg in ipairs(ironfurBar.segments) do
         seg:SetStatusBarColor(unpack(GuardianIronfurTrackerDB.segmentColor or {0.5, 0.8, 1, 1}))
         seg.tick:SetColorTexture(unpack(GuardianIronfurTrackerDB.tickColor or {0, 0, 0, 1}))
@@ -493,12 +511,10 @@ end
 
 -- Register options and initializSQSSEe bar/settings after entering world
 local function RegisterGuardianIronfurTrackerOptions()
-    local AceConfig = LibStub("AceConfig-3.0")
-    local AceConfigDialog = LibStub("AceConfigDialog-3.0")
-    AceConfig:RegisterOptionsTable("GuardianIronfurTracker", GuardianIronfurTrackerOptions)
-    -- Only add to BlizOptions if not already present
-    if not (AceConfigDialog.BlizOptions and AceConfigDialog.BlizOptions["GuardianIronfurTracker"]) then
-        AceConfigDialog:AddToBlizOptions("GuardianIronfurTracker", "Guardian Ironfur Tracker")
+    -- a tab in the /prr menu, like the other bars
+    if PersonalResourceReskinPlus_Options then
+        PersonalResourceReskinPlus_Options.RegisterSubOptions("GuardianIronfurTracker", GuardianIronfurTrackerOptions)
+        if PersonalResourceReskinPlus_Options.Notify then PersonalResourceReskinPlus_Options.Notify() end
     end
     _G.GuardianIronfurTrackerOptions = GuardianIronfurTrackerOptions
     _G.GuardianIronfurTracker_Update = UpdateSegments

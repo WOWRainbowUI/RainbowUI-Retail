@@ -461,19 +461,6 @@ _G.CustomSoulShardBarOptions = {
     },
 }
 
--- Standalone AceConfig registration for Soul Shard Bar
-local AceConfig = LibStub and LibStub("AceConfig-3.0", true)
-local AceConfigDialog = LibStub and LibStub("AceConfigDialog-3.0", true)
-if AceConfig and AceConfigDialog and _G.CustomSoulShardBarOptions then
-    if not (AceConfigDialog.BlizOptions and AceConfigDialog.BlizOptions["CustomSoulShardBar"]) then
-        AceConfig:RegisterOptionsTable("CustomSoulShardBar", _G.CustomSoulShardBarOptions)
-        AceConfigDialog:AddToBlizOptions("CustomSoulShardBar", "Soul Shard Bar")
-        print("[Soul Shard Bar] Options registered!")
-    else
-        print("[Soul Shard Bar] Options already registered, skipping duplicate.")
-    end
-end
-
 ApplyBarSettings = nil
 UpdateSoulShards = nil
 
@@ -651,6 +638,7 @@ end)
 local function ShouldShowSoulShardBar()
     local _, class = UnitClass("player")
     if class ~= "WARLOCK" then return false end
+    if CustomSoulShardBarDB.enabled == false then return false end
     if CustomSoulShardBarDB.hideWhileMounted and IsMounted and IsMounted() then
         return false
     end
@@ -666,6 +654,8 @@ local function UpdateVisibility()
     end
 end
 
+
+_G.PRR_SoulShardVisibility = UpdateVisibility
 
 local function FullUpdateHandler(self, event, ...)
     if ShouldShowSoulShardBar() then
