@@ -64,6 +64,7 @@ local UNIT_OPTION_KEY = {
 	target = "Target",
 	focus = "Focus",
 	pet = "Pet",
+	targettarget = "TargetTarget",
 }
 
 ---@type Db
@@ -101,6 +102,7 @@ local function BuildPortraitStyle()
 	style.ReverseCooldown = db.Modules.Portrait.ReverseCooldown or false
 	-- Only ever adds to the global Disable Numbers switch, which the display resolves for itself.
 	style.HideNumbers = HidesNumbers()
+	style.ShowMilliseconds = db.Modules.Portrait.ShowMilliseconds == true
 	style.ShowTooltips = false
 
 	return style
@@ -538,6 +540,7 @@ function M:UpdateKickIcon(unit, container)
 		slotOptions.Alpha = true
 		slotOptions.ReverseCooldown = db.Modules.Portrait.ReverseCooldown
 		slotOptions.HideNumbers = HidesNumbers()
+		slotOptions.ShowMilliseconds = db.Modules.Portrait.ShowMilliseconds == true
 		slotOptions.FontScale = db.Modules.Portrait.FontScale
 		slotOptions.Color = kickEntry.Color
 	end
@@ -577,6 +580,7 @@ function M:RefreshTestIcons()
 			Glow = false,
 			ReverseCooldown = db.Modules.Portrait.ReverseCooldown,
 			HideNumbers = HidesNumbers(),
+			ShowMilliseconds = db.Modules.Portrait.ShowMilliseconds == true,
 			FontScale = db.Modules.Portrait.FontScale,
 		})
 	end
@@ -593,6 +597,11 @@ end
 ---@return boolean
 function M:IsUnitOn(unit)
 	local switches = db.Modules.Portrait.Units
+
+	-- Ships off, so a missing switch must not turn it on.
+	if unit == "targettarget" then
+		return switches ~= nil and switches.TargetTarget == true
+	end
 
 	return not switches or switches[UNIT_OPTION_KEY[unit]] ~= false
 end
