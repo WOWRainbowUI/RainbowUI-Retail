@@ -171,7 +171,7 @@ local function CaptureFontStringState(region)
     originalFontStrings[region] = state
 end
 
-local function RestoreFontStringState(region)
+local function RestoreFontStringState(region, keepVisibility)
     local state = region and originalFontStrings[region]
     if not state or IsForbidden(region) then
         return
@@ -195,7 +195,7 @@ local function RestoreFontStringState(region)
         region:SetTextColor(state.r, state.g, state.b, state.a or 1)
     end
 
-    if state.shown ~= nil and region.SetShown then
+    if not keepVisibility and state.shown ~= nil and region.SetShown then
         region:SetShown(state.shown)
     end
 end
@@ -640,29 +640,6 @@ local function SyncSwipeCooldown(button, config)
     cooldown:Show()
 end
 
-local function GetVisibleAuraCount(button, countRegion)
-    local count = button.buttonInfo and button.buttonInfo.count
-    if type(count) == "number" and CanAccessAllValues(count) then
-        return count
-    end
-
-    if not countRegion or not countRegion.GetText then
-        return nil
-    end
-
-    local ok, text = pcall(countRegion.GetText, countRegion)
-    if not ok then
-        return nil
-    end
-
-    text = MCE:GetNonSecretString(text)
-    if not text then
-        return nil
-    end
-
-    return tonumber(text)
-end
-
 local function RestoreButton(button)
     addon.WatchTextFit(button, false)
     if not managedButtons[button] then
@@ -675,12 +652,8 @@ local function RestoreButton(button)
     end
 
     if button.Count then
-        RestoreFontStringState(button.Count)
+        RestoreFontStringState(button.Count, true)
         button.Count:SetAlpha(1)
-        local count = GetVisibleAuraCount(button, button.Count)
-        if type(count) == "number" and count > 1 then
-            button.Count:Show()
-        end
     end
 
     if button.MCEPlayerAuraCooldown then
@@ -732,17 +705,14 @@ local function StyleCount(button, config)
 
     CaptureFontStringState(countRegion)
 
+    -- Blizzard shows and hides Count but leaves the previous aura's number in
+    -- it, and the live count is secret in combat. Only the alpha is changed
+    -- here, so a stale number is never made visible.
     if config.hideStackText then
         countRegion:SetAlpha(0)
-        countRegion:Hide()
         return
     end
-
-    local count = GetVisibleAuraCount(button, countRegion)
-    if type(count) == "number" and count > 1 then
-        countRegion:SetAlpha(1)
-        countRegion:Show()
-    end
+    countRegion:SetAlpha(1)
 
     if not config.stackEnabled then
         return

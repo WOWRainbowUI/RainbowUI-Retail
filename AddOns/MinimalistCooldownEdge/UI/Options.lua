@@ -992,6 +992,19 @@ local function CreateCategoryOptions(order, name, key, desc)
                         end,
                         disabled = disabledFn,
                     } or nil,
+                    petButtonEnabled = isActionbar and {
+                        type = "toggle", order = 2.1, width = "full",
+                        name = L["Enable Pet Button Styling"],
+                        desc = L["Styles Blizzard pet bar cooldowns using the Action Bars settings, including threshold colors."],
+                        get = CatGet(key, "petButtonEnabled", C.Defaults.Actionbar.PetButtonEnabled),
+                        set = function(_, value)
+                            MCE.db.profile.categories[key].petButtonEnabled = value and true or false
+                            MCE:MarkReloadRequired()
+                            MCE:ForceUpdateAll(true)
+                            NotifyOptionsChanged()
+                        end,
+                        disabled = disabledFn,
+                    } or nil,
                     miniAurasTestToggle = isMiniAuras and {
                         type = "execute", order = 2, width = "1",
                         name = L["Toggle Test Icons"],
