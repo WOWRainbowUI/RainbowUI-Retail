@@ -20,6 +20,7 @@ ns.defaults = {
         show_activities = true,
         show_travel = true,
         show_portals = true,
+        learned_trainers_only = true,
     }
 }
 
@@ -128,6 +129,13 @@ ns.options = {
                 show_activities = { type = "toggle", name = L.SHOW_ACTIVITIES, order = 3 },
                 show_travel = { type = "toggle", name = L.SHOW_TRAVEL, order = 4 },
                 show_portals = { type = "toggle", name = L.SHOW_PORTALS, order = 5 },
+                learned_trainers_only = {
+                    type = "toggle",
+                    name = L.LEARNED_TRAINERS_ONLY,
+                    desc = L.LEARNED_TRAINERS_ONLY_DESC,
+                    width = "full",
+                    order = 6,
+                },
             }
         },
         reset_defaults = {

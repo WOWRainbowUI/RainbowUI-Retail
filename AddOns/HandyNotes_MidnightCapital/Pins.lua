@@ -4,6 +4,8 @@ local HBD = LibStub("HereBeDragons-2.0", true)
 
 local PluginHandler = {}
 local playerFaction = UnitFactionGroup and UnitFactionGroup("player")
+local learnedSkillLines = {}
+local learnedFirst, learnedSecond
 
 local function IsNodeVisible(node)
     if not node then
@@ -14,7 +16,31 @@ local function IsNodeVisible(node)
         return false
     end
 
+    if node.skillLine and ns.db.learned_trainers_only and not learnedSkillLines[node.skillLine] then
+        return false
+    end
+
     return ns.db["show_" .. node.category]
+end
+
+-- Returns true when the character learned or dropped a primary profession.
+function ns.UpdateLearnedProfessions()
+    local first, second = GetProfessions()
+    local firstLine = first and select(7, GetProfessionInfo(first))
+    local secondLine = second and select(7, GetProfessionInfo(second))
+    if firstLine == learnedFirst and secondLine == learnedSecond then
+        return false
+    end
+
+    learnedFirst, learnedSecond = firstLine, secondLine
+    wipe(learnedSkillLines)
+    if firstLine then
+        learnedSkillLines[firstLine] = true
+    end
+    if secondLine then
+        learnedSkillLines[secondLine] = true
+    end
+    return true
 end
 
 function PluginHandler:OnEnter(mapFile, coord)

@@ -156,6 +156,16 @@ local function BuildMenu()
     end
 
     menu[#menu + 1] = {
+        text = L.LEARNED_TRAINERS_ONLY,
+        checked = ns.GetOption("learned_trainers_only"),
+        isNotRadio = true,
+        keepShownOnClick = true,
+        func = function(button)
+            ns.SetOption("learned_trainers_only", button.checked)
+        end,
+    }
+
+    menu[#menu + 1] = {
         text = " ",
         disabled = true,
         notCheckable = true,

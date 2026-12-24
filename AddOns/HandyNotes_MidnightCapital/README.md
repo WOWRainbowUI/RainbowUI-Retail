@@ -9,11 +9,12 @@ Stop wandering the new capital looking for the bank or the barber — every serv
 - Pins every major service in Silvermoon City on the world map and minimap, including:
   - **Services** — Bank, Bazaar (auction house), main inn, gear upgrades, catalyst, Black Market, transmogrifier, barber shop
   - **Horde-only Silvermoon amenities** — Inn, bank, auction house, and catalyst inside the Horde area of the city
-  - **Professions** — Profession trainers area, crafting orders, fishing, cooking trainer
+  - **Professions** — Trainers for all 11 primary professions, crafting orders, fishing, cooking trainer
   - **Activities** — Delves vendor, PvP vendors, training dummies
   - **Travel** — Timeways portal hub
 - Tooltip descriptions and NPC names for each pin
 - Per-category filters (Services, Professions, Activities, Travel, Portals) so you only see what you need
+- Shows only the trainers of your learned professions by default; one option shows them all
 - Independent scale sliders for minimap and world map icons, plus adjustable icon transparency
 - Optional world map toggle button and one-click reset to defaults
 - Localized into English, German, Spanish (EU/MX), French, Korean, Russian, and Chinese (Simplified/Traditional)
@@ -37,6 +38,7 @@ Open **Options → AddOns → HandyNotes: Midnight - Capital** in-game (or find 
 - Toggle the world map button
 - Adjust minimap icon scale, world map icon scale, and icon alpha
 - Show or hide each pin category (Services, Professions, Activities, Travel, Portals)
+- Show only the trainers of your learned professions, or all of them
 - Reset all settings back to defaults
 
 ## Compatibility
