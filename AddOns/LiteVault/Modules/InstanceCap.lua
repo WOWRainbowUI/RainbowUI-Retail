@@ -3,8 +3,10 @@ local L = lv.L
 
 lv.InstanceCap = lv.InstanceCap or {}
 
-local WARNING_THRESHOLD = 8
-local LOCK_THRESHOLD = 10
+-- WoW Forever allows 5 an hour for each dungeon (Forever/Instances.lua).
+local WARNING_THRESHOLD = lv.IsForever and 4 or 8
+local LOCK_THRESHOLD = lv.IsForever and 5 or 10
+lv.InstanceCap.WARNING_THRESHOLD, lv.InstanceCap.LOCK_THRESHOLD = WARNING_THRESHOLD, LOCK_THRESHOLD
 local WARNING_COOLDOWN = 300
 local SLOT_OPEN_COOLDOWN = 10
 
@@ -78,6 +80,7 @@ function lv.InstanceCap.CheckAndWarn()
 end
 
 local function CheckForOpenedSlot()
+    if lv.InstanceCap.CheckForOpenedSlot then return lv.InstanceCap.CheckForOpenedSlot() end
     EnsureDB()
     local count = lv.InstanceCap.GetCurrentCount()
     local prev = LiteVaultDB.instanceCap.lastObservedCount

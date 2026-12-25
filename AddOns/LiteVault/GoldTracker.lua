@@ -172,6 +172,10 @@ local function SafeCharKey()
     if type(lv.PLAYER_KEY) == "string" and lv.PLAYER_KEY ~= "" then
         return lv.PLAYER_KEY
     end
+    -- WoW Forever keys characters by GUID (Forever/Core.lua); never guess a name key there.
+    if lv.ResolvePlayerKey then
+        return lv.ResolvePlayerKey()
+    end
 
     local name = UnitName and UnitName("player")
     local realm = GetRealmName and GetRealmName()
@@ -3498,7 +3502,7 @@ function lv.ExportProfitCSV(period, opts)
             "%s,%s,%s,%s,%s,%s,%s\n",
             EscapeCSVField(date("%Y-%m-%d", timestamp)),
             EscapeCSVField(date("%H:%M:%S", timestamp)),
-            EscapeCSVField(tx.charKey or ""),
+            EscapeCSVField(lv.GetCharacterName and lv.GetCharacterName(tx.charKey) or tx.charKey or ""),
             EscapeCSVField(sourceText),
             EscapeCSVField(detailText),
             EscapeCSVField(FormatCSVAmount(tx.amount or 0)),

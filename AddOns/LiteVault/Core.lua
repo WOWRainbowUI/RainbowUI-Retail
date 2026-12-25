@@ -1,9 +1,3 @@
--- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
-local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
-local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
--- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
-local GetItemCount = (C_Item and C_Item.GetItemCount) or _G.GetItemCount
-local GetCoinTextureString = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
 local addonName, lv = ... -- 'lv' is our shared namespace
 local L = lv.L
 
@@ -1783,9 +1777,10 @@ function lv.UpdateCurrentCharData()
         db.mplusSeason = currentMPlusSeason or db.mplusSeason
         
         -- NEW: Save portrait info for cross-character viewing
-        local race = UnitRace("player")
+        local race, raceFile = UnitRace("player")
         local gender = UnitSex("player") -- 2=male, 3=female
         db.race = race
+        db.raceFile = raceFile -- for the card's portrait (UI/CardArt.lua)
         db.gender = gender
         local specIndex = GetSpecialization and GetSpecialization() or nil
         if specIndex and GetSpecializationInfo then
@@ -2475,7 +2470,7 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2)
             OnClick = function() if LiteVaultWindow:IsShown() then LiteVaultWindow:Hide() else LiteVaultWindow:Show() end end,
             OnTooltipShow = function(tooltip)
                 tooltip:AddLine(L["TITLE_LITEVAULT"])
-                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.1") .. "|r")
+                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.2") .. "|r")
                 tooltip:Show()
             end,
         })

@@ -416,7 +416,7 @@ function lv.InstanceTracker.OnExitInstance()
     run.duration = math.max(0, run.endTime - (run.startTime or run.endTime))
 
     if run.type == "raid" then
-        if run.isLegacy then
+        if run.isLegacy or lv.IsForever then
             run.gold = math.max(0, run.goldGained or 0)
         else
             local delta = (GetMoney() or 0) - (run.startGold or 0)
@@ -488,12 +488,14 @@ end
 tracker:RegisterEvent("PLAYER_ENTERING_WORLD")
 tracker:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 tracker:RegisterEvent("PLAYER_LOGOUT")
-tracker:RegisterEvent("SCENARIO_COMPLETED")
-tracker:RegisterEvent("CHALLENGE_MODE_START")
-tracker:RegisterEvent("CHALLENGE_MODE_COMPLETED")
-tracker:RegisterEvent("CHALLENGE_MODE_COMPLETED_REWARDS")
-tracker:RegisterEvent("CHALLENGE_MODE_RESET")
-tracker:RegisterEvent("ENCOUNTER_END")
+if not lv.IsForever then -- no Mythic+ there, and runs do not wait for a boss
+    tracker:RegisterEvent("SCENARIO_COMPLETED")
+    tracker:RegisterEvent("CHALLENGE_MODE_START")
+    tracker:RegisterEvent("CHALLENGE_MODE_COMPLETED")
+    tracker:RegisterEvent("CHALLENGE_MODE_COMPLETED_REWARDS")
+    tracker:RegisterEvent("CHALLENGE_MODE_RESET")
+    tracker:RegisterEvent("ENCOUNTER_END")
+end
 tracker:RegisterEvent("PLAYER_MONEY")
 tracker:RegisterEvent("CHAT_MSG_SYSTEM")
 tracker:SetScript("OnEvent", function(_, event, ...)

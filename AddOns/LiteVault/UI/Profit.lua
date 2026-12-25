@@ -1,6 +1,3 @@
--- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
-local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
-local GetItemQualityColor = (C_Item and C_Item.GetItemQualityColor) or _G.GetItemQualityColor
 -- UI/Profit.lua
 local addonName, lv = ...
 local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
@@ -188,6 +185,10 @@ local function GetCharacterRecord(charKey)
 end
 
 local function GetCharacterDisplayName(charKey)
+    -- WoW Forever keys are GUIDs, so the name comes from the character's record.
+    if lv.GetCharacterName then
+        return lv.GetCharacterName(charKey)
+    end
     return (type(charKey) == "string" and charKey:match("^([^-]+)")) or charKey or "Unknown"
 end
 
@@ -974,7 +975,13 @@ end
 local function GetProfitLedgerFilterCheck(frame, index)
     frame.filterChecks = frame.filterChecks or {}
     if not frame.filterChecks[index] then
-        local cb = CreateFrame("CheckButton", nil, frame.filterMenu, "InterfaceOptionsCheckButtonTemplate")
+        local cb = CreateFrame("CheckButton", nil, frame.filterMenu,
+            lv.IsForever and "UICheckButtonTemplate" or "InterfaceOptionsCheckButtonTemplate")
+        if lv.IsForever then
+            cb:SetSize(24, 24)
+            cb.Text = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+            cb.Text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+        end
         cb:SetScript("OnClick", function(self)
             local parent = self.ownerFrame
             if not parent then
@@ -3430,7 +3437,9 @@ local function PopulateTopEarnersList(pool, parent, scrollFrame, listContent, en
             if classColor then color = { classColor.r, classColor.g, classColor.b } end
         end
         local name, realm = tostring(entry.charKey or ""):match("^([^-]+)%-(.+)$")
-        name = name or GetCharacterDisplayName(entry.charKey)
+        if not name or lv.GetCharacterName then
+            name, realm = GetCharacterDisplayName(entry.charKey), nil
+        end
         row.modernRank:SetText(tostring(index))
         row.modernRank:SetTextColor(unpack(t.textMuted))
         row.modernStripe:SetColorTexture(color[1], color[2], color[3], 1)
@@ -3517,6 +3526,7 @@ local function ApplyProfitLayout(snapshot)
     -- A pill, like the status pills: no box, a rounded capsule.
     SetPanelFlat(goldUI.tokenCard, { 0, 0, 0, 0 })
     lv.SetCapsule(goldUI.tokenCard, panelColor)
+    goldUI.tokenCard:SetShown(not lv.IsForever) -- no WoW Token tracking on Forever
 
     -- Three profit cards: label, whose profit, net value, daily bars, period, links.
     local charKey = GetCurrentProfitCharKey()
@@ -3585,6 +3595,7 @@ local function ApplyProfitLayout(snapshot)
             SizeLinkToText(history, UIText("LINK_PROFIT_HISTORY", "History"))
             history:SetHeight(16)
             history:SetPoint("RIGHT", breakdown, "LEFT", -14, 0)
+            history:SetShown(not lv.IsForever) -- Warband Bank history is Retail only
         else
             if not card.modernLink then
                 card.modernLink = CreateProfitLink(card, function()

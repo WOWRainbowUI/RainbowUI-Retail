@@ -1,4 +1,3 @@
-local GetCoinTextureString = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
 local addonName, lv = ...
 local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
@@ -144,6 +143,7 @@ end
 
 local function GetRunCharacterName(run)
     if not run then return nil end
+    if lv.GetCharacterName and LiteVaultDB[run.charKey] then return lv.GetCharacterName(run.charKey) end
     if run.charName and run.charName ~= "" then
         return run.charName
     end
@@ -1020,7 +1020,8 @@ function lv.UpdateInstancePanel()
     widgets.currentTitle:SetText(T("SECTION_CURRENT_RUN"))
     local current = lv.InstanceTracker and lv.InstanceTracker.GetCurrentRun and lv.InstanceTracker.GetCurrentRun() or nil
     if current then
-        widgets.currentName:SetText(string.format("%s (%s)", current.name or UNKNOWN, current.difficultyName or ""))
+        widgets.currentName:SetText(lv.IsForever and BuildRunTitleText(current)
+            or string.format("%s (%s)", current.name or UNKNOWN, current.difficultyName or ""))
         local seconds = time() - (current.startTime or time())
         widgets.currentDuration:SetText(string.format(T("LABEL_DURATION"), lv.Stats.FormatDuration(seconds)))
         if lv.MountDrops and lv.MountDrops.GetInstanceMountStatus then
@@ -1315,7 +1316,7 @@ function lv.UpdateInstancePanel()
 
     local showInstances = (currentTab == "instances")
     local showMPlus = (currentTab == "mplus")
-    if not InCombatLockdown() then
+    if lv.IsForever or not InCombatLockdown() then
         widgets.capBox:SetShown(showInstances)
         widgets.currentBox:SetShown(showInstances)
         widgets.perfBox:SetShown(showInstances)
@@ -1349,7 +1350,7 @@ function lv.ShowInstancePanel()
         return
     end
     lv.UpdateInstancePanel()
-    if not InCombatLockdown() then panel:Show() end
+    if lv.IsForever or not InCombatLockdown() then panel:Show() end
 end
 
 function lv.ToggleInstancePanel()

@@ -1,8 +1,3 @@
--- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
-local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
-local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
--- 臨時修正：使用新版物品 API，作者修正後優先採作者實作。
-local GetItemQualityColor = (C_Item and C_Item.GetItemQualityColor) or _G.GetItemQualityColor
 local _, lv = ...
 local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 
@@ -56,6 +51,15 @@ local SLOT_LAYOUT = {
     [16] = { point = "BOTTOM", x = -38, y = 76 },
     [17] = { point = "BOTTOM", x = 38, y = 76 },
 }
+
+-- WoW Forever has a ranged slot and six stats, so its window is larger.
+local STAT_ROWS = 4
+if lv.IsForever then
+    PANEL_WIDTH, PANEL_HEIGHT, STAT_ROWS = 520, 536, 6
+    GEAR_SLOT_ORDER[#GEAR_SLOT_ORDER + 1] = { slotID = 18, global = "RANGEDSLOT", fallback = "Ranged", inventorySlot = "RangedSlot" }
+    SLOT_LAYOUT[16].x, SLOT_LAYOUT[17].x = -72, 0
+    SLOT_LAYOUT[18] = { point = "BOTTOM", x = 72, y = 76 }
+end
 
 local LEFT_COLUMN_SLOTS = {
     [1] = true, [2] = true, [3] = true, [15] = true, [5] = true, [9] = true, [10] = true,
@@ -145,17 +149,19 @@ end
 
 local function GetPanelTitle(charKey, db)
     local classColor = GetCharacterClassColor(db and db.class)
-    local nameOnly = (charKey and charKey:match("^([^-]+)")) or charKey or "Unknown"
+    local nameOnly = lv.GetCharacterName and lv.GetCharacterName(charKey) or (charKey and charKey:match("^([^-]+)")) or charKey or "Unknown"
     return string.format(T("TEXT_GEAR_TITLE_FMT"), classColor:WrapTextInColorCode(nameOnly), GetGearLabel())
 end
 
 local function GetCenterName(charKey)
+    if lv.GetCharacterName then return lv.GetCharacterName(charKey) end
     return (charKey and charKey:match("^([^-]+)")) or charKey or "Unknown"
 end
 
 local function GetCenterIdentity(db)
     local raceText = db and db.race or ""
     local specText = db and db.specName or ""
+    if lv.IsForever then specText = db and db.className or "" end
 
     if raceText == "Scourge" then
         raceText = "Undead"
@@ -315,7 +321,7 @@ end
 
 local function CreateCombatStatsContainer(parent)
     local statsFrame = CreateFrame("Frame", nil, parent)
-    statsFrame:SetSize(178, 116)
+    statsFrame:SetSize(178, 116 + (STAT_ROWS - 4) * 18)
     statsFrame:SetClipsChildren(true)
     statsFrame:Hide()
 
@@ -350,12 +356,11 @@ local function CreateCombatStatsContainer(parent)
     statsFrame.bottomDiamond:SetPoint("CENTER", statsFrame.bottomDivider, "CENTER", 0, 0)
     statsFrame.bottomDiamond:SetRotation(math.rad(45))
 
-    statsFrame.rows = {
-        CreateCombatStatRow(statsFrame, -28),
-        CreateCombatStatRow(statsFrame, -46),
-        CreateCombatStatRow(statsFrame, -64),
-        CreateCombatStatRow(statsFrame, -82),
-    }
+    statsFrame.rows = {}
+    for i = 1, STAT_ROWS do
+        statsFrame.rows[i] = CreateCombatStatRow(statsFrame, -28 - (i - 1) * 18)
+        if lv.IsForever then statsFrame.rows[i].labelText:SetWidth(110) end -- "Intellect" and longer translations
+    end
 
     return statsFrame
 end
@@ -654,7 +659,7 @@ function lv.OpenGearPanel(charKey, skipMenuClose)
     local avgItemLevel = tonumber(db.ilvl) or 0
     local avgItemLevelColor = (lv.GetiLvLColor and lv.GetiLvLColor(avgItemLevel)) or "ffffffff"
     gearPanel.avgIlvlText:SetText(string.format(T("TEXT_GEAR_ILVL_COLORED_FMT"), avgItemLevelColor, avgItemLevel))
-    SetCombatStatRows(gearPanel.statsFrame, BuildCombatStatsRowData(db.combatStats))
+    SetCombatStatRows(gearPanel.statsFrame, lv.GetForeverStatRows and lv.GetForeverStatRows(db) or BuildCombatStatsRowData(db.combatStats))
 
     local classTag = db.class or "WARRIOR"
     gearPanel.classIcon:SetTexCoord(GetClassCoords(classTag))

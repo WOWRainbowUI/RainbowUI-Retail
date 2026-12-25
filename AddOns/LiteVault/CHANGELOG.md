@@ -1,5 +1,49 @@
 # LiteVault Changelog
 
+## Retail 12.1.7.2 / WoW Forever 1.60.1.1 (2026-12-24)
+
+LiteVault now also runs on WoW Forever. It is the same addon and the same download for
+both games; each game keeps its own version number and its own saved characters.
+
+### Retail
+
+- Class artwork: each character card has a faint painting of its class on the right
+  side, from Blizzard's talent window. Turn it off with "Enable Class Artwork" in
+  Options, under Appearance.
+- Race portraits: your other characters show a portrait for their race and gender
+  instead of the class icon. A character LiteVault has no race for yet keeps the class
+  icon until you log in to it. The character you are playing keeps its live portrait.
+- Fixed: hovering over a faction card in the Factions tab now shows its tooltip.
+
+### WoW Forever (new)
+
+- Dashboard: a card for each character with level and XP progress, item level,
+  professions, rested XP, gold and time played, with class artwork and race portraits.
+  Rested XP for characters you are not playing is an estimate.
+- Sort the cards by Gold, iLvl, Level or Last Active.
+- The Actions button on each card holds Bags, Gear, Favorite, Ignore and Delete. In
+  Manage, it holds Restore.
+- Mail: an icon on the card of a character with mail.
+- Calendar with holidays, daily profit and the planner.
+- Profit: gold ledger, goals and top earners. The Total Gold tooltip also shows Alliance
+  and Horde separately, because they cannot send each other gold.
+- Raids: each character's saved bosses and when each raid resets.
+- Instances: dungeon and raid history for every character, and the limit of 5 entries an
+  hour for each dungeon.
+- Factions: your reputations, and every character's standing with each faction.
+- Legacy: challenges, rewards and the perks each character has chosen.
+- Professions: skill and rank, and when crafting cooldowns are ready.
+- Bags and Gear windows for every character, with a search box that finds an item in
+  everyone's bags, bank and worn gear. Open a character's bank once to include it.
+- Hearthstones: where each character's hearthstone goes and when it is ready.
+- Update alert: a line in chat when someone in your guild or group has a newer
+  LiteVault. Only the version number is shared.
+- All nine languages LiteVault supports.
+
+### Known limitations
+
+- WoW Forever: a character appears after you log in to it once with LiteVault.
+
 ## 12.1.7.1 (2026-12-05)
 
 Compatibility release for World of Warcraft Retail 12.1.7 (Echoes of the Worldcore).

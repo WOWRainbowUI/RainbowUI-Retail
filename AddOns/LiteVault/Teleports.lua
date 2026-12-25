@@ -58,7 +58,7 @@ function lv.GetActiveTeleportDungeons(interfaceVersion)
     return lv.TELEPORT_SEASONS[lv.GetActiveTeleportSeasonKey(interfaceVersion)] or MIDNIGHT_S1_TELEPORTS
 end
 
-lv.TELEPORT_DUNGEONS = lv.GetActiveTeleportDungeons()
+lv.TELEPORT_DUNGEONS = lv.IsForever and {} or lv.GetActiveTeleportDungeons()
 
 local function GetDungeonSpellIDs(dungeon)
     local spellIDs = {}
@@ -197,11 +197,93 @@ local function FlushPendingTeleportPanelState()
     end
 end
 
+-- One 34px row of the list. A row with nothing to cast has no button.
+local function CreateRow(i, dungeon)
+    local row = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    row:SetSize(lv.IsForever and 516 or 316, 30)
+    row:SetPoint("TOPLEFT", 12, -42 - ((i-1) * 34))
+    row:SetBackdrop({ bgFile="Interface\\Buttons\\WHITE8X8",
+        edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=10,
+        insets={left=2,right=2,top=2,bottom=2} })
+
+    -- Dungeon name
+    row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.nameText:SetPoint("LEFT", 8, 0)
+    row.nameText:SetWidth(160)
+    row.nameText:SetText(LT(dungeon.name))
+    row.nameText:SetJustifyH("LEFT")
+    lv.ApplyLocaleFont(row.nameText, 11)
+
+    if dungeon.spellID or dungeon.itemID then
+        -- Cast button
+        row.castBtnSkin = CreateFrame("Frame", nil, row, "BackdropTemplate")
+        row.castBtnSkin:SetSize(76, 22)
+        row.castBtnSkin:SetPoint("RIGHT", -4, 0)
+        row.castBtnSkin:SetBackdrop({ bgFile="Interface\\Buttons\\WHITE8X8",
+            edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=10,
+            insets={left=2,right=2,top=2,bottom=2} })
+
+        row.castBtn = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
+        row.castBtn:SetSize(76, 22)
+        row.castBtn:SetPoint("RIGHT", -4, 0)
+        row.castBtn:SetFrameLevel(row.castBtnSkin:GetFrameLevel() + 1)
+        if dungeon.itemID then
+            row.castBtn:SetAttribute("type", "item")
+            row.castBtn:SetAttribute("item", "item:" .. dungeon.itemID)
+        else
+            row.castBtn:SetAttribute("type", "spell")
+            row.castBtn:SetAttribute("spell", dungeon.spellID)
+        end
+        row.castBtn.Text = row.castBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.castBtn.Text:SetPoint("CENTER")
+        row.castBtn.Text:SetText(L["TELEPORT_CAST_BTN"] or "Teleport")
+        lv.ApplyLocaleFont(row.castBtn.Text, 11)
+        row.castBtn:RegisterForClicks("AnyUp", "AnyDown")
+
+        row.castBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            local spellID = GetKnownTeleportSpellID(dungeon) or dungeon.spellID
+            if dungeon.itemID then
+                GameTooltip:SetItemByID(dungeon.itemID)
+            elseif spellID and spellID > 0 then
+                GameTooltip:SetSpellByID(spellID)
+            else
+                GameTooltip:SetText(LT(dungeon.name))
+            end
+            GameTooltip:Show()
+        end)
+        row.castBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+
+    row.dungeon = dungeon
+    rows[i] = row
+    return row
+end
+
+local function ApplyRowTheme(row, t)
+    row:SetBackdropColor(unpack(t.backgroundAlt or t.background))
+    row:SetBackdropBorderColor(unpack(t.borderPrimary))
+    if row.castBtn then
+        row.castBtnSkin:SetBackdropColor(unpack(t.buttonBg))
+        row.castBtnSkin:SetBackdropBorderColor(unpack(t.borderPrimary))
+        row.castBtn.Text:SetTextColor(unpack(t.textSecondary))
+    end
+end
+
+-- WoW Forever lists characters and their hearthstones (Forever/Hearthstone.lua); only
+-- the first row, the logged-in character's, has a button.
+local function GetForeverRow(i)
+    if not rows[i] then
+        ApplyRowTheme(CreateRow(i, { name = "", itemID = i == 1 and 6948 or nil }), lv.GetTheme())
+    end
+    return rows[i]
+end
+
 local function EnsurePanel()
     if panel then return end
 
     panel = CreateFrame("Frame", "LiteVaultTeleportPanel", UIParent, "BackdropTemplate")
-    panel:SetSize(340, 320)
+    panel:SetSize(lv.IsForever and 540 or 340, 320)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
     panel:SetToplevel(true)
@@ -239,58 +321,8 @@ local function EnsurePanel()
     closeBtn.Text:SetText(L["BUTTON_CLOSE"] or "Close")
     closeBtn:SetScript("OnClick", HideTeleportPanel)
 
-    -- Dungeon rows (8 rows, 34px tall each, starting at y=-44)
-    for i, dungeon in ipairs(lv.TELEPORT_DUNGEONS) do
-        local row = CreateFrame("Frame", nil, panel, "BackdropTemplate")
-        row:SetSize(316, 30)
-        row:SetPoint("TOPLEFT", 12, -42 - ((i-1) * 34))
-        row:SetBackdrop({ bgFile="Interface\\Buttons\\WHITE8X8",
-            edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=10,
-            insets={left=2,right=2,top=2,bottom=2} })
-
-        -- Dungeon name
-        row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.nameText:SetPoint("LEFT", 8, 0)
-        row.nameText:SetWidth(160)
-        row.nameText:SetText(LT(dungeon.name))
-        row.nameText:SetJustifyH("LEFT")
-        lv.ApplyLocaleFont(row.nameText, 11)
-
-        -- Cast button
-        row.castBtnSkin = CreateFrame("Frame", nil, row, "BackdropTemplate")
-        row.castBtnSkin:SetSize(76, 22)
-        row.castBtnSkin:SetPoint("RIGHT", -4, 0)
-        row.castBtnSkin:SetBackdrop({ bgFile="Interface\\Buttons\\WHITE8X8",
-            edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=10,
-            insets={left=2,right=2,top=2,bottom=2} })
-
-        row.castBtn = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
-        row.castBtn:SetSize(76, 22)
-        row.castBtn:SetPoint("RIGHT", -4, 0)
-        row.castBtn:SetFrameLevel(row.castBtnSkin:GetFrameLevel() + 1)
-        row.castBtn:SetAttribute("type", "spell")
-        row.castBtn:SetAttribute("spell", dungeon.spellID)
-        row.castBtn.Text = row.castBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.castBtn.Text:SetPoint("CENTER")
-        row.castBtn.Text:SetText(L["TELEPORT_CAST_BTN"] or "Teleport")
-        lv.ApplyLocaleFont(row.castBtn.Text, 11)
-        row.castBtn:RegisterForClicks("AnyUp", "AnyDown")
-
-        row.castBtn:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            local spellID = GetKnownTeleportSpellID(dungeon) or dungeon.spellID
-            if spellID and spellID > 0 then
-                GameTooltip:SetSpellByID(spellID)
-            else
-                GameTooltip:SetText(LT(dungeon.name))
-            end
-            GameTooltip:Show()
-        end)
-        row.castBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-        row.dungeon = dungeon
-        rows[i] = row
-    end
+    -- Dungeon rows (8 rows, 34px tall each, starting at y=-42)
+    for i, dungeon in ipairs(lv.TELEPORT_DUNGEONS) do CreateRow(i, dungeon) end
 
     -- Theme registration
     C_Timer.After(0, function()
@@ -301,13 +333,7 @@ local function EnsurePanel()
                 closeBtn:SetBackdropColor(unpack(t.buttonBg))
                 closeBtn:SetBackdropBorderColor(unpack(t.borderPrimary))
                 closeBtn.Text:SetTextColor(unpack(t.textSecondary))
-                for _, row in ipairs(rows) do
-                    row:SetBackdropColor(unpack(t.backgroundAlt or t.background))
-                    row:SetBackdropBorderColor(unpack(t.borderPrimary))
-                    row.castBtnSkin:SetBackdropColor(unpack(t.buttonBg))
-                    row.castBtnSkin:SetBackdropBorderColor(unpack(t.borderPrimary))
-                    row.castBtn.Text:SetTextColor(unpack(t.textSecondary))
-                end
+                for _, row in ipairs(rows) do ApplyRowTheme(row, t) end
             end
             lv.RegisterThemedElement(panel, applyTheme)
             applyTheme(panel, lv.GetTheme())
@@ -319,6 +345,10 @@ function lv.UpdateTeleportPanel()
     if not panel or not panel:IsShown() then return end
     if not lv.IsMPlusTeleportsEnabled() then
         HideTeleportPanel()
+        return
+    end
+    if lv.UpdateHearthstonePanel then
+        lv.UpdateHearthstonePanel(panel, GetForeverRow, rows)
         return
     end
     local db = LiteVaultDB and lv.PLAYER_KEY and LiteVaultDB[lv.PLAYER_KEY]
@@ -375,7 +405,7 @@ end
 -- Hook WoW Group Finder whenever Blizzard's lazily-loaded PVE UI becomes available.
 local pveHookInstalled = false
 local function InstallPVEFrameHook()
-    if pveHookInstalled then return true end
+    if pveHookInstalled or lv.IsForever then return true end -- only Retail's belongs beside the Group Finder
     local pveFrame = GetTeleportAnchorFrame()
     if pveFrame then
         pveHookInstalled = true
