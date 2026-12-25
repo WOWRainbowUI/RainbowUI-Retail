@@ -1,6 +1,9 @@
 local addonName, lv = ...
 local CreateFrame = lv.CreateFrame or CreateFrame -- flat Modern backdrops (Theme.lua)
 local L = lv.L
+-- On WoW Forever this tab shows its Legacy system (Forever/Legacy.lua), whose perk trees
+-- and rewards are tables where Retail has achievement IDs.
+local GetAchievementInfo = lv.GetLegacyEntryInfo or GetAchievementInfo
 
 local function GetLocaleText(key, fallback)
     local value = L and L[key]
@@ -4779,6 +4782,7 @@ do
     end
 
     local function ReadCriteria(achievementID)
+        if type(achievementID) == "table" then return achievementID.criteria end
         local list = {}
         if not (achievementID and GetAchievementNumCriteria and GetAchievementCriteriaInfo) then return list end
         for index = 1, (GetAchievementNumCriteria(achievementID) or 0) do
@@ -4799,6 +4803,7 @@ do
     -- Completed / total for one achievement: its criteria, or a single
     -- counted criterion's quantity.
     local function GetProgress(achievementID)
+        if type(achievementID) == "table" then return achievementID.done, achievementID.total end
         local criteria = ReadCriteria(achievementID)
         local done, total = 0, #criteria
         if total == 1 and criteria[1].required > 1 then
@@ -4834,6 +4839,7 @@ do
     end
 
     local function GetCardDefs(section)
+        if lv.GetLegacyCards then return lv.GetLegacyCards(section) end
         if section == "meta" then
             return {
                 { root = ACH.LIGHT_UP_THE_NIGHT, name = GetAchievementName(ACH.LIGHT_UP_THE_NIGHT, UIText("Light Up the Night")),
@@ -4873,6 +4879,7 @@ do
     end
 
     local function GetDefProgress(def)
+        if def.total then return def.done, def.total end
         if def.entries then
             local done = 0
             for _, id in ipairs(def.entries) do
@@ -4961,6 +4968,7 @@ do
 
     -- Reward for an achievement: LiteVault's override, else Blizzard's text.
     local function GetRewardDisplay(achievementID)
+        if lv.GetLegacyEntryReward then return lv.GetLegacyEntryReward(achievementID) end
         local info
         -- LiteVault's own per-achievement rewards.
         local ownReward = MIDNIGHT_HIGHEST_PEAKS_REWARDS[achievementID] or MIDNIGHT_RARES_REWARDS[achievementID]
@@ -5168,7 +5176,7 @@ do
         card:SetScript("OnClick", function(self)
             local def = self.def
             if not def or def.available == false then return end
-            M.stack = { { title = def.name, entries = GetDefEntries(def), selected = 1, color = def.color } }
+            M.stack = { { title = def.name, entries = GetDefEntries(def), getEntries = def.getEntries, summary = def.summary, selected = 1, color = def.color } }
             RefreshAchievementsView()
         end)
         card:SetScript("OnEnter", function(self)
@@ -5198,7 +5206,7 @@ do
         -- Icon of the tracker's achievement (or its first one); initials only
         -- if the game has no icon for it.
         local iconAchievement = def.iconAchievement or def.root or (def.entries and def.entries[1])
-        local iconTexture = iconAchievement and GetAchievementInfo and select(10, GetAchievementInfo(iconAchievement)) or nil
+        local iconTexture = def.icon or iconAchievement and GetAchievementInfo and select(10, GetAchievementInfo(iconAchievement)) or nil
         card.icon:SetTexture(iconTexture)
         card.icon:SetShown(iconTexture ~= nil)
         card.initials:SetText(Initials(def.name))
@@ -5586,7 +5594,7 @@ do
         local f = M.frames
         for _, card in ipairs(f.cards) do card:Hide() end
         local level = M.stack[#M.stack]
-        local entries = level.entries or {}
+        local entries = level.getEntries and level.getEntries() or level.entries or {}
         if #entries == 0 then
             M.stack = nil
             return false
@@ -5623,7 +5631,7 @@ do
         end
         f.summary:ClearAllPoints()
         f.summary:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-        f.summary:SetText(string.format(UIText("TEXT_ACHIEVEMENT_PROGRESS_FMT", "%d of %d complete"), doneCount, #entries))
+        f.summary:SetText(level.summary or string.format(UIText("TEXT_ACHIEVEMENT_PROGRESS_FMT", "%d of %d complete"), doneCount, #entries))
         SetFontSize(f.summary, 11)
         f.summary:SetTextColor(unpack(theme.textMuted))
         f.listScroll:ClearAllPoints()
@@ -5810,7 +5818,7 @@ do
                 extra = criterion.got .. " / " .. criterion.total,
             }
           else
-            local info = criterion.waypoint or GetDetailInfo(criterion.name)
+            local info = criterion.waypoint or criterion.info or GetDetailInfo(criterion.name)
             local state, extra = "not_started", nil
             if criterion.childID then
                 local childDone, childTotal = GetProgress(criterion.childID)
@@ -5952,7 +5960,7 @@ do
         achievementsTitle:SetTextColor(unpack(theme.textPrimary))
         achievementsSubtitle:ClearAllPoints()
         achievementsSubtitle:SetPoint("TOPLEFT", achievementsTitle, "BOTTOMLEFT", 0, -4)
-        achievementsSubtitle:SetText(UIText("DESC_ACHIEVEMENTS"))
+        achievementsSubtitle:SetText(lv.GetLegacySummary and lv.GetLegacySummary() or UIText("DESC_ACHIEVEMENTS"))
         SetFontSize(achievementsSubtitle, 12)
         achievementsSubtitle:SetTextColor(unpack(theme.textMuted))
 
@@ -6031,7 +6039,9 @@ function lv.SetMainView(view)
         if _G["LiteVaultInstancePanel"] then _G["LiteVaultInstancePanel"]:Hide() end
         SetDashboardContentVisible(false)
         SetProfitContentVisible(false)
-        if lv.ShowFactionSection then
+        if lv.ShowForeverFactions then
+            lv.ShowForeverFactions()
+        elseif lv.ShowFactionSection then
             lv.ShowFactionSection()
         else
             local factionWeeklyWindow = GetFactionWeeklyWindow()
@@ -6284,7 +6294,7 @@ achievementEventFrame:SetScript("OnEvent", function(_, event, itemID)
     if event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         lv.OnAchievementRewardItemLoaded(itemID)
         return
-    else
+    elseif not lv.IsForever then
         lv.RecordUsedTelescopes()
     end
     if AchievementView:IsShown() then

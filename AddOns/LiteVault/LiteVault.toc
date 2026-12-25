@@ -2,7 +2,7 @@
 ## Title: LiteVault
 ## Notes: Lightweight Warband Tracker
 ## Author: Dragon
-## Version: 12.1.7.1
+## Version: 12.1.7.2
 ## SavedVariables: LiteVaultDB, LiteVaultOrder, LiteVaultMinimapDB
 ## IconTexture: Interface\AddOns\LiteVault\button.png
 
@@ -55,6 +55,7 @@ Achievements.lua
 Modules\RunestoneMapPins.lua
 Modules\RunestoneMapPins.xml
 UI\CharacterOverlay.lua
+UI\CardArt.lua
 UI\DelvePanel.lua
 UI\InstanceModern.lua
 UI\InstancePanel.lua

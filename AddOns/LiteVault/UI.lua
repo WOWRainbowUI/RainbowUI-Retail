@@ -765,7 +765,8 @@ end)
 
 local filterList = { {textKey="FILTER_TIMEWALKING", k="timewalking"}, {textKey="FILTER_DARKMOON", k="darkmoon"}, {textKey="FILTER_DUNGEONS", k="dungeon"}, {textKey="FILTER_PVP", k="pvp"}, {textKey="FILTER_BONUS", k="bonus"} }
 for i, item in ipairs(filterList) do
-    local cb = CreateFrame("CheckButton", nil, FilterFrame, "InterfaceOptionsCheckButtonTemplate")
+    local cb = lv.CreateForeverCheckButton and lv.CreateForeverCheckButton(FilterFrame)
+        or CreateFrame("CheckButton", nil, FilterFrame, "InterfaceOptionsCheckButtonTemplate")
     cb:SetPoint("TOPLEFT", 15, -60 - (i-1)*28); cb.Text:SetText(L[item.textKey]); cb.key = item.k
     cb:SetScript("OnClick", function(self) LiteVaultDB.filters[self.key] = self:GetChecked(); if lv.UpdateCalendar then lv.UpdateCalendar() end end)
     lv.filterChecks[item.k] = cb
@@ -802,6 +803,8 @@ local sortModes = {
     {textKey = "SORT_MPLUS", mode = "mplus"},
     {textKey = "SORT_LAST_ACTIVE", mode = "lastActive"}
 }
+
+if lv.IsForever then sortModes[3] = {textKey = "LABEL_RENOWN_LEVEL", mode = "level"} end -- no Mythic+ there
 
 -- Modern style: the four sort buttons sit edge to edge on one dark track.
 
@@ -870,6 +873,7 @@ for i, sortInfo in ipairs(sortModes) do
     btn.text:SetText(L[sortInfo.textKey])
 
     btn.mode = sortInfo.mode
+    btn.textKey = sortInfo.textKey
 
     btn:SetScript("OnClick", function(self)
         -- Sort and update
@@ -1772,6 +1776,9 @@ local FACTION_CARD_CONFIG = {
     { key = "slayersduellum", labelKey = "LABEL_SLAYERS_DUELLUM", allowTextFallback = false, selectable = false, color = {0.20, 0.43, 0.78} },
 }
 
+-- WoW Forever fills the cards with its own factions (Forever/Reputations.lua).
+if lv.GetForeverFactionCards then FACTION_CARD_CONFIG = lv.GetForeverFactionCards() end
+
 -- Blizzard artwork identifiers used by the Midnight expansion landing page.
 local FACTION_ARTWORK_BY_FACTION_ID = {
     [2744] = { kind = "creatureDisplay", id = 26365 }, -- Valeera Sanguinar
@@ -1797,7 +1804,7 @@ local function UpdateFactionCardEmblem(card)
     end
 
     local cfg = card.cfg
-    local iconTexture
+    local iconTexture = cfg.icon -- only set on WoW Forever
 
     local factionID = lv.MIDNIGHT_FACTION_IDS and lv.MIDNIGHT_FACTION_IDS[cfg.key]
     local artwork = factionID and FACTION_ARTWORK_BY_FACTION_ID[factionID]
@@ -2031,7 +2038,8 @@ local function CreateFactionCards()
             end)
         end
         card:Hide()
-        card:SetScript("OnEnter", ShowFactionCardTooltip)
+        -- Called through a function: the tooltip code is assigned further down.
+        card:SetScript("OnEnter", function(self) ShowFactionCardTooltip(self) end)
         card:SetScript("OnLeave", function(self)
             self.factionCardHovered = false
             GameTooltip:Hide()
@@ -2263,6 +2271,7 @@ local factionParagonRewardRequests = {}
 local factionParagonQuestLoads = {}
 
 local function GetFactionRenownDetails(mode)
+    if lv.GetForeverFactionDetails then return lv.GetForeverFactionDetails(mode) end
     local factionID = lv.MIDNIGHT_FACTION_IDS and lv.MIDNIGHT_FACTION_IDS[mode]
     if not factionID then
         return nil
@@ -2540,6 +2549,7 @@ end
 
 RefreshFactionCards = function()
     local showCards = (currentMainView == "factions")
+    if lv.PrepareForeverFactions then lv.PrepareForeverFactions() end
 
     for _, card in ipairs(factionCards) do
         local progressText, info = BuildFactionRenownText(card.cfg.key)
@@ -2586,7 +2596,7 @@ RefreshFactionCards = function()
         end
         if ApplyModernFactionCard then ApplyModernFactionCard(card, info) end
 
-        if showCards then
+        if showCards and card.cfg.key then
             card:Show()
         else
             card:Hide()
@@ -3321,13 +3331,13 @@ local function EnsureModernFactionCardParts(card)
     bag:SetSize(20, 20)
     bag:EnableMouse(false)
     bag.glow = bag:CreateTexture(nil, "BACKGROUND")
-    bag.glow:SetAtlas("ParagonReputation_Glow", true)
+    if not lv.IsForever then bag.glow:SetAtlas("ParagonReputation_Glow", true) end
     bag.glow:SetPoint("CENTER", bag, "CENTER", -1, 0)
     bag.icon = bag:CreateTexture(nil, "ARTWORK")
-    bag.icon:SetAtlas("ParagonReputation_Bag", true)
+    if not lv.IsForever then bag.icon:SetAtlas("ParagonReputation_Bag", true) end
     bag.icon:SetPoint("CENTER", bag, "CENTER", 0, 0)
     bag.check = bag:CreateTexture(nil, "OVERLAY")
-    bag.check:SetAtlas("ParagonReputation_Checkmark", true)
+    if not lv.IsForever then bag.check:SetAtlas("ParagonReputation_Checkmark", true) end
     bag.check:SetPoint("CENTER", bag, "CENTER", 5, -2)
     bag:Hide()
     card.modernParagonBag = bag
@@ -3501,6 +3511,8 @@ local function RenderModernFactionQuests()
         end
     end
 
+    if lv.GetForeverFactionPanel then entries = select(3, lv.GetForeverFactionPanel(factionModernSelected)) end
+
     local y, shown, done = 0, 0, 0
     for _, entry in ipairs(entries) do
         do
@@ -3520,8 +3532,9 @@ local function RenderModernFactionQuests()
                     statusText = statusText:sub(1, 1):upper() .. statusText:sub(2):lower()
                 end
             else
-                statusText = GetWeeklyQuestStatusLabel(state)
+                statusText = entry.statusText or GetWeeklyQuestStatusLabel(state)
             end
+            if entry.color then style = entry end
             row.status:SetText(statusText)
             local textColor = style and style.color or t.textSecondary
             row.status:SetTextColor(textColor[1], textColor[2], textColor[3], 1)
@@ -3583,6 +3596,7 @@ ApplyFactionsLayout = function()
     LayoutFactionHeader()
     if not factionModernSelected then factionModernSelected = factionWeeklyMode end
     if factionSectionMode == "tokka" then factionModernSelected = "tokka" end
+    if lv.PrepareForeverFactions then factionModernSelected = lv.PrepareForeverFactions(factionModernSelected) end
 
     -- Faction list on the left.
     for index, card in ipairs(factionCards) do
@@ -3590,7 +3604,7 @@ ApplyFactionsLayout = function()
         card:ClearAllPoints()
         card:SetSize(FACTION_LIST_WIDTH, FACTION_ROW_HEIGHT)
         card:SetPoint("TOPLEFT", LVWindow, "TOPLEFT", 24, FACTIONS_PANELS_TOP - (index - 1) * (FACTION_ROW_HEIGHT + FACTION_ROW_GAP))
-        card:SetShown(true)
+        card:SetShown(card.cfg.key ~= nil or not lv.IsForever)
         ApplyModernFactionCard(card, card.factionDetails)
     end
 
@@ -3633,6 +3647,12 @@ ApplyFactionsLayout = function()
     FactionWeeklyWindow.modernSubtitle:SetFont(lv.LocaleFont(FactionWeeklyWindow.modernSubtitle:GetFont()), 11, "")
     FactionWeeklyWindow.modernSubtitle:SetTextColor(unpack(t.textMuted))
     FactionWeeklyWindow.modernSubtitle:Show()
+    if lv.GetForeverFactionPanel then
+        local name, group = lv.GetForeverFactionPanel(factionModernSelected)
+        factionTitle:SetText(name)
+        FactionWeeklyWindow.modernSubtitle:SetText(group)
+        FactionWeeklyWindow.modernCount:Hide()
+    end
 
     -- Warning as a soft red banner (Silvermoon Court's Runestones).
     local warningText = (not noWeeklies) and GetFactionWarningText(GetActiveFactionWeeklyTab()) or ""
@@ -4089,6 +4109,9 @@ local function LayoutTotals(totP)
     local labels = { LVWindow.totalLabel, LVWindow.wbBankLabel, LVWindow.timeLabel }
     local values = { LVWindow.totalValue, LVWindow.wbBankValue, LVWindow.timeBtn }
     local targets = { LVWindow.totalMoneyTooltip, LVWindow.wbBankMoneyTooltip }
+    if lv.IsForever then -- no Warband bank there
+        for _, list in ipairs({ labels, values, targets }) do table.remove(list, 2):Hide() end
+    end
 
     -- One row of numbers: the box only needs to be as tall as a label over a value.
     bg:SetHeight(TOTALS_MODERN_HEIGHT)
@@ -4137,6 +4160,8 @@ function lv.UpdateTotalDisplay(totG, totP)
         -- under the character list instead).
         if lv.WeeklyBox then
             LVWindow.totalBg:SetPoint("TOP", lv.WeeklyBox, "BOTTOM", 0, -6)
+        elseif lv.IsForever then
+            LVWindow.totalBg:SetPoint("TOP", lv.CalFrame, "BOTTOM", 0, -6)
         else
             LVWindow.totalBg:SetPoint("BOTTOMRIGHT", -35, 26)
         end
@@ -4198,6 +4223,7 @@ function lv.UpdateTotalDisplay(totG, totP)
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
                 GameTooltip:AddLine(titleProvider(), 1, 0.82, 0)
                 GameTooltip:AddLine(FormatDashboardExactMoney(LVWindow[amountKey]), 1, 1, 1)
+                if lv.AddFactionGoldLines then lv.AddFactionGoldLines(FormatDashboardExactMoney) end
                 GameTooltip:Show()
             end)
             target:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4664,6 +4690,10 @@ function lv.RefreshLocalizedUI()
     if lv.calendarProfitHighlightsDesc then
         lv.calendarProfitHighlightsDesc:SetText(L["OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS_DESC"])
     end
+    if lv.classArtCB then
+        lv.classArtCB.Text:SetText(L["OPTION_ENABLE_CLASS_ART"])
+        lv.classArtDesc:SetText(L["OPTION_ENABLE_CLASS_ART_DESC"])
+    end
 
     if lv.RefreshBagPanelLocale then
         lv.RefreshBagPanelLocale()
@@ -4694,10 +4724,9 @@ function lv.RefreshLocalizedUI()
     end
 
     -- Sort buttons
-    local sortTextKeys = {"SORT_GOLD", "SORT_ILVL", "SORT_MPLUS", "SORT_LAST_ACTIVE"}
-    for i, btn in ipairs(sortButtons) do
-        if btn.text and sortTextKeys[i] then
-            btn.text:SetText(L[sortTextKeys[i]])
+    for _, btn in ipairs(sortButtons) do
+        if btn.text and btn.textKey then
+            btn.text:SetText(L[btn.textKey])
         end
     end
     sortLabel:SetText(L["LABEL_SORT_BY"])

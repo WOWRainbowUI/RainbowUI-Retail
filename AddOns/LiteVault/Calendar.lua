@@ -106,6 +106,13 @@ local function SafeString(value)
     return canUse and result or nil
 end
 
+-- Retail keys are "Name-Realm". WoW Forever keys are GUIDs, so the name comes
+-- from the character's record there.
+local function CharacterDisplayName(charKey)
+    if lv.GetCharacterName then return lv.GetCharacterName(charKey) end
+    return charKey:match("^([^-]+)") or charKey
+end
+
 local function GetPlannerEntries(charKey)
     charKey = charKey or lv.PLAYER_KEY
     if not LiteVaultDB or not charKey or not LiteVaultDB[charKey] then
@@ -609,7 +616,9 @@ function lv.InitCalendar(parent)
         row:SetSize(248, 34)
         row:SetPoint("TOPLEFT", 16, -122 - ((i - 1) * 38))
 
-        row.check = CreateFrame("CheckButton", nil, row, "InterfaceOptionsCheckButtonTemplate")
+        row.check = CreateFrame("CheckButton", nil, row,
+            lv.IsForever and "UICheckButtonTemplate" or "InterfaceOptionsCheckButtonTemplate")
+        if lv.IsForever then row.check:SetSize(24, 24) end
         row.check:SetPoint("LEFT", 2, 0)
 
         row.bg = CreateFrame("Frame", nil, row, "BackdropTemplate")
@@ -652,7 +661,7 @@ function lv.InitCalendar(parent)
         end
 
         local entries = GetPlannerEntries(currentPlannerChar)
-        local nameOnly = (currentPlannerChar or lv.PLAYER_KEY or ""):match("^([^-]+)") or (UnitName("player") or _G.UNKNOWN or L["LABEL_UNKNOWN"])
+        local nameOnly = lv.GetCharacterName and lv.GetCharacterName(currentPlannerChar) or (currentPlannerChar or lv.PLAYER_KEY or ""):match("^([^-]+)") or (UnitName("player") or _G.UNKNOWN or L["LABEL_UNKNOWN"])
         plannerTitle:SetText(string.format(UIText("TITLE_CHARACTER_WEEKLY_PLANNER_FMT"), nameOnly, UIText("TITLE_WEEKLY_PLANNER")))
         plannerCharBtn.Text:SetText(nameOnly)
 
@@ -661,7 +670,7 @@ function lv.InitCalendar(parent)
             local btn = PlannerFrame.charButtons[i]
             if btn then
                 visibleCount = visibleCount + 1
-                local shortName = charKey:match("^([^-]+)") or charKey
+                local shortName = CharacterDisplayName(charKey)
                 btn.Text:SetText(shortName)
                 btn.charKey = charKey
                 btn:Show()
@@ -1103,7 +1112,7 @@ function lv.InitCalendar(parent)
         local t = lv.GetTheme()
         -- The right column starts level with the Sort row, as in the mockup.
         CalFrame:ClearAllPoints()
-        CalFrame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -28, -CALENDAR_MODERN_TOP_GAP)
+        CalFrame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(lv.CALENDAR_RIGHT_GAP or 28), -CALENDAR_MODERN_TOP_GAP)
         local month = lv.calMonth or {}
         local events = month.events or {}
         local offset = month.startOffset or 0
@@ -1158,6 +1167,7 @@ function lv.InitCalendar(parent)
         if weeklyHeight < 100 then weeklyHeight = 175 end
         local calHeight = math.floor(windowHeight - CALENDAR_MODERN_TOP_GAP - CALENDAR_MODERN_BOTTOM_GAP
             - (weeklyHeight + 8) - ((lv.TOTALS_MODERN_HEIGHT or 58) + 6))
+        calHeight = lv.CALENDAR_PANEL_HEIGHT or calHeight -- fixed on Forever, which has no weekly box
         local linkTop = -(calHeight - 12 - 18)
         local function DetailsRoom(stripCount)
             local stripSpace = stripCount > 0 and (stripCount * STRIP_STEP + 4) or 0
@@ -1524,7 +1534,7 @@ function lv.UpdateCalendar()
                         and (not data.region or data.region == lv.REGION) then
                         btn.eventList = btn.eventList or {}
                         local cc = C_ClassColor.GetClassColor(data.class or "WARRIOR")
-                        table.insert(btn.eventList, { title = string.format(L["TEXT_CALENDAR_LOGGED_IN_FMT"], "|c" .. cc:GenerateHexColor() .. name:match("^([^-]+)") .. "|r") })
+                        table.insert(btn.eventList, { title = string.format(L["TEXT_CALENDAR_LOGGED_IN_FMT"], "|c" .. cc:GenerateHexColor() .. CharacterDisplayName(name) .. "|r") })
                     end
                 end
             end
@@ -1545,6 +1555,8 @@ function lv.UpdateCalendar()
 
                     -- Only process if we got a valid title string
                     if title then
+                        -- Forever types events itself: every holiday is shown.
+                        local eventConfig = lv.GetCalendarEventConfig and lv.GetCalendarEventConfig(event, title) or eventConfig
                         -- Pre-check: does title contain any timewalking/pvp/dungeon keyword?
                         local titleHasTimewalking = false
                         local titleHasPvP = false
@@ -1728,7 +1740,9 @@ function lv.UpdateWorldEventsFrame()
             if event and event.calendarType == "HOLIDAY" then
                 local title = SafeString(event.title)
                 if title and not foundEvents[title] then
-                    for eventName, localeKey in pairs(worldEventAliases) do
+                    -- Forever lists every holiday, not only the ones Retail knows by name.
+                    local aliases = lv.IsForever and { [title] = worldEventAliases[title] or false } or worldEventAliases
+                    for eventName, localeKey in pairs(aliases) do
                         if string.find(title, eventName, 1, true) then
                             foundEvents[title] = true
 

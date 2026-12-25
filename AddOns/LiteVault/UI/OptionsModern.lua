@@ -27,13 +27,14 @@ local SECTIONS = {
     { column = 1, titleKey = "TITLE_LANGUAGE_SELECT", fallback = "Language", language = true },
     { column = 1, titleKey = "SECTION_OPTIONS_GAME", fallback = "Game", rows = { "timePlayed", "volumeFog" } },
     { column = 2, titleKey = "SECTION_OPTIONS_APPEARANCE", fallback = "Appearance",
-        rows = { "calendarHighlights", "miniFolio", "clock24" } },
+        rows = { "calendarHighlights", "miniFolio", "clock24", "classArt" } },
     { column = 2, titleKey = "SECTION_OPTIONS_FEATURES", fallback = "Features",
         rows = { "bagViewing", "overlay", "teleports", "runestonePins" } },
 }
 M.SECTIONS = SECTIONS
 
 local cards, dividers = {}, {}
+M.cards = cards
 local switches = {}       -- checkbox -> { track, knob }
 
 local function T(key, fallback)
@@ -266,58 +267,69 @@ function M.Layout(ctx)
     local rowsById = {}
     for _, row in ipairs(ctx.rows) do rowsById[row.id] = row end
 
-    local columnY = { 0, 0 }
+    local columnY, dividerIndex
     local cardColor = t.backgroundSolid or t.backgroundAlt
     local lineColor = t.modernBorder or t.borderSubdued or t.borderPrimary
-    local dividerIndex = 0
-    for index, section in ipairs(SECTIONS) do
-        local x = (section.column == 1) and 0 or (columnWidth + GAP)
-        local top = columnY[section.column]
-        local card = Card(index, content)
+    -- Places every card, each at least minHeight tall; returns the tallest one's height.
+    local function LayoutCards(minHeight)
+        local tallest = 0
+        columnY, dividerIndex = { 0, 0 }, 0
+        for index, section in ipairs(SECTIONS) do
+            local x = (section.column == 1) and 0 or (columnWidth + GAP)
+            local top = columnY[section.column]
+            local card = Card(index, content)
 
-        -- The language card reuses List.lua's language title.
-        local title = section.language and ctx.langTitle or card.title
-        title:SetText(lv.ModernLabel(T(section.titleKey, section.fallback)))
-        if section.language then
-            FontObject(title, "GameFontNormalSmall")
-            Color(title, t.textMuted or t.textSecondary)
-            Place(title, "TOPLEFT", content, "TOPLEFT", x + PAD, top - 14)
-        else
-            title:SetTextColor(unpack(t.textMuted or t.textSecondary))
-            title:ClearAllPoints()
-            title:SetPoint("TOPLEFT", content, "TOPLEFT", x + PAD, top - 14)
-            title:Show()
-        end
-
-        local y = top - CARD_TITLE
-        if section.language then
-            y = y - LayoutLanguages(ctx, content, x, y, columnWidth) - PAD
-        else
-            for i, id in ipairs(section.rows) do
-                local row = rowsById[id]
-                if row then
-                    if i > 1 then
-                        dividerIndex = dividerIndex + 1
-                        local line = Divider(dividerIndex, content)
-                        line:ClearAllPoints()
-                        line:SetPoint("TOPLEFT", content, "TOPLEFT", x + PAD, y)
-                        line:SetPoint("TOPRIGHT", content, "TOPLEFT", x + columnWidth - PAD, y)
-                        line:SetColorTexture(lineColor[1], lineColor[2], lineColor[3], 0.6)
-                        line:Show()
-                    end
-                    y = y - LayoutRow(row, content, x, y, columnWidth, t)
-                end
+            -- The language card reuses List.lua's language title.
+            local title = section.language and ctx.langTitle or card.title
+            title:SetText(lv.ModernLabel(T(section.titleKey, section.fallback)))
+            if section.language then
+                FontObject(title, "GameFontNormalSmall")
+                Color(title, t.textMuted or t.textSecondary)
+                Place(title, "TOPLEFT", content, "TOPLEFT", x + PAD, top - 14)
+            else
+                title:SetTextColor(unpack(t.textMuted or t.textSecondary))
+                title:ClearAllPoints()
+                title:SetPoint("TOPLEFT", content, "TOPLEFT", x + PAD, top - 14)
+                title:Show()
             end
-            y = y - 4
-        end
 
-        card.bg:ClearAllPoints()
-        card.bg:SetPoint("TOPLEFT", content, "TOPLEFT", x, top)
-        card.bg:SetSize(columnWidth, top - y)
-        card.bg:SetColorTexture(cardColor[1], cardColor[2], cardColor[3], 1)
-        card.bg:Show()
-        columnY[section.column] = y - GAP
+            local y = top - CARD_TITLE
+            if section.language then
+                y = y - LayoutLanguages(ctx, content, x, y, columnWidth) - PAD
+            else
+                for i, id in ipairs(section.rows) do
+                    local row = rowsById[id]
+                    if row then
+                        if i > 1 then
+                            dividerIndex = dividerIndex + 1
+                            local line = Divider(dividerIndex, content)
+                            line:ClearAllPoints()
+                            line:SetPoint("TOPLEFT", content, "TOPLEFT", x + PAD, y)
+                            line:SetPoint("TOPRIGHT", content, "TOPLEFT", x + columnWidth - PAD, y)
+                            line:SetColorTexture(lineColor[1], lineColor[2], lineColor[3], 0.6)
+                            line:Show()
+                        end
+                        y = y - LayoutRow(row, content, x, y, columnWidth, t)
+                    end
+                end
+                y = y - 4
+            end
+
+            tallest = math.max(tallest, top - y)
+            y = math.min(y, top - minHeight)
+            card.bg:ClearAllPoints()
+            card.bg:SetPoint("TOPLEFT", content, "TOPLEFT", x, top)
+            card.bg:SetSize(columnWidth, top - y)
+            card.bg:SetColorTexture(cardColor[1], cardColor[2], cardColor[3], 1)
+            card.bg:Show()
+            columnY[section.column] = y - GAP
+        end
+        return tallest
     end
+    local tallest = LayoutCards(0)
+    -- Forever's four cards hold about the same, so they all get the same size.
+    -- Retail's differ too much for that.
+    if lv.IsForever then LayoutCards(tallest) end
     for i = dividerIndex + 1, #dividers do dividers[i]:Hide() end
 
     local height = math.max(scroll:GetHeight() or 0, -math.min(columnY[1], columnY[2]))

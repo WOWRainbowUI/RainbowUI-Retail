@@ -94,6 +94,12 @@ local RAID_SEASONS = {
     },
 }
 
+-- WoW Forever has its own raids (Forever/Core.lua), filled in from the server.
+if lv.IsForever then
+    CURRENT_RAID_SEASON = "forever"
+    RAID_SEASONS = { forever = lv.ForeverRaidSeason }
+end
+
 lv.RAID_SEASONS = RAID_SEASONS
 lv.CURRENT_RAID_SEASON = CURRENT_RAID_SEASON
 
@@ -101,13 +107,19 @@ local function LT(text)
     return (L and L[text] and L[text] ~= text) and L[text] or text
 end
 
-local CATEGORY_DEFAULT_SEASONS = { current = "midnight_s2", legacy = "midnight_s1" }
+-- Characters are keyed "Name-Realm" on Retail, and by ID on WoW Forever.
+local function CharacterDisplayName(charKey)
+    if lv.GetCharacterName then return lv.GetCharacterName(charKey) end
+    return charKey:match("^([^-]+)") or charKey
+end
+
+local CATEGORY_DEFAULT_SEASONS = { current = CURRENT_RAID_SEASON, legacy = "midnight_s1" }
 local selectedCategory = "current"
 local selectedSeasonKey = CATEGORY_DEFAULT_SEASONS.current
-local selectedRaidBySeason = {
-    midnight_s1 = RAID_SEASONS.midnight_s1.raidOrder[1],
-    midnight_s2 = RAID_SEASONS.midnight_s2.raidOrder[1],
-}
+local selectedRaidBySeason = {}
+for seasonKey, season in pairs(RAID_SEASONS) do
+    selectedRaidBySeason[seasonKey] = season.raidOrder[1]
+end
 local raidTabs = RAID_SEASONS[selectedSeasonKey].raidOrder
 local raidTabButtons = {}
 local selectedRaidTab = selectedRaidBySeason[selectedSeasonKey]
@@ -761,7 +773,7 @@ function lv.GetWarbandRaidBossState(seasonKey, raidKey, difficultyID, bossIndex)
         if lv.IsLiteVaultCharacterRecord and lv.IsLiteVaultCharacterRecord(charKey, data)
             and lv.GetCharacterRaidBossState(charKey, seasonKey, raidKey, difficultyID, bossIndex) then
             local history = lv.GetCharacterRaidBossHistory(charKey, seasonKey, raidKey, difficultyID, bossIndex) or {}
-            killers[#killers + 1] = { key = charKey, name = charKey:match("^([^-]+)") or charKey, class = data.classFile or data.class,
+            killers[#killers + 1] = { key = charKey, name = CharacterDisplayName(charKey), class = data.classFile or data.class,
                 firstKillAt = history.firstKillAt, firstKillSource = history.firstKillSource }
             seen[charKey] = true
         end
@@ -770,7 +782,7 @@ function lv.GetWarbandRaidBossState(seasonKey, raidKey, difficultyID, bossIndex)
         if not seen[charKey] and lv.IsLiteVaultCharacterRecord and lv.IsLiteVaultCharacterRecord(charKey, data)
             and lv.GetCharacterRaidBossState(charKey, seasonKey, raidKey, difficultyID, bossIndex) then
             local history = lv.GetCharacterRaidBossHistory(charKey, seasonKey, raidKey, difficultyID, bossIndex) or {}
-            killers[#killers + 1] = { key = charKey, name = charKey:match("^([^-]+)") or charKey, class = data.classFile or data.class,
+            killers[#killers + 1] = { key = charKey, name = CharacterDisplayName(charKey), class = data.classFile or data.class,
                 firstKillAt = history.firstKillAt, firstKillSource = history.firstKillSource }
         end
     end
@@ -1300,6 +1312,17 @@ for index, category in ipairs({ "current", "legacy" }) do
     button:SetScript("OnEnter", function(self) local t=lv.GetTheme(); self:SetBackdropColor(unpack(t.buttonBgHover)); self:SetBackdropBorderColor(unpack(t.borderHover)) end)
     button:SetScript("OnLeave", UpdateCategoryButtonStyles)
     categoryButtons[category] = button
+    if lv.IsForever then button:Hide() end -- one list of raids, no seasons
+end
+if lv.IsForever then
+    -- Forever/Raids.lua calls this when the server reports a raid not seen before.
+    function lv.RefreshRaidTabs()
+        if not GetRaidConfig(selectedSeasonKey, selectedRaidBySeason[selectedSeasonKey]) then
+            selectedRaidBySeason[selectedSeasonKey] = RAID_SEASONS[selectedSeasonKey].raidOrder[1]
+        end
+        CreateRaidTabs(RaidLockoutWindow)
+    end
+    lv.RecordSeasonRaidKill = RecordSeasonRaidKill
 end
 UpdateCategoryButtonStyles()
 C_Timer.After(0, function()
@@ -1320,7 +1343,7 @@ RaidLockoutWindow.liveTagText = liveTagText
 local function RefreshRaidWindowTitle()
     if not RaidLockoutWindow or not RaidLockoutWindow.title then return end
     local playerKey = currentRaidCharKey or lv.PLAYER_KEY
-    local charName = (playerKey and playerKey:match("^([^-]+)")) or UnitName("player") or L["LABEL_CHARACTER"]
+    local charName = (playerKey and CharacterDisplayName(playerKey)) or UnitName("player") or L["LABEL_CHARACTER"]
     local classTag = (LiteVaultDB and playerKey and LiteVaultDB[playerKey] and LiteVaultDB[playerKey].class) or select(2, UnitClass("player")) or "WARRIOR"
     local cc = C_ClassColor.GetClassColor(classTag or "WARRIOR")
     local nameHex = (cc and cc.GenerateHexColor and cc:GenerateHexColor()) or "ffffffff"
@@ -1440,7 +1463,7 @@ end
 lv.raidDiffButtons = diffButtons
 
 -- Boss Name Headers (dynamic for selected raid)
-local maxBosses = 8 -- Maximum possible bosses in any raid (for grid allocation)
+local maxBosses = lv.IsForever and lv.FOREVER_MAX_BOSSES or 8 -- Maximum possible bosses in any raid (for grid allocation)
 local bossHeaders = {}
 local gridStartX = 145
 local columnWidth = 90
@@ -1760,7 +1783,8 @@ function lv.UpdateRaidLockoutGrid()
     local bossCount = (raidData and raidData.bossCount) or #bosses
     local raidDifficulties = GetRaidDifficultyOrder(seasonKey, raidKey)
     if RaidLockoutWindow.seasonContextText then
-        RaidLockoutWindow.seasonContextText:SetText(GetSeasonLabel(seasonKey))
+        RaidLockoutWindow.seasonContextText:SetText(lv.GetForeverRaidStatus and lv.GetForeverRaidStatus(currentRaidCharKey or lv.PLAYER_KEY, raidKey)
+            or GetSeasonLabel(seasonKey))
     end
     categoryButtons.current.Text:SetText(L["TAB_RAID_CURRENT"])
     categoryButtons.legacy.Text:SetText(L["TAB_RAID_LEGACY"])
@@ -1811,6 +1835,7 @@ function lv.UpdateRaidLockoutGrid()
 
     local visibleRows = 3
     local characterName = targetKey:match("^([^-]+)") or targetKey
+    if lv.GetCharacterName then characterName = lv.GetCharacterName(targetKey) end -- WoW Forever
     local characterClassColor = GetSelectedCharacterClassColor(playerData)
     for rowIndex = 1, visibleRows do
         local row = charRows[rowIndex]
@@ -1866,6 +1891,9 @@ function lv.UpdateRaidLockoutGrid()
                 end
                 for _, label in ipairs(diffLabelSet) do label:Show() end
                 RenderBossTriplet(indicator, statesByDiff)
+                if lv.LayoutForeverOrbs then
+                    lv.LayoutForeverOrbs(indicator, diffLabelSet, row.hitButtons[bossIdx], #raidDifficulties)
+                end
             else
                 HideTripletOrbs(indicator)
                 indicator:Hide()
@@ -1958,7 +1986,7 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4, arg5)
                 lv.ScanRaidLockouts()
             end
         end)
-    elseif event == "ENCOUNTER_END" then
+    elseif event == "ENCOUNTER_END" and not lv.IsForever then
         -- Real-time boss kill tracking
         -- arg1 = encounterID, arg2 = encounterName, arg3 = difficultyID, arg4 = raidSize, arg5 = success
         local encounterID, encounterName, difficultyID, raidSize, success = arg1, arg2, arg3, arg4, arg5

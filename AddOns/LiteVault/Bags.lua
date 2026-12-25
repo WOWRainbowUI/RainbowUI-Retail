@@ -140,6 +140,7 @@ local function CreateBagPanel()
         { key = "bank", label = GetBagTabLabel("bank") },
         { key = "warband", label = GetBagTabLabel("warband") },
     }
+    if lv.IsForever then tabDefs[3] = nil end -- no Warband bank there
     for index, def in ipairs(tabDefs) do
         local btn = CreateFrame("Button", nil, panel, "BackdropTemplate")
         btn:SetSize(80, 24)
@@ -249,7 +250,7 @@ local function GetPanelTitle(charKey, db, mode)
     end
 
     local classColor = GetBagClassColor(db and db.class)
-    local nameOnly = (charKey and charKey:match("^([^-]+)")) or charKey or "Unknown"
+    local nameOnly = lv.GetCharacterName and lv.GetCharacterName(charKey) or (charKey and charKey:match("^([^-]+)")) or charKey or "Unknown"
     local label = mode == "bank" and T("BUTTON_BANK") or T("BUTTON_BAGS")
     return string.format("%s %s", classColor:WrapTextInColorCode(nameOnly), label)
 end

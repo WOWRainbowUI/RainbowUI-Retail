@@ -62,6 +62,25 @@ local PAPERDOLL_GEAR_SLOT_IDS = {
     [17] = true,
 }
 
+local GEAR_SLOT_NAMES = {
+    "Head", "Neck", "Shoulder", "Chest", "Waist", "Legs", "Feet", "Wrist",
+    "Hands", "Finger0", "Finger1", "Trinket0", "Trinket1", "Back", "MainHand", "SecondaryHand",
+}
+
+if lv.IsForever then
+    -- WoW Forever has a slot of its own for ranged weapons, wands and relics. It
+    -- shares the bottom row with the weapons, so there the number goes on the icon.
+    PAPERDOLL_GEAR_SLOT_IDS[18] = true
+    GEAR_SLOT_NAMES[#GEAR_SLOT_NAMES + 1] = "Ranged"
+    for _, equipLoc in ipairs({ "INVTYPE_RANGED", "INVTYPE_RANGEDRIGHT", "INVTYPE_THROWN", "INVTYPE_RELIC" }) do
+        EQUIP_LOC_TO_SLOTS[equipLoc] = { 18 }
+    end
+    for _, slot in ipairs({ "MainHand", "SecondaryHand" }) do
+        SLOT_INSET_POSITIONS["Character" .. slot .. "Slot"] = nil
+        SLOT_INSET_POSITIONS["Inspect" .. slot .. "Slot"] = nil
+    end
+end
+
 local BUTTON_STATE = setmetatable({}, { __mode = "k" })
 local ENABLE_BAG_OVERLAYS = false
 local baganatorHooked = false
@@ -330,10 +349,7 @@ function lv.RefreshCharacterOverlays()
         return
     end
 
-    for _, slotName in ipairs({
-        "Head", "Neck", "Shoulder", "Chest", "Waist", "Legs", "Feet", "Wrist",
-        "Hands", "Finger0", "Finger1", "Trinket0", "Trinket1", "Back", "MainHand", "SecondaryHand",
-    }) do
+    for _, slotName in ipairs(GEAR_SLOT_NAMES) do
         local characterButton = _G["Character" .. slotName .. "Slot"]
         if characterButton and characterButton:IsShown() then
             UpdateCharacterSlotButton(characterButton, "player", "character")
@@ -515,10 +531,7 @@ local function HookCharacter()
     end
     if _G.CharacterFrame then
         CharacterFrame:HookScript("OnShow", function()
-            for _, slotName in ipairs({
-                "Head", "Neck", "Shoulder", "Chest", "Waist", "Legs", "Feet", "Wrist",
-                "Hands", "Finger0", "Finger1", "Trinket0", "Trinket1", "Back", "MainHand", "SecondaryHand",
-            }) do
+            for _, slotName in ipairs(GEAR_SLOT_NAMES) do
                 local button = _G["Character" .. slotName .. "Slot"]
                 if button then
                     UpdateCharacterSlotButton(button, "player", "character")
@@ -809,7 +822,7 @@ init:SetScript("OnEvent", function(_, _, arg1)
         HookCharacter()
         HookFlyout()
         HookBags()
-        HookLoot()
+        if not lv.IsForever then HookLoot() end
         if ENABLE_BAG_OVERLAYS then
             HookBaganator()
             HookLitePack()

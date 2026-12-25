@@ -1,0 +1,70 @@
+## Interface: 16001
+## Title: LiteVault
+## Notes: Lightweight character and gold tracker for WoW Forever
+## Author: Dragon
+## Version: 1.60.1.1
+## SavedVariables: LiteVaultDB, LiteVaultOrder, LiteVaultMinimapDB
+## IconTexture: Interface\AddOns\LiteVault\button.png
+
+# WoW Forever loads this file list instead of LiteVault.toc (Retail). The Version
+# line above follows the WoW Forever game version, not Retail's. Raise it for every
+# release, or players are not told about it (Forever/UpdateAlert.lua): the next one
+# for the same game version is 1.60.1.2, then 1.60.1.3.
+
+# Localization (must load first)
+Locales\Localization.lua
+Locales\enUS.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Locales\koKR.lua
+Locales\Repair.lua
+
+# Libraries
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1-4\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+# Shared with Retail, and the Forever files
+Theme.lua
+Forever\Core.lua
+Utils.lua
+UI\Builders.lua
+GoldTracker\State.lua
+GoldTracker.lua
+Modules\MailTracker.lua
+Calendar.lua
+RaidLockouts.lua
+Forever\Raids.lua
+Professions.lua
+Forever\Professions.lua
+Bags.lua
+Gear.lua
+Forever\Items.lua
+Forever\ItemSearch.lua
+Modules\Stats.lua
+Modules\InstanceTracker.lua
+Modules\InstanceCap.lua
+UI\CharacterOverlay.lua
+UI\CardArt.lua
+UI\InstanceModern.lua
+UI\InstancePanel.lua
+Forever\Instances.lua
+UI\OptionsModern.lua
+Forever\Reputations.lua
+Forever\Rested.lua
+Teleports.lua
+Forever\Hearthstone.lua
+Forever\Legacy.lua
+Achievements.lua
+Forever\UpdateAlert.lua
+Forever\Window.lua
+List.lua
+UI.lua
+UI\Profit.lua
+Forever\Main.lua

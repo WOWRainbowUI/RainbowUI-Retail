@@ -1432,6 +1432,7 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
     local t = lv.GetTheme()
     ApplyProfessionWindowTheme(t)
     local nameOnly = charKey:match("^([^-]+)")
+    if lv.GetCharacterName then nameOnly = lv.GetCharacterName(charKey) end -- WoW Forever
     local cc = C_ClassColor.GetClassColor(data.class or "WARRIOR")
     LVProfessionWindow.title:SetText(string.format(L["TITLE_PROFESSIONS"], cc:WrapTextInColorCode(nameOnly)))
 
@@ -1444,6 +1445,8 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
 
     -- Use professionDetails if it has data, otherwise fall back to basic professions
     local profData = (data.professionDetails and #data.professionDetails > 0) and data.professionDetails or data.professions or {}
+    local secondaryData = data.secondaryProfessions or {}
+    if lv.GetForeverProfessions then profData, secondaryData = lv.GetForeverProfessions(data) end
 
     local latestSnapshot = nil
     local hasStaleSnapshot = false
@@ -1470,7 +1473,6 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
     LVProfessionWindow.updated:SetText(string.format("%s%s: %s", lv.TextSeparator(), L["LABEL_LAST_UPDATED"], FormatProfessionSnapshotAge(latestSnapshot)))
     LVProfessionWindow.updated:SetTextColor(unpack(t.textMuted))
 
-    local secondaryData = data.secondaryProfessions or {}
     local showSecondary = currentProfTab == "overview" and #secondaryData > 0
 
     if #profData == 0 and not showSecondary then
@@ -1505,7 +1507,9 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
         local isGathering = GATHERING_SKILL_LINES[prof.skillLineID] or GATHERING_PROFESSION_NAMES[prof.name] or false
         local cardHeight
 
-        if currentProfTab == "overview" then
+        if lv.StyleForeverProfessionCard then
+            cardHeight = lv.StyleForeverProfessionCard(row, prof, t, SetProfBar, FillProfListRow)
+        elseif currentProfTab == "overview" then
             -- Knowledge, and Concentration with a bar (crafting professions only).
             row.knowledgeLabel:SetText(lv.ModernLabel(LT("LABEL_KNOWLEDGE_TITLE", "Knowledge")))
             row.knowledgeLabel:SetTextColor(unpack(t.textMuted))
@@ -1694,6 +1698,14 @@ function lv.ShowProfessionWindow(charKey, forceRefresh)
 
     LVProfessionWindow:Show()
 end
+
+-- Redraws the window if it is open.
+function lv.RefreshProfessionWindow()
+    if currentProfChar and LVProfessionWindow:IsShown() then lv.ShowProfessionWindow(currentProfChar, true) end
+end
+
+-- WoW Forever saves professions in Forever/Core.lua, with its own events.
+if lv.IsForever then return end
 
 -- 4. EVENTS - Update profession data periodically
 local eventFrame = CreateFrame("Frame")

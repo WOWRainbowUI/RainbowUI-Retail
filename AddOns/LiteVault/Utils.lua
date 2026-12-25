@@ -260,10 +260,18 @@ function lv.GetFreshnessInfo(lastActiveTimestamp)
 end
 
 -- 6. SORTING FUNCTIONS (NEW)
+-- Level plus the part of the next one already earned, so 29 at 80% is above 29 at 10%.
+local function LevelProgress(data)
+    local xp = data.xp
+    local earned = type(xp) == "table" and (xp.needed or 0) > 0 and math.min(0.999, (xp.xp or 0) / xp.needed) or 0
+    return (data.level or 0) + earned
+end
+
 local VALID_CHARACTER_SORT_MODES = {
     gold = true,
     ilvl = true,
     mplus = true,
+    level = true, -- offered on WoW Forever only
     lastActive = true,
 }
 
@@ -319,6 +327,8 @@ function lv.SortCharacterList(mode)
         sortFunc = function(a, b) return (a.data.ilvl or 0) > (b.data.ilvl or 0) end
     elseif mode == "mplus" then
         sortFunc = function(a, b) return (a.data.mplus or 0) > (b.data.mplus or 0) end
+    elseif mode == "level" then
+        sortFunc = function(a, b) return LevelProgress(a.data) > LevelProgress(b.data) end
     elseif mode == "lastActive" then
         sortFunc = function(a, b) return (a.data.lastActiveTimestamp or 0) > (b.data.lastActiveTimestamp or 0) end
     end

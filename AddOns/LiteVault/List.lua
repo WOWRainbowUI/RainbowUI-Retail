@@ -25,7 +25,7 @@ local function CreateVaultProgressSegment(parent, point, relativeTo, relativePoi
     segment.icon = segment:CreateTexture(nil, "OVERLAY")
     segment.icon:SetSize(iconSize or 18, iconSize or 18)
     segment.icon:SetPoint("LEFT", 0, 0)
-    segment.icon:SetAtlas(atlas, true)
+    if not lv.IsForever then segment.icon:SetAtlas(atlas, true) end
 
     segment.count = segment:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     segment.count:SetPoint("LEFT", segment.icon, "RIGHT", 4, 0)
@@ -302,13 +302,54 @@ local function ShowCharacterContextMenu(charKey, ownerFrame)
         end
 
         rootDescription:CreateButton((L["BUTTON_DELETE"] ~= "BUTTON_DELETE") and L["BUTTON_DELETE"] or "Delete", function()
-            local nameOnly = charKey:match("^([^-]+)") or charKey
+            local nameOnly = lv.GetCharacterName and lv.GetCharacterName(charKey) or charKey:match("^([^-]+)") or charKey
             StaticPopup_Show("LITEVAULT_CONFIRM_DELETE_CHARACTER", nameOnly, nil, charKey)
         end)
 
         -- Future actions can be added here (Rename, Reset Weekly, etc.).
         rootDescription:CreateButton(CANCEL, function() end)
     end)
+end
+
+-- WoW Forever: these choices sit in the Actions menu, under Bags and Gear, and the
+-- card has no right-click menu.
+local function OnManageActionClick(self)
+    local charKey = self.ownerRow.charName
+    lv.HideAllActionMenus()
+    self.action(charKey)
+end
+
+local function ConfirmDeleteCharacter(charKey)
+    StaticPopup_Show("LITEVAULT_CONFIRM_DELETE_CHARACTER", lv.GetCharacterName(charKey), nil, charKey)
+end
+
+-- Labels the choices for this character, then stacks the visible buttons and fits
+-- the menu around them.
+local function LayoutForeverActionMenu(r, data)
+    local favorite, ignore, delete = unpack(r.manageActionBtns)
+    favorite.text:SetText(data.isFavorite and "|cffffd100" .. L["BUTTON_UNFAVORITE"] .. "|r" or L["BUTTON_FAVORITE"])
+    favorite.action = ToggleFavoriteCharacter
+    ignore.text:SetText(data.isIgnored and L["BUTTON_RESTORE"] or L["BUTTON_IGNORE"])
+    ignore.action = data.isIgnored and RestoreCharacter or IgnoreCharacter
+    delete.text:SetText(L["BUTTON_DELETE"])
+    delete.action = ConfirmDeleteCharacter
+
+    local buttons, width = {}, 76
+    for _, button in ipairs({ r.bagsActionBtn, r.gearActionBtn, favorite, ignore, delete }) do
+        if button:IsShown() then
+            buttons[#buttons + 1] = button
+            width = math.max(width, math.ceil(button.text:GetStringWidth() or 0) + 20)
+        end
+    end
+    local y = -6
+    for i, button in ipairs(buttons) do
+        if button == favorite and i > 1 then y = y - 6 end -- sets these apart from Bags and Gear
+        button:SetWidth(width)
+        button:ClearAllPoints()
+        button:SetPoint("TOP", r.actionMenu, "TOP", 0, y)
+        y = y - 30
+    end
+    r.actionMenu:SetSize(width + 8, -y)
 end
 
 local function HandleCharacterCardMouseUp(self, button)
@@ -322,7 +363,7 @@ local function HandleCharacterCardMouseUp(self, button)
         hops = hops + 1
     end
 
-    if button ~= "RightButton" then
+    if button ~= "RightButton" or lv.IsForever then
         if lv.IsMouseOverActionMenu and lv.IsMouseOverActionMenu() then
             return
         end
@@ -362,6 +403,12 @@ function lv.RefreshLedgerButtons()
     end
 end
 local ContentChar, ScrollFrameChar
+
+-- WoW Forever supplies its own check button (Forever/Window.lua).
+local function CreateOptionCheckButton(parent)
+    if lv.CreateForeverCheckButton then return lv.CreateForeverCheckButton(parent) end
+    return CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")
+end
 
 -- 1. INITIALIZATION
 function lv.InitList(parent, window)
@@ -477,7 +524,7 @@ function lv.InitList(parent, window)
 
 
     -- Disable Time Played checkbox
-    local disableTimePlayedCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local disableTimePlayedCB = CreateOptionCheckButton(optionsContent)
     disableTimePlayedCB.Text:SetText(L["OPTION_DISABLE_TIMEPLAYED"])
     disableTimePlayedCB.Text:SetTextColor(1, 1, 1)
     disableTimePlayedCB.Text:SetWidth(optionsLabelWidth)
@@ -513,7 +560,7 @@ function lv.InitList(parent, window)
     end)
 
     -- Time format checkbox (24h / 12h for ledger timestamps)
-    local timeFormatCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local timeFormatCB = CreateOptionCheckButton(optionsContent)
     timeFormatCB.Text:SetText(L["OPTION_ENABLE_24HR_CLOCK"])
     timeFormatCB.Text:SetTextColor(1, 1, 1)
     timeFormatCB.Text:SetWidth(optionsLabelWidth)
@@ -549,7 +596,7 @@ function lv.InitList(parent, window)
 
     -- Volumetric fog checkbox. This is strictly opt-in: only a stored true
     -- value is applied automatically, while unchecking explicitly restores fog.
-    local disableVolumeFogCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local disableVolumeFogCB = CreateOptionCheckButton(optionsContent)
     disableVolumeFogCB.Text:SetText(L["OPTION_DISABLE_VOLUME_FOG"])
     disableVolumeFogCB.Text:SetTextColor(1, 1, 1)
     disableVolumeFogCB.Text:SetWidth(optionsLabelWidth)
@@ -577,7 +624,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    local disableBagViewCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local disableBagViewCB = CreateOptionCheckButton(optionsContent)
     disableBagViewCB.Text:SetText((L["OPTION_DISABLE_BAG_VIEWING"] ~= "OPTION_DISABLE_BAG_VIEWING") and L["OPTION_DISABLE_BAG_VIEWING"] or "Disable bag, bank, and warband viewing")
     disableBagViewCB.Text:SetTextColor(1, 1, 1)
     disableBagViewCB.Text:SetWidth(optionsLabelWidth)
@@ -609,7 +656,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    local disableOverlayCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local disableOverlayCB = CreateOptionCheckButton(optionsContent)
     disableOverlayCB.Text:SetText((L["OPTION_DISABLE_CHARACTER_OVERLAY"] ~= "OPTION_DISABLE_CHARACTER_OVERLAY") and L["OPTION_DISABLE_CHARACTER_OVERLAY"] or "Disable overlay system")
     disableOverlayCB.Text:SetTextColor(1, 1, 1)
     disableOverlayCB.Text:SetWidth(optionsLabelWidth)
@@ -638,7 +685,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    local disableTeleportsCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local disableTeleportsCB = CreateOptionCheckButton(optionsContent)
     disableTeleportsCB.Text:SetText((L["OPTION_DISABLE_MPLUS_TELEPORTS"] ~= "OPTION_DISABLE_MPLUS_TELEPORTS") and L["OPTION_DISABLE_MPLUS_TELEPORTS"] or "Disable M+ teleports")
     disableTeleportsCB.Text:SetTextColor(1, 1, 1)
     disableTeleportsCB.Text:SetWidth(optionsLabelWidth)
@@ -674,7 +721,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    local miniFolioEnabledCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local miniFolioEnabledCB = CreateOptionCheckButton(optionsContent)
     miniFolioEnabledCB.Text:SetText((L["OPTION_ENABLE_MINI_OMNIUM_FOLIO"] ~= "OPTION_ENABLE_MINI_OMNIUM_FOLIO") and L["OPTION_ENABLE_MINI_OMNIUM_FOLIO"] or "Enable Mini Omnium Folio")
     miniFolioEnabledCB.Text:SetTextColor(1, 1, 1)
     miniFolioEnabledCB.Text:SetWidth(optionsLabelWidth)
@@ -702,7 +749,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    local disableRunestonePinsCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local disableRunestonePinsCB = CreateOptionCheckButton(optionsContent)
     disableRunestonePinsCB.Text:SetText((L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] ~= "OPTION_DISABLE_RUNESTONE_MAP_PINS") and L["OPTION_DISABLE_RUNESTONE_MAP_PINS"] or "Disable runestone map pins")
     disableRunestonePinsCB.Text:SetTextColor(1, 1, 1)
     disableRunestonePinsCB.Text:SetWidth(optionsLabelWidth)
@@ -731,7 +778,7 @@ function lv.InitList(parent, window)
         end
     end)
 
-    local calendarProfitHighlightsCB = CreateFrame("CheckButton", nil, optionsContent, "InterfaceOptionsCheckButtonTemplate")
+    local calendarProfitHighlightsCB = CreateOptionCheckButton(optionsContent)
     calendarProfitHighlightsCB.Text:SetText((L["OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS"] ~= "OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS") and L["OPTION_ENABLE_CALENDAR_PROFIT_HIGHLIGHTS"] or "Enable calendar profit highlights")
     calendarProfitHighlightsCB.Text:SetTextColor(1, 1, 1)
     calendarProfitHighlightsCB.Text:SetWidth(optionsLabelWidth)
@@ -760,6 +807,21 @@ function lv.InitList(parent, window)
         end
     end)
 
+    local classArtCB = CreateOptionCheckButton(optionsContent)
+    classArtCB.Text:SetText(L["OPTION_ENABLE_CLASS_ART"])
+    classArtCB.Text:SetJustifyH("LEFT")
+    classArtCB.Text:SetJustifyV("TOP")
+
+    local classArtDesc = optionsContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    classArtDesc:SetText(L["OPTION_ENABLE_CLASS_ART_DESC"])
+    classArtDesc:SetJustifyH("LEFT")
+    classArtDesc:SetJustifyV("TOP")
+
+    classArtCB:SetScript("OnClick", function(self)
+        LiteVaultDB.disableClassArt = not self:GetChecked()
+        if lv.UpdateUI then lv.UpdateUI() end
+    end)
+
     OptionsPanel:HookScript("OnShow", function()
         if LiteVaultDB then
             disableTimePlayedCB:SetChecked(LiteVaultDB.disableTimePlayed or false)
@@ -777,6 +839,7 @@ function lv.InitList(parent, window)
             miniFolioEnabledCB:SetChecked(LiteVaultDB.miniFolioEnabled and true or false)
             disableRunestonePinsCB:SetChecked(LiteVaultDB.disableRunestoneMapPins or false)
             calendarProfitHighlightsCB:SetChecked(not LiteVaultDB.disableCalendarProfitHighlights)
+            classArtCB:SetChecked(not LiteVaultDB.disableClassArt)
         end
     end)
 
@@ -892,6 +955,7 @@ function lv.InitList(parent, window)
         { id = "miniFolio", checkbox = miniFolioEnabledCB, desc = miniFolioEnabledDesc },
         { id = "runestonePins", checkbox = disableRunestonePinsCB, desc = disableRunestonePinsDesc },
         { id = "calendarHighlights", checkbox = calendarProfitHighlightsCB, desc = calendarProfitHighlightsDesc },
+        { id = "classArt", checkbox = classArtCB, desc = classArtDesc },
     }
 
     -- UI/OptionsModern.lua lays out and styles these widgets.
@@ -966,6 +1030,8 @@ function lv.InitList(parent, window)
     lv.disableRunestonePinsDesc = disableRunestonePinsDesc
     lv.calendarProfitHighlightsCB = calendarProfitHighlightsCB
     lv.calendarProfitHighlightsDesc = calendarProfitHighlightsDesc
+    lv.classArtCB = classArtCB
+    lv.classArtDesc = classArtDesc
     lv.langSectionTitle = langSectionTitle
 
     lv.ToggleOptionsPanel = function()
@@ -1252,7 +1318,7 @@ local ACTION_HOVER_GOLD = { 1, 0.82, 0 }
 -- White line icons (sword, coins, three dots), tinted gray and gold on hover.
 local ACTION_ICONS = {
     raidBtn = "Interface\\AddOns\\LiteVault\\Art\\ModernIconRaids",
-    currencyBtn = "Interface\\AddOns\\LiteVault\\Art\\ModernIconCurrency",
+    currencyBtn = "Interface\\AddOns\\LiteVault\\Art\\" .. (lv.IsForever and "ModernIconHearthstone" or "ModernIconCurrency"),
     optionsBtn = "Interface\\AddOns\\LiteVault\\Art\\ModernIconMore",
 }
 local ACTION_KEYS = { "raidBtn", "currencyBtn", "optionsBtn" }
@@ -1495,6 +1561,11 @@ local function ApplyCardStyle(r, data, cc)
         r.modernKeyPill:Show()
         SetModernPill(r.modernKeyPill)
     end
+
+    -- WoW Forever shows level, professions and faction in place of the Retail-only
+    -- parts (Forever/Window.lua).
+    if lv.StyleForeverCard then lv.StyleForeverCard(r, data, cc) end
+    lv.StyleCardArt(r, data) -- UI/CardArt.lua
 
     -- Raids, Currency and Actions: one joined control of icon segments at the
     -- bottom right.
@@ -2164,7 +2235,7 @@ function lv.UpdateList()
                         r.raidBtn.icon = r.raidBtn:CreateTexture(nil, "ARTWORK")
                         r.raidBtn.icon:SetSize(28, 28)
                         r.raidBtn.icon:SetPoint("CENTER")
-                        r.raidBtn.icon:SetAtlas("Raid")
+                        if not lv.IsForever then r.raidBtn.icon:SetAtlas("Raid") end
 
                         r.raidBtn:SetScript("OnClick", function(self)
                             if lv.HideAllActionMenus then lv.HideAllActionMenus() end
@@ -2320,6 +2391,17 @@ function lv.UpdateList()
                             GameTooltip:AddLine(L["TOOLTIP_GEAR_DESC"], 1, 1, 1, true)
                             GameTooltip:Show()
                         end)
+
+                        if lv.IsForever then
+                            r.manageActionBtns = {}
+                            for i = 1, 3 do
+                                local button = SetupActionMenuButton(r.actionMenu, "")
+                                button.ownerRow = r
+                                button:SetScript("OnClick", OnManageActionClick)
+                                r.manageActionBtns[i] = button
+                            end
+                            r.actionMenu:SetClampedToScreen(true) -- it is taller than Retail's
+                        end
 
                         r.optionsBtn:SetScript("OnClick", function(self)
                             local row = self:GetParent():GetParent()
@@ -2733,7 +2815,7 @@ function lv.UpdateList()
                         local bagsMenuEnabled = (not isManaging) and not (LiteVaultDB and LiteVaultDB.disableBagViewing)
                         local gearMenuEnabled = not isManaging
                         -- The Actions menu now holds only Bags and Gear; hide it when neither applies.
-                        local hasActions = bagsMenuEnabled or gearMenuEnabled
+                        local hasActions = bagsMenuEnabled or gearMenuEnabled or lv.IsForever
                         r.optionsBtn:SetShown(hasActions)
                         r.optionsBtn:EnableMouse(hasActions)
                         if bagsMenuEnabled then
@@ -2749,6 +2831,14 @@ function lv.UpdateList()
                         else
                             r.gearActionBtn:Hide()
                             r.gearActionBtn:EnableMouse(false)
+                        end
+                        if r.manageActionBtns then
+                            for _, button in ipairs(r.manageActionBtns) do
+                                button:SetBackdropColor(unpack(t.dataBoxBgAlt))
+                                button:SetBackdropBorderColor(unpack(t.borderPrimary))
+                                button:SetFrameLevel(r.actionMenu:GetFrameLevel() + 1)
+                            end
+                            LayoutForeverActionMenu(r, data)
                         end
                     end
                     

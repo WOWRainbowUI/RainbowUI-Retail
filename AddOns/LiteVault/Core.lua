@@ -1777,9 +1777,10 @@ function lv.UpdateCurrentCharData()
         db.mplusSeason = currentMPlusSeason or db.mplusSeason
         
         -- NEW: Save portrait info for cross-character viewing
-        local race = UnitRace("player")
+        local race, raceFile = UnitRace("player")
         local gender = UnitSex("player") -- 2=male, 3=female
         db.race = race
+        db.raceFile = raceFile -- for the card's portrait (UI/CardArt.lua)
         db.gender = gender
         local specIndex = GetSpecialization and GetSpecialization() or nil
         if specIndex and GetSpecializationInfo then
@@ -2469,7 +2470,7 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2)
             OnClick = function() if LiteVaultWindow:IsShown() then LiteVaultWindow:Hide() else LiteVaultWindow:Show() end end,
             OnTooltipShow = function(tooltip)
                 tooltip:AddLine("LiteVault")
-                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.1") .. "|r")
+                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.2") .. "|r")
                 tooltip:Show()
             end,
         })

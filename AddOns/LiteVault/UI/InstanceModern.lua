@@ -237,6 +237,7 @@ function M.Layout(w, panel, contentWidth, ctx)
     Place(w.mplusHeaderRow, "TOPLEFT", 12, -36)
     Place(w.mplusRecentScroll, "TOPLEFT", 10, -54)
     AddPoint(w.mplusRecentScroll, "BOTTOMRIGHT", -10, 8)
+    if lv.LayoutForeverInstances then lv.LayoutForeverInstances(w, contentWidth) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -328,6 +329,7 @@ function M.Style(w, t, ctx)
     if not M.built then return end
     StyleInstances(w, t, ctx)
     StyleMPlus(w, t)
+    if lv.StyleForeverInstances then lv.StyleForeverInstances(w) end
 end
 
 -- History rows: no stripes or borders, a raised fill on hover and a divider
