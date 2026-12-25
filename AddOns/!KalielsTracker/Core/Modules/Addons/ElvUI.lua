@@ -26,7 +26,7 @@ local function SetupOptions(versionText)
     KT.Options.AddAddonOption("general", {
         ["addon"..addon] = {
             name = "ElvUI",
-            desc = "Version: "..versionText,
+            desc = "版本："..versionText,
             descStyle = "inline",
             type = "description",
             fontSize = "medium",
