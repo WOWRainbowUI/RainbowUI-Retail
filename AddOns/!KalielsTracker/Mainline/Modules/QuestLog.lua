@@ -7,7 +7,7 @@
 ---@type KT
 local addonName, KT = ...
 
----@class QuestLog
+---@class QuestLog : KTmodule
 local M = KT:NewModule("QuestLog")
 KT.QuestLog = M
 

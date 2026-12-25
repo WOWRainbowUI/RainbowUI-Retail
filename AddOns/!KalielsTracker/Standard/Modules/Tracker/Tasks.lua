@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Tasks
+---@class Tasks : KTmodule
 local M = KT:NewModule("Tasks")
 KT.Tasks = M
 

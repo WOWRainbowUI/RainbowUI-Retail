@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class AddonMasque
+---@class AddonMasque : KTmodule
 local M = KT:NewModule("AddonMasque")
 M.COMPATIBLE_VERSION = "12.1.8"
 M.MIN_COMPATIBLE_VERSION = "11.0.1"
@@ -24,7 +24,7 @@ local msqGroup = {}
 local function SetupOptions(versionText)
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonOption("addons", {
+    KT.Options.AddAddonOption("general", {
         addonMasque = {
             name = "按鈕外觀 Masque",
             desc = "版本："..versionText,
@@ -34,13 +34,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Masque")
             end,
-            order = 40.1,
+            order = 1,
         },
         addonMasqueDesc = {
             name = "啟用任務物品按鈕與啟用按鈕的外觀美化功能。",
             type = "description",
             width = "double",
-            order = 40.2,
+            order = 2,
         }
     })
 end
@@ -85,6 +85,15 @@ function M:OnInitialize()
     _DBG("|cffffff00初始化|r - "..self:GetName(), true)
     db = KT.db.profile
     self.isAvailable = true
+
+    if self.isAvailable then
+        local defaults = KT.MergeTables({
+            profile = {
+                addonMasque = false,
+            }
+        }, KT.db.defaults)
+        KT.db:RegisterDefaults(defaults)
+    end
 end
 
 function M:OnEnable()

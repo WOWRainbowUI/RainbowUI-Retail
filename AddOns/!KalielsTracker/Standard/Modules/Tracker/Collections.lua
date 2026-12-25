@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class AdventureObjective
+---@class AdventureObjective : KTmodule
 local M = KT:NewModule("AdventureObjective")
 KT.AdventureObjective = M
 

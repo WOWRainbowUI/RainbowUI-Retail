@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Scenario
+---@class Scenario : KTmodule
 local M = KT:NewModule("Scenario")
 KT.Scenario = M
 
@@ -300,4 +300,6 @@ function M:OnEnable()
     SetHooks()
 
     KT:RegSignal("EDIT_MODE_OPENED", "ExternalFrames_Hide", self)
+    KT:RegSignal("TRACKER_COLLAPSED", "ExternalFrames_Hide", self)
+    KT:RegSignal("TRACKER_SCROLLING", "ExternalFrames_Hide", self)
 end

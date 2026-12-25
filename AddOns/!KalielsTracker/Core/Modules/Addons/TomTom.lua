@@ -7,7 +7,7 @@
 ---@type KT
 local addonName, KT = ...
 
----@class AddonTomTom
+---@class AddonTomTom : KTmodule
 local M = KT:NewModule("AddonTomTom")
 M.COMPATIBLE_VERSION = "v4.5.0-release"
 M.MIN_COMPATIBLE_VERSION = "v4.5.0-release"
@@ -49,7 +49,7 @@ end
 local function SetupOptions(versionText)
 	if not KT:Addon_IsModule(KT.Options) then return end
 
-	KT.Options.AddAddonOption("addons", {
+	KT.Options.AddAddonOption("general", {
 		addonTomTom = {
 			name = "TomTom",
 			desc = "版本："..versionText,
@@ -67,13 +67,13 @@ local function SetupOptions(versionText)
 					SetCharWaypointData()
 				end
 			end,
-			order = 80.1,
+			order = 1,
 		},
 		addonTomTomDesc = {
 			name = "整合暴雪的 POI 與 TomTom 的箭頭指引，提供更佳的導航體驗。",
 			type = "description",
 			width = "double",
-			order = 80.2,
+			order = 2,
 		}
 	})
 end
@@ -81,10 +81,9 @@ end
 local function SetupOptions_Module()
 	if not KT:Addon_IsModule(KT.Options) then return end
 
-	KT.Options.AddAddonTab("tomtom", {
+	KT.Options.AddAddonTab("addonTomTom", {
 		name = "TomTom",
 		type = "group",
-		order = 8,
 		args = {
 			info = {
 				name = "資訊",
@@ -935,6 +934,7 @@ function M:OnInitialize()
 	if self.isAvailable then
 		local defaults = KT.MergeTables({
 			profile = {
+				addonTomTom = false,
 				tomtomArrival = 15,
 			}
 		}, KT.db.defaults)

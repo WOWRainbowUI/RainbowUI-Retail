@@ -35,6 +35,19 @@ end
 
 -- Block
 
+function KT_ObjectiveTrackerBlockMixin:OnLoad()
+    if self.activeHeaderOnly then
+        self:SetScript("OnEnter", nil)
+        self:SetScript("OnLeave", nil)
+        self:SetScript("OnMouseUp", nil)
+
+        local header = self.HeaderButton
+        header:SetScript("OnEnter", KT_ObjectiveTrackerBlockHeaderMixin.OnEnter)
+        header:SetScript("OnLeave", KT_ObjectiveTrackerBlockHeaderMixin.OnLeave)
+        header:SetScript("OnMouseUp", KT_ObjectiveTrackerBlockHeaderMixin.OnClick)
+    end
+end
+
 function KT_ObjectiveTrackerBlockMixin:OnEnter()
     self:OnHeaderEnter()
 end
@@ -91,6 +104,17 @@ function KT_ObjectiveTrackerClickLineMixin:OnFree(block)
     block.parentModule:OnLineFree(self)
 end
 
-function KT_ObjectiveTrackerClickLineMixin:SetIcon(texture)
-    self.Icon2:SetTexture(texture)
+function KT_ObjectiveTrackerClickLineMixin:SetIcon(texture, isAtlas, size)
+    local icon = self.Icon2
+    if isAtlas then
+        icon:SetAtlas(texture)
+    else
+        icon:SetTexture(texture)
+    end
+
+    if size then
+        icon:SetSize(size, size)
+    end
+
+    return self.Icon2
 end

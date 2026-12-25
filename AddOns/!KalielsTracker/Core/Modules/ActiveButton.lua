@@ -7,7 +7,7 @@
 ---@type KT
 local addonName, KT = ...
 
----@class ActiveButton
+---@class ActiveButton : KTmodule
 local M = KT:NewModule("ActiveButton")
 KT.ActiveButton = M
 
@@ -334,7 +334,7 @@ local function SetupOptions()
 			width = 1,
 			fontSize = "medium",
 			disabled = IsDisabled,
-			order = 10.1,
+			order = 1,
 		},
 		keyBindActiveButtonDesc = {
 			name = C_KeyBindings.GetBindingIndex("EXTRAACTIONBUTTON1")
@@ -343,7 +343,7 @@ local function SetupOptions()
 			width = 1,
 			justifyH = "RIGHT",
 			disabled = IsDisabled,
-			order = 10.15,
+			order = 2,
 		},
 		keyBindActiveButton = {
 			name = "",
@@ -363,7 +363,7 @@ local function SetupOptions()
 					UpdateHotkey()
 				end
 			end,
-			order = 10.2,
+			order = 3,
 		},
 	})
 end

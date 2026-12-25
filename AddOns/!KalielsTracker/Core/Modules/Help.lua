@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Help
+---@class Help : KTmodule
 local M = KT:NewModule("使用說明")
 KT.Help = M
 
@@ -372,21 +372,13 @@ M.pages = {
 		headingSize = 26,
 		text = "|cff66ff66"..KT.TITLE.." 是由一人獨自開發與維護的。|r\n"..ebSpace.."\n"..
 
-				(cTitle.."版本 8.13.0|r\n"..
-				"- 新增 - 支援 WoW 12.1.7.71263\n"..
-				"- 變更 - API - 顯示控制函式\n"..
-				offs2..cNote.."- KalielsTracker.ToggleShown()|r\n"..
-				offs2..cNote.."- KalielsTracker.SetShown(show)|r\n"..
-				"- 變更 - 目前贊助者\n"..
-				"- 變更 - 插件支援： Battle Pet Completionist 12.1.7-20261202-1\n"..
-				"- 變更 - 插件支援： TomTom 4.5.0\n"..
-				"- 變更 - 插件支援： RareScanner 12.1.7.1\n"..
-				"- 變更 - 插件支援： Narcissus 1.8.7 d\n"..
-				"- 變更 - 插件支援： BtWQuests 2.71.0\n"..
-				"- 變更 - 插件支援： Auctionator 358\n"..
-				"- 修正 - 登入後任務有時尚未就緒（未測試）\n"..
-				"- 修正 - 完成威脅任務後發生錯誤\n"..
-				"- 修正 - 模組在戰鬥中重新展開時，任務物品按鈕數字消失"..offs.."\n"..
+				(cTitle.."版本 8.14.0|r\n"..
+				"- 變更 - 插件支援 - RareScanner 12.1.7.4\n"..
+				"- 變更 - 插件支援 - Auctionator 360\n"..
+				"- 變更 - 插件支援 - ElvUI 16.04\n"..
+				"- 變更 - 設定選項 - 統一選項排序\n"..
+				"- 移除 - 插件支援 - Tukui\n"..
+				"- 還原 - 目標文字高度有時不正確（暴雪問題）\n"..
 				"\n")..
 
 				cTitle.."回報問題|r\n"..

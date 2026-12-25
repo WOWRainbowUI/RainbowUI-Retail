@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Achievements
+---@class Achievements : KTmodule
 local M = KT:NewModule("Achievements")
 KT.Achievements = M
 

@@ -7,10 +7,12 @@
 ---@type KT
 local addonName, KT = ...
 
----@class AddonElvUI
-local M = KT:NewModule("AddonElvUI")
-M.COMPATIBLE_VERSION = "v16.01"
-KT.AddonElvUI = M
+local addon = "ElvUI"
+
+---@class AddonElvUI : KTmodule
+local M = KT:NewModule("Addon"..addon)
+M.COMPATIBLE_VERSION = "v16.04"
+KT["Addon"..addon] = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
 
@@ -18,17 +20,29 @@ local db
 
 -- Internal ------------------------------------------------------------------------------------------------------------
 
-local function SetupOptions(loaded, versionText)
+local function SetupOptions(versionText)
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonOption("uis", {
-        elvui = {
-            name = "ElvUI"..(loaded and " - "..versionText or ""),
-            type = "toggle",
-            disabled = function() return not loaded end,
-            get = function() return loaded end,
+    KT.Options.AddAddonOption("general", {
+        ["addon"..addon] = {
+            name = "ElvUI",
+            desc = "Version: "..versionText,
+            descStyle = "inline",
+            type = "description",
+            fontSize = "medium",
+            width = 1.05,
+            marginLeft = 24,
+            disabled = function()
+                return not C_AddOns.IsAddOnLoaded(addon)
+            end,
             order = 1,
-        }
+        },
+        ["addon"..addon.."Desc"] = {
+            name = " ",
+            type = "description",
+            width = "double",
+            order = 2,
+        },
     })
 end
 
@@ -70,9 +84,9 @@ end
 
 function M:OnEnable()
     _DBG("|cff00ff00啟用|r - "..self:GetName(), true)
-    local loaded, versionText = KT.CheckAddOn("ElvUI", self.COMPATIBLE_VERSION)
+    local loaded, versionText = KT.CheckAddOn(addon, self.COMPATIBLE_VERSION)
 
-    SetupOptions(loaded, versionText)
+    SetupOptions(versionText)
     if loaded then
         ElvUI_Init()
         ElvUI_PatchOptions()

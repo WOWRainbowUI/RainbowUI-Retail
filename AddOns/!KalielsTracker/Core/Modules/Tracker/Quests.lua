@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Quests
+---@class Quests : KTmodule
 local M = KT:NewModule("Quests")
 KT.Quests = M
 
@@ -147,7 +147,7 @@ local function SetupOptions()
                     },
                     questsAutoTrack = {
                         name = "自動追蹤任務",
-                        desc = "接受任務時自動加入追蹤。使用暴雪的設定值 \"autoQuestWatch\"。\n"..KT.TEXT.OPTION_RELOADUI,
+                        desc = "接受任務時自動加入追蹤。使用暴雪的設定值 \"autoQuestWatch\"。",
                         type = "toggle",
                         width = "normal+half",
                         get = function()
@@ -160,7 +160,7 @@ local function SetupOptions()
                     },
                     questsProgressAutoTrack = {
                         name = "自動追蹤任務進度",
-                        desc = "任務進度更新時自動加入追蹤。使用暴雪的設定值 \"autoQuestProgress\"。\n"..KT.TEXT.OPTION_RELOADUI,
+                        desc = "任務進度更新時自動加入追蹤。使用暴雪的設定值 \"autoQuestProgress\"。",
                         type = "toggle",
                         width = "normal+half",
                         get = function()

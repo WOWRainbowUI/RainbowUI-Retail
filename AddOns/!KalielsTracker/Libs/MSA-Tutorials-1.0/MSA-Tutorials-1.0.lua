@@ -33,42 +33,53 @@ General Arguments
 
 Frame Arguments
 ---------------
- title .......... Title relative to frame (replace General value).
- width .......... Width relative to frame (replace General value).
- height ......... Height relative to frame (replace General value).
- font ........... Font relative to frame (replace General value).
+ title .............. Title relative to frame (replace General value).
+ width .............. Width relative to frame (replace General value).
+ height ............. Height relative to frame (replace General value).
+ font ............... Font relative to frame (replace General value).
 Note: All other arguments can be used as a general!
- paddingX ....... Default is 25. Left and Right padding.
- paddingTop ..... Default is 20.
- paddingBottom .. Default is 20.
- image .......... [optional] Image path (tga or blp).
- imageWidth ..... Default is 256.
- imageHeight .... Default is 128.
- imagePoint ..... Default is "TOP".
- imageX ......... Default is 0.
- imageY ......... Default is 20.
- imageAbsolute .. Default is false. The image is not part of the content flow and no place is created for it.
- imageTexCoords . [optional] Sets the coordinates for cropping or transforming the texture.
- text ........... Text string.
- editbox ........ [optional] Table of edit boxes. Edit box is out of content flow.
-                  One table keys:
-                  - icon ....... Left icon
-                  - text ....... [required]
-                  - width ...... Default is 400
-                  - left ....... Default is 0
-                  - top ........ Default is 0
-                  - bottom ..... Default is 0
-                  - showHint ... Default is true
- button ......... [optional] Button text string (directing value). Button is out of content flow.
- buttonWidth .... Default is 100.
- buttonClick .... Function with button's click action.
+ paddingX ........... Default is 25. Left and Right padding.
+ paddingTop ......... Default is 20.
+ paddingBottom ...... Default is 20.
+ blocks ............. [optional] Array of blocks displayed vertically in order.
+                      - Each block inherits missing values from the page.
+                      - Each block can define its own image, heading, text and related settings.
+                      - Spacing between blocks is 20.
+                      - If omitted, the page itself is used as a single block.
+ image .............. [optional] Image path (tga or blp) or array of image paths for a slideshow.
+ imageDuration ...... Default is 6. Image display duration in seconds.
+ imageFadeDuration .. Default is 0.6. Image transition duration in seconds.
+ imageWidth ......... Default is 256.
+ imageHeight ........ Default is 128.
+ imagePoint ......... Default is "TOP".
+ imageX ............. Default is 0.
+ imageY ............. Default is 0.
+ imageAbsolute ...... Default is false. The image is not part of the content flow and no place is created for it.
+ imageTexCoords ..... [optional] Sets the coordinates for cropping or transforming the texture.
+ heading ............ [optional] Heading string.
+ headingFont ........ Default is "Fonts\\FRIZQT__.TTF".
+ headingSize ........ Default is 16.
+ headingFirst ....... Default is false. Displays the heading above the image.
+ text ............... Text string.
+ editbox ............ [optional] Table of edit boxes. Edit box is out of content flow.
+                      One table keys:
+                      - icon ....... Left icon
+                      - text ....... [required]
+                      - width ...... Default is 400
+                      - left ....... Default is 0
+                      - top ........ Default is 0
+                      - bottom ..... Default is 0
+                      - showHint ... Default is true
+ button ............. [optional] Button text string (directing value). Button is out of content flow.
+ buttonWidth ........ Default is 100.
+ buttonClick ........ Function with button's click action.
  buttonLeft, buttonBottom
- shine .......... [optional] The frame to anchor the flashing "look at me!" glow.
+ shine .............. [optional] The frame to anchor the flashing "look at me!" glow.
  shineTop, shineBottom, shineLeft, shineRight
- point .......... Default is "CENTER".
- anchor ......... Default is "UIParent".
- relPoint ....... Default is "CENTER".
- x, y ........... Default is 0, 0.
+ point .............. Default is "CENTER".
+ anchor ............. Default is "UIParent".
+ relPoint ........... Default is "CENTER".
+ x, y ............... Default is 0, 0.
 --]]
 
 -- Lua API
@@ -78,7 +89,7 @@ local format = string.format
 local strfind = string.find
 local round = function(n) return floor(n + 0.5) end
 
-local Lib = LibStub:NewLibrary('MSA-Tutorials-1.0', 19)
+local Lib = LibStub:NewLibrary('MSA-Tutorials-1.0', 20)
 if Lib then
 	Lib.NewFrame, Lib.NewButton, Lib.UpdateFrame = nil
 	Lib.numFrames = Lib.numFrames or 1
@@ -111,6 +122,7 @@ local default = {
 	imageY = 0,
 	headingFont = STANDARD_TEXT_FONT,
 	headingSize = 16,
+	headingFirst = false,
 	imageFloat = false,
 	buttonWidth = 100,
 	point = "CENTER",
@@ -126,6 +138,188 @@ local function ConvertPixelsToUI(pixels, frameScale)
 	local physicalScreenHeight = select(2, GetPhysicalScreenSize());
 	return (pixels * 768.0)/(physicalScreenHeight * frameScale);
 end
+
+local function ShowSlide(img)
+	img.texture:SetTexture(img.slides[img.slide])
+	img.slide = img.slide % #img.slides + 1
+	img.nextTexture:SetTexture(img.slides[img.slide])
+	img.cooldown:SetCooldown(GetTime(), img.imageDuration)
+end
+
+local function SetupSlideshow(img)
+	img:Hide()
+
+	-- Next image
+	local nextTexture = img:CreateTexture(nil, "ARTWORK", nil, 1)
+	nextTexture:SetAllPoints()
+	nextTexture:Hide()
+	img.nextTexture = nextTexture
+
+	-- Fade
+	local fade = nextTexture:CreateAnimationGroup()
+	local alpha = fade:CreateAnimation("Alpha")
+	alpha:SetFromAlpha(0)
+	alpha:SetToAlpha(1)
+	img.fade = fade
+	img.alpha = alpha
+
+	-- Cooldown
+	local circle = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+	local cooldown = CreateFrame("Cooldown", nil, img)
+	cooldown:SetSize(12, 12)
+	cooldown:SetPoint("BOTTOMRIGHT", -10, 10)
+	cooldown:SetDrawEdge(false)
+	cooldown:SetDrawBling(false)
+	cooldown:SetHideCountdownNumbers(true)
+	cooldown:SetSwipeTexture(circle)
+	cooldown:SetSwipeColor(1, 0.82, 0, 1)
+	cooldown:SetDrawSwipe(true)
+	cooldown:Hide()
+	img.cooldown = cooldown
+
+	local bg = cooldown:CreateTexture(nil, "BACKGROUND")
+	bg:SetPoint("CENTER")
+	bg:SetSize(14, 14)
+	bg:SetTexture(circle, "CLAMP", "CLAMP", "TRILINEAR")
+	bg:SetVertexColor(0, 0, 0, 0.8)
+
+	-- Scripts
+	cooldown:SetScript("OnCooldownDone", function()
+		if img.slides and img:IsVisible() then
+			nextTexture:Show()
+			fade:Play()
+		end
+	end)
+	fade:SetScript("OnFinished", function()
+		nextTexture:Hide()
+		ShowSlide(img)
+	end)
+	img:SetScript("OnShow", function(self)
+		if self.slides then
+			self.slide = 1
+			ShowSlide(self)
+		end
+	end)
+	img:SetScript("OnHide", function()
+		fade:Stop()
+		nextTexture:Hide()
+		cooldown:SetCooldown(0, 0)
+	end)
+end
+
+local function NewBlock(parent, previous)
+	local block = CreateFrame("Frame", nil, parent)
+	if previous then
+		block:SetPoint('TOPLEFT', previous, 'BOTTOMLEFT', 0, -20)
+		block:SetPoint('TOPRIGHT', previous, 'BOTTOMRIGHT', 0, -20)
+	else
+		block:SetPoint('TOPLEFT')
+		block:SetPoint('TOPRIGHT')
+	end
+	block:SetHeight(1)
+
+	block.images = {}
+
+	block.heading = block:CreateFontString(nil, nil, 'GameFontNormal')
+	block.heading:SetPoint('RIGHT')
+	block.heading:SetJustifyH('LEFT')
+	block.heading:Hide()
+
+	block.text = block:CreateFontString(nil, nil, 'GameFontHighlight')
+	block.text:SetPoint('RIGHT')
+	block.text:SetJustifyH('LEFT')
+
+	return block
+end
+
+local function UpdateBlock(frame, block, data, i)
+	local height = 0
+
+	local headingFirst = data.headingFirst and data.heading and data.image and not data.imageAbsolute
+	if data.image and not data.imageAbsolute and not headingFirst then
+		height = data.imageY + data.imageHeight + 20
+	end
+
+	-- Heading
+	if data.heading then
+		block.heading:SetPoint('TOPLEFT', 0, -height)
+		if data.headingFont then
+			block.heading:SetFont(data.headingFont, data.headingSize)
+		end
+		block.heading:SetText(data.heading)
+		height = height + block.heading:GetHeight() + 16
+		block.heading:Show()
+	else
+		block.heading:Hide()
+	end
+
+	-- Image
+	local image = block.images[frame.i]
+	if image then
+		image:Hide()
+	end
+	if data.image then
+		local img = block.images[i]
+		if not img then
+			img = CreateFrame("Frame")
+			img:SetFrameLevel(1)
+			img.texture = img:CreateTexture()
+			img.texture:SetAllPoints()
+		end
+
+		img:SetParent(data.imageAbsolute and frame or block)
+		if data.imageTexCoords then
+			img.texture:SetTexCoord(unpack(data.imageTexCoords))
+		end
+
+		local slides = type(data.image) == "table" and data.image
+		if slides and #slides > 1 then
+			if not img.nextTexture then
+				SetupSlideshow(img)
+			end
+			img.slides = slides
+			img.imageDuration = data.imageDuration or 6
+			img.alpha:SetDuration(data.imageFadeDuration or 0.6)
+			img.nextTexture:SetTexCoord(img.texture:GetTexCoord())
+		else
+			img.slides = nil
+			if slides then
+				img.texture:SetTexture(slides[1])
+			else
+				img.texture:SetTexture(data.image)
+			end
+		end
+
+		img:SetSize(data.imageWidth, data.imageHeight)
+		local imageY = data.imageY
+		if headingFirst then
+			imageY = imageY - height
+			height = data.imageHeight - imageY + 20
+		end
+		img:SetPoint(data.imagePoint, data.imageX, imageY)
+		img:Show()
+		block.images[i] = img
+	end
+
+	-- Text
+	if data.heading and not headingFirst then
+		block.text:SetPoint('TOPLEFT', block.heading, 'BOTTOMLEFT', 0, -16)
+	else
+		block.text:SetPoint('TOPLEFT', 0, -height)
+	end
+	if data.font then
+		block.text:SetFont(data.font, 12)
+	end
+	block.text:SetText(data.text)
+
+	local textHeight = round(block.text:GetHeight() + 3)
+	textHeight = textHeight + fmod(textHeight, 2)
+	height = height + textHeight
+	block:SetHeight(height)
+
+	return height
+end
+
 
 local function EditboxSetWidth(editbox, maxWidth)
 	local width = editbox._textLength + editbox.inset + 2
@@ -253,26 +447,6 @@ local function UpdateFrame(frame, i)
 		frame.data.onShow(frame.data, i)
 	end
 
-	-- Cache inline texture
-	local j, idx = 1, 1
-	local lastTex
-	while idx do
-		local s, e, tex = strfind(data.text, "|T(Interface\\AddOns\\[^:]+)[^|]+|t", idx)
-		if tex then
-			if tex ~= lastTex then
-				if not frame["cache"..j] then
-					frame["cache"..j] = frame:CreateTexture()
-				end
-				frame["cache"..j]:SetTexture(tex)
-				lastTex = tex
-				j = j + 1
-			end
-			idx = e
-		else
-			break
-		end
-	end
-
 	-- Frame
 	frame:ClearAllPoints()
 	frame:SetPoint(data.point, data.anchor, data.relPoint, data.x, data.y)
@@ -288,64 +462,58 @@ local function UpdateFrame(frame, i)
 	frame.scroll.ScrollBar:SetPoint("BOTTOMLEFT", frame.scroll, "BOTTOMRIGHT", 5, default.paddingBottom - data.paddingBottom - 3)
 	frame.content:SetWidth(data.width - data.paddingX - max(data.paddingX, 25))
 
+	-- Content
 	local height = 0
-	local textPaddingTop = 0
+	local blocks = data.blocks
+	local count = blocks and #blocks or 1
+	local j = 1
+	local lastTex
 
-	-- Image
-	for _, image in pairs(frame.images) do
-		image:Hide()
-	end
-	if data.image then
-		local img = frame.images[i]
-		if not img then
-			img = CreateFrame("Frame")
-			img:SetFrameLevel(1)
-			img.texture = img:CreateTexture()
-			img.texture:SetAllPoints()
+	for n = 1, count do
+		local blockData = blocks and blocks[n] or data
+		if blocks and not getmetatable(blockData) then
+			setmetatable(blockData, { __index = data })
 		end
-		img:SetParent(data.imageAbsolute and frame or frame.content)
-		img.texture:SetTexture(data.image)
-		if data.imageTexCoords then
-			img.texture:SetTexCoord(unpack(data.imageTexCoords))
+
+		-- Cache inline texture
+		local idx = 1
+		while idx do
+			local s, e, tex = strfind(blockData.text, "|T(Interface\\AddOns\\[^:]+)[^|]+|t", idx)
+			if tex then
+				if tex ~= lastTex then
+					if not frame["cache"..j] then
+						frame["cache"..j] = frame:CreateTexture()
+					end
+					frame["cache"..j]:SetTexture(tex)
+					lastTex = tex
+					j = j + 1
+				end
+				idx = e
+			else
+				break
+			end
 		end
-		img:SetSize(data.imageWidth, data.imageHeight)
-		img:SetPoint(data.imagePoint, data.imageX, data.imageY)
-		img:Show()
-		frame.images[i] = img
-		if not data.imageAbsolute then
-			textPaddingTop = data.imageY + data.imageHeight + 20
-			height = height + textPaddingTop
+
+		local block = frame.blocks[n]
+		if not block then
+			block = NewBlock(frame.content, frame.blocks[n-1])
+			frame.blocks[n] = block
 		end
+		block:Show()
+		if n > 1 then
+			height = height + 20
+		end
+		height = height + UpdateBlock(frame, block, blockData, i)
 	end
 
-	-- Heading
-	if data.heading then
-		frame.heading:SetPoint('TOPLEFT', 0, textPaddingTop * -1)
-		if data.headingFont then
-			frame.heading:SetFont(data.headingFont, data.headingSize)
+	for n = count + 1, #frame.blocks do
+		local block = frame.blocks[n]
+		block:Hide()
+		local image = block.images[frame.i]
+		if image then
+			image:Hide()
 		end
-		frame.heading:SetText(data.heading)
-		height = height + frame.heading:GetHeight()
-		frame.heading:Show()
-	else
-		frame.heading:Hide()
 	end
-
-	-- Text
-	if data.heading then
-		frame.text:SetPoint('TOPLEFT', frame.heading, 'BOTTOMLEFT', 0, -16)
-		height = height + 16
-	else
-		frame.text:SetPoint('TOPLEFT', 0, textPaddingTop * -1)
-	end
-	if data.font then
-		frame.text:SetFont(data.font, 12)
-	end
-	frame.text:SetText(data.text)
-
-	local textHeight = round(frame.text:GetHeight() + 3)
-	textHeight = textHeight + fmod(textHeight, 2)
-	height = height + textHeight
 	frame.content:SetHeight(height)
 
 	height = height + data.paddingTop + data.paddingBottom
@@ -472,14 +640,7 @@ local function NewFrame(data)
 	frame.content:SetHeight(1)  -- for correct init height
 	frame.scroll:SetScrollChild(frame.content)
 
-	frame.images = {}
-	frame.heading = frame.content:CreateFontString(nil, nil, 'GameFontNormal')
-	frame.heading:SetPoint('RIGHT')
-	frame.heading:SetJustifyH('LEFT')
-	frame.heading:Hide()
-	frame.text = frame.content:CreateFontString(nil, nil, 'GameFontHighlight')
-	frame.text:SetPoint('RIGHT')
-	frame.text:SetJustifyH('LEFT')
+	frame.blocks = {}
 	frame.editboxes = {}
 	
 	frame.prev = NewButton(frame, 'Prev', -1)

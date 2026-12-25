@@ -7,9 +7,9 @@
 ---@type KT
 local addonName, KT = ...
 
----@class AddonRareScanner
+---@class AddonRareScanner : KTmodule
 local M = KT:NewModule("AddonRareScanner")
-M.COMPATIBLE_VERSION = "12.1.7.1"
+M.COMPATIBLE_VERSION = "12.1.7.4"
 M.MIN_COMPATIBLE_VERSION = "11.2.0.11"
 KT.AddonRareScanner = M
 
@@ -23,6 +23,11 @@ local L
 local content
 local contentHeight = 80
 local lootNumItems = 14
+local lootNumItemsPerRow = 7
+
+local ICON = {
+    WantedHeartOn = CreateTextureMarkup("Interface\\AddOns\\RareScanner\\Media\\Textures\\WantedHeartOn", 64, 64, 12, 12, 0, 1, 0, 1, -3)
+}
 
 local settings = {
 	headerText = "RareScanner",
@@ -35,7 +40,7 @@ KT_RareScannerObjectiveTrackerMixin = CreateFromMixins(KT_ObjectiveTrackerModule
 local function SetupOptions(versionText)
 	if not KT:Addon_IsModule(KT.Options) then return end
 
-	KT.Options.AddAddonOption("addons", {
+	KT.Options.AddAddonOption("general", {
 		addonRareScanner = {
 			name = "RareScanner",
 			desc = "版本："..versionText,
@@ -45,13 +50,13 @@ local function SetupOptions(versionText)
 			disabled = function()
 				return not C_AddOns.IsAddOnLoaded("RareScanner")
 			end,
-			order = 70.1,
+			order = 1,
 		},
 		addonRareScannerDesc = {
 			name = "在追蹤器中顯示偵測到的稀有 NPC。",
 			type = "description",
 			width = "double",
-			order = 70.2,
+			order = 2,
 		}
 	})
 end
@@ -68,8 +73,9 @@ local function RS_SetOptions()
 	local profile = RareScanner.db.profile
 	profile.display.displayMiniature = true
 	profile.display.displayButtonContainers = false
+	profile.display.enableNavigation = true
 	profile.loot.numItems = lootNumItems
-	profile.loot.numItemsPerRow = profile.loot.numItems / 2
+	profile.loot.numItemsPerRow = lootNumItemsPerRow
 end
 
 local function RS_PatchOptions()
@@ -101,16 +107,61 @@ local function RS_PatchOptions()
 	end)
 end
 
-local function Wrapper_SetHeight()
-	local lootBarHeight = 0
-	if RareScanner.db.profile.loot.displayLoot and RSbutton.LootBar.itemFramesPool:GetNumActive() > 0 then
-		lootBarHeight = RSbutton.LootBar:GetHeight()
-		if lootBarHeight > 0 then
-			lootBarHeight = min(lootBarHeight, 40) + 10
-		end
+local function Rare_UpdateNavigation(button)
+	content.nextButton:SetShown(button.NextButton:EnableNextButton())
+	content.prevButton:SetShown(button.PreviousButton:EnablePreviousButton())
+end
+
+local function Rare_Show(button)
+	RS_HideButton()
+	RS_SetOptions()
+
+	content.button:SetAttribute("macrotext1", button:GetAttribute("macrotext"))
+
+	if button.displayID then
+		content.model:SetDisplayInfo(button.displayID)
+	else
+		content.model:ClearModel()
 	end
-	local height = KT.round(content.title:GetHeight() + lootBarHeight)
+
+	local text = button.preEvent and string.format(L["PRE_EVENT"], button.name) or button.name
+	content:SetStringText(content.title, text, KT_OBJECTIVE_TRACKER_COLOR["Header"], content.isHighlighted)
+
+	Rare_UpdateNavigation(button)
+
+	KT_RareScannerObjectiveTracker.RShasContent = true
+	KT_RareScannerObjectiveTracker:MarkDirty()
+
+	KT:SendSignal("VISIBILITY_FLAG", "rare", true)
+end
+
+local function Rare_UpdateBodyHeight()
+	local height = content.title:GetHeight()
+
+	local numItems = RSbutton.LootBar.itemFramesPool:GetNumActive()
+	if RareScanner.db.profile.loot.displayLoot and numItems > 0 then
+		height = height + (numItems > lootNumItemsPerRow and 42 or 21) + 10
+	end
+
 	content.button.wrapper:SetHeight(height)
+
+	height = max(contentHeight, height)
+	content.body:SetHeight(height)
+
+	return height
+end
+
+local function Rare_UpdateDescText()
+	local text
+	if RSbutton.wantedOffer then
+		text = ICON.WantedHeartOn..RSbutton.Description_text:GetText()
+	end
+	local show = (text ~= nil and text ~= "")
+
+	local height = content:SetStringText(content.description, text, nil, content.isHighlighted)
+	content.description:SetShown(show)
+
+	return show and height + 4 or 0
 end
 
 local function SetFrames()
@@ -127,7 +178,7 @@ local function SetFrames()
 
 	local button = CreateFrame("Button", nil, content, "InsecureActionButtonTemplate")
 	button:SetPoint("TOPLEFT", 3, 0)
-	button:SetPoint("RIGHT", -6, 0)
+	button:SetPoint("BOTTOMRIGHT", -6, 0)
 	button:SetScript("OnEnter", function() content:OnEnter() end)
 	button:SetScript("OnLeave", function() content:OnLeave() end)
 	button:RegisterForClicks("AnyUp")
@@ -145,9 +196,19 @@ local function SetFrames()
 	end
 	content.button = button
 
-	local model = CreateFrame("PlayerModel", nil, button)
+    local body = CreateFrame("Frame", nil, button)
+    body:SetHeight(contentHeight)
+    body:SetPoint("TOPLEFT")
+    body:SetPoint("TOPRIGHT")
+    content.body = body
+
+	local model = CreateFrame("PlayerModel", nil, body)
 	model:SetSize(100, contentHeight)
-	model:SetPoint("TOPLEFT", -2, 0)
+	model:SetPoint("LEFT", -2, 0)
+	model:SetScript("OnModelLoaded", function(self)
+		self:RefreshCamera()
+		self:SetScript("OnModelLoaded", nil)
+	end)
 	content.model = model
 
 	local halo = model:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -157,7 +218,7 @@ local function SetFrames()
 	halo:SetBlendMode("ADD")
 	halo:SetAlpha(0.4)
 
-	local wrapper = CreateFrame("Frame", nil, button)
+	local wrapper = CreateFrame("Frame", nil, body)
 	wrapper:SetPoint("LEFT", model, "RIGHT")
 	wrapper:SetPoint("RIGHT")
 	button.wrapper = wrapper
@@ -173,16 +234,23 @@ local function SetFrames()
 	lootBar:ClearAllPoints()
 	lootBar:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 1, -10)
 
+	local description = button:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	description:SetPoint("TOP", body, "BOTTOM", 0, -4)
+	description:SetPoint("LEFT")
+	description:SetPoint("RIGHT")
+	description:Hide()
+	content.description = description
+
 	local prevButton = CreateFrame("Frame", nil, content)
 	prevButton.texture = prevButton:CreateTexture(nil, "ARTWORK")
 	KT.SetSprite(prevButton.texture, "arrow-left", true)
 	prevButton.texture:SetPoint("TOPLEFT")
 	prevButton:SetSize(10, 22)
 	prevButton:SetPoint("RIGHT", button, "LEFT")
-	prevButton:SetScript("OnMouseUp", function(self)
+	prevButton:SetScript("OnMouseUp", function()
 		if not KT.InCombatBlocked() then
 			RS_SetOptions()
-			self.rs:OnPreviousMouseDown()
+			RSbutton.PreviousButton:OnPreviousMouseDown()
 		end
 	end)
 	prevButton:SetScript("OnEnter", function(self)
@@ -200,10 +268,10 @@ local function SetFrames()
 	nextButton.texture:SetPoint("TOPRIGHT")
 	nextButton:SetSize(10, 22)
 	nextButton:SetPoint("LEFT", button, "RIGHT")
-	nextButton:SetScript("OnMouseUp", function(self)
+	nextButton:SetScript("OnMouseUp", function()
 		if not KT.InCombatBlocked() then
 			RS_SetOptions()
-			self.rs:OnNextMouseDown()
+			RSbutton.NextButton:OnNextMouseDown()
 		end
 	end)
 	nextButton:SetScript("OnEnter", function(self)
@@ -218,28 +286,7 @@ end
 
 local function SetHooks()
 	hooksecurefunc(RSbutton, "ShowButton", function(self)
-		RS_HideButton()
-		RS_SetOptions()
-
-		content.button:SetAttribute("macrotext1", self:GetAttribute("macrotext"))
-
-		if self.displayID then
-			content.model:SetDisplayInfo(self.displayID)
-		end
-		local text = self.preEvent and string.format(L["PRE_EVENT"], self.name) or self.name
-		content:SetStringText(content.title, text, KT_OBJECTIVE_TRACKER_COLOR["Header"], content.isHighlighted)
-
-		Wrapper_SetHeight()
-
-		content.nextButton.rs = self.NextButton
-		content.nextButton:SetShown(self.NextButton:EnableNextButton())
-		content.prevButton.rs = self.PreviousButton
-		content.prevButton:SetShown(self.PreviousButton:EnablePreviousButton())
-
-		KT_RareScannerObjectiveTracker.RShasContent = true
-		KT_RareScannerObjectiveTracker:MarkDirty()
-
-		KT:SendSignal("VISIBILITY_FLAG", "rare", true)
+		Rare_Show(self)
 	end)
 
 	RSbutton:HookScript("OnHide", function(self)
@@ -252,7 +299,7 @@ local function SetHooks()
 	end)
 
 	hooksecurefunc(RSbutton.LootBar.itemFramesPool, "ShowIfReady", function(self)
-		Wrapper_SetHeight()
+		KT_RareScannerObjectiveTracker:MarkDirty()
 	end)
 
 	hooksecurefunc(RSLootMixin, "AddItem", function(self, itemID, numActive, dropChance, isUpgrade)
@@ -297,13 +344,34 @@ local function SetHooks()
 	end)
 
 	RareScanner.ResetPosition = function() end
+
+	if RSbutton.UpdateNavigationArrows then
+		-- Forever
+		hooksecurefunc(RSbutton, "UpdateNavigationArrows", Rare_UpdateNavigation)
+	else
+		hooksecurefunc(RSbutton.NextButton, "AddNext", function()
+			if RSbutton:IsShown() and RareScanner.db.profile.display.navigationLockEntity then
+				Rare_UpdateNavigation(RSbutton)
+			end
+		end)
+	end
+
+	-- Forever
+	if RSbutton.ShowWantedOffer then
+		hooksecurefunc(RSbutton, "ShowWantedOffer", function(self, offer)
+			if not self.wantedOffer then return end
+			Rare_Show(self)
+		end)
+
+		hooksecurefunc(RSbutton, "SetWantedText", function(self, text)
+			KT_RareScannerObjectiveTracker:MarkDirty()
+		end)
+	end
 end
 
 -- External ------------------------------------------------------------------------------------------------------------
 
 function KT_RareScannerObjectiveTrackerMixin:InitModule()
-	self.RShasContent = false
-
 	local block = content
 	block:SetParent(self.ContentsFrame)
 	block.parentModule = self
@@ -333,6 +401,11 @@ end
 function KT_RareScannerObjectiveTrackerMixin:LayoutContents()
 	if self.RShasContent then
 		local block = self:GetBlock("rarescanner")
+
+		local bodyHeight = Rare_UpdateBodyHeight()
+		local descHeight = Rare_UpdateDescText()
+		block.height = bodyHeight + descHeight
+
 		self:LayoutBlock(block)
 	end
 end
@@ -340,13 +413,7 @@ end
 KT_RareScannerBlockMixin = CreateFromMixins(KT_ObjectiveTrackerBlockMixin)
 
 function KT_RareScannerBlockMixin:Init()
-	self.fixedHeight = true
-	self.height = contentHeight
 	self.usedLines = {}  -- unused, needed throughout KT_ObjectiveTrackerBlockMixin
-end
-
-function KT_RareScannerBlockMixin:OnLayout()
-	self.model:RefreshCamera()
 end
 
 function KT_RareScannerBlockMixin:SetStringText(fontString, text, colorStyle, useHighlight)
@@ -361,6 +428,8 @@ function KT_RareScannerBlockMixin:SetStringText(fontString, text, colorStyle, us
 		fontString:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b)
 		fontString.colorStyle = colorStyle
 	end
+
+	return fontString:GetHeight()
 end
 
 function KT_RareScannerBlockMixin:OnEnter()
@@ -379,6 +448,12 @@ function KT_RareScannerBlockMixin:UpdateHighlight()
 		self.title:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b)
 		self.title.colorStyle = colorStyle
 	end
+
+	colorStyle = self.description.colorStyle.reverse
+	if colorStyle then
+		self.description:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b)
+		self.description.colorStyle = colorStyle
+	end
 end
 
 function M:SetOptions(forced)
@@ -386,7 +461,8 @@ function M:SetOptions(forced)
 	content.title:SetFont(KT.font, db.fontSize, db.fontFlag)
 	content.title:SetShadowColor(0, 0, 0, db.fontShadow)
 
-	Wrapper_SetHeight()
+	content.description:SetFont(KT.font, db.fontSize - 2, db.fontFlag)
+	content.description:SetShadowColor(0, 0, 0, db.fontShadow)
 
 	local color = db.hdrBgrColorShare and KT.borderColor or db.hdrBgrColor
 	content.prevButton.texture:SetVertexColor(color.r, color.g, color.b)
@@ -400,6 +476,15 @@ function M:OnInitialize()
 	db = KT.db.profile
 	dbChar = KT.db.char
 	self.isAvailable = true
+
+	if self.isAvailable then
+		local defaults = KT.MergeTables({
+			profile = {
+				addonRareScanner = false,
+			}
+		}, KT.db.defaults)
+		KT.db:RegisterDefaults(defaults)
+	end
 end
 
 function M:OnEnable()

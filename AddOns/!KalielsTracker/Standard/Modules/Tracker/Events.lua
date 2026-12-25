@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Events
+---@class Events : KTmodule
 local M = KT:NewModule("Events")
 KT.Events = M
 

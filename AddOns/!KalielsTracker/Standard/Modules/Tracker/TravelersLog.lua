@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class TravelersLog
+---@class TravelersLog : KTmodule
 local M = KT:NewModule("TravelersLog")
 KT.TravelersLog = M
 

@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class AddonNarcissus
+---@class AddonNarcissus : KTmodule
 local M = KT:NewModule("AddonNarcissus")
 M.COMPATIBLE_VERSION = "1.8.7 d"
 KT.AddonNarcissus = M
@@ -21,7 +21,7 @@ local db
 local function SetupOptions(versionText)
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonOption("addons", {
+    KT.Options.AddAddonOption("general", {
         addonNarcissus = {
             name = "Narcissus",
             desc = "版本："..versionText,
@@ -31,13 +31,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Narcissus")
             end,
-            order = 50.1,
+            order = 1,
         },
         addonNarcissusDesc = {
             name = "從追蹤器中點擊成就時，於 Narcissus 視窗中開啟。",
             type = "description",
             width = "double",
-            order = 50.2,
+            order = 2,
         }
     })
 end
@@ -76,6 +76,15 @@ function M:OnInitialize()
     _DBG("|cffffff00初始化|r - "..self:GetName(), true)
     db = KT.db.profile
     self.isAvailable = true
+
+    if self.isAvailable then
+        local defaults = KT.MergeTables({
+            profile = {
+                addonNarcissus = false,
+            }
+        }, KT.db.defaults)
+        KT.db:RegisterDefaults(defaults)
+    end
 end
 
 function M:OnEnable()

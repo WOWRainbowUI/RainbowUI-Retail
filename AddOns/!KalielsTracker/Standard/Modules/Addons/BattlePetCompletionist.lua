@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class AddonBattlePetCompletionist
+---@class AddonBattlePetCompletionist : KTmodule
 local M = KT:NewModule("AddonBattlePetCompletionist")
 M.COMPATIBLE_VERSION = "12.1.7-20261202-1"
 KT.AddonBattlePetCompletionist = M
@@ -57,7 +57,7 @@ end
 local function SetupOptions(versionText)
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonOption("addons", {
+    KT.Options.AddAddonOption("general", {
         addonBattlePetCompletionist = {
             name = "Battle Pet Completionist",
             desc = "版本："..versionText,
@@ -67,13 +67,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("BattlePetCompletionist")
             end,
-            order = 20.1,
+            order = 1,
         },
         addonBattlePetCompletionistDesc = {
             name = "在追蹤器中啟用區域寵物追蹤，並提供自訂版面與更佳的視覺呈現。",
             type = "description",
             width = "double",
-            order = 20.2,
+            order = 2,
         }
     })
 end
@@ -81,10 +81,9 @@ end
 local function SetupOptions_Module()
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonTab("battlepetcompletionist", {
+    KT.Options.AddAddonTab("addonBattlePetCompletionist", {
         name = "Battle Pet Completionist",
         type = "group",
-        order = 2,
         args = {
             header = {
                 name = "標題列",
@@ -208,6 +207,7 @@ function M:OnInitialize()
     if self.isAvailable then
         local defaults = KT.MergeTables({
             profile = {
+                addonBattlePetCompletionist = false,
                 bpcHeaderSuffix = true,
             }
         }, KT.db.defaults)

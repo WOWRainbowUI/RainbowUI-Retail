@@ -297,10 +297,14 @@ StaticPopupDialogs[addonName.."_WowheadURL"] = CreatePopup_URL(
             elseif type == "spell" then
                 name = C_Spell.GetSpellName(id)
             elseif type == "item" then
-                info = KT.GetCollectibleItemInfo(subtype, id)
-                if info then
-                    name = info.name
-                    path = type.."="..info.itemID
+                if not subtype then
+                    name = C_Item.GetItemNameByID(id)
+                else
+                    info = KT.GetCollectibleItemInfo(subtype, id)
+                    if info then
+                        name = info.name
+                        path = type.."="..info.itemID
+                    end
                 end
             elseif type == "activity" then
                 info = C_PerksActivities.GetPerksActivityInfo(id)
@@ -365,9 +369,13 @@ StaticPopupDialogs[addonName.."_YouTubeURL"] = CreatePopup_URL(
             elseif type == "spell" then
                 name = C_Spell.GetSpellName(id)
             elseif type == "item" then
-                info = KT.GetCollectibleItemInfo(subtype, id)
-                if info then
-                    name = info.name
+                if not subtype then
+                    name = C_Item.GetItemNameByID(id)
+                else
+                    info = KT.GetCollectibleItemInfo(subtype, id)
+                    if info then
+                        name = info.name
+                    end
                 end
             elseif type == "activity" then
                 info = C_PerksActivities.GetPerksActivityInfo(id)
