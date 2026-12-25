@@ -32,5 +32,5 @@ end
 function addonTable.Display.AbsorbTextMixin:UpdateText(state)
   local absolute = self.abbreviateAbsolute(state.absorbs)
   self.text:SetText("+" .. absolute)
-  self.text:SetAlpha(state.absorbs)
+  self.text:SetAlpha(state.absorbsAlpha)
 end

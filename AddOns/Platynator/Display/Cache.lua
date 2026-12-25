@@ -55,6 +55,7 @@ end
 healthCalculator:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MaximumHealth)
 
 local healthCurve = addonTable.Display.Utilities.Get01HiddenCurve()
+local absorbsCurve = addonTable.Display.Utilities.Get0HiddenCurve()
 
 local getter = {
   ["cast"] = function(oldState, unit, eventName, ...)
@@ -141,6 +142,7 @@ local getter = {
       absorbs = 0,
       maxWithAbsorbs = 0,
       maxHealth = 0,
+      absorbsAlpha = 0,
       markerAlpha = 1,
     }
     if not UnitIsDeadOrGhost(unit) then
@@ -149,10 +151,18 @@ local getter = {
       result.absolute = healthCalculator:GetCurrentHealth()
       result.absorbs = healthCalculator:GetDamageAbsorbs()
       result.maxWithAbsorbs = healthCalculator:GetMaximumHealth()
-      result.markerAlpha = healthCalculator:EvaluateCurrentHealthPercent(healthCurve)
       healthCalculator:SetMaximumHealthMode(Enum.UnitMaximumHealthMode.Default)
       result.percent = healthCalculator:EvaluateCurrentHealthPercent(CurveConstants.ScaleTo100)
       result.maxHealth = healthCalculator:GetMaximumHealth()
+
+      if addonTable.Constants.IsMidnightNext then
+        local _
+        _, _, _, result.absorbsAlpha = absorbsCurve:EvaluateUnpacked(result.absorbs)
+        _, _, _, result.markerAlpha = healthCurve:EvaluateUnpacked(healthCalculator:GetCurrentHealthPercent())
+      else
+        result.absorbsAlpha = result.absorbs
+        result.markerAlpha = healthCalculator:EvaluateCurrentHealthPercent(healthCurve).a
+      end
     end
     return result, true
   end,

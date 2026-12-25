@@ -1,6 +1,6 @@
 ## Interface: 120107, 120105, 16001, 50504, 38001, 20506, 11509
 ## Title: Platynator
-## Version: 557
+## Version: 558
 ## Author: plusmouse
 ## PrivateSavedVariables: 1
 ## SavedVariables: PLATYNATOR_CONFIG

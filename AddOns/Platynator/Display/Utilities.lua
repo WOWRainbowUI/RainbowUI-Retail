@@ -106,7 +106,7 @@ if addonTable.Constants.IsClassic or addonTable.Constants.IsForever then
   interruptMap = {
     ["DEATHKNIGHT"] = {47528},
     ["WARRIOR"] = {1672, --[[Shield Bash, ranks 3-1]] 1671, 72, 6552},
-    ["WARLOCK"] = {19647, 89766},
+    ["WARLOCK"] = {--[[Spell Lock, ranks 2-1]] 19647, 19244, 89766},
     ["SHAMAN"] = {57994, --[[Earth Shock, ranks 10-1:]] 49231, 49230, 25454, 10414, 10413, 10412, 8046, 8045, 8044, 8042},
     ["ROGUE"] = {1769, 1768, 1767, 1766},
     ["PRIEST"] = {15487},
@@ -957,12 +957,20 @@ do
 end
 
 do
-  local curve = C_CurveUtil.CreateCurve()
-  curve:AddPoint(0.9999999, 1)
-  curve:AddPoint(1, 0)
+  local curve01 = C_CurveUtil.CreateColorCurve()
+  curve01:AddPoint(0.9999999, CreateColor(0, 0, 0, 1))
+  curve01:AddPoint(1, CreateColor(0, 0, 0, 0))
+
+  local curve0 = C_CurveUtil.CreateColorCurve()
+  curve0:AddPoint(0, CreateColor(0, 0, 0, 0))
+  curve0:AddPoint(1, CreateColor(0, 0, 0, 1))
 
   function addonTable.Display.Utilities.Get01HiddenCurve()
-    return curve
+    return curve01
+  end
+
+  function addonTable.Display.Utilities.Get0HiddenCurve()
+    return curve0
   end
 end
 
