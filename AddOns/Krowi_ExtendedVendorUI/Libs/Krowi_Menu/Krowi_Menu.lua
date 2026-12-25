@@ -5,7 +5,7 @@
 
 ---@diagnostic disable: undefined-global
 
-local lib = KROWI_LIBMAN:NewLibrary('Krowi_Menu_2', 1, {
+local lib = KROWI_LIBMAN:NewLibrary('Krowi_Menu_2', 2, {
     SetCurrent = true,
 	SetUtil = true,
     InitLocalization = true,
@@ -155,12 +155,12 @@ function lib:UIDropDownMenu_Refresh(frame, useValue, dropdownLevel)
 		dropdownLevel = UIDROPDOWNMENU_MENU_LEVEL
 	end
 	local listFrame = _G['DropDownList'..dropdownLevel]
-	listFrame.numButtons = listFrame.numButtons or 0
+	local numButtons = listFrame.numButtons or 0 -- Blizzard's frame: read its field, never write it
 	-- Just redraws the existing menu
 	for i = 1, UIDROPDOWNMENU_MAXBUTTONS do
 		local button = _G['DropDownList'..dropdownLevel..'Button'..i]
 		local checked = nil
-		if i <= listFrame.numButtons then
+		if i <= numButtons then
 			-- See if checked or not
 			if lib:GetSelectedName(frame) then
 				if button:GetText() == lib:GetSelectedName(frame) then
