@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Quests
+---@class Quests : KTmodule
 local M = KT:NewModule("Quests")
 KT.Quests = M
 
@@ -147,7 +147,7 @@ local function SetupOptions()
                     },
                     questsAutoTrack = {
                         name = "Auto Quest tracking",
-                        desc = "Quests are automatically watched when accepted. Uses Blizzard's value \"autoQuestWatch\".\n"..KT.TEXT.OPTION_RELOADUI,
+                        desc = "Quests are automatically watched when accepted. Uses Blizzard's value \"autoQuestWatch\".",
                         type = "toggle",
                         width = "normal+half",
                         get = function()
@@ -160,7 +160,7 @@ local function SetupOptions()
                     },
                     questsProgressAutoTrack = {
                         name = "Auto Quest progress tracking",
-                        desc = "Quests are automatically watched when progress updated. Uses Blizzard's value \"autoQuestProgress\".\n"..KT.TEXT.OPTION_RELOADUI,
+                        desc = "Quests are automatically watched when progress updated. Uses Blizzard's value \"autoQuestProgress\".",
                         type = "toggle",
                         width = "normal+half",
                         get = function()

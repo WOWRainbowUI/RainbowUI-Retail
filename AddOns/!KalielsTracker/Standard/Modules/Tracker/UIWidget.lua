@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class UIWidget
+---@class UIWidget : KTmodule
 local M = KT:NewModule("UIWidget")
 KT.UIWidget = M
 

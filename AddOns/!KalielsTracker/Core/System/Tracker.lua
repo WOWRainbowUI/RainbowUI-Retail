@@ -39,19 +39,18 @@ local KTSetShown, KTSetWidth, KTSetHeight, KTSetPoint, KTClearAllPoints, KTSetSc
 
 -- Prototype -----------------------------------------------------------------------------------------------------------
 
----@type KT|ActiveButton|Filters|Hacks|Help|Options|QuestLog|Events|AddonBattlePetCompletionist|AddonPetTracker|AddonRareScanner|AddonShortestPathForever|AddonTomTom
+---@class KTmodule
 local prototype = {}
 
 ---SetForced (prototype)
+---@param forced boolean|nil
 function prototype:SetForced(forced)
 	if forced then
 		KT.skinID = KT.skinID + 1
 	end
 end
+KT.SetForced = prototype.SetForced
 
-local mt = getmetatable(KT)
-mt.__index = prototype
-setmetatable(KT, mt)
 KT:SetDefaultModulePrototype(prototype)
 
 -- Internal ------------------------------------------------------------------------------------------------------------
@@ -122,6 +121,10 @@ local function SetHeadersStyle(type)
 				header.Text:SetTextColor(txtColor.r, txtColor.g, txtColor.b)
 				header.Text:SetShadowColor(0, 0, 0, db.fontShadow)
 				header.Text:SetPoint("LEFT", 4, 0.5)
+
+				if module.OnStyleChanged then
+					module:OnStyleChanged(txtColor)
+				end
 			end
 		end
 	end
@@ -344,9 +347,7 @@ local function SetFrames()
 	Scroll.value = 0
 	Scroll:SetScript("OnVerticalScroll", function(self, offset)
 		MSA_CloseDropDownMenus()
-		if KT:Addon_IsModule(KT.Scenario) then
-			KT.Scenario:ExternalFrames_Hide()
-		end
+		KT:SendSignal("TRACKER_SCROLLING")
 	end)
 	KTF.Scroll = Scroll
 
@@ -484,6 +485,18 @@ local function SetFrames()
 end
 
 -- External ------------------------------------------------------------------------------------------------------------
+
+---Register Tracker Module.
+---@param name string Module (frame) name
+---@param isDisabled boolean|nil Module state in the tracker (true = disabled, false/nil = enabled)
+function KT:Tracker_RegisterModule(name, isDisabled)
+	local module = _G[name]
+	module.disabled = isDisabled
+
+	tinsert(self.MODULES, name)
+	self.db.defaults.char.collapsedModules[name] = false
+	self.db:RegisterDefaults(self.db.defaults)
+end
 
 ---Set tracker collapsed or expanded.
 ---@param collapsed boolean|nil Collapsed state (true = collapse, false = expand, nil = toggle)
@@ -890,7 +903,7 @@ function KT:OnEnable()
 	SetFrames()
 
 	self:RegSignal("QUESTS_READY", Quests_UpdateCount)
-	self:RegSignal("OPTIONS_CHANGED", "Tracker_Update")
+	self:RegSignal("OPTIONS_CHANGED:100", "Tracker_Update")
 	self:RegEvent("PLAYER_ENTERING_WORLD", function(eventID, ...)
 		self.ObjectiveTrackerManager:OnPlayerEnteringWorld(...)
 		Init()

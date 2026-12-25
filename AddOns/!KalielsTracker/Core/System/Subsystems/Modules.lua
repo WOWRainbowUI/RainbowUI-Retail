@@ -34,7 +34,7 @@ local function Module_SetHeader(module)
 
     local icon = module.Header:CreateTexture(nil, "ARTWORK")
     KT.SetSprite(icon, "module-header-icon-collapse", true)
-    icon:SetPoint("LEFT", -6, 2)
+    icon:SetPoint("LEFT", -6, 1)
     module.Header.Icon = icon
 end
 
@@ -44,18 +44,6 @@ function KT:Module_Setup(moduleName, index)
     self.ObjectiveTrackerManager:SetModuleContainer(module, OTF)
     Module_SetHeader(module)
     self:Module_SetCollapsed(module, dbChar.collapsedModules[moduleName])
-end
-
----Register Tracker Module.
----@param name string Module (frame) name
----@param isDisabled boolean|nil Module state in the tracker (true = disabled, false/nil = enabled)
-function KT:Tracker_RegisterModule(name, isDisabled)
-    local module = _G[name]
-    module.disabled = isDisabled
-
-    tinsert(self.MODULES, name)
-    self.db.defaults.char.collapsedModules[name] = false
-    self.db:RegisterDefaults(self.db.defaults)
 end
 
 ---Set module collapsed or expanded.

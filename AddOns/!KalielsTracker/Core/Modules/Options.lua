@@ -7,7 +7,7 @@
 ---@type KT
 local addonName, KT = ...
 
----@class Options
+---@class Options : KTmodule
 local M = KT:NewModule("Options")
 KT.Options = M
 
@@ -1503,35 +1503,18 @@ local options = {
 				general = {
 					name = "General",
 					type = "group",
+					get = GetPendingOption,
+					set = SetPendingOption,
 					order = 1,
 					args = {
 						desc = {
-							name = " |cff00d200Green|r - compatible version - this version was tested and support is inserted.\n"..
-									" |cffff0000Red|r - incompatible version - this version wasn't tested, maybe will need some code changes.\n"..
-									" Please report all problems.",
+							name = " |cff00d200Green version|r - tested and supported.\n"..
+									" |cffff0000Red version|r - untested, may still work but could require code changes.\n\n"..
+									" "..KT.TEXT.OPTION_RELOADUI_ENABLE_DISABLE.."\n\n",
 							type = "description",
 							order = 0,
 						},
-						addons = {
-							name = "Addons",
-							type = "group",
-							inline = true,
-							order = 1,
-							get = GetPendingOption,
-							set = SetPendingOption,
-							args = {
-								-- addon options
-							},
-						},
-						uis = {
-							name = "User Interfaces",
-							type = "group",
-							inline = true,
-							order = 2,
-							args = {
-								-- UI addon options
-							},
-						},
+						-- addon options
 					},
 				},
 				-- addon tab options
@@ -1786,15 +1769,6 @@ local function Setup()
 	-- Controls > Visibility rules
 	Visibility_CreateContextOptions(controls.args.sec3.args)
 
-	-- Supported Addons > General
-	opt = addons.args.general.args
-	opt.addons.hidden = function()
-		return KT.IsTableEmpty(opt.addons.args)
-	end
-	opt.uis.hidden = function()
-		return KT.IsTableEmpty(opt.uis.args)
-	end
-
 	-- Profiles
 	local profiles = LibStub("AceDBOptions-3.0"):GetOptionsTable(KT.db)
 	profiles.confirm = true
@@ -1937,7 +1911,14 @@ end
 M.GetPendingOption = GetPendingOption
 M.SetPendingOption = SetPendingOption
 
+local controlOptionOrder = 10
 function M.AddControlOption(section, opt)
+	local offset = controlOptionOrder
+	for _, option in pairs(opt) do
+		option.order = offset + option.order
+		controlOptionOrder = controlOptionOrder + 1
+	end
+
 	local target = controls.args[section]
 	KT.MergeTables(opt, target.args)
 end
@@ -1951,18 +1932,31 @@ function M.AddModuleTab(name, opt, parent)
 	end
 end
 
+local featureSectionOrder = 1
 function M.AddFeatureSection(name, opt)
+	opt.order = opt.order or featureSectionOrder
+	featureSectionOrder = featureSectionOrder + 1
+
 	features.args[name] = opt
 	hasOptions.features = true
 end
 
+local addonOptionOrder = 1
 function M.AddAddonOption(section, opt)
-	local target = addons.args.general.args[section]
+	local offset = addonOptionOrder
+	for _, option in pairs(opt) do
+		option.order = offset + option.order
+		addonOptionOrder = addonOptionOrder + 1
+	end
+
+	local target = addons.args[section]
 	KT.MergeTables(opt, target.args)
 	hasOptions.addons = true
 end
 
 function M.AddAddonTab(name, opt)
+	opt.order = opt.order or addons.args.general.args[name].order
+
 	addons.args[name] = opt
 end
 

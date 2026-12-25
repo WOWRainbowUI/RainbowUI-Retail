@@ -83,15 +83,6 @@ local defaults = {
         achievsHeaderSuffix = true,
         achievsProgressAutoTrack = true,
         scenarioEnemyForcesFormat = 1,
-
-        addonAuctionator = false,
-        addonBattlePetCompletionist = false,
-        addonBtWQuests = false,
-        addonMasque = false,
-        addonNarcissus = false,
-        addonPetTracker = false,
-        addonRareScanner = false,
-        addonTomTom = false,
     },
     char = {
         collapsed = false,

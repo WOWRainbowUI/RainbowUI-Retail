@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class AddonBtWQuests
+---@class AddonBtWQuests : KTmodule
 local M = KT:NewModule("AddonBtWQuests")
 M.COMPATIBLE_VERSION = "v2.71.0"
 M.MIN_COMPATIBLE_VERSION = "v2.69.0"
@@ -22,7 +22,7 @@ local db
 local function SetupOptions(versionText)
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonOption("addons", {
+    KT.Options.AddAddonOption("general", {
         addonBtWQuests = {
             name = "BtWQuests",
             desc = "Version: "..versionText,
@@ -32,13 +32,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("BtWQuests")
             end,
-            order = 30.1,
+            order = 1,
         },
         addonBtWQuestsDesc = {
             name = "Enables an \"Open Quest Chain\" option in the Quest context menu.",
             type = "description",
             width = "double",
-            order = 30.2,
+            order = 2,
         }
     })
 end
@@ -71,6 +71,15 @@ function M:OnInitialize()
     _DBG("|cffffff00Init|r - "..self:GetName(), true)
     db = KT.db.profile
     self.isAvailable = true
+
+    if self.isAvailable then
+        local defaults = KT.MergeTables({
+            profile = {
+                addonBtWQuests = false,
+            }
+        }, KT.db.defaults)
+        KT.db:RegisterDefaults(defaults)
+    end
 end
 
 function M:OnEnable()

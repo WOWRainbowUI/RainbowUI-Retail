@@ -7,7 +7,7 @@
 ---@type KT
 local addonName, KT = ...
 
----@class Filters
+---@class Filters : KTmodule
 local M = KT:NewModule("Filters")
 KT.Filters = M
 

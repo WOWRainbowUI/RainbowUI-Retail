@@ -165,14 +165,17 @@ function KT.Hooks_ObjectiveTrackerContainer()
         KT:Tracker_SetSize()
     end
 
+    hooksecurefunc(OTF, "SetCollapsed", function(self, collapsed)
+        if collapsed then
+            KT:SendSignal("TRACKER_COLLAPSED")
+        end
+    end)
+
     hooksecurefunc(OTF.Header, "SetCollapsed", function(self, collapsed)
         local texture = KTF.MinimizeButton:GetNormalTexture()
         if collapsed then
             _DBG("COLLAPSE", true)
             KT.ChangeSprite(texture, "tracker-header-btn-expand")
-            if KT:Addon_IsModule(KT.Scenario) then
-                KT.Scenario:ExternalFrames_Hide()
-            end
         else
             _DBG("EXPAND", true)
             KT.ChangeSprite(texture, "tracker-header-btn-collapse")
@@ -216,7 +219,7 @@ function KT.Hooks_ObjectiveTrackerModule()
 end
 
 function KT.Hooks_ObjectiveTrackerBlock()
-    function KT_ObjectiveTrackerBlockMixin:AddObjective(objectiveKey, text, template, useFullHeight, dashStyle, colorStyle, adjustForNoText, overrideHeight)  -- RO
+    function KT_ObjectiveTrackerBlockMixin:AddObjective(objectiveKey, text, template, useFullHeight, dashStyle, colorStyle, adjustForNoText, overrideHeight, indent)  -- RO
         if objectiveKey == "TimeLeft" then
             text, colorStyle = GetTaskTimeLeftData(self.id)
         end
@@ -288,14 +291,16 @@ function KT.Hooks_ObjectiveTrackerBlock()
         -- anchor the line
         local anchor = self.lastRegion or self.HeaderText;
         if anchor then
-            line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, offsetY);
+            line:SetPoint("TOP", anchor, "BOTTOM", 0, offsetY);  -- MSA
         else
-            line:SetPoint("TOPLEFT", 0, offsetY);
+            line:SetPoint("TOP", 0, offsetY);  -- MSA
         end
+        line:SetPoint("LEFT", indent or 0, 0);  -- MSA
         line:SetPoint("RIGHT", self.rightEdgeOffset, 0);
 
         -- set the text
-        local textHeight = self:SetStringText(line.Text, text, useFullHeight, colorStyle, self.isHighlighted or line.isHighlighted);  -- MSA
+        local useHighlight = (self.highlightLines ~= false and self.isHighlighted) or line.isHighlighted  -- MSA
+        local textHeight = self:SetStringText(line.Text, text, useFullHeight, colorStyle, useHighlight)   -- MSA
         local height = overrideHeight and max(overrideHeight,  textHeight) or textHeight;  -- MSA
         line:SetHeight(height);
 
@@ -330,11 +335,6 @@ function KT.Hooks_ObjectiveTrackerBlock()
             fontString:SetMaxLines(2);
         end
         fontString:SetHeight(0);	-- force a clear of internals or GetHeight() might return an incorrect value
-
-        -- fix Blizz bug
-        local origWidth = fontString:GetWidth()
-        fontString:SetWidth(origWidth + 2)
-
         fontString:SetText(text);
 
         local stringHeight = fontString:GetHeight();
@@ -379,13 +379,15 @@ function KT.Hooks_ObjectiveTrackerBlock()
             self.fixedTag.text:SetTextColor(tagColor.r, tagColor.g, tagColor.b)
         end
 
-        for _, line in pairs(self.usedLines) do
-            local colorStyle = line.Text.colorStyle.reverse;
-            if colorStyle then
-                line.Text:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b);
-                line.Text.colorStyle = colorStyle;
-                if line.Dash then
-                    line.Dash:SetTextColor(dashColor.r, dashColor.g, dashColor.b);
+        if self.highlightLines ~= false then
+            for _, line in pairs(self.usedLines) do
+                local colorStyle = line.Text.colorStyle.reverse;
+                if colorStyle then
+                    line.Text:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b);
+                    line.Text.colorStyle = colorStyle;
+                    if line.Dash then
+                        line.Dash:SetTextColor(dashColor.r, dashColor.g, dashColor.b);
+                    end
                 end
             end
         end

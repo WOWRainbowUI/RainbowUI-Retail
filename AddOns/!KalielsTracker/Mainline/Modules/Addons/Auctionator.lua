@@ -7,9 +7,9 @@
 ---@type KT
 local _, KT = ...
 
----@class AddonAuctionator
+---@class AddonAuctionator : KTmodule
 local M = KT:NewModule("AddonAuctionator")
-M.COMPATIBLE_VERSION = "358"
+M.COMPATIBLE_VERSION = "360"
 KT.AddonAuctionator = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end
@@ -21,7 +21,7 @@ local db
 local function SetupOptions(versionText)
     if not KT:Addon_IsModule(KT.Options) then return end
 
-    KT.Options.AddAddonOption("addons", {
+    KT.Options.AddAddonOption("general", {
         addonAuctionator = {
             name = "Auctionator",
             desc = "Version: "..versionText,
@@ -31,13 +31,13 @@ local function SetupOptions(versionText)
             disabled = function()
                 return not C_AddOns.IsAddOnLoaded("Auctionator")
             end,
-            order = 10.1,
+            order = 1,
         },
         addonAuctionatorDesc = {
             name = "Enables an Auctionator search button inside the Profession module header.",
             type = "description",
             width = "double",
-            order = 10.2,
+            order = 2,
         }
     })
 end
@@ -57,6 +57,15 @@ function M:OnInitialize()
     _DBG("|cffffff00Init|r - "..self:GetName(), true)
     db = KT.db.profile
     self.isAvailable = true
+
+    if self.isAvailable then
+        local defaults = KT.MergeTables({
+            profile = {
+                addonAuctionator = false,
+            }
+        }, KT.db.defaults)
+        KT.db:RegisterDefaults(defaults)
+    end
 end
 
 function M:OnEnable()

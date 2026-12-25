@@ -265,6 +265,7 @@ KT.TEXT = {
     OPTION_BETA = "|cffff7fff[Beta]|r",
     OPTION_EXPERIMENTAL = "|cffff7fff[Experimental]|r",
     OPTION_RELOADUI = "|cffff7f00Note:|r Requires Reload UI.",
+    OPTION_RELOADUI_ENABLE_DISABLE = "|cffff7f00Note:|r Enabling or disabling requires Reload UI.",
     OPTION_CONTROLS_VISIBILITY_LEGEND = "\n * Normal / Heroic / Mythic / Scenario / Delve",
     OPTION_CONTROLS_VISIBILITY_LEGEND_MARKER = " *",
 }

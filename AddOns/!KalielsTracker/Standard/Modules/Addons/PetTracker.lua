@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class AddonPetTracker
+---@class AddonPetTracker : KTmodule
 local M = KT:NewModule("AddonPetTracker")
 M.COMPATIBLE_VERSION = "12.0.0"
 M.MIN_COMPATIBLE_VERSION = "11.1.10"
@@ -52,7 +52,7 @@ end
 local function SetupOptions(versionText)
 	if not KT:Addon_IsModule(KT.Options) then return end
 
-	KT.Options.AddAddonOption("addons", {
+	KT.Options.AddAddonOption("general", {
 		addonPetTracker = {
 			name = "PetTracker",
 			desc = "Version: "..versionText,
@@ -67,13 +67,13 @@ local function SetupOptions(versionText)
 					PetTracker.sets.zoneTracker = value
 				end
 			end,
-			order = 60.1,
+			order = 1,
 		},
 		addonPetTrackerDesc = {
 			name = "Enables display of zone pet tracking inside the tracker with a custom layout and improved visual presentation.",
 			type = "description",
 			width = "double",
-			order = 60.2,
+			order = 2,
 		}
 	})
 end
@@ -81,10 +81,9 @@ end
 local function SetupOptions_Module()
 	if not KT:Addon_IsModule(KT.Options) then return end
 
-	KT.Options.AddAddonTab("pettracker", {
+	KT.Options.AddAddonTab("addonPetTracker", {
 		name = "PetTracker",
 		type = "group",
-		order = 6,
 		args = {
 			header = {
 				name = "Header",
@@ -370,6 +369,7 @@ function M:OnInitialize()
 	if self.isAvailable then
 		local defaults = KT.MergeTables({
 			profile = {
+				addonPetTracker = false,
 				pettrackerHeaderSuffix = true,
 			}
 		}, KT.db.defaults)

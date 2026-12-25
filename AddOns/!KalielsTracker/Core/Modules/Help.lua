@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Help
+---@class Help : KTmodule
 local M = KT:NewModule("Help")
 KT.Help = M
 
@@ -302,7 +302,7 @@ M.pages = {
 				"- "..cBold.."Left Click|r - targets the NPC (out of combat) and creates a TomTom waypoint (if"..
 				offs.."enabled in RareScanner).\n"..
 				"- "..cBold.."Right Click|r - removes detected NPCs from the tracker (out of combat).\n"..
-				"- All other RareScanner settings are reflected in the behavior of this module.\n"..
+				"- All other RareScanner settings apply to this module.\n"..
 				M.AddonInfo("RareScanner"),
 		editbox = {
 			{
@@ -372,21 +372,13 @@ M.pages = {
 		headingSize = 26,
 		text = "|cff66ff66"..KT.TITLE.." is developed and maintained by one person.|r\n"..ebSpace.."\n"..
 
-				(cTitle.."Version 8.13.0|r\n"..
-				"- ADDED - support for WoW 12.1.7.71263\n"..
-				"- CHANGED - API - visibility functions\n"..
-				offs2..cNote.."- KalielsTracker.ToggleShown()|r\n"..
-				offs2..cNote.."- KalielsTracker.SetShown(show)|r\n"..
-				"- CHANGED - Active Patrons\n"..
-				"- CHANGED - addon support - Battle Pet Completionist 12.1.7-20261202-1\n"..
-				"- CHANGED - addon support - TomTom 4.5.0\n"..
-				"- CHANGED - addon support - RareScanner 12.1.7.1\n"..
-				"- CHANGED - addon support - Narcissus 1.8.7 d\n"..
-				"- CHANGED - addon support - BtWQuests 2.71.0\n"..
-				"- CHANGED - addon support - Auctionator 358\n"..
-				"- FIXED - quests sometimes not ready after login (untested)\n"..
-				"- FIXED - error after completing a threat quest\n"..
-				"- FIXED - quest item button number missing when a module re-expands in"..offs.."combat\n"..
+				(cTitle.."Version 8.14.0|r\n"..
+				"- CHANGED - addon support - RareScanner 12.1.7.4\n"..
+				"- CHANGED - addon support - Auctionator 360\n"..
+				"- CHANGED - addon support - ElvUI 16.04\n"..
+				"- CHANGED - Options - normalize option ordering\n"..
+				"- REMOVED - addon support - Tukui\n"..
+				"- REVERTED - objective text height sometimes wrong (Blizz bug)\n"..
 				"\n")..
 
 				cTitle.."Issue reporting|r\n"..

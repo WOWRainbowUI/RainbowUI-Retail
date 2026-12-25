@@ -28,6 +28,7 @@
             </Frame>
         </Frames>
         <Scripts>
+            <OnLoad method="OnLoad"/>
             <OnEnter method="OnEnter"/>
             <OnLeave method="OnLeave"/>
             <OnMouseUp method="OnMouseUp"/>
@@ -85,7 +86,7 @@
                 <Texture parentKey="Icon2">
                     <Size x="16" y="16"/>
                     <Anchors>
-                        <Anchor point="LEFT"/>
+                        <Anchor point="TOPLEFT" y="1"/>
                     </Anchors>
                 </Texture>
                 <FontString parentKey="Text" inherits="KT_ObjectiveTrackerLineFont">

@@ -7,7 +7,7 @@
 ---@type KT
 local _, KT = ...
 
----@class Profession
+---@class Profession : KTmodule
 local M = KT:NewModule("Profession")
 KT.Profession = M
 
