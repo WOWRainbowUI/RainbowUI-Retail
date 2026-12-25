@@ -291,4 +291,6 @@ baseLocale["Added an experimental 'Use mouseover unit' option, to see if it can 
 baseLocale["Fix an issue with missing font glyphs"] = "修复部分字体缺字的问题"
 baseLocale["Update TOC for Retail 12.1.7."] = "更新正式服 12.1.7 的 TOC 信息。"
 
+baseLocale["Fixed key-based 'Show unit menu' bindings on unit frames, which could fail to open the menu or open the wrong one."] = "修正单位框体上用按键打开单位菜单的绑定无法打开菜单，或打开错误单位菜单的问题。"
+
 addon:RegisterLocale('zhCN', baseLocale)

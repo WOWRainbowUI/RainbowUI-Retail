@@ -1,7 +1,8 @@
 ## Interface: 120107, 11509, 16001, 20506, 38002, 40402, 50504
+
 ## Title: Clique
 ## Author: Cladhaire
-## Version: v5.2.0-release
+## Version: v5.2.1-release
 ## Notes: Simply powerful click-casting interface
 ## Notes-ruRU: Простой и мощный интерфейс для привязки заклинаний к щелчку мыши.
 ## IconTexture: Interface\AddOns\Clique\images\icon_square_64.tga
@@ -9,6 +10,7 @@
 ## X-Curse-Project-ID: 15564
 ## X-WoWI-ID: 5108
 ## X-Wago-ID: Mj6jLxGR
+
 ## X-Localizations: enUS, enGB, deDE, koKR, ruRU, zhCN, zhTW
 ## X-CompatibleLocales: enUS, enGB, deDE, frFR, esES, esMX, zhCN, zhTW, koKR, ruRU
 
