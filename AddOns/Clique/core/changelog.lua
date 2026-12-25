@@ -22,6 +22,14 @@ addon.changelogPinned = nil
 -- hasn't seen yet (see ShouldAutoShowChangelog).
 addon.changelog = {
     {
+        version  = "5.2.1",
+        date     = "2026-12-24",
+        autoShow = false,
+        items = {
+            "Fixed key-based 'Show unit menu' bindings on unit frames, which could fail to open the menu or open the wrong one.",
+        },
+    },
+    {
         version = "5.2.0",
         date    = "2026-12-16",
         items = {

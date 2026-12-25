@@ -322,10 +322,7 @@ function addon:BuildClickPlan(global, bindings)
         end
     end
 
-    -- false: the binding doesn't use the slot in either phase.
-    local function phaseFor(entry, typeAttr)
-        local ooc = winners.ooc[typeAttr] == entry
-        local combat = winners.combat[typeAttr] == entry
+    local function phaseName(ooc, combat)
         if ooc and combat then
             return "stable"
         elseif ooc then
@@ -334,6 +331,19 @@ function addon:BuildClickPlan(global, bindings)
             return "combat"
         end
         return false
+    end
+
+    -- false: the binding doesn't use the slot in either phase.
+    local function phaseFor(entry, typeAttr)
+        return phaseName(winners.ooc[typeAttr] == entry, winners.combat[typeAttr] == entry)
+    end
+
+    -- The part of `slotPhase` in which no 'menu' binding uses the slot, or false.
+    local function phaseWithoutMenu(slotPhase, typeAttr)
+        local oocWinner, combatWinner = winners.ooc[typeAttr], winners.combat[typeAttr]
+        local oocIsMenu = oocWinner and oocWinner.type == "menu"
+        local combatIsMenu = combatWinner and combatWinner.type == "menu"
+        return phaseName(slotPhase ~= "combat" and not oocIsMenu, slotPhase ~= "ooc" and not combatIsMenu)
     end
 
     -- Bindings in different slots can need the same unit attribute in different
@@ -355,7 +365,9 @@ function addon:BuildClickPlan(global, bindings)
         local entry, prefix, suffix = item.entry, item.prefix, item.suffix
         owner = entry
         local isKeyBinding = not self:GetMouseButtonNumber(entry)
-        local keyUsesMouseover = not global and isKeyBinding
+        -- Mitigation for a wrong-frame bug, not the design; see B14 in BUGS.md.
+        -- A menu keeps the frame's unit: the popup stores the token and uses it after the mouse leaves.
+        local keyUsesMouseover = not global and isKeyBinding and entry.type ~= "menu"
 
         for _, slot in ipairs(item.slots) do
             slot.phase = phaseFor(entry, slot.typeAttr)
@@ -377,9 +389,13 @@ function addon:BuildClickPlan(global, bindings)
                 elseif keyUsesMouseover then
                     -- See docs/bindings.md. "" is ATTRIBUTE_NOOP: it
                     -- stops the useparent-unitsuffix lookup, so pets don't get "mouseoverpet".
+                    -- A same-key menu reads the unremapped unit, so leave it to the frame.
                     for _, unitSuffix in ipairs({ suffix, slot.actionSuffix }) do
-                        needUnit(addon:AttributeName(prefix, "unit", unitSuffix), phase, "mouseover")
-                        needUnit(addon:AttributeName(prefix, "unitsuffix", unitSuffix), phase, "")
+                        local unitPhase = phaseWithoutMenu(phase, addon:AttributeName(prefix, "type", unitSuffix))
+                        if unitPhase then
+                            needUnit(addon:AttributeName(prefix, "unit", unitSuffix), unitPhase, "mouseover")
+                            needUnit(addon:AttributeName(prefix, "unitsuffix", unitSuffix), unitPhase, "")
+                        end
                     end
                 end
                 if slot.remap then
