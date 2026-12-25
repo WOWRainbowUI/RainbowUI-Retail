@@ -1,12 +1,13 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## Title: Platynator
-## Version: 557
+## Version: 558
 ## Author: plusmouse
 ## PrivateSavedVariables: 1
 ## SavedVariables: PLATYNATOR_CONFIG
 ## SavedVariablesPerCharacter: PLATYNATOR_CURRENT_PROFILE, PLATYNATOR_LAST_INSTANCE
 ## IconTexture: Interface\AddOns\Platynator\Assets\logo.tga
 ## AddonCompartmentFunc: Platynator_AddonCompartmentCallback
+
 ## Category: Unit Frames
 ## Category-deDE: Einheitenfenster
 ## Category-esES: Marcos de unidades

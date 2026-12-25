@@ -747,7 +747,6 @@ addonTable.Designer.WidgetsConfig = {
             getter = function(details)
               return details.interruptMarker.asset ~= "MM: Transparency"
             end,
-            hide = addonTable.Constants.IsMidnightNext,
           },
           {
             label = addonTable.Locales.INTERRUPT_POINT_COLOR,
@@ -758,7 +757,6 @@ addonTable.Designer.WidgetsConfig = {
             getter = function(details)
               return details.interruptMarker.color
             end,
-            hide = addonTable.Constants.IsMidnightNext,
           },
         },
       },

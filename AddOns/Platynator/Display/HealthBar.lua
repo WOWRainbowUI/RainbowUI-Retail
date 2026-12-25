@@ -85,7 +85,7 @@ function addonTable.Display.HealthBarMixin:UpdateHealth(state)
   self.statusBarAbsorb:SetMinMaxValues(0, state.maxWithAbsorbs)
 
   self.statusBarAbsorb:SetValue(state.absorbs, self.animate)
-  self.absorbTexture:SetAlpha(state.absorbs)
+  self.absorbTexture:SetAlpha(state.absorbsAlpha)
   self.newHealth = state.absolute
   self.statusBar:SetValue(self.newHealth, self.animate)
 

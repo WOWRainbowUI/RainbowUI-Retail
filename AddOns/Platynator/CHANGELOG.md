@@ -1,8 +1,8 @@
 # Platynator
 
-## [557](https://github.com/TheMouseNest/Platynator/tree/557) (2026-12-18)
-[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/556...557) 
+## [558](https://github.com/TheMouseNest/Platynator/tree/558) (2026-12-22)
+[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/557...558) 
 
-- Cleanup  
-- Private SVs fix  
-- Limit auras to 10, and apply related optimisation to load times  
+- PTR 12.2.0: More fixes  
+- Midnight PTR 12.2.0: Fix errors  
+- Forever: Add missing "Spell Lock" interrupt spell rank  
