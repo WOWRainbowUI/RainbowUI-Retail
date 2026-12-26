@@ -72,6 +72,27 @@ if Cell.isForever then
                 WARRIOR = {id = 6673, level = 1}, -- 戰鬥怒吼 - Battle Shout
             }
         },
+        -- optional: only tracked while the player is a provider who has learned the spell (IsBuffTracked)
+        spirit = {
+            tag = ITEM_MOD_SPIRIT_SHORT or "Spirit",
+            icon = 135898,
+            order = 5,
+            optional = true,
+            auras = {14752, 14818, 14819, 27841, 27681},
+            provider = {
+                PRIEST = {id = {14752, 27681}, level = 1}, -- Divine Spirit / Prayer of Spirit
+            }
+        },
+        shadow = {
+            tag = RESISTANCE5_NAME or "Shadow Protection", -- fix from MiliUI: 6 是秘法抗性，暗影是 5
+            icon = 136121,
+            order = 6,
+            optional = true,
+            auras = {976, 10957, 10958, 27683},
+            provider = {
+                PRIEST = {id = {976, 27683}, level = 1}, -- Shadow Protection / Prayer of Shadow Protection
+            }
+        },
     }
 
     requiredBuffs = {}
@@ -81,6 +102,8 @@ if Cell.isForever then
         stats = true,
         intellect = true,
         attackPower = true,
+        spirit = true,
+        shadow = true,
     }
 
     available = {
@@ -88,6 +111,8 @@ if Cell.isForever then
         stats = false,
         intellect = false,
         attackPower = false,
+        spirit = false,
+        shadow = false,
     }
 
     unaffected = {
@@ -95,6 +120,8 @@ if Cell.isForever then
         stats = {},
         intellect = {},
         attackPower = {},
+        spirit = {},
+        shadow = {},
     }
 
 elseif Cell.isRetail then
@@ -394,6 +421,9 @@ do
             -- 的名字與圖示；正式服的表沒有別名，照舊每次覆寫
             if not (Cell.isForever and buffsProvidedByMe[buffKey]) then
                 buffsProvidedByMe[buffKey] = {name, icon}
+            elseif not buffsProvidedByMe[buffKey][3] then
+                -- 永恆：第二個是團體版（禱言／賜福／光輝），給 Shift＋左鍵用
+                buffsProvidedByMe[buffKey][3] = name
             end
         end
     end
@@ -675,7 +705,41 @@ do
     end
 end
 
+-- fix from MiliUI: 永恆（WoW Forever）的團隊增益是 1.x 的單體法術，按鈕原本寫死 [@player]（正式服的
+-- 增益一放全隊都有），在永恆永遠只補到自己。改成左鍵對「下一個缺這個增益的人」施放（自己缺就先補自己），
+-- Shift＋左鍵放團體版。目標寫在安全屬性裡，只能在戰鬥外換；戰鬥中維持上一次的目標，脫戰後補換。
+local function UpdateCastTargets()
+    if not Cell.isForever then return end
+    if InCombatLockdown() then
+        buffTrackerFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+
+    for buff, mine in pairs(buffsProvidedByMe) do
+        local b = buttons[buff]
+        if b then
+            local target
+            if not unaffected[buff][myUnit] then
+                for unit in pairs(unaffected[buff]) do
+                    if not target or unit < target then target = unit end
+                end
+            end
+
+            local condition = target and ("[@" .. target .. ",help,nodead] ") or "[@player] "
+            if b.castCondition ~= condition then
+                b.castCondition = condition
+                b:SetAttribute("macrotext1", "/cast " .. condition .. mine[1])
+                if mine[3] then
+                    b:SetAttribute("shift-type1", "macro")
+                    b:SetAttribute("shift-macrotext1", "/cast " .. condition .. mine[3])
+                end
+            end
+        end
+    end
+end
+
 local function UpdateButtons()
+    UpdateCastTargets()
     for _, buff in pairs(buffOrder) do
         if available[buff] then
             local n = F.Getn(unaffected[buff])
@@ -920,6 +984,18 @@ local function CheckUnit(unit, updateBtn)
     if updateBtn then UpdateButtons() end
 end
 
+-- optional buffs (Divine Spirit, Shadow Protection) are only worth showing to a player who can cast them
+local function IsBuffTracked(buff)
+    local data = buffs[buff]
+    if not data.optional then return true end
+    local mine = data.provider[myClass]
+    if not (mine and buffsProvidedByMe[buff]) then return false end
+    for _, id in ipairs(mine.id) do
+        if F.GetMaxSpellRank(id) then return true end
+    end
+    return false
+end
+
 local function IterateAllUnits()
     Reset("available")
     myUnit = ""
@@ -936,7 +1012,7 @@ local function IterateAllUnits()
             level = UnitLevel(unit)
             if classBuffs[class] then
                 for buff, lvl in pairs(classBuffs[class]) do
-                    if not available[buff] and level >= lvl then
+                    if not available[buff] and level >= lvl and IsBuffTracked(buff) then
                         available[buff] = true
                         hasBuffProvider = true
                     end
@@ -1030,6 +1106,7 @@ function buffTrackerFrame:PLAYER_REGEN_ENABLED()
     buffTrackerFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
     RepointButtons()
     ResizeButtons()
+    UpdateCastTargets()
 end
 
 buffTrackerFrame:SetScript("OnEvent", function(self, event, ...)
