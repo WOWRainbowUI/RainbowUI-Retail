@@ -45,9 +45,11 @@ function addonTable.Designer.ActionBarsMixin:OnLoad()
   self.auraFrame = addonTable.Designer.GetAuraDialog()
   self.auraFrame:HookScript("OnHide", function()
     self.selectedMarkerOnEdit:Hide()
+    self.selection = nil
   end)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Options.Hide", function()
     self.selectedMarkerOnEdit:Hide()
+    self.selection = nil
   end)
   self.selectedMarkerContext = addonTable.Designer.GetSelectorMarker(CreateFrame("Frame", nil, UIParent), false)
   self.selectedMarkerContext:SetFrameLevel(9999)
@@ -75,6 +77,7 @@ function addonTable.Designer.ActionBarsMixin:OnLoad()
   end)
   addonTable.CallbackRegistry:RegisterCallback("Designer.Options", function(_, selected)
     if not self.seenDetails[selected[1]] then
+      self.selection = nil
       self.selectedMarkerOnEdit:Hide()
     end
   end)
@@ -143,6 +146,10 @@ function addonTable.Designer.ActionBarsMixin:Layout()
           if widget.ApplySize then
             widget:ApplySize()
           end
+
+          if details == self.selection then
+            self.selectedMarkerOnEdit:SetAllPoints(widget)
+          end
         elseif actionType == "spell" or actionType == "item" or actionType == "macro" and (subType == "spell" or subType == "item") then
           widget = self.pools.addButtons:Acquire()
           widget:Show()
@@ -174,6 +181,7 @@ function addonTable.Designer.ActionBarsMixin:Layout()
             addonTable.CallbackRegistry:TriggerEvent("Designer.Options", {})
 
             self.selectedMarkerOnEdit:Hide()
+            self.selection = nil
             self.selectedMarkerOnEdit:SetAllPoints(target)
             self.selectedMarkerContext:Show()
             self.selectedMarkerContext:SetAllPoints(target)
@@ -232,12 +240,14 @@ function addonTable.Designer.ActionBarsMixin:GenerateMenu(rootDescription, origi
       for _, e in ipairs(origin.entries) do
         options:CreateButton(addonTable.Designer.GetLabel(e), function()
           self.selectedMarkerOnEdit:Show()
+          self.selection = e
           addonTable.CallbackRegistry:TriggerEvent("Designer.Options", {e})
         end)
       end
     else
       rootDescription:CreateButton(addonTable.Locales.OPTIONS, function()
         self.selectedMarkerOnEdit:Show()
+        self.selection = origin
         addonTable.CallbackRegistry:TriggerEvent("Designer.Options", {origin})
       end)
     end

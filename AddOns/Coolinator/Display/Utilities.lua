@@ -673,21 +673,18 @@ do
       local costs = C_Spell.GetSpellPowerCost(spellID)
       if costs and #costs > 0 then
         sentSpellID = spellID
-        frame:SetScript("OnUpdate", function()
-          addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID, costs)
-          frame:SetScript("OnUpdate", nil)
-        end)
+        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID, costs)
+        frame:SetScript("OnUpdate", nil)
       end
     elseif eventName == "UNIT_SPELLCAST_SUCCEEDED" then
       local _, _, spellID = ...
-      frame:SetScript("OnUpdate", function()
-        addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID)
-        frame:SetScript("OnUpdate", nil)
-      end)
+      addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", spellID)
+      frame:SetScript("OnUpdate", nil)
     else
       local _, _, spellID = ...
       if spellID == sentSpellID then
         sentSpellID = nil
+        -- Deduplicate due to multiple events possibly firing for this
         frame:SetScript("OnUpdate", function()
           addonTable.CallbackRegistry:TriggerEvent("Update.SpellQueued", nil)
           frame:SetScript("OnUpdate", nil)

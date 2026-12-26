@@ -1,6 +1,6 @@
 ## Interface: 120107, 16001
 ## Title: Coolinator
-## Version: 201
+## Version: 202
 ## Author: plusmouse
 ## OptionalDeps: Masque
 ## PrivateSavedVariables: 1
@@ -8,6 +8,7 @@
 ## SavedVariablesPerCharacter: COOLINATOR_CURRENT_PROFILE, COOLINATOR_LAST_INSTANCE
 ## IconTexture: Interface\AddOns\Coolinator\Assets\logo.tga
 ## AddonCompartmentFunc: Coolinator_AddonCompartmentCallback
+
 ## Category: Buffs & Debuffs
 ## Category-deDE: Buffs & Debuffs
 ## Category-esES: Beneficios y Perjuicios

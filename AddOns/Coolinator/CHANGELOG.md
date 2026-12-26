@@ -1,7 +1,7 @@
 # Coolinator
 
-## [201](https://github.com/TheMouseNest/Coolinator/tree/201) (2026-12-20)
-[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/200...201) 
+## [202](https://github.com/TheMouseNest/Coolinator/tree/202) (2026-12-21)
+[Full Changelog](https://github.com/TheMouseNest/Coolinator/compare/201...202) 
 
-- Fix options not updating for texts on widgets  
-- 12.2 PTR: Private SVs fix  
+- Designer: Action bars: Fix selection visual \_only\_ jumping around  
+- Fix power consumption overlay persisting even though spell cast  
