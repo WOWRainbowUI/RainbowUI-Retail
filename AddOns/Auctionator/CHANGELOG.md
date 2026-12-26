@@ -1,8 +1,6 @@
 # Auctionator
 
-## [360](https://github.com/TheMouseNest/Auctionator/tree/360) (2026-12-16)
-[Full Changelog](https://github.com/TheMouseNest/Auctionator/compare/359...360) 
+## [361](https://github.com/TheMouseNest/Auctionator/tree/361) (2026-12-18)
+[Full Changelog](https://github.com/TheMouseNest/Auctionator/compare/360...361) 
 
-- Modern: Fix visibility of copper in undercut amount setting  
-- Fix first time initialisation issue  
-- Serialize price database on auction house close where possible to avoid timeouts  
+- Reduce intensity of db price storage spikes  
