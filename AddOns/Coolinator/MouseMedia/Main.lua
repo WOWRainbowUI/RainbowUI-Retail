@@ -154,6 +154,19 @@ local Highlights = {
   ["MM: Arrow Blocky"] = {file = prefix .. "Assets/%s/Highlights/arrows-blocky.png", width = 68, height = 50, has4k = true, margin = 0.5, extra = 0, modifier = 0.42, shiftModifierV = 1, DPIScale = 8/10, mode = renderMode.Sliced, tag = "arrows"},
   ["MM: Arrow Blocky Out"] = {file = prefix .. "Assets/%s/Highlights/arrows-blocky-out.png", width = 68, height = 50, has4k = true, margin = 0.5, extra = 0, modifier = 0.42, shiftModifierV = 1, DPIScale = 8/10, mode = renderMode.Sliced, tag = "arrows"},
 
+  ["MM: Arrow Thin (Right)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/thin-arrow-right.png", width = 81, height = 153, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrow Thin (Left)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/thin-arrow-left.png", width = 81, height = 153, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrows Double Thin (Right)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/double-arrows-thin-right.png", width = 141, height = 160, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrows Double Thin (Left)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/double-arrows-thin-left.png", width = 141, height = 160, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrow Block (Right)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/block-arrow-right.png", width = 73, height = 125, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrow Block (Left)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/block-arrow-left.png", width = 73, height = 125, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrow Solid (Right)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/solid-arrow-right.png", width = 102, height = 160, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrow Solid (Left)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/solid-arrow-left.png", width = 102, height = 160, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrows Double Stripe (Right)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/double-arrows-stripe-right.png", width = 235, height = 125, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrows Double Stripe (Left)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/double-arrows-stripe-left.png", width = 235, height = 125, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrows Hi-vis (Right)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/hi-vis-arrows-right.png", width = 180, height = 125, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+  ["MM: Arrows Hi-vis (Left)"] = {file = prefix .. "Assets/%s/Highlights/Arrows/hi-vis-arrows-left.png", width = 180, height = 125, has4k = true, mode = renderMode.Fixed, tag = "arrows"},
+
   ["MM: Brackets"] = {file = prefix .. "Assets/%s/Highlights/brackets.png", width = 154, height = 56, has4k = true, margin = 0.45, extra = 0, modifier = 0.3, shiftModifierV = 1, DPIScale = 8/10, mode = renderMode.Sliced},
 
   ["MM: Blizzard Classic Level"] = {file = prefix .. "Assets/%s/Highlights/blizzard-classic-level.png", width = 178, height = 125, has4k = true, mode = renderMode.Fixed, tag = "blizzard-classic-level"},

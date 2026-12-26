@@ -233,7 +233,7 @@ local function GenerateBarForResource(primaryResource, label)
         self.costStatusBar:SetValue(total)
       elseif not spellID then
         self.costStatusBar:SetValue(0)
-      else
+      else -- finished, wait for power change
         self.clearCost = true
       end
     end, self)
