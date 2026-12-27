@@ -367,6 +367,7 @@ ccs_cshow = function()
     CCS.ChangeModelBg(false)
     CharacterModelScene.ControlFrame:Hide()
     CharacterModelScene.GearEnchantAnimation:Hide()
+    
 end
 
 local function InitializeFrameUpdates()

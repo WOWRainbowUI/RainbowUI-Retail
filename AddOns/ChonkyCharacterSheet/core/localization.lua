@@ -26,6 +26,15 @@ local midnightName = "Midnight"
 local DAM_HEAL = DAMAGE .."/".. (DAMAGE_METER_CATEGORY_HEALING or SHOW_COMBAT_HEALING_TEXT)
 
 local defaultStrings = {
+	["Ascending"] = "Ascending", -- enUS / enGB
+	["Descending"] = "Descending", -- enUS / enGB
+	["Name"] = "Name", -- enUS / enGB
+	["Level"] = "", -- enUS / enGB
+	["Rating"] = "", -- enUS / enGB
+	["Time"] = "", -- enUS / enGB
+	["Use Theme"] = "Use Theme", -- enUS / enGB
+	["Custom"] = "Custom", -- enUS / enGB
+	["None"] = "None", -- enUS / enGB
 	["Header Bar Texture"] = "Header Bar Texture", -- enUS / enGB
 	["Header Bar Color"] = "Header Bar Color", -- enUS / enGB
 	["Custom iLvl Color"] = "Custom iLvl Color", -- enUS / enGB
@@ -540,6 +549,15 @@ if locale == "enGB" then
     }
 elseif locale == "deDE" then
     localizedStrings = {
+        ["Ascending"] = "Aufsteigend", -- deDE
+        ["Descending"] = "Absteigend", -- deDE
+        ["Name"] = "Name", -- deDE
+        ["Level"] = "Stufe", -- deDE
+        ["Rating"] = "Wertung", -- deDE
+        ["Time"] = "Zeit", -- deDE
+        ["Use Theme"] = "Thema verwenden", -- deDE
+        ["Custom"] = "Benutzerdefiniert", -- deDE
+        ["None"] = "Keins", -- deDE
         ["Header Bar Texture"] = "Textur der Kopfzeile", -- deDE
         ["Header Bar Color"] = "Farbe der Kopfzeile", -- deDE
         ["Custom iLvl Color"] = "Benutzerdefinierte Gegenstandsstufenfarbe", -- deDE
@@ -1035,6 +1053,15 @@ elseif locale == "deDE" then
     }	
 elseif locale == "frFR" then
     localizedStrings = {
+        ["Ascending"] = "Croissant", -- frFR
+        ["Descending"] = "Décroissant", -- frFR
+        ["Name"] = "Nom", -- frFR
+        ["Level"] = "Niveau", -- frFR
+        ["Rating"] = "Score", -- frFR
+        ["Time"] = "Temps", -- frFR
+        ["Use Theme"] = "Utiliser le thème", -- frFR
+        ["Custom"] = "Personnalisé", -- frFR
+        ["None"] = "Aucun", -- frFR
         ["Header Bar Texture"] = "Texture de la barre d'en-tête", -- frFR
         ["Header Bar Color"] = "Couleur de la barre d'en-tête", -- frFR
         ["Custom iLvl Color"] = "Couleur personnalisée du niveau d'objet", -- frFR
@@ -1530,6 +1557,15 @@ elseif locale == "frFR" then
     }
 elseif locale == "esES" then
     localizedStrings = {
+        ["Ascending"] = "Ascendente", -- esES
+        ["Descending"] = "Descendente", -- esES
+        ["Name"] = "Nombre", -- esES
+        ["Level"] = "Nivel", -- esES
+        ["Rating"] = "Índice", -- esES
+        ["Time"] = "Tiempo", -- esES
+        ["Use Theme"] = "Usar tema", -- esES
+        ["Custom"] = "Personalizado", -- esES
+        ["None"] = "Ninguno", -- esES
         ["Header Bar Texture"] = "Textura de la barra de encabezado", -- esES
         ["Header Bar Color"] = "Color de la barra de encabezado", -- esES
         ["Custom iLvl Color"] = "Color personalizado del nivel de objeto", -- esES
@@ -2025,6 +2061,15 @@ elseif locale == "esES" then
     }
 elseif locale == "esMX" then
     localizedStrings = {
+        ["Ascending"] = "Ascendente", -- esMX
+        ["Descending"] = "Descendente", -- esMX
+        ["Name"] = "Nombre", -- esMX
+        ["Level"] = "Nivel", -- esMX
+        ["Rating"] = "Puntuación", -- esMX
+        ["Time"] = "Tiempo", -- esMX
+        ["Use Theme"] = "Usar tema", -- esMX
+        ["Custom"] = "Personalizado", -- esMX
+        ["None"] = "Ninguno", -- esMX
         ["Header Bar Texture"] = "Textura de la barra de encabezado", -- esMX
         ["Header Bar Color"] = "Color de la barra de encabezado", -- esMX
         ["Custom iLvl Color"] = "Color personalizado del nivel de objeto", -- esMX
@@ -2520,6 +2565,15 @@ elseif locale == "esMX" then
     }
 elseif locale == "ruRU" then
     localizedStrings = {
+        ["Ascending"] = "По возрастанию", -- ruRU
+        ["Descending"] = "По убыванию", -- ruRU
+        ["Name"] = "Название", -- ruRU
+        ["Level"] = "Уровень", -- ruRU
+        ["Rating"] = "Рейтинг", -- ruRU
+        ["Time"] = "Время", -- ruRU
+        ["Use Theme"] = "Использовать тему", -- ruRU
+        ["Custom"] = "Пользовательский", -- ruRU
+        ["None"] = "Нет", -- ruRU
         ["Header Bar Texture"] = "Текстура панели заголовка", -- ruRU
         ["Header Bar Color"] = "Цвет панели заголовка", -- ruRU
         ["Custom iLvl Color"] = "Пользовательский цвет уровня предмета", -- ruRU
@@ -3016,6 +3070,15 @@ elseif locale == "ruRU" then
     }
 elseif locale == "koKR" then
     localizedStrings = {
+        ["Ascending"] = "오름차순", -- koKR
+        ["Descending"] = "내림차순", -- koKR
+        ["Name"] = "이름", -- koKR
+        ["Level"] = "레벨", -- koKR
+        ["Rating"] = "평점", -- koKR
+        ["Time"] = "시간", -- koKR
+        ["Use Theme"] = "테마 사용", -- koKR
+        ["Custom"] = "사용자 설정", -- koKR
+        ["None"] = "없음", -- koKR
         ["Header Bar Texture"] = "제목 표시줄 텍스처", -- koKR
         ["Header Bar Color"] = "제목 표시줄 색상", -- koKR
         ["Custom iLvl Color"] = "사용자 지정 아이템 레벨 색상", -- koKR
@@ -3511,6 +3574,15 @@ elseif locale == "koKR" then
     }
 elseif locale == "zhCN" then
     localizedStrings = {
+        ["Ascending"] = "升序", -- zhCN
+        ["Descending"] = "降序", -- zhCN
+        ["Name"] = "名称", -- zhCN
+        ["Level"] = "等级", -- zhCN
+        ["Rating"] = "评分", -- zhCN
+        ["Time"] = "时间", -- zhCN
+        ["Use Theme"] = "使用主题", -- zhCN
+        ["Custom"] = "自定义", -- zhCN
+        ["None"] = "无", -- zhCN
         ["Header Bar Texture"] = "标题栏材质", -- zhCN
         ["Header Bar Color"] = "标题栏颜色", -- zhCN
         ["Custom iLvl Color"] = "自定义物品等级颜色", -- zhCN
@@ -4006,7 +4078,15 @@ elseif locale == "zhCN" then
     }
 elseif locale == "zhTW" then
     localizedStrings = {
-        ["Header Bar Texture"] = "標題列材質", -- zhTW
+        ["Ascending"] = "遞增", -- zhTW
+        ["Descending"] = "遞減", -- zhTW
+        ["Name"] = "名稱", -- zhTW
+        ["Level"] = "等級", -- zhTW
+        ["Rating"] = "評分", -- zhTW
+        ["Time"] = "時間", -- zhTW
+        ["Use Theme"] = "使用主題", -- zhTW
+        ["Custom"] = "自訂", -- zhTW
+        ["None"] = "無", -- zhTW        ["Header Bar Texture"] = "標題列材質", -- zhTW
         ["Header Bar Color"] = "標題列顏色", -- zhTW        ["Custom iLvl Color"] = "自訂物品等級顏色", -- zhTW
         ["iLvl Color"] = "物品等級顏色", -- zhTW
         ["Custom Item Color"] = "自訂物品顏色", -- zhTW
@@ -4499,6 +4579,15 @@ elseif locale == "zhTW" then
     }
 elseif locale == "ptBR" then
     localizedStrings = {
+        ["Ascending"] = "Crescente", -- ptBR
+        ["Descending"] = "Decrescente", -- ptBR
+        ["Name"] = "Nome", -- ptBR
+        ["Level"] = "Nível", -- ptBR
+        ["Rating"] = "Pontuação", -- ptBR
+        ["Time"] = "Tempo", -- ptBR
+        ["Use Theme"] = "Usar tema", -- ptBR
+        ["Custom"] = "Personalizado", -- ptBR
+        ["None"] = "Nenhum", -- ptBR
         ["Header Bar Texture"] = "Textura da barra de cabeçalho", -- ptBR
         ["Header Bar Color"] = "Cor da barra de cabeçalho", -- ptBR
         ["Custom iLvl Color"] = "Cor personalizada do nível do item", -- ptBR
@@ -4994,6 +5083,15 @@ elseif locale == "ptBR" then
     }
 elseif locale == "itIT" then
     localizedStrings = {
+        ["Ascending"] = "Crescente", -- itIT
+        ["Descending"] = "Decrescente", -- itIT
+        ["Name"] = "Nome", -- itIT
+        ["Level"] = "Livello", -- itIT
+        ["Rating"] = "Punteggio", -- itIT
+        ["Time"] = "Tempo", -- itIT
+        ["Use Theme"] = "Usa tema", -- itIT
+        ["Custom"] = "Personalizzato", -- itIT
+        ["None"] = "Nessuno", -- itIT
         ["Header Bar Texture"] = "Texture della barra d'intestazione", -- itIT
         ["Header Bar Color"] = "Colore della barra d'intestazione", -- itIT
 		["Custom iLvl Color"] = "Colore personalizzato del livello oggetto", -- itIT

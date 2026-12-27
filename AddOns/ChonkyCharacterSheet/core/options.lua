@@ -249,6 +249,138 @@ function CCS.GetSortedModules()
 
     return sorted
 end
+
+function CCS.GetTheme()
+    -- If we are not using a Custom theme, then return the current Theme or "Darkmoon Faire" as the fallback
+    if option("theme") ~= "Custom" then
+        return CCS.Themes[option("theme")] or CCS.Themes["Darkmoon Faire"]
+    end
+
+    local CustomTheme = {
+        enabled = true,
+        path = "Interface\\AddOns\\ChonkyCharacterSheet\\Themes\\",
+        statbgcolor = {0.3843, 0.2627, 0.1961, 1.0}, -- Color behind the stats scrollframe 
+        bcolor = {0.2863, 0.1961, 0.1451, 1.0}, -- Border Color
+        hcolor = {0.7137, 0.4941, 0.3569, 1.0}, -- Highlight Color (for buttons/etc)
+        ncolor = {0.4863, 0.3333, 0.2431, 1.0}, -- Normal Color (for buttons/etc)
+        bncolor = {0.184, 0.310, 0.620, 1.0}, -- Banner Color (for Rewards)
+        -- Character Frame Borders (8 slices)
+        -- Width, Height, Left, Right, Top, Bottom  
+        frame_tl      = { texture = "Explorer\\char_frame_border.png", cx=-27,cy=33, map = {63, 63, 0, 0.179, 0, 0.181} },  -- top-left
+        frame_t       = { texture = "Explorer\\char_frame_border.png", cx=0,cy=0, map = {450, 125, 0.179, 0.821, 0, 0.181} },  -- top
+        frame_tr      = { texture = "Explorer\\char_frame_border.png", cx=27,cy=33, map = {125, 125, 0.821, 1, 0, 0.181} },  -- top-right
+        frame_r       = { texture = "Explorer\\char_frame_border.png", cx=0,cy=0, map = {125, 441, 0.821, 1, 0.181, 0.819} },  -- right
+        frame_br      = { texture = "Explorer\\char_frame_border.png", cx=27,cy=-30, map = {125, 125, 0.821, 1, 0.819, 1} },  -- bottom-right
+        frame_b       = { texture = "Explorer\\char_frame_border.png", cx=0,cy=0, map = {450, 125, 0.179, 0.821, 0.819, 1} },  -- bottom
+        frame_bl      = { texture = "Explorer\\char_frame_border.png", cx=-27,cy=-30, map = {125, 125, 0, 0.179, 0.819, 1} },  -- bottom-left
+        frame_l       = { texture = "Explorer\\char_frame_border.png", cx=0,cy=0, map = {125, 441, 0, 0.179, 0.181, 0.819} },  -- left
+
+        -- Character Frame Images
+        frame_top_img =  { texture = "Explorer\\frame_top_img.png", w = 400, h = 93.65, cx = 0, cy = -15 },
+        frame_left_img = { texture = "Explorer\\frame_left_img.png", w = 60, h = 331.2329, cx = 0, cy = 0 },
+        frame_right_img ={ texture = "Explorer\\frame_right_img.png", w = 60, h = 331.2329, cx = 0, cy = 0 },
+        frame_bg       = { texture = "Explorer\\frame_bg.png", map = {720, 480, 0,1,0,1} },
+        frame_item     = { texture = "Explorer\\frame_item.png", map = nil },
+        frame_check     = { texture = "Explorer\\check.png", map = nil },
+        frame_lock     = { texture = "Explorer\\lock.png", map = nil },
+
+        -- Stats Borders (8 slices)
+        -- Width, Height, Left, Right, Top, Bottom        
+        stats_tl       = { texture = "Explorer\\stats_border.png", cx=-3, cy=0, map = {15, 15, 0, 0.083, 0, 0.084} },
+        stats_t        = { texture = "Explorer\\stats_border.png", cx=0, cy=0, map = {322, 32, 0.083, 0.917, 0, 0.084} },
+        stats_tr       = { texture = "Explorer\\stats_border.png", cx=0, cy=0, map = {32, 32, 0.917, 1, 0, 0.084} },
+        stats_r        = { texture = "Explorer\\stats_border.png", cx=0, cy=0, map = {32, 317, 0.917, 1, 0.084, 0.916} },
+        stats_br       = { texture = "Explorer\\stats_border.png", cx=0, cy=0, map = {32, 32, 0.917, 1, 0.916, 1} },
+        stats_b        = { texture = "Explorer\\stats_border.png", cx=0, cy=0, map = {322, 32, 0.083, 0.917, 0.916, 1} },
+        stats_bl       = { texture = "Explorer\\stats_border.png", cx=-3, cy=0, map = {32, 32, 0, 0.083, 0.916, 1} },
+        stats_l        = { texture = "Explorer\\stats_border.png", cx=0, cy=0, map = {32, 317, 0, 0.083, 0.084, 0.916} },
+
+        -- Stats Textures
+        stats_header   = { texture = "Explorer\\stats_header.png", map = nil },
+
+        -- Paperdoll Borders (8 slices)
+        -- Width, Height, Left, Right, Top, Bottom        
+        paper_tl       = { texture = "Explorer\\paperdoll_border.png", cx=-7, cy=6, map = {20, 20, 0, 0.084, 0, 0.088} },
+        paper_t        = { texture = "Explorer\\paperdoll_border.png", cx=0, cy=0, map = {394, 40, 0.084, 0.916, 0, 0.088} },
+        paper_tr       = { texture = "Explorer\\paperdoll_border.png", cx=4, cy=6, map = {40, 40, 0.916, 1, 0, 0.088}},
+        paper_r        = { texture = "Explorer\\paperdoll_border.png", cx=0, cy=0, map = {40, 372, 0.916, 1, 0.088, 0.912} },
+        paper_br       = { texture = "Explorer\\paperdoll_border.png", cx=4, cy=-3, map = {40, 40, 0.916, 1, 0.912, 1} },
+        paper_b        = { texture = "Explorer\\paperdoll_border.png", cx=0, cy=0, map = {394, 40, 0.084, 0.916, 0.912, 1} },
+        paper_bl       = { texture = "Explorer\\paperdoll_border.png", cx=-7, cy=-3, map = {40, 40, 0, 0.084, 0.912, 1} },
+        paper_l        = { texture = "Explorer\\paperdoll_border.png", cx=0, cy=0, map = {40, 372, 0, 0.084, 0.088, 0.912} },
+
+        -- Reputation + Token (shared)
+        rep_header     = { texture = nil, map = nil },
+        rep_bar_header = { texture = nil, map = nil },
+        rep_bar_main   = { texture = nil, map = nil },
+        rep_bar_rep    = { texture = nil, map = nil },
+    }
+    ------------------------------------
+    -- Now we start to pull the Custom Settings from the Options values
+    -- CCS.CurrentTheme
+    ------------------------------------
+    local frameTheme = CCS.Themes[option("char_frame_theme")] or CCS.Themes["Explorer"]
+    local colorsTheme = CCS.Themes[option("color_theme")] or CCS.Themes["Explorer"]
+    local topTheme = CCS.Themes[option("top_tex_theme")] or CCS.Themes["Explorer"]
+    local leftTheme = CCS.Themes[option("left_tex_theme")] or CCS.Themes["Explorer"]
+    local rightTheme = CCS.Themes[option("right_tex_theme")] or CCS.Themes["Explorer"]
+    local itemTheme = CCS.Themes[option("item_frame_theme")] or CCS.Themes["Explorer"]
+    local statsTheme = CCS.Themes[option("stats_frame_theme")] or CCS.Themes["Explorer"]
+    local modelTheme = CCS.Themes[option("char_model_theme")] or CCS.Themes["Explorer"]
+    local lockTheme = CCS.Themes[option("lock_theme")] or CCS.Themes["Explorer"]
+    
+    CustomTheme.statbgcolor = statsTheme.statbgcolor
+    CustomTheme.bcolor = colorsTheme.bcolor 
+    CustomTheme.hcolor = colorsTheme.hcolor 
+    CustomTheme.ncolor = colorsTheme.ncolor 
+    CustomTheme.bncolor = colorsTheme.bncolor 
+    -- Character Frame Borders (8 slices)
+    -- Width, Height, Left, Right, Top, Bottom  
+    CustomTheme.frame_tl      = frameTheme.frame_tl
+    CustomTheme.frame_t       = frameTheme.frame_t
+    CustomTheme.frame_tr      = frameTheme.frame_tr
+    CustomTheme.frame_r       = frameTheme.frame_r
+    CustomTheme.frame_br      = frameTheme.frame_br
+    CustomTheme.frame_b       = frameTheme.frame_b
+    CustomTheme.frame_bl      = frameTheme.frame_bl
+    CustomTheme.frame_l       = frameTheme.frame_l
+
+    -- Character Frame Images
+    CustomTheme.frame_top_img   = topTheme.frame_top_img
+    CustomTheme.frame_left_img  = leftTheme.frame_left_img
+    CustomTheme.frame_right_img = rightTheme.frame_right_img
+    CustomTheme.frame_item      = itemTheme.frame_item
+    CustomTheme.frame_check     = lockTheme.frame_check
+    CustomTheme.frame_lock      = lockTheme.frame_lock
+
+    -- Stats Borders (8 slices)
+    -- Width, Height, Left, Right, Top, Bottom        
+    CustomTheme.stats_tl       = statsTheme.stats_tl
+    CustomTheme.stats_t        = statsTheme.stats_t
+    CustomTheme.stats_tr       = statsTheme.stats_tr
+    CustomTheme.stats_r        = statsTheme.stats_r
+    CustomTheme.stats_br       = statsTheme.stats_br
+    CustomTheme.stats_b        = statsTheme.stats_b
+    CustomTheme.stats_bl       = statsTheme.stats_bl
+    CustomTheme.stats_l        = statsTheme.stats_l
+
+    -- Stats Textures
+    CustomTheme.stats_header   = statsTheme.stats_header
+
+    -- Paperdoll Borders (8 slices)
+    -- Width, Height, Left, Right, Top, Bottom        
+    CustomTheme.paper_tl       = modelTheme.paper_tl
+    CustomTheme.paper_t        = modelTheme.paper_t
+    CustomTheme.paper_tr       = modelTheme.paper_tr
+    CustomTheme.paper_r        = modelTheme.paper_r
+    CustomTheme.paper_br       = modelTheme.paper_br
+    CustomTheme.paper_b        = modelTheme.paper_b
+    CustomTheme.paper_bl       = modelTheme.paper_bl
+    CustomTheme.paper_l        = modelTheme.paper_l
+
+    return CustomTheme
+end
+
 function CCS.InitializeModules()
     if CCS.AreSecretsDisabled() then 
         CCS.initall = true
@@ -273,7 +405,7 @@ function CCS.InitializeModules()
     -- Update the selected theme prior to doing any other updates
     -----------------
 
-    CCS.CurrentTheme = CCS.Themes[option("theme")] or CCS.Themes["Darkmoon Faire"]
+    CCS.CurrentTheme = CCS.GetTheme() 
     CCS.RefreshStyleColors()
 
 ---------------------------
@@ -740,6 +872,26 @@ local function newCheckbox(def, parent, rowHeight)
     return container, check
 end
 
+local function DisableDropDown(dd)
+    if not dd then return end
+    
+    dd.Button:Disable()
+    dd.Button:SetAlpha(0.3)
+    local text = _G[dd:GetName().."Text"]
+    text:SetAlpha(0.3)
+
+end
+
+local function EnableDropDown(dd)
+    if not dd then return end
+
+    dd.Button:Enable()
+    dd.Button:SetAlpha(1)
+    local text = _G[dd:GetName().."Text"]
+    text:SetAlpha(1)
+
+end
+
 local function newDropdown(def, parent, rowHeight)
     local slotWidth = (def.slots or 2) * GlobalSlotWidth
     
@@ -781,43 +933,149 @@ local function newDropdown(def, parent, rowHeight)
 
         -- Dynamic theme list
         if def.key == "theme" then
-            def.values = CCS.GetEnabledThemeList()
+            def.values = CCS.GetEnabledThemeList(false)
 
             -- Ensure current value is valid
             if not tContains(def.values, currentValue) then
                 currentValue = "None"
                 CCS.CurrentProfile[key] = "None"
             end
+           
         end
+
+        -- Dynamic theme list for textures
+        if  def.key == "char_frame_theme" or 
+            def.key == "top_tex_theme" or 
+            def.key == "left_tex_theme" or 
+            def.key == "right_tex_theme" or 
+            def.key == "item_frame_theme" or 
+            def.key == "stats_frame_theme" or 
+            def.key == "color_theme" or 
+            def.key == "char_model_theme" then
+
+            def.values = CCS.GetEnabledThemeList(true)
+
+            -- Ensure current value is valid
+            if not tContains(def.values, currentValue) then
+                currentValue = "Explorer"
+                CCS.CurrentProfile[key] = "Explorer"
+            end
+           
+        end
+
+        if def.key == "bgtype" then
+            local SEPARATOR = "-----"
+
+            if not def.baseValues then
+                def.baseValues = {}
+                for i, v in ipairs(def.values) do
+                    def.baseValues[i] = v
+                end
+            end
+
+            local themes = {}
+            for _, name in ipairs(CCS.GetEnabledThemeList(true)) do
+                themes[#themes + 1] = name
+            end
+            table.sort(themes, function(a, b) return a:lower() < b:lower() end)
+
+            local values = {}
+            for _, v in ipairs(def.baseValues) do
+                values[#values + 1] = v
+            end
+            if #themes > 0 then
+                values[#values + 1] = SEPARATOR
+                for _, v in ipairs(themes) do
+                    values[#values + 1] = v
+                end
+            end
+            def.values = values
+
+            -- Ensure current value is valid
+            if currentValue == SEPARATOR or not tContains(def.values, currentValue) then
+                currentValue = def.baseValues[1]
+                CCS.CurrentProfile[key] = currentValue
+            end
+        end        
 
         for _, v in ipairs(def.values) do
             local info = UIDropDownMenu_CreateInfo()
-            info.text = L[v] or v
-            info.value = v
-            info.checked = (v == selected)   -- REQUIRED for radio dot
-            info.func = function()
-                CCS.CurrentProfile[key] = v
-                UIDropDownMenu_SetSelectedValue(dd, v)
-                if def.onChange then def.onChange(v) end
-                CCS.lastChangedOption = def.key
-                CCS.InitializeModules()
+
+            if v == "-----" then
+                info.text = v
+                info.isTitle = true
+                info.disabled = true
+                info.notCheckable = true
+                UIDropDownMenu_AddButton(info, level)
+            else
+                info.text = L[v] or v
+                info.value = v
+                info.checked = (v == selected)   -- REQUIRED for radio dot
+                info.func = function()
+                    CCS.CurrentProfile[key] = v
+                    UIDropDownMenu_SetSelectedValue(dd, v)
+                    if def.onChange then def.onChange(v) end
+                    CCS.lastChangedOption = def.key
+                    CCS.InitializeModules()
+
+                    -- Disable Theme Controls unless theme is set to Custom
+                    if def.key == "theme" and option("theme") ~= "Custom" then
+                        DisableDropDown(_G["CCSddchar_frame_theme"])
+                        DisableDropDown(_G["CCSddtop_tex_theme"])
+                        DisableDropDown(_G["CCSddleft_tex_theme"])
+                        DisableDropDown(_G["CCSddright_tex_theme"])
+                        DisableDropDown(_G["CCSdditem_frame_theme"])
+                        DisableDropDown(_G["CCSddstats_frame_theme"])
+                        DisableDropDown(_G["CCSddchar_model_theme"])
+                        DisableDropDown(_G["CCSddcolor_theme"])
+                    elseif def.key == "theme" then
+                        EnableDropDown(_G["CCSddchar_frame_theme"])
+                        EnableDropDown(_G["CCSddtop_tex_theme"])
+                        EnableDropDown(_G["CCSddleft_tex_theme"])
+                        EnableDropDown(_G["CCSddright_tex_theme"])
+                        EnableDropDown(_G["CCSdditem_frame_theme"])
+                        EnableDropDown(_G["CCSddstats_frame_theme"])
+                        EnableDropDown(_G["CCSddchar_model_theme"])
+                        EnableDropDown(_G["CCSddcolor_theme"])
+                    end
+                end
+                UIDropDownMenu_AddButton(info, level)
             end
-            UIDropDownMenu_AddButton(info, level)
         end
     end)
 
     -- Set initial selected value
     UIDropDownMenu_SetSelectedValue(dd, currentValue)
 
-    -- Temporarily disable the theme control.
-    if false and def.key == "theme" then
-        dd.Button:Disable()
-        dd.Button:SetAlpha(0.3)
-
-        local text = _G[dd:GetName().."Text"]
-        text:SetAlpha(0.3)
+    -- Disable Theme Controls unless theme is set to Custom
+    if def.key == "char_frame_theme" or 
+    def.key == "top_tex_theme" or 
+    def.key == "left_tex_theme" or 
+    def.key == "right_tex_theme" or 
+    def.key == "item_frame_theme" or 
+    def.key == "stats_frame_theme" or 
+    def.key == "color_theme" or 
+    def.key == "char_model_theme" then
+        if option("theme") ~= "Custom" then
+            DisableDropDown(_G["CCSddchar_frame_theme"]) 
+            DisableDropDown(_G["CCSddtop_tex_theme"]) 
+            DisableDropDown(_G["CCSddleft_tex_theme"]) 
+            DisableDropDown(_G["CCSddright_tex_theme"]) 
+            DisableDropDown(_G["CCSdditem_frame_theme"]) 
+            DisableDropDown(_G["CCSddstats_frame_theme"]) 
+            DisableDropDown(_G["CCSddchar_model_theme"]) 
+            DisableDropDown(_G["CCSddcolor_theme"])
+        elseif def.key == "theme" then
+            EnableDropDown(_G["CCSddchar_frame_theme"]) 
+            EnableDropDown(_G["CCSddtop_tex_theme"]) 
+            EnableDropDown(_G["CCSddleft_tex_theme"]) 
+            EnableDropDown(_G["CCSddright_tex_theme"]) 
+            EnableDropDown(_G["CCSdditem_frame_theme"]) 
+            EnableDropDown(_G["CCSddstats_frame_theme"]) 
+            EnableDropDown(_G["CCSddchar_model_theme"]) 
+            EnableDropDown(_G["CCSddcolor_theme"]) 
+        end
     end
-
     return frame, dd
 end
 

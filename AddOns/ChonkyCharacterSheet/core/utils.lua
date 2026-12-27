@@ -3086,14 +3086,7 @@ function CCS.ChangeModelBg(isInspect)
     end
 
     -- Determine which type of background to display.
---	if (CCS.CurrentVersion == CCS.RETAIL or CCS.CurrentVersion == CCS.FOREVER) and CCS.CurrentTheme ~= nil and CCS.Themes.enabled ~= false and option("theme") ~= nil and option("theme") ~= "None" then
-	if CCS.CurrentTheme ~= nil and CCS.Themes.enabled ~= false and option("theme") ~= nil and option("theme") ~= "None" then
-        local theme = CCS.CurrentTheme	
-		themeatlas = theme.path .. theme.frame_bg.texture
-		entry = CCS.CurrentTheme.frame_bg
-		modtex:SetVertexColor(1,1,1,1)
-
-    elseif option(bgtype_lookup) == "Class Crest" then
+    if option(bgtype_lookup) == "Class Crest" then
         entry = CCS.Class_Bg[classID] and CCS.Class_Bg[classID][0]
         modtex:SetVertexColor(1, 1, 1, 1)
     elseif option(bgtype_lookup) == "Class" then
@@ -3105,6 +3098,19 @@ function CCS.ChangeModelBg(isInspect)
         end
         entry = CCS.Race_Bg[raceID]
         modtex:SetVertexColor(0.7, 0.7, 0.7, 1)
+    elseif CCS.CurrentTheme ~= nil and option("theme") ~= "None" and option(bgtype_lookup) == "Use Theme" then
+        local theme = CCS.CurrentTheme	
+		themeatlas = theme.path .. theme.frame_bg.texture
+		entry = CCS.CurrentTheme.frame_bg
+		modtex:SetVertexColor(1,1,1,1)
+    else -- This is for all other theme backgrounds that might be selected
+        local theme = CCS.Themes[option(bgtype_lookup)]
+
+        if theme ~= nil then
+            themeatlas = theme.path .. theme.frame_bg.texture
+            entry = CCS.CurrentTheme.frame_bg
+            modtex:SetVertexColor(1,1,1,1)
+        end
     end
     -- Clear and reset the current texture
     modtex:ClearAllPoints()
@@ -3119,17 +3125,7 @@ function CCS.ChangeModelBg(isInspect)
         modtex:SetTexture(entry.texture)
         
         --if (CCS.CurrentVersion == CCS.RETAIL or CCS.CurrentVersion == CCS.FOREVER) and CCS.CurrentTheme ~= nil and CCS.Themes.enabled ~= false and option("theme") ~= nil and option("theme") ~= "None" then 
-        if CCS.CurrentTheme ~= nil and CCS.Themes.enabled ~= false and option("theme") ~= nil and option("theme") ~= "None" then 
-            -- Race: horizontally centered
-            local visibleWidth = frameWidth / (frameHeight / texHeight)
-            local uRange = uMax - uMin
-            local uOffset = (uRange - (visibleWidth / texWidth) * uRange) / 2
-            local left = CCS.clamp(uMin + uOffset, uMin, uMax)
-            local right = CCS.clamp(uMax - uOffset, uMin, uMax)
-            modtex:SetTexture(themeatlas)
-            modtex:SetTexCoord(left, right, vMin, vMax)
-            
-        elseif option(bgtype_lookup) == "Class Crest" then
+        if option(bgtype_lookup) == "Class Crest" then
             local crestWidth, crestHeight, crestuMin, crestuMax, crestvMin, crestvMax = unpack(entry.crestmap)
             local visibleWidth = frameWidth / (frameHeight / texHeight)
             local left = uMin + ((texWidth - visibleWidth) / texWidth) * (uMax - uMin)
@@ -3160,7 +3156,7 @@ function CCS.ChangeModelBg(isInspect)
             left = CCS.clamp(left, uMin, uMax) -- ensure valid range
             modtex:SetTexCoord(left, uMax, vMin, vMax)
       
-        else
+        elseif option(bgtype_lookup) == "Race" then
             -- Race: horizontally centered
             local visibleWidth = frameWidth / (frameHeight / texHeight)
             local uRange = uMax - uMin
@@ -3169,6 +3165,23 @@ function CCS.ChangeModelBg(isInspect)
             local left = CCS.clamp(uMin + uOffset, uMin, uMax)
             local right = CCS.clamp(uMax - uOffset, uMin, uMax)
 
+            modtex:SetTexCoord(left, right, vMin, vMax)
+        elseif CCS.CurrentTheme ~= nil and option("theme") ~= "None" and option(bgtype_lookup) == "Use Theme" then        
+            local visibleWidth = frameWidth / (frameHeight / texHeight)
+            local uRange = uMax - uMin
+            local uOffset = (uRange - (visibleWidth / texWidth) * uRange) / 2
+            local left = CCS.clamp(uMin + uOffset, uMin, uMax)
+            local right = CCS.clamp(uMax - uOffset, uMin, uMax)
+            modtex:SetTexture(themeatlas)
+            modtex:SetTexCoord(left, right, vMin, vMax)
+          
+        else -- This is for all other theme backgrounds that might be selected
+            local visibleWidth = frameWidth / (frameHeight / texHeight)
+            local uRange = uMax - uMin
+            local uOffset = (uRange - (visibleWidth / texWidth) * uRange) / 2
+            local left = CCS.clamp(uMin + uOffset, uMin, uMax)
+            local right = CCS.clamp(uMax - uOffset, uMin, uMax)
+            modtex:SetTexture(themeatlas)
             modtex:SetTexCoord(left, right, vMin, vMax)
         end
     else
@@ -3442,4 +3455,17 @@ end
 function CCS.GetRangedDamage(unit)
 	local attackTime, minDamage, maxDamage, bonusPos, bonusNeg, percent = UnitRangedDamage(unit);
 	return minDamage, maxDamage, nil, nil, 0, 0, percent;
+end
+
+function CCS.OptionsAdjustments(profileversion)
+    
+    -- Adjustment for Character Model Background based on Custom themes.  
+    if profileversion <= 0 then
+        if option("bgtype") ~= "None" and option("theme") ~= "None" then
+            CCS:UpdateOption(CCS:GetOptionDefByKey("bgtype"), "Use Theme")
+        end
+     
+    end
+
+    CCS:UpdateOption(CCS:GetOptionDefByKey("optionsversion"), CCS.OptionsVersion)
 end

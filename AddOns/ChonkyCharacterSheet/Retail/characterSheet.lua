@@ -206,6 +206,7 @@ ccs_cshow = function()
 
     CCS.ChangeModelBg(false)
     CharacterModelScene.ControlFrame:Hide()
+    
     -- Seriously, Bliz?  Why do you re-show these elements every time the character frame opens?
     for _, r in ipairs({ CharacterModelScene:GetRegions() }) do if r.Hide then r:Hide() end end
     CharacterModelFrameBackgroundOverlay:Hide()
@@ -1824,9 +1825,10 @@ function module:UpdateStyle()
     local charbg = _G["CharacterFrameBgbg"] 
     local charbgtex = _G["CharacterFrameBgbgtex"] or charbg:CreateTexture("CharacterFrameBgbgtex", "BACKGROUND", nil, 1)    
     local bgr, bgg, bgb, bgalpha = option("bgcolor")[1], option("bgcolor")[2], option("bgcolor")[3], option("bgcolor")[4];
+    --[[
     if option("theme") ~= "None" and CCS.Themes.enabled then
         bgr, bgg, bgb, bgalpha = unpack({0,0,0,1})
-    end
+    end--]]
 
     charbgtex:SetVertexColor(bgr,bgg,bgb,bgalpha);
     if option("theme") ~= "None" and CCS.Themes.enabled then
