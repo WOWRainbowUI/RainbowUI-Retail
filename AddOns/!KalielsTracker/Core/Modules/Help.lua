@@ -372,6 +372,11 @@ M.pages = {
 		headingSize = 26,
 		text = "|cff66ff66"..KT.TITLE.." is developed and maintained by one person.|r\n"..ebSpace.."\n"..
 
+				(cTitle.."Version 8.14.1|r\n"..
+				"- CHANGED - addon support - RareScanner 12.1.7.5\n"..
+				"- CHANGED - addon support - Auctionator 361\n"..
+				"\n")..
+
 				(cTitle.."Version 8.14.0|r\n"..
 				"- CHANGED - addon support - RareScanner 12.1.7.4\n"..
 				"- CHANGED - addon support - Auctionator 360\n"..

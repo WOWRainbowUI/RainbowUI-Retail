@@ -9,7 +9,7 @@ local addonName, KT = ...
 
 ---@class AddonRareScanner : KTmodule
 local M = KT:NewModule("AddonRareScanner")
-M.COMPATIBLE_VERSION = "12.1.7.4"
+M.COMPATIBLE_VERSION = "12.1.7.5"
 M.MIN_COMPATIBLE_VERSION = "11.2.0.11"
 KT.AddonRareScanner = M
 
@@ -61,6 +61,30 @@ local function SetupOptions(versionText)
 	})
 end
 
+local function RS_SetOptions()
+	local profile = RareScanner.db.profile
+	profile.display.displayMiniature = true
+	profile.display.displayButtonContainers = false
+	profile.display.enableNavigation = true
+	if RSbutton.OnStyleApplied then
+		-- Forever
+		profile.display.buttonTooltipsScale = 1
+	else
+		-- Retail
+		profile.loot.numItems = lootNumItems
+		profile.loot.numItemsPerRow = lootNumItemsPerRow
+	end
+end
+
+local function RS_Setup()
+	L = LibStub("AceLocale-3.0"):GetLocale("RareScanner")
+
+	RS_SetOptions()
+	RareScanner.db.RegisterCallback(addonName, "OnProfileChanged", RS_SetOptions)
+	RareScanner.db.RegisterCallback(addonName, "OnProfileCopied", RS_SetOptions)
+	RareScanner.db.RegisterCallback(addonName, "OnProfileReset", RS_SetOptions)
+end
+
 local function RS_HideButton()
 	RSbutton.ModelView:Hide()
 	RSbutton:SetAlpha(0)
@@ -69,42 +93,25 @@ local function RS_HideButton()
 	KT:Prot("SetPoint", RSbutton, "TOPLEFT", -10000, 10000)
 end
 
-local function RS_SetOptions()
-	local profile = RareScanner.db.profile
-	profile.display.displayMiniature = true
-	profile.display.displayButtonContainers = false
-	profile.display.enableNavigation = true
-	profile.loot.numItems = lootNumItems
-	profile.loot.numItemsPerRow = lootNumItemsPerRow
-end
+local function RS_SetLootBarStyle()
+	if RSbutton.OnStyleApplied then
+		-- Forever
+		content.style = RSbutton.style
+		content.style.lootCounter.show = false
 
-local function RS_PatchOptions()
-	KT:Ace_RegisterOptionsPatch("RareScanner Display", function(options)
-		local target = options.args
-		target.displayMiniature.disabled = true
-		target.displayButtonContainers.disabled = true
-		target.scale.disabled = true
-		target.lockPosition.disabled = true
-		target.resetPosition.disabled = true
-		target.enableNavigation.disabled = true
-		target[addonName.."Warning"] = {
-			name = " "..KT.TEXT.ADDON_IS_ACTIVE_DISABLED,
-			type = "description",
-			order = 0,
-		}
-	end)
+		local loot = content.style.loot
+		loot.layout = "rows"
+		loot.perRow = lootNumItemsPerRow
+		loot.max = lootNumItems
+		loot.iconSize = 20
+		loot.spacing = 1
+		loot.background.type = "none"
+		loot.border.type = "none"
+	end
 
-	KT:Ace_RegisterOptionsPatch("RareScanner Loot Options", function(options)
-		local target = options.args.display_options.args
-		target.lootTooltipPosition.disabled = true
-		target.itemsToShow.disabled = true
-		target.itemsPerRow.disabled = true
-		target[addonName.."Warning"] = {
-			name = " "..KT.TEXT.ADDON_IS_ACTIVE_DISABLED.."\n\n",
-			type = "description",
-			order = 0,
-		}
-	end)
+	local lootBar = RSbutton.LootBar
+	lootBar:ClearAllPoints()
+	lootBar:SetPoint("TOPLEFT", content.title, "BOTTOMLEFT", 1, -10)
 end
 
 local function Rare_UpdateNavigation(button)
@@ -114,7 +121,6 @@ end
 
 local function Rare_Show(button)
 	RS_HideButton()
-	RS_SetOptions()
 
 	content.button:SetAttribute("macrotext1", button:GetAttribute("macrotext"))
 
@@ -231,8 +237,7 @@ local function SetFrames()
 
 	local lootBar = RSbutton.LootBar
 	lootBar:SetParent(content)
-	lootBar:ClearAllPoints()
-	lootBar:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 1, -10)
+	RS_SetLootBarStyle()
 
 	local description = button:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	description:SetPoint("TOP", body, "BOTTOM", 0, -4)
@@ -249,7 +254,6 @@ local function SetFrames()
 	prevButton:SetPoint("RIGHT", button, "LEFT")
 	prevButton:SetScript("OnMouseUp", function()
 		if not KT.InCombatBlocked() then
-			RS_SetOptions()
 			RSbutton.PreviousButton:OnPreviousMouseDown()
 		end
 	end)
@@ -270,7 +274,6 @@ local function SetFrames()
 	nextButton:SetPoint("LEFT", button, "RIGHT")
 	nextButton:SetScript("OnMouseUp", function()
 		if not KT.InCombatBlocked() then
-			RS_SetOptions()
 			RSbutton.NextButton:OnNextMouseDown()
 		end
 	end)
@@ -285,9 +288,7 @@ local function SetFrames()
 end
 
 local function SetHooks()
-	hooksecurefunc(RSbutton, "ShowButton", function(self)
-		Rare_Show(self)
-	end)
+	hooksecurefunc(RSbutton, "ShowButton", Rare_Show)
 
 	RSbutton:HookScript("OnHide", function(self)
 		content.model:ClearModel()
@@ -299,25 +300,30 @@ local function SetHooks()
 	end)
 
 	hooksecurefunc(RSbutton.LootBar.itemFramesPool, "ShowIfReady", function(self)
+		Rare_UpdateBodyHeight()
 		KT_RareScannerObjectiveTracker:MarkDirty()
 	end)
+
+	local function LootItem_OnMouseDown(self, button)
+		if not InCombatLockdown() or not IsControlKeyDown() then
+			RSLootMixin.OnMouseDown(self, button)
+		end
+		if IsModifiedClick("CHATLINK") and ChatFrameUtil.GetActiveWindow() then
+			ChatFrameUtil.InsertLink(self.itemLink)
+		end
+	end
+
+	local function LootItem_OnUpdate(self)
+		self:SetMouseClickEnabled(IsModifierKeyDown())
+	end
 
 	hooksecurefunc(RSLootMixin, "AddItem", function(self, itemID, numActive, dropChance, isUpgrade)
 		self:SetMouseClickEnabled(IsModifierKeyDown())
 		self:SetMouseMotionEnabled(true)
 
 		if not self.KThooked then
-			self:SetScript("OnMouseDown", function(frame, button)
-				if not InCombatLockdown() or not IsControlKeyDown() then
-					RSLootMixin.OnMouseDown(frame, button)
-				end
-				if IsModifiedClick("CHATLINK") and ChatFrameUtil.GetActiveWindow() then
-					ChatFrameUtil.InsertLink(frame.itemLink)
-				end
-			end)
-			self:HookScript("OnUpdate", function(frame)
-				frame:SetMouseClickEnabled(IsModifierKeyDown())
-			end)
+			self:SetScript("OnMouseDown", LootItem_OnMouseDown)
+			self:HookScript("OnUpdate", LootItem_OnUpdate)
 			self.KThooked = true
 		end
 	end)
@@ -327,7 +333,9 @@ local function SetHooks()
 			self:SetMouseClickEnabled(IsModifierKeyDown())
 		end
 
-		content:OnEnter()
+		if not self:CanPropagateMouseMotion() then
+			content:OnEnter()
+		end
 		local tooltip = self:GetParent().LootBarToolTip
 		tooltip:SetParent(UIParent)
 		tooltip:SetFrameStrata("TOOLTIP")
@@ -340,15 +348,19 @@ local function SetHooks()
 	end)
 
 	hooksecurefunc(RSLootMixin, "OnLeave", function(self)
-		content:OnLeave()
+		if not self:CanPropagateMouseMotion() then
+			content:OnLeave()
+		end
 	end)
 
-	RareScanner.ResetPosition = function() end
+	local Noop = function() end
+	RareScanner.ResetPosition = Noop
 
 	if RSbutton.UpdateNavigationArrows then
 		-- Forever
 		hooksecurefunc(RSbutton, "UpdateNavigationArrows", Rare_UpdateNavigation)
 	else
+		-- Retail
 		hooksecurefunc(RSbutton.NextButton, "AddNext", function()
 			if RSbutton:IsShown() and RareScanner.db.profile.display.navigationLockEntity then
 				Rare_UpdateNavigation(RSbutton)
@@ -357,6 +369,18 @@ local function SetHooks()
 	end
 
 	-- Forever
+	if RSbutton.OnStyleApplied then
+		local bck_RSbutton_OnStyleApplied = RSbutton.OnStyleApplied
+		function RSbutton:OnStyleApplied()
+			RS_SetLootBarStyle()
+			bck_RSbutton_OnStyleApplied(self)
+
+			if KT_RareScannerObjectiveTracker.RShasContent and not self.style.loot.show then
+				KT_RareScannerObjectiveTracker:MarkDirty()
+			end
+		end
+	end
+
 	if RSbutton.ShowWantedOffer then
 		hooksecurefunc(RSbutton, "ShowWantedOffer", function(self, offer)
 			if not self.wantedOffer then return end
@@ -366,6 +390,14 @@ local function SetHooks()
 		hooksecurefunc(RSbutton, "SetWantedText", function(self, text)
 			KT_RareScannerObjectiveTracker:MarkDirty()
 		end)
+	end
+
+	if RareScanner.ApplyButtonStyle then
+		hooksecurefunc(RareScanner, "ApplyButtonStyle", RS_SetOptions)
+	end
+
+	if RSSettingsFrame then
+		RSSettingsFrame.HideSelected = Noop
 	end
 end
 
@@ -416,6 +448,10 @@ function KT_RareScannerBlockMixin:Init()
 	self.usedLines = {}  -- unused, needed throughout KT_ObjectiveTrackerBlockMixin
 end
 
+function KT_RareScannerBlockMixin:OnLayout()
+	self.model:RefreshCamera()
+end
+
 function KT_RareScannerBlockMixin:SetStringText(fontString, text, colorStyle, useHighlight)
 	fontString:SetHeight(0)  -- force a clear of internals or GetHeight() might return an incorrect value
 	fontString:SetText(text)
@@ -454,6 +490,35 @@ function KT_RareScannerBlockMixin:UpdateHighlight()
 		self.description:SetTextColor(colorStyle.r, colorStyle.g, colorStyle.b)
 		self.description.colorStyle = colorStyle
 	end
+end
+
+function M.RS_PatchOptions()
+	KT:Ace_RegisterOptionsPatch("RareScanner Display", function(options)
+		local target = options.args
+		target.displayMiniature.disabled = true
+		target.displayButtonContainers.disabled = true
+		target.scale.disabled = true
+		target.lockPosition.disabled = true
+		target.resetPosition.disabled = true
+		target.enableNavigation.disabled = true
+		target[addonName.."Warning"] = {
+			name = " "..KT.TEXT.ADDON_IS_ACTIVE_DISABLED,
+			type = "description",
+			order = 0,
+		}
+	end)
+
+	KT:Ace_RegisterOptionsPatch("RareScanner Loot Options", function(options)
+		local target = options.args.display_options.args
+		target.lootTooltipPosition.disabled = true
+		target.itemsToShow.disabled = true
+		target.itemsPerRow.disabled = true
+		target[addonName.."Warning"] = {
+			name = " "..KT.TEXT.ADDON_IS_ACTIVE_DISABLED.."\n\n",
+			type = "description",
+			order = 0,
+		}
+	end)
 end
 
 function M:SetOptions(forced)
@@ -497,13 +562,11 @@ function M:OnEnable()
 
 		KT:Tracker_RegisterModule("KT_RareScannerObjectiveTracker", not self.isAvailable)
 
-		L = LibStub("AceLocale-3.0"):GetLocale("RareScanner")
+		self.RS_PatchOptions()
+		RS_Setup()
 
 		SetFrames()
 		SetHooks()
-
-		RS_PatchOptions()
-		RS_SetOptions()
 
 		KT:RegSignal("OPTIONS_CHANGED", "SetOptions", self)
 	end
