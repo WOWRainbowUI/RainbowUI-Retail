@@ -1,7 +1,8 @@
 ---@class addonTablePlatynator
 local addonTable = select(2, ...)
 
-local borderPool = CreateTexturePool(UIParent, "BACKGROUND", 0, nil, function(_, tex)
+local disallow = CreateFrame("Frame", nil, UIParent, addonTable.Constants.IsSecretsActive and "DisableUntrustedLayoutScriptsTemplate" or nil)
+local borderPool = CreateTexturePool(disallow, "BACKGROUND", 0, nil, function(_, tex)
   tex:SetColorTexture(0, 0, 0)
 end)
 

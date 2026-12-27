@@ -45,6 +45,9 @@ addonTable.Constants = {
     {"specialBars", "SpecialBars"},
     {"markers", "Markers"},
   },
+  WidgetsTypes = {
+    "bars", "texts", "highlights", "regions", "specialBars", "markers", "auras"
+  }
 }
 
 addonTable.Constants.IsClassic = addonTable.Constants.IsClassic and not addonTable.Constants.IsForever

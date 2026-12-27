@@ -2,6 +2,9 @@
 local addonTable = select(2, ...)
 
 function addonTable.Utilities.GetRectFromRegion(region, scale, anchor, shouldScaleAnchor)
+  if anchor.isRelative then
+    return
+  end
   local width = region.width * scale * addonTable.Assets.BarBordersSize.width
   local height = region.height * scale * addonTable.Assets.BarBordersSize.height
   local left, bottom
@@ -44,6 +47,9 @@ function addonTable.Utilities.GenerateRects(design)
   local left, right, top, bottom
 
   local function CacheSize(rect)
+    if not rect then
+      return
+    end
     if left == nil then
       left = rect.left
       bottom = rect.bottom

@@ -56,7 +56,7 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
   table.insert(allFrames, designScale)
 
   local UpdateSelection
-  local widgets
+  local widgets, mapping
   local selectionIndexes = {}
   local hiddenIndexes = {}
   local fociOnDown = {}
@@ -258,6 +258,18 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
     end
   end
 
+  local function SnapToWidgets()
+    if IsShiftKeyDown() or #selectionIndexes > 1 then
+      return
+    end
+    for _, index in ipairs(selectionIndexes) do
+      local newAnchor = addonTable.Designer.DetermineSnapPoint(preview, widgets, mapping, index)
+      if newAnchor then
+        widgets[index].details.anchor = newAnchor
+      end
+    end
+  end
+
   local movingMonitor = CreateFrame("Frame")
   movingMonitor:RegisterEvent("GLOBAL_MOUSE_UP")
   local cursorX, cursorY = GetCursorPosition()
@@ -267,6 +279,15 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
     cursorX = cursorX / preview:GetEffectiveScale()
     cursorY = cursorY / preview:GetEffectiveScale()
   end
+  local snapArrowMarker = CreateFrame("Frame", nil, previewInset)
+  snapArrowMarker.arrow = snapArrowMarker:CreateTexture()
+  snapArrowMarker.arrow:SetVertexColor(123/255, 255/255, 0/255, 0.9)
+  snapArrowMarker.outline = snapArrowMarker:CreateTexture()
+  snapArrowMarker.outline:SetTexture("Interface/AddOns/Platynator/Assets/selection-outline.png")
+  snapArrowMarker.outline:SetVertexColor(123/255, 255/255, 0/255, 0.45)
+  snapArrowMarker.outline:SetTextureSliceMargins(45, 45, 45, 45)
+  snapArrowMarker.outline:SetTextureSliceMode(Enum.UITextureSliceMode.Tiled)
+  snapArrowMarker.outline:SetScale(0.25)
   local function StartMovingSelection()
     local backupSelectionIndexes = CopyTable(selectionIndexes)
 
@@ -280,16 +301,75 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
       end
       cursorX = newCursorX
       cursorY = newCursorY
+
+      if #backupSelectionIndexes == 1 and not IsShiftKeyDown() then
+        local newAnchor = addonTable.Designer.DetermineSnapPoint(preview, widgets, mapping, backupSelectionIndexes[1])
+        if newAnchor then
+          snapArrowMarker:Show()
+          snapArrowMarker:SetSize(10, 10)
+          snapArrowMarker:SetPoint("CENTER")
+          snapArrowMarker.arrow:ClearAllPoints()
+          snapArrowMarker.arrow:SetTexture("Interface/AddOns/Platynator/Assets/Connectors/" .. newAnchor[1]:lower() .. ".png")
+          snapArrowMarker.arrow:SetScale(1/4)
+          if newAnchor[1] == "LEFT" then
+            snapArrowMarker.arrow:SetHeight(120)
+            snapArrowMarker.arrow:SetTextureSliceMargins(34, 60, 17, 60)
+          elseif newAnchor[1] == "RIGHT" then
+            snapArrowMarker.arrow:SetHeight(120)
+            snapArrowMarker.arrow:SetTextureSliceMargins(17, 60, 34, 60)
+          elseif newAnchor[1] == "TOP" then
+            snapArrowMarker.arrow:SetWidth(120)
+            snapArrowMarker.arrow:SetTextureSliceMargins(60, 34, 60, 17)
+          elseif newAnchor[1] == "BOTTOM" then
+            snapArrowMarker.arrow:SetWidth(120)
+            snapArrowMarker.arrow:SetTextureSliceMargins(60, 17, 60, 34)
+          elseif newAnchor[1] == "CENTER" then
+            snapArrowMarker.arrow:ClearTextureSlice()
+            snapArrowMarker.arrow:SetSize(107, 102)
+          end
+          local target = mapping[newAnchor.relativeKind][newAnchor.relativeIndex]
+          local w = widgets[backupSelectionIndexes[1]]
+          snapArrowMarker.arrow:SetPoint(newAnchor[1], target, newAnchor[2], 0, 0)
+          snapArrowMarker.arrow:SetPoint(newAnchor[2], w, newAnchor[1], 0, 0)
+          if newAnchor[1] == "LEFT" and snapArrowMarker.arrow:GetWidth() < 59 then
+            snapArrowMarker.arrow:ClearAllPoints()
+            snapArrowMarker.arrow:SetWidth(59)
+            snapArrowMarker.arrow:SetPoint(newAnchor[1], target, newAnchor[2], 0, 0)
+          elseif newAnchor[1] == "RIGHT" and snapArrowMarker.arrow:GetWidth() < 59 then
+            snapArrowMarker.arrow:ClearAllPoints()
+            snapArrowMarker.arrow:SetWidth(59)
+            snapArrowMarker.arrow:SetPoint(newAnchor[1], target, newAnchor[2], 0, 0)
+          elseif newAnchor[1] == "BOTTOM" and snapArrowMarker.arrow:GetHeight() < 59 then
+            snapArrowMarker.arrow:ClearAllPoints()
+            snapArrowMarker.arrow:SetHeight(59)
+            snapArrowMarker.arrow:SetPoint(newAnchor[1], target, newAnchor[2], 0, 0)
+          elseif newAnchor[1] == "TOP" and snapArrowMarker.arrow:GetHeight() < 59 then
+            snapArrowMarker.arrow:ClearAllPoints()
+            snapArrowMarker.arrow:SetHeight(59)
+            snapArrowMarker.arrow:SetPoint(newAnchor[1], target, newAnchor[2], 0, 0)
+          elseif newAnchor[1] == "CENTER" then
+            snapArrowMarker.arrow:ClearAllPoints()
+            snapArrowMarker.arrow:SetPoint("CENTER", target)
+          end
+          snapArrowMarker.outline:SetAllPoints(target)
+        else
+          snapArrowMarker:Hide()
+        end
+      else
+        snapArrowMarker:Hide()
+      end
     end)
     movingMonitor:SetScript("OnEvent", function()
       movingMonitor:SetScript("OnUpdate", nil)
       movingMonitor:SetScript("OnEvent", nil)
+      snapArrowMarker:Hide()
       selectionIndexes = backupSelectionIndexes
       local offsets = {}
       for _, index in ipairs(selectionIndexes) do
         table.insert(offsets, {x = 0, y = 0, xLock = false, yLock = false})
       end
       AlignForRelativePoints(offsets)
+      SnapToWidgets()
       addonTable.Designer.Announce()
     end)
   end
@@ -303,7 +383,21 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
       else
         local details = widgets[index].details
         local design = addonTable.CustomiseDialog.GetCurrentDesign()
-        table.remove(design[kind], tIndexOf(design[kind], details))
+        local deletionIndex = tIndexOf(design[kind], details)
+        table.remove(design[kind], deletionIndex)
+        local kindIndex = widgets[index].kindIndex
+
+        for _, k in ipairs(addonTable.Constants.WidgetsTypes) do
+          for _, d in ipairs(design[k]) do
+            if d.anchor.relativeKind == widgets[index].kind then
+              if d.anchor.relativeIndex == kindIndex then
+                d.anchor = {"CENTER", 0, 0}
+              elseif d.anchor.relativeIndex > kindIndex then
+                d.anchor.relativeIndex = d.anchor.relativeIndex - 1
+              end
+            end
+          end
+        end
 
         -- Update hidden widget indexes
         local keys = GetKeysArray(hiddenIndexes)
@@ -477,10 +571,10 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
       addonTable.Display.ReleaseWidgets(tFilter(widgets, function(w) return w.Strip end, true), true)
     end
 
-    widgets = addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown, ForceSelection, ToggleSelection, StartMovingSelection)
+    widgets, mapping = addonTable.Designer.GenerateWidgets(preview, auraContainers, SetHover, NotifyMouseDown, ForceSelection, ToggleSelection, StartMovingSelection)
 
-    addonTable.Designer.UpdateAuras(auraContainers, widgets)
-    addonTable.Designer.UpdateRegions(regionWidgets, widgets)
+    addonTable.Designer.UpdateAuras(auraContainers, widgets, mapping)
+    addonTable.Designer.UpdateRegions(regionWidgets, widgets, shouldShowRegions)
 
     UpdateHiding()
   end

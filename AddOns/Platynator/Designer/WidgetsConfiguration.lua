@@ -1379,7 +1379,54 @@ addonTable.Designer.WidgetsConfig = {
           },
         },
       },
-    }
+    },
+    ["quest"] = {
+      {
+        label = addonTable.Locales.VALUE,
+        entries = {
+          {
+            label = addonTable.Locales.MODE,
+            kind = "dropdown",
+            getInitData = function()
+              return {
+                addonTable.Locales.COMPLETED,
+                addonTable.Locales.REMAINING,
+              }, {
+                "completed",
+                "remaining",
+              }
+            end,
+            setter = function(details, value)
+              details.value = value
+            end,
+            getter = function(details)
+              return details.value
+            end
+          },
+          { kind = "spacer" },
+          {
+            label = addonTable.Locales.COUNT,
+            kind = "checkbox",
+            setter = function(details, value)
+              details.count = value
+            end,
+            getter = function(details)
+              return details.count
+            end,
+          },
+          {
+            label = addonTable.Locales.PERCENTAGE,
+            kind = "checkbox",
+            setter = function(details, value)
+              details.percent = value
+            end,
+            getter = function(details)
+              return details.percent
+            end,
+          }
+        }
+      },
+    },
   },
   ["markers"] = {
     ["*"] = {

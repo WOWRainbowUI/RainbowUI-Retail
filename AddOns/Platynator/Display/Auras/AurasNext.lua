@@ -263,11 +263,11 @@ end
 addonTable.Display.AurasManagerNextMixin = {}
 
 function addonTable.Display.AurasManagerNextMixin:OnLoad()
-  self.buffs = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate")
-  self.debuffs = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate")
-  self.crowdControl = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate")
+  self.buffs = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate,DisableUntrustedLayoutScriptsTemplate")
+  self.debuffs = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate,DisableUntrustedLayoutScriptsTemplate")
+  self.crowdControl = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate,DisableUntrustedLayoutScriptsTemplate")
 
-  self.slots = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate")
+  self.slots = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate,DisableUntrustedLayoutScriptsTemplate")
 
   self.buffs:SetEnabled(false)
   self.buffs:SetRoundLayoutToNearestPixel(true)
@@ -488,7 +488,15 @@ function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
   return output, math.max(friendlyCount, enemyCount)
 end
 
-function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, auraDetails, doNotSize)
+function addonTable.Display.AurasManagerNextMixin:AssignDetails(parent, auraDetails)
+  self.buffs.details = auraDetails.buffs
+  self.debuffs.details = auraDetails.debuffs
+  self.crowdControl.details = auraDetails.crowdControl
+end
+
+function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, auraDetails, mapping)
+  self:SetAllPoints()
+
   local newFont = addonTable.Core.GetDesignByName(addonTable.Display.Context:GetDefaultEnemyNPCDesign()).font
 
   local isSameFont = self.lastFont and tCompare(self.lastFont, newFont) or false
@@ -501,21 +509,18 @@ function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, aura
   self.debuffs:ClearAllPoints()
   self.crowdControl:ClearAllPoints()
 
-  self.buffs.details = auraDetails.buffs
-  self.debuffs.details = auraDetails.debuffs
-  self.crowdControl.details = auraDetails.crowdControl
-
   self.buffs:Hide()
-  self.buffs:SetParent(parent.BuffDisplay)
   self.debuffs:Hide()
-  self.debuffs:SetParent(parent.DebuffDisplay)
   self.crowdControl:Hide()
-  self.crowdControl:SetParent(parent.CrowdControlDisplay)
 
   self.buffs:SetEnabled(false)
   self.debuffs:SetEnabled(false)
   self.crowdControl:SetEnabled(false)
   self.slots:SetEnabled(false)
+
+  self.buffs:SetParent(parent.BuffDisplay)
+  self.debuffs:SetParent(parent.DebuffDisplay)
+  self.crowdControl:SetParent(parent.CrowdControlDisplay)
 
   for kind, details in pairs(auraDetails) do
     local groups, required = self:GetFilters(kind, details)
@@ -533,6 +538,8 @@ function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, aura
     self[kind]:SetScale(details.scale)
     self[kind]:SetPoint(directionMap[details.direction])
     self[kind]:SetFlowLayoutAnchorPoint(anchorMap[details.direction])
+
+    self[kind]:SetFrameLevel(addonTable.Constants.LayerFrameLevelStep * details.layer + 450)
 
     if not self[kind].groupsCount or self[kind].groupsCount < required then
       for i = self[kind].groupsCount and self[kind].groupsCount + 1 or 1, required do
@@ -554,7 +561,7 @@ function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, aura
     end
 
     self[kind].startIndex = 1
-    if not addonTable.Utilities.IsChangesRestricted() and not self.initialSetup and not doNotSize and (not self.auraDetails or not tCompare(details, self.auraDetails[kind] or {}, 50) or not isSameFont) then
+    if not addonTable.Utilities.IsChangesRestricted() and not self.initialSetup and (not self.auraDetails or not tCompare(details, self.auraDetails[kind] or {}, 50) or not isSameFont) then
       local frameCount = #self[kind].frames
       for i = 1, math.min(limit, frameCount) do
         local f = self[kind].frames[frameCount - i + 1]

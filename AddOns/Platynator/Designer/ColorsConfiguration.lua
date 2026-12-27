@@ -553,6 +553,8 @@ addonTable.Designer.ColorsConfig = {
         neutral = GetColor("FFEC4A"),
         hostile = GetColor("FFB963"),
       },
+      count = true,
+      percent = true,
     },
     entries = {
       {
@@ -585,6 +587,27 @@ addonTable.Designer.ColorsConfig = {
           return details.colors.hostile
         end,
       },
+      { kind = "spacer" },
+      {
+        label = addonTable.Locales.COUNT,
+        kind = "checkbox",
+        setter = function(details, value)
+          details.count = value
+        end,
+        getter = function(details)
+          return details.count
+        end,
+      },
+      {
+        label = addonTable.Locales.PERCENTAGE,
+        kind = "checkbox",
+        setter = function(details, value)
+          details.percent = value
+        end,
+        getter = function(details)
+          return details.percent
+        end,
+      }
     },
   },
   ["guild"] = {

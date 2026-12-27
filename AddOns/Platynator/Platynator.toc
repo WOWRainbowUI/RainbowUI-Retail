@@ -1,6 +1,6 @@
 ## Interface: 120107, 120105, 16001, 50504, 38001, 20506, 11509
 ## Title: Platynator
-## Version: 558
+## Version: 560
 ## Author: plusmouse
 ## PrivateSavedVariables: 1
 ## SavedVariables: PLATYNATOR_CONFIG
@@ -82,6 +82,7 @@ Display/FixedHighlight.lua
 Display/AnimatedHighlight.lua
 Display/FlashingHighlight.lua
 Display/QuestMarker.lua
+Display/QuestKindMarker.lua
 Display/CannotInterruptMarker.lua
 Display/CastIconMarker.lua
 Display/EliteMarker.lua
@@ -106,6 +107,7 @@ Designer/GenerateOptions.lua
 Designer/GenerateWidgets.lua
 Designer/CreateFixedWidgets.lua
 Designer/UpdateWidgetPoints.lua
+Designer/Snapping.lua
 Designer/Main.lua
 
 CustomiseDialog/Components.lua

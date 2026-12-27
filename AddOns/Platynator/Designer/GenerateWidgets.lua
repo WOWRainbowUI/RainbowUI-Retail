@@ -1,9 +1,15 @@
 ---@class addonTablePlatynator
 local addonTable = select(2, ...)
 
-function addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown, ForceSelection, ToggleSelection, StartMovingSelection)
+function addonTable.Designer.GenerateWidgets(preview, auras, SetHover, NotifyMouseDown, ForceSelection, ToggleSelection, StartMovingSelection)
   local design = addonTable.CustomiseDialog.GetCurrentDesign()
-  local widgets = addonTable.Display.GetWidgets(design, preview, true)
+
+  for _, details in ipairs(design.auras) do
+    local container = auras[details.kind]
+    container.details = details
+  end
+
+  local widgets, mapping = addonTable.Display.GetWidgets(design, preview, true, auras)
   addonTable.Display.LayerWidgets(widgets)
   for _, w in ipairs(widgets) do
     w:SetClampedToScreen(true)
@@ -111,7 +117,11 @@ function addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown,
       elseif w.details.kind == "level" then
         display = "60"
       elseif w.details.kind == "quest" then
-        display = "3/7"
+        if w.details.value == "completed" then
+          display = "3/7"
+        elseif w.details.value == "remaining" then
+          display = "4"
+        end
       elseif w.details.kind == "mythicPlusForces" then
         local types = w.details.displayTypes
         local percentTail = w.details.showPercentSymbol and "%" or ""
@@ -223,10 +233,10 @@ function addonTable.Designer.GenerateWidgets(preview, SetHover, NotifyMouseDown,
     end)
   end
 
-  return widgets
+  return widgets, mapping
 end
 
-function addonTable.Designer.UpdateAuras(auraContainers, widgets)
+function addonTable.Designer.UpdateAuras(auraContainers, widgets, mapping)
   local design = addonTable.CustomiseDialog.GetCurrentDesign()
   for _, container in pairs(auraContainers) do
     container:Hide()
@@ -292,11 +302,11 @@ function addonTable.Designer.UpdateAuras(auraContainers, widgets)
     end
     table.insert(widgets, container)
     container:ClearAllPoints()
-    addonTable.Display.ApplyAnchor(container, details.anchor)
+    addonTable.Display.ApplyAnchor(container, details.anchor, nil, mapping)
   end
 end
 
-function addonTable.Designer.UpdateRegions(regionWidgets, widgets)
+function addonTable.Designer.UpdateRegions(regionWidgets, widgets, shouldShowRegions)
   local design = addonTable.CustomiseDialog.GetCurrentDesign()
   for _, key in pairs({"click", "stack"}) do
     local details = design.regions[key]
