@@ -15,7 +15,7 @@ local BR = ns
 
 BR.Migrations = {}
 
-BR.Migrations.DB_VERSION = 99
+BR.Migrations.DB_VERSION = 102
 BR.Migrations.MIN_DB_VERSION = 48
 
 ---@param t any
@@ -1648,7 +1648,7 @@ function BR.Migrations.RunProfile(profile, isImport)
             ---@type CategoryName[]
             local categories = BR.ByClient({
                 retail = { "consumable", "pet" },
-                forever = { "consumable", "pet", "raid", "utility" },
+                forever = { "consumable", "pet", "raid", "self", "utility" },
             })
             local categorySettings = EnsureTableAt(profile, "categorySettings")
             for _, category in ipairs(categories) do
@@ -1978,6 +1978,69 @@ function BR.Migrations.RunProfile(profile, isImport)
             Keep(consumable, "badgeTextSize", 15)
             Keep(consumable, "subStackCountTextSize", 15)
             Keep(consumable, "subBadgeTextSize", 15)
+        end,
+
+        -- [100] The side of the alternatives inherits from All categories. One side in every category
+        -- becomes the shared value. Different sides stay as own values.
+        [100] = function()
+            ---@type CategoryName[]
+            local categories = BR.ByClient({
+                retail = { "consumable", "pet" },
+                forever = { "consumable", "pet", "raid", "self", "utility" },
+            })
+            local categorySettings = TableAt(profile, "categorySettings")
+            local function SideOf(category)
+                local settings = TableAt(categorySettings, category)
+                return settings and settings.subIconSide or "BOTTOM"
+            end
+            local shared = SideOf(categories[1])
+            for _, category in ipairs(categories) do
+                if SideOf(category) ~= shared then
+                    shared = "BOTTOM"
+                    break
+                end
+            end
+            if shared ~= "BOTTOM" then
+                EnsureTableAt(profile, "defaults").subIconSide = shared
+            end
+            for _, category in ipairs(categories) do
+                if SideOf(category) == shared then
+                    ClearKeys(TableAt(categorySettings, category), "subIconSide")
+                end
+            end
+        end,
+
+        -- [101] The Righteous Fury mode becomes one mode per talent group. Both groups keep the old mode.
+        [101] = function()
+            local profileDefaults = TableAt(profile, "defaults")
+            if not profileDefaults then
+                return
+            end
+            if profileDefaults.righteousFuryShow == "always" then
+                profileDefaults.righteousFuryShow = { spec1 = "always", spec2 = "always" }
+            else
+                profileDefaults.righteousFuryShow = nil
+            end
+        end,
+
+        -- [102] The shared media name "None" becomes the saved form of "no sound" in each sound setting.
+        [102] = function()
+            local buffSounds = TableAt(profile, "buffSounds")
+            for key, value in pairs(buffSounds or {}) do
+                if value == "None" then
+                    buffSounds[key] = nil
+                end
+            end
+            local externals = TableAt(profile, "externals")
+            if externals and externals.sound == "None" then
+                externals.sound = nil
+            end
+            local sounds = TableAt(externals, "sounds")
+            for key, value in pairs(sounds or {}) do
+                if value == "None" then
+                    sounds[key] = "__none"
+                end
+            end
         end,
     }
 

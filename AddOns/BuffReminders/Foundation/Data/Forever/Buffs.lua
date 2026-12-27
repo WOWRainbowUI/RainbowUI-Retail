@@ -69,10 +69,10 @@ local DEMONS = BR.WarlockDemons
 local PET_SPELLS = {
     callPet = { 883 },
     demonSummons = { 688, 697, 712, 713, 691 }, -- Imp, Voidwalker, Succubus, Incubus, Felhunter
-    demonChoices = { DEMONS.imp, DEMONS.voidwalker, DEMONS.succubus, DEMONS.incubus, DEMONS.felhunter },
     -- Voidwalker first for solo play. Felhunter is learned at level 30, Imp at level 1.
     demonPreference = { DEMONS.voidwalker, DEMONS.felhunter, DEMONS.imp, DEMONS.succubus, DEMONS.incubus },
     felDomination = 18708,
+    isSacrificeFodderOut = BR.DemonSetup.IsSacrificeFodderOut,
 }
 
 -- IsSpellKnown answers true only for the highest rank, so each list holds every rank.
@@ -116,10 +116,14 @@ end
 
 local NO_STANCE = BR.NO_STANCE
 
+---@alias WarriorStanceKey "battle"|"defensive"|"berserker"
+---@alias DruidFormKey "bear"|"cat"|"moonkin"|"caster"
+
 ---@type StanceGrid
 local WARRIOR_STANCE_GRID = {
     setting = "warriorStances",
     hint = L["BuffPanel.WarriorStance.Hint"],
+    rows = "talentGroup",
     choices = {
         { key = "battle", spellIDs = { 2457 } },
         { key = "defensive", spellIDs = { 71 } },
@@ -132,6 +136,7 @@ local WARRIOR_STANCE_GRID = {
 local DRUID_FORM_GRID = {
     setting = "druidForms",
     hint = L["BuffPanel.DruidForm.Hint"],
+    rows = "talentGroup",
     choices = {
         { key = "bear", spellIDs = { 9634, 5487 } },
         { key = "cat", spellIDs = { 768 } },
@@ -192,32 +197,6 @@ local STANCE_RULES = {
     WARRIOR = GridStanceRule(WARRIOR_STANCE_GRID),
     DRUID = GridStanceRule(DRUID_FORM_GRID),
 }
-
----@return boolean
-local function RighteousFuryWanted()
-    return BR.profile.defaults.righteousFuryShow == "always" or BR.GameContext.Roster.IsPlayerTank()
-end
-
--- Ice Armor is the higher rank line of Frost Armor, so both are one choice. Highest rank first.
-local ICE_ARMOR_IDS = { 10220, 10219, 7320, 7302, 7301, 7300, 168 }
-local MAGE_ARMOR_IDS = { 22783, 22782, 6117 }
-local ALL_MAGE_ARMOR_IDS = {}
-for _, list in ipairs({ ICE_ARMOR_IDS, MAGE_ARMOR_IDS }) do
-    for _, id in ipairs(list) do
-        ALL_MAGE_ARMOR_IDS[#ALL_MAGE_ARMOR_IDS + 1] = id
-    end
-end
-
----Highest known rank of the armor that the content row picks, else of the other armor.
----@return number?
-local function PreferredMageArmor()
-    local preferIce = BR.ContentGrids.IsChoiceAllowed("mageArmors", BR.ContentGrids.ContentRow(), "ice")
-    local first, second = MAGE_ARMOR_IDS, ICE_ARMOR_IDS
-    if preferIce then
-        first, second = ICE_ARMOR_IDS, MAGE_ARMOR_IDS
-    end
-    return BR.GameContext.Spells.FirstKnown(first) or BR.GameContext.Spells.FirstKnown(second)
-end
 
 ---@class ForeverReagentRank
 ---@field item number
@@ -299,7 +278,7 @@ local REAGENTS = {
     {
         key = "symbolOfDivinity",
         classes = { "PALADIN" },
-        warnBelow = 3,
+        warnBelow = 0,
         ranks = { { item = 17033, icon = 135259, spells = { 19752 } } }, -- Divine Intervention
     },
     {
@@ -356,6 +335,7 @@ local function DefaultReagentIcon()
 end
 
 BR.REAGENTS = REAGENTS
+BR.REAGENT_DROP_SECONDS = 15
 
 ---@type SubChoiceRow
 local DRIVE_BY_ROW = {
@@ -494,10 +474,7 @@ local BUFF_TABLES = {
                 local state, readyIn = BR.GameContext.Items.CooldownState(SOULSTONE_ITEMS[1], true)
                 return state == "ready", readyIn
             end,
-            pinnedTarget = function()
-                local pinned = BR.profile.defaults.soulstonePinnedTarget
-                return pinned ~= "" and pinned or nil
-            end,
+            pinnedTarget = "soulstonePinnedTarget",
             fallbackRole = "HEALER",
             clickItem = function()
                 return BR.GameContext.Items.FirstOwned(SOULSTONE_ITEMS)
@@ -540,7 +517,7 @@ local BUFF_TABLES = {
             chatRequestable = true,
             -- A tank of another class sees the request only when the user turns it on.
             visibilityCondition = function()
-                return BR.GameContext.PLAYER_CLASS == "DRUID" or BR.profile.defaults.thornsRequest == true
+                return BR.GameContext.PLAYER_CLASS == "DRUID" or BR.profile.defaults.thornsRequest
             end,
             infoTooltip = { title = L["Tooltip.TankTarget"], desc = L["Tooltip.ThornsTank.Desc"] },
         },
@@ -631,25 +608,8 @@ local BUFF_TABLES = {
                 return BR.StanceRules.DruidClickMacro()
             end,
         },
-        {
-            spellID = ALL_MAGE_ARMOR_IDS,
-            key = "mageArmor",
-            icons = {
-                spells = { 10220 },
-                dynamic = function()
-                    local castID = PreferredMageArmor()
-                    return castID and BR.Icons.GetBuffTexture(castID)
-                end,
-            },
-            name = L["Buff.MageArmor"],
-            class = "MAGE",
-            overlayText = L["Overlay.NoArmor"],
-            clickMacro = function(spellID)
-                return "/cast " .. (BR.GetSpellName(PreferredMageArmor() or spellID) or "")
-            end,
-            castMemory = "always",
-            assumedDuration = 1800,
-        },
+        Take("mageArmor"),
+        Take("mageImbueScroll"),
         {
             spellID = {
                 25296, -- Aspect of the Hawk
@@ -685,17 +645,7 @@ local BUFF_TABLES = {
             castMemory = "always",
             assumedDuration = 600,
         },
-        {
-            spellID = 25780,
-            key = "righteousFury",
-            name = L["Buff.RighteousFury"],
-            class = "PALADIN",
-            overlayText = L["Overlay.NoRighteousFury"],
-            visibilityCondition = RighteousFuryWanted,
-            infoTooltip = { title = L["Tooltip.TankOnly"], desc = L["Tooltip.RighteousFuryTank.Desc"] },
-            castMemory = "always",
-            assumedDuration = 1800,
-        },
+        Take("righteousFury"),
         Take("roguePoisons"),
         -- The stance bar shows Shadowform, and it stays readable in combat.
         {
@@ -1062,12 +1012,10 @@ local BUFF_TABLES = {
             end,
             customCheck = function()
                 local defaults = BR.profile.defaults
-                local restedOnly = not defaults or defaults.reagentRestedOnly ~= false
-                local dropWarning = not defaults or defaults.reagentDropWarning ~= false
                 if
-                    restedOnly
+                    defaults.reagentRestedOnly
                     and not BR.GameContext.IsResting()
-                    and not (dropWarning and BR.Reagents.IsWindowOpen())
+                    and not (defaults.reagentDropWarning and BR.Reagents.IsWindowOpen())
                 then
                     return false
                 end

@@ -92,8 +92,8 @@ local Spec = BR.Spec
 ---@field glowType number
 ---@field glowSize number
 ---@field fontFace? string
----@field textOutline? "NONE"|"OUTLINE"|"THICKOUTLINE"|"MONOCHROME"|"OUTLINE, MONOCHROME"|"THICKOUTLINE, MONOCHROME"
----@field slugOutline? boolean
+---@field textOutline "NONE"|"OUTLINE"|"THICKOUTLINE"|"MONOCHROME"|"OUTLINE, MONOCHROME"|"THICKOUTLINE, MONOCHROME"
+---@field slugOutline boolean
 
 ---@class GlowDetailSettings
 ---@field glowColor? RGBA
@@ -136,87 +136,92 @@ local Spec = BR.Spec
 
 ---@class ConsumableSettings
 ---@field missingItems MissingItemsMode
----@field delveFoodOnly? boolean
----@field delveFoodTimer? boolean
+---@field delveFoodOnly boolean
+---@field delveFoodTimer boolean
 ---@field freeConsumableMode "follow"|"override"
 ---@field freeConsumableVisibility ContentVisibility
----@field healthstoneVisibility? CasterReadyCheckMode
----@field healthstoneThreshold? number
----@field healthstoneLowStock? boolean
----@field manaGemVisibility? "readyCheck"|"always"
+---@field healthstoneVisibility CasterReadyCheckMode
+---@field healthstoneThreshold number
+---@field healthstoneLowStock boolean
+---@field manaGemVisibility "readyCheck"|"always"
 ---@field conjuredWaterVisibility? CasterInstanceMode
 ---@field conjuredFoodVisibility? CasterInstanceMode
----@field soulstoneVisibility? ReadyCheckMode
----@field soulstoneHideCooldown? boolean
+---@field soulstoneVisibility ReadyCheckMode
+---@field soulstoneHideCooldown boolean
 ---@field soulstonePinnedTarget? string
----@field repairThreshold? number Durability percent
----@field repairHideInCombat? boolean
----@field reagentThresholds? table<string, number> Reagent key -> count. nil = the warnBelow of the reagent
----@field reagentRestedOnly? boolean
----@field reagentDropWarning? boolean
----@field campLightFire? boolean
----@field ammoThresholdStacks? number
----@field ammoThresholdShots? number
+---@field repairThreshold number Durability percent
+---@field repairHideInCombat boolean
+---@field reagentThresholds table<string, number> Reagent key -> count. No entry = the warnBelow of the reagent
+---@field reagentRestedOnly boolean
+---@field reagentDropWarning boolean
+---@field campLightFire boolean
+---@field ammoThresholdStacks number
+---@field ammoThresholdShots number
 ---@field foodMacroBefore string Macro lines that run before a click eats the food
 ---@field foodMacroAfter string Macro lines that run after a click eats the food
 ---@field consumableDisplayMode IconDisplayMode
----@field hideLegacyConsumables? boolean
----@field preferReusableRunes? boolean
+---@field hideLegacyConsumables boolean
+---@field preferReusableRunes boolean
 ---@field placedItemOrder PlacedItemOrder Whether a click uses a feast or a cauldron before or after the other items
----@field ignoredConsumableItems? table<number, true> Item ID -> true. The bag scan skips the item
+---@field ignoredConsumableItems table<number, true> Item ID -> true. The bag scan skips the item
 
 ---@class InteractionSettings
 ---@field groupCastMode? GroupCastMode
----@field placeAtPlayer? boolean
----@field clickable? boolean
----@field clickableHighlight? boolean
----@field showDescriptionTooltips? boolean
+---@field placeAtPlayer boolean
+---@field clickable boolean
+---@field clickableHighlight boolean
+---@field showDescriptionTooltips boolean
 ---@field tooltipModifier? "SHIFT"|"CTRL"|"ALT" Key that hover tooltips wait for. nil: no key
----@field rightClickMenu? boolean false: the right click does the left-click action
----@field subIconReveal? SubIconReveal
+---@field rightClickMenu boolean false: the right click does the left-click action
+---@field subIconReveal SubIconReveal
 
 ---@class DriveBySettings
----@field driveByGreeting? "none"|"whisper"|"emote"
+---@field driveByGreeting "none"|"whisper"|"emote"
 ---@field driveByWhisper? string Greeting whisper. nil = the localized default
----@field driveByEmote? string Emote token for DoEmote, or "CUSTOM" for driveByEmoteText
+---@field driveByEmote string Emote token for DoEmote, or "CUSTOM" for driveByEmoteText
 ---@field driveByEmoteText? string Custom greeting emote. nil = the localized default
----@field driveByAllowPvP? boolean Drive-by buffs also offer PvP-flagged targets
+---@field driveByAllowPvP boolean Drive-by buffs also offer PvP-flagged targets
 
 ---@class ClassSettings
----@field shamanImbues? table<string, table<string, boolean>> Talent group row -> the imbue that the click casts, at
+---@field shamanImbues? table<TalentGroupRow, table<ShamanImbueKey, boolean>> Talent group row -> the imbue that the
+---click casts, at most one (WoW Forever)
+---@field useFelDomination boolean
+---@field warlockDemons table<ContentGridRow, table<WarlockDemonKey, boolean>> Content row -> allowed demon keys
+---@field warlockSacrificeDemons? table<TalentGroupRow, table<SacrificeDemonKey, boolean>> Talent group row -> the demon
+---to sacrifice, exactly one (WoW Forever)
+---@field warlockStones? table<TalentGroupRow, table<WarlockStoneKey, boolean>> Talent group row -> the picked stone, at
 ---most one (WoW Forever)
----@field useFelDomination? boolean
----@field warlockDemons? table<string, table<WarlockDemonKey, boolean>> Content row -> allowed demon keys
----@field warlockSacrificeDemons? table<string, table<SacrificeDemonKey, boolean>> Talent group row -> the demon to
----sacrifice, exactly one (WoW Forever)
----@field warlockStones? table<string, table<string, boolean>> Talent group row -> the picked stone, at most one (WoW
+---@field warlockWrongDemon boolean
+---@field warriorStances? table<TalentGroupRow, table<WarriorStanceKey, boolean>> Talent group row -> allowed stance
+---keys (WoW Forever)
+---@field druidForms? table<TalentGroupRow, table<DruidFormKey, boolean>> Talent group row -> allowed form keys (WoW
 ---Forever)
----@field warlockWrongDemon? boolean
----@field warriorStances? table<string, table<string, boolean>> Talent group row -> allowed stance keys (WoW Forever)
----@field druidForms? table<string, table<string, boolean>> Talent group row -> allowed form keys (WoW Forever)
----@field paladinBlessingsByClass? table<string, (string|false)[]> Class token -> blessing keys in priority order
+---@field paladinBlessingsByClass? table<ClassName, (string|false)[]> Class token -> blessing keys in priority order
 ---@field paladinBlessingScope? "group"|"self"
 ---@field poisonChoiceRow? boolean
----@field trackingSpells? table<TrackingKind, table<string, boolean>> Tracking kind -> allowed spell keys (WoW Forever)
+---@field trackingSpells? table<TrackingKind, table<TrackingSpellKey, boolean>> Tracking kind -> allowed spell keys (WoW
+---Forever)
 ---@field trackingPvP? TrackingPvPMode
----@field paladinAuraOrder? table<string, (string|false)[]> Content row -> aura keys in priority order. An empty row
----accepts any aura
----@field thornsRequest? boolean A tank of another class sees a Thorns request reminder
----@field righteousFuryShow? "tank"|"always"
+---@field paladinAuraOrder? table<ContentGridRow, (string|false)[]> Content row -> aura keys in priority order. An empty
+---row accepts any aura
+---@field thornsRequest boolean A tank of another class sees a Thorns request reminder
+---@field righteousFuryShow? table<TalentGroupRow, RighteousFuryShow> Talent group row -> when the reminder shows (WoW
+---Forever)
 ---@field battleShoutWithoutRage? BattleShoutWithoutRage
----@field mageArmors? table<string, table<string, boolean>> Content row -> the armor that the icon shows and the click
----casts, at most one (WoW Forever)
+---@field mageArmors? table<ContentGridRow, table<MageArmorKey, boolean>> Content row -> the armor that the icon shows
+---and the click casts, at most one (WoW Forever)
 
 ---@class PetSettings
 ---@field petDisplayMode IconDisplayMode
----@field petSpecIconOnHover? boolean
----@field petLabelClasses? table<ClassName, boolean>
+---@field petSpecIconOnHover boolean
+---@field petLabelClasses table<ClassName, boolean>
 
 ---@class BuffOptionSettings: ConsumableSettings, DriveBySettings, ClassSettings, PetSettings
 
 ---@class DefaultSettings: IconLookSettings, GlowDetailSettings, ExpirationSettings, InteractionSettings, BuffOptionSettings
 ---@field contentVisibility ContentVisibility
 ---@field showOnlyOnReadyCheck boolean
+---@field subIconSide IconSide The side where a row of alternatives opens
 
 ---@alias LayoutDirection "CENTER"|"LEFT"|"RIGHT"|"UP"|"DOWN"
 ---@alias IconsPerRow integer|"off"
@@ -290,7 +295,7 @@ local Spec = BR.Spec
 ---@field showOnlyOnReadyCheck? boolean
 ---@field contentVisibility? ContentVisibility The leaves that differ from All categories
 ---@field showDescriptionTooltips? boolean Loadout ignores it
----@field subIconSide? IconSide The side where a row of alternatives opens
+---@field subIconSide? IconSide
 
 ---@class RaidCategorySetting: CategorySetting
 ---@field captionContent CaptionContent
@@ -324,7 +329,7 @@ local Spec = BR.Spec
 ---@class TrackerSettings
 ---@field position CategoryPosition
 ---@field anchorFrame? string Frame name; nil = screen placement, as for the categories
----@field anchorPoint? string
+---@field anchorPoint FramePoint
 ---@field iconSize? number nil = the global default, as for each appearance key below
 ---@field squareIcon? boolean
 ---@field iconWidth? number
@@ -346,7 +351,7 @@ local Spec = BR.Spec
 ---@field sounds? table<string, string> Per-entry sound override: nil inherits `sound`. Absent in a scope without sounds
 
 ---@class ExternalsSettings: TrackerSettings
----@field sound? string nil = no sound. BR.Sounds owns the value format
+---@field sound string BR.Sounds owns the value format
 ---@field sounds table<string, string>
 
 local SPACING = 4
@@ -358,6 +363,7 @@ local SPACING = 4
 local function NewTrackerDefaults(y, extra)
     local settings = {
         position = { point = "CENTER", x = 0, y = y },
+        anchorPoint = "CENTER",
         durationSize = 16,
         showSwipe = true,
         growDirection = "RIGHT",
@@ -398,7 +404,7 @@ end
 ---@field members? GroupMember[] No AceDB default, because AceDB would fill a removed index again
 ---@field position CategoryPosition
 ---@field anchorFrame? string Frame name; nil = screen placement
----@field anchorPoint? string
+---@field anchorPoint FramePoint
 ---@field layoutDirection LayoutDirection
 ---@field iconsPerRow IconsPerRow
 ---@field wrapDirection WrapDirection
@@ -418,14 +424,14 @@ end
 ---@field opens integer Panel opens that showed the tag
 ---@field done boolean
 
----@alias HintId "move"|"unlock"|"scope"
+---@alias HintId "move"|"unlock"|"scope"|"hold"
 
 ---The settings that every profile of the account shares.
 ---@class BRGlobal
 ---@field minimap MinimapButtonSettings
 ---@field language? string A locale code. nil: the locale of the client
 ---@field whatsNew? table<string, WhatsNewRecord>
----@field hints? table<HintId, integer> How often each unfinished hint showed. nil: the account gets no hints
+---@field hints? table<HintId, integer> How often each hint showed. nil: no hint showed, and only a hint for every account can
 -- Removed keys. The login clears them from old saved data.
 ---@field snoozeNoticeShown? any
 ---@field seenVersions? any
@@ -454,10 +460,11 @@ end
 ---@field chatRequestMessages table<string, string>
 
 ---@class BRProfile: VisibilitySettings, ChatRequestSettings
+---@field showCastKey boolean Whether the next icon shows the key that casts it
 ---@field dbVersion? integer
 ---@field enabledBuffs table<string, boolean> Explicit user choices only
 ---@field loadoutReminders table<string, LoadoutRule>
----@field customBuffs? table<string, CustomBuff>
+---@field customBuffs table<string, CustomBuff>
 ---@field showMissingCountOnly boolean
 ---@field petPassiveOnlyInCombat boolean
 ---@field bronzeHideInCombat boolean
@@ -492,6 +499,7 @@ BR.defaults = {
     enabledBuffs = {},
     -- User loadout reminders for a talent, a talent loadout, or an equipment set, by rule key.
     loadoutReminders = {},
+    customBuffs = {},
     showOnlyInGroup = false,
     hideWhileResting = false,
     hideInCombat = false,
@@ -512,6 +520,7 @@ BR.defaults = {
     petPassiveOnlyInCombat = false,
     bronzeHideInCombat = false,
     druidIgnoreTravelForm = true, -- hide the wrong form reminder in travel form or on a mount
+    showCastKey = true,
     requestBuffInChat = true,
     chatRequestMessages = {},
 
@@ -533,8 +542,8 @@ BR.defaults = {
     -- Externals: a display of present auras, the inverse of the reminder pipeline. The
     -- game renders it through an AuraContainer, so it shows auras that the addon cannot read.
     -- The engine plays the sound when the aura lands, because no Lua code can see that
-    -- happen. The no-sound sentinel in `sounds` silences one entry.
-    externals = NewTrackerDefaults(-180, { sounds = {} }),
+    -- happen.
+    externals = NewTrackerDefaults(-180, { sound = BR.Sounds.NO_SOUND, sounds = {} }),
 
     combatBuffs = NewTrackerDefaults(-240),
 
@@ -631,6 +640,7 @@ BR.defaults = {
         showDescriptionTooltips = false,
         rightClickMenu = true,
         subIconReveal = "hover",
+        subIconSide = "BOTTOM",
         hideLegacyConsumables = true,
         preferReusableRunes = false,
         ignoredConsumableItems = {},
@@ -725,11 +735,11 @@ BR.defaults = {
                 pvp = { false, false },
             },
         }),
-        -- thornsRequest is absent: nil means off.
+        thornsRequest = false, -- WoW Forever
         battleShoutWithoutRage = BR.ByClient({ retail = BR.NONE, forever = "combat" }),
         battleShoutSeconds = 15, -- WoW Forever: the Battle Shout reminder warns this many seconds before the end
         -- sleepingBagSeconds is absent: nil means the expiration settings decide.
-        righteousFuryShow = BR.ByClient({ retail = BR.NONE, forever = "tank" }),
+        righteousFuryShow = BR.ByClient({ retail = BR.NONE, forever = { spec1 = "tank", spec2 = "tank" } }),
         -- The armor that the icon shows and a click casts in each content row (WoW Forever), at most one.
         mageArmors = BR.ByClient({
             retail = BR.NONE,
@@ -768,6 +778,7 @@ BR.defaults = {
             enabled = true,
             sortMode = "fixed",
             position = { point = "CENTER", x = 0, y = 200 },
+            anchorPoint = "CENTER",
             layoutDirection = "CENTER",
             iconsPerRow = "off",
             wrapDirection = "forward",
@@ -815,12 +826,6 @@ for _, category in ipairs(BR.CATEGORY_ORDER) do
             settings[keys.x] = 0
             settings[keys.y] = 0
         end
-    end
-end
-
-for category, info in pairs(BR.CATEGORIES) do
-    if info.choiceRow or info.itemRowModeKey ~= nil then
-        BR.defaults.categorySettings[category].subIconSide = "BOTTOM"
     end
 end
 

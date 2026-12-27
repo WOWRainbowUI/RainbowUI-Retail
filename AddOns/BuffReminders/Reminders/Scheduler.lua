@@ -3,7 +3,7 @@ local _, ns = ...
 local BR = ns
 
 -- Owns the main event frame and decides when the state is computed.
--- Each event runs GameContext.HandleEvent, then the listener handler, then the handler of this module.
+-- Each event runs GameContext.HandleEvent, then the listener handlers, then the handler of this module.
 -- Events set the dirty flag, and a throttled OnUpdate computes it. An urgent request computes now.
 -- No compute runs before the first PLAYER_ENTERING_WORLD. In test mode, TestMode.Compute
 -- publishes the sample state in place of Reminders.Compute.
@@ -18,21 +18,16 @@ local GetTime = GetTime
 local eventFrame = CreateFrame("Frame")
 
 local dirty = false
-local dirtyMode = "full"
 local lastUpdateTime = 0
 local MIN_UPDATE_INTERVAL = 0.5 -- Seconds
 local updateTicker
 local worldEntered = false
 
----@type table<string, fun(...)>?
-local listener
+---@type table<string, fun(...)>[]
+local listeners = {}
 
----@param mode? RefreshMode
-local function SetDirty(mode)
+local function SetDirty()
     dirty = true
-    if mode == "full" or dirtyMode ~= "full" then
-        dirtyMode = mode or "full"
-    end
 end
 
 -- Buff state depends only on the player, the pet, and group-member units. Pet-heavy
@@ -66,26 +61,18 @@ local function UpdateAuraEventRegistration()
         BR.Client.RegisterEvent(eventFrame, "UNIT_AURA", "player", "pet")
     else
         BR.Client.RegisterEvent(eventFrame, "UNIT_AURA")
-        SetDirty("group") -- catch group changes missed while narrowed
+        SetDirty() -- catch group changes missed while narrowed
     end
 end
 
 -- One armed timer for the next time-driven display change that the compute finds,
 -- for example a minute tick of a text, a threshold crossing, or a weapon enchant expiry.
-local nextChangeTimer, nextChangeAt
-local function ArmNextChangeTimer(refreshMode)
+local nextChangeTimer
+local function ArmNextChangeTimer()
     local delay = Reminders.GetNextTimedChange()
-    local now = GetTime()
-    -- A group refresh recomputes only the group categories, so its candidate set is
-    -- incomplete. It keeps an earlier alarm of the last full refresh and only tightens it.
-    -- An early alarm costs one extra refresh. A late alarm leaves stale text.
-    if refreshMode == "group" and nextChangeAt and (not delay or now + delay >= nextChangeAt) then
-        return
-    end
     if nextChangeTimer then
         nextChangeTimer:Cancel()
         nextChangeTimer = nil
-        nextChangeAt = nil
     end
     if not delay then
         return
@@ -93,11 +80,9 @@ local function ArmNextChangeTimer(refreshMode)
     if delay < 0.5 then
         delay = 0.5
     end
-    nextChangeAt = now + delay
     nextChangeTimer = C_Timer.NewTimer(delay, function()
         nextChangeTimer = nil
-        nextChangeAt = nil
-        SetDirty("full")
+        SetDirty()
     end)
 end
 
@@ -125,33 +110,26 @@ end
 ReachTick = function()
     UpdateReachTicker()
     if reachTicker and Reminders.ReachChanged() then
-        SetDirty("group")
+        SetDirty()
     end
 end
 
----@param refreshMode? RefreshMode
-local function ComputeNow(refreshMode)
+local function ComputeNow()
     if not worldEntered then
         return
     end
+    -- Before the compute, so that a request from inside it stays.
+    dirty = false
     if TestMode.IsOn() then
         TestMode.Compute()
         UpdateReachTicker()
         return
     end
-    refreshMode = refreshMode or "full"
-    Reminders.Compute(refreshMode)
+    Reminders.Compute()
     if not Reminders.hideReason then
-        ArmNextChangeTimer(refreshMode)
+        ArmNextChangeTimer()
     end
     UpdateReachTicker()
-end
-
-local function ComputeAll()
-    dirty = false
-    dirtyMode = "full"
-    lastUpdateTime = GetTime()
-    ComputeNow("full")
 end
 
 local function StartUpdates()
@@ -161,13 +139,12 @@ local function StartUpdates()
     -- In restricted contexts, secret group payloads make the aura events unreadable, so
     -- the ticker refreshes on every tick. Elsewhere, the armed next-change timer owns the
     -- time-driven updates, and the ticker fires only a slow safety refresh.
-    -- NewTicker passes the ticker to its callback, and a table argument corrupts dirtyMode.
     local safetyTicks = 0
     updateTicker = C_Timer.NewTicker(3, function()
         safetyTicks = safetyTicks + 1
         if safetyTicks >= 10 or Reminders.IsRestricted() then
             safetyTicks = 0
-            SetDirty("full")
+            SetDirty()
         end
     end)
     eventFrame:SetScript("OnUpdate", function()
@@ -178,23 +155,16 @@ local function StartUpdates()
         if now - lastUpdateTime < MIN_UPDATE_INTERVAL then
             return
         end
-        local refreshMode = dirtyMode
-        dirty = false
-        dirtyMode = "full"
         lastUpdateTime = now
-        ComputeNow(refreshMode)
+        ComputeNow()
     end)
-    ComputeAll()
-end
-
--- SetDirty cannot be a handler: it takes the first event argument as its mode.
-local function MarkDirty()
-    SetDirty()
+    lastUpdateTime = GetTime()
+    ComputeNow()
 end
 
 local function OnGroupChanged()
     UpdateAuraEventRegistration()
-    SetDirty("group")
+    SetDirty()
 end
 
 local function OnCombatEdge()
@@ -205,23 +175,39 @@ end
 
 local function OnUnitFlags(unit)
     if IsTrackedUnit(unit) then
-        if unit == "player" or unit == "pet" then
-            SetDirty("full")
-        else
-            SetDirty("group")
-        end
+        SetDirty()
     end
 end
 
 local function OnPlayerUnitEvent(unit)
     if unit == "player" then
-        SetDirty("full")
+        SetDirty()
     end
 end
 
 local function OnPlayerUrgentEvent(unit)
     if unit == "player" then
         ComputeNow()
+    end
+end
+
+local spellsChangedPending = false
+local function ComputeChangedSpells()
+    spellsChangedPending = false
+    -- After a reload in combat, no update loop runs until combat ends, so a render would freeze.
+    if GameContext.IsInCombat() then
+        SetDirty()
+    else
+        ComputeNow()
+    end
+end
+
+-- A stored click action keeps its spell ID, so a talent or a newly learned rank needs a prompt
+-- render. The events come in bursts, so one compute covers the burst.
+local function OnSpellsChanged()
+    if not spellsChangedPending then
+        spellsChangedPending = true
+        C_Timer.After(0.2, ComputeChangedSpells)
     end
 end
 
@@ -236,15 +222,13 @@ local handlers = {
             StartUpdates()
         end
         -- Glow events can fire after a reload.
-        C_Timer.After(0.5, MarkDirty)
+        C_Timer.After(0.5, SetDirty)
     end,
     GROUP_ROSTER_UPDATE = OnGroupChanged,
     GROUP_FORMED = OnGroupChanged,
     -- A role can change without a roster change, and the roles decide whether the
     -- refreshment-table reminder shows.
-    PLAYER_ROLES_ASSIGNED = function()
-        SetDirty("group")
-    end,
+    PLAYER_ROLES_ASSIGNED = SetDirty,
     PLAYER_REGEN_ENABLED = function()
         UpdateAuraEventRegistration()
         StartUpdates()
@@ -252,63 +236,58 @@ local handlers = {
     PLAYER_REGEN_DISABLED = OnCombatEdge,
     ENCOUNTER_START = OnCombatEdge,
     ENCOUNTER_END = OnCombatEdge,
-    PLAYER_UNGHOST = function()
-        SetDirty("full")
-    end,
+    PLAYER_UNGHOST = SetDirty,
     UNIT_AURA = function(unit, updateInfo)
         if not IsTrackedUnit(unit) then
             return
         end
-        if unit == "player" or unit == "pet" then
-            SetDirty("full")
-        elseif Reminders.GroupAuraUpdateMatters(unit, updateInfo) then
-            -- Most group payloads, for example HoTs, procs and debuffs, cannot affect the display
-            -- and skip the rescan. The fallback ticker bounds what the filter cannot see: secret
-            -- values and unrecordable instance IDs.
-            SetDirty("group")
+        if unit == "player" or unit == "pet" or Reminders.GroupAuraUpdateMatters(unit, updateInfo) then
+            SetDirty()
         end
     end,
     UNIT_FLAGS = OnUnitFlags,
     UNIT_CONNECTION = OnUnitFlags,
     UNIT_PHASE = OnUnitFlags,
     UNIT_PET = OnPlayerUnitEvent,
-    PET_BAR_UPDATE = MarkDirty,
-    UPDATE_SHAPESHIFT_FORM = MarkDirty,
-    UPDATE_SHAPESHIFT_FORMS = MarkDirty,
-    PET_STABLE_UPDATE = MarkDirty,
-    PLAYER_DIFFICULTY_CHANGED = MarkDirty,
+    PET_BAR_UPDATE = SetDirty,
+    UPDATE_SHAPESHIFT_FORM = SetDirty,
+    UPDATE_SHAPESHIFT_FORMS = SetDirty,
+    PET_STABLE_UPDATE = SetDirty,
+    PLAYER_DIFFICULTY_CHANGED = SetDirty,
     -- A keystone changes the challenge map ID and the difficulty without a loading screen,
     -- so the cached instance context must refill. PLAYER_DIFFICULTY_CHANGED does not fire
     -- for every member.
-    CHALLENGE_MODE_START = MarkDirty,
-    CHALLENGE_MODE_COMPLETED = MarkDirty,
-    CHALLENGE_MODE_RESET = MarkDirty,
-    PVP_MATCH_STATE_CHANGED = MarkDirty,
-    PLAYER_UPDATE_RESTING = MarkDirty,
-    PLAYER_LEVEL_UP = MarkDirty,
-    UPDATE_EXPANSION_LEVEL = MarkDirty,
-    PLAYER_MOUNT_DISPLAY_CHANGED = MarkDirty,
-    SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = MarkDirty,
-    SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = MarkDirty,
-    ACTIVE_TALENT_GROUP_CHANGED = MarkDirty,
+    CHALLENGE_MODE_START = SetDirty,
+    CHALLENGE_MODE_COMPLETED = SetDirty,
+    CHALLENGE_MODE_RESET = SetDirty,
+    PVP_MATCH_STATE_CHANGED = SetDirty,
+    PLAYER_UPDATE_RESTING = SetDirty,
+    PLAYER_LEVEL_UP = SetDirty,
+    UPDATE_EXPANSION_LEVEL = SetDirty,
+    PLAYER_MOUNT_DISPLAY_CHANGED = SetDirty,
+    SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = SetDirty,
+    SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = SetDirty,
+    ACTIVE_TALENT_GROUP_CHANGED = SetDirty,
     PLAYER_SPECIALIZATION_CHANGED = OnPlayerUrgentEvent,
-    TRAIT_CONFIG_UPDATED = MarkDirty,
-    SPELLS_CHANGED = MarkDirty,
-    PLAYER_EQUIPMENT_CHANGED = MarkDirty,
-    UPDATE_INVENTORY_DURABILITY = MarkDirty,
+    TRAIT_CONFIG_UPDATED = OnSpellsChanged,
+    SPELLS_CHANGED = OnSpellsChanged,
+    PLAYER_EQUIPMENT_CHANGED = SetDirty,
+    UPDATE_INVENTORY_DURABILITY = SetDirty,
     -- The loadout cache clear requests no render.
-    EQUIPMENT_SETS_CHANGED = MarkDirty,
-    BAG_UPDATE_DELAYED = MarkDirty,
+    EQUIPMENT_SETS_CHANGED = SetDirty,
+    BAG_UPDATE_DELAYED = SetDirty,
     UNIT_ENTERED_VEHICLE = OnPlayerUrgentEvent,
     UNIT_EXITED_VEHICLE = OnPlayerUrgentEvent,
 }
 
 eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
     HandleEvent(event, arg1, arg2, arg3)
-    local listenerHandler = listener and listener[event]
-    if listenerHandler then
-        -- Unlike Lua 5.1, the xpcall of WoW passes the extra arguments to the function.
-        xpcall(listenerHandler, geterrorhandler(), arg1, arg2, arg3)
+    for i = 1, #listeners do
+        local listenerHandler = listeners[i][event]
+        if listenerHandler then
+            -- Unlike Lua 5.1, the xpcall of WoW passes the extra arguments to the function.
+            xpcall(listenerHandler, geterrorhandler(), arg1, arg2, arg3)
+        end
     end
     local handler = handlers[event]
     if handler then
@@ -346,11 +325,10 @@ end)
 
 local Scheduler = {}
 
----Set the display handlers. Call it once.
+---Add the handlers of a display module. The modules run in the order that they add them.
 ---@param eventHandlers table<string, fun(...)>
-function Scheduler.SetEventListener(eventHandlers)
-    assert(not listener, "Scheduler: the event listener is already set")
-    listener = eventHandlers
+function Scheduler.AddEventListener(eventHandlers)
+    listeners[#listeners + 1] = eventHandlers
     for event in pairs(eventHandlers) do
         RegisterIfValid(event)
     end

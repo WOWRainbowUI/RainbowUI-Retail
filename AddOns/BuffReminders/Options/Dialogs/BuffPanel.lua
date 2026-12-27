@@ -224,6 +224,7 @@ end
 ---@field key GridRow
 ---@field label string
 ---@field desc? string
+---@field choices? ContentGridChoice[] The row ignores the shared choices of the grid
 
 ---@type GridRowInfo[]
 local GRID_ROWS = {
@@ -283,7 +284,7 @@ end
 ---@class ChoiceCell : Button, BackdropTemplate
 ---@field icon Texture
 ---@field check Texture
----@field row string
+---@field row GridRow
 ---@field choiceKey string
 
 -- One row of choice toggles per row of the grid in profile.defaults[setting].
@@ -291,12 +292,9 @@ end
 ---@param setting string
 ---@param hintText? string
 ---@param choices ContentGridChoice[]
----@param pick? "atMostOne"|"exactlyOne" Choices per row. Default any number. "atMostOne": a click on the
----selected choice clears the row. "exactlyOne": a click on the selected choice does nothing.
----@param rows? { key: string, label: string, desc: string?, choices: ContentGridChoice[]? }[] The content rows if nil.
----A row with its own choices ignores the choices argument. Cells wrap at the body width.
+---@param pick GridPickMode? nil: a row holds any number of choices
+---@param rows GridRowInfo[] Cells wrap at the body width.
 local function AddContentGrid(layout, setting, hintText, choices, pick, rows)
-    rows = rows or GRID_ROWS
     if hintText then
         AddDrawerHint(layout, hintText)
     end
@@ -408,17 +406,36 @@ local function AddContentGrid(layout, setting, hintText, choices, pick, rows)
     layout:Add(holder, holder:GetHeight(), GRID_GAP + 2)
 end
 
----@return ContentGridChoice[]
-local function WarlockDemonGridChoices()
+---@param choice PickChoice
+---@return string name
+---@return number? texture
+local function ChoiceLook(choice)
+    local ranks = choice.spellIDs
+    local nameSpellID = choice.labelSpellID or (ranks and ranks[#ranks])
+    local iconSpellID = choice.iconSpellID or nameSpellID
+    local name = nameSpellID and BR.GetSpellName(nameSpellID) or choice.label or choice.key
+    return name, choice.icon or (iconSpellID and C_Spell.GetSpellTexture(iconSpellID))
+end
+
+---@param layout VerticalLayout
+---@param grid PickGrid
+local function AddPickGrid(layout, grid)
     local choices = {}
-    for i, demon in ipairs(BR.BuffData.petSpells.demonChoices) do
-        choices[i] = { key = demon.key, label = demon.label, icon = C_Spell.GetSpellTexture(demon.spellID) }
+    for i, choice in ipairs(grid.choices) do
+        local name, texture = ChoiceLook(choice)
+        choices[i] = { key = choice.key, label = name, icon = texture }
     end
-    return choices
+    local rows = grid.rows == "talentGroup" and TALENT_GROUP_ROWS or GRID_ROWS
+    AddContentGrid(layout, grid.setting, grid.hint, choices, grid.pick, rows)
 end
 
 local function AddWarlockDemonGrid(layout)
-    AddContentGrid(layout, "warlockDemons", L["BuffPanel.WarlockDemon.Hint"], WarlockDemonGridChoices())
+    AddPickGrid(layout, {
+        setting = "warlockDemons",
+        hint = L["BuffPanel.WarlockDemon.Hint"],
+        choices = BR.WarlockDemonChoices,
+        rows = "content",
+    })
 
     local felguardSpellID = BR.BuffData.petSpells.felguard
     if not felguardSpellID then
@@ -492,21 +509,6 @@ local function StanceGridNeedsSetup(grid)
         end
     end
     return true
-end
-
----@param layout VerticalLayout
----@param grid StanceGrid
-local function AddStanceGrid(layout, grid)
-    local choices = {}
-    for i, choice in ipairs(grid.choices) do
-        local spellID = choice.iconSpellID or choice.spellIDs[#choice.spellIDs]
-        choices[i] = {
-            key = choice.key,
-            label = choice.label or BR.GetSpellName(spellID) or choice.key,
-            icon = C_Spell.GetSpellTexture(spellID),
-        }
-    end
-    AddContentGrid(layout, grid.setting, grid.hint, choices, nil, TALENT_GROUP_ROWS)
 end
 
 ---A stored list without unknown keys, repeats and empty slots.
@@ -735,22 +737,22 @@ local function CreateChoiceFlyout(grid, isLearned, inMainNote)
         item:SetHeight(FLYOUT_ITEM_H)
         item.check:Hide()
         local textLeft = 6
+        local text = L["BuffPanel.Blessing.Clear"]
         local icon, slash
         if choice then
+            local name, texture = ChoiceLook(choice)
+            text = name
             local iconHolder = CreateFrame("Frame", nil, item)
             iconHolder:SetSize(16, 16)
             iconHolder:SetPoint("LEFT", 6, 0)
-            icon = BR.CreateBuffIcon(iconHolder, 16, C_Spell.GetSpellTexture(choice.spellIDs[#choice.spellIDs]))
+            icon = BR.CreateBuffIcon(iconHolder, 16, texture)
             icon:SetPoint("CENTER")
             slash = AddNotLearnedSlash(iconHolder)
             textLeft = 28
         end
         item.label:ClearAllPoints()
         item.label:SetPoint("LEFT", textLeft, 0)
-        item.label:SetText(
-            choice and (BR.GetSpellName(choice.spellIDs[#choice.spellIDs]) or choice.key)
-                or L["BuffPanel.Blessing.Clear"]
-        )
+        item.label:SetText(text)
         local note = item:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         note:SetPoint("RIGHT", -6, 0)
         note:SetJustifyH("RIGHT")
@@ -900,7 +902,7 @@ local function AddChoiceOrderGrid(layout, grid, spec)
     local function ChoiceName(key)
         for _, choice in ipairs(grid.choices) do
             if choice.key == key then
-                return BR.GetSpellName(choice.spellIDs[#choice.spellIDs]) or key, choice
+                return ChoiceLook(choice), choice
             end
         end
         return key
@@ -1125,7 +1127,8 @@ local function AddChoiceOrderGrid(layout, grid, spec)
                 slot.plus:SetShown(isAdd)
                 slot.slash:SetShown(false)
                 if choice then
-                    slot.icon:SetTexture(C_Spell.GetSpellTexture(choice.spellIDs[#choice.spellIDs]))
+                    local _, texture = ChoiceLook(choice)
+                    slot.icon:SetTexture(texture)
                     PaintLearned(slot.icon, slot.slash, IsLearned(choice))
                     slot.edge = s == 1 and Theme.cell.selected or Theme.cell.edge
                     slot:SetAlpha(CHOICE_SLOT_ALPHA[s])
@@ -1390,7 +1393,7 @@ local SPECIAL_SECTIONS = {
             AddSpecialCheckbox(layout, {
                 label = L["Common.HideInCombat"],
                 get = function()
-                    return BR.profile.bronzeHideInCombat == true
+                    return BR.profile.bronzeHideInCombat
                 end,
                 onChange = function(checked)
                     BR.Config.Set("bronzeHideInCombat", checked)
@@ -1402,12 +1405,12 @@ local SPECIAL_SECTIONS = {
     druidWrongForm = {
         build = function(layout)
             if DRUID_FORM_GRID then
-                AddStanceGrid(layout, DRUID_FORM_GRID)
+                AddPickGrid(layout, DRUID_FORM_GRID)
             end
             AddSpecialCheckbox(layout, {
                 label = L["Options.DruidIgnoreTravelForm"],
                 get = function()
-                    return BR.profile.druidIgnoreTravelForm ~= false
+                    return BR.profile.druidIgnoreTravelForm
                 end,
                 tooltip = {
                     title = L["Options.DruidIgnoreTravelForm"],
@@ -1474,41 +1477,27 @@ local SPECIAL_SECTIONS = {
 
     righteousFury = {
         build = function(layout)
-            local drop = Components.Dropdown(body, {
-                label = L["BuffPanel.RighteousFuryShow"],
-                labelWidth = DRAWER_LABEL_W,
-                width = DRAWER_FIELD_W,
-                options = {
-                    { label = L["BuffPanel.RighteousFuryShow.Tank"], value = "tank" },
-                    { label = L["Common.Always"], value = "always" },
-                },
-                get = function()
-                    return BR.profile.defaults.righteousFuryShow
-                end,
-                tooltip = { title = L["BuffPanel.RighteousFuryShow"], desc = L["BuffPanel.RighteousFuryShow.Desc"] },
-                onChange = function(val)
-                    BR.Config.Set("defaults.righteousFuryShow", val)
-                end,
-            })
-            trackHolder(drop)
-            layout:Add(drop, 26, COMPONENT_GAP)
-        end,
-    },
-
-    mageArmor = {
-        build = function(layout)
-            AddContentGrid(layout, "mageArmors", L["BuffPanel.MageArmor.Hint"], {
-                {
-                    key = "mage",
-                    label = L["BuffPanel.MageArmor.Mage"],
-                    icon = C_Spell.GetSpellTexture(22783),
-                },
-                {
-                    key = "ice",
-                    label = L["BuffPanel.MageArmor.Ice"],
-                    icon = C_Spell.GetSpellTexture(10220),
-                },
-            }, "exactlyOne")
+            AddDrawerHint(layout, L["BuffPanel.RighteousFuryShow.Hint"])
+            for _, row in ipairs(TALENT_GROUP_ROWS) do
+                local drop = Components.Dropdown(body, {
+                    label = row.label,
+                    labelWidth = DRAWER_LABEL_W,
+                    width = DRAWER_FIELD_W,
+                    options = {
+                        { label = L["BuffPanel.RighteousFuryShow.Tank"], value = "tank" },
+                        { label = L["BuffPanel.RighteousFuryShow.Group"], value = "group" },
+                        { label = L["BuffPanel.RighteousFuryShow.Always"], value = "always" },
+                    },
+                    get = function()
+                        return BR.profile.defaults.righteousFuryShow[row.key]
+                    end,
+                    onChange = function(val)
+                        BR.Config.Set("defaults.righteousFuryShow." .. row.key, val)
+                    end,
+                })
+                trackHolder(drop)
+                layout:Add(drop, 26, COMPONENT_GAP)
+            end
         end,
     },
 
@@ -1517,7 +1506,7 @@ local SPECIAL_SECTIONS = {
             AddSpecialCheckbox(layout, {
                 label = L["BuffPanel.ThornsRequest"],
                 get = function()
-                    return BR.profile.defaults.thornsRequest == true
+                    return BR.profile.defaults.thornsRequest
                 end,
                 tooltip = { title = L["BuffPanel.ThornsRequest"], desc = L["BuffPanel.ThornsRequest.Desc"] },
                 enabled = function()
@@ -1533,7 +1522,7 @@ local SPECIAL_SECTIONS = {
 
     warriorWrongStance = WARRIOR_STANCE_GRID and {
         build = function(layout)
-            AddStanceGrid(layout, WARRIOR_STANCE_GRID)
+            AddPickGrid(layout, WARRIOR_STANCE_GRID)
         end,
         warn = function()
             return BR.Config.IsBuffEnabled("warriorWrongStance") and StanceGridNeedsSetup(WARRIOR_STANCE_GRID)
@@ -1545,7 +1534,7 @@ local SPECIAL_SECTIONS = {
             AddSpecialCheckbox(layout, {
                 label = L["Options.PetPassiveCombat"],
                 get = function()
-                    return BR.profile.petPassiveOnlyInCombat == true
+                    return BR.profile.petPassiveOnlyInCombat
                 end,
                 onChange = function(checked)
                     BR.Config.Set("petPassiveOnlyInCombat", checked)
@@ -1599,56 +1588,6 @@ local SPECIAL_SECTIONS = {
                     BR.Config.Set("defaults.delveFoodTimer", checked)
                 end,
             })
-        end,
-    },
-
-    shamanImbue = {
-        build = function(layout)
-            local choices = {}
-            for _, imbue in ipairs({
-                { key = "windfury", spellID = 8232, fallback = L["Buff.WindfuryWeapon"] },
-                { key = "flametongue", spellID = 8024, fallback = L["Buff.FlametongueWeapon"] },
-                { key = "rockbiter", spellID = 8017, fallback = L["Buff.RockbiterWeapon"] },
-                { key = "frostbrand", spellID = 8033, fallback = L["Buff.FrostbrandWeapon"] },
-            }) do
-                tinsert(choices, {
-                    key = imbue.key,
-                    label = BR.GetSpellName(imbue.spellID) or imbue.fallback,
-                    icon = C_Spell.GetSpellTexture(imbue.spellID),
-                })
-            end
-            AddContentGrid(
-                layout,
-                "shamanImbues",
-                L["BuffPanel.ShamanImbue.Hint"],
-                choices,
-                "atMostOne",
-                TALENT_GROUP_ROWS
-            )
-        end,
-    },
-
-    demonicSacrifice = {
-        build = function(layout)
-            local choices = WarlockDemonGridChoices()
-            choices[#choices + 1] = BR.NoSacrificeChoice
-            AddContentGrid(
-                layout,
-                "warlockSacrificeDemons",
-                L["BuffPanel.SacrificeDemon.Hint"],
-                choices,
-                "exactlyOne",
-                TALENT_GROUP_ROWS
-            )
-        end,
-    },
-
-    warlockStone = {
-        build = function(layout)
-            AddContentGrid(layout, "warlockStones", L["BuffPanel.WarlockStone.Hint"], {
-                { key = "spellstone", label = BR.GetSpellName(1237152) or L["Buff.Spellstone"], icon = 134131 },
-                { key = "firestone", label = BR.GetSpellName(758) or L["Buff.Firestone"], icon = 134085 },
-            }, "atMostOne", TALENT_GROUP_ROWS)
         end,
     },
 
@@ -1906,6 +1845,17 @@ for _, buff in ipairs(BR.BuffData.buffTables.raid) do
     end
 end
 
+for _, buff in ipairs(BR.BuffData.buffTables.self) do
+    local grid = buff.pickGrid
+    if grid then
+        SPECIAL_SECTIONS[buff.key] = {
+            build = function(layout)
+                AddPickGrid(layout, grid)
+            end,
+        }
+    end
+end
+
 -- An empty presence row accepts any choice, so the grid never needs setup.
 local CONTENT_ROW_LABELS = {}
 for _, row in ipairs(GRID_ROWS) do
@@ -2006,10 +1956,10 @@ local function MakeBuffSoundModel(key)
     return {
         get = function()
             local sounds = BR.profile.buffSounds
-            return sounds and sounds[key]
+            return sounds and sounds[key] or Sounds.NO_SOUND
         end,
         set = function(value)
-            -- Shipped storage holds a name or nothing, never the sentinel.
+            -- An absent key means that the buff has no alert sound.
             BR.Config.Set("buffSounds." .. key, value ~= Sounds.NO_SOUND and value or nil)
         end,
     }
@@ -2158,10 +2108,9 @@ end
 ---@field isOn fun(): boolean
 ---@field setOn fun(on: boolean)
 ---@field desc string
----@field effective fun(): string?
 
 ---@class SoundModel
----@field get fun(): string?
+---@field get fun(): string The sound that plays, inherited or not
 ---@field set fun(value: string)
 ---@field override? SoundOverride
 
@@ -2171,13 +2120,6 @@ end
 ---@param model SoundModel
 local function AddSoundRow(layout, model)
     local override = model.override
-    local function effectiveValue()
-        if override and not override.isOn() then
-            return override.effective()
-        end
-        return model.get()
-    end
-
     if override then
         AddOverrideRow(body, layout, {
             get = override.isOn,
@@ -2203,13 +2145,11 @@ local function AddSoundRow(layout, model)
         width = DRAWER_FIELD_W,
         maxItems = 15,
         options = Sounds.BuildOptions(),
+        unlistedLabel = Sounds.Label,
         enabled = override and override.isOn or nil,
         disabledReason = override and L["DisabledReason.SoundOverride"] or nil,
-        get = function()
-            return effectiveValue() or Sounds.NO_SOUND
-        end,
+        get = model.get,
         onChange = function(val)
-            -- The raw value: each model decides whether the sentinel is stored.
             model.set(val)
             -- Repaint the row that opened the drawer so its sound glyph follows.
             Components.RefreshAll()
@@ -2220,7 +2160,7 @@ local function AddSoundRow(layout, model)
     trackHolder(soundDrop)
 
     local playBtn = Components.SoundPreviewButton(soundRow, function()
-        return BR.Sounds.Resolve(effectiveValue())
+        return BR.Sounds.Resolve(model.get())
     end)
     playBtn:SetPoint("LEFT", soundDrop, "RIGHT", 8, 0)
     layout:Add(soundRow, 24, COMPONENT_GAP)

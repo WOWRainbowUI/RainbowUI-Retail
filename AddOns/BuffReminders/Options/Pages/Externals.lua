@@ -87,15 +87,13 @@ local function BuildSoundModel(GetEntry)
     return {
         get = function()
             local entry = GetEntry()
-            local sounds = BR.profile.externals.sounds
-            return entry and sounds and sounds[entry.key]
+            return entry and BR.GetExternalEntrySound(entry) or BR.Sounds.NO_SOUND
         end,
         set = function(value)
             local entry = GetEntry()
             if not entry then
                 return
             end
-            -- At entry level nil means "inherit", so silence needs a stored value of its own.
             BR.Config.Set(Path(entry), value)
         end,
         override = {
@@ -115,14 +113,7 @@ local function BuildSoundModel(GetEntry)
                 end
                 -- Store the current sound, so the override changes nothing until the
                 -- player picks another sound.
-                BR.Config.Set(Path(entry), BR.GetExternalEntrySound(entry) or BR.Sounds.NO_SOUND)
-            end,
-            effective = function()
-                local entry = GetEntry()
-                if not entry or entry.defaultSound == false then
-                    return nil
-                end
-                return BR.profile.externals.sound
+                BR.Config.Set(Path(entry), BR.GetExternalEntrySound(entry))
             end,
         },
     }
@@ -234,18 +225,20 @@ local function CreateSoundControls(row, GetEntry, withLink)
         if not entry then
             return false
         end
-        local enabled = BR.profile.externals.entries
-        return enabled ~= nil and enabled[entry.key] == true
+        return BR.profile.externals.entries[entry.key] == true
     end
 
-    ---The name this row plays, or nil when it stays silent. An earlier entry that holds
+    ---The name of the sound of this row, or nil when it has none. An earlier entry that holds
     ---every spell ID of this row also silences it.
-    local function PlayingLabel()
+    ---@return string? label
+    ---@return boolean plays False for a sound that is not available
+    local function SoundLabel()
         local entry = GetEntry()
         if not entry or BR.FindExternalSoundOwner(entry) then
-            return nil
+            return nil, false
         end
-        return BR.Sounds.Label(BR.GetExternalEntrySound(entry))
+        local sound = BR.GetExternalEntrySound(entry)
+        return BR.Sounds.Label(sound), BR.Sounds.Resolve(sound) ~= nil
     end
 
     ---Why this row sounds the way it does.
@@ -258,9 +251,11 @@ local function CreateSoundControls(row, GetEntry, withLink)
         if owner then
             return format(L["Externals.Sound.Claimed"], BR.GetTrackerLabel(owner))
         end
-        local playing = PlayingLabel()
-        if playing then
-            return format(L["Externals.Sound.Plays"], playing)
+        local label, plays = SoundLabel()
+        if plays then
+            return format(L["Externals.Sound.Plays"], label)
+        elseif label then
+            return L["Externals.Sound.NotAvailable"]
         end
         if BR.IsExternalSoundOverridden(entry.key) then
             return L["Externals.Sound.Silenced"]
@@ -296,11 +291,11 @@ local function CreateSoundControls(row, GetEntry, withLink)
 
     function glyph.Update()
         local tracked = IsTracked()
-        local playing = tracked and PlayingLabel() or nil
+        local label, plays = SoundLabel()
         -- An untracked row draws no marker at all: a control that does nothing must
         -- not look like one.
         tex:SetShown(tracked)
-        local tint = playing and ROW.glyph or ROW.glyphUnset
+        local tint = plays and ROW.glyph or ROW.glyphUnset
         tex:SetVertexColor(tint[1], tint[2], tint[3])
 
         if not link then
@@ -315,8 +310,8 @@ local function CreateSoundControls(row, GetEntry, withLink)
         local overridden = BR.IsExternalSoundOverridden(GetEntry().key)
         link.persistent = overridden
         link:SetIdleColor(overridden and TITLE or ROW.link)
-        if playing then
-            link:SetLabel(playing)
+        if label then
+            link:SetLabel(label)
         elseif overridden then
             link:SetLabel(L["Externals.Sound.Silent"])
         else
@@ -343,9 +338,6 @@ local function CreateSectionToggle(parent, entries)
 
     local function AllTracked()
         local enabled = BR.profile.externals.entries
-        if not enabled then
-            return false
-        end
         for _, entry in ipairs(entries) do
             if not enabled[entry.key] then
                 return false
@@ -384,7 +376,6 @@ local function CreateSectionToggle(parent, entries)
 
     btn:SetScript("OnClick", function()
         local settings = BR.profile.externals
-        settings.entries = settings.entries or {}
         -- nil, not false, keeps dead keys out of the SavedVariables.
         local track = not btn.tracksAll or nil
         for _, entry in ipairs(entries) do
@@ -430,12 +421,10 @@ local function RenderRow(parent, x, y, entry, rowWidth, ctx)
         label = "",
         holderWidth = 18,
         get = function()
-            local enabled = BR.profile.externals.entries
-            return enabled ~= nil and enabled[key] == true
+            return BR.profile.externals.entries[key] == true
         end,
         onChange = function(checked)
             local settings = BR.profile.externals
-            settings.entries = settings.entries or {}
             -- nil, not false, keeps dead keys out of the SavedVariables.
             settings.entries[key] = checked or nil
             ctx.Repaint()
@@ -709,12 +698,8 @@ end
 ---@param OnChanged function
 local function DeleteEntry(scope, key, OnChanged)
     local settings = BR.profile[scope]
-    if settings.custom then
-        settings.custom[key] = nil
-    end
-    if settings.entries then
-        settings.entries[key] = nil
-    end
+    settings.custom[key] = nil
+    settings.entries[key] = nil
     -- A scope without sounds has no sounds table.
     local sounds = settings.sounds
     if sounds then
@@ -1077,7 +1062,6 @@ local function CreateCustomSection(parent, x, topY, colWidth, ctx, scope)
                     return
                 end
                 local settings = BR.profile[scope]
-                settings.entries = settings.entries or {}
                 -- nil, not false, keeps dead keys out of the SavedVariables.
                 settings.entries[entry.key] = checked or nil
                 ctx.Repaint()
@@ -1158,8 +1142,6 @@ local function CreateCustomSection(parent, x, topY, colWidth, ctx, scope)
         end
 
         local settings = BR.profile[scope]
-        settings.custom = settings.custom or {}
-        settings.entries = settings.entries or {}
 
         local key = BR.NewTrackerKey(valid[1])
         settings.custom[key] = { spellIDs = valid }
@@ -1287,12 +1269,13 @@ local function Build(content, scrollFrame)
         width = 200,
         maxItems = 15,
         options = BR.Sounds.BuildOptions(),
+        unlistedLabel = BR.Sounds.Label,
         tooltip = { title = L["Externals.Sound"], desc = L["Externals.Sound.Tooltip"] },
         get = function()
-            return BR.profile.externals.sound or BR.Sounds.NO_SOUND
+            return BR.profile.externals.sound
         end,
         onChange = function(val)
-            BR.Config.Set("externals.sound", val ~= BR.Sounds.NO_SOUND and val or nil)
+            BR.Config.Set("externals.sound", val)
             Components.RefreshAll()
         end,
     })

@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.5.0
+## Version: v7.6.0
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -68,6 +68,7 @@ Foundation\Data\Forever\Features\WarlockStones.lua
 Foundation\Data\Forever\Features\Poisons.lua
 Foundation\Data\Forever\Features\Blessings.lua
 Foundation\Data\Forever\Features\PaladinAuras.lua
+Foundation\Data\Forever\Features\RighteousFury.lua
 Foundation\Data\Forever\Features\Ammo.lua
 Foundation\Data\Forever\Features\BattleShout.lua
 Foundation\Data\Forever\Features\Scrolls.lua
@@ -76,7 +77,9 @@ Foundation\Data\Forever\Features\Camp.lua
 Foundation\Data\Forever\Features\Elixirs.lua
 Foundation\Data\Forever\Features\MiscConsumables.lua
 Foundation\Data\Forever\Features\HeadmastersCharge.lua
+Foundation\Data\Forever\Features\MageArmor.lua
 Foundation\Data\Forever\Features\MageConjures.lua
+Foundation\Data\Forever\Features\MageImbueScrolls.lua
 Foundation\Data\Forever\Features\Tracking.lua
 Foundation\Data\Forever\Buffs.lua
 Foundation\Data\Forever\Externals.lua
@@ -86,20 +89,21 @@ Foundation\Context\Classes.lua
 Foundation\Context\Icons.lua
 Foundation\Data\BuffIndex.lua
 Foundation\Data\PreviewSamples.lua
+Foundation\Data\AlertSounds.lua
+Foundation\Settings\Sounds.lua
 Foundation\Settings\Defaults.lua
 Foundation\Data\Beneficiaries.lua
 Foundation\Data\Externals.lua
-Foundation\Data\AlertSounds.lua
 Foundation\Settings\Config.lua
 Foundation\Settings\ContentGrids.lua
 Foundation\Settings\Groups.lua
 Foundation\Settings\Hints.lua
 Foundation\Settings\Trackers.lua
-Foundation\Settings\Sounds.lua
 Foundation\Settings\UserBuffs.lua
 Foundation\Settings\PoisonPreferences.lua
 Foundation\Settings\WarningLead.lua
 Foundation\Settings\CustomAnchors.lua
+Foundation\Settings\CastNextKey.lua
 Reminders\ChatRequest.lua
 Foundation\Context\ConsumableMemory.lua
 Foundation\Context\PetMemory.lua
@@ -121,6 +125,7 @@ Foundation\Context\Ranks.lua
 Reminders\Rules\StanceRules.lua
 Reminders\Rules\PetSummons.lua
 Foundation\Context\Auras.lua
+Foundation\Context\SentCasts.lua
 Foundation\Context\CastMemory.lua
 Reminders\Visibility.lua
 Reminders\BuffTargets.lua
@@ -148,7 +153,9 @@ Reminders\ClickActions.lua
 Reminders\Rules\DriveBy.lua
 Reminders\Rules\Reagents.lua
 Reminders\Scheduler.lua
+Foundation\UI\Gamepad.lua
 Foundation\UI\Components.lua
+Foundation\UI\KeyFace.lua
 Foundation\UI\Panel.lua
 Foundation\UI\Glow.lua
 Display\Fonts.lua
@@ -163,6 +170,11 @@ Display\Movers.lua
 Display\MoveHint.lua
 Display\SubIcons.lua
 Display\SecureButtons.lua
+Display\CastNextHint.lua
+Display\CastMarker.lua
+Display\CastLegend.lua
+Display\CastSelect.lua
+Display\CastNext.lua
 Display\AuraTracker.lua
 Display\AuraSounds.lua
 Display\Debug.lua
@@ -218,4 +230,5 @@ Options\Pages\Buffs\Categories.lua
 Options\Pages\Buffs\Custom.lua
 Options\Pages\Buffs\Loadout.lua
 Options\Pages\Externals.lua
+Options\ControllerMenu.lua
 Options\Frame.lua

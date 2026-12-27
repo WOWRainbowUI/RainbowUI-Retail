@@ -80,7 +80,6 @@ local BR = ns
 ---@field _br_rowHasChoices? boolean
 ---@field _br_hoverCatcher? Frame
 ---@field _br_masked? boolean
----@field loadoutHighlight? Texture
 
 local floor, max, min = math.floor, math.max, math.min
 local format = string.format
@@ -203,7 +202,7 @@ end
 ---@field subLabels table<SubIconLabel, LabelStyle>
 ---@field shownCaption? CaptionContent
 ---@field showQualityIcon boolean
----@field subIconSide? IconSide
+---@field subIconSide IconSide
 ---@field expiringGlowOn boolean
 ---@field missingGlowOn boolean
 ---@field expiringBounceOn boolean
@@ -213,7 +212,6 @@ end
 ---@return CategoryStyle
 local function BuildCategorySettings(category)
     local GetSetting = BR.Config.GetCategorySetting
-    local catSettings = BR.profile.categorySettings[category]
     local iconWidth, iconSize = IconDimensions(category)
 
     local labels = {} ---@type table<IconLabel, LabelStyle>
@@ -244,7 +242,7 @@ local function BuildCategorySettings(category)
         subLabels = subLabels,
         shownCaption = TextPositions.ShownCaption(category),
         showQualityIcon = category == "consumable" and BR.profile.categorySettings.consumable.showQualityIcon,
-        subIconSide = catSettings.subIconSide,
+        subIconSide = GetSetting(category, "subIconSide"),
         expiringGlowOn = GetSetting(category, "showExpirationGlow"),
         missingGlowOn = GetSetting(category, "showMissingGlow"),
         expiringBounceOn = GetSetting(category, "showExpirationBounce"),
@@ -595,7 +593,7 @@ local function ResolveAnchorParent(groupId)
     local group = Groups.Get(groupId)
     local frame = BR.ResolveAnchorFrame(group.anchorFrame)
     if frame then
-        return frame, group.anchorPoint or "CENTER"
+        return frame, group.anchorPoint
     end
     return nil, nil
 end
@@ -1091,17 +1089,6 @@ end
 
 local CONSUMABLE_KIND_OF_BUFF = BR.CONSUMABLE_KIND_OF_BUFF
 
----True when the category shows a tooltip on hover.
----@param category? CategoryName
----@return boolean
-local function IsDescriptionTooltipOn(category)
-    if not category or BR.CATEGORIES[category].ownsClicks then
-        return false
-    end
-    return BR.Config.GetCategorySetting(category, "showDescriptionTooltips") == true
-end
-BR.Display.IsDescriptionTooltipOn = IsDescriptionTooltipOn
-
 local MODIFIER_DOWN = { SHIFT = IsShiftKeyDown, CTRL = IsControlKeyDown, ALT = IsAltKeyDown }
 
 local hoverOwner, hoverShow, hoverIsDown, hoverFallback
@@ -1126,8 +1113,7 @@ end)
 ---@param show fun() Draws the tooltip on owner
 ---@param fallback? fun() Draws a short tooltip while the key is up
 local function ShowHoverTooltip(owner, show, fallback)
-    local profileDefaults = BR.profile.defaults
-    local isDown = profileDefaults and MODIFIER_DOWN[profileDefaults.tooltipModifier]
+    local isDown = MODIFIER_DOWN[BR.profile.defaults.tooltipModifier]
     if not isDown then
         show()
         return
@@ -1164,7 +1150,7 @@ local function ApplyBuffFrameMouse(frame, category)
         frame:EnableMouse(frameLocked)
         return
     end
-    if frameLocked and IsDescriptionTooltipOn(category) then
+    if frameLocked and BR.Config.ShowsTooltips(category) then
         frame:SetMouseClickEnabled(false)
         frame:SetMouseMotionEnabled(true)
         frame:SetScript("OnEnter", function(self)
@@ -1704,9 +1690,9 @@ end
 ---@param count number
 ---@param fill fun(extra: BuffFrame, index: number) Sets the art of sub-icon index (1..count)
 local function ShowPlainSubIcons(frame, first, count, fill)
-    local size, spacing = BR.SubIcons.Metrics(ArtSize(frame))
-    size, spacing = Pixels.Snap(size, frame), Pixels.Snap(spacing, frame)
-    local side = GetCategorySettings(frame.buffCategory).subIconSide
+    local catSettings = GetCategorySettings(frame.buffCategory)
+    local size, spacing = BR.SubIcons.Metrics(frame, catSettings.iconSize)
+    local side = catSettings.subIconSide
     local width, height = frame:GetWidth(), frame:GetHeight()
     local hostInset = frame._br_borderInset or 0
     for i = 1, count do
@@ -2141,21 +2127,14 @@ do
     }
 
     ---@param visibleByCategory table<CategoryName, VisibleEntryList>
-    ---@param refreshMode RefreshMode
     ---@param hideReason HideAllReason?
-    local function Render(visibleByCategory, refreshMode, hideReason)
-        local groupOnly = refreshMode == "group"
-
+    local function Render(visibleByCategory, hideReason)
         -- Clear the per-cycle caches before any early return.
-        if groupOnly then
-            wipe(categorySettingsCache)
-        else
-            WipeStyleCaches()
-            for key in pairs(CONSUMABLE_KIND_OF_BUFF) do
-                local frame = buffFrames[key]
-                if frame then
-                    InvalidateCachedItems(frame)
-                end
+        WipeStyleCaches()
+        for key in pairs(CONSUMABLE_KIND_OF_BUFF) do
+            local frame = buffFrames[key]
+            if frame then
+                InvalidateCachedItems(frame)
             end
         end
 
@@ -2283,30 +2262,19 @@ do
         if not IsTestModeOn() then
             BR.SecureButtons.ScheduleSecureSync("render")
 
-            if not groupOnly and not InCombatLockdown() then
-                BR.SecureButtons.UpdateActionButtons("consumable")
-                BR.SecureButtons.UpdateActionButtons("pet")
-                BR.SecureButtons.UpdateActionButtons("custom")
-                -- An aura can change the action of a utility reminder (the camp stage).
-                BR.SecureButtons.UpdateActionButtons("utility")
-            end
-            -- The cast unit follows the roster, the auras, the remembered target and the bags.
             if not InCombatLockdown() then
-                BR.SecureButtons.UpdateActionButtons("raid")
-                BR.SecureButtons.UpdateActionButtons("presence")
-                BR.SecureButtons.UpdateActionButtons("targeted")
+                BR.SecureButtons.UpdateAllActionButtons()
                 BR.SecureButtons.RefreshHoverTip()
             end
         end
     end
 
     ---Render the published state, without a compute. Safe only after a change that the compute does not read.
-    ---@param refreshMode? RefreshMode
-    RenderPublished = function(refreshMode)
+    RenderPublished = function()
         if not framesReady then
             return
         end
-        Render(BR.Reminders.visibleByCategory, refreshMode or "full", BR.Reminders.hideReason)
+        Render(BR.Reminders.visibleByCategory, BR.Reminders.hideReason)
     end
 
     UpdateDisplay = function()
@@ -2315,9 +2283,7 @@ do
         end
     end
 
-    BR.CallbackRegistry:RegisterCallback("StateChanged", function(_, refreshMode)
-        RenderPublished(refreshMode)
-    end)
+    BR.CallbackRegistry:RegisterCallback("StateChanged", RenderPublished)
 
     -- The icon of a raid buff shows what the click casts, and a hover can pick again between computes.
     BR.CallbackRegistry:RegisterCallback("ClickPickChanged", function(_, key)
@@ -2336,7 +2302,7 @@ local ReparentBuffFrames
 local function WireLoadoutFrameClick(frame)
     frame:SetScript("OnMouseUp", function(self, button)
         local db = BR.profile
-        if button == "RightButton" and db.defaults.rightClickMenu ~= false then
+        if button == "RightButton" and db.defaults.rightClickMenu then
             if BR.Config.IsCategoryClickable("loadout") then
                 BR.Display.OpenReminderMenu(self)
             end
@@ -2348,12 +2314,19 @@ local function WireLoadoutFrameClick(frame)
         BR.LoadoutActions.ApplyFix(self.key)
     end)
     -- The highlight matches the click-to-cast overlay and needs no opt-in.
-    if not frame.loadoutHighlight then
-        local highlight = frame:CreateTexture(nil, "HIGHLIGHT")
-        highlight:SetAllPoints(frame.icon)
-        highlight:SetTexCoord(TEXCOORD_INSET, 1 - TEXCOORD_INSET, TEXCOORD_INSET, 1 - TEXCOORD_INSET)
-        highlight:SetColorTexture(1, 1, 1, 0.2)
-        frame.loadoutHighlight = highlight
+    local highlight = frame:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(frame.icon)
+    highlight:SetTexCoord(TEXCOORD_INSET, 1 - TEXCOORD_INSET, TEXCOORD_INSET, 1 - TEXCOORD_INSET)
+    highlight:SetColorTexture(1, 1, 1, 0.2)
+end
+
+---@param buff BuffDef
+---@param category CategoryName
+local function AddBuffFrame(buff, category)
+    local frame = CreateBuffFrame(buff, category)
+    RegisterBuffFrame(buff.key, frame, category)
+    if category == "loadout" then
+        WireLoadoutFrameClick(frame)
     end
 end
 
@@ -2371,30 +2344,11 @@ local function InitializeFrames()
 
     for category, buffArray in pairs(BUFF_TABLES) do
         for _, buff in ipairs(buffArray) do
-            local frame = CreateBuffFrame(buff, category)
-            RegisterBuffFrame(buff.key, frame, category)
-            if category == "loadout" then
-                WireLoadoutFrameClick(frame)
-            end
+            AddBuffFrame(buff, category)
         end
     end
 
     ReparentBuffFrames()
-end
-
----Create the frame of a custom buff that the user adds at runtime.
----@param customBuff CustomBuff
-local function CreateCustomBuffFrameRuntime(customBuff)
-    if not framesReady then
-        return
-    end
-    local frame = CreateBuffFrame(customBuff, "custom")
-    RegisterBuffFrame(customBuff.key, frame, "custom")
-    if BR.SecureButtons then
-        BR.SecureButtons.UpdateActionButtons("custom")
-    end
-    -- The next render then repositions every frame.
-    ResetLayoutSignatures()
 end
 
 -- Parent each buff frame to the container of its group.
@@ -2410,9 +2364,10 @@ ReparentBuffFrames = function()
     end
 end
 
----Masque and the glow pool hold a frame and its extras until this call.
+---Masque, the glow pool and the secure sync hold a frame until this call.
 ---@param frame BuffFrame
 local function ReleaseBuffFrame(frame)
+    BR.SecureButtons.ReleaseSecureHost(frame)
     ApplyCountdown(frame, nil)
     ClearAlerts(frame)
     if masqueGroup then
@@ -2423,47 +2378,15 @@ local function ReleaseBuffFrame(frame)
     end
 end
 
----Remove the frame of a custom buff that the user deletes at runtime.
+---Remove the frame of a custom buff or a loadout rule at runtime.
 ---@param key string
-local function RemoveCustomBuffFrame(key)
+local function RemoveUserBuffFrame(key)
     local frame = buffFrames[key]
     if frame then
         ReleaseBuffFrame(frame)
-        -- Unregister the state driver before the hide.
-        if frame.clickOverlay and not InCombatLockdown() then
-            UnregisterStateDriver(frame.clickOverlay, "visibility")
-            frame.clickOverlay:EnableMouse(false)
-            frame.clickOverlay:Hide()
-            frame.clickOverlay = nil
-        end
-        if frame.actionButtons and not InCombatLockdown() then
-            for _, btn in ipairs(frame.actionButtons) do
-                UnregisterStateDriver(btn, "visibility")
-                btn:Hide()
-            end
-            frame.actionButtons = nil
-        end
-        -- The extra frames carry secure overlays too, so they must go with the frame.
-        if frame.extraFrames and not InCombatLockdown() then
-            for _, extra in ipairs(frame.extraFrames) do
-                if extra.clickOverlay then
-                    UnregisterStateDriver(extra.clickOverlay, "visibility")
-                    extra.clickOverlay:EnableMouse(false)
-                    extra.clickOverlay:Hide()
-                    extra.clickOverlay = nil
-                end
-                extra:Hide()
-            end
-            frame.extraFrames = nil
-        end
         frame:Hide()
         frame:SetParent(nil)
         UnregisterBuffFrame(key)
-        -- Drop the frame from the secure-host set only when its secure children are gone. An
-        -- in-combat deletion leaves a live overlay that the next SyncSecureButtons must hide.
-        if not InCombatLockdown() then
-            BR.SecureButtons.UnregisterSecureHost(frame)
-        end
     end
     -- The next render then reclaims the slot.
     ResetLayoutSignatures()
@@ -2477,57 +2400,31 @@ local function UpdateCustomBuffFrame(frame, customBuff)
     frame.spellIDs = customBuff.spellID
     -- The click actions read the new fields through buffDef.
     frame.buffDef = customBuff
-    if BR.SecureButtons then
-        BR.SecureButtons.UpdateActionButtons("custom")
-    end
 end
 
 ---Create, update or remove the frame of a custom buff, so that it matches the saved entry.
 ---@param key string
 local function SyncCustomBuff(key)
-    local customBuff = BR.profile.customBuffs and BR.profile.customBuffs[key]
+    local customBuff = BR.profile.customBuffs[key]
     local frame = buffFrames[key]
     if not customBuff then
-        RemoveCustomBuffFrame(key)
+        RemoveUserBuffFrame(key)
     elseif frame then
         UpdateCustomBuffFrame(frame, customBuff)
-    else
-        CreateCustomBuffFrameRuntime(customBuff)
+    elseif framesReady then
+        AddBuffFrame(customBuff, "custom")
+        ResetLayoutSignatures()
     end
-end
-
----Create the frame of a loadout rule at runtime.
----@param rule LoadoutRule
-local function CreateLoadoutRuleFrameRuntime(rule)
-    if not framesReady then
-        return
-    end
-    local frame = CreateBuffFrame(rule, "loadout")
-    RegisterBuffFrame(rule.key, frame, "loadout")
-    WireLoadoutFrameClick(frame)
-    ResetLayoutSignatures()
-end
-
----@param key string
-local function RemoveLoadoutRuleFrame(key)
-    local frame = buffFrames[key]
-    if frame then
-        ReleaseBuffFrame(frame)
-        frame:Hide()
-        frame:SetParent(nil)
-        UnregisterBuffFrame(key)
-    end
-    ResetLayoutSignatures()
 end
 
 ---Rebuild the frame of a loadout rule from its saved entry, or remove it. A new definition
 ---and icon take effect only on a new frame.
 ---@param key string
 local function SyncLoadoutRule(key)
-    RemoveLoadoutRuleFrame(key)
-    local rule = BR.profile.loadoutReminders and BR.profile.loadoutReminders[key]
-    if rule then
-        CreateLoadoutRuleFrameRuntime(rule)
+    RemoveUserBuffFrame(key)
+    local rule = BR.profile.loadoutReminders[key]
+    if rule and framesReady then
+        AddBuffFrame(rule, "loadout")
     end
 end
 
@@ -2607,12 +2504,6 @@ end)
 local function RefreshDisplay()
     ResetLayoutSignatures()
     UpdateDisplay()
-    -- The consumable pass also runs where click to cast is off, to hide the sub-icons
-    -- of a display mode change. A setting can change the right-click mode of any overlay.
-    if not InCombatLockdown() then
-        BR.SecureButtons.UpdateActionButtons("consumable")
-    end
-    BR.SecureButtons.RefreshOverlaySpells()
 end
 CallbackRegistry:RegisterCallback("DisplayRefresh", RefreshDisplay)
 
@@ -2690,6 +2581,12 @@ BR.Display.Snooze = Snooze
 BR.Display.ClearSnoozes = ClearSnoozes
 BR.Display.ToggleLock = ToggleLock
 BR.Display.IsFrameLocked = IsFrameLocked
+---The frames of the last render of a group, in screen order. A frame can be hidden since then.
+---@param groupId string
+---@return BuffFrame[]
+function BR.Display.ShownFrames(groupId)
+    return reusableGroupFrames[groupId] or NO_ENTRIES
+end
 BR.Display.SetFrameLocked = SetFrameLocked
 BR.Display.IsTestMode = IsTestModeOn
 BR.IconStyle = {
@@ -2718,27 +2615,12 @@ BR.Display.ContainerAnchor = ContainerAnchor
 BR.Display.GroupOfFrame = GroupOfFrame
 BR.Display.IconDimensions = IconDimensions
 
--- The repair macro branches on whether the repair mount can be summoned here, and
--- that answer follows the subzone. Subzone crossings are frequent, so the secure
--- rebuild waits for a changed verdict. A verdict that changes in combat still
--- lands: PLAYER_REGEN_ENABLED rebuilds every action button.
-local lastRepairMountUsable
-local function RefreshRepairAction()
-    local usable = GameContext.Equipment.IsRepairMountUsable()
-    if usable == lastRepairMountUsable then
-        return
-    end
-    lastRepairMountUsable = usable
-    BR.SecureButtons.UpdateActionButtons("utility")
-end
-
 local eventHandlers = {}
 
 eventHandlers.PLAYER_ENTERING_WORLD = function()
     DisplayFonts.Resolve()
     if not framesReady then
         InitializeFrames()
-        BR.SecureButtons.RefreshOverlaySpells()
         -- The client applies some cosmetic overrides after login, for example warlock green
         -- fire on Burning Rush. The resolve also covers a custom buff with the same spell ID.
         C_Timer.After(2, function()
@@ -2750,89 +2632,9 @@ eventHandlers.PLAYER_ENTERING_WORLD = function()
             end
         end)
     end
-    -- The first action-button setup above can scan the bags, so this clear must come after it.
+    -- A bag event can scan the bags before this event, while the item data still loads.
     GameContext.Invalidate("consumables")
-    -- An instance entry, for example a solo dungeon, can flip IsInGroup(2) without GROUP_ROSTER_UPDATE.
-    BR.SecureButtons.RefreshChatRequestMacros()
-    -- IsIndoors() still answers for the old zone while the loading screen runs, so
-    -- the repair macro waits for the zone to settle.
-    lastRepairMountUsable = nil
-    C_Timer.After(1, RefreshRepairAction)
-    -- The client can still move frames and load spells and items after the loading screen.
-    C_Timer.After(1, BR.SecureButtons.RefreshOverlaySpells)
     C_Timer.After(1.5, BR.Icons.PreFillIconCaches)
-end
-
-CallbackRegistry:RegisterCallback("RenderRequested", function(_, _, reason)
-    if reason == "zoneSettled" then
-        RefreshRepairAction()
-    end
-end)
-
--- A subzone can block mounts on its own, so the repair macro tracks both events.
-eventHandlers.ZONE_CHANGED = RefreshRepairAction
-eventHandlers.ZONE_CHANGED_INDOORS = RefreshRepairAction
-
--- The chat-request prefix follows the party, raid and instance transitions. A rebuild in
--- PreClick comes too late: the secure dispatcher can read the old macrotext and send to
--- the wrong channel.
-eventHandlers.GROUP_ROSTER_UPDATE = function()
-    BR.SecureButtons.RefreshChatRequestMacros()
-end
-eventHandlers.GROUP_FORMED = eventHandlers.GROUP_ROSTER_UPDATE
-
-eventHandlers.PLAYER_REGEN_ENABLED = function()
-    BR.SecureButtons.RefreshOverlaySpells()
-end
-
--- A ghost cannot mount, so a corpse run resolves the repair macro to the item.
-eventHandlers.PLAYER_UNGHOST = function()
-    RefreshRepairAction()
-end
-
-eventHandlers.PLAYER_SPECIALIZATION_CHANGED = function(arg1)
-    if arg1 ~= "player" then
-        return
-    end
-    BR.SecureButtons.RefreshOverlaySpells()
-    -- Spells can become available shortly after a spec swap.
-    C_Timer.After(0.5, function()
-        if not InCombatLockdown() then
-            BR.SecureButtons.RefreshOverlaySpells()
-        end
-    end)
-end
-
-eventHandlers.TRAIT_CONFIG_UPDATED = function()
-    BR.SecureButtons.RefreshOverlaySpells()
-end
-
-do
-    local overlayRefreshPending = false
-
-    local function RefreshOverlaySpellsSoon()
-        overlayRefreshPending = false
-        BR.SecureButtons.RefreshOverlaySpells()
-    end
-
-    -- A stored click action keeps its spell ID, so a newly learned rank needs a resolve.
-    -- The event comes in bursts, so one resolve covers the burst.
-    eventHandlers.SPELLS_CHANGED = function()
-        if not overlayRefreshPending then
-            overlayRefreshPending = true
-            C_Timer.After(0.2, RefreshOverlaySpellsSoon)
-        end
-    end
-end
-
-eventHandlers.BAG_UPDATE_DELAYED = function()
-    BR.SecureButtons.UpdateActionButtons("consumable")
-    BR.SecureButtons.UpdateActionButtons("utility")
-end
-
--- A newly collected repair mount changes the repair reminder's click action.
-eventHandlers.NEW_MOUNT_ADDED = function()
-    BR.SecureButtons.UpdateActionButtons("utility")
 end
 
 -- Icon sizes, borders and gaps snap to the screen pixel grid, which moves with the scale and
@@ -2859,12 +2661,7 @@ eventHandlers.UI_SCALE_CHANGED = OnPixelGridChanged
 eventHandlers.DISPLAY_SIZE_CHANGED = OnPixelGridChanged
 hooksecurefunc(UIParent, "SetScale", OnPixelGridChanged)
 
--- Click overlays sit at screen coordinates, so they do not follow an anchor frame that Edit Mode moves.
-eventHandlers.EDIT_MODE_LAYOUTS_UPDATED = function()
-    BR.SecureButtons.ScheduleSecureSync("editMode")
-end
-
-BR.Scheduler.SetEventListener(eventHandlers)
+BR.Scheduler.AddEventListener(eventHandlers)
 
 ---The Display internals that other Display files read.
 BR.Display.Internals = {
