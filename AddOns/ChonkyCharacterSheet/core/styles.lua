@@ -1120,10 +1120,10 @@ function CCS.CreateChonkyCharacterBG(isInspect)
     end
 
     local bgr, bgg, bgb, bgalpha = option("bgcolor")[1], option("bgcolor")[2], option("bgcolor")[3], option("bgcolor")[4];
+    --[[
     if option("theme") ~= "None" and CCS.Themes.enabled then
         bgr, bgg, bgb, bgalpha = unpack({0,0,0,1})
-    end
-
+    end--]]
     local borderColor = CCS.StyleColor.border
     
     if bg.SetBackdrop and bg.SetBackdropColor and bg.SetBackdropBorderColor then

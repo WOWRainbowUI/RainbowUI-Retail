@@ -7,6 +7,7 @@ CCS.tocversion = tocversion
 CCS.expansionID = GetExpansionLevel()
 local playerLevel = UnitLevel("player")
 
+CCS.OptionsVersion = 1 -- This is the Current Options Version, so we can make patches/adjustments to the profile.
 CCS.EventStats = {}
 CCS.EventStatsEnabled = false
 CCS.statsUpdatePending = false
@@ -147,6 +148,7 @@ CCS.CurrentVersion = CCS.GetCurrentVersion()
 -- Option definitions table
 ns.optionDefs = {
     -- Ignore these specific ones
+    { type="slider", cat="IGNORE", ver=bit.bor(CCS.ALL), key="optionsversion", label="", value=0, default=0, min=0, max=1000000, step=1, slots=1 },
     { type="slider", cat="IGNORE", ver=bit.bor(CCS.ALL), key="optionsheetscale", label="", value=1, default=1, min=0.5, max=1.25, step=0.05, slots=1 },
     { type="checkbox", cat="IGNORE", ver=bit.bor(CCS.ALL), key="globalprofile", label=L["GLOBAL_PROFILE"], value=true, default=true, slots=1 },
     -- Character Sheet Modules
@@ -164,7 +166,7 @@ ns.optionDefs = {
     { type="slider", cat="GENERAL", ver=bit.bor(CCS.ALL), key="sheetscale", label=L["SHEET_SCALE"], value=1, default=1, min=0.5, max=1.25, step=0.05, slots=2 },
     { type="slider", cat="GENERAL", ver=bit.bor(CCS.ALL), key="sheetscale_inspect", label=L["SHEET_SCALE_INSPECT"], value=1, default=1, min=0.5, max=1.25, step=0.1, slots=2 },
     --{ type="slider", cat="GENERAL", ver=bit.bor(CCS.ALL), key="char_item_framesize", label=L["Character Item Frame Size"], value=37, default=37, min=12, max=64, step=1, slots=2 },
-    { type="header", cat="GENERAL", ver=bit.bor(CCS.ALL), key=nil, label="", slots=2, color={1, 1, 1}, fontSize=20, fontOutline="THICKOUTLINE", justify="LEFT" },
+    --{ type="header", cat="GENERAL", ver=bit.bor(CCS.ALL), key=nil, label="", slots=2, color={1, 1, 1}, fontSize=20, fontOutline="THICKOUTLINE", justify="LEFT" },
     { type="slider", cat="GENERAL", ver=bit.bor(CCS.ALL), key="vpad", label=L["V_PAD"], value=23, default=23, min=0, max=40, step=1, slots=2 },
     { type="slider", cat="GENERAL", ver=bit.bor(CCS.ALL), key="vpad_inspect", label=L["V_PAD_INSPECT"], value=23, default=23, min=0, max=40, step=1, slots=2 },
     { type="slider", cat="GENERAL", ver=bit.bor(CCS.ALL), key="hpad", label=L["H_PAD"], value=279, default=279, min=0, max=500, step=1, slots=2 },
@@ -214,7 +216,25 @@ ns.optionDefs = {
     { type="header",   cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key=nil, label=L["THEME SETTINGS"], slots=4, color={1, 1, 1}, fontSize=18, fontOutline="THICKOUTLINE", justify="LEFT" },
     { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="theme", label=L["THEME"].." |cff33ccff("..L["THEME_WARNING"]..")|r", value="Explorer", default="Explorer", values={"None", "Explorer"}, slots=2 },
     { type="header",   cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key=nil, label="", slots=2, color={1, 1, 1}, fontSize=18, fontOutline="THICKOUTLINE", justify="LEFT" },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="char_frame_theme", label=L["Character Frame Border"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="top_tex_theme", label=L["Top Texture"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="left_tex_theme", label=L["Left Texture"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="right_tex_theme", label=L["Right Texture"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="item_frame_theme", label=L["Item Frame"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="stats_frame_theme", label=L["Stats Border"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="char_model_theme", label=L["Model Border"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="color_theme", label=L["Theme Colors"], value="Explorer", default="Explorer", values={"Explorer", "None", "Custom"}, slots=2 },
 
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL), key="bgtype", label=L["BG_TYPE"], value="Use Theme", default="Use Theme", values={"Use Theme", "Default", "Class", "Class Crest", "Race", "Midnight", "Hide"}, slots=2 },
+    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.TBC, CCS.MOP, CCS.FOREVER), key="bgtype", label=L["BG_TYPE"], value="Midnight", default="Midnight", values={"Use Theme", "Default", "Class Crest", "Race", "Midnight", "Hide"}, slots=2 },
+    { type="slider", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="modelbg_brightness", label=L["Model Brightness"], value=1.00, default=1.00, min=0.10, max=1.00, step=0.01, slots=1 },
+    { type="checkbox", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL), key="showbganimations", label=ANIMATION, value=true, default=true, slots=1 },
+    { type="color", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="bgcolor", label=L["CCS_BG_COLOR"], value={0,0,0,0.89}, default={0,0,0,0.89}, slots=1 },
+
+    --------------------------------------
+    -- Addon Theme Element Adjustments
+    --------------------------------------
+    { type="divider",  cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), slots=4 },
     { type="checkbox", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="show_char_frame", label=L["Character Frame Border"], value=true, default=true, slots=1 },
     { type="header",   cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key=nil, label="", slots=3, color={1, 1, 1}, fontSize=18, fontOutline="THICKOUTLINE", justify="LEFT" },
 
@@ -264,12 +284,7 @@ ns.optionDefs = {
     --------------------------------------
     { type="divider", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), slots=4 },
     { type="header", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key=nil, label=L["CATEGORY_CHAR-SHEET"], slots=4, color={1,1,1}, fontSize=18, fontOutline="THICKOUTLINE", justify="LEFT" },
-    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL), key="bgtype", label=L["BG_TYPE"], value="Class Crest", default="Class Crest", values={"Default", "Class", "Class Crest", "Race", "Midnight", "Hide"}, slots=2 },
-    { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.TBC, CCS.MOP, CCS.FOREVER), key="bgtype", label=L["BG_TYPE"], value="Midnight", default="Midnight", values={"Default", "Class Crest", "Race", "Midnight", "Hide"}, slots=2 },
-    { type="slider", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="modelbg_brightness", label=L["Model Brightness"], value=1.00, default=1.00, min=0.10, max=1.00, step=0.01, slots=1 },
-    { type="checkbox", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL), key="showbganimations", label=ANIMATION, value=true, default=true, slots=1 },
     { type="dropdown", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL, CCS.FOREVER), key="tabtex", label=L["Bottom Tab Texture"], value="Steel Beam", default="Steel Beam", values={"Fleur","Hammered","Iron","Onyx","Shiny","Steel Beam"}, slots=2 },
-    { type="color", cat="STYLE-COLOR", ver=bit.bor(CCS.ALL), key="bgcolor", label=L["CCS_BG_COLOR"], value={0,0,0,0.89}, default={0,0,0,0.89}, slots=1 },
     { type="checkbox", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL, CCS.FOREVER), key="skinchartabs", label=L["Skin Character Tabs"], value=true, default=true, slots=1 },
     { type="slider", cat="STYLE-COLOR", ver=bit.bor(CCS.RETAIL, CCS.FOREVER), key="tab_scale", label=L["Tab Scale"], value=1.00, default=1.00, min=0.30, max=1.50, step=0.05, slots=1 },
 

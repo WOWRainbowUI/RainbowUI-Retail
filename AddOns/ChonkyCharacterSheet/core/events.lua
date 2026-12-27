@@ -192,6 +192,13 @@ local eventHandlers = {
         if loadedAddon ~= addonName then return end
         CCS:InitSavedVariables()
         CCS:LoadOptions()
+        
+        -- Run any one-time adjustments based on the current options version.
+        local profileversion = option("optionsversion")
+        if profileversion <  CCS.OptionsVersion then
+            CCS.OptionsAdjustments(profileversion)
+        end
+        
     end),
 
     ["AVOIDANCE_UPDATE"] = {
@@ -370,7 +377,7 @@ local eventHandlers = {
             end
         end 
 
-        CCS.CurrentTheme = CCS.Themes[option("theme")] or CCS.Themes["Darkmoon Faire"]
+        CCS.CurrentTheme = CCS.GetTheme() -- CCS.Themes[option("theme")] or CCS.Themes["Darkmoon Faire"]
         
         CCS.fontname = CCS:GetOptionValue("default_font") or CCS:GetDefaultFontForLocale() or "Fonts\\FRIZQT__.TTF"
         CCS:Initialize()
