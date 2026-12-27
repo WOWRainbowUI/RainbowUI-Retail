@@ -1,4 +1,7 @@
 # Kaliel's Tracker changelog
+### 8.14.1
+- CHANGED - addon support - RareScanner 12.1.7.5
+- CHANGED - addon support - Auctionator 361
 ### 8.14.0
 - CHANGED - addon support - RareScanner 12.1.7.4
 - CHANGED - addon support - Auctionator 360

@@ -9,7 +9,7 @@ local _, KT = ...
 
 ---@class AddonAuctionator : KTmodule
 local M = KT:NewModule("AddonAuctionator")
-M.COMPATIBLE_VERSION = "360"
+M.COMPATIBLE_VERSION = "361"
 KT.AddonAuctionator = M
 
 local _DBG = function(...) if _DBG then _DBG("KT", ...) end end

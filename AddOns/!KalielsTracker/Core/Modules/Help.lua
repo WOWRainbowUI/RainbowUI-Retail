@@ -372,6 +372,11 @@ M.pages = {
 		headingSize = 26,
 		text = "|cff66ff66"..KT.TITLE.." 是由一人獨自開發與維護的。|r\n"..ebSpace.."\n"..
 
+				(cTitle.."版本 8.14.1|r\n"..
+				"- 變更 - 插件支援 - RareScanner 12.1.7.5\n"..
+				"- 變更 - 插件支援 - Auctionator 361\n"..
+				"\n")..
+
 				(cTitle.."版本 8.14.0|r\n"..
 				"- 變更 - 插件支援 - RareScanner 12.1.7.4\n"..
 				"- 變更 - 插件支援 - Auctionator 360\n"..

@@ -2,7 +2,7 @@
 --- Copyright (c) 2025-2026, Marouan Sabbagh <mar.sabbagh@gmail.com>
 --- All Rights Reserved.
 
-local name, version = "MSA-AceConfigPatcher-1.0", 4
+local name, version = "MSA-AceConfigPatcher-1.0", 5
 
 local lib = LibStub:NewLibrary(name, version)
 if not lib then return end
@@ -13,16 +13,9 @@ local aceConfigNamespaces = { "", "-ElvUI" }
 
 lib.aceOptionsPatches = lib.aceOptionsPatches or {}
 
-function lib:Ace_ApplyOptionsPatches(appName, namespace)
+function lib:Ace_ApplyOptionsPatches(appName, options)
     local patchList = lib.aceOptionsPatches[appName]
     if not patchList then return end
-
-    local ACR = LibStub("AceConfigRegistry-3.0"..namespace)
-    local options = ACR:GetOptionsTable(appName, "dialog", name)
-    if type(options) == "function" then
-        options = options()
-    end
-    if not options then return end
 
     if options._MSA_Patched then return end
     options._MSA_Patched = true
@@ -41,10 +34,10 @@ function lib:Ace_InitOptions()
     for _, namespace in ipairs(aceConfigNamespaces) do
         local ACD = LibStub("AceConfigDialog-3.0"..namespace, true)
         if ACD then
-            local bck_ACD_Open = ACD.Open
-            function ACD:Open(appName, container, ...)
-                lib:Ace_ApplyOptionsPatches(appName, namespace)
-                bck_ACD_Open(self, appName, container, ...)
+            local bck_ACD_FeedGroup = ACD.FeedGroup
+            function ACD:FeedGroup(appName, options, ...)
+                lib:Ace_ApplyOptionsPatches(appName, options)
+                bck_ACD_FeedGroup(self, appName, options, ...)
             end
         end
     end
@@ -67,7 +60,7 @@ local function GetOptionsLayout(category)
     end
 
     local page = layout:GetFrame()
-    if page.layout and page.layout.GetInitializers and page.List and page.List.ScrollBox then
+    if type(page.layout) == "table" and page.layout.GetInitializers and page.List and page.List.ScrollBox then
         return page.layout, page.List.ScrollBox
     end
 end
