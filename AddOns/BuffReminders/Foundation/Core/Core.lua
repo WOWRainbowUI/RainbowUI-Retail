@@ -58,8 +58,7 @@ BR.BuffGateSettings = {}
 
 ---@return CombatVisibility?
 function BR.BuffGateSettings.RepairCombat()
-    local defaults = BR.profile.defaults
-    return defaults and defaults.repairHideInCombat ~= false and "hideInCombat" or nil
+    return BR.profile.defaults.repairHideInCombat and "hideInCombat" or nil
 end
 
 ---@return CombatVisibility?
@@ -122,6 +121,12 @@ end
 ---@return boolean
 function BR.Client.HasPetHappiness()
     return C_PetInfo ~= nil and C_PetInfo.GetPetHappiness ~= nil
+end
+
+---Whether the player uses the Gamepad UI, which only WoW Forever has. The player can switch it at any time.
+---@return boolean
+function BR.Client.IsGamepadUIOn()
+    return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled()
 end
 
 local IsEventValid = C_EventUtils and C_EventUtils.IsEventValid
@@ -248,7 +253,7 @@ BR.Secret = {
 ---@param name string? Global frame name
 ---@return Region? frame
 function BR.ResolveAnchorFrame(name)
-    if not name or name == "" then
+    if not name then
         return nil
     end
     local frame = _G[name]
@@ -283,7 +288,7 @@ CallbackRegistry:GenerateCallbackEvents({
     "AuraTrackersRefresh", -- An aura tracker display needs a new setup
     "CustomAnchorsChanged", -- The anchor-target list of the user gained or lost a name
     "RenderRequested", -- A change needs a compute, then a render: (urgent, reason?)
-    "StateChanged", -- The reminder state or the hide reason was recomputed: (refreshMode)
+    "StateChanged", -- The reminder state or the hide reason was recomputed
     "TestModeChanged", -- Test mode turned on or off: (enabled)
     "FrameLockChanged", -- The global frame lock changed: (locked)
     "OptionsShownChanged", -- The options panel showed or hid: (shown)

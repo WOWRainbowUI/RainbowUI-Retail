@@ -78,7 +78,6 @@ local PET_SPELLS = {
     callPet = { 883, 83242, 83243, 83244, 83245 },
     stableSlots = true,
     demonFlyout = 10,
-    demonChoices = { DEMONS.imp, DEMONS.voidwalker, DEMONS.felhunter, DEMONS.sayaad },
     -- Felhunter first for its interrupt.
     demonPreference = { DEMONS.felhunter, DEMONS.imp, DEMONS.voidwalker, DEMONS.sayaad },
     felguard = DEMONS.felguard.spellID,
@@ -308,13 +307,7 @@ local BUFF_TABLES = {
                 local state, readyIn = BR.GameContext.Spells.CooldownState(20707, true)
                 return state == "ready", readyIn
             end,
-            pinnedTarget = function()
-                local pinned = BR.profile.defaults.soulstonePinnedTarget
-                if pinned and pinned ~= "" then
-                    return pinned
-                end
-                return nil
-            end,
+            pinnedTarget = "soulstonePinnedTarget",
             fallbackRole = "HEALER",
         },
     },
@@ -743,8 +736,7 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFood"],
             groupId = "delveFood",
             entryMode = function()
-                local defaults = BR.profile.defaults
-                return defaults and defaults.delveFoodTimer and "only" or nil
+                return BR.profile.defaults.delveFoodTimer and "only" or nil
             end,
             entryWindow = "delve",
             ownContentGate = "delve",

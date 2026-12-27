@@ -12,6 +12,7 @@ local SectionLayout = BR.Options.SectionLayout
 
 ---@param ctx SectionContext
 ---@param layout VerticalLayout
+---@return FontString interactionHeader
 local function Build(ctx, layout)
     local content = ctx.content
 
@@ -19,6 +20,7 @@ local function Build(ctx, layout)
 
     local Sections = BR.Options.BuffSections
     Sections.Appearance(ctx, layout)
+    Sections.Layout(ctx, layout)
     Sections.Labels(ctx, layout)
     Sections.Alerts(ctx, layout)
 
@@ -27,7 +29,7 @@ local function Build(ctx, layout)
     Sections.Visibility(ctx, layout)
     Sections.Timing(ctx, layout)
 
-    Sections.ClickToCast(ctx, layout)
+    return Sections.ClickToCast(ctx, layout)
 end
 
 BR.Options.BuffSections.AllCategories = Build

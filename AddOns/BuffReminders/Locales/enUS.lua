@@ -324,6 +324,7 @@ english["Buff.InnerFire"] = "Inner Fire"
 english["Buff.Shadowguard"] = "Shadowguard"
 english["Buff.TouchOfWeakness"] = "Touch of Weakness"
 english["Buff.ShamanImbue"] = "Shaman Imbue"
+english["Buff.MageImbueScroll"] = "Mage Imbue Scroll"
 english["Buff.SkyborneAttunement"] = "Attuned / Charged (Skyborne)"
 english["Buff.WarlockArmor"] = "Demon Skin/Armor"
 english["Buff.DetectInvisibility"] = "Detect Invisibility"
@@ -377,9 +378,6 @@ english["Tooltip.InstanceEntryReminder.Desc"] =
     "Briefly shown when entering a dungeon as a reminder to drop a Soulwell. Dismissed after casting or after 30 seconds."
 english["Tooltip.MageFood"] = "Healers Only"
 english["Tooltip.MageFood.Desc"] = "Only shown while you're playing a healer"
-english["Tooltip.TankOnly"] = "Tank Check"
-english["Tooltip.RighteousFuryTank.Desc"] =
-    "Shows only while you tank (Tank role or Main Tank). To always show it, set Show to Always in its settings."
 english["Tooltip.TankHint"] = "(tank)"
 english["Tooltip.TankTarget"] = "Tank Target"
 english["Tooltip.ThornsTank.Desc"] =
@@ -482,8 +480,47 @@ english["Dialog.DeleteGroup"] =
     'Delete group "%s"? Its categories move to Main, and its buffs go back to the group of their category.'
 
 -- ============================================================================
+-- CAST KEY
+-- ============================================================================
+english["Binding.CastNext"] = "Cast missing buffs"
+english["Binding.CastNext.Desc"] =
+    "Works only out of combat. A tap never asks for a buff in chat. To ask, hold the key and choose the icon.\n\nThe game saves this key, so every profile shares it."
+english["Binding.CastNext.Desc.Gamepad"] =
+    "A controller button keeps its normal action while no buff is missing, in combat and in menus."
+english["Binding.SecondKey"] =
+    "You bound more keys in the keybindings of the game. They work too, but you can only change them there."
+english["Binding.TakenFrom"] = "Taken from: %s"
+english["Binding.Refused"] = "The game does not allow this key."
+english["KeyDevice.Keyboard"] = "Keyboard"
+english["KeyDevice.Controller"] = "Controller"
+english["KeyPrompt.Tap"] = "Tap"
+english["KeyPrompt.Hold"] = "Hold"
+english["KeyPrompt.CastNext"] = "Cast next"
+english["KeyPrompt.Choose"] = "Choose"
+english["KeyPrompt.Move"] = "Move"
+english["KeyPrompt.Arrows"] = "Arrows"
+english["KeyPrompt.Cast"] = "Cast"
+english["KeyPrompt.Ask"] = "Ask in chat"
+english["KeyPrompt.Select"] = "Select"
+english["ControllerMenu.NotSet"] = "Not set"
+-- %s is the picture of a controller button
+english["ControllerMenu.ChooseButton"] = "Press %s to choose a button"
+english["ControllerMenu.TapHold"] = "Tap: cast next. Hold: choose one."
+english["ControllerMenu.Change"] = "Change or remove"
+english["ControllerMenu.Listening"] = "Press a controller button"
+-- %s is the picture of a controller button
+english["ControllerMenu.PressAgain"] = "Press %s again to remove it."
+-- %d is a number of seconds
+english["ControllerMenu.CancelsIn"] = "Cancels in %d"
+english["ControllerMenu.OpenAll"] = "Open all options"
+english["ControllerMenu.OpenAll.Note"] = "Needs a mouse"
+english["ControllerMenu.Combat"] = "The controller menu opens only out of combat."
+
+-- ============================================================================
 -- DISPLAY
 -- ============================================================================
+english["Display.BindController"] =
+    "Playing with a controller? Bind one button: tap it to cast missing buffs, hold it to choose one. Type |cFFFFD100/br|r to pick the button."
 english["Display.FramesLocked"] = "Frames locked."
 english["Display.FramesUnlocked"] = "Frames unlocked."
 english["Display.MinimapHidden"] = "Minimap icon hidden."
@@ -511,6 +548,8 @@ english["Sidebar.LookBehavior"] = "Look & Behavior"
 english["Externals.Title"] = "External Buffs"
 english["CombatBuffs.Title"] = "Combat Buffs"
 english["CombatBuffs.Note"] = "These buffs show only in combat."
+-- %s: the name of a saved sound that the game or another addon no longer has
+english["Sound.NotAvailable"] = "%s (not available)"
 english["Externals.Sound"] = "Sound alert"
 english["Externals.Sound.Tooltip"] =
     "Plays when a tracked buff lands on you. A change during a boss fight applies when the fight ends."
@@ -519,6 +558,8 @@ english["Externals.Sound.Link"] = "Sound"
 english["Externals.Sound.Silent"] = "Silent"
 english["Externals.Sound.Plays"] = "The game plays %s when this buff lands on you."
 english["Externals.Sound.Silenced"] = "This buff plays no sound."
+english["Externals.Sound.NotAvailable"] =
+    "This buff plays no sound, because its sound is not available. Turn on the addon that adds it, or select another sound."
 english["Externals.Sound.SilentByDefault"] = "This buff lands too often for the shared sound. Override it to add one."
 english["Externals.Sound.NoAlert"] = "No sound alert is set. Click to give this buff its own sound."
 english["Externals.Sound.Override.Desc"] =
@@ -736,8 +777,11 @@ english["Options.IconStyle.Modern"] = "Modern"
 english["Options.IconStyle.Blizzard"] = "Blizzard"
 -- The name of a label, for example "Caption".
 english["DisabledReason.TurnOnLabel"] = 'Turn on "%s" first.'
--- The name of a display mode, then the name of the section that holds the Mode option.
-english["DisabledReason.DisplayMode"] = 'Set Mode to "%s" under %s first.'
+-- The name of a display mode option, the mode, then the name of the section that holds the option.
+english["DisabledReason.DisplayMode"] = 'Set "%s" to "%s" under %s first.'
+-- A display mode option and its category, two times, then the mode.
+english["DisabledReason.NoAlternatives"] =
+    'No category shows alternatives now. Set "%s" (%s) or "%s" (%s) to "%s" first.'
 -- The name of the Use Custom Color option, then the name of the link that opens it.
 english["DisabledReason.GlowProcArt"] = 'Proc uses its own colors. Turn on "%s" under %s first.'
 english["DisabledReason.SquareIcon"] = "The icon is square. To set a width, click the chain icon between Width and Height."
@@ -808,6 +852,14 @@ english["Options.TextPositions.Badge.Desc"] = 'The quality letter of the item in
 -- OPTIONS: CLICK TO CAST
 -- ============================================================================
 english["Options.Interaction"] = "Interaction"
+english["Options.Mouse"] = "Mouse"
+english["Options.KeyboardController"] = "Keyboard & controller"
+english["Options.ShowCastKey"] = "Show the key or button on the next icon"
+english["Options.ShowCastKey.Desc"] =
+    "Off: the icon has no mark, but a tap and a hold still work. While you choose an icon, its button always shows."
+english["Options.PerCategory"] = "Per category"
+english["Options.PerCategory.Desc"] =
+    "Click to cast, the hover highlight and tooltips have a value for each category. Opens All categories."
 english["Options.TextOverlays"] = "Text & overlays"
 english["Options.ItemFilters"] = "Items"
 english["Options.Direction.Desc"] = "The way the icons of this group grow from its anchor."
@@ -826,18 +878,18 @@ english["Options.ClickToCast.Custom.Desc"] =
 english["Options.RightClickMenu"] = "Right-click: snooze and settings menu"
 english["Options.RightClickMenu.Desc"] =
     "Out of combat, right-click opens a menu to snooze or open settings. Off: right-click acts like left-click.\n\nA snooze ends at the next loading screen, or when you leave the city or inn where it started. |cFFFFD100/br snooze|r snoozes all reminders, and again shows them."
-english["Options.SubIconReveal"] = "Show alternatives"
+english["Options.SubIconReveal"] = "Alternatives appear"
 english["Options.SubIconReveal.Desc"] =
     "Small icons for the alternatives: other consumables, blessings, tracking, camp features, or the other version of a raid buff. A click uses one if Click to cast is on for the category."
-english["Options.SubIconReveal.Hover"] = "On hover"
-english["Options.RequestBuffInChat"] = "Request missing buffs in chat"
-english["Options.RequestBuffInChat.Tooltip"] = "Click a missing buff your class can't cast to ask your group for it."
+english["Options.RequestBuffInChat"] = "Left-click: ask for missing buffs in chat"
+english["Options.RequestBuffInChat.Tooltip"] =
+    "On a buff that your class can't cast. On other icons, a left-click casts, if Click to cast is on for the category."
 english["Options.ChatRequest.ResetMessages"] = "Reset messages"
 english["ChatRequests.Customize.Desc"] = "The message of each buff."
 english["ChatRequests.Messages.Custom"] = "Custom: %s"
 english["ChatRequests.DialogTitle"] = "Chat requests"
 english["ChatRequests.Restore"] = "Restore: %s"
-english["DisabledReason.ChatRequestsOff"] = 'Turn on "Request missing buffs in chat" first (General page).'
+english["DisabledReason.ChatRequestsOff"] = 'Turn on "Left-click: ask for missing buffs in chat" first (General page).'
 english["DisabledReason.NoCustomMessages"] = "No custom messages."
 -- Chat request messages
 -- EU/US translators: leave untranslated so chat messages stay in English.
@@ -872,13 +924,15 @@ english["Options.GroupCast.Free"] = "With Reagent Economy"
 english["Options.GroupCast.Always"] = "With Reagent Economy or reagents"
 english["Options.ShowDescriptionTooltips.Desc"] =
     "Shows the spell or item of the icon, or which class gives a missing buff. Not in combat."
-english["Options.TooltipModifier"] = "Tooltip key"
-english["Options.TooltipModifier.Desc"] =
-    "Tooltips show only while you hold this key. Turn them on in All categories > Interaction."
-english["Options.TooltipModifier.None"] = "None"
-english["Options.TooltipModifier.Shift"] = "Shift"
-english["Options.TooltipModifier.Ctrl"] = "Ctrl"
-english["Options.TooltipModifier.Alt"] = "Alt"
+english["Options.TooltipModifier"] = "Tooltips appear"
+english["Options.TooltipModifier.Desc"] = 'For each category with "%s" on.'
+-- A list of category names.
+english["Options.TooltipModifier.OffIn"] = "Off now: %s."
+-- The name of the tooltip option, then the scope that holds it.
+english["DisabledReason.NoTooltips"] = 'Turn on "%s" in %s first.'
+english["Options.TooltipModifier.Shift"] = "Shift + hover"
+english["Options.TooltipModifier.Ctrl"] = "Ctrl + hover"
+english["Options.TooltipModifier.Alt"] = "Alt + hover"
 english["Menu.Snooze"] = "Snooze %s"
 english["Menu.SnoozeAll"] = "Snooze all reminders"
 english["Menu.UnsnoozeAll"] = "Unsnooze all reminders"
@@ -892,9 +946,10 @@ english["Options.FelDomination.Desc"] =
 -- ============================================================================
 -- OPTIONS: PET DISPLAY
 -- ============================================================================
+english["Options.PetDisplay.Mode"] = "Other pets"
 english["Options.PetDisplay.IconOnlyDesc"] = "Shows the pet to summon"
 english["Options.PetDisplay.SubIconsDesc"] =
-    "The other pets show as small icons next to the main icon. \"Show alternatives\" on the General page sets when they show."
+    "The other pets show as small icons next to the main icon. \"Alternatives appear\" on the General page sets when they show."
 english["Options.PetDisplay.ExpandedDesc"] = "Each pet summon spell as its own icon"
 english["Options.CaptionClasses"] = "Caption for"
 
@@ -903,17 +958,21 @@ english["Options.CaptionClasses"] = "Caption for"
 -- ============================================================================
 english["Options.ShowQualityIcon"] = "Show quality icon"
 english["Options.ShowQualityIcon.Desc"] = "The crafted quality tier of the item, in the bottom-left corner."
--- The label of the icon display mode dropdown.
-english["Options.DisplayMode"] = "Mode"
-english["Options.DisplayMode.IconOnly"] = "Icon only"
+english["Options.DisplayMode.IconOnly"] = "Hidden"
 english["Options.ItemDisplay.IconOnlyDesc"] = "Shows the item with the highest count"
 english["Options.DisplayMode.SubIcons"] = "Alternative icons"
 english["Options.ItemDisplay.SubIconsDesc"] =
-    "The other items show as small icons next to the main icon. \"Show alternatives\" on the General page sets when they show."
+    "The other items show as small icons next to the main icon. \"Alternatives appear\" on the General page sets when they show."
 english["Options.DisplayMode.Expanded"] = "Expanded"
 english["Options.ItemDisplay.ExpandedDesc"] = "Each item variant as a full-sized icon"
+english["Options.ItemDisplay.Mode"] = "Other items"
 english["Options.ItemDisplay.Mode.Desc"] = "For items with several variants, like flask types."
 english["Options.SubIconSide"] = "Alternatives side"
+english["Options.SubIconSide.Desc"] = "The side of the reminder icon where the small icons of your other choices open."
+-- A list of category names.
+english["Options.SubIconSide.UsedBy"] = "Used by: %s."
+-- A list of category names.
+english["Options.SubIconSide.ClosedIn"] = "No alternatives now: %s."
 english["Options.MissingItems"] = "Show when not in bags"
 english["Options.MissingItems.Desc"] = "Shows the reminder of a consumable that you do not carry, with a gray icon."
 english["Options.MissingItems.ReadyCheck"] = "During a ready check"
@@ -1102,10 +1161,10 @@ english["BuffPanel.SleepingBagMinutes"] = "Warn at minutes left"
 english["BuffPanel.SleepingBagMinutes.Inherited"] = "Inherited"
 english["BuffPanel.SleepingBagMinutes.Desc"] =
     "The reminder shows when your Well-Rested has this many minutes left. At Inherited, the expiration warning of the category applies."
-english["BuffPanel.RighteousFuryShow"] = "Show"
-english["BuffPanel.RighteousFuryShow.Tank"] = "When tanking"
-english["BuffPanel.RighteousFuryShow.Desc"] =
-    "When tanking: only with the Tank role or a Main Tank mark. Always: solo and in any group."
+english["BuffPanel.RighteousFuryShow.Hint"] = "When to show it in each talent group."
+english["BuffPanel.RighteousFuryShow.Tank"] = "With the Tank role"
+english["BuffPanel.RighteousFuryShow.Group"] = "In any group"
+english["BuffPanel.RighteousFuryShow.Always"] = "Always, also solo"
 english["BuffPanel.MageArmor.Mage"] = "Mage Armor"
 english["BuffPanel.MageArmor.Ice"] = "Frost/Ice Armor"
 english["BuffPanel.MageArmor.Hint"] =
@@ -1523,6 +1582,9 @@ english["Component.AdjustValue.ClickHint"] = "Click the number to input a specif
 -- Dropdown menu search
 english["Component.Dropdown.NoMatch"] = "No option matches."
 
+-- Key field
+english["Component.KeyField.Listening"] = "Press a key or button (Esc cancels)"
+
 -- Disabled-control explanations
 -- The title of the disabled reason of a control with no name.
 english["Component.DisabledReason.Title"] = "Disabled"
@@ -1534,10 +1596,12 @@ english["DisabledReason.LevelingOverride"] =
 english["DisabledReason.ExpiringInCombat"] =
     '"In combat" hiding is enabled, so everything is already hidden during combat.'
 english["DisabledReason.HealthstoneThreshold"] = 'Turn on "Warn when low" first.'
+english["DisabledReason.KeybindingCombat"] = "Can't change keybindings in combat."
 english["DisabledReason.ClickToCast"] = 'Turn on "Click to cast" first.'
 
 -- Common words
 english["Common.Add"] = "Add"
+english["Common.OnHover"] = "On hover"
 english["Common.Edit"] = "Edit"
 english["Common.Export"] = "Export"
 english["Common.Import"] = "Import"

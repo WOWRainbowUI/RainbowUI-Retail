@@ -96,9 +96,9 @@ local coordPopup
 ---@class MoverTarget
 ---@field GetPosition fun(): {x: number, y: number}
 ---@field SetPosition fun(x: number, y: number)
----@field GetAnchor fun(): string?, string?
+---@field GetAnchor fun(): string?, FramePoint
 ---@field SetAnchorFrame fun(name?: string)
----@field SetAnchorPoint fun(point: string)
+---@field SetAnchorPoint fun(point: FramePoint)
 
 ---@type table<string, MoverTarget>
 local moverTargets = {}
@@ -691,7 +691,7 @@ end
 ---@param name string? Saved global frame name
 ---@return string? label nil when no anchor is set
 local function AnchorFrameLabel(name)
-    if not name or name == "" then
+    if not name then
         return nil
     end
     local desc = STATIC_BY_NAME[name]
@@ -731,7 +731,7 @@ end
 
 ---@param key string A group id, or a registered target
 ---@return string? frameName
----@return string? point
+---@return FramePoint point
 local function GetSavedAnchor(key)
     local target = moverTargets[key]
     if target then
@@ -748,8 +748,8 @@ local function PaintPopupAnchor(popup, key)
     local frameName, point = GetSavedAnchor(key)
     popup.anchorDropdown.dropdown:SetOptions(AnchorOptions(frameName))
     popup.anchorDropdown:SetValue(frameName or ANCHOR_SCREEN)
-    popup.pointDropdown:SetValue(point or "CENTER")
-    popup.pointDropdown:SetEnabled(frameName ~= nil and frameName ~= "")
+    popup.pointDropdown:SetValue(point)
+    popup.pointDropdown:SetEnabled(frameName ~= nil)
 end
 
 ---@param key string A group id, or a registered target

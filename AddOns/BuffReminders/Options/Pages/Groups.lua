@@ -395,7 +395,7 @@ local function AddAnchorRows(parent, layout, groupId, columns)
             width = columns:FieldWidth(),
             options = Components.ANCHOR_POINT_OPTIONS,
             get = function()
-                return read("anchorPoint") or "CENTER"
+                return read("anchorPoint")
             end,
             onChange = function(value)
                 BR.Config.Set("groups." .. groupId .. ".anchorPoint", value)
@@ -876,13 +876,8 @@ local function Build(content, scrollFrame)
         if not block then
             return
         end
-        scrollFrame:UpdateScrollChildRect()
         local _, _, _, _, blockY = block:GetPoint(1)
-        local target = math.max(0, math.min(scrollFrame:GetVerticalScrollRange(), PAGE_TOP_PADDING - blockY))
-        local from = scrollFrame:GetVerticalScroll()
-        Components.Tween(content, function(e)
-            scrollFrame:SetVerticalScroll(from + (target - from) * e)
-        end)
+        scrollFrame:ScrollTo(PAGE_TOP_PADDING - blockY)
     end
 
     local holder = CreateFrame("Frame", nil, content)

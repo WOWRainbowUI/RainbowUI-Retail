@@ -1,36 +1,41 @@
 # BuffReminders
 
-## [v7.5.0](https://github.com/zerbiniandrea/BuffReminders/tree/v7.5.0) (2026-12-22)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.4.0...v7.5.0) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
+## [v7.6.0](https://github.com/zerbiniandrea/BuffReminders/tree/v7.6.0) (2026-12-26)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.5.0...v7.6.0) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### New Features ✨
 
-- **Appearance:**
-  - Explain the Modern and Blizzard icon styles in their tooltip
-  - Apply the Blizzard icon style to External Buffs and Combat Buffs
-- **Groups:** make the Groups page clearer, and open Custom Anchors from a group's layout
-- **Hints:** show new players how to move and customize their reminders
-- **Layout:** set how alternative icons show, and on which side, in the Layout section
-- **Positioning:** show each box's coordinates and a Lock bar while you move reminders
-- **Retail:**
-  - **Appearance:** start new profiles with tighter icons and slightly larger text
+- **Alternatives:** set the side where alternative icons open for all categories at once
+- **Click to cast:**
+  - Add a gamepad and keyboard keybind to cast missing buffs
+  - Add an option to hide the key on the next icon
 - **WoW Forever:**
-  - **Raid-buffs:** show casters their own missing raid buffs in combat and battlegrounds
-  - **Self-buffs:** show more missing self buffs in combat and battlegrounds
-  - **Tracking:** choose which tracking reminders show in PvP
-  - **Weapon-buffs:** show missing poisons, oils and stones between battleground fights
+  - **Reagents:** turn off the low Symbol of Divinity warning by default
+  - **Righteous-fury:** set when to show the Righteous Fury reminder for each talent group
+  - **Weapon-buffs:** add a reminder for mage weapon imbue scrolls
 
 ### Bug Fixes 🐛
 
-- **Options panel:** center the sidebar buttons and align the group lines with the highlight
-- **Positioning:**
-  - Show the drag boxes above the options panel
-  - Match the Set Position window to the look of the options panel
-- **Profiles:** load older profiles with a custom look for externals or combat buffs
+- **Click to cast:**
+  - Let left clicks pass through icons that have no click action
+  - Apply click changes made in combat or test mode once it ends
+- **Sounds:** show when a selected sound is not available
+- **Test mode:** show alternative icons at their real size when icons are not square
+- **Retail:**
+  - **Loadouts:** always list the raids of the current season in the loadout reminder dialog
 - **WoW Forever:**
-  - **Battle-shout:** show the Battle Shout reminder again after you die
+  - **Self-buffs:** make clicks use the scroll or staff that you have now
+  - Show the imbue that the click casts in the shaman imbue tooltip
+
+### Performance ⚡️
+
+- Make reminder updates faster out of combat
+
+### Localization 🌐
+
+- Updated translations: zhTW
 
 ### Other Changes 🔧
 
-- 1 internal change (code cleanup, build and docs). The full changelog lists each one.
+- 22 internal changes (code cleanup, build and docs). The full changelog lists each one.
 

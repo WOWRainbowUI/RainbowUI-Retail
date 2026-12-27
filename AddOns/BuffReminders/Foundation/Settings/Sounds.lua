@@ -19,7 +19,7 @@ local ALERT_PREFIX = "blizz:"
 local ALERT_PATTERN = "^blizz:(.+)$"
 -- Shared media's silent placeholder. Its value is the number 1, not a file.
 local NONE = "None"
--- Dropdown sentinel for "no sound". A real sound name can never collide with it.
+-- "No sound". A real sound name can never collide with it.
 local NO_SOUND = "__none"
 
 local LABEL_PREFIX = "CDMSND_"
@@ -46,10 +46,10 @@ local Sounds = {
 }
 
 ---Playable value for a stored setting.
----@param value string?
+---@param value string
 ---@return string|number|nil sound A file path or a file id
 function Sounds.Resolve(value)
-    if not value or value == NONE or value == NO_SOUND then
+    if value == NO_SOUND then
         return nil
     end
     local key = value:match(ALERT_PATTERN)
@@ -61,18 +61,19 @@ function Sounds.Resolve(value)
     return LSM:Fetch("sound", value, true)
 end
 
----Display name for a stored setting.
----@param value string?
----@return string?
+---Display name for a stored setting. The name of a sound that cannot play says so.
+---@param value string
+---@return string? label nil for "no sound"
 function Sounds.Label(value)
-    if not value or value == NO_SOUND then
+    if value == NO_SOUND then
         return nil
     end
     local key = value:match(ALERT_PATTERN)
-    if not key then
-        return value
+    local name = key and (_G[LabelGlobal(key)] or key) or value
+    if not Sounds.Resolve(value) then
+        return L["Sound.NotAvailable"]:format(name)
     end
-    return _G[LabelGlobal(key)] or key
+    return name
 end
 
 ---Dropdown options: no sound, then the shared media names, then the client's own

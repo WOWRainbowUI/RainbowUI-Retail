@@ -412,10 +412,6 @@ local function CreateTracker(spec)
     local function BuildSpellIDMap()
         local enabled = BR.profile[scope].entries
         local map, entryCount = {}, 0
-        if not enabled then
-            return map, entryCount
-        end
-
         for _, entry in ipairs(Entries()) do
             if enabled[entry.key] then
                 entryCount = entryCount + 1
@@ -486,19 +482,19 @@ local function CreateTracker(spec)
     end
 
     ---The frame this display is attached to, chosen in the mover coordinate popup.
-    ---@return Region? frame, string? point nil when unset, or when the frame does not exist
+    ---@return Region? frame, FramePoint? point nil when unset, or when the frame does not exist
     local function ResolveAnchor()
         local frame = BR.ResolveAnchorFrame(BR.profile[scope].anchorFrame)
         if frame then
-            return frame, BR.profile[scope].anchorPoint or "CENTER"
+            return frame, BR.profile[scope].anchorPoint
         end
         return nil, nil
     end
 
     ---The corner of this display that meets the anchor frame's point. Growth has no
     ---centered value, so the CENTER column of the map never applies.
-    ---@param point string Anchor point on the anchor frame
-    ---@return string
+    ---@param point FramePoint Anchor point on the anchor frame
+    ---@return FramePoint
     local function SelfPoint(point)
         local map = BR.EXT_DIRECTION_ANCHORS[point]
         return map and map[BR.profile[scope].growDirection] or point
@@ -506,7 +502,7 @@ local function CreateTracker(spec)
 
     ---Where the display sits now, in the coordinates it is saved in: relative to the
     ---anchor frame when one is set, otherwise to the center of the screen.
-    ---@return number? x, number? y, string? selfPoint, table? parent, string? parentPoint
+    ---@return number? x, number? y, FramePoint? selfPoint, table? parent, FramePoint? parentPoint
     local function ComputeCoords()
         local parent, point = ResolveAnchor()
         if parent and point then
@@ -548,7 +544,7 @@ local function CreateTracker(spec)
 
     local function ApplyPosition()
         local position = BR.profile[scope].position
-        local x, y = position.x or 0, position.y or 0
+        local x, y = position.x, position.y
         local parent, point = ResolveAnchor()
         anchorFrame:ClearAllPoints()
         if parent and point then
@@ -556,7 +552,7 @@ local function CreateTracker(spec)
         else
             -- Older saves carry the screen point the drag left behind, so it still
             -- drives both sides of the anchor.
-            local screenPoint = position.point or "CENTER"
+            local screenPoint = position.point
             anchorFrame:SetPoint(screenPoint, UIParent, screenPoint, x, y)
         end
     end

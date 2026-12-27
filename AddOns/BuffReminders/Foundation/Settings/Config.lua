@@ -43,6 +43,7 @@ local RootSettings = {
     petPassiveOnlyInCombat = "VisibilityRefresh",
     bronzeHideInCombat = "VisibilityRefresh",
     druidIgnoreTravelForm = "DisplayRefresh", -- recompute wrong-form state, then render
+    showCastKey = "DisplayRefresh",
     requestBuffInChat = "DisplayRefresh", -- A request reminder shows only while requests are on
 }
 
@@ -259,6 +260,7 @@ local DefaultSettingKeys = {
     tooltipModifier = false, -- Read at hover time
     rightClickMenu = "DisplayRefresh", -- Re-wires the type2 attribute of the click overlays
     subIconReveal = "DisplayRefresh",
+    subIconSide = "LayoutRefresh",
     hideLegacyConsumables = "DisplayRefresh",
     preferReusableRunes = "DisplayRefresh",
     ignoredConsumableItems = "DisplayRefresh",
@@ -280,11 +282,17 @@ local DefaultSettingKeys = {
     battleShoutWithoutRage = "DisplayRefresh",
     battleShoutSeconds = "DisplayRefresh",
     sleepingBagSeconds = "DisplayRefresh",
-    righteousFuryShow = "DisplayRefresh",
     -- Font, global only
     fontFace = "VisualsRefresh",
     textOutline = "VisualsRefresh",
     slugOutline = "VisualsRefresh",
+}
+
+-- Tables of one value per key (path = defaults.{table}.{key})
+local DefaultTableKeys = {
+    reagentThresholds = true, -- A nil value restores the reagent default
+    petLabelClasses = true, -- A nil value shows the label
+    righteousFuryShow = true,
 }
 
 -- Choice grids (path = defaults.{grid}.{row}.{choice})
@@ -360,12 +368,7 @@ local function ValidatePath(segments)
             end
             return false, nil
         end
-        -- defaults.reagentThresholds.<reagent>. A nil value restores the reagent default.
-        if segments[2] == "reagentThresholds" and #segments == 3 then
-            return true, "DisplayRefresh"
-        end
-        -- defaults.petLabelClasses.<class>. A nil value shows the label.
-        if segments[2] == "petLabelClasses" and #segments == 3 then
+        if DefaultTableKeys[segments[2]] and #segments == 3 then
             return true, "DisplayRefresh"
         end
         -- defaults.<grid>.<row>.<choice>
@@ -642,13 +645,16 @@ end
 
 ---True when a category value of the key falls back to the global default. The custom and loadout
 ---categories have no content visibility and no ready check choice. A category inherits no key of a
----label that its icons never draw.
+---label that its icons never draw, and no side of alternatives that they never open.
 ---@param category CategoryName
 ---@param key string A setting key, or a key from BR.Config.VisibilityKey
 ---@return boolean
 function BR.Config.IsInheritedKey(category, key)
     if key == "showOnlyOnReadyCheck" or BR.Config.ParseVisibilityKey(key) then
         return not BR.CATEGORIES[category].userAuthored
+    end
+    if key == "subIconSide" and not BR.CATEGORIES[category].opensRow then
+        return false
     end
     if not BR.TextPositions.UsesKey(category, key) then
         return false
@@ -673,11 +679,28 @@ function BR.Config.GetCategorySetting(category, key)
     return db.defaults[key]
 end
 
+---Whether the chosen text outline can draw smooth. The client draws a MONOCHROME outline only rasterized.
+---@return boolean
+function BR.Config.CanSmoothOutline()
+    local outline = BR.profile.defaults.textOutline
+    return outline == "OUTLINE" or outline == "THICKOUTLINE"
+end
+
 ---Whether the click-to-cast setting of a category is on.
 ---@param category CategoryName
 ---@return boolean
 function BR.Config.IsCategoryClickable(category)
     return BR.Config.GetCategorySetting(category, "clickable") == true
+end
+
+---Whether the icons of a category show a tooltip on hover.
+---@param category? CategoryName
+---@return boolean
+function BR.Config.ShowsTooltips(category)
+    if not category or BR.CATEGORIES[category].ownsClicks then
+        return false
+    end
+    return BR.Config.GetCategorySetting(category, "showDescriptionTooltips") == true
 end
 
 ---Whether the display mode of a category shows its items as a row of sub-icons.
