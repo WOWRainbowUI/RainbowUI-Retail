@@ -726,6 +726,9 @@ addonTable.Designer.DesignWidgets = {
       align = "CENTER",
       shorten = "NONE",
       truncate = false,
+      value = "completed",
+      count = true,
+      percent = true,
     },
   },
   {
@@ -758,6 +761,18 @@ addonTable.Designer.DesignWidgets = {
       scale = 1 * 0.9,
       layer = 3,
       asset = "normal/quest-blizzard",
+      color = GetColor("ffffff"),
+      anchor = {"TOPLEFT", -140, 50},
+    },
+  },
+  {
+    name = addonTable.Locales.QUEST_KIND,
+    kind = "markers",
+    default = {
+      kind = "questKind",
+      scale = 1,
+      layer = 3,
+      asset = "quest-kind",
       color = GetColor("ffffff"),
       anchor = {"TOPLEFT", -140, 50},
     },

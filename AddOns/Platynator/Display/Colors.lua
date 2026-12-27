@@ -295,17 +295,22 @@ function addonTable.Display.GetColor(settings, state, unit)
         end
       end
     elseif s.kind == "quest" then
-      if #addonTable.Display.Utilities.GetQuestInfo(unit) > 0 then
-        if IsNeutral(unit) then
-          table.insert(colorQueue, {color = s.colors.neutral})
-          break
-        elseif UnitIsFriend("player", unit) then
-          table.insert(colorQueue, {color = s.colors.friendly})
-          break
-        else
-          table.insert(colorQueue, {color = s.colors.hostile})
+      local hit = false
+      for _, info in ipairs(addonTable.Display.Utilities.GetQuestInfo(unit)) do
+        if s.count and info.type == "count" or s.percent and info.type == "percent" then
+          hit = true
+          if IsNeutral(unit) then
+            table.insert(colorQueue, {color = s.colors.neutral})
+          elseif UnitIsFriend("player", unit) then
+            table.insert(colorQueue, {color = s.colors.friendly})
+          else
+            table.insert(colorQueue, {color = s.colors.hostile})
+          end
           break
         end
+      end
+      if hit then
+        break
       end
     elseif s.kind == "guild" then
       if UnitIsPlayer(unit) and UnitIsInMyGuild(unit) then

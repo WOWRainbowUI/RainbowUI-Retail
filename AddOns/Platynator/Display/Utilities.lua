@@ -277,6 +277,7 @@ if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
     [Enum.TooltipDataLineType.QuestTitle] = true,
     [Enum.TooltipDataLineType.QuestPlayer] = true,
   }
+  local killQuestPattern = "^" .. QUEST_MONSTERS_KILLED:gsub("%%%d%$[ds]", ".*"):gsub("%%[ds]", ".*") .. "$"
   local playerName = UnitName("player")
   local playerGUID = UnitGUID("player")
 
@@ -300,11 +301,12 @@ if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
         if not ignoreUntilTitle and l.type == Enum.TooltipDataLineType.QuestObjective then
           local count1, count2 = l.leftText:match("(%d+)%/(%d+)")
           if count1 ~= count2 then
-            table.insert(data, count1 .. "/" .. count2)
+            local isKill = l.leftText:match(killQuestPattern) ~= nil
+            table.insert(data, {type = "count", current = tonumber(count1), total = tonumber(count2), isKill = isKill, isAcquire = not isKill})
           end
           local percent = l.leftText:match("(%d+)%%")
           if percent and percent ~= "100" then
-            table.insert(data, percent .. "%")
+            table.insert(data, {type = "percent", current = tonumber(percent)})
           end
         elseif l.type == Enum.TooltipDataLineType.QuestTitle then
           ignoreUntilTitle = false

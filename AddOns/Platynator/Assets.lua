@@ -93,6 +93,8 @@ addonTable.Assets.Markers = {
   ["boss-skull"] = {file = "Interface/AddOns/Platynator/Assets/Special/Markers/boss-skull.png", width = 150, height = 150, tag = "boss", text = "Skull"},
   ["boss-vignette"] = {file = "Interface/AddOns/Platynator/Assets/Special/Markers/boss-vignette.png", width = 150, height = 150, tag = "boss", text = "Vignette"},
   ["boss-torghast"] = {file = "Interface/AddOns/Platynator/Assets/Special/Markers/boss-torghast.png", width = 150, height = 150, tag = "boss", text = "Torghast"},
+
+  ["quest-kind"] = {file = "Interface/AddOns/Platynator/Assets/Special/Markers/quest-kill.png", width = 150, height = 150, tag = "questKind", text = "Default"},
 }
 
 addonTable.Assets.SpecialBars = {

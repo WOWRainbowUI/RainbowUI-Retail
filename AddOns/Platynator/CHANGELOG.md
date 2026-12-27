@@ -1,8 +1,7 @@
 # Platynator
 
-## [558](https://github.com/TheMouseNest/Platynator/tree/558) (2026-12-22)
-[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/557...558) 
+## [560](https://github.com/TheMouseNest/Platynator/tree/560) (2026-12-26)
+[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/559...560) 
 
-- PTR 12.2.0: More fixes  
-- Midnight PTR 12.2.0: Fix errors  
-- Forever: Add missing "Spell Lock" interrupt spell rank  
+- Cleanup  
+- Modern: Fix aura anchoring  

@@ -934,6 +934,47 @@ local function UpgradeDesignv35(design)
   end
 end
 
+local function UpgradeDesignv36(design)
+  for _, text in ipairs(design.texts) do
+    if text.kind == "quest" then
+      text.value = "completed"
+      text.count = true
+      text.percent = true
+    end
+  end
+end
+
+local function UpgradeDesignv37(design)
+  local function UpdateAutoColorsv37(autoColors, alpha)
+    for _, ac in ipairs(autoColors) do
+      if ac.kind == "quest" then
+        ac.count = true
+        ac.percent = true
+      end
+    end
+  end
+  for _, bar in ipairs(design.bars) do
+    if bar.autoColors then
+      UpdateAutoColorsv37(bar.autoColors)
+    end
+  end
+  for _, bar in ipairs(design.specialBars) do
+    if bar.autoColors then
+      UpdateAutoColorsv37(bar.autoColors)
+    end
+  end
+  for _, text in ipairs(design.texts) do
+    if text.autoColors then
+      UpdateAutoColorsv37(text.autoColors)
+    end
+  end
+  for _, highlight in ipairs(design.highlights) do
+    if highlight.autoColors then
+      UpdateAutoColorsv37(highlight.autoColors, 1)
+    end
+  end
+end
+
 local designUpgrades = {
   UpgradeDesignv1,
   UpgradeDesignv2,
@@ -972,6 +1013,8 @@ local designUpgrades = {
   UpgradeDesignv34,
   UpgradeDesignv33, -- rerun
   UpgradeDesignv35,
+  UpgradeDesignv36,
+  UpgradeDesignv37,
 }
 
 function addonTable.Core.UpgradeDesign(design)

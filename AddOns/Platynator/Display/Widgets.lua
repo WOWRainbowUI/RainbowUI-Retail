@@ -7,17 +7,53 @@ local SmartSize = addonTable.Constants.IsPixelPerfectPlus and UIParent.SetSize o
 local SmartPoint = addonTable.Constants.IsPixelPerfectPlus and UIParent.SetPoint or PixelUtil.SetPoint
 local SmartConvert = addonTable.Constants.IsPixelPerfectPlus and function(a) return a end or PixelUtil.ConvertPixelsToUIForRegion
 
-function addonTable.Display.ApplyAnchor(frame, anchor, scale)
+local template = addonTable.Constants.IsSecretsActive and "DisableUntrustedLayoutScriptsTemplate" or nil
+
+local function IsSameSingleAxis(point1, point2)
+  if point1 == "LEFT" or point1 == "RIGHT" then
+    return point2 == "LEFT" or point2 == "RIGHT"
+  elseif point1 == "TOP" or point1 == "BOTTOM" then
+    return point2 == "TOP" or point2 == "BOTTOM"
+  end
+  return false
+end
+
+function addonTable.Display.ApplyAnchor(frame, anchor, scale, mapping)
   scale = scale or 1
   frame:ClearAllPoints()
-  if #anchor == 0 then
-    frame:SetPoint("CENTER")
-  elseif #anchor == 3 then
-    SmartPoint(frame, anchor[1], frame:GetParent(), "CENTER", anchor[2] * scale, anchor[3] * scale)
-  elseif #anchor == 2 then
-    SmartPoint(frame, "CENTER", frame:GetParent(), "CENTER", anchor[1] * scale, anchor[2] * scale)
-  elseif #anchor == 1 then
-    frame:SetPoint(anchor[1], frame:GetParent(), "CENTER")
+  if anchor.isRelative then
+    local target = mapping[anchor.relativeKind][anchor.relativeIndex]
+    local xOffset, yOffset = 0, 0
+    local anchor1 = anchor[1]
+    local anchor2 = anchor[2]
+    if anchor.relativeKind == "auras" and not IsSameSingleAxis(target.details.anchor[1], anchor[1]) then
+      local dim = (20 * target.details.height * target.details.scale) / 2
+      if anchor[1] == "LEFT" or anchor[1] == "RIGHT" then
+        yOffset = dim
+        anchor2 = "BOTTOM" .. anchor2
+      elseif anchor[1] == "TOP" or anchor[1] == "BOTTOM" then
+        xOffset = dim
+        anchor2 = anchor2 .. "LEFT"
+      else
+        yOffset = dim
+        xOffset = dim
+        anchor2 = "BOTTOMLEFT"
+      end
+    end
+    if target.GetAnchorTarget then
+      target = target:GetAnchorTarget()
+    end
+    SmartPoint(frame, anchor1, target, anchor2, (anchor[3] + xOffset) * scale, (anchor[4] + yOffset) * scale)
+  else
+    if #anchor == 0 then
+      frame:SetPoint("CENTER")
+    elseif #anchor == 3 then
+      SmartPoint(frame, anchor[1], frame:GetParent(), "CENTER", anchor[2] * scale, anchor[3] * scale)
+    elseif #anchor == 2 then
+      SmartPoint(frame, "CENTER", frame:GetParent(), "CENTER", anchor[1] * scale, anchor[2] * scale)
+    elseif #anchor == 1 then
+      frame:SetPoint(anchor[1], frame:GetParent(), "CENTER")
+    end
   end
 end
 
@@ -106,7 +142,6 @@ local function SizeBar(frame, details)
 end
 
 local function AnchorBar(frame, details)
-  ApplyAnchor(frame, frame.details.anchor)
   if frame.marker:IsShown() then
     SmartPoint(frame.marker, "RIGHT", frame.statusBar:GetStatusBarTexture(), "RIGHT", details.scale * frame.lowerScale * frame.marker.rawOffset, 0)
     SmartPoint(frame.edgeMask, "RIGHT", frame.statusBar:GetStatusBarTexture(), "RIGHT", details.scale * frame.marker.rawOffset + 1, 0)
@@ -374,9 +409,9 @@ function addonTable.Display.GetHealthBar(frame, parent)
     end
     if not frame.auras[kind] then
       frame.auras[kind] = {textures = {}}
-      frame.auras[kind].maskWrapper = CreateFrame("Frame", nil, frame, "DisableUntrustedLayoutScriptsTemplate")
+      frame.auras[kind].maskWrapper = CreateFrame("Frame", nil, frame, template)
       frame.auras[kind].maskWrapper:SetAllPoints()
-      frame.auras[kind].pillar = CreateFrame("Frame", nil, frame, "DisableUntrustedLayoutScriptsTemplate")
+      frame.auras[kind].pillar = CreateFrame("Frame", nil, frame, template)
     end
     frame.auras[kind].active = true
     local foreground = LSM:Fetch("statusbar", frame.details.foreground.asset, true) or LSM:Fetch("statusbar", "MM: Solid White")
@@ -636,7 +671,6 @@ function addonTable.Display.GetPower(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
@@ -800,7 +834,6 @@ function addonTable.Display.GetHighlight(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
@@ -898,7 +931,6 @@ function addonTable.Display.GetAnimatedBorderHighlight(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
@@ -964,7 +996,6 @@ function addonTable.Display.GetFlashingHighlight(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
@@ -1059,7 +1090,6 @@ function addonTable.Display.GetBorderedHighlight(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
@@ -1181,6 +1211,8 @@ function addonTable.Display.GetMarker(frame, parent)
 
     if details.kind == "quest" then
       Mixin(frame, addonTable.Display.QuestMarkerMixin)
+    elseif details.kind == "questKind" then
+      Mixin(frame, addonTable.Display.QuestKindMarkerMixin)
     elseif details.kind == "cannotInterrupt" then
       Mixin(frame, addonTable.Display.CannotInterruptMarkerMixin)
     elseif details.kind == "elite" then
@@ -1211,7 +1243,6 @@ function addonTable.Display.GetMarker(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
     if frame.PostApplyAnchor then
       frame:PostApplyAnchor()
     end
@@ -1308,10 +1339,13 @@ function addonTable.Display.GetText(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
+  end
+
+  function frame:GetAnchorTarget()
+    return self.text
   end
 
   return frame
@@ -1392,9 +1426,6 @@ function addonTable.Display.GetHealthFillText(frame, parent)
 
     frame.absorb:SetShown(details.absorb.applyColor)
 
-    frame.maskAbsorb:SetFrameLevel(frame:GetFrameLevel() + 2)
-    frame.mask:SetFrameLevel(frame:GetFrameLevel() + 3)
-
     if details.kind == "healthFillText" then
       Mixin(frame, addonTable.Display.HealthFillTextBarMixin)
     else
@@ -1409,28 +1440,36 @@ function addonTable.Display.GetHealthFillText(frame, parent)
   end
 
   function frame:ApplyAnchor()
-    ApplyAnchor(frame, frame.details.anchor)
   end
 
   function frame:ApplySize()
+  end
+
+  function frame:ApplyFrameLevels()
+    frame.maskAbsorb:SetFrameLevel(frame:GetFrameLevel() + 2)
+    frame.mask:SetFrameLevel(frame:GetFrameLevel() + 4)
+  end
+
+  function frame:GetAnchorTarget()
+    return self.foreground
   end
 
   return frame
 end
 
 local livePools = {
-  healthBars = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetHealthBar),
-  healthFillTextSpecialBars = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetHealthFillText),
-  castBars = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetCastBar),
-  energyBars = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetEnergyBar),
-  texts = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetText),
-  powerSpecialBars = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetPower),
-  highlights = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetHighlight),
-  animatedBorderHighlights = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetAnimatedBorderHighlight),
-  flashingHighlights = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetFlashingHighlight),
-  fixedBorderedHighlights = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetBorderedHighlight),
-  aurasHighlights = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetAuraHighlight),
-  markers = CreateFramePool("Frame", UIParent, nil, nil, false, addonTable.Display.GetMarker),
+  healthBars = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetHealthBar),
+  healthFillTextSpecialBars = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetHealthFillText),
+  castBars = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetCastBar),
+  energyBars = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetEnergyBar),
+  texts = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetText),
+  powerSpecialBars = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetPower),
+  highlights = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetHighlight),
+  animatedBorderHighlights = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetAnimatedBorderHighlight),
+  flashingHighlights = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetFlashingHighlight),
+  fixedBorderedHighlights = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetBorderedHighlight),
+  aurasHighlights = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetAuraHighlight),
+  markers = CreateFramePool("Frame", UIParent, template, nil, false, addonTable.Display.GetMarker),
 }
 
 local editorPools = {
@@ -1459,12 +1498,22 @@ function addonTable.Display.LayerWidgets(widgets)
   end
 end
 
-function addonTable.Display.GetWidgets(design, parent, isEditor)
+function addonTable.Display.GetWidgets(design, parent, isEditor, auras)
   local widgets = {}
 
+
   local pools = isEditor and editorPools or livePools
+  local mapping = {}
+
+  mapping.auras = {}
+  for index, kindDetails in ipairs(design.auras) do
+    table.insert(mapping.auras, auras[kindDetails.kind])
+    auras[kindDetails.kind].kind = "auras"
+    auras[kindDetails.kind].kindIndex = index
+  end
 
   for _, kindDetails in ipairs(addonTable.Constants.WidgetsInitializationOrder) do
+    mapping[kindDetails[1]] = {}
     local key, capitalized = kindDetails[1], kindDetails[2]
     for index, details in ipairs(design[key]) do
       local w
@@ -1477,13 +1526,14 @@ function addonTable.Display.GetWidgets(design, parent, isEditor)
       end
 
       w:SetParent(parent)
+      w:SetCollapsesLayout(true)
       w:Show()
       w:SetFrameStrata("MEDIUM")
       w.frameLevel = layerStep * details.layer + index * 10
       w:Init(details)
       w.kind = key
       w.kindIndex = index
-      w.attachments = nil
+      table.insert(mapping[kindDetails[1]], w)
       table.insert(widgets, w)
     end
   end
@@ -1498,16 +1548,18 @@ function addonTable.Display.GetWidgets(design, parent, isEditor)
       w:SetScript("OnShow", function()
         if w.pixelPerfectRequired and w.unit then
           w.pixelPerfectRequired = nil
+          ApplyAnchor(w, w.details.anchor, nil, mapping)
           w:ApplyAnchor()
           w:ApplySize()
         end
       end)
     end
+    ApplyAnchor(w, w.details.anchor, nil, mapping)
     w:ApplyAnchor()
     w:ApplySize()
   end
 
-  return widgets
+  return widgets, mapping
 end
 
 function addonTable.Display.ReleaseWidgets(widgets, isEditor)

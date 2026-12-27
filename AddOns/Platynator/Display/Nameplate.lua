@@ -14,18 +14,24 @@ function addonTable.Display.NameplateMixin:OnLoad()
   self.SoftTargetIcon:SetPoint("BOTTOM", self, "TOP", -1, 24)
   self.SoftTargetIcon:Hide()
 
-  self.BuffDisplay = CreateFrame("Frame", nil, self)
-  self.BuffDisplay:SetSize(10, 10)
-  self.BuffDisplay:SetFrameStrata("MEDIUM")
-  self.BuffDisplay:SetFlattensRenderLayers(true)
-  self.DebuffDisplay = CreateFrame("Frame", nil, self)
-  self.DebuffDisplay:SetSize(10, 10)
-  self.DebuffDisplay:SetFrameStrata("MEDIUM")
-  self.DebuffDisplay:SetFlattensRenderLayers(true)
-  self.CrowdControlDisplay = CreateFrame("Frame", nil, self)
-  self.CrowdControlDisplay:SetSize(10, 10)
-  self.CrowdControlDisplay:SetFrameStrata("MEDIUM")
-  self.CrowdControlDisplay:SetFlattensRenderLayers(true)
+  if not addonTable.Constants.IsSecretsActive then
+    self.BuffDisplay = CreateFrame("Frame", nil, self)
+    self.BuffDisplay:SetSize(10, 10)
+    self.BuffDisplay:SetFrameStrata("MEDIUM")
+    self.BuffDisplay:SetFlattensRenderLayers(true)
+    self.DebuffDisplay = CreateFrame("Frame", nil, self)
+    self.DebuffDisplay:SetSize(10, 10)
+    self.DebuffDisplay:SetFrameStrata("MEDIUM")
+    self.DebuffDisplay:SetFlattensRenderLayers(true)
+    self.CrowdControlDisplay = CreateFrame("Frame", nil, self)
+    self.CrowdControlDisplay:SetSize(10, 10)
+    self.CrowdControlDisplay:SetFrameStrata("MEDIUM")
+    self.CrowdControlDisplay:SetFlattensRenderLayers(true)
+  else
+    self.BuffDisplay = CreateFrame("Frame", nil, self, "DisableUntrustedLayoutScriptsTemplate")
+    self.DebuffDisplay = CreateFrame("Frame", nil, self, "DisableUntrustedLayoutScriptsTemplate")
+    self.CrowdControlDisplay = CreateFrame("Frame", nil, self, "DisableUntrustedLayoutScriptsTemplate")
+  end
 
   if addonTable.Constants.IsPixelPerfectPlus then
     self.DebuffDisplay:SetRoundLayoutToNearestPixel(true)
@@ -89,12 +95,7 @@ function addonTable.Display.NameplateMixin:ApplyPixelPerfectSizing(force)
   if self:ShouldNotSize() and not force then
     return
   end
-  if addonTable.Constants.IsPixelPerfectPlus then
-    for _, w in ipairs(self.widgets) do
-      w:ApplyAnchor()
-      w:ApplySize()
-    end
-  else
+  if not addonTable.Constants.IsPixelPerfectPlus then
     for _, w in ipairs(self.widgets) do
       if w:IsShown() then
         w.pixelPerfectRequired = nil
@@ -105,8 +106,8 @@ function addonTable.Display.NameplateMixin:ApplyPixelPerfectSizing(force)
       end
     end
   end
-  if self.aurasInfo then
-    self:AnchorAuras(self.aurasInfo)
+  if self.aurasInfo and not addonTable.Constants.IsSecretsActive then
+    self:AnchorAurasLegacy(self.aurasInfo, self.mapping)
   end
   self.lastScale = self:GetEffectiveScale()
 end
@@ -120,12 +121,12 @@ function addonTable.Display.NameplateMixin:InitializeWidgets(design, scaleOffset
   self.unit = nil
   self:UpdateVisual()
 
+  local mapping
   if self.widgets then
     addonTable.Display.ReleaseWidgets(self.widgets)
     self.AurasManager:ReleaseSlots()
     self.widgets = nil
   end
-  self.widgets = addonTable.Display.GetWidgets(design, self)
 
   local auras = design.auras
   local designInfo = {}
@@ -133,9 +134,27 @@ function addonTable.Display.NameplateMixin:InitializeWidgets(design, scaleOffset
     designInfo[a.kind] = a
   end
   self.aurasInfo = designInfo
-  self:AnchorAuras(designInfo)
+
+  local auraFrames
+  if addonTable.Constants.IsSecretsActive then
+    auraFrames = self.AurasManager
+    self.AurasManager:AssignDetails(self, self.aurasInfo)
+  else
+    auraFrames = {
+      buffs = self.BuffDisplay,
+      debuffs = self.DebuffDisplay,
+      crowdControl = self.CrowdControlDisplay,
+    }
+    for key, details in pairs(self.aurasInfo) do
+      auraFrames[key].details = details
+    end
+  end
+
+  self.widgets, mapping = addonTable.Display.GetWidgets(design, self, false, auraFrames)
+
   if not addonTable.Constants.IsSecretsActive then
     addonTable.Display.InitializeWidgetsLegacyAuras(self, designInfo)
+    self.mapping = mapping
   else
     for _, w in ipairs(self.widgets) do
       if w.InstallAuras then
@@ -145,6 +164,7 @@ function addonTable.Display.NameplateMixin:InitializeWidgets(design, scaleOffset
 
     self.AurasManager:InitializeWidgets(self, designInfo)
   end
+  self:AnchorAuras(designInfo, mapping)
 
   if self:GetScript("OnSizeChanged") == nil and not addonTable.Constants.IsPixelPerfectPlus then
     self:SetScript("OnSizeChanged", self.OnSizeChanged)
@@ -281,7 +301,7 @@ end
 
 local SmartSize = addonTable.Constants.IsPixelPerfectPlus and UIParent.SetSize or PixelUtil.SetSize
 
-function addonTable.Display.NameplateMixin:AnchorAuras(designInfo)
+function addonTable.Display.NameplateMixin:AnchorAuras(designInfo, mapping)
   self.DebuffDisplay.enabled = false
   self.BuffDisplay.enabled = false
   self.CrowdControlDisplay.enabled = false
@@ -292,7 +312,7 @@ function addonTable.Display.NameplateMixin:AnchorAuras(designInfo)
     self.DebuffDisplay:SetFrameLevel(addonTable.Constants.LayerFrameLevelStep * designInfo.debuffs.layer + 450)
     self.DebuffDisplay.details = designInfo.debuffs
     SmartSize(self.DebuffDisplay, defaultSize * designInfo.debuffs.scale, defaultSize * designInfo.debuffs.scale * designInfo.debuffs.height)
-    addonTable.Display.ApplyAnchor(self.DebuffDisplay, designInfo.debuffs.anchor)
+    addonTable.Display.ApplyAnchor(self.DebuffDisplay, designInfo.debuffs.anchor, nil, mapping)
   end
   if designInfo.buffs then
     self.BuffDisplay.enabled = true
@@ -300,7 +320,7 @@ function addonTable.Display.NameplateMixin:AnchorAuras(designInfo)
     self.BuffDisplay:SetFrameLevel(addonTable.Constants.LayerFrameLevelStep * designInfo.buffs.layer + 450 + 10)
     self.BuffDisplay.details = designInfo.buffs
     SmartSize(self.BuffDisplay, defaultSize * designInfo.buffs.scale, defaultSize * designInfo.buffs.scale * designInfo.buffs.height)
-    addonTable.Display.ApplyAnchor(self.BuffDisplay, designInfo.buffs.anchor)
+    addonTable.Display.ApplyAnchor(self.BuffDisplay, designInfo.buffs.anchor, nil, mapping)
   end
   if designInfo.crowdControl then
     self.CrowdControlDisplay.enabled = true
@@ -308,7 +328,7 @@ function addonTable.Display.NameplateMixin:AnchorAuras(designInfo)
     self.CrowdControlDisplay:SetFrameLevel(addonTable.Constants.LayerFrameLevelStep * designInfo.crowdControl.layer + 450 + 20)
     self.CrowdControlDisplay.details = designInfo.crowdControl
     SmartSize(self.CrowdControlDisplay, defaultSize * designInfo.crowdControl.scale, defaultSize * designInfo.crowdControl.scale * designInfo.crowdControl.height)
-    addonTable.Display.ApplyAnchor(self.CrowdControlDisplay, designInfo.crowdControl.anchor)
+    addonTable.Display.ApplyAnchor(self.CrowdControlDisplay, designInfo.crowdControl.anchor, nil, mapping)
   end
 end
 
