@@ -17,9 +17,8 @@ You should have received a copy of the GNU General Public License
 along with CustomTutorials. If not, see <http://www.gnu.org/licenses/>.
 --]]
 
-local Lib = LibStub:NewLibrary('CustomTutorials-2.1', 15)
+local Lib = LibStub:NewLibrary('CustomTutorials-2.1', 19)
 if Lib then
-	Lib.NewFrame, Lib.NewButton, Lib.UpdateFrame = nil
 	Lib.numFrames = Lib.numFrames or 1
 	Lib.frames = Lib.frames or {}
 else
@@ -27,11 +26,10 @@ else
 end
 
 local Embeds = {'RegisterTutorials', 'TriggerTutorial', 'ResetTutorials', 'GetTutorials'}
-local ButtonTextures = 'Interface\\Buttons\\UI-SpellbookIcon-%sPage-%s'
-local Frames = Lib.frames
+local IsClassic = WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and WOW_PROJECT_ID ~= 18
 
 
---[[ Internal API ]]--
+--[[ Internal Logic ]]--
 
 local function UpdateFrame(frame, i)
 	local data = frame.data[i]
@@ -44,53 +42,93 @@ local function UpdateFrame(frame, i)
 		frame.data.onShow(frame.data, i)
 	end
 
-	-- Frame
-	local title = frame.TitleText or frame.TitleContainer.TitleText
-	title:SetText(data.title or frame.data.title)
+	-- Text
+	local widget = data.frame
+	local textY = data.textY or 20
+	local width = data.size and data.size[1] or max(350, (widget and widget:GetWidth() or 0) + 24)
 
-	frame.text:SetPoint('BOTTOM', frame, 0, (data.textY or 20) + 30)
-	frame.text:SetWidth(frame:GetWidth() - (data.textX or 30) * 2)
-	frame.text:SetText(data.text)
-
-	frame:ClearAllPoints()
-	frame:SetPoint(data.point or 'CENTER', data.anchor or UIParent, data.relPoint or data.point or 'CENTER', data.x or 0, data.y or 0)
-	frame:SetHeight((data.height or data.image and 220 or 100) + (data.text and frame.text:GetHeight() + (data.textY or 20) or 0))
-	frame.i = i
-	frame:Show()
+	frame.Text:SetPoint('BOTTOM', frame, 0, textY + 30)
+	frame.Text:SetFontObject(data.font or frame.data.font or GameFontHighlight)
+	frame.Text:SetWidth(max(1, width - (data.textX or 30) * 2))
+	frame.Text:SetText(data.text)
 
 	-- Image
-	for _, image in pairs(frame.images) do
-		image:Hide()
-	end
-
+	local imageY = max(0, data.imageY or 40)
 	if data.image then
-		local img = frame.images[i] or frame:CreateTexture()
-		img:SetPoint('TOP', frame, data.imageX or 0, (data.imageY or 40) * -1)
+		local img = frame.image or frame.Content:CreateTexture()
+		img:SetPoint('TOP', frame, data.imageX or 0, -imageY)
 		img:SetSize(data.imageW or 0, data.imageH or 0)
 		img:SetTexture(data.image)
 		img:Show()
 
-		frame.images[i] = img
+		frame.image = img
+	elseif frame.image then
+		frame.image:Hide()
 	end
+
+	-- Custom Content
+	if widget then
+		widget:ClearAllPoints()
+		widget:SetParent(frame.Content)
+		widget:Show()
+
+		if data.image then
+			widget:SetPoint('TOP', frame.image, 'BOTTOM', -(data.imageX or 0), -12)
+		else
+			widget:SetPoint('TOP', frame, 0, -imageY)
+		end
+	end
+
+	if frame.widget and frame.widget ~= widget then
+		frame.widget:Hide()
+	end
+	frame.widget = widget
+
+	-- Bottom Bar
+	local flat = frame.data.flat
+	local buttonY = IsClassic and 2 or flat and 6 or 5
+
+	frame.PageNumber:SetFormattedText('%d of %d', i, #frame.data)
+	frame.Next:SetPoint('BOTTOMRIGHT', frame, IsClassic and -4 or flat and -8 or -6, buttonY)
+	frame.Prev:SetPoint('BOTTOMLEFT', frame, IsClassic and 4 or flat and 12 or 10, buttonY)
+	frame.Next:SetShown(i < (frame.unlocked or 0))
+	frame.Prev:SetShown(i > 1)
+
+	-- Frame
+	local baseHeight = data.height or (data.image and 220 or 100)
+	local height = data.size and data.size[2] or max(data.height or 160,
+		baseHeight + (widget and widget:GetHeight() or 0)
+		           + (data.text and frame.Text:GetHeight() + textY or 0))
+
+	local position = {
+		point = data.point or 'CENTER',
+		anchor = data.anchor or UIParent,
+		relPoint = data.relPoint or data.point or 'CENTER',
+		x = data.x or 0, y = data.y or 0}
+
+	if not frame.pagePosition or not tCompare(position, frame.pagePosition) then
+		frame:ClearAllPoints()
+		frame:SetPoint(position.point, position.anchor, position.relPoint, position.x, position.y)
+	end
+
+	frame.TitleContainer.TitleText:SetText(data.title or frame.data.title)
+	frame.Inset:SetShown(IsClassic or not flat)
+	frame.pagePosition = position
+	frame:SetSize(width, height)
+	frame:Show()
+	frame.i = i
 
 	-- Shine
 	if data.shine then
-		frame.shine:ClearAllPoints()
-		frame.shine:SetParent(data.shine)
-		frame.shine:SetPoint('BOTTOMRIGHT', data.shineRight or 0, data.shineBottom or 0)
-		frame.shine:SetPoint('TOPLEFT', data.shineLeft or 0, data.shineTop or 0)
-		frame.shine:Show()
-		frame.flash:Play()
+		frame.Shine:ClearAllPoints()
+		frame.Shine:SetParent(data.shine)
+		frame.Shine:SetPoint('BOTTOMRIGHT', data.shineRight or 0, data.shineBottom or 0)
+		frame.Shine:SetPoint('TOPLEFT', data.shineLeft or 0, data.shineTop or 0)
+		frame.Shine:Show()
+		frame.Flash:Play()
 	else
-		frame.flash:Stop()
-		frame.shine:Hide()
-	end
-
-	-- Buttons
-	if i == 1 then
-		frame.prev:Disable()
-	else
-		frame.prev:Enable()
+		frame.Flash:Stop()
+		frame.Shine:Hide()
 	end
 
 	-- Save
@@ -99,61 +137,111 @@ local function UpdateFrame(frame, i)
 		local table = frame.data.key and frame.data.savedvariable or _G
 		table[sv] = max(i, table[sv] or 0)
 	end
-
-	if i < (frame.unlocked or 0) then
-		frame.next:Enable()
-	else
-		frame.next:Disable()
-	end
 end
 
-local function NewButton(frame, name, direction)
-	local button = CreateFrame('Button', nil, frame)
-	button:SetHighlightTexture('Interface\\Buttons\\UI-Common-MouseHilight')
-	button:SetDisabledTexture(ButtonTextures:format(name, 'Disabled'))
-	button:SetPushedTexture(ButtonTextures:format(name, 'Down'))
-	button:SetNormalTexture(ButtonTextures:format(name, 'Up'))
-	button:SetPoint('BOTTOM', 120 * direction, 2)
-	button:SetSize(26, 26)
+local function NewButton(frame, id, label, direction)
+	local template = not IsClassic and 'SharedButtonTemplate'
+	local button = CreateFrame('Button', nil, frame.Content, template)
+
+	if IsClassic then
+		local text = button:CreateFontString(nil, nil, 'GameFontHighlightSmall')
+		text:SetText(label)
+
+		if direction < 0 then
+			text:SetPoint('LEFT', button, 'RIGHT', 4, 0)
+		else
+			text:SetPoint('RIGHT', button, 'LEFT', -4, 0)
+		end
+
+		local textures = 'Interface\\Buttons\\UI-SpellbookIcon-%sPage-%s'
+		button:SetHighlightTexture('Interface\\Buttons\\UI-Common-MouseHilight')
+		button:SetDisabledTexture(textures:format(id, 'Disabled'))
+		button:SetPushedTexture(textures:format(id, 'Down'))
+		button:SetNormalTexture(textures:format(id, 'Up'))
+		button:SetSize(26, 26)
+	else
+		button:SetText(label)
+		button:SetWidth(max(80, button:GetFontString():GetStringWidth() + 24))
+	end
+
 	button:SetScript('OnClick', function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 		UpdateFrame(frame, frame.i + direction)
 	end)
 
-	local text = button:CreateFontString(nil, nil, 'GameFontHighlightSmall')
-	text:SetText(_G[strupper(name)])
-	text:SetPoint('LEFT', (13 + text:GetStringWidth()/2) * direction, 0)
-
 	return button
 end
 
 local function NewFrame()
-	local frame = CreateFrame('Frame', 'CustomTutorials'..Lib.numFrames, UIParent, 'ButtonFrameTemplate')
-	frame:HookScript('OnShow', function() PlaySound(SOUNDKIT.TUTORIAL_POPUP) end)
-	frame.Inset:SetPoint('TOPLEFT', 4, -23)
-	frame.Inset.Bg:SetColorTexture(0,0,0)
+	local template = IsClassic and 'ButtonFrameTemplate' or 'DefaultPanelFlatTemplate'
+	local frame = CreateFrame('Frame', 'CustomTutorials'..Lib.numFrames, UIParent, template)
+	frame:HookScript('OnShow', function() PlaySound(39517) end)
 	frame:SetFrameStrata('DIALOG')
 	frame:SetClampedToScreen(true)
 	frame:EnableMouse(true)
 	frame:SetToplevel(true)
+	frame:SetMovable(true)
 	frame:SetWidth(350)
 	frame:SetScript('OnHide', function()
-		frame.flash:Stop()
-		frame.shine:Hide()
+		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
+		frame:StopMovingOrSizing()
+		frame.Flash:Stop()
+		frame.Shine:Hide()
 	end)
 
-	local top = (frame.NineSlice or frame):CreateTexture(nil, 'OVERLAY', nil, 5) -- the blue top
-	top:SetTexture('Interface\\TutorialFrame\\UI-Tutorial-Frame')
-	top:SetTexCoord(0.0019531, 0.7109375, 0.0019531, 0.15625)
-	top:SetPoint('TOPLEFT', -13, 13)
-	top:SetPoint('TOPRIGHT', 0, 13)
-	top:SetHeight(80)
+	frame.TitleContainer:SetScript('OnDragStop', function() frame:StopMovingOrSizing() end)
+	frame.TitleContainer:SetScript('OnDragStart', function() frame:StartMoving() end)
+	frame.TitleContainer:RegisterForDrag('LeftButton')
+	frame.TitleContainer:EnableMouse(true)
 
-	local text = frame:CreateFontString(nil, nil, 'GameFontHighlight')
+	if IsClassic then
+		local header = frame.NineSlice or frame
+		local left = header:CreateTexture(nil, 'OVERLAY', nil, 5)
+		local middle = header:CreateTexture(nil, 'OVERLAY', nil, 5)
+		local right = header:CreateTexture(nil, 'OVERLAY', nil, 5)
+		for _, slice in ipairs({left, middle, right}) do
+			slice:SetTexture('Interface\\TutorialFrame\\UI-Tutorial-Frame')
+			slice:SetHeight(80)
+		end
+
+		left:SetTexCoord(0.002, 0.1563, 0.002, 0.1563)
+		left:SetPoint('TOPLEFT', -13, 13)
+		left:SetWidth(79)
+
+		right:SetTexCoord(0.6445, 0.7109, 0.0020, 0.1563)
+		right:SetPoint('TOPRIGHT', 0, 13)
+		right:SetWidth(34)
+
+		middle:SetTexCoord(0.1563, 0.6445, 0.0020, 0.1563)
+		middle:SetPoint('TOPLEFT', left, 'TOPRIGHT')
+		middle:SetPoint('TOPRIGHT', right, 'TOPLEFT')
+
+		frame.Inset:SetPoint('TOPLEFT', 4, -23)
+		frame.Content = frame
+	else
+		frame.CloseButton = CreateFrame('Button', nil, frame, 'UIPanelCloseButtonDefaultAnchors')
+		frame.Inset = CreateFrame('Frame', nil, frame, 'InsetFrameTemplate')
+		frame.Inset:SetPoint('BOTTOMRIGHT', -6, 32)
+		frame.Inset:SetPoint('TOPLEFT', 6, -26)
+
+		local footer = frame.Inset:CreateTexture(nil, 'BACKGROUND')
+		footer:SetTexture('Interface\\FrameGeneral\\UI-Background-Rock', 'REPEAT', 'REPEAT')
+		footer:SetPoint('TOPLEFT', frame.Inset, 'BOTTOMLEFT')
+		footer:SetPoint('BOTTOMRIGHT', frame, -6, 6)
+		footer:SetHorizTile(true)
+		footer:SetVertTile(true)
+
+		frame.Content = CreateFrame('Frame', nil, frame)
+		frame.Content:SetPoint('BOTTOMRIGHT', -6, 44)
+		frame.Content:SetPoint('TOPLEFT', 4, -42)
+		frame.Content:Raise()
+	end
+
+	local text = frame.Content:CreateFontString(nil, nil, 'GameFontHighlight')
 	text:SetJustifyH('LEFT')
 
 	local shine = CreateFrame('Frame', nil, UIParent, BackdropTemplateMixin and 'BackdropTemplate')
-	shine:SetBackdrop({edgeFile = 'Interface\\TutorialFrame\\UI-TutorialFrame-CalloutGlow', edgeSize = 16})
+	shine:SetBackdrop{edgeFile = 'Interface\\TutorialFrame\\UI-TutorialFrame-CalloutGlow', edgeSize = 16}
 
 	local flash = shine:CreateAnimationGroup()
 	flash:SetLooping('BOUNCE')
@@ -167,17 +255,19 @@ local function NewFrame()
 		select(i, shine:GetRegions()):SetBlendMode('ADD')
 	end
 
-	frame.text, frame.shine, frame.flash = text, shine, flash
-	frame.prev = NewButton(frame, 'Prev', -1)
-	frame.next = NewButton(frame, 'Next', 1)
-	frame.images = {}
+	frame.Text, frame.Shine, frame.Flash = text, shine, flash
+	frame.Inset.Bg:SetColorTexture(0, 0, 0, 1)
+	frame.PageNumber = frame.Content:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
+	frame.PageNumber:SetPoint('CENTER', frame, 'BOTTOM', 0, IsClassic and 15 or 17)
+	frame.Prev = NewButton(frame, 'Prev', PREVIOUS, -1)
+	frame.Next = NewButton(frame, 'Next', NEXT, 1)
 
 	Lib.numFrames = Lib.numFrames + 1
 	return frame
 end
 
 
---[[ User API ]]--
+--[[ Public API ]]--
 
 function Lib:RegisterTutorials(data)
 	assert(type(data) == 'table', 'RegisterTutorials: 2nd arg must be a table', 2)
@@ -218,6 +308,7 @@ function Lib:ResetTutorials()
 			table[sv] = false
 		end
 
+		frame.pagePosition = nil
 		frame:Hide()
 	end
 end

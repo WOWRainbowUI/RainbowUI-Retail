@@ -15,7 +15,7 @@ GNU General Public License for more details.
 This file is part of StaleCheck.
 ]]--
 
-local Lib = LibStub:NewLibrary('StaleCheck-1.0', 5)
+local Lib = LibStub:NewLibrary('StaleCheck-1.0', 6)
 if not Lib then
 	return
 elseif not Lib.frame then
@@ -38,12 +38,14 @@ local function int(version)
 end
 
 local function popup(text, addon, icon, who, version)
-    print(format('|cffff0000' .. text:gsub('|c%x%x%x%x%x%x%x%x', '|cffffffff'):gsub('|n', ' ') .. '|r', addon, who, version))
-    pcall(function()
-        LibStub('Sushi-3.2').Popup {
+	local Sushi = LibStub('Sushi-3.3', true) or LibStub('Sushi-3.2', true)
+    if Sushi then
+        pcall(Sushi.Popup, {
 			text = format(text, addon, who, version), button1 = OKAY,
-			icon = icon or C_AddOns.GetAddOnMetadata(addon, 'icontexture') }
-    end)
+			icon = icon or C_AddOns.GetAddOnMetadata(addon, 'icontexture') })
+    end
+
+	print(format('|cffff0000' .. text:gsub('|c%x%x%x%x%x%x%x%x', '|cffffffff'):gsub('|n', ' ') .. '|r', addon, who, version))
 end
 
 
