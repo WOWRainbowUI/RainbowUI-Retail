@@ -1,7 +1,9 @@
 # Platynator
 
-## [560](https://github.com/TheMouseNest/Platynator/tree/560) (2026-12-26)
-[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/559...560) 
+## [561](https://github.com/TheMouseNest/Platynator/tree/561) (2026-12-27)
+[Full Changelog](https://github.com/TheMouseNest/Platynator/compare/560...561) 
 
-- Cleanup  
-- Modern: Fix aura anchoring  
+- Fix typo  
+- Update Rabbit and Squirrel styles  
+- Update "Blizzard Forever" preset for snapping  
+- Fix quest kind marker  

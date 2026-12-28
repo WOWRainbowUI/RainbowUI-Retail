@@ -107,7 +107,7 @@ function addonTable.Display.NameplateMixin:ApplyPixelPerfectSizing(force)
     end
   end
   if self.aurasInfo and not addonTable.Constants.IsSecretsActive then
-    self:AnchorAurasLegacy(self.aurasInfo, self.mapping)
+    self:AnchorAuras(self.aurasInfo, self.mapping)
   end
   self.lastScale = self:GetEffectiveScale()
 end

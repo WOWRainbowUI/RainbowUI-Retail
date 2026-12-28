@@ -277,7 +277,7 @@ if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
     [Enum.TooltipDataLineType.QuestTitle] = true,
     [Enum.TooltipDataLineType.QuestPlayer] = true,
   }
-  local killQuestPattern = "^" .. QUEST_MONSTERS_KILLED:gsub("%%%d%$[ds]", ".*"):gsub("%%[ds]", ".*") .. "$"
+  local killQuestPattern = "^" .. QUEST_MONSTERS_KILLED:gsub("%%%d%$[ds]", ".*"):gsub("%%[ds]", ".*"):gsub("%/", "%%/") .. "$"
   local playerName = UnitName("player")
   local playerGUID = UnitGUID("player")
 

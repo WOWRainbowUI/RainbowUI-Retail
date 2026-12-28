@@ -24,9 +24,9 @@ function addonTable.Display.QuestKindMarkerMixin:UpdateMarker()
     if info.isKill or info.isAcquire then
       self:Show()
       if info.isKill then
-        self.marker:SetAtlas("Interface/AddOns/Platynator/Assets/Special/Markers/quest-kill.png")
+        self.marker:SetTexture("Interface/AddOns/Platynator/Assets/Special/Markers/quest-kill.png")
       else
-        self.marker:SetAtlas("Interface/AddOns/Platynator/Assets/Special/Markers/quest-acquire.png")
+        self.marker:SetTexture("Interface/AddOns/Platynator/Assets/Special/Markers/quest-acquire.png")
       end
     end
   end
