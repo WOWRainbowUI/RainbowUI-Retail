@@ -82,11 +82,11 @@ L.AddonName = AddonName
 
 
 -- action slot regions
+L.ActionBarsRegion = ACTIONBARS_LABEL
 L.ActionPageRegion = 'Action Page %d'
 L.ActionPagesRegion = 'Action Pages'
 L.BonusBarRegion = 'Bonus Bar %d'
 L.GamepadBarKeys = '%s - %s'
-L.GamepadDpadRegion = 'D-Pad'
 L.GamepadFaceRegion = 'Button'
 L.GamepadModifiersRegion = '%s + %s'
 L.GamepadPageRegion = 'Gamepad Page %d'
@@ -96,5 +96,6 @@ L.RegionSlotName = '%s Slot %d'
 L.SkyridingRegion = GENERIC_TRAIT_FRAME_DRAGONRIDING_TITLE
 L.SlotName = 'Slot %d'
 L.TotemSetRegion = 'Totems %d'
+L.TotemSlotName = '%s - %s'
 L.TotemsRegion = 'Totems'
 L.UnusedRegion = UNUSED

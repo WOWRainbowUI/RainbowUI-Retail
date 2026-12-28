@@ -1,10 +1,10 @@
-## Interface: 120107, 50504, 38002, 20506, 16001, 11509
+## Interface: 120107, 120200, 50504, 38002, 20506, 16002, 16001, 11509
 ## Title: Dominos
 ## Notes: A main actionbar replacement
 ## Notes-zhCN: 一种动作条替换方案
 ## Author: Tuller
 ## Category: Action Bars
-## Version: 12.2.0
+## Version: 12.2.1
 ## X-Website: https://github.com/tullamods/Dominos
 ## SavedVariables: DominosDB
 ## LoadSavedVariablesFirst: 1
@@ -23,7 +23,7 @@ localization\zhCN.lua
 localization\zhTW.lua
 Dominos.lua
 core\migrations.lua
-core\addressMap.lua
+core\actionSlotMap.lua
 core\helpers.lua
 core\contextMenu.lua
 core\barStates\module.lua
