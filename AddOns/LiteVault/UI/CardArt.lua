@@ -30,6 +30,8 @@ local function RacePortrait(raceFile, gender)
     end
 end
 
+lv.GetRacePortrait = RacePortrait -- also for the level-up banner
+
 -- Retail saved only the race's displayed name at first; this finds the race by it.
 local raceFiles
 local function RaceFileFromName(name)
@@ -76,15 +78,20 @@ local PAINTINGS = {
     DRUID = "druid-guardian", DEATHKNIGHT = "deathknight-blood", DEMONHUNTER = "demonhunter-vengeance",
     MONK = "monk-mistweaver", EVOKER = "evoker-preservation",
 }
+-- Also for the level-up banner (Modules/LevelUpVoice.lua).
+function lv.GetClassPainting(class)
+    local name = PAINTINGS[class or ""]
+    local info = name and AtlasInfo("talents-background-" .. name)
+    return info and info.file and info or nil
+end
 local WIDTH, OPACITY = 400, 0.45
 -- The part of the painting shown (0 to 1): the figure on its right side, without
 -- the dark rim, in the card's shape.
 local LEFT, RIGHT, TOP, BOTTOM = 0.31, 0.99, 0.026, 0.522
 
 local function StylePainting(r, data)
-    local name = PAINTINGS[data.class or ""]
-    local info = name and not LiteVaultDB.disableClassArt and AtlasInfo("talents-background-" .. name)
-    if not (info and info.file) then
+    local info = not LiteVaultDB.disableClassArt and lv.GetClassPainting(data.class)
+    if not info then
         if r.classArt then r.classArt:Hide() end
         return
     end

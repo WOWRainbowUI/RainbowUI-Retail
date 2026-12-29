@@ -25,7 +25,7 @@ local DARK_ON_GOLD = { 0.23, 0.16, 0, 1 }
 -- Row ids (from List.lua's optionRows) for each card, in order.
 local SECTIONS = {
     { column = 1, titleKey = "TITLE_LANGUAGE_SELECT", fallback = "Language", language = true },
-    { column = 1, titleKey = "SECTION_OPTIONS_GAME", fallback = "Game", rows = { "timePlayed", "volumeFog" } },
+    { column = 1, titleKey = "SECTION_OPTIONS_GAME", fallback = "Game", rows = { "timePlayed", "volumeFog", "levelUpVoice" } },
     { column = 2, titleKey = "SECTION_OPTIONS_APPEARANCE", fallback = "Appearance",
         rows = { "calendarHighlights", "miniFolio", "clock24", "classArt" } },
     { column = 2, titleKey = "SECTION_OPTIONS_FEATURES", fallback = "Features",
@@ -137,6 +137,11 @@ local function LayoutRow(row, content, x, y, width, t)
     local cb, desc = row.checkbox, row.desc
     EnsureSwitch(cb)
     local textWidth = width - PAD * 2 - SWITCH_W - 14
+    local button = row.button -- optional, to the left of the switch
+    if button then
+        Size(button, math.ceil(button.text:GetStringWidth() or 0) + 20, 22)
+        textWidth = textWidth - button:GetWidth() - 10
+    end
 
     FontObject(cb.Text, "GameFontHighlight")
     Color(cb.Text, t.textPrimary)
@@ -159,6 +164,10 @@ local function LayoutRow(row, content, x, y, width, t)
     local track = switches[cb].track
     track:ClearAllPoints()
     track:SetPoint("TOPRIGHT", cb, "TOPRIGHT", -PAD, -12)
+    if button then
+        Place(button, "RIGHT", track, "LEFT", -10, 0)
+        lv.ApplyGhostButton(button)
+    end
     M.PaintSwitch(cb)
     return height
 end
@@ -231,7 +240,7 @@ local function Divider(index, content)
 end
 
 -- ctx (from List.lua): panel, title, scroll, content, rows (each with id,
--- checkbox, desc), langTitle, langButtons, isCurrentLang(code).
+-- checkbox, desc and maybe a button), langTitle, langButtons, isCurrentLang(code).
 function M.Layout(ctx)
     M.langButtons = ctx.langButtons
     M.isCurrentLang = ctx.isCurrentLang

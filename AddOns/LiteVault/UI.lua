@@ -4694,6 +4694,11 @@ function lv.RefreshLocalizedUI()
         lv.classArtCB.Text:SetText(L["OPTION_ENABLE_CLASS_ART"])
         lv.classArtDesc:SetText(L["OPTION_ENABLE_CLASS_ART_DESC"])
     end
+    if lv.levelUpVoiceCB then
+        lv.levelUpVoiceCB.Text:SetText(L["OPTION_ENABLE_LEVEL_UP_VOICE"])
+        lv.levelUpVoiceDesc:SetText(L["OPTION_ENABLE_LEVEL_UP_VOICE_DESC"])
+        lv.levelUpVoiceTestBtn.text:SetText(L["BUTTON_TEST"])
+    end
 
     if lv.RefreshBagPanelLocale then
         lv.RefreshBagPanelLocale()

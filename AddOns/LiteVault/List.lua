@@ -822,6 +822,24 @@ function lv.InitList(parent, window)
         if lv.UpdateUI then lv.UpdateUI() end
     end)
 
+    -- Level-up voice (Modules/LevelUpVoice.lua), with a Test button on its row.
+    do
+        local check = CreateOptionCheckButton(optionsContent)
+        check.Text:SetText(L["OPTION_ENABLE_LEVEL_UP_VOICE"])
+        check.Text:SetJustifyH("LEFT")
+        check.Text:SetJustifyV("TOP")
+        check:SetScript("OnClick", function(self)
+            LiteVaultDB.disableLevelUpVoice = not self:GetChecked()
+        end)
+        local desc = optionsContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        desc:SetText(L["OPTION_ENABLE_LEVEL_UP_VOICE_DESC"])
+        desc:SetJustifyH("LEFT")
+        desc:SetJustifyV("TOP")
+        local test = lv.CreateSmallActionButton(check, { text = L["BUTTON_TEST"] })
+        test:SetScript("OnClick", function() lv.LevelUpVoice.Test() end)
+        lv.levelUpVoiceCB, lv.levelUpVoiceDesc, lv.levelUpVoiceTestBtn = check, desc, test
+    end
+
     OptionsPanel:HookScript("OnShow", function()
         if LiteVaultDB then
             disableTimePlayedCB:SetChecked(LiteVaultDB.disableTimePlayed or false)
@@ -840,6 +858,7 @@ function lv.InitList(parent, window)
             disableRunestonePinsCB:SetChecked(LiteVaultDB.disableRunestoneMapPins or false)
             calendarProfitHighlightsCB:SetChecked(not LiteVaultDB.disableCalendarProfitHighlights)
             classArtCB:SetChecked(not LiteVaultDB.disableClassArt)
+            lv.levelUpVoiceCB:SetChecked(not LiteVaultDB.disableLevelUpVoice)
         end
     end)
 
@@ -956,6 +975,7 @@ function lv.InitList(parent, window)
         { id = "runestonePins", checkbox = disableRunestonePinsCB, desc = disableRunestonePinsDesc },
         { id = "calendarHighlights", checkbox = calendarProfitHighlightsCB, desc = calendarProfitHighlightsDesc },
         { id = "classArt", checkbox = classArtCB, desc = classArtDesc },
+        { id = "levelUpVoice", checkbox = lv.levelUpVoiceCB, desc = lv.levelUpVoiceDesc, button = lv.levelUpVoiceTestBtn },
     }
 
     -- UI/OptionsModern.lua lays out and styles these widgets.
