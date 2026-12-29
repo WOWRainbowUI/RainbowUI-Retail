@@ -15,17 +15,14 @@ end)
 local eventMixin = {}
 
 local IsEventValid, IsUnitEventValid, IsEventUnitValid; do
-	if namespace:IsRetail() then
-		IsEventValid = C_EventUtils.IsEventValid
-	else
-		local eventValidator = CreateFrame('Frame')
-		function IsEventValid(event)
-			local isValid = pcall(eventValidator.RegisterEvent, eventValidator, event)
-			if isValid then
-				eventValidator:UnregisterEvent(event)
-			end
-			return isValid
+	-- event validity doesn't change during a session, and this is queried for every missing key
+	-- lookup on the namespace (see __index below), so cache the results
+	local validEvents = {}
+	function IsEventValid(event)
+		if validEvents[event] == nil then
+			validEvents[event] = C_EventUtils.IsEventValid(event)
 		end
+		return validEvents[event]
 	end
 
 	local unitEventValidator = CreateFrame('Frame')
@@ -52,12 +49,28 @@ local IsEventValid, IsUnitEventValid, IsEventUnitValid; do
 	end
 end
 
+local unregisterAllUnitEvents -- defined in the unit events block
+
 do -- regular events
 	local eventCallbacks = {}
 
+	-- internal dispatch without argument validation, used for events fired by the game
+	local function triggerEvent(event, ...)
+		local callbacksForEvent = eventCallbacks[event]
+		if callbacksForEvent then
+			for _, data in next, callbacksForEvent do
+				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
+				if success and ret then
+					-- callbacks can unregister themselves by returning truthy,
+					eventMixin.UnregisterEvent(data.owner, event, data.callback)
+				end
+			end
+		end
+	end
+
 	local eventHandler = CreateFrame('Frame')
 	eventHandler:SetScript('OnEvent', function(_, event, ...)
-		eventMixin:TriggerEvent(event, ...)
+		triggerEvent(event, ...)
 	end)
 
 	--[[ namespace.eventMixin:RegisterEvent(_event_, _callback_) ![](https://img.shields.io/badge/function-blue)
@@ -113,10 +126,10 @@ do -- regular events
 	end
 
 	--[[ namespace.eventMixin:UnregisterAllEvents([_callback_]) ![](https://img.shields.io/badge/function-blue)
-	Unregisters all [frame events](https://warcraft.wiki.gg/wiki/Events), or specifically from the `callback` function.
+	Unregisters all [frame events](https://warcraft.wiki.gg/wiki/Events) and [`unit`](https://warcraft.wiki.gg/wiki/UnitToken)-specific events, or specifically from the `callback` function.
 	--]]
 	function eventMixin:UnregisterAllEvents(callback)
-		namespace:ArgCheck(callback, 2, 'function|nil')
+		namespace:ArgCheck(callback, 1, 'function|nil')
 
 		for event, cbs in next, eventCallbacks do
 			for _, data in next, cbs do
@@ -131,6 +144,8 @@ do -- regular events
 				end
 			end
 		end
+
+		unregisterAllUnitEvents(self, callback)
 	end
 
 	--[[ namespace.eventMixin:IsEventRegistered(_event_, _callback_) ![](https://img.shields.io/badge/function-blue)
@@ -158,21 +173,27 @@ do -- regular events
 		namespace:ArgCheck(event, 1, 'string')
 		namespace:ArgAssert(IsEventValid(event), 1, 'invalid event')
 
-		local callbacksForEvent = eventCallbacks[event]
-		if callbacksForEvent then
-			for _, data in next, callbacksForEvent do
-				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
-				if success and ret then
-					-- callbacks can unregister themselves by returning truthy,
-					eventMixin.UnregisterEvent(data.owner, event, data.callback)
-				end
-			end
-		end
+		triggerEvent(event, ...)
 	end
 end
 
 do -- unit events
 	local unitEventCallbacks = {}
+
+	-- internal dispatch without argument validation, used for events fired by the game
+	local function triggerUnitEvent(event, unit, ...)
+		local callbackEventsForUnit = unitEventCallbacks[unit]
+		local callbacksForUnitEvent = callbackEventsForUnit and callbackEventsForUnit[event]
+		if callbacksForUnitEvent then
+			for _, data in next, callbacksForUnitEvent do
+				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
+				if success and ret then
+					-- callbacks can unregister themselves by returning truthy
+					eventMixin.UnregisterUnitEvent(data.owner, event, unit, data.callback)
+				end
+			end
+		end
+	end
 
 	-- separate event handler for each unit, for easier tracking
 	local unitEventHandlers = {}
@@ -180,7 +201,7 @@ do -- unit events
 		if not unitEventHandlers[unit] then
 			local unitEventHandler = CreateFrame('Frame')
 			unitEventHandler:SetScript('OnEvent', function(_, event, ...)
-				eventMixin:TriggerUnitEvent(event, unit, ...)
+				triggerUnitEvent(event, unit, ...)
 			end)
 			unitEventHandlers[unit] = unitEventHandler
 		end
@@ -290,6 +311,19 @@ do -- unit events
 		end
 	end
 
+	function unregisterAllUnitEvents(owner, callback)
+		-- used by UnregisterAllEvents
+		for unit, callbackEventsForUnit in next, unitEventCallbacks do
+			for event, callbacksForUnitEvent in next, callbackEventsForUnit do
+				for _, data in next, callbacksForUnitEvent do
+					if data.owner == owner and (not callback or data.callback == callback) then
+						owner:UnregisterUnitEvent(event, unit, data.callback)
+					end
+				end
+			end
+		end
+	end
+
 	--[[ namespace.eventMixin:IsUnitEventRegistered(_event_, _...unit_, _callback_) ![](https://img.shields.io/badge/function-blue)
 	Checks if the [`unit`](https://warcraft.wiki.gg/wiki/UnitToken)-specific [frame `event`](https://warcraft.wiki.gg/wiki/Events) is registered with the `callback` function.
 	--]]
@@ -325,7 +359,7 @@ do -- unit events
 		end
 	end
 
-	--[[ namespace.eventMixin:TriggerEvent(_event_, _unit_[, _..._]) ![](https://img.shields.io/badge/function-blue)
+	--[[ namespace.eventMixin:TriggerUnitEvent(_event_, _unit_[, _..._]) ![](https://img.shields.io/badge/function-blue)
 	Manually trigger the [`unit`](https://warcraft.wiki.gg/wiki/UnitToken)-specific `event` (with optional arguments) on all registered callbacks.  
 	If the callback returns truthy it will be unregistered.
 	--]]
@@ -335,17 +369,7 @@ do -- unit events
 		namespace:ArgAssert(IsEventUnitValid(unit), 2, 'invalid unit')
 		namespace:ArgAssert(IsUnitEventValid(event, unit), 2, "event '" .. event .. "' is invalid for the unit '" .. unit .. "'")
 
-		local callbackEventsForUnit = unitEventCallbacks[unit]
-		local callbacksForUnitEvent = callbackEventsForUnit and callbackEventsForUnit[event]
-		if callbacksForUnitEvent then
-			for _, data in next, callbacksForUnitEvent do
-				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
-				if success and ret then
-					-- callbacks can unregister themselves by returning truthy
-					eventMixin.UnregisterUnitEvent(data.owner, event, unit, data.callback)
-				end
-			end
-		end
+		triggerUnitEvent(event, unit, ...)
 	end
 end
 
@@ -394,7 +418,7 @@ setmetatable(namespace, {
 			Usage:
 			```lua
 			function namespace:OnLogout()
-			    -- player has logged in!
+			    -- player is logging out!
 			end
 			```
 			--]]

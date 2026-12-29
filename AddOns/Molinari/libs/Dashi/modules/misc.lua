@@ -85,7 +85,6 @@ end
 Returns the ID of the current map/zone the player is located in.
 --]]
 function namespace:GetPlayerMapID()
-	-- TODO: maybe use HBD data if it's available
 	return C_Map.GetBestMapForUnit('player') or -1
 end
 
@@ -144,7 +143,7 @@ end
 --[[ namespace:SafeSetTrue(_object_, _key_) ![](https://img.shields.io/badge/function-blue)
 Safely set `object`'s `key` to `true` without tainting it.
 
-Note: This is incredibly hacky and might be fixed.
+Note: This abuses Blizzard's `TextureLoadingGroupMixin` and may break if they change it.
 --]]
 function namespace:SafeSetTrue(object, key)
 	TextureLoadingGroupMixin.AddTexture({textures = object}, key)
@@ -153,7 +152,7 @@ end
 --[[ namespace:SafeSetNil(_object_, _key_) ![](https://img.shields.io/badge/function-blue)
 Safely set `object`'s `key` to `nil` without tainting it.
 
-Note: This is incredibly hacky and might be fixed.
+Note: This abuses Blizzard's `TextureLoadingGroupMixin` and may break if they change it.
 --]]
 function namespace:SafeSetNil(object, key)
 	TextureLoadingGroupMixin.RemoveTexture({textures = object}, key)
