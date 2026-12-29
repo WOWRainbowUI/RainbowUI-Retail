@@ -258,14 +258,20 @@ end
 
 if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
   local questData = {}
+  local isScenarioActive = false
   do
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
     frame:RegisterEvent("QUEST_LOG_UPDATE")
+    frame:RegisterEvent("SCENARIO_POI_UPDATE")
     frame:SetScript("OnEvent", function(_, event, unit)
       if event == "NAME_PLATE_UNIT_REMOVED" then
         questData[unit] = nil
       elseif event == "QUEST_LOG_UPDATE" then
+        questData = {}
+        addonTable.CallbackRegistry:TriggerEvent("QuestInfoUpdate")
+      elseif event == "SCENARIO_POI_UPDATE" then
+        isScenarioActive = C_ScenarioInfo.GetScenarioInfo() ~= nil
         questData = {}
         addonTable.CallbackRegistry:TriggerEvent("QuestInfoUpdate")
       end
@@ -276,8 +282,11 @@ if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
     [Enum.TooltipDataLineType.QuestObjective] = true,
     [Enum.TooltipDataLineType.QuestTitle] = true,
     [Enum.TooltipDataLineType.QuestPlayer] = true,
+    [Enum.TooltipDataLineType.None] = true,
   }
   local killQuestPattern = "^" .. QUEST_MONSTERS_KILLED:gsub("%%%d%$[ds]", ".*"):gsub("%%[ds]", ".*"):gsub("%/", "%%/") .. "$"
+  local unitScenarioFraction = "^" .. UNIT_SCENARIO_PROGRESS_FRACTION:gsub("%%s", ".+"):gsub("%%d", "(%%d+)"):gsub("%/", "%%/") .. "$"
+  local unitScenarioPercent = "^" .. UNIT_SCENARIO_PROGRESS_PERCENT:gsub("%%s", ".+"):gsub("%%d", "(%%d+)") .. "$"
   local playerName = UnitName("player")
   local playerGUID = UnitGUID("player")
 
@@ -292,12 +301,9 @@ if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
 
     local info = C_TooltipInfo.GetUnit(unit)
     if info then
-      local lines = tFilter(info.lines, function(l)
-        return questLineTypes[l.type]
-      end, true)
       local data = {}
       local ignoreUntilTitle = false
-      for _, l in ipairs(lines) do
+      for _, l in ipairs(info.lines) do
         if not ignoreUntilTitle and l.type == Enum.TooltipDataLineType.QuestObjective then
           local count1, count2 = l.leftText:match("(%d+)%/(%d+)")
           if count1 ~= count2 then
@@ -315,6 +321,15 @@ if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
             ignoreUntilTitle = false
           else
             ignoreUntilTitle = true
+          end
+        elseif isScenarioActive and l.type == Enum.TooltipDataLineType.None then
+          local count1, count2 = l.leftText:match(unitScenarioFraction)
+          if count1 and count1 ~= count2 then
+            table.insert(data, {type = "count", current = tonumber(count1), total = tonumber(count2)})
+          end
+          local percent = l.leftText:match(unitScenarioPercent)
+          if percent then
+            table.insert(data, {type = "percent", current = tonumber(percent)})
           end
         end
       end

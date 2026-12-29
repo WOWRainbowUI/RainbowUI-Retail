@@ -489,9 +489,12 @@ function addonTable.Display.AurasManagerNextMixin:GetFilters(kind, settings)
 end
 
 function addonTable.Display.AurasManagerNextMixin:AssignDetails(parent, auraDetails)
+  self.buffs:ClearAllPoints()
   self.buffs.details = auraDetails.buffs
+  self.debuffs:ClearAllPoints()
   self.debuffs.details = auraDetails.debuffs
   self.crowdControl.details = auraDetails.crowdControl
+  self.crowdControl:ClearAllPoints()
 end
 
 function addonTable.Display.AurasManagerNextMixin:InitializeWidgets(parent, auraDetails, mapping)

@@ -30,7 +30,6 @@ function addonTable.Display.QuestKindMarkerMixin:UpdateMarker()
       end
     end
   end
-  self:SetShown(#addonTable.Display.Utilities.GetQuestInfo(self.unit) > 0)
 end
 
 function addonTable.Display.QuestKindMarkerMixin:OnEvent(eventName, ...)

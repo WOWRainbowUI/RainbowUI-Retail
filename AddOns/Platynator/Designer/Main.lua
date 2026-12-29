@@ -388,10 +388,10 @@ function addonTable.Designer.GetDesignerForCustomise(parent)
         local kindIndex = widgets[index].kindIndex
 
         for _, k in ipairs(addonTable.Constants.WidgetsTypes) do
-          for _, d in ipairs(design[k]) do
+          for altIndex, d in ipairs(design[k]) do
             if d.anchor.relativeKind == widgets[index].kind then
               if d.anchor.relativeIndex == kindIndex then
-                d.anchor = {"CENTER", 0, 0}
+                addonTable.Designer.UpdateWidgetPoints(preview, mapping[k][altIndex], 0.4, 0, 0)
               elseif d.anchor.relativeIndex > kindIndex then
                 d.anchor.relativeIndex = d.anchor.relativeIndex - 1
               end
