@@ -23,22 +23,18 @@ function AccWideUIAceAddon:SetCVarIfChanged(cvarName, value)
 end
 
 function AccWideUIAceAddon:GetPlayerName()
-	if ((NameUtil and NameUtil.GetUnmodifiedUnitFullName) and (RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled())) then
-		return(NameUtil.GetUnmodifiedUnitFullName("player"))
-	elseif (UnitFullName and UnitFullName("player")) then
+	if ((RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled()) and (NameUtil and NameUtil.FormatUnitNameForDisplay)) then
+		return(NameUtil.FormatUnitNameForDisplay("player", true))
+	else
 		local thisCharName, thisRealm = UnitFullName("player")
-		if (not thisRealm) then
-			thisRealm = (GetNormalizedRealmName and GetNormalizedRealmName())
+		if not thisRealm then
+			thisRealm = GetNormalizedRealmName()
 		end
 		if (thisCharName and thisRealm) then
-			return(string.join("-", thisCharName, thisRealm))
-		elseif (thisCharName) then
-			return(thisCharName)
+			return (string.join(((Constants and Constants.CharacterNameSeparatorConsts and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_REALM_SEPARATOR) or "-"), (thisCharName or CHARACTER), (thisRealm or VAS_REALM_LABEL)))
 		else
-			return CHARACTER
+			return thisCharName
 		end
-	else
-		return CHARACTER
 	end
 end
 
@@ -130,7 +126,7 @@ function AccWideUIAceAddon:SupportsGameFunction(functionName)
 	elseif (functionName == "gamepad") then -- Gamepad
 		return (InputUtil and InputUtil.IsGamepadUISupported and InputUtil.IsGamepadUISupported())
 	elseif (functionName == "minimapTracking") then -- Minimap Tracking
-		return (C_Minimap and C_Minimap.GetTrackingInfo)
+		return ((C_Minimap and C_Minimap.GetTrackingInfo) and MinimapUtil)
 	elseif (functionName == "actionBars") then
 		return (not self:IsUsingGamepadUI()) -- Modifying action bars breaks if Gamepad UI is enabled
 	else
