@@ -10,12 +10,32 @@ end
 -- setup, and the click that performs it.
 
 local L = BR.L
-local Lib = BR.ForeverLib
-local DEMONIC_SACRIFICE = Lib.DEMONIC_SACRIFICE
-local Define = BR.BuffCatalog.Define
 local DEMONS = BR.WarlockDemons
-local SOUL_LINK = Lib.SOUL_LINK
-local KnowsDemonicPact = Lib.KnowsDemonicPact
+local SOUL_LINK = 19028
+-- Demonic Pact keeps the sacrifice buff through the summon of a different demon.
+local DEMONIC_PACT = 425464
+
+---@return boolean
+local function KnowsDemonicPact()
+    local IsKnown = BR.GameContext.Spells.IsKnown
+    return IsKnown(SOUL_LINK) and IsKnown(DEMONIC_PACT)
+end
+
+-- Demonic Sacrifice and its buffs: Burning Shadow, Fel Stamina, Touch of Fire, Fel Energy.
+---@type PetSacrifice
+local DEMONIC_SACRIFICE = {
+    spellID = 18788,
+    auraIDs = { 18789, 18790, 18791, 18792 },
+    keepsPet = function()
+        -- Soul Link needs a live demon, so without Demonic Pact it excludes the sacrifice.
+        local IsKnown = BR.GameContext.Spells.IsKnown
+        if IsKnown(SOUL_LINK) and not IsKnown(DEMONIC_PACT) then
+            return true
+        end
+        return BR.profile.defaults.warlockSacrificeDemons[BR.ContentGrids.TalentGroupRow()].none == true
+    end,
+}
+
 local SOUL_LINK_AURA = 25228
 local SETUP = {
     -- Sacrifice buff -> summon spells of the demons that give it.
@@ -95,8 +115,6 @@ local function IsSacrificeFodderOut()
         and DemonSetupStep() == "sacrifice"
 end
 
-BR.DemonSetup = { IsSacrificeFodderOut = IsSacrificeFodderOut }
-
 ---@type PickGrid
 local SACRIFICE_GRID = {
     setting = "warlockSacrificeDemons",
@@ -109,19 +127,18 @@ for i, demon in ipairs(BR.WarlockDemonChoices) do
     table.insert(SACRIFICE_GRID.choices, i, demon)
 end
 
----Known demon of the first choice that a grid allows in a row.
----@param setting string Key of the grid in profile.defaults
----@param row string
+---Known demon of the first choice that a grid row allows.
+---@param allowed table<SacrificeDemonKey, boolean>
 ---@param skip table<number, true>? Summon spells to pass over
 ---@return PetAction?
 ---@return WarlockDemon?
-local function GridDemonAction(setting, row, skip)
+local function GridDemonAction(allowed, skip)
     local actions = BR.PetSummons.GetPetActions("WARLOCK")
     if not actions then
         return nil
     end
     for _, demon in ipairs(BR.WarlockDemonChoices) do
-        if not (skip and skip[demon.spellID]) and BR.ContentGrids.IsChoiceAllowed(setting, row, demon.key) then
+        if not (skip and skip[demon.spellID]) and allowed[demon.key] then
             for _, action in ipairs(actions) do
                 if action.spellID == demon.spellID then
                     return action, demon
@@ -152,7 +169,7 @@ local function PactSummonAction()
     if desired and not (sacrificed and sacrificed[desired.spellID]) then
         return desired
     end
-    return GridDemonAction("warlockDemons", BR.ContentGrids.ContentRow(), sacrificed)
+    return GridDemonAction(BR.profile.defaults.warlockDemons[BR.ContentGrids.ContentRow()], sacrificed)
         or OtherDemonAction(sacrificed or {})
 end
 
@@ -176,41 +193,62 @@ local DEMON_SETUP_TEXT = {
 
 -- The sacrifice needs a demon out. If the talent group picks a demon and another one is out,
 -- the click summons the picked demon first.
----@param spellID number?
----@return string
-local function DemonicSacrificeMacro(spellID)
-    local sacrifice = BR.GetSpellName(spellID or DEMONIC_SACRIFICE.spellID) or ""
-    local picked, pickedDemon = GridDemonAction(SACRIFICE_GRID.setting, BR.ContentGrids.TalentGroupRow())
-    if picked and pickedDemon then
-        local pets = BR.GameContext.Pets
+---@return string? macrotext
+---@return number? spellID Spell that the macro casts now
+local function SacrificeClick()
+    local sacrificeID = DEMONIC_SACRIFICE.spellID
+    local sacrifice = BR.GetSpellName(sacrificeID)
+    if not sacrifice then
+        return nil
+    end
+    local pets = BR.GameContext.Pets
+    local demon, pickedDemon =
+        GridDemonAction(BR.profile.defaults.warlockSacrificeDemons[BR.ContentGrids.TalentGroupRow()])
+    if demon and pickedDemon then
         local familyID = pets.GetPetFamily()
-        if pets.Exists() and familyID == nil then
-            return "/cast [nopet] " .. picked.spellName .. "; " .. sacrifice
-        end
         if familyID and pickedDemon.families[familyID] and pets.IsAlive() then
-            return "/cast " .. sacrifice
+            return "/cast " .. sacrifice, sacrificeID
         end
-        return "/cast " .. picked.spellName
+        if familyID or not pets.Exists() then
+            return "/cast " .. demon.spellName, demon.spellID
+        end
+    else
+        demon = FallbackSacrificeDemon()
     end
-    local demon = FallbackSacrificeDemon()
     if not demon then
-        return "/cast " .. sacrifice
+        return "/cast " .. sacrifice, sacrificeID
     end
-    return "/cast [nopet] " .. demon.spellName .. "; " .. sacrifice
+    return "/cast [nopet] " .. demon.spellName .. "; " .. sacrifice, pets.Exists() and sacrificeID or demon.spellID
 end
 
----@param spellID number?
----@return string
-local function DemonSetupMacro(spellID)
+---@return string? macrotext
+---@return number? spellID Spell that the macro casts now
+local function DemonSetupClick()
     local step = DemonSetupStep()
     if step == "link" then
-        return "/cast " .. (BR.GetSpellName(SOUL_LINK) or "")
+        local name = BR.GetSpellName(SOUL_LINK)
+        return name and ("/cast " .. name), SOUL_LINK
     end
     if step == "summon" then
         local demon = PactSummonAction()
-        return demon and ("/cast " .. demon.spellName) or ""
+        if not demon then
+            return nil
+        end
+        return "/cast " .. demon.spellName, demon.spellID
     end
-    return DemonicSacrificeMacro(spellID)
+    return SacrificeClick()
+end
+
+---@return string?
+local function DemonSetupMacro()
+    return (DemonSetupClick())
+end
+
+---@return TooltipSubjectKind? kind
+---@return number? id
+local function DemonSetupSubject()
+    local _, spellID = DemonSetupClick()
+    return spellID and "spell", spellID
 end
 
 ---@return string
@@ -218,34 +256,26 @@ local function DemonSetupOverlayText()
     return DEMON_SETUP_TEXT[DemonSetupStep() or "sacrifice"]
 end
 
--- One reminder for the whole setup, because the order of the steps matters: a
--- sacrifice kills the linked demon. The link ends with its demon, so each summon needs a new cast.
----@type SelfBuff
-local DEMONIC_SACRIFICE_SETUP = {
-    spellID = DEMONIC_SACRIFICE.spellID,
-    buffIdOverride = SETUP.auras,
-    pickGrid = SACRIFICE_GRID,
-    key = "demonicSacrifice",
-    name = L["Buff.DemonicSacrificeSoulLink"],
-    class = "WARLOCK",
-    overlayText = L["Overlay.NoSacrifice"],
-    overlayTextFn = DemonSetupOverlayText,
-    icons = {
-        spells = { DEMONIC_SACRIFICE.spellID, SOUL_LINK },
-        dynamic = function()
-            local step = DemonSetupStep()
-            if step == "summon" then
-                local demon = PactSummonAction()
-                return demon and demon.icon
-            end
-            return BR.Icons.GetBuffTexture(step == "link" and SOUL_LINK or DEMONIC_SACRIFICE.spellID)
-        end,
-    },
-    requiresSpellID = DEMONIC_SACRIFICE.spellID,
-    customCheck = function()
-        return DemonSetupStep() ~= nil
-    end,
-    clickMacro = DemonSetupMacro,
-    infoTooltip = { title = L["Tooltip.DemonSetup"], desc = L["Tooltip.DemonSetup.Desc"] },
+---@return number?
+local function DemonSetupIcon()
+    local step = DemonSetupStep()
+    if step == "summon" then
+        local demon = PactSummonAction()
+        return demon and demon.icon
+    end
+    return BR.Icons.GetBuffTexture(step == "link" and SOUL_LINK or DEMONIC_SACRIFICE.spellID)
+end
+
+---@class DemonSetupLogic
+BR.BuffLogic.DemonSetup = {
+    SETUP_AURAS = SETUP.auras,
+    SACRIFICE_GRID = SACRIFICE_GRID,
+    DEMONIC_SACRIFICE = DEMONIC_SACRIFICE,
+    SOUL_LINK = SOUL_LINK,
+    DemonSetupOverlayText = DemonSetupOverlayText,
+    DemonSetupIcon = DemonSetupIcon,
+    DemonSetupStep = DemonSetupStep,
+    DemonSetupMacro = DemonSetupMacro,
+    DemonSetupSubject = DemonSetupSubject,
+    IsSacrificeFodderOut = IsSacrificeFodderOut,
 }
-Define(DEMONIC_SACRIFICE_SETUP)

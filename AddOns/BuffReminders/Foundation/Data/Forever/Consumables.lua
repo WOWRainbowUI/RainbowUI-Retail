@@ -93,11 +93,17 @@ local ITEMS = {
         [18254] = { label = L["Label.Intellect"] }, -- Runn Tum Tuber Surprise
         [20074] = { label = L["Label.Agility"] }, -- Heavy Crocolisk Stew
         [20452] = { label = L["Label.Strength"] }, -- Smoked Desert Dumplings
+        [20516] = { label = L["Label.StaminaSpirit"] }, -- Bobbing Apple
         [21023] = { label = L["Label.Stamina"] }, -- Dirge's Kickin' Chimaerok Chops
         [21072] = { label = L["Label.SpellPower"] }, -- Smoked Sagefish
         [21217] = { label = L["Label.SpellPower"] }, -- Sagefish Delight
+        [21254] = { label = L["Label.StaminaSpirit"] }, -- Winter Veil Cookie
         [206177] = { label = L["Label.StaminaSpirit"] }, -- Pine Nut Butter
+        [232436] = { label = L["Label.SpellPower"] }, -- Darkclaw Bisque
+        [232438] = { label = L["Label.Healing"] }, -- Smoked Redgill
+        [238637] = { label = L["Label.StaminaStr"] }, -- Prowler Steak
         [238638] = { label = L["Label.StaminaAgi"] }, -- Filet o' Flank
+        [238639] = { label = L["Label.SpellPower"] }, -- Sunrise Omelette
         [249865] = { label = L["Label.Healing"] }, -- Peace Tea
         [249866] = { label = L["Label.Healing"] }, -- Royal Tea
         [249867] = { label = L["Label.Healing"] }, -- Root Tea
@@ -141,8 +147,8 @@ local ITEMS = {
     -- Flask of Petrification is absent: a click must never petrify the player.
     flask = {
         [13510] = { label = L["Label.Health"] }, -- Flask of the Titans
-        [13511] = { label = L["Label.Mana"] }, -- Flask of Distilled Wisdom
-        [13512] = { label = L["Label.SpellPower"] }, -- Flask of Supreme Power
+        [13511] = { label = L["Label.Mana"], beneficiaries = "intellect" }, -- Flask of Distilled Wisdom
+        [13512] = { label = L["Label.SpellPower"], beneficiaries = "intellect" }, -- Flask of Supreme Power
         [13513] = { label = L["Label.Resistance"] }, -- Flask of Chromatic Resistance
         [274273] = { label = L["Label.Hit"] }, -- Flask of Natural Accuracy
         [274274] = { label = L["Label.Crit"] }, -- Flask of Natural Aggression
@@ -165,14 +171,14 @@ local ITEMS = {
         [7965] = { weaponClass = "blunt" }, -- Solid Weightstone
         [12643] = { weaponClass = "blunt" }, -- Dense Weightstone
         -- Oils
-        [20744] = true, -- Minor Wizard Oil
-        [20746] = true, -- Lesser Wizard Oil
-        [20750] = true, -- Wizard Oil
-        [20749] = true, -- Brilliant Wizard Oil
-        [23123] = true, -- Blessed Wizard Oil
-        [20745] = true, -- Minor Mana Oil
-        [20747] = true, -- Lesser Mana Oil
-        [20748] = true, -- Brilliant Mana Oil
+        [20744] = { beneficiaries = "intellect" }, -- Minor Wizard Oil
+        [20746] = { beneficiaries = "intellect" }, -- Lesser Wizard Oil
+        [20750] = { beneficiaries = "intellect" }, -- Wizard Oil
+        [20749] = { beneficiaries = "intellect" }, -- Brilliant Wizard Oil
+        [23123] = { beneficiaries = "intellect" }, -- Blessed Wizard Oil
+        [20745] = { beneficiaries = "intellect" }, -- Minor Mana Oil
+        [20747] = { beneficiaries = "intellect" }, -- Lesser Mana Oil
+        [20748] = { beneficiaries = "intellect" }, -- Brilliant Mana Oil
         [3824] = true, -- Shadow Oil
         [3829] = true, -- Frost Oil
     },
@@ -197,7 +203,7 @@ local ELIXIRS_BEST_FIRST = {
     { 250338, L["Label.SpiritCrit"] }, -- Elixir of Sages
     { 250341, L["Label.ManaRegen"], "intellect" }, -- Greater Mageblood Elixir
     { 250343, L["Label.Nature"], "intellect" }, -- Elixir of Nature Power
-    { 250347, L["Label.Spirit"], "spirit" }, -- Elixir of Greater Spirit
+    { 250347, L["Label.Spirit"] }, -- Elixir of Greater Spirit
     { 250348, L["Label.SpiritCrit"] }, -- Elixir of the Whale
     { 250350, L["Label.StrengthAgility"], "attackPower" }, -- Elixir of Ferocity
     { 250351, L["Label.StrengthCrit"] }, -- Elixir of the Grizzly
@@ -211,10 +217,10 @@ local ELIXIRS_BEST_FIRST = {
     { 9179, L["Label.Intellect"], "intellect" }, -- Elixir of Greater Intellect
     { 250332, L["Label.Healing"], "intellect" }, -- Cleric's Elixir
     { 250334, L["Label.Health"] }, -- Elixir of Fortitude
-    { 250346, L["Label.Spirit"], "spirit" }, -- Elixir of Spirit
+    { 250346, L["Label.Spirit"] }, -- Elixir of Spirit
     { 250349, L["Label.Strength"], "attackPower" }, -- Elixir of Strength
     { 250354, L["Label.Intellect"], "intellect" }, -- Elixir of Intellect
-    { 13447, L["Label.IntellectSpirit"], "intellect" }, -- Elixir of the Sages
+    { 13447, L["Label.IntellectSpirit"] }, -- Elixir of the Sages
     { 8951, L["Label.Armor"] }, -- Elixir of Defense
     { 17708, L["Label.Frost"], "intellect" }, -- Elixir of Frost Power
     { 217398, L["Label.SpellPower"], "intellect" }, -- Lesser Arcane Elixir
@@ -229,7 +235,7 @@ local ELIXIRS_BEST_FIRST = {
     { 250331, L["Label.Healing"], "intellect" }, -- Lesser Cleric's Elixir
     { 250340, L["Label.ManaRegen"], "intellect" }, -- Lesser Mageblood Elixir
     { 250342, L["Label.SpellPower"], "intellect" }, -- Lesser Arcane Elixir
-    { 250345, L["Label.Spirit"], "spirit" }, -- Elixir of Lesser Spirit
+    { 250345, L["Label.Spirit"] }, -- Elixir of Lesser Spirit
     { 250353, L["Label.Intellect"], "intellect" }, -- Elixir of Lesser Intellect
     { 3383, L["Label.Intellect"], "intellect" }, -- Elixir of Wisdom
     { 2457, L["Label.Agility"], "attackPower" }, -- Elixir of Minor Agility
@@ -241,7 +247,7 @@ local ELIXIRS_BEST_FIRST = {
     { 247755, L["Label.WeaponDamage"], "attackPower" }, -- Elixir of Minor Force
     { 250330, L["Label.Healing"], "intellect" }, -- Minor Cleric's Elixir
     { 250339, L["Label.ManaRegen"], "intellect" }, -- Minor Mageblood Elixir
-    { 250344, L["Label.Spirit"], "spirit" }, -- Elixir of Minor Spirit
+    { 250344, L["Label.Spirit"] }, -- Elixir of Minor Spirit
     { 22192, L["Label.Dodge"] }, -- Bloodkelp Elixir of Dodging
     { 22193, L["Label.Resistance"] }, -- Bloodkelp Elixir of Resistance
 }

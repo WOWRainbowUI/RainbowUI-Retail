@@ -8,9 +8,7 @@ end
 
 -- Pet happiness reminder of a hunter: the food that the pet eats, and the feed click.
 
-local L = BR.L
 local floor = math.floor
-local Define = BR.BuffCatalog.Define
 -- Pet food type (ItemPetFood ID) -> the items of that type. Buff food is in the list, and
 -- the feed click skips it. Quest items are absent.
 -- stylua: ignore
@@ -130,11 +128,11 @@ end
 
 ---If the Feed Pet cast fails, a /use line makes the hunter eat the food. So the macro
 ---names food only when Feed Pet and the global cooldown are ready.
----@return string
+---@return string?
 local function FeedPetMacro()
     local name = BR.GetSpellName(FEED_PET)
     if not name then
-        return ""
+        return nil
     end
     local macro = "/cast " .. name
     if BR.GameContext.Spells.CooldownState(FEED_PET) ~= "ready" then
@@ -144,20 +142,8 @@ local function FeedPetMacro()
     return food and (macro .. "\n/use item:" .. food) or macro
 end
 
----@type SelfBuff
-local PET_HAPPINESS = {
-    key = "petHappiness",
-    name = L["Buff.PetHappiness"],
-    class = "HUNTER",
-    overlayText = L["Overlay.FeedPet"],
-    icons = { textures = { 132165 } }, -- Feed Pet
-    defaultEnabled = false, -- A content pet still fights at full damage.
-    requiresSpellID = FEED_PET,
-    castSpellID = FEED_PET,
-    customCheck = function()
-        local happiness = BR.GameContext.Pets.GetPetHappiness()
-        return happiness ~= nil and happiness < 3 and BR.GameContext.Pets.IsAlive() or nil
-    end,
-    clickMacro = FeedPetMacro,
+---@class PetFeedingLogic
+BR.BuffLogic.PetFeeding = {
+    FEED_PET = FEED_PET,
+    FeedPetMacro = FeedPetMacro,
 }
-Define(PET_HAPPINESS)

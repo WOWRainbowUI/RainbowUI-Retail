@@ -1,41 +1,40 @@
 # BuffReminders
 
-## [v7.6.0](https://github.com/zerbiniandrea/BuffReminders/tree/v7.6.0) (2026-12-26)
-[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.5.0...v7.6.0) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
+## [v7.6.1](https://github.com/zerbiniandrea/BuffReminders/tree/v7.6.1) (2026-12-28)
+[Full Changelog](https://github.com/zerbiniandrea/BuffReminders/compare/v7.6.0...v7.6.1) [Previous Releases](https://github.com/zerbiniandrea/BuffReminders/releases)
 
 ### New Features ✨
 
-- **Alternatives:** set the side where alternative icons open for all categories at once
-- **Click to cast:**
-  - Add a gamepad and keyboard keybind to cast missing buffs
-  - Add an option to hide the key on the next icon
 - **WoW Forever:**
-  - **Reagents:** turn off the low Symbol of Divinity warning by default
-  - **Righteous-fury:** set when to show the Righteous Fury reminder for each talent group
-  - **Weapon-buffs:** add a reminder for mage weapon imbue scrolls
+  - **Blessings:** remind you of each missing paladin blessing, one at a time
+  - **Consumables:**
+    - Skip caster flasks and weapon oils that your class cannot use
+    - Suggest Spirit scrolls and elixirs to every class
+  - **Drive-by buffs:**
+    - Offer Shadow Protection to your target
+    - Choose which buffs to offer to your target
+  - **Righteous-fury:** add a Never option to the Righteous Fury reminder
+  - **Sleeping-bag:** place the sleeping bag at your feet with one click
 
 ### Bug Fixes 🐛
 
 - **Click to cast:**
-  - Let left clicks pass through icons that have no click action
-  - Apply click changes made in combat or test mode once it ends
-- **Sounds:** show when a selected sound is not available
-- **Test mode:** show alternative icons at their real size when icons are not square
-- **Retail:**
-  - **Loadouts:** always list the raids of the current season in the loadout reminder dialog
+  - Keep the row of alternatives from showing on top of open windows
+  - Update the tooltip when the alternative under the cursor changes
+- **Consumables:**
+  - Show the Tracked items button in the Food settings
+  - Make the note about consumables with their own content limit clearer
 - **WoW Forever:**
-  - **Self-buffs:** make clicks use the scroll or staff that you have now
-  - Show the imbue that the click casts in the shaman imbue tooltip
-
-### Performance ⚡️
-
-- Make reminder updates faster out of combat
-
-### Localization 🌐
-
-- Updated translations: zhTW
+  - **Blessings:** count only members in range of a blessing in smart mode
+  - **Consumables:**
+    - Track Winter Veil Cookie, Prowler Steak and four other foods
+    - Use scrolls and jujus on yourself, not on your target
+  - **Raid-buffs:**
+    - Cast a rank that a low-level member can take
+    - Do not count members whose level is too low for the buff
+  - **Warlock:** name what the click casts in the weapon stone and demon tooltips
 
 ### Other Changes 🔧
 
-- 22 internal changes (code cleanup, build and docs). The full changelog lists each one.
+- 29 internal changes (code cleanup, build and docs). The full changelog lists each one.
 

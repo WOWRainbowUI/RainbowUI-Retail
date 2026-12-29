@@ -13,11 +13,12 @@ local IsCountdownEntry = BR.Reminders.IsCountdownEntry
 local PLAYER_CLASS = BR.GameContext.PLAYER_CLASS
 local CustomItemMode = BR.CustomCategory.ItemMode
 local GetClickItems = BR.ConsumableCategory.GetClickItems
+local WeaponSlotOf = BR.ConsumableCategory.WeaponSlotOf
 local IsKnown = BR.GameContext.Spells.IsKnown
-local RepairUsesItem = BR.GameContext.Equipment.RepairUsesItem
 local ClickTargets = BR.ClickTargets
 local GetCastableSpell = ClickTargets.GetCastableSpell
 local GetTarget = ClickTargets.GetTarget
+local MeetsRequirements = BR.Reminders.MeetsRequirements
 local PickDefCast = ClickTargets.PickDefCast
 local wipe = wipe
 
@@ -125,15 +126,15 @@ end
 ---@field spellID number? kind == "spell"
 ---@field spellName string? The cast writes this name in place of spellID, because a pet summon does not cast by ID
 ---@field unit string? Cast target (nil = default targeting)
----@field macroFn function? Builds the macro text, also re-run by PreClick
----@field macroSpellID number? Argument for macroFn
+---@field macroFn (fun(): string?)? Builds the macro text, also re-run by PreClick
 ---@field prefix string? Chat channel command in front of chatMsg
----@field chatKey string? Buff key when the action is a chat request
+---@field chatKey string? Message key when the action is a chat request
+---@field chatSpellID number? Spell of the choice that a chat request asks for
 ---@field chatMsg string? Request text without the channel prefix
 ---@field pickDef RaidBuff? PreClick picks the spell and the unit for this buff
 ---@field spellFn (fun(): number?)? PreClick writes the spell that this function returns
----@field tipSpellID number? Spell that the hover tooltip names, for a macro
----@field tipItemID number? Item that the hover tooltip names, for a macro. With tipSpellID: the repair item
+---@field pausesCastNext boolean? A press pauses the buff for the cast-next key, as an item does
+---@field subjectFn (fun(): TooltipSubjectKind?, number?)? Gives what the hover tooltip names, for a macro
 
 -- Every action constructor fills this one table, and a caller copies what it keeps
 -- before the next fill. A resolve runs for every shown frame on every display cycle, so
@@ -158,7 +159,7 @@ end
 ---@return string?
 function ClickActions.MacroText(action)
     if action.macroFn then
-        return action.macroFn(action.macroSpellID)
+        return action.macroFn()
     end
     if action.prefix then
         return action.prefix .. action.chatMsg
@@ -224,22 +225,31 @@ local function MacroAction(tag, macrotext, id)
     return action
 end
 
+---Place an item at the player location, because a ground target needs a second click.
+---@param itemID number
+---@param before string? Macro lines that run before the item use
+---@param after string? Macro lines that run after the item use
+---@return BRSecureAction
+local function PlacedItemAction(itemID, before, after)
+    local action = NewAction("macro", "placeditem", itemID)
+    action.itemID = itemID
+    action.atPlayer = true
+    action.before = before
+    action.after = after
+    return action
+end
+
 ---A bag item from the consumable scan. A feast or cauldron drops at the player location when
----the placeAtPlayer setting is on, because a ground target needs a second click.
+---the placeAtPlayer setting is on.
 ---@param item BagItem
 ---@param def BuffDef
 ---@return BRSecureAction
 local function ConsumableItemAction(item, def)
     local before, after = GetItemMacroLines(def.key)
     if item.placed and BR.profile.defaults.placeAtPlayer then
-        local action = NewAction("macro", "placeditem", item.itemID)
-        action.itemID = item.itemID
-        action.atPlayer = true
-        action.before = before
-        action.after = after
-        return action
+        return PlacedItemAction(item.itemID, before, after)
     end
-    return ItemAction(item.itemID, def.weaponSlot, nil, nil, before, after)
+    return ItemAction(item.itemID, WeaponSlotOf(def), nil, GetTarget(def, "consumable"), before, after)
 end
 ClickActions.ConsumableItemAction = ConsumableItemAction
 
@@ -271,15 +281,23 @@ local function PetCastAction(spellID, unit)
 end
 
 ---Run a macro whose text depends on state that PreClick reads at click time, such
----as the weapon slot a poison applies to. The identity is the spell, because
+---as the weapon slot a poison applies to. The identity is the function, because
 ---PreClick rebuilds the text on every click.
----@param macroFn function Builds the macro text from a spell ID
----@param spellID number
+---@param click ClickSpec.MacroAtClick
 ---@return BRSecureAction
-local function ClickMacroAction(macroFn, spellID)
-    local action = NewAction("macro", "clickmacro", spellID)
-    action.macroFn = macroFn
-    action.macroSpellID = spellID
+local function ClickMacroAction(click)
+    local action = NewAction("macro", "clickmacro", click.text)
+    action.macroFn = click.text
+    action.subjectFn = click.subject
+    return action
+end
+
+---@param click ClickSpec.Spell
+---@param castableID number
+---@return BRSecureAction
+local function ClickSpellAction(click, castableID)
+    local action = SpellAction(castableID, click.unit)
+    action.spellFn = click.spell
     return action
 end
 
@@ -296,9 +314,20 @@ local request = { key = "" }
 
 ---Ask the group for a buff the player cannot cast.
 ---@param req ClickRequest
+---@param def BuffDef
 ---@return BRSecureAction? action nil when the buff resolves no request text
-local function ChatAction(req)
-    local msg = ChatRequest.ResolveMessage(req.key, req.displayName)
+local function ChatAction(req, def)
+    local key, name, spellID = req.key, req.displayName, nil
+    local choices = def.chatRequestChoices
+    if choices then
+        local choice = choices.pending()[1]
+        if not choice then
+            return nil
+        end
+        local entry = ChatRequest.ChoiceEntry(def, choice)
+        key, name, spellID = entry.key, entry.name, entry.spellID
+    end
+    local msg = ChatRequest.ResolveMessage(key, name)
     if not msg then
         return nil
     end
@@ -306,7 +335,8 @@ local function ChatAction(req)
     -- rewrite the macro, and the concat belongs on the write path.
     local action = NewAction("macro", "chat", msg)
     action.prefix = ChatRequest.GetPrefix()
-    action.chatKey = req.key
+    action.chatKey = key
+    action.chatSpellID = spellID
     action.chatMsg = msg
     return action
 end
@@ -320,18 +350,14 @@ end
 ---@param pet PetAction? Pet to summon, in place of castableID
 ---@return BRSecureAction? action nil when the icon has no click action
 local function ResolveCastAction(req, def, category, db, castableID, pet)
-    if (castableID or pet) and not def.noClickToCast then
+    local click = def.click
+    if (castableID or pet) and not (click and click.kind == "none") then
         if pet then
             return PetSummonAction(pet)
         end
         if castableID then
-            if def.clickMacro then
-                return ClickMacroAction(def.clickMacro, castableID)
-            end
-            if def.clickSpell then
-                local action = SpellAction(castableID, def.castUnit)
-                action.spellFn = def.clickSpell
-                return action
+            if click and click.kind == "spell" then
+                return ClickSpellAction(click, castableID)
             end
             -- A pin blocks only a cast that takes a target, so Create Soulstone still casts.
             local unit, blocked = GetTarget(def, category)
@@ -349,73 +375,39 @@ local function ResolveCastAction(req, def, category, db, castableID, pet)
     end
 
     if db.requestBuffInChat and def.chatRequestable and not req.isPlayerBuff then
-        return ChatAction(req)
+        return ChatAction(req, def)
     end
     return nil
 end
 
----The macro that summons the vendor mount where it can be summoned, and uses the
----repair item everywhere else. The conditions exclude each other, so one click never
----spends both.
----@return BRSecureAction? action nil when the player owns neither
-local function RepairAction()
-    local sources = BR.GameContext.Equipment.GetRepairSources()
-    local mountName = sources.mountSpellID and BR.GetSpellName(sources.mountSpellID)
-    local itemID = sources.itemID
-    local macro, tipSpellID, tipItemID
-    if mountName and itemID then
-        -- Where the mount is blocked, the item takes the whole macro: an area
-        -- can block mounts and still read as outdoors, and the conditional
-        -- would send the click to a cast that fails.
-        tipItemID = itemID
-        if BR.GameContext.Equipment.IsRepairMountUsable() then
-            macro = "/use [indoors] item:" .. itemID .. "\n/cast [outdoors] " .. mountName
-            tipSpellID = sources.mountSpellID
-        else
-            macro = "/use item:" .. itemID
-        end
-    elseif mountName then
-        macro = "/cast " .. mountName
-        tipSpellID = sources.mountSpellID
-    elseif itemID then
-        macro = "/use item:" .. itemID
-        tipItemID = itemID
-    else
-        return nil
-    end
-    local action = MacroAction("repair", macro)
-    action.tipSpellID = tipSpellID
-    action.tipItemID = tipItemID
-    return action
-end
-
----@alias ClickResolver fun(req: ClickRequest, def: BuffDef, category: CategoryName, db: BRProfile): BRSecureAction?, BagItem[]?
+---@alias ClickResolver fun(req: ClickRequest, def: BuffDef, category: CategoryName, db: BRProfile): BRSecureAction?
 
 ---The click resolver of a category with no entry in CLICK_RESOLVERS.
 ---@type ClickResolver
 local function ResolveBuffAction(req, def, category, db)
-    if req.key == "petPassive" then
-        return MacroAction("petassist", "/petassist")
+    local click = def.click
+    if click and click.kind == "macro" then
+        local macrotext = click.text()
+        if not macrotext then
+            return nil
+        end
+        local action = MacroAction("clickmacrotext", macrotext)
+        action.subjectFn = click.subject
+        action.pausesCastNext = click.pausesCastNext
+        return action
     end
 
-    if req.key == "repairGear" then
-        return RepairAction()
-    end
-
-    if def.clickMacroText then
-        local macrotext = def.clickMacroText()
-        return macrotext and MacroAction("clickmacrotext", macrotext) or nil
-    end
-
-    local clickItem = def.clickItem
-    if clickItem then
-        local itemID = clickItem()
+    if click and (click.kind == "item" or click.kind == "placeItem") then
+        local itemID = click.item()
         if itemID then
+            if click.kind == "placeItem" then
+                return PlacedItemAction(itemID)
+            end
             local unit, blocked = GetTarget(def, category)
             if blocked then
                 return NewAction("none", "pinblocked", true)
             end
-            return ItemAction(itemID, def.weaponSlot, nil, unit)
+            return ItemAction(itemID, click.slot, nil, unit)
         end
     end
 
@@ -423,30 +415,39 @@ local function ResolveBuffAction(req, def, category, db)
     if pet then
         return ResolveCastAction(req, def, category, db, nil, pet)
     end
+    if click and click.kind == "macroAtClick" and MeetsRequirements(def) then
+        return ClickMacroAction(click)
+    end
     return ResolveCastAction(req, def, category, db, GetCastableSpell(def))
 end
 
 ---@type table<CategoryName, ClickResolver>
 local CLICK_RESOLVERS = {
     ---@param def ConsumableBuff
-    consumable = function(req, def, _, db)
-        local actionItems = GetClickItems(def)
-        if actionItems then
-            return ConsumableItemAction(actionItems[1], def), actionItems
+    consumable = function(req, def, category, db)
+        local items = GetClickItems(def)
+        if items then
+            return ConsumableItemAction(items[1], def)
+        end
+        local click = def.click
+        if click and click.kind == "item" then
+            local itemID = click.item()
+            if itemID then
+                return ItemAction(itemID, click.slot, nil, (GetTarget(def, category)))
+            end
         end
         -- Nothing in the bags. Cast the creation spell if the player knows one.
         if not def.casterClass or def.casterClass == PLAYER_CLASS then
-            if def.clickMacro then
-                return ClickMacroAction(def.clickMacro, def.castSpellID)
-            end
-            if def.castSpellID then
-                return SpellAction(def.castSpellID)
+            local spellClick = click and click.kind == "spell" and click
+            local castableID = (spellClick or def.castSpellID) and GetCastableSpell(def)
+            if castableID then
+                return spellClick and ClickSpellAction(spellClick, castableID) or SpellAction(castableID)
             end
         end
         -- The player cannot create the consumable and carries none. Ask the
         -- provider class in chat, as raid and presence buffs do.
         if def.chatRequestable and db.requestBuffInChat then
-            return ChatAction(req)
+            return ChatAction(req, def)
         end
         return nil
     end,
@@ -492,7 +493,6 @@ local CLICK_RESOLVERS = {
 ---@param isPlayerBuff boolean? The player gives the buff, so a click never asks the group for it
 ---@param displayName string? Buff name for the chat request
 ---@return BRSecureAction? action nil when the icon has no click action
----@return BagItem[]? actionItems Consumable items behind the action (consumable category only)
 function ClickActions.Resolve(key, def, category, pet, isPlayerBuff, displayName)
     -- A click must not spend again the item that started the countdown.
     local entry = BR.Reminders.entries[key]
@@ -541,24 +541,21 @@ function ClickActions.CanRunNow(key, action)
     return true
 end
 
----@alias TooltipSubjectKind "spell"|"item"
-
 ---The spell or item that a resolved click action uses.
 ---@param action BRSecureAction
----@return TooltipSubjectKind? kind nil for a chat request, which asks for the buff itself
+---@return TooltipSubjectKind? kind nil for a chat request that asks for the buff itself
 ---@return number? id
 local function ActionSubject(action)
-    if action.chatKey then
-        return nil
+    if action.chatSpellID then
+        return "spell", action.chatSpellID
     end
-    if action.tipSpellID and not (action.tipItemID and RepairUsesItem()) then
-        return "spell", action.tipSpellID
+    if action.subjectFn then
+        return action.subjectFn()
     end
-    local itemID = action.tipItemID or action.itemID
-    if itemID then
-        return "item", itemID
+    if action.itemID then
+        return "item", action.itemID
     end
-    local spellID = action.macroSpellID or action.spellID
+    local spellID = action.spellID
     if action.pickDef then
         spellID = PickDefCast(action.pickDef, spellID)
     elseif action.spellFn then

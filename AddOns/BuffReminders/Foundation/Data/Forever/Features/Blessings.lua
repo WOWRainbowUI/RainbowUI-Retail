@@ -7,15 +7,18 @@ if BR.CLIENT ~= BR.ClientType.Forever then
 end
 
 -- Paladin blessing reminder: the blessings that the player can give each class, the
--- click that casts the right rank on the right member, and the blessing that a
+-- click that casts the right rank on the right member, and the blessings that a
 -- non-paladin asks for in chat.
 
-local L = BR.L
 local Plain = BR.Secret.Plain
-local Lib = BR.ForeverLib
-local PALADIN_BLESSINGS = Lib.PALADIN_BLESSINGS
-local BLESSING_BY_KEY = Lib.BLESSING_BY_KEY
-local Define = BR.BuffCatalog.Define
+local RankedSpells = BR.RankedSpells
+local PALADIN_BLESSINGS = RankedSpells.PALADIN_BLESSINGS
+local BLESSING_BY_KEY = RankedSpells.BLESSING_BY_KEY
+local UnitIsUnit = UnitIsUnit
+local ipairs = ipairs
+local tContains = tContains
+local tremove = table.remove
+local wipe = wipe
 
 ---@type table<number, RankedBuff> Every aura ID of a blessing -> the blessing
 local BLESSING_BY_SPELL = {}
@@ -27,13 +30,34 @@ end
 
 local otherBlessings = {}
 
----@type table<string, StanceChoice[]>
+---@type table<string, RankedChoice[]>
 local knownBlessingsByClass = {}
+
+---Append each blessing of the class list once, in priority order.
+---@param class string
+---@param list RankedChoice[]
+---@param onlyKnown boolean Leave out the blessings that the player does not know
+local function AppendListed(class, list, onlyKnown)
+    local order = BR.profile.defaults.paladinBlessingsByClass[class]
+    if type(order) ~= "table" then
+        return
+    end
+    for i = 1, #PALADIN_BLESSINGS do
+        local choice = BLESSING_BY_KEY[order[i]]
+        if
+            choice
+            and not tContains(list, choice)
+            and (not onlyKnown or BR.GameContext.Spells.KnowsAny(choice.spellIDs))
+        then
+            list[#list + 1] = choice
+        end
+    end
+end
 
 ---The blessings of the class list that the player knows, in priority order.
 ---The list is reused, so a caller must read it before the next call for the class.
 ---@param class string
----@return StanceChoice[]
+---@return RankedChoice[]
 local function KnownBlessingsForClass(class)
     local list = knownBlessingsByClass[class]
     if list then
@@ -42,51 +66,8 @@ local function KnownBlessingsForClass(class)
         list = {}
         knownBlessingsByClass[class] = list
     end
-    local order = BR.profile.defaults.paladinBlessingsByClass[class]
-    if type(order) ~= "table" then
-        return list
-    end
-    for i = 1, #PALADIN_BLESSINGS do
-        local choice = BLESSING_BY_KEY[order[i]]
-        if choice and BR.GameContext.Spells.FirstKnown(choice.spellIDs) then
-            local listed = false
-            for j = 1, #list do
-                listed = listed or list[j] == choice
-            end
-            if not listed then
-                list[#list + 1] = choice
-            end
-        end
-    end
+    AppendListed(class, list, true)
     return list
-end
-
----@param order any
----@return StanceChoice?
-local function FirstBlessing(order)
-    if type(order) ~= "table" then
-        return nil
-    end
-    for i = 1, #PALADIN_BLESSINGS do
-        local choice = order[i] and BLESSING_BY_KEY[order[i]]
-        if choice then
-            return choice
-        end
-    end
-    return nil
-end
-
----The blessing that the player asks for: the first one of the class list in the
----options grid. A missing list uses the default list. An empty list asks for none.
----@return number? spellID
-local function RequestedBlessing()
-    local class = BR.GameContext.PLAYER_CLASS
-    local order = BR.profile.defaults.paladinBlessingsByClass[class]
-    if order == nil or order == false then
-        order = BR.defaults.defaults.paladinBlessingsByClass[class]
-    end
-    local choice = FirstBlessing(order)
-    return choice and choice.spellIDs[1]
 end
 
 ---A single-target blessing rank that the level of the unit accepts.
@@ -117,22 +98,116 @@ local function BlessingPick(def)
     return FitBlessingRank(spellID, unit), unit
 end
 
----A ChoiceRead of a group member, with the unit level as ctx. The row needs only
----the absent blessings, so a copy from any paladin reads as Other. A blessing with
----no rank for the level reads as Blocked.
+---A ChoiceRead of a group member. The row needs only the absent blessings, so a copy
+---from any paladin reads as Other.
 ---@param unit string
----@param choice StanceChoice
----@param level number
+---@param choice RankedChoice
 ---@return ChoiceCopy
-local function ReadMemberBlessing(unit, choice, level)
+local function ReadMemberBlessing(unit, choice)
     local Copy = BR.ClassChoices.Copy
     if BR.Auras.Has(unit, choice.auraIDs) then
         return Copy.Other
     end
-    if choice.castBlocked(unit) or not BR.Ranks.Fit(choice.spellIDs, level) then
+    if choice.castBlocked(unit) or not BR.GameContext.Spells.KnowsAny(choice.spellIDs) then
         return Copy.Blocked
     end
     return Copy.None
+end
+
+local CASTER_CLASS = "PALADIN"
+
+---@param choice RankedChoice
+---@return number
+local function FirstRankLevel(choice)
+    return BR.SPELL_RANKS.levels[choice.spellIDs[#choice.spellIDs]]
+end
+
+---@type RankedChoice[]
+local listedBlessings = {}
+---@type RankedChoice[]
+local pendingBlessings = {}
+---@type RosterUnit[] The paladins who gave the player no listed blessing
+local freePaladins = {}
+
+---@param sourceUnit string? nil for a caster outside the group
+local function RemoveGiver(sourceUnit)
+    if not sourceUnit then
+        return
+    end
+    for i, data in ipairs(freePaladins) do
+        if Plain(UnitIsUnit(data.unit, sourceUnit)) == true then
+            tremove(freePaladins, i)
+            return
+        end
+    end
+end
+
+---Take the paladin of the lowest sufficient level, so that a higher one stays free for a
+---blessing that needs the level.
+---@param levelRequired number
+---@return boolean taken
+local function TakePaladin(levelRequired)
+    local best
+    for i, data in ipairs(freePaladins) do
+        if data.casterLevel >= levelRequired and (not best or data.casterLevel < freePaladins[best].casterLevel) then
+            best = i
+        end
+    end
+    if best then
+        tremove(freePaladins, best)
+    end
+    return best ~= nil
+end
+
+---The blessings to ask for, in the order of the class list. A paladin gives one blessing,
+---so each pending blessing has a paladin of its own who can cast it.
+---The list is reused, so a caller must read it before the next call.
+---@return RankedChoice[]
+local function PendingBlessings()
+    wipe(listedBlessings)
+    wipe(pendingBlessings)
+    wipe(freePaladins)
+    AppendListed(BR.GameContext.PLAYER_CLASS, listedBlessings, false)
+    for _, data in ipairs(BR.GameContext.Roster.GetValidUnits()) do
+        if data.class == CASTER_CLASS and data.casterLevel then
+            freePaladins[#freePaladins + 1] = data
+        end
+    end
+    for _, choice in ipairs(listedBlessings) do
+        local has, _, sourceUnit = BR.Auras.Has("player", choice.auraIDs)
+        if has then
+            RemoveGiver(sourceUnit)
+        elseif not choice.castBlocked("player") then
+            pendingBlessings[#pendingBlessings + 1] = choice
+        end
+    end
+    local kept = 0
+    for i = 1, #pendingBlessings do
+        local choice = pendingBlessings[i]
+        pendingBlessings[i] = nil
+        if TakePaladin(FirstRankLevel(choice)) then
+            kept = kept + 1
+            pendingBlessings[kept] = choice
+        end
+    end
+    return pendingBlessings
+end
+
+---Name the blessings that a non-paladin asks for after the one of the icon.
+---@param tooltip GameTooltip
+local function AddPendingLine(tooltip)
+    if BR.GameContext.PLAYER_CLASS == CASTER_CLASS then
+        return
+    end
+    local names = {}
+    for i, choice in ipairs(PendingBlessings()) do
+        if i > 1 then
+            names[#names + 1] = BR.GetSpellName(choice.spellIDs[1])
+        end
+    end
+    if #names > 0 then
+        tooltip:AddLine(BR.L["Tooltip.Next"] .. " " .. table.concat(names, ", "), 1, 1, 1)
+    end
 end
 
 ---The other version of the blessing of the main click, then the other blessings.
@@ -142,14 +217,11 @@ end
 local function OtherBlessings(_, unit, spellID)
     wipe(otherBlessings)
     local choice = BLESSING_BY_SPELL[spellID]
-    local version = choice
-        and choice.groupCast
-        and BR.ClickTargets.OtherVersion(choice.groupCast, choice.spellIDs, spellID)
+    local version = choice and BR.ClickTargets.OtherVersion(choice, spellID)
     if version then
         otherBlessings[1] = version
     end
-    local level = Plain(UnitLevel(unit)) or -1
-    BR.ClassChoices.Others(unit, PALADIN_BLESSINGS, spellID, ReadMemberBlessing, level, otherBlessings)
+    BR.ClassChoices.Others(unit, PALADIN_BLESSINGS, spellID, ReadMemberBlessing, otherBlessings)
     return otherBlessings
 end
 
@@ -180,27 +252,18 @@ local PALADIN_BLESSING_GRID = {
     end,
 }
 
--- A member wants the blessing of their class list, unless they have one from the player.
----@type RaidBuff
-local PALADIN_BLESSING = {
-    spellID = ALL_BLESSING_IDS,
-    key = "paladinBlessing",
-    name = L["Buff.PaladinBlessing"],
-    class = "PALADIN",
-    reach = "raid",
-    icons = { spells = { 25291 } },
-    castOnMissing = true,
-    requiresKnownSpell = true,
-    classChoices = PALADIN_BLESSING_GRID,
-    subChoices = {
-        pick = BlessingPick,
-        others = OtherBlessings,
-    },
-    levelRequired = 4, -- Blessing of Might rank 1
-    chatRequestable = true,
-    chatRequestSpell = RequestedBlessing,
-    target = function()
-        return BR.profile.defaults.paladinBlessingScope == "self" and "self" or "group"
-    end,
+---@type ChatRequestChoices
+local REQUEST = {
+    choices = PALADIN_BLESSINGS,
+    pending = PendingBlessings,
 }
-Define(PALADIN_BLESSING)
+
+---@class BlessingsLogic
+BR.BuffLogic.Blessings = {
+    ALL_BLESSING_IDS = ALL_BLESSING_IDS,
+    PALADIN_BLESSING_GRID = PALADIN_BLESSING_GRID,
+    BlessingPick = BlessingPick,
+    OtherBlessings = OtherBlessings,
+    REQUEST = REQUEST,
+    AddPendingLine = AddPendingLine,
+}

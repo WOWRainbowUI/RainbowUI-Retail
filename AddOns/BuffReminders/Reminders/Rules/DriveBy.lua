@@ -13,7 +13,6 @@ end
 local L = BR.L
 local GameContext = BR.GameContext
 local IsBuffEnabled = BR.Config.IsBuffEnabled
-local AsSpellList = GameContext.Spells.AsList
 local Plain = BR.Secret.Plain
 local AuraField = BR.Secret.AuraField
 local ClassBenefits = BR.ClassBenefits
@@ -24,32 +23,21 @@ local IsPlayerSource = BR.Auras.IsPlayerSource
 
 local RANK_LEVELS = BR.SPELL_RANKS.levels
 local FitRank = BR.Ranks.Fit
+local KnowsAny = GameContext.Spells.KnowsAny
 local FEATURE_KEY = "driveByBuffs"
 
 local playerClass = GameContext.PLAYER_CLASS
 
----@param spellIDs SpellID?
----@return boolean
-local function HasRankLevels(spellIDs)
-    for _, id in ipairs(AsSpellList(spellIDs)) do
-        if RANK_LEVELS[id] then
-            return true
-        end
-    end
-    return false
-end
-
 -- The reminder offers the first missing candidate. The buff tables sort by name, so
 -- OFFER_PRIORITY sets the order. An unlisted candidate follows in table order.
 local OFFER_PRIORITY = { stamina = 1, spirit = 2 }
+---@type RaidBuff[]
 local candidates = {}
 local scanIndex = {}
-for _, category in ipairs({ "raid", "self" }) do
-    for _, buff in ipairs(BR.BuffData.buffTables[category]) do
-        if buff.class == playerClass and HasRankLevels(buff.spellID) then
-            candidates[#candidates + 1] = buff
-            scanIndex[buff] = #candidates
-        end
+for _, buff in ipairs(BR.BuffData.buffTables.raid) do
+    if buff.class == playerClass and BR.RankedSpellsOf(buff)[1] then
+        candidates[#candidates + 1] = buff
+        scanIndex[buff] = #candidates
     end
 end
 table.sort(candidates, function(a, b)
@@ -71,7 +59,7 @@ end)
 local target = { name = "", shortName = "", class = "", level = -1, pvp = false }
 local targetState = nil ---@type boolean? nil = not read, false = no target that qualifies
 local NO_AURA, OTHER_AURA, OWN_AURA = 0, 1, 2
----@type table<SpellID, integer> Aura IDs -> NO_AURA, OTHER_AURA or OWN_AURA
+---@type table<number[], integer> Aura IDs -> NO_AURA, OTHER_AURA or OWN_AURA
 local targetAuraState = {}
 ---@type table<function, boolean>
 local targetCastBlocked = {}
@@ -113,14 +101,14 @@ local function GetTarget()
 end
 
 -- Any rank from any caster counts as the buff.
----@param auraIDs SpellID
+---@param auraIDs number[]
 ---@return boolean has
 ---@return boolean own The player cast the aura
 local function TargetHasAura(auraIDs)
     local state = targetAuraState[auraIDs]
     if state == nil then
         state = NO_AURA
-        for _, id in ipairs(AsSpellList(auraIDs)) do
+        for _, id in ipairs(auraIDs) do
             local aura = FindAura("target", id)
             if aura then
                 local source = AuraField(aura, "sourceUnit")
@@ -133,13 +121,10 @@ local function TargetHasAura(auraIDs)
     return state ~= NO_AURA, state == OWN_AURA
 end
 
----True when an aura on the target makes the cast fail.
----@param castBlocked? fun(unit: string): boolean
+---True when an aura or the level of the target makes every cast fail.
+---@param castBlocked fun(unit: string): boolean
 ---@return boolean
 local function TargetBlocked(castBlocked)
-    if not castBlocked then
-        return false
-    end
     local blocked = targetCastBlocked[castBlocked]
     if blocked == nil then
         blocked = castBlocked("target")
@@ -148,24 +133,47 @@ local function TargetBlocked(castBlocked)
     return blocked
 end
 
----@param buff RaidBuff
+---@param ranked RankedSpell
 ---@return boolean
-local function TargetCanTake(buff)
-    return not TargetHasAura(buff.spellID) and not TargetBlocked(buff.castBlocked)
+local function TargetCanTake(ranked)
+    return not TargetHasAura(ranked.auraIDs) and not TargetBlocked(ranked.castBlocked)
 end
 
----A ChoiceRead of the target. A choice with no rank for the target level reads as blocked.
----@param choice StanceChoice
+---A ChoiceRead of the target.
+---@param choice RankedChoice
 ---@return ChoiceCopy
 local function ReadTargetCopy(_, choice)
-    local has, own = TargetHasAura(choice.auraIDs or choice.spellIDs)
+    local has, own = TargetHasAura(choice.auraIDs)
     if has then
         return own and ChoiceCopy.Own or ChoiceCopy.Other
     end
-    if TargetBlocked(choice.castBlocked) or not FitRank(choice.spellIDs, target.level) then
+    if TargetBlocked(choice.castBlocked) or not KnowsAny(choice.spellIDs) then
         return ChoiceCopy.Blocked
     end
     return ChoiceCopy.None
+end
+
+---@param ranked RankedChoice
+---@return boolean
+local function IsOffered(ranked)
+    return BR.profile.defaults.driveByOffers[playerClass][ranked.key] == true
+end
+
+---@type RankedChoice[]
+local offeredChoices = {}
+
+---The choices of the class list that the icon offers. The list is reused.
+---@param grid ClassChoiceGrid
+---@param class string
+---@return RankedChoice[]
+local function OfferedChoices(grid, class)
+    wipe(offeredChoices)
+    for _, choice in ipairs(grid.forClass(class)) do
+        if IsOffered(choice) then
+            offeredChoices[#offeredChoices + 1] = choice
+        end
+    end
+    return offeredChoices
 end
 
 ---The rank to cast on the target, or nil when no reminder shows. Safe to call every render.
@@ -183,15 +191,15 @@ local function Pick()
     end
     for _, buff in ipairs(candidates) do
         local spellID
-        if buff.classChoices then
-            local grid = buff.classChoices
+        local grid, ranked = buff.classChoices, buff.rankedSpell
+        if grid then
             local choice, has =
-                ClassChoices.Wanted("target", grid.forClass(current.class), grid.choices, ReadTargetCopy)
+                ClassChoices.Wanted("target", OfferedChoices(grid, current.class), grid.choices, ReadTargetCopy)
             if choice and not has then
                 spellID = FitRank(choice.spellIDs, current.level)
             end
-        elseif ClassBenefits(buff.key, current.class) and TargetCanTake(buff) then
-            spellID = FitRank(AsSpellList(buff.spellID), current.level)
+        elseif ranked and IsOffered(ranked) and ClassBenefits(buff.key, current.class) and TargetCanTake(ranked) then
+            spellID = FitRank(ranked.spellIDs, current.level)
         end
         if spellID then
             return spellID
@@ -200,37 +208,12 @@ local function Pick()
     return nil
 end
 
--- The single-target ranks of each candidate.
----@type table<table, number[]>
-local rankLists = {}
-for _, buff in ipairs(candidates) do
-    local ranks = {}
-    for _, id in ipairs(AsSpellList(buff.spellID)) do
-        if RANK_LEVELS[id] then
-            ranks[#ranks + 1] = id
-        end
-    end
-    rankLists[buff] = ranks
-end
-
----@param list number[]
----@param spellID number
----@return boolean
-local function Contains(list, spellID)
-    for _, id in ipairs(list) do
-        if id == spellID then
-            return true
-        end
-    end
-    return false
-end
-
 local others = {}
 
 ---The rank lists of the other buffs that the player can give the target of the
----pick. A buff that the target has from any caster, or that has no rank for the
----target level, is left out. The class lists and beneficiaries do not apply, so the
----row can override them. The list is reused.
+---pick. A buff that the target has from any caster or cannot take is left out. The
+---offers, class lists and beneficiaries do not apply, so the row can override them.
+---The list is reused.
 ---@param mainSpellID number The spell of the pick
 ---@return number[][]
 local function Others(mainSpellID)
@@ -240,11 +223,12 @@ local function Others(mainSpellID)
         return others
     end
     for _, buff in ipairs(candidates) do
-        if buff.classChoices then
-            ClassChoices.Others("target", buff.classChoices.choices, mainSpellID, ReadTargetCopy, nil, others)
-        else
-            local ranks = rankLists[buff]
-            if not Contains(ranks, mainSpellID) and TargetCanTake(buff) and FitRank(ranks, current.level) then
+        local grid, ranked = buff.classChoices, buff.rankedSpell
+        if grid then
+            ClassChoices.Others("target", grid.choices, mainSpellID, ReadTargetCopy, others)
+        elseif ranked then
+            local ranks = ranked.spellIDs
+            if not tContains(ranks, mainSpellID) and TargetCanTake(ranked) and KnowsAny(ranks) then
                 others[#others + 1] = ranks
             end
         end

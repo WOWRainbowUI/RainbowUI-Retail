@@ -15,7 +15,7 @@ local floor = math.floor
 -- cannot break the icon text with a bad format specifier.
 local REPAIR_LABEL = L["Overlay.RepairLabel"]
 
-local Take = BR.BuffCatalog.Take
+local Logic = BR.BuffLogic
 
 -- ============================================================================
 -- DK RUNEFORGE DATA
@@ -172,6 +172,14 @@ local DEFAULT_POISON_PREFERENCES = {
     },
 }
 
+---@type number[]
+local POISON_AURAS = {}
+for _, poisons in pairs(DEFAULT_POISON_PREFERENCES) do
+    for _, poison in ipairs(poisons) do
+        POISON_AURAS[#POISON_AURAS + 1] = poison.spellID
+    end
+end
+
 ---@type PoisonColumn[]
 local POISON_COLUMNS = {
     { key = "lethal", label = L["Options.PoisonLethal"] },
@@ -191,6 +199,59 @@ local REPAIR_SOURCES = {
         49040, -- Jeeves
     },
 }
+
+---@alias RuneforgeHand "mainhand"|"dw_mainhand"|"dw_offhand"
+
+---@param hand RuneforgeHand
+---@return table<number, boolean>? accepted Enchant ID -> true, nil when the spec has no runes set
+local function AcceptedRunes(hand)
+    local specPrefs = BR.profile.dkRunePreferences[BR.GameContext.Spec.GetPlayerSpecId()]
+    return specPrefs and specPrefs[hand]
+end
+
+---@return RuneforgeHand
+local function MainRuneHand()
+    return BR.GameContext.Equipment.HasOffHandWeapon() and "dw_mainhand" or "mainhand"
+end
+
+---@param hand RuneforgeHand
+---@return number? texture The first accepted rune
+local function RuneIcon(hand)
+    local accepted = AcceptedRunes(hand)
+    if accepted then
+        for _, rune in ipairs(DK_RUNEFORGES) do
+            if accepted[rune.enchantID] then
+                return BR.Icons.GetBuffTexture(rune.spellID)
+            end
+        end
+    end
+    return nil
+end
+
+---@param hand RuneforgeHand
+---@param slot HandSlot
+---@return boolean? wrong nil when the spec accepts no rune on the hand
+local function HoldsWrongRune(hand, slot)
+    local accepted = AcceptedRunes(hand)
+    if not accepted or not next(accepted) then
+        return nil
+    end
+    return not accepted[BR.GameContext.Weapons.GetPermanentEnchantID(slot)]
+end
+
+local TIDECALLERS_GUARD_ENCHANT = 7528
+local CREATE_SOULWELL = 29893
+local CREATE_HEALTHSTONE = 6201
+local CONJURE_REFRESHMENT = 190336
+
+---@param spellID number Weapon rite of a paladin
+---@return fun(): string?
+local function RiteMacro(spellID)
+    return function()
+        local name = BR.GetSpellName(spellID)
+        return name and ("/cast " .. name .. "\n/use 16")
+    end
+end
 
 ---@type BuffTables
 local BUFF_TABLES = {
@@ -396,7 +457,7 @@ local BUFF_TABLES = {
     self = {
         {
             spellID = 205022,
-            buffIdOverride = 210126,
+            detect = { kind = "aura", auraIDs = 210126 },
             castSpellID = 1459,
             key = "arcaneFamiliar",
             name = L["Buff.ArcaneFamiliar"],
@@ -421,7 +482,7 @@ local BUFF_TABLES = {
             class = "WARLOCK",
             overlayText = L["Overlay.BurningRush"],
             showWhenPresent = true,
-            noClickToCast = true,
+            click = { kind = "none" },
             glowMode = "whenGlowing",
         },
         -- The stance bar stays readable where aura reads are restricted.
@@ -439,17 +500,22 @@ local BUFF_TABLES = {
                     return expected and BR.Icons.GetBuffTexture(expected)
                 end,
             },
-            castSpellID = 768, -- Cat Form, known by every druid. clickMacro casts the right form.
-            customCheck = function()
-                return BR.StanceRules.IsWrongDruidForm()
-            end,
-            clickMacro = function()
-                return BR.StanceRules.DruidClickMacro()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return BR.StanceRules.IsWrongDruidForm()
+                end,
+            },
+            click = {
+                kind = "spell",
+                spell = function()
+                    return BR.StanceRules.GetExpectedDruidFormID()
+                end,
+            },
         },
         {
             spellID = 108503,
-            buffIdOverride = 196099,
+            detect = { kind = "aura", auraIDs = 196099 },
             key = "grimoireOfSacrifice",
             name = L["Buff.GrimoireOfSacrifice"],
             class = "WARLOCK",
@@ -457,19 +523,19 @@ local BUFF_TABLES = {
         },
         -- Paladin weapon rites, in alphabetical order.
         -- A Blizzard bug drops the buff but keeps the enchant when the player changes talents.
-        -- The effect does not work without the buff, so requiresBuffWithEnchant checks both.
+        -- The effect does not work without the buff, so the check needs both.
         {
             spellID = 433583,
             key = "riteOfAdjuration",
             name = L["Buff.RiteOfAdjuration"],
             class = "PALADIN",
             overlayText = L["Overlay.NoRite"],
-            enchantID = 7144,
-            buffIdOverride = 433584, -- The buff on the player
-            requiresBuffWithEnchant = true,
-            clickMacro = function(spellID)
-                return "/cast " .. (BR.GetSpellName(spellID) or "") .. "\n/use 16"
-            end,
+            detect = {
+                kind = "enchantAndAura",
+                enchantID = 7144,
+                auraID = 433584, -- The buff on the player
+            },
+            click = { kind = "macroAtClick", text = RiteMacro(433583) },
             groupId = "paladinRites",
         },
         {
@@ -478,17 +544,81 @@ local BUFF_TABLES = {
             name = L["Buff.RiteOfSanctification"],
             class = "PALADIN",
             overlayText = L["Overlay.NoRite"],
-            enchantID = 7143,
-            buffIdOverride = 433550, -- The buff on the player
-            requiresBuffWithEnchant = true,
-            clickMacro = function(spellID)
-                return "/cast " .. (BR.GetSpellName(spellID) or "") .. "\n/use 16"
-            end,
+            detect = {
+                kind = "enchantAndAura",
+                enchantID = 7143,
+                auraID = 433550, -- The buff on the player
+            },
+            click = { kind = "macroAtClick", text = RiteMacro(433568) },
             groupId = "paladinRites",
         },
-        Take("roguePoisons"),
-        Take("dkRuneMH"),
-        Take("dkRuneOH"),
+        {
+            icons = {
+                textures = { 136242 }, -- Deadly Poison (menu fallback)
+                dynamic = function()
+                    local castID = Logic.PoisonAuras.GetNextPoisonCastID()
+                    return castID and BR.Icons.GetBuffTexture(castID)
+                end,
+            },
+            key = "roguePoisons",
+            name = L["Buff.RoguePoisons"],
+            class = "ROGUE",
+            overlayText = L["Overlay.ApplyPoison"],
+            detect = {
+                kind = "custom",
+                isMissing = Logic.PoisonAuras.IsPoisonMissing,
+                auraIDs = POISON_AURAS,
+                expiry = Logic.PoisonAuras.GetPoisonExpirationInfo,
+            },
+            click = { kind = "spell", spell = Logic.PoisonAuras.PoisonCastID },
+        },
+        {
+            icons = {
+                textures = { 237523 }, -- Runeforging icon (menu fallback)
+                dynamic = function()
+                    return RuneIcon(MainRuneHand())
+                end,
+            },
+            key = "dkRuneMH",
+            name = L["Buff.RuneforgeMH"],
+            class = "DEATHKNIGHT",
+            overlayText = L["Overlay.DKWrongRune"],
+            expiryWarning = "never",
+            groupId = "dkRunes",
+            detect = {
+                kind = "custom",
+                isMissing = function(isAuraRestricted)
+                    if isAuraRestricted then
+                        return nil
+                    end
+                    return HoldsWrongRune(MainRuneHand(), BR.HandSlot.MainHand)
+                end,
+            },
+        },
+        -- Dual-wield only.
+        {
+            icons = {
+                textures = { 237523 }, -- Runeforging icon. The options show it once for both hands.
+                dynamic = function()
+                    return RuneIcon("dw_offhand")
+                end,
+            },
+            key = "dkRuneOH",
+            name = L["Buff.RuneforgeOH"],
+            class = "DEATHKNIGHT",
+            overlayText = L["Overlay.DKWrongRuneOH"],
+            expiryWarning = "never",
+            groupId = "dkRunes",
+            detect = {
+                kind = "custom",
+                isMissing = function(isAuraRestricted)
+                    if isAuraRestricted or not BR.GameContext.Equipment.HasOffHandWeapon() then
+                        return nil
+                    end
+                    return HoldsWrongRune("dw_offhand", BR.HandSlot.OffHand)
+                end,
+            },
+        },
         -- The stance bar stays readable where aura reads are restricted. Voidform
         -- shares the stance slot of Shadowform, so the check covers both forms.
         {
@@ -500,9 +630,12 @@ local BUFF_TABLES = {
             requiresSpellID = BR.SHADOWFORM_SPELL_ID,
             castSpellID = BR.SHADOWFORM_SPELL_ID,
             expiryWarning = "never", -- The short Voidform replaces Shadowform.
-            customCheck = function()
-                return not BR.GameContext.Stances.IsShadowFormActive()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return not BR.GameContext.Stances.IsShadowFormActive()
+                end,
+            },
         },
         -- Shaman weapon imbues, in alphabetical order.
         {
@@ -511,7 +644,7 @@ local BUFF_TABLES = {
             name = L["Buff.EarthlivingWeapon"],
             class = "SHAMAN",
             overlayText = L["Overlay.NoEL"],
-            enchantID = 6498,
+            detect = { kind = "enchant", enchantID = 6498 },
             groupId = "shamanImbues",
         },
         {
@@ -520,7 +653,7 @@ local BUFF_TABLES = {
             name = L["Buff.FlametongueWeapon"],
             class = "SHAMAN",
             overlayText = L["Overlay.NoFT"],
-            enchantID = 5400,
+            detect = { kind = "enchant", enchantID = 5400 },
             groupId = "shamanImbues",
         },
         {
@@ -529,18 +662,23 @@ local BUFF_TABLES = {
             name = L["Buff.TidecallersGuard"],
             class = "SHAMAN",
             overlayText = L["Overlay.NoTG"],
-            enchantID = 7528,
             requireSpecId = Spec.ShamanRestoration,
             groupId = "shamanImbues",
-            customCheck = function()
-                if not BR.GameContext.Spells.IsKnown(457481) then
-                    return nil
-                end
-                if not BR.GameContext.Equipment.HasShield() then
-                    return nil
-                end
-                return BR.GameContext.Weapons.GetOffHandEnchantID() ~= 7528
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    if not BR.GameContext.Spells.IsKnown(457481) then
+                        return nil
+                    end
+                    if not BR.GameContext.Equipment.HasShield() then
+                        return nil
+                    end
+                    return BR.GameContext.Weapons.GetOffHandEnchantID() ~= TIDECALLERS_GUARD_ENCHANT
+                end,
+                expiry = function()
+                    return BR.GameContext.Weapons.GetEnchantRemaining(TIDECALLERS_GUARD_ENCHANT)
+                end,
+            },
         },
         {
             spellID = 33757,
@@ -548,14 +686,17 @@ local BUFF_TABLES = {
             name = L["Buff.WindfuryWeapon"],
             class = "SHAMAN",
             overlayText = L["Overlay.NoWF"],
-            enchantID = 5401,
+            detect = { kind = "enchant", enchantID = 5401 },
             groupId = "shamanImbues",
         },
         -- Shaman shields, in alphabetical order.
         -- With Elemental Orbit: Earth Shield, as a passive self buff
         {
             spellID = 974, -- Earth Shield
-            buffIdOverride = 383648, -- The passive buff
+            detect = {
+                kind = "aura",
+                auraIDs = 383648, -- The passive buff
+            },
             key = "earthShieldSelfEO",
             name = L["Buff.EarthShieldSelf"],
             class = "SHAMAN",
@@ -610,13 +751,18 @@ local BUFF_TABLES = {
                     return expected and BR.Icons.GetBuffTexture(expected)
                 end,
             },
-            castSpellID = 386208, -- Defensive Stance, known by every warrior. clickMacro casts the right stance.
-            customCheck = function()
-                return BR.StanceRules.IsWrongWarriorStance()
-            end,
-            clickMacro = function()
-                return BR.StanceRules.WarriorClickMacro()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return BR.StanceRules.IsWrongWarriorStance()
+                end,
+            },
+            click = {
+                kind = "spell",
+                spell = function()
+                    return BR.StanceRules.GetExpectedWarriorStanceID()
+                end,
+            },
         },
     },
     ---@type SelfBuff[]
@@ -627,9 +773,18 @@ local BUFF_TABLES = {
             -- No class: any class with a pet
             overlayText = L["Overlay.PassivePet"],
             icons = { textures = { 132311 } },
-            customCheck = function()
-                return BR.GameContext.Pets.IsPassive() or nil
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return BR.GameContext.Pets.IsPassive()
+                end,
+            },
+            click = {
+                kind = "macro",
+                text = function()
+                    return "/petassist"
+                end,
+            },
             combatVisibility = BR.BuffGateSettings.PetPassiveCombat,
         },
         -- Pet reminders, in alphabetical order.
@@ -640,12 +795,15 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoPet"],
             icons = { textures = { 132161 } },
             groupId = "pets",
-            customCheck = function()
-                if BR.PetSummons.IsPetlessHunter() then
-                    return nil
-                end
-                return not BR.GameContext.Pets.IsAlive() or nil
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    if BR.PetSummons.IsPetlessHunter() then
+                        return nil
+                    end
+                    return not BR.GameContext.Pets.IsAlive()
+                end,
+            },
         },
         {
             icons = { textures = { 1100170 } }, -- Raise Dead
@@ -655,9 +813,12 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoPet"],
             requireSpecId = Spec.DeathKnightUnholy,
             groupId = "pets",
-            customCheck = function()
-                return not BR.GameContext.Pets.Exists()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return not BR.GameContext.Pets.Exists()
+                end,
+            },
         },
         {
             key = "warlockPet",
@@ -667,9 +828,12 @@ local BUFF_TABLES = {
             icons = { textures = { 136082 } }, -- Summon Demon flyout icon
             excludeSpellIDs = 108503, -- Grimoire of Sacrifice consumes the pet
             groupId = "pets",
-            customCheck = function()
-                return not BR.GameContext.Pets.Exists()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return not BR.GameContext.Pets.Exists()
+                end,
+            },
         },
         {
             icons = { textures = { 135862 } }, -- Summon Water Elemental
@@ -680,9 +844,12 @@ local BUFF_TABLES = {
             requireSpecId = Spec.MageFrost,
             requiresSpellID = 31687,
             groupId = "pets",
-            customCheck = function()
-                return not BR.GameContext.Pets.Exists()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return not BR.GameContext.Pets.Exists()
+                end,
+            },
         },
         {
             key = "warlockWrongPet",
@@ -692,12 +859,15 @@ local BUFF_TABLES = {
             icons = { textures = { 136216 } }, -- Felguard icon
             excludeSpellIDs = 108503, -- Grimoire of Sacrifice consumes the pet
             groupId = "pets",
-            customCheck = function()
-                if not BR.profile.defaults.warlockWrongDemon then
-                    return false
-                end
-                return BR.PetSummons.IsWrongDemonPet()
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    if not BR.profile.defaults.warlockWrongDemon then
+                        return false
+                    end
+                    return BR.PetSummons.IsWrongDemonPet()
+                end,
+            },
             getPetActions = function()
                 return BR.PetSummons.GetDesiredWarlockDemonList()
             end,
@@ -735,10 +905,9 @@ local BUFF_TABLES = {
             name = L["Buff.DelveFood"],
             overlayText = L["Overlay.NoFood"],
             groupId = "delveFood",
-            entryMode = function()
-                return BR.profile.defaults.delveFoodTimer and "only" or nil
+            entryWindow = function()
+                return BR.profile.defaults.delveFoodTimer and "delve" or nil
             end,
-            entryWindow = "delve",
             ownContentGate = "delve",
             expiryWarning = "never", -- The 10-minute buff is too short for the expiration thresholds.
             visibilityCondition = function()
@@ -782,7 +951,7 @@ local BUFF_TABLES = {
         },
         -- Food of every expansion
         {
-            buffIconID = 136000,
+            detect = { kind = "icon", iconID = 136000 },
             icons = { textures = { 136000 } },
             key = "food",
             name = L["Buff.Food"],
@@ -794,12 +963,14 @@ local BUFF_TABLES = {
         },
         -- Healthstone, a free consumable from a warlock
         {
-            itemID = { 5512, 224464 }, -- Healthstone, Demonic Healthstone
+            detect = {
+                kind = "item",
+                itemIDs = { 5512, 224464 }, -- Healthstone, Demonic Healthstone
+                hasCharges = true,
+            },
             -- Both stones hold 3 charges and are unique: a new cast refills the
             -- stone in place, so the tracked number is charges, not stones.
-            itemHasCharges = true,
             itemMaxCharges = 3,
-            castSpellID = 29893, -- Create Soulwell
             key = "healthstone",
             name = L["Buff.Healthstone"],
             casterClass = "WARLOCK",
@@ -809,23 +980,31 @@ local BUFF_TABLES = {
             freeConsumable = true,
             readyCheckSetting = "healthstoneVisibility",
             chatRequestable = true,
-            clickMacro = function()
-                local spellID = (GetNumGroupMembers() > 0 and IsInInstance()) and 29893 or 6201
-                local name = BR.GetSpellName(spellID)
-                return "/cast " .. (name or "")
-            end,
+            click = {
+                kind = "spell",
+                spell = function()
+                    if
+                        GetNumGroupMembers() > 0
+                        and IsInInstance()
+                        and BR.GameContext.Spells.IsKnown(CREATE_SOULWELL)
+                    then
+                        return CREATE_SOULWELL
+                    end
+                    return CREATE_HEALTHSTONE
+                end,
+            },
         },
         -- Mage food for healers: a mage can conjure it, a healer cannot. The click asks the mage in chat.
         -- The Show toggle of the drawer controls the ready-check gate, so the entry ignores the shared
         -- ready-check filter of the consumables.
         {
-            itemID = { 113509 }, -- Conjured Mana Bun
+            detect = { kind = "item", itemIDs = { 113509 } }, -- Conjured Mana Bun
             key = "mageFood",
             defaultEnabled = false,
             name = L["Buff.MageFood"],
             casterClass = "MAGE",
             overlayText = L["Overlay.NoMageFood"],
-            icons = { spells = { 190336 } }, -- Conjure Refreshment icon (the bun)
+            icons = { spells = { CONJURE_REFRESHMENT } }, -- the bun
             infoTooltip = {
                 title = L["Tooltip.MageFood"],
                 desc = L["Tooltip.MageFood.Desc"],
@@ -843,7 +1022,7 @@ local BUFF_TABLES = {
         },
         -- Oils and stones, not for a class with imbues
         {
-            weaponSlot = BR.HandSlot.MainHand,
+            detect = { kind = "weaponSlot", slot = BR.HandSlot.MainHand },
             key = "weaponBuff",
             name = L["Buff.Weapon"],
             overlayText = L["Overlay.NoWeaponBuff"],
@@ -866,7 +1045,7 @@ local BUFF_TABLES = {
         },
         -- Off-hand oils and stones, only with an off-hand weapon
         {
-            weaponSlot = BR.HandSlot.OffHand,
+            detect = { kind = "weaponSlot", slot = BR.HandSlot.OffHand },
             key = "weaponBuffOH",
             name = L["Buff.WeaponOH"],
             overlayText = L["Overlay.NoWeaponBuff"],
@@ -891,51 +1070,55 @@ local BUFF_TABLES = {
     ---@type UtilityBuff[]
     utility = {
         {
-            spellID = 29893, -- Create Soulwell
-            castSpellID = 29893,
+            spellID = CREATE_SOULWELL,
+            castSpellID = CREATE_SOULWELL,
             key = "soulwell",
             name = L["Buff.CreateSoulwell"],
             class = "WARLOCK",
             overlayText = L["Overlay.DropWell"],
-            entryMode = "only",
             entryWindow = "dungeon",
             infoTooltip = {
                 title = L["Tooltip.InstanceEntryReminder"],
                 desc = L["Tooltip.InstanceEntryReminder.Desc"],
                 atlas = "auctionhouse-icon-clock", -- clock reads "timed reminder", not the generic "!" info icon
             },
-            customCheck = function()
-                return BR.GameContext.Spells.CooldownState(29893) == "ready"
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return BR.GameContext.Spells.CooldownState(CREATE_SOULWELL) == "ready"
+                end,
+            },
         },
         -- Conjure Refreshment drops a table in a group and conjures a personal stack when solo.
         {
-            spellID = 190336, -- Conjure Refreshment
-            castSpellID = 190336,
+            spellID = CONJURE_REFRESHMENT,
+            castSpellID = CONJURE_REFRESHMENT,
             key = "refreshmentTable",
             name = L["Buff.RefreshmentTable"],
             class = "MAGE",
             overlayText = L["Overlay.DropTable"],
-            entryMode = "only",
             entryWindow = "dungeon",
             infoTooltip = {
                 title = L["Tooltip.InstanceEntryReminder"],
                 desc = L["Tooltip.InstanceEntryReminder.Desc"],
                 atlas = "auctionhouse-icon-clock", -- clock reads "timed reminder", not the generic "!" info icon
             },
-            customCheck = function(isRestricted)
-                -- Role reads stay plain only outside aura-restricted contexts, so
-                -- this gate must come before HasHealerInGroup.
-                if isRestricted then
-                    return false
-                end
-                -- Only mana users drink from the table, so the reminder needs a healer
-                -- in the party.
-                if not BR.GameContext.Roster.HasHealerInGroup() then
-                    return false
-                end
-                return BR.GameContext.Spells.CooldownState(190336) == "ready"
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function(isRestricted)
+                    -- Role reads stay plain only outside aura-restricted contexts, so
+                    -- this gate must come before HasHealerInGroup.
+                    if isRestricted then
+                        return false
+                    end
+                    -- Only mana users drink from the table, so the reminder needs a healer
+                    -- in the party.
+                    if not BR.GameContext.Roster.HasHealerInGroup() then
+                        return false
+                    end
+                    return BR.GameContext.Spells.CooldownState(CONJURE_REFRESHMENT) == "ready"
+                end,
+            },
         },
         -- Durability is never secret, so the repair reminder needs no restriction gate.
         {
@@ -948,15 +1131,26 @@ local BUFF_TABLES = {
             overlayTextFn = function()
                 return REPAIR_LABEL .. "\n" .. floor(BR.GameContext.Equipment.GetLowestDurability() * 100) .. "%"
             end,
-            customCheck = function()
-                return BR.GameContext.Equipment.GetLowestDurability() < (BR.profile.defaults.repairThreshold / 100)
-            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return BR.GameContext.Equipment.GetLowestDurability() < (BR.profile.defaults.repairThreshold / 100)
+                end,
+            },
+            click = {
+                kind = "macro",
+                text = function()
+                    return BR.RepairClick.MacroText()
+                end,
+                subject = function()
+                    return BR.RepairClick.Subject()
+                end,
+                pausesCastNext = true, -- A second press of a repair mount dismounts the player.
+            },
             combatVisibility = BR.BuffGateSettings.RepairCombat,
         },
     },
 }
-
-BR.BuffCatalog.AssertAllTaken()
 
 ---@type BuffData
 BR.BuffData = {
@@ -968,4 +1162,5 @@ BR.BuffData = {
     poisonDefaults = DEFAULT_POISON_PREFERENCES,
     poisonColumns = POISON_COLUMNS,
     repairSources = REPAIR_SOURCES,
+    healthstoneCasts = { CREATE_SOULWELL, CREATE_HEALTHSTONE },
 }

@@ -9,13 +9,12 @@ end
 -- Camp reminder: the next camp stage toward Camp Benefits, and the camp features to place.
 
 local L = BR.L
-local Lib = BR.ForeverLib
-local ARCANE_INTELLECT = Lib.ARCANE_INTELLECT
-local MARK_OF_THE_WILD = Lib.MARK_OF_THE_WILD
-local POWER_WORD_FORTITUDE = Lib.POWER_WORD_FORTITUDE
-local DIVINE_SPIRIT = Lib.DIVINE_SPIRIT
-local BLESSING_BY_KEY = Lib.BLESSING_BY_KEY
-local Define = BR.BuffCatalog.Define
+local RankedSpells = BR.RankedSpells
+local ARCANE_INTELLECT = RankedSpells.ARCANE_INTELLECT
+local MARK_OF_THE_WILD = RankedSpells.MARK_OF_THE_WILD
+local POWER_WORD_FORTITUDE = RankedSpells.POWER_WORD_FORTITUDE
+local DIVINE_SPIRIT = RankedSpells.DIVINE_SPIRIT
+local BLESSING_BY_KEY = RankedSpells.BLESSING_BY_KEY
 local CAMP = {
     benefitsID = 1229741, -- Camp Benefits
     nearbyID = 1283391, -- Campfire Nearby
@@ -61,7 +60,7 @@ local CAMP_FEATURES = {
 for _, feature in ipairs(CAMP_FEATURES) do
     local blocks = feature.blocks
     if blocks then
-        Lib.AddBlocker(blocks.buff, blocks.auraID, blocks.points)
+        RankedSpells.AddBlocker(blocks.buff, blocks.auraID, blocks.points)
     end
 end
 
@@ -228,24 +227,15 @@ local function IsCampMissing(isAuraRestricted)
     return CanRenewCamp(isAuraRestricted) and not BR.Auras.Find("player", CAMP.benefitsID)
 end
 
----@type UtilityBuff
-local CAMP_BUFF = {
-    key = "camp",
-    name = L["Buff.Camp"],
-    icons = {
-        spells = { CAMP.benefitsID },
-        dynamic = CampIcon,
-    },
-    overlayText = L["Overlay.CampSit"],
-    overlayTextFn = CampOverlayText,
-    subChoices = {
-        pick = PickBenefits,
-        others = CampFeatureChoices,
-    },
-    clickMacroText = CampClickMacroText,
-    countdown = CampCountdownEnd,
-    customCheck = IsCampMissing,
-    renewAuraID = CAMP.benefitsID,
-    canRenew = CanRenewCamp,
+---@class CampLogic
+BR.BuffLogic.Camp = {
+    CAMP_BENEFITS_ID = CAMP.benefitsID,
+    CampIcon = CampIcon,
+    CampOverlayText = CampOverlayText,
+    PickBenefits = PickBenefits,
+    CampFeatureChoices = CampFeatureChoices,
+    CampClickMacroText = CampClickMacroText,
+    CampCountdownEnd = CampCountdownEnd,
+    IsCampMissing = IsCampMissing,
+    CanRenewCamp = CanRenewCamp,
 }
-Define(CAMP_BUFF)

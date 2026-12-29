@@ -10,9 +10,6 @@ end
 -- uses the stone in the bags or creates one.
 
 local L = BR.L
-local Lib = BR.ForeverLib
-local CastHighestKnownMacro = Lib.CastHighestKnownMacro
-local Define = BR.BuffCatalog.Define
 
 ---@alias WarlockStoneKey "spellstone"|"firestone"
 
@@ -67,9 +64,9 @@ end
 ---The known stone that the active talent group picks, or nil when either stone counts.
 ---@return WarlockStone?
 local function PickedStone()
-    local row = BR.ContentGrids.TalentGroupRow()
+    local picked = BR.profile.defaults.warlockStones[BR.ContentGrids.TalentGroupRow()]
     for _, stone in ipairs(WARLOCK_STONES) do
-        if BR.ContentGrids.IsChoiceAllowed(WARLOCK_STONE_GRID.setting, row, stone.key) then
+        if picked[stone.key] then
             return BR.GameContext.Spells.FirstKnown(stone.create) and stone or nil
         end
     end
@@ -99,43 +96,50 @@ local function ClickStone()
     return WARLOCK_STONES[1]
 end
 
----@return string
-local function WarlockStoneMacro()
+---@return TooltipSubjectKind? kind
+---@return number? id
+local function WarlockStoneSubject()
     local stone, itemID = ClickStone()
     if itemID then
-        return "/use item:" .. itemID .. "\n/use 16"
+        return "item", itemID
     end
-    return CastHighestKnownMacro(stone.create)
+    local castID = BR.GameContext.Spells.FirstKnown(stone.create)
+    return castID and "spell", castID
 end
 
----@type SelfBuff
-local WARLOCK_STONE = {
-    spellID = WARLOCK_STONE_CREATE,
-    pickGrid = WARLOCK_STONE_GRID,
-    key = "warlockStone",
-    name = L["Buff.WarlockStone"],
-    class = "WARLOCK",
-    overlayText = L["Overlay.NoStone"],
-    -- The enchant set times the expiry warning. customCheck decides what is missing.
-    enchantID = WARLOCK_STONE_ENCHANTS,
-    enchantDuration = 7200, -- seconds
-    visibilityCondition = function()
-        return BR.GameContext.Equipment.HoldsWeapon(BR.HandSlot.MainHand)
-    end,
-    customCheck = function()
-        if not BR.GameContext.Spells.FirstKnown(WARLOCK_STONE_CREATE) then
-            return nil
-        end
-        local id = BR.GameContext.Weapons.GetImbue(BR.HandSlot.MainHand)
-        local picked = PickedStone()
-        return not (id and (picked and picked.enchants or WARLOCK_STONE_ENCHANTS)[id])
-    end,
-    icons = {
-        textures = { WARLOCK_STONES[1].icon, WARLOCK_STONES[2].icon },
-        dynamic = function()
-            return (ClickStone()).icon
-        end,
-    },
-    clickMacro = WarlockStoneMacro,
+---@return string?
+local function WarlockStoneMacro()
+    local kind, id = WarlockStoneSubject()
+    if kind == "item" then
+        return "/use item:" .. id .. "\n/use 16"
+    end
+    local name = id and BR.GetSpellName(id)
+    return name and ("/cast " .. name)
+end
+
+---@return boolean? missing nil when the player knows no stone
+local function IsStoneMissing()
+    if not BR.GameContext.Spells.FirstKnown(WARLOCK_STONE_CREATE) then
+        return nil
+    end
+    local id = BR.GameContext.Weapons.GetImbue(BR.HandSlot.MainHand)
+    local picked = PickedStone()
+    return not (id and (picked and picked.enchants or WARLOCK_STONE_ENCHANTS)[id])
+end
+
+---@return number? remaining Seconds on the stone enchant
+local function StoneExpiry()
+    return BR.GameContext.Weapons.GetEnchantRemaining(WARLOCK_STONE_ENCHANTS)
+end
+
+---@class WarlockStonesLogic
+BR.BuffLogic.WarlockStones = {
+    WARLOCK_STONE_CREATE = WARLOCK_STONE_CREATE,
+    WARLOCK_STONE_GRID = WARLOCK_STONE_GRID,
+    StoneExpiry = StoneExpiry,
+    IsStoneMissing = IsStoneMissing,
+    WARLOCK_STONES = WARLOCK_STONES,
+    ClickStone = ClickStone,
+    WarlockStoneMacro = WarlockStoneMacro,
+    WarlockStoneSubject = WarlockStoneSubject,
 }
-Define(WARLOCK_STONE)
