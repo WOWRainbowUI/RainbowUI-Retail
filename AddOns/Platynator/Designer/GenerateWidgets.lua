@@ -6,6 +6,7 @@ function addonTable.Designer.GenerateWidgets(preview, auras, SetHover, NotifyMou
 
   for _, details in ipairs(design.auras) do
     local container = auras[details.kind]
+    container:ClearAllPoints()
     container.details = details
   end
 
