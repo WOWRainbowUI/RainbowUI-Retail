@@ -134,10 +134,14 @@ function addonTable.Sorting.AddSortKeys(list)
       item.index = index
       if item.itemID == addonTable.Constants.BattlePetCageID then
         local speciesID = tonumber(item.itemLink:match("battlepet:(%d+)"))
-        local petName, _, petType = C_PetJournal.GetPetInfoBySpeciesID(speciesID)
-        item.itemName = petName
-        if not item.subClassID then
-          item.subClassID = petType - 1
+        if speciesID then
+          local petName, _, petType = C_PetJournal.GetPetInfoBySpeciesID(speciesID)
+          item.itemName = petName
+          if not item.subClassID then
+            item.subClassID = petType - 1
+          end
+        elseif not item.subClassID then
+          item.subClassID = -1
         end
       end
     end
