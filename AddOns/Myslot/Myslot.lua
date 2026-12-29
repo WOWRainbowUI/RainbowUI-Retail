@@ -290,6 +290,7 @@ function MySlot:GetActionInfo(slotId)
         -- Import can fall back to matching by name when the id doesn't exist
         -- (e.g. importing someone else's export). https://github.com/tg123/myslot/issues/110
         if C_TransmogOutfitInfo and C_TransmogOutfitInfo.GetOutfitInfo then
+            ---@cast index number
             local outfitInfo = C_TransmogOutfitInfo.GetOutfitInfo(index)
             if outfitInfo then
                 strindexOverride = outfitInfo.name
@@ -297,7 +298,7 @@ function MySlot:GetActionInfo(slotId)
         end
     elseif not MySlot.SLOT_TYPE[slotType] then
         if slotType then
-            self:Print(L["[WARN] Ignore unsupported Slot Type [ %s ] , contact %s please"]:format(slotType, MYSLOT_AUTHOR))
+            self:Print(L["[WARN] Skipped an unsupported slot type [ %s ]. Please contact %s"]:format(slotType, MYSLOT_AUTHOR))
         end
         return nil
     elseif slotType == "macro" and subType then
@@ -367,7 +368,7 @@ local function KeyToByte(key, command)
 
     local modCode, modMask = MySlot:EncodeModKey(mod)
     if not modCode then
-        MySlot:Print(L["[WARN] Ignore unsupported Key Binding [ %s ] , contact %s please"]:format(mod, MYSLOT_AUTHOR))
+        MySlot:Print(L["[WARN] Skipped an unsupported key binding [ %s ]. Please contact %s"]:format(mod, MYSLOT_AUTHOR))
         return nil
     end
 
@@ -923,7 +924,7 @@ local function DecodeTalentString(str)
     if specID ~= CurrentSpecID() then
         local specName = GetSpecializationInfoByID and select(2, GetSpecializationInfoByID(specID))
         if specName then
-            return nil, nil, L["These talents are for %s, switch to that specialization first"]:format(specName), "spec"
+            return nil, nil, L["These talents are for %s. Switch to that specialization first."]:format(specName), "spec"
         end
         return nil, nil, LOADOUT_ERROR_WRONG_SPEC, "spec"
     end
@@ -980,7 +981,7 @@ function MySlot:DeleteTalentLoadouts(onDone)
         return false, L["Talent loadouts are not supported by this game version"]
     end
     if InCombatLockdown() then
-        return false, L["Talents cannot be changed in combat"]
+        return false, L["You can't change talents while in combat"]
     end
     if pendingTalentApply or pendingTalentDelete then
         return false, L["Talents are already being applied"]
@@ -1003,7 +1004,7 @@ local function ImportPendingTalentLoadout(pending)
     end
 
     if C_ClassTalents.CanCreateNewConfig and not C_ClassTalents.CanCreateNewConfig() then
-        FinishTalentApply(false, L["Too many saved talent loadouts, delete one first"])
+        FinishTalentApply(false, L["Too many saved talent loadouts. Delete one first."])
         return
     end
 
@@ -1047,7 +1048,7 @@ function MySlot:ApplyTalentString(str, onDone)
     end
 
     if InCombatLockdown() then
-        return false, L["Talents cannot be changed in combat"]
+        return false, L["You can't change talents while in combat"]
     end
 
     if pendingTalentApply or pendingTalentDelete then
@@ -1095,6 +1096,8 @@ end
 do
     -- Explicit gameplay/UI settings from Blizzard_SettingsDefinitions_Frame.
     -- Related presentation values are applied in the same order as Blizzard's UI.
+    -- These are always exported, even at their default; every other CVar the
+    -- client lists is exported only when changed from its default.
     local names = {
         "autoLootDefault", "deselectOnClick", "interactOnLeftClick", "autoClearAFK",
         "autointeract", "cameraSmoothTrackingStyle", "cameraWaterCollision", "cameraSmoothStyle",
@@ -1112,6 +1115,141 @@ do
     local allowed = {}
     for _, name in ipairs(names) do allowed[name:lower()] = name end
 
+    local function Set(list)
+        local set = {}
+        for name in list:gmatch("%S+") do set[name] = true end
+        return set
+    end
+
+    -- Everything below is matched against lower-case names.
+
+    -- Never transferred: profiles are shared publicly and pasted from strangers,
+    -- so keep out identity, progress, per-character state, client language,
+    -- debugging, and anything that picks a device or renderer by name or index.
+    local blocked = Set([[
+        activecufprofile assistedcombathighlightrpe autofilledmulticastslots autoquestpopups
+        checkaddonversion currentgamemode disableuseraddonsbydefault displayedraffriendinfo
+        enableassettracking enableconnecttophotosharing
+        enablequestcachelogging eventreminders eventschedulerlastupdate excludedcensorsources
+        heardchoicesfx launchagent majorfactionrenownmap maxlevelspecsused notifiedofnewmail overridearchive questlogopen
+        sortdiskreads streamstatusmessage talentframeshown talentpointsspent
+        validateframexml combatloguniquefilename combatlogretentiontime
+        allowsoftwarerenderer allowsoftwarerendererdx12 driverversioncheck
+        gamepadsingleactiveid gxadapter gxapi gxmonitor gxnewresolution hotreloadmodels hwdetect textureerrorcolors
+        voiceinputdevice voiceoutputdevice voiceselfdeafened voiceselfmuted
+    ]])
+    local blockedPatterns = {
+        "^account", "^acknowledged", "^actioned", "^addon", "^character", "^closed",
+        "^clubfinder", "^currencytokens", "^ej", "^endeavor", "^engine", "^hardtracked", "^hasclicked",
+        "^hasdeclined", "^hasselected", "^highest", "^imagesharing", "^last", "^latest",
+        "^lfd", "^lfglist", "^lfgselected", "^lfguild", "^num", "^performed", "^perksactivities",
+        "^pvplocklist", "^pvpselected", "^seen", "^showtokenframe", "^smoothunitphasing", "^timemgralarm",
+        "^tracked", "^unlocked", "^gxmt", "^gxcompat", "^videooptionsversion",
+        "camerasaved", "collapsed", "debug", "driverindex", "drivername", "fraudwarning", "guid$",
+        "infoshown", "alreadyshown$", "confirmationshown$", "exampleshown$", "locale$", "luaerror",
+        "needsturnstrafe", "scripterror", "survey", "tutorial", "uid$", "version$",
+    }
+
+    -- The "Default" category is mostly engine internals; these are the settings in it.
+    local defaultCategory = Set("enablewowmouse ttsusecharactersettings turnspeed")
+
+    -- Tied to the machine although the client files them under other categories.
+    local system = Set([[
+        enablemousespeed exclusivewindowmode gamepadbackend gamepadenable
+        giquality groundeffectanimation gxfullscreenresolution
+        gxmaximize gxwindowedresolution mouseacceleration mousespeed pbrliquiddetail
+        preloadplayermodels raidgiquality raidgroundeffectanimation raidpbrliquiddetail
+        rawmouseenable usehighresolutionuitextures usehighrestextures voiceprovider
+        wineplatformtts accessibilityscreennarrationvoice remotetexttospeechvoice
+    ]])
+    local systemPatterns = { "^graphics", "^raidgraphics", "^caa.*voice$" }
+
+    local function Matches(name, patterns)
+        for _, pattern in ipairs(patterns) do
+            if name:find(pattern) then return true end
+        end
+        return false
+    end
+
+    -- "ui", "system" (graphics, sound, hardware) or nil when it must not transfer.
+    local function Classify(name, category)
+        name = name:lower()
+        if allowed[name] then return "ui" end
+        if blocked[name] or Matches(name, blockedPatterns) then return nil end
+        if system[name] or Matches(name, systemPatterns) then return "system" end
+
+        local c = Enum.ConsoleCategory
+        if category == c.Graphics or category == c.Sound then return "system" end
+        if category == c.Game or category == c.Combat then return "ui" end
+        if category == c.Default and (defaultCategory[name] or name:find("^gamepad")) then
+            return "ui"
+        end
+        return nil
+    end
+
+    -- Older clients (Wrath Classic) only have the C_Console version.
+    local function CommandLister()
+        return _G.ConsoleGetAllCommands or (C_Console and C_Console.GetAllCommands)
+    end
+
+    local function CanListCVars()
+        return type(CommandLister()) == "function"
+            and Enum ~= nil and Enum.ConsoleCategory ~= nil and Enum.ConsoleCommandType ~= nil
+    end
+
+    -- lower-case name -> { name =, kind = } for every CVar that may transfer on
+    -- this client, plus the names in a stable order.
+    local function ListCVars()
+        local catalog, order = {}, {}
+        for _, name in ipairs(names) do
+            catalog[name:lower()] = { name = name, kind = "ui" }
+            order[#order + 1] = name
+        end
+        if CanListCVars() then
+            local extra = {}
+            for _, info in ipairs(CommandLister()()) do
+                local name = info.command
+                if info.commandType == Enum.ConsoleCommandType.Cvar and type(name) == "string"
+                    and not catalog[name:lower()] then
+                    local kind = Classify(name, info.category)
+                    if kind then
+                        catalog[name:lower()] = { name = name, kind = kind }
+                        extra[#extra + 1] = name
+                    end
+                end
+            end
+            -- Quality presets overwrite the individual graphics settings, so they go first.
+            local function rank(name)
+                if name:find("^graphicsquality$") or name:find("^raidgraphicsquality$") then return 1 end
+                return Matches(name, { "^graphics", "^raidgraphics" }) and 2 or 3
+            end
+            table.sort(extra, function(a, b)
+                a, b = a:lower(), b:lower()
+                local ra, rb = rank(a), rank(b)
+                if ra ~= rb then return ra < rb end
+                return a < b
+            end)
+            for _, name in ipairs(extra) do order[#order + 1] = name end
+        end
+        return catalog, order
+    end
+
+    local MAX_CVAR_NOTICES = 10
+
+    -- Prints the first few per-CVar notices; a profile from another game version
+    -- can have hundreds.
+    local function Notices(self)
+        local count = 0
+        return function(text)
+            count = count + 1
+            if count <= MAX_CVAR_NOTICES then self:Print(text) end
+        end, function()
+            if count > MAX_CVAR_NOTICES then
+                self:Print(L["...and %d more CVar messages"]:format(count - MAX_CVAR_NOTICES))
+            end
+        end
+    end
+
     local function APIs()
         local info = (C_CVar and C_CVar.GetCVarInfo) or _G.GetCVarInfo
         local set = (C_CVar and C_CVar.SetCVar) or _G.SetCVar
@@ -1121,6 +1259,19 @@ do
     function MySlot:IsCVarSupported()
         local info, set = APIs()
         return type(info) == "function" and type(set) == "function"
+    end
+
+    function MySlot:IsSystemCVarSupported()
+        return self:IsCVarSupported() and CanListCVars()
+    end
+
+    -- Which kinds of CVar the given IGNORE options include; nil when none.
+    function MySlot:GetCVarKinds(opt)
+        local kinds = {
+            ui = opt.ignoreCVars == false or nil,
+            system = opt.ignoreSystemCVars == false or nil,
+        }
+        return next(kinds) and kinds or nil
     end
 
     local function Pack(...)
@@ -1143,39 +1294,108 @@ do
         if returned < 6 or locked ~= false or secure ~= false or readOnly ~= false then
             return nil, L["CVar is protected or its permissions are unavailable"]
         end
-        return value
+        return value, nil, nil, r[3]
     end
 
-    function MySlot:GetCVars()
+    -- Writing one of these can make the client change other graphics CVars.
+    local function IsPreset(name)
+        name = name:lower()
+        return name:find("^graphics") ~= nil or name:find("^raidgraphics") ~= nil
+    end
+
+    -- The overall presets, which set the individual graphics levels.
+    local function IsMasterPreset(name)
+        name = name:lower()
+        return name == "graphicsquality" or name == "raidgraphicsquality"
+    end
+
+    -- Returns nil when the write took effect, else what went wrong.
+    local function Write(name, value)
+        local _, set = APIs()
+        local ok, result = pcall(set, name, value)
+        if not ok then return tostring(result) end
+        local actual, reason = Read(name)
+        if result == false or actual ~= value then
+            return reason or L["CVar value was not accepted"]
+        end
+    end
+
+    -- kinds: see GetCVarKinds, gameplay/UI only when omitted. also: CVar entries
+    -- (an import about to happen) whose current values are included even when at
+    -- their default, so that a backup can put them back. If those entries have a
+    -- graphics preset, every system value is included: it may change any of them.
+    -- Returns nil when such a backup can't read a value it has to include; an ordinary
+    -- export goes on without it.
+    function MySlot:GetCVars(kinds, also)
         if not self:IsCVarSupported() then
             self:Print(L["CVar API unavailable"])
             return nil
         end
-        local entries = {}
-        for _, name in ipairs(names) do
-            local value, reason, failed = Read(name)
-            if failed then
-                self:Print(L["Could not read CVar %s: %s"]:format(name, reason))
-                return nil -- A selected-category backup must not silently lose values.
+        kinds = kinds or { ui = true }
+        local required, hasPreset = {}, false
+        for _, entry in ipairs(also or {}) do
+            if type(entry.name) == "string" then
+                required[entry.name:lower()] = true
+                hasPreset = hasPreset or IsPreset(entry.name)
             end
-            if value ~= nil then
+        end
+
+        local catalog, order = ListCVars()
+        local entries = {}
+        local unread = 0
+        local notice, finishNotices = Notices(self)
+        for i, name in ipairs(order) do
+            local key = name:lower()
+            local value, reason, failed, default
+            local mustKeep = allowed[key] or required[key]
+                or (hasPreset and catalog[key].kind == "system")
+            if kinds[catalog[key].kind] then
+                value, reason, failed, default = Read(name)
+            end
+            if failed and mustKeep and also then
+                self:Print(L["Could not read CVar %s: %s"]:format(name, reason))
+                return nil -- A backup must not silently lose values.
+            elseif failed then
+                -- One broken CVar must not make exporting impossible, only be known.
+                unread = unread + 1
+                notice(L["Could not read CVar %s: %s"]:format(name, reason))
+            end
+            if i % 100 == 0 then MaybeYield() end
+            if value ~= nil and (mustKeep or value ~= default) then
                 local entry = _MySlot.CVar()
                 entry.name, entry.value = name, value
                 entries[#entries + 1] = entry
             end
         end
+        finishNotices()
+        if unread > 0 then
+            self:Print(L["%d CVars could not be read and are missing from this export."]:format(unread))
+        end
         return entries
     end
 
-    function MySlot:ApplyCVars(entries)
+    -- Entries of a kind that is not selected are left out without a message.
+    -- Returns the applied, skipped and failed counts, then true if combat stopped it.
+    function MySlot:ApplyCVars(entries, kinds)
+        if InCombatLockdown() then return 0, 0, 0, true end
+        kinds = kinds or { ui = true }
         local applied, skipped, failed = 0, 0, 0
         local pending = {}
+        local hasMaster = false
+        local changed = false
+        local stopped = false
+        local notice, finishNotices = Notices(self)
+        local catalog, order = ListCVars()
         for _, entry in ipairs(entries or {}) do
             local name = type(entry) == "table" and entry.name
-            local canonical = type(name) == "string" and allowed[name:lower()]
+            local known = type(name) == "string" and catalog[name:lower()]
+            local canonical = known and known.name
+            local unselected = known and not kinds[known.kind]
             local reason
-            if not canonical then
-                reason = L["CVar is not in the gameplay/UI allowlist"]
+            if unselected then
+                reason = nil
+            elseif not canonical then
+                reason = L["CVar can't be transferred or doesn't exist on this client"]
             elseif type(entry.value) ~= "string" or entry.value:find("\0", 1, true) then
                 reason = L["Invalid CVar value"]
             elseif pending[canonical] ~= nil then
@@ -1183,51 +1403,689 @@ do
             end
             if reason then
                 skipped = skipped + 1
-                self:Print(L["Skipped CVar %s: %s"]:format(tostring(name or "?"), reason))
-            else
+                notice(L["Skipped CVar %s: %s"]:format(tostring(name or "?"), reason))
+            elseif not unselected then
                 pending[canonical] = entry.value
+                hasMaster = hasMaster or IsMasterPreset(canonical)
             end
         end
 
-        for _, name in ipairs(names) do
-            local value = pending[name]
-            if value ~= nil then
-                local current, reason = Read(name)
-                local _, set = APIs()
-                if InCombatLockdown() then
-                    reason = L["Import is not allowed when you are in combat"]
-                elseif type(set) ~= "function" then
-                    reason = L["CVar API unavailable"]
-                end
-                if reason then
-                    skipped = skipped + 1
-                    self:Print(L["Skipped CVar %s: %s"]:format(name, reason))
-                elseif current == value then
-                    applied = applied + 1
-                else
-                    local ok, result = pcall(set, name, value)
-                    local actual, readReason = Read(name)
-                    if not ok or result == false or actual ~= value then
-                        failed = failed + 1
-                        local detail = not ok and tostring(result)
-                            or readReason or L["CVar value was not accepted"]
-                        self:Print(L["Could not apply CVar %s: %s"]:format(name, detail))
-                    else
-                        applied = applied + 1
-                    end
-                end
+        local function Apply(name, value)
+            local current, reason = Read(name)
+            local _, set = APIs()
+            if type(set) ~= "function" then reason = L["CVar API unavailable"] end
+            if reason then
+                skipped = skipped + 1
+                notice(L["Skipped CVar %s: %s"]:format(name, reason))
+                return
+            end
+            local problem = current ~= value and Write(name, value)
+            if problem then
+                failed = failed + 1
+                notice(L["Could not apply CVar %s: %s"]:format(name, problem))
+            else
+                applied = applied + 1
+                changed = changed or current ~= value
             end
         end
+
+        local function PutBack(name, before)
+            local current, reason = Read(name)
+            if current == before then return end
+            local problem = reason or Write(name, before)
+            if problem then
+                failed = failed + 1
+                notice(L["Could not apply CVar %s: %s"]:format(name, problem))
+            end
+        end
+
+        -- An overall preset changes CVars the profile may not have, so write it
+        -- first and undo its side effects. The individual levels that are in the
+        -- profile are applied after that and keep theirs: the CVars behind a level
+        -- are what the level means. order has levels before the CVars behind them,
+        -- so undoing a level doesn't disturb those. There is no yield in here, so
+        -- combat can't start between a preset and undoing its side effects.
+        if hasMaster then
+            MaybeYield()
+            stopped = InCombatLockdown()
+            local original = {}
+            for _, name in ipairs(stopped and {} or order) do
+                if catalog[name:lower()].kind == "system" and not IsMasterPreset(name) then
+                    original[name] = Read(name)
+                end
+            end
+            for _, name in ipairs(stopped and {} or order) do
+                if IsMasterPreset(name) and pending[name] ~= nil then Apply(name, pending[name]) end
+            end
+            for _, name in ipairs(order) do
+                if original[name] ~= nil then PutBack(name, original[name]) end
+            end
+        end
+
+        local processed = 0
+        for _, name in ipairs(stopped and {} or order) do
+            local value = pending[name]
+            if value ~= nil and not IsMasterPreset(name) then
+                processed = processed + 1
+                if processed % 50 == 0 then MaybeYield() end
+                stopped = InCombatLockdown()
+                if stopped then break end
+                Apply(name, value)
+            end
+        end
+        finishNotices()
         self:Print(L["CVars: %d applied, %d skipped, %d failed."]:format(applied, skipped, failed))
-        return applied, skipped, failed
+        if changed then
+            self:Print(L["Some CVars take effect after you /reload or restart the game."])
+        end
+        return applied, skipped, failed, stopped
     end
 end
 
+-- {{{ Chat windows
+do
+    -- Everything here goes through the client's saved chat settings, from which
+    -- Blizzard rebuilds the windows on load. Blizzard's FCF_* functions and chat
+    -- frames are never touched: that would taint the chat, hence the reload.
+    local MAIN_WINDOW, COMBAT_LOG_WINDOW = 1, 2
+    local MAX_WINDOWS = Constants and Constants.ChatFrameConstants
+        and Constants.ChatFrameConstants.MaxChatWindows or 10
+    local FLAG_LOCKED, FLAG_UNINTERACTABLE, FLAG_DEFAULT_NAME = 1, 2, 4
+    local OFFSET_SCALE = 1000000
+    local MAX_NAME_BYTES = 64
+    local ZONE_CHANNEL = Enum and Enum.PermanentChatChannelType and Enum.PermanentChatChannelType.Zone or 1
+    local POINTS = {
+        TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
+        BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
+    }
+    local REQUIRED = {
+        "GetChatWindowInfo", "GetChatWindowMessages", "GetChatWindowChannels",
+        "GetChatWindowSavedPosition", "GetChatWindowSavedDimensions",
+        "SetChatWindowName", "SetChatWindowSize", "SetChatWindowColor", "SetChatWindowAlpha",
+        "SetChatWindowShown", "SetChatWindowLocked", "SetChatWindowDocked", "SetChatWindowUninteractable",
+        "SetChatWindowSavedPosition", "SetChatWindowSavedDimensions",
+        "AddChatWindowMessages", "RemoveChatWindowMessages",
+        "AddChatWindowChannel", "RemoveChatWindowChannel",
+    }
+
+    local reloadPending = false
+
+    function MySlot:IsChatSupported()
+        for _, name in ipairs(REQUIRED) do
+            if type(_G[name]) ~= "function" then return false end
+        end
+        return type(_G.ChatTypeGroup) == "table" and type(_G.ChatTypeInfo) == "table"
+    end
+
+    function MySlot:IsEmptyChat(chat)
+        return chat == nil or (next(chat.window or {}) == nil and next(chat.color or {}) == nil)
+    end
+
+    -- Why chat settings can't be read or written right now; nil when they can.
+    local function Blocker()
+        if InCombatLockdown() then return L["you are in combat"] end
+        if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+            return L["the game restricts chat here"]
+        end
+    end
+
+    -- Passes its arguments through, failing on values the client hides from addons.
+    local function Visible(...)
+        if issecretvalue then
+            for i = 1, select("#", ...) do
+                if issecretvalue((select(i, ...))) then error(L["the game restricts chat here"], 0) end
+            end
+        end
+        return ...
+    end
+
+    -- The built-in windows' own names, in the client's language.
+    local function DefaultName(id)
+        return id == MAIN_WINDOW and _G.GENERAL or id == COMBAT_LOG_WINDOW and _G.COMBAT_LOG or nil
+    end
+
+    local function IsInteger(v, min, max)
+        return type(v) == "number" and v >= min and v <= max and v == math.floor(v)
+    end
+
+    local function Round(v) return math.floor(v + 0.5) end
+
+    local function PackColor(r, g, b)
+        return Round(r * 255) * 65536 + Round(g * 255) * 256 + Round(b * 255)
+    end
+
+    local function UnpackColor(color)
+        return math.floor(color / 65536) / 255, math.floor(color / 256) % 256 / 255, color % 256 / 255
+    end
+
+    -- Window names are user text from a possibly shared profile: no textures,
+    -- links or other markup, and a sane length.
+    local function CleanName(name)
+        name = (name or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", "")
+            :gsub("|H.-|h", ""):gsub("|h", ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "")
+            :gsub("|n", " "):gsub("[|%c]", "")
+        if #name > MAX_NAME_BYTES then
+            local cut = MAX_NAME_BYTES
+            -- Don't cut through a UTF-8 character.
+            while cut > 0 and name:byte(cut + 1) >= 128 and name:byte(cut + 1) < 192 do cut = cut - 1 end
+            name = name:sub(1, cut)
+        end
+        return strtrim(name)
+    end
+
+    -- Windows the client keeps for itself: main, combat log and, on clients that
+    -- reserve a third one, voice transcription.
+    local function ReservedWindows()
+        return C_ChatInfo and C_ChatInfo.GetNumReservedChatWindows
+            and C_ChatInfo.GetNumReservedChatWindows() or 3
+    end
+
+    local function ReadWindow(id)
+        local name, size, r, g, b, alpha, shown, locked, docked, uninteractable = Visible(GetChatWindowInfo(id))
+        if docked == 0 then docked = nil end
+        local window = {
+            id = id, name = name or "", size = size or 0,
+            r = r or 0, g = g or 0, b = b or 0, alpha = alpha or 0,
+            docked = docked and (tonumber(docked) or id) or nil,
+            locked = locked and locked ~= 0 or false,
+            uninteractable = uninteractable and uninteractable ~= 0 or false,
+            active = id == MAIN_WINDOW or (docked or (shown and shown ~= 0)) and true or false,
+            messages = {}, channels = {},
+        }
+        for _, group in ipairs({ Visible(GetChatWindowMessages(id)) }) do
+            window.messages[group] = true
+        end
+        -- name, standard channel ID (0 for custom and community channels), ...
+        local channels = { Visible(GetChatWindowChannels(id)) }
+        for i = 1, #channels, 2 do
+            local zone = tonumber(channels[i + 1]) or 0
+            window.channels[#window.channels + 1] = { name = channels[i], zone = zone > 0 and zone or nil }
+        end
+        return window
+    end
+
+    local function ReadWindows()
+        local windows = {}
+        for id = 1, MAX_WINDOWS do windows[id] = ReadWindow(id) end
+        return windows
+    end
+
+    local MAX_STANDARD_CHANNEL_ID = 100
+
+    -- A standard channel's name in the client's language; nil when it doesn't exist here.
+    local function StandardChannelName(zone)
+        local get = C_ChatInfo and C_ChatInfo.GetChannelShortcutForChannelID
+        if not get then return nil end
+        local ok, name = pcall(get, zone)
+        return ok and type(name) == "string" and name ~= "" and name or nil
+    end
+
+    -- standard channel ID -> its number for this character. Numbers differ between
+    -- characters, and the client files channel colors under them.
+    local function JoinedStandardChannels()
+        local numbers = {}
+        if not (GetChannelList and C_ChatInfo and C_ChatInfo.GetChannelInfoFromIdentifier) then return numbers end
+        local list = { Visible(GetChannelList()) }
+        for i = 1, #list, 3 do
+            local info = C_ChatInfo.GetChannelInfoFromIdentifier(list[i + 1])
+            if info and info.channelType == ZONE_CHANNEL and (info.zoneChannelID or 0) > 0 then
+                numbers[info.zoneChannelID] = list[i]
+            end
+        end
+        return numbers
+    end
+
+    -- Chat types whose color can be transferred by name. Numbered channels go by
+    -- channel ID instead, and REPLY always follows WHISPER.
+    local function ColorInfo(chatType)
+        if type(chatType) ~= "string" or chatType == "REPLY" or chatType:find("^CHANNEL%d+$") then return nil end
+        local info = _G.ChatTypeInfo[chatType]
+        return type(info) == "table" and info.r and info or nil
+    end
+
+    local function ReadChat()
+        local chat = _MySlot.Chat()
+        chat.messageGroup, chat.window, chat.color, chat.channel = {}, {}, {}, {}
+
+        for group in pairs(_G.ChatTypeGroup) do chat.messageGroup[#chat.messageGroup + 1] = group end
+        table.sort(chat.messageGroup)
+
+        local joined = JoinedStandardChannels()
+        local known = {}
+        for zone in pairs(joined) do known[zone] = true end
+        for zone = 1, MAX_STANDARD_CHANNEL_ID do
+            if StandardChannelName(zone) then known[zone] = true end
+        end
+
+        for id, window in ipairs(ReadWindows()) do
+            if window.active and (id <= COMBAT_LOG_WINDOW or id > ReservedWindows()) then
+                local w = _MySlot.ChatWindow()
+                w.id = id
+                -- Default names differ by language, so they go as a flag.
+                local hasDefaultName = id <= COMBAT_LOG_WINDOW
+                    and (window.name == "" or window.name == DefaultName(id))
+                if not hasDefaultName then w.name = CleanName(window.name) end
+                w.fontSize = Round(window.size)
+                w.color = PackColor(window.r, window.g, window.b)
+                w.alpha = Round(window.alpha * 255)
+                w.docked = window.docked
+                w.flags = (window.locked and FLAG_LOCKED or 0)
+                    + (window.uninteractable and FLAG_UNINTERACTABLE or 0)
+                    + (hasDefaultName and FLAG_DEFAULT_NAME or 0)
+
+                -- Edit Mode places the main window; docked ones follow it.
+                if id ~= MAIN_WINDOW and not window.docked then
+                    local point, x, y = Visible(GetChatWindowSavedPosition(id))
+                    if POINTS[point] and x and y and math.abs(x) <= 1 and math.abs(y) <= 1 then
+                        w.point = point
+                        w.x, w.y = Round((x + 1) * OFFSET_SCALE), Round((y + 1) * OFFSET_SCALE)
+                    end
+                    local width, height = Visible(GetChatWindowSavedDimensions(id))
+                    if width and height and width > 0 and height > 0 then
+                        w.width, w.height = Round(width), Round(height)
+                    end
+                end
+
+                w.message, w.channel = {}, {}
+                for i, group in ipairs(chat.messageGroup) do
+                    if window.messages[group] then w.message[#w.message + 1] = i end
+                end
+                for _, channel in ipairs(window.channels) do
+                    if channel.zone then
+                        w.channel[#w.channel + 1] = channel.zone
+                        known[channel.zone] = true
+                    end
+                end
+                chat.window[#chat.window + 1] = w
+            end
+        end
+
+        for zone in pairs(known) do chat.channel[#chat.channel + 1] = zone end
+        table.sort(chat.channel)
+
+        local function AddColor(field, value, info)
+            Visible(info.r, info.g, info.b)
+            local c = _MySlot.ChatColor()
+            c[field] = value
+            c.color = PackColor(info.r, info.g, info.b)
+            c.byClass = info.colorNameByClass and 1 or 0
+            chat.color[#chat.color + 1] = c
+        end
+        local types = {}
+        -- Blizzard moves the entries of ChatTypeInfo to its __index table on load.
+        local moved = (getmetatable(_G.ChatTypeInfo) or {}).__index
+        for _, list in ipairs({ _G.ChatTypeInfo, type(moved) == "table" and moved or nil }) do
+            for chatType in pairs(list) do
+                if ColorInfo(chatType) then types[#types + 1] = chatType end
+            end
+        end
+        table.sort(types)
+        for _, chatType in ipairs(types) do AddColor("type", chatType, ColorInfo(chatType)) end
+        for _, zone in ipairs(chat.channel) do
+            local info = joined[zone] and _G.ChatTypeInfo["CHANNEL" .. joined[zone]]
+            if info and info.r then AddColor("channel", zone, info) end
+        end
+        return chat
+    end
+
+    -- Returns nil, after saying why, when the chat setup can't be read.
+    function MySlot:GetChat()
+        local reason = Blocker()
+        if not reason then
+            local ok, result = pcall(ReadChat)
+            if ok then return result end
+            reason = tostring(result)
+        end
+        self:Print(L["Could not read your chat windows: %s"]:format(reason))
+        return nil
+    end
+
+    -- Turns a window from a profile into checked values, dropping what is invalid.
+    local function CheckWindow(chat, w)
+        local out = { id = w.id, name = w.name and CleanName(w.name), messages = {}, channels = {} }
+        if IsInteger(w.fontSize, 6, 64) or w.fontSize == 0 then out.size = w.fontSize end
+        if IsInteger(w.color, 0, 0xFFFFFF) then out.color = w.color end
+        if IsInteger(w.alpha, 0, 255) then out.alpha = w.alpha / 255 end
+        if IsInteger(w.docked, 1, 100) then out.docked = w.docked end
+        if IsInteger(w.flags, 0, 0xFFFF) then
+            out.locked = w.flags % 2 == 1
+            out.uninteractable = math.floor(w.flags / FLAG_UNINTERACTABLE) % 2 == 1
+            if math.floor(w.flags / FLAG_DEFAULT_NAME) % 2 == 1 then out.name = DefaultName(w.id) end
+        end
+        if POINTS[w.point] and IsInteger(w.x, 0, 2 * OFFSET_SCALE) and IsInteger(w.y, 0, 2 * OFFSET_SCALE) then
+            out.point, out.x, out.y = w.point, w.x / OFFSET_SCALE - 1, w.y / OFFSET_SCALE - 1
+        end
+        if IsInteger(w.width, 50, 10000) and IsInteger(w.height, 20, 10000) then
+            out.width, out.height = w.width, w.height
+        end
+        for _, i in ipairs(w.message or {}) do
+            local group = chat.messageGroup and chat.messageGroup[i]
+            if group then out.messages[group] = true end
+        end
+        for _, zone in ipairs(w.channel or {}) do
+            if IsInteger(zone, 1, 0xFFFF) then out.channels[zone] = true end
+        end
+        return out
+    end
+
+    -- Pairs profile windows with windows here: built-in ones by number, others by
+    -- name, and new ones with the free slots. Returns the pairs and the names left over.
+    local function MatchWindows(chat, current)
+        local pairsOut, unmatched, leftover, used = {}, {}, {}, {}
+        local firstOwn = ReservedWindows() + 1
+        for _, w in ipairs(chat.window or {}) do
+            local want = CheckWindow(chat, w)
+            local target
+            if want.id == MAIN_WINDOW or want.id == COMBAT_LOG_WINDOW then
+                target = want.id
+            else
+                want.name = want.name or ""
+                for id = firstOwn, MAX_WINDOWS do
+                    if not used[id] and current[id].active and CleanName(current[id].name) == want.name then
+                        target = id
+                        break
+                    end
+                end
+            end
+            if not target then
+                unmatched[#unmatched + 1] = want
+            elseif not used[target] then
+                used[target] = true
+                pairsOut[#pairsOut + 1] = { id = target, want = want }
+            end
+        end
+        -- On load Blizzard docks windows by slot, putting a tab last when its saved
+        -- place is still further back. Slots in tab order keep the tabs in order.
+        for i, want in ipairs(unmatched) do want.order = i end
+        table.sort(unmatched, function(a, b)
+            local da, db = a.docked or math.huge, b.docked or math.huge
+            if da ~= db then return da < db end
+            return a.order < b.order
+        end)
+        for _, want in ipairs(unmatched) do
+            local target
+            for id = firstOwn, MAX_WINDOWS do
+                if not used[id] and not current[id].active then target = id; break end
+            end
+            if target then
+                used[target] = true
+                pairsOut[#pairsOut + 1] = { id = target, want = want, isNew = true }
+            else
+                leftover[#leftover + 1] = want.name
+            end
+        end
+        return pairsOut, leftover
+    end
+
+    -- known: { messages =, channels = } sets the exporting client knows.
+    -- Returns how many standard channels could not be shown.
+    local function WriteWindow(id, want, have, isNew, known, dockIndex)
+        if want.name and (isNew or want.name ~= CleanName(have.name)) then SetChatWindowName(id, want.name) end
+        -- 0 means the default size, but the client ignores it when set.
+        local size = want.size or (isNew and 0) or have.size
+        if size ~= have.size then
+            SetChatWindowSize(id, size > 0 and size or _G.CHAT_FRAME_DEFAULT_FONT_SIZE or 14)
+        end
+        if want.color or isNew then SetChatWindowColor(id, UnpackColor(want.color or 0)) end
+        if want.alpha or isNew then SetChatWindowAlpha(id, want.alpha or 0.25) end
+        if want.uninteractable ~= nil or isNew then
+            SetChatWindowUninteractable(id, want.uninteractable or false)
+        end
+
+        -- The main window is always docked first, and Edit Mode locks and places it.
+        if id ~= MAIN_WINDOW then
+            if want.locked ~= nil or isNew then SetChatWindowLocked(id, want.locked or false) end
+            if want.docked then
+                -- A docked window is only "shown" while its tab is selected.
+                if dockIndex then
+                    SetChatWindowDocked(id, dockIndex)
+                    SetChatWindowShown(id, false)
+                end
+            else
+                SetChatWindowDocked(id, nil)
+                SetChatWindowShown(id, true)
+                if want.width then SetChatWindowSavedDimensions(id, want.width, want.height) end
+                if want.point then SetChatWindowSavedPosition(id, want.point, want.x, want.y) end
+            end
+        end
+
+        for group in pairs(have.messages) do
+            if not want.messages[group] and (isNew or known.messages[group]) then
+                RemoveChatWindowMessages(id, group)
+            end
+        end
+        for group in pairs(want.messages) do
+            if not have.messages[group] and rawget(_G.ChatTypeGroup, group) then AddChatWindowMessages(id, group) end
+        end
+
+        -- Custom and community channels in a window that already exists are the
+        -- user's own; the profile has nothing to say about them.
+        local shown = {}
+        for _, channel in ipairs(have.channels) do
+            if isNew or (channel.zone and known.channels[channel.zone] and not want.channels[channel.zone]) then
+                RemoveChatWindowChannel(id, channel.name)
+            elseif channel.zone then
+                shown[channel.zone] = true
+            end
+        end
+        local missing = 0
+        for zone in pairs(want.channels) do
+            if not shown[zone] then
+                local name = StandardChannelName(zone)
+                local added
+                if name then
+                    added = AddChatWindowChannel(id, name)
+                    if added and added ~= zone then
+                        RemoveChatWindowChannel(id, name)
+                        added = nil
+                    end
+                end
+                if not added then missing = missing + 1 end
+            end
+        end
+        return missing
+    end
+
+    local function WriteColors(chat)
+        if type(ChangeChatColor) ~= "function" then return end
+        local joined = JoinedStandardChannels()
+        for _, c in ipairs(chat.color or {}) do
+            local chatType, info = c.type, ColorInfo(c.type)
+            if not chatType and c.channel and joined[c.channel] then
+                chatType = "CHANNEL" .. joined[c.channel]
+                info = _G.ChatTypeInfo[chatType]
+            end
+            if info and info.r and IsInteger(c.color, 0, 0xFFFFFF) then
+                if PackColor(info.r, info.g, info.b) ~= c.color then
+                    ChangeChatColor(chatType, UnpackColor(c.color))
+                end
+                local byClass = c.byClass == 1
+                if c.byClass and SetChatColorNameByClass and (info.colorNameByClass and true or false) ~= byClass then
+                    SetChatColorNameByClass(chatType, byClass)
+                end
+            end
+        end
+    end
+
+    local function Set(list)
+        local set = {}
+        for _, v in ipairs(list or {}) do set[v] = true end
+        return set
+    end
+
+    -- Merges a profile's chat setup into the current one. Returns false, after
+    -- saying why, when nothing was changed.
+    function MySlot:ApplyChat(chat)
+        local reason = Blocker()
+        local current
+        if not reason then
+            local ok, result = pcall(ReadWindows)
+            if ok then current = result else reason = tostring(result) end
+        end
+        if reason then
+            self:Print(L["Chat windows were not imported: %s"]:format(reason))
+            return false
+        end
+
+        local matches, leftover = MatchWindows(chat, current)
+        local known = { messages = Set(chat.messageGroup), channels = Set(chat.channel) }
+
+        -- Tabs already docked keep their place; others go behind them, in profile order.
+        -- Tabs are numbered without gaps, which Blizzard would fill in another order.
+        local byId, tabs = {}, {}
+        for _, match in ipairs(matches) do byId[match.id] = match end
+        for id, window in ipairs(current) do
+            local match = byId[id]
+            if id ~= MAIN_WINDOW then
+                if match and match.want.docked and (match.isNew or not window.docked) then
+                    tabs[#tabs + 1] = { id = id, group = 2, place = match.want.docked, match = match }
+                elseif window.docked and (not match or match.want.docked) then
+                    tabs[#tabs + 1] = { id = id, group = 1, place = window.docked }
+                end
+            end
+        end
+        table.sort(tabs, function(a, b)
+            if a.group ~= b.group then return a.group < b.group end
+            if a.place ~= b.place then return a.place < b.place end
+            return a.id < b.id
+        end)
+        for i, tab in ipairs(tabs) do
+            if tab.match then
+                tab.match.dockIndex = i + 1
+            elseif tab.place ~= i + 1 then
+                SetChatWindowDocked(tab.id, i + 1)
+            end
+        end
+
+        local updated, added, failed, missing = 0, 0, 0, 0
+        reloadPending = reloadPending or #matches > 0
+        for _, match in ipairs(matches) do
+            local done, result = pcall(WriteWindow, match.id, match.want, current[match.id], match.isNew,
+                known, match.dockIndex)
+            if not done then
+                failed = failed + 1
+                self:Print(L["Could not set up chat window %d: %s"]:format(match.id, tostring(result)))
+            else
+                missing = missing + result
+                if match.isNew then added = added + 1 else updated = updated + 1 end
+            end
+        end
+
+        local colorsDone, problem = pcall(WriteColors, chat)
+        if not colorsDone then
+            self:Print(L["Could not apply all chat colors: %s"]:format(tostring(problem)))
+        end
+
+        for _, name in ipairs(leftover) do
+            self:Print(L["No free chat window for '%s'"]:format(name))
+        end
+        if missing > 0 then
+            self:Print(L["%d standard channels could not be added to chat windows on this character."]:format(missing))
+        end
+        self:Print(L["Chat windows: %d updated, %d added, %d skipped, %d failed."]:format(
+            updated, added, #leftover, failed))
+        return true
+    end
+
+    -- Closes every window the user created. As when closing one by hand, what it
+    -- showed moves to the main window so no message disappears.
+    function MySlot:ClearChat()
+        local reason = Blocker()
+        local closedCount
+        if not reason then
+            local ok, result = pcall(function()
+                local windows = ReadWindows()
+                local main = windows[MAIN_WINDOW]
+                local mainChannels = {}
+                for _, channel in ipairs(main.channels) do mainChannels[channel.name] = true end
+                local closed = 0
+                for id = ReservedWindows() + 1, MAX_WINDOWS do
+                    local window = windows[id]
+                    if window.active then
+                        reloadPending = true
+                        for group in pairs(window.messages) do
+                            if not main.messages[group] then
+                                AddChatWindowMessages(MAIN_WINDOW, group)
+                                main.messages[group] = true
+                            end
+                            RemoveChatWindowMessages(id, group)
+                        end
+                        for _, channel in ipairs(window.channels) do
+                            if not mainChannels[channel.name] then
+                                AddChatWindowChannel(MAIN_WINDOW, channel.name)
+                                mainChannels[channel.name] = true
+                            end
+                            RemoveChatWindowChannel(id, channel.name)
+                        end
+                        SetChatWindowDocked(id, nil)
+                        SetChatWindowShown(id, false)
+                        closed = closed + 1
+                    end
+                end
+                return closed
+            end)
+            if ok then closedCount = result else reason = tostring(result) end
+        end
+        if reason then
+            self:Print(L["Could not clear chat windows: %s"]:format(reason))
+            return false
+        end
+        self:Print(L["Closed %d chat window(s)"]:format(closedCount))
+        return true
+    end
+
+    -- Tells the user once that changed chat windows need a reload. quiet: another
+    -- prompt already offers one.
+    function MySlot:AnnounceChatPending(quiet)
+        if not reloadPending then return end
+        reloadPending = false
+        self:Print(L["Chat window changes take effect after you /reload. Changing chat windows before then may undo them."])
+        if not quiet and self.ShowPopup then
+            self:ShowPopup("MYSLOT_RELOAD_CHAT")
+        end
+    end
+end
+-- }}}
+
+local function IsEmptyTable(t)
+    return (t == nil) or (next(t) == nil)
+end
+
+-- True when msg holds nothing an import could restore.
+local function IsEmptyProfile(msg)
+    return IsEmptyTable(msg.slot) and IsEmptyTable(msg.bind) and IsEmptyTable(msg.macro)
+        and IsEmptyTable(msg.clickBinding)
+        and IsEmptyTable(msg.cvar)
+        and MySlot:IsEmptyChat(msg.chat)
+        and IsEmptyTable(msg.petslot)
+        and msg.editMode == nil
+        and (msg.cooldownManager == nil or msg.cooldownManager == "")
+end
+
+-- The game lists its two stock bindings (left click targets, right click opens the
+-- menu) even for players who never set up click casting.
+local function IsDefaultClickBindings(bindings)
+    if #bindings ~= 2 then
+        return false
+    end
+    local INTERACTION_TYPE = (Enum and Enum.ClickBindingType and Enum.ClickBindingType.Interaction) or 3
+    local interactions = Enum and Enum.ClickBindingInteraction or { Target = 1, OpenContextMenu = 2 }
+    local stock = { LeftButton = interactions.Target, RightButton = interactions.OpenContextMenu }
+    for _, c in ipairs(bindings) do
+        if c.type ~= INTERACTION_TYPE or c.modifiers ~= 0 or stock[c.button] ~= c.actionID then
+            return false
+        end
+        stock[c.button] = nil
+    end
+    return true
+end
+
+-- opt.allowEmpty: return a text even when there is nothing worth exporting.
 function MySlot:Export(opt)
     -- Exporting picks up and puts back macro slots (GetSlotInfo), which is
     -- protected while in combat.
     if InCombatLockdown() then
-        self:Print(L["Export is not allowed when you are in combat"])
+        self:Print(L["You can't export while in combat"])
         return nil
     end
 
@@ -1284,7 +2142,7 @@ function MySlot:Export(opt)
             -- Combat can start during the yield; later macro slots would
             -- reach the protected PickupAction/PlaceAction in GetActionInfo.
             if InCombatLockdown() then
-                self:Print(L["Export is not allowed when you are in combat"])
+                self:Print(L["You can't export while in combat"])
                 return nil
             end
         end
@@ -1332,9 +2190,33 @@ function MySlot:Export(opt)
         end
     end
 
-    if opt.ignoreCVars == false then
-        msg.cvar = self:GetCVars()
+    if opt.ignoreEditMode == false and self:IsEditModeSupported() then
+        msg.editMode = self:GetEditModeLayout()
+        if not msg.editMode and opt.backupEditMode then return nil end
+    end
+
+    local cvarKinds = self:GetCVarKinds(opt)
+    if cvarKinds and self:IsCVarSupported() then
+        msg.cvar = self:GetCVars(cvarKinds, opt.backupCVars)
         if not msg.cvar then return nil end
+    end
+
+    if opt.ignoreChat == false and self:IsChatSupported() then
+        msg.chat = self:GetChat()
+        if not msg.chat and opt.backupChat then return nil end
+    end
+
+    if not opt.allowEmpty then
+        local clickBinding = msg.clickBinding
+        if IsDefaultClickBindings(clickBinding) then
+            msg.clickBinding = {}
+        end
+        local empty = IsEmptyProfile(msg)
+        msg.clickBinding = clickBinding
+        if empty then
+            self:Print(L["Nothing to export: everything selected is empty or at its default"])
+            return nil
+        end
     end
 
     local ct = msg:Serialize()
@@ -1397,10 +2279,6 @@ function MySlot:Export(opt)
     -- }}}
 end
 
-local function IsEmptyTable(t)
-    return (t == nil) or (next(t) == nil)
-end
-
 -- Strip comments, base64-decode and verify the CRC32 of an export string.
 -- Returns the decoded byte table (CRC bytes zeroed) and whether the CRC
 -- matched, or nil when the text is too short to be a Myslot export.
@@ -1433,23 +2311,23 @@ end
 
 function MySlot:Import(text, opt)
     if InCombatLockdown() then
-        MySlot:Print(L["Import is not allowed when you are in combat"])
+        MySlot:Print(L["You can't import while in combat"])
         return
     end
 
     local s, crcOk = DecodeImportText(text)
 
     if not s then
-        MySlot:Print(L["Bad importing text [TEXT]"])
+        MySlot:Print(L["Invalid import text [TEXT]"])
         return
     end
 
     local force = opt.force
 
     if not crcOk then
-        MySlot:Print(L["Bad importing text [CRC32]"])
+        MySlot:Print(L["Invalid import text [CRC32]"])
         if force then
-            MySlot:Print(L["Skip bad CRC32"] .. " " .. L["Try force importing"])
+            MySlot:Print(L["Ignoring the CRC32 mismatch and importing anyway"])
         else
             return
         end
@@ -1463,11 +2341,7 @@ function MySlot:Import(text, opt)
 
     local msg = _MySlot.Charactor():Parse(ct)
 
-    if IsEmptyTable(msg.slot) and IsEmptyTable(msg.bind) and IsEmptyTable(msg.macro)
-        and IsEmptyTable(msg.clickBinding)
-        and IsEmptyTable(msg.cvar)
-        and IsEmptyTable(msg.petslot)
-        and (msg.cooldownManager == nil or msg.cooldownManager == "") and not force then
+    if IsEmptyProfile(msg) and not force then
         MySlot:Print(L["Nothing to import"])
         return
     end
@@ -1599,7 +2473,7 @@ function MySlot:FindOrCreateMacro(macroInfo, localMacro)
             end
         end
 
-        self:Print(L["Macro %s was ignored, check if there is enough space to create"]:format(name))
+        self:Print(L["Skipped macro %s. Check that you have a free macro slot."]:format(name))
         return nil
     end
 end
@@ -1965,7 +2839,7 @@ end
 
 -- Tell the user once that the Cooldown Manager layout was saved and applies on the
 -- next login or /reload: a chat line with a link to apply the current spec's layout
--- now, and a prompt offering to reload right away.
+-- now, and a prompt offering to reload right away. Returns true when it did.
 function MySlot:AnnounceCooldownManagerPending()
     if not cooldownAnnouncePending then
         return
@@ -1981,7 +2855,701 @@ function MySlot:AnnounceCooldownManagerPending()
     if self.ShowPopup then
         self:ShowPopup("MYSLOT_RELOAD_COOLDOWN")
     end
+    return true
 end
+
+-- {{{ Edit Mode
+-- Like the Cooldown Manager above, Blizzard's Edit Mode keeps its live state in plain
+-- Lua tables, so MySlot never writes EditModeManagerFrame or anything it holds. The
+-- active layout is exported as Blizzard's own layout string. An import builds a new
+-- layout on private tables, saves it through C_EditMode as the character layout
+-- "Myslot" and makes it active; Blizzard loads it untainted on the next /reload.
+do
+    local LAYOUT_NAME = "Myslot"
+    local LAYOUTS_UPDATED = "EDIT_MODE_LAYOUTS_UPDATED"
+    -- A string holding every element is a few KB; offsets beyond this are off any screen.
+    local MAX_STRING_LENGTH = 50000
+    local MAX_OFFSET = 10000
+    local MAX_SETTING = 10000
+    local POINTS = {
+        TOPLEFT = true, TOP = true, TOPRIGHT = true,
+        LEFT = true, CENTER = true, RIGHT = true,
+        BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
+    }
+    -- What WoW Forever stacks on MainActionBar. EditModeUtil.GetBottomActionBars has no
+    -- bars while a gamepad layout is active, whatever layout is imported.
+    local STACKED_BARS = {
+        "SecondaryStatusTrackingBarContainer", "MainStatusTrackingBarContainer",
+        "MultiBarBottomRight", "MultiBarBottomLeft", "StanceBar", "PetActionBar",
+        "PossessActionBar", "MainMenuBarVehicleLeaveButton", "MultiCastActionBarFrame",
+    }
+
+    local announcePending           -- message to show, or nil
+    local staleInfo                 -- Blizzard's layouts table from before the import, or nil
+    local importedLayout            -- string of the latest imported layout
+    local writing = false
+    local hookInstalled = false
+
+    local function CopyDeep(value)
+        if type(value) ~= "table" then
+            return value
+        end
+        local copy = {}
+        for k, v in pairs(value) do
+            copy[k] = CopyDeep(v)
+        end
+        return copy
+    end
+
+    local function IsNumberWithin(value, low, high)
+        -- NaN fails both comparisons.
+        return type(value) == "number" and value >= low and value <= high
+    end
+
+    -- Element numbers differ between game versions, their names don't.
+    local function SystemName(id)
+        for name, value in pairs(Enum.EditModeSystem) do
+            if value == id then
+                return name
+            end
+        end
+    end
+
+    local function SystemKey(info)
+        return info.system .. ":" .. (info.systemIndex or 0)
+    end
+
+    -- Retail expansions share one Edit Mode; each Classic expansion has its own, and
+    -- WoW Forever (1.60) isn't Classic Era (1.15).
+    local function GameFamily(interface)
+        interface = interface or 0
+        if interface >= 100000 then
+            return "retail"
+        elseif interface >= 16000 and interface < 20000 then
+            return "forever"
+        end
+        return math.floor(interface / 10000)
+    end
+
+    local function GetPresets()
+        return EditModePresetLayoutManager:GetCopyOfPresetLayouts()
+    end
+
+    -- Presets followed by the saved layouts: the list C_EditMode indexes refer to.
+    local function GetAllLayouts()
+        local list = GetPresets()
+        local numPresets = #list
+        local saved = C_EditMode.GetLayouts()
+        for _, layout in ipairs(saved.layouts) do
+            list[#list + 1] = layout
+        end
+        return list, numPresets, saved.activeLayout
+    end
+
+    local function FindMyslotLayout(layouts)
+        for i, layout in ipairs(layouts) do
+            if layout.layoutType == Enum.EditModeLayoutType.Character and layout.layoutName == LAYOUT_NAME then
+                return i
+            end
+        end
+    end
+
+    function MySlot:IsEditModeSupported()
+        return C_EditMode
+            and C_EditMode.GetLayouts
+            and C_EditMode.SaveLayouts
+            and C_EditMode.SetActiveLayout
+            and C_EditMode.OnLayoutAdded
+            and C_EditMode.ConvertLayoutInfoToString
+            and C_EditMode.ConvertStringToLayoutInfo
+            and EditModeManagerFrame
+            and EditModePresetLayoutManager
+            and EditModePresetLayoutManager.GetCopyOfPresetLayouts
+            and Enum and Enum.EditModeSystem and Enum.EditModeLayoutType
+            and true
+            or false
+    end
+
+    -- The active layout, or nil after telling the user it can't be read.
+    function MySlot:GetEditModeLayout()
+        local ok, entry = pcall(function()
+            local list, _, active = GetAllLayouts()
+            local layout = list[active]
+            -- A preset is exported as an ordinary layout; the user's name for it isn't.
+            layout.layoutName = LAYOUT_NAME
+            layout.layoutType = Enum.EditModeLayoutType.Character
+
+            local result = _MySlot.EditMode()
+            result.layout = C_EditMode.ConvertLayoutInfoToString(layout)
+            result.interface = select(4, GetBuildInfo())
+            local systems, seen = {}, {}
+            for _, info in ipairs(layout.systems) do
+                local name = not seen[info.system] and SystemName(info.system)
+                if name then
+                    seen[info.system] = true
+                    local system = _MySlot.EditModeSystem()
+                    system.id = info.system
+                    system.name = name
+                    systems[#systems + 1] = system
+                end
+            end
+            result.system = systems
+            return result.layout ~= "" and result or nil
+        end)
+        if not (ok and entry) then
+            self:Print(L["Could not read the Edit Mode layout"])
+            return nil
+        end
+        return entry
+    end
+
+    -- Every element of this game at its default, on private tables. Returns the
+    -- elements, a map of their keys, and the interface style they belong to.
+    local function CreateDefaultSystems(interfaceStyle)
+        local presets = GetPresets()
+        local layouts = Enum.EditModePresetLayouts
+        local styles = Enum.InputDeviceInterfaceType
+        local function FindPreset(index)
+            for _, preset in ipairs(presets) do
+                if index and preset.layoutIndex == index then
+                    return preset
+                end
+            end
+        end
+
+        -- As Blizzard reconciles layouts: against the gamepad preset for gamepad
+        -- layouts and the modern one for all others.
+        local base = styles and interfaceStyle == styles.Gamepad and FindPreset(layouts.Gamepad)
+        if base then
+            interfaceStyle = styles.Gamepad
+        else
+            base = FindPreset(layouts.Modern) or presets[1]
+            interfaceStyle = styles and styles.Mkb or nil
+        end
+
+        local byKey = {}
+        for _, info in ipairs(base.systems) do
+            byKey[SystemKey(info)] = info
+        end
+
+        -- Default positions come from the game's default preset, which isn't the
+        -- modern one on Classic (the only clients with this constant).
+        ---@diagnostic disable-next-line: undefined-field
+        local constants = _G.Constants and _G.Constants.EditModeLayoutConsts
+        local default = C_EditMode.GetEditModeDefaultLayout and C_EditMode.GetEditModeDefaultLayout()
+            or constants and constants.EditModeDefaultLayout
+        default = base.layoutIndex ~= layouts.Gamepad and FindPreset(default)
+        if default and default ~= base then
+            for _, info in ipairs(default.systems) do
+                local target = byKey[SystemKey(info)]
+                if target then
+                    target.anchorInfo = CopyDeep(info.anchorInfo)
+                    target.anchorInfo2 = CopyDeep(info.anchorInfo2)
+                    target.isInDefaultPosition = info.isInDefaultPosition
+                    local values = {}
+                    for _, setting in ipairs(info.settings) do
+                        values[setting.setting] = setting.value
+                    end
+                    for _, setting in ipairs(target.settings) do
+                        if values[setting.setting] ~= nil then
+                            setting.value = values[setting.setting]
+                        end
+                    end
+                end
+            end
+        end
+
+        return base.systems, byKey, interfaceStyle
+    end
+
+    -- Frames a layout may anchor an element to: other elements for every element
+    -- (frame name -> element key), and the frames this game's presets use for it. Also
+    -- the frame Blizzard hangs an element off while that is in its default position.
+    local function GetAnchorFrames()
+        local elements, extra, holders = {}, {}, {}
+        for _, frame in ipairs(EditModeManagerFrame.registeredSystemFrames or {}) do
+            local name = frame.system and frame.GetName and frame:GetName()
+            if name then
+                elements[name] = SystemKey(frame)
+                if frame.isPlayerFrameBottomManagedFrame then
+                    holders[elements[name]] = "PlayerFrame"
+                end
+            end
+        end
+        ---@diagnostic disable-next-line: undefined-field
+        if _G.ACTION_BARS_RELATIVE_TO_BASE_POSITIONING then
+            for _, name in ipairs(STACKED_BARS) do
+                if elements[name] then
+                    holders[elements[name]] = "MainActionBar"
+                end
+            end
+        end
+        for _, preset in ipairs(GetPresets()) do
+            for _, info in ipairs(preset.systems) do
+                extra[info.system] = extra[info.system] or {}
+                for _, anchor in pairs({ info.anchorInfo, info.anchorInfo2 }) do
+                    if anchor.relativeTo then
+                        extra[info.system][anchor.relativeTo] = true
+                    end
+                end
+            end
+        end
+        return elements, extra, holders
+    end
+
+    -- Blizzard passes anchors straight to SetPoint, so a bad one would raise an error
+    -- in its code at every login.
+    local function IsValidAnchor(anchor, system, elements, extra)
+        if type(anchor) ~= "table" then
+            return false
+        end
+        local relativeTo = anchor.relativeTo
+        return POINTS[anchor.point] and POINTS[anchor.relativePoint]
+            and IsNumberWithin(anchor.offsetX, -MAX_OFFSET, MAX_OFFSET)
+            and IsNumberWithin(anchor.offsetY, -MAX_OFFSET, MAX_OFFSET)
+            and type(relativeTo) == "string"
+            and (relativeTo == "UIParent" or elements[relativeTo] or extra[system] and extra[system][relativeTo])
+            and type(_G[relativeTo]) == "table"
+            and true or false
+    end
+
+    local function IsValidSetting(system, setting, value)
+        if not IsNumberWithin(value, -MAX_SETTING, MAX_SETTING) then
+            return false
+        end
+        local manager = EditModeSettingDisplayInfoManager
+        local info = manager and manager.displayInfoMap and manager.displayInfoMap[system]
+        info = info and info[setting]
+        local kinds = Enum.EditModeSettingDisplayType
+        if not (info and kinds) then
+            return true
+        end
+        if info.type == kinds.Checkbox then
+            return value == 0 or value == 1
+        elseif info.type == kinds.Dropdown and info.options then
+            for _, option in ipairs(info.options) do
+                if option.value == value then
+                    return true
+                end
+            end
+            return false
+        end
+        -- Blizzard clamps sliders itself.
+        return true
+    end
+
+    local function FindSetting(info, id)
+        for _, setting in ipairs(info and info.settings or {}) do
+            if setting.setting == id then
+                return setting
+            end
+        end
+    end
+
+    -- Some sizes are saved as two settings that Blizzard adds up without clamping.
+    local function ResetInvalidSizes(info, default)
+        local manager = EditModeSettingDisplayInfoManager
+        local display = manager and manager.displayInfoMap and manager.displayInfoMap[info.system]
+        for _, size in pairs(display or {}) do
+            if size.isCompositeNumberSetting then
+                local ids = { size.compositeNumberHundredsSetting, size.compositeNumberTensAndOnesSetting }
+                local hundreds, rest = FindSetting(info, ids[1]), FindSetting(info, ids[2])
+                if hundreds and rest
+                    and not IsNumberWithin(hundreds.value * 100 + rest.value, size.minValue, size.maxValue) then
+                    hundreds.value = FindSetting(default, ids[1]).value
+                    rest.value = FindSetting(default, ids[2]).value
+                end
+            end
+        end
+    end
+
+    -- Blizzard hangs a locked cast bar off PlayerFrame, ignoring its saved anchors. Both
+    -- elements have a setting for the lock, and Blizzard copies either to the other.
+    local function GetCastBarLock(byKey, defaults)
+        local system, player = Enum.EditModeSystem, Enum.EditModeUnitFrameSystemIndices
+        local castBarSetting, unitFrameSetting = Enum.EditModeCastBarSetting, Enum.EditModeUnitFrameSetting
+        if not (system.CastBar and system.UnitFrame and player and castBarSetting) then
+            return nil
+        end
+        local lock = {
+            castBar = SystemKey({ system = system.CastBar }),
+            player = SystemKey({ system = system.UnitFrame, systemIndex = player.Player }),
+        }
+        local ids = {
+            [lock.castBar] = castBarSetting.LockToPlayerFrame,
+            [lock.player] = unitFrameSetting and unitFrameSetting.CastBarUnderneath,
+        }
+        function lock.IsOn()
+            for key, id in pairs(ids) do
+                local setting = FindSetting(byKey[key], id)
+                if setting and setting.value ~= 0 then
+                    return true
+                end
+            end
+            return false
+        end
+        function lock.Reset()
+            for key, id in pairs(ids) do
+                local setting = FindSetting(byKey[key], id)
+                if setting then
+                    setting.value = FindSetting(defaults[key], id).value
+                end
+            end
+        end
+        return lock
+    end
+
+    -- The element a frame is or is inside of: presets also anchor to parts of elements,
+    -- such as MicroMenu and Minimap.
+    local function GetOwner(name, elements)
+        local frame = _G[name]
+        while not elements[name] and frame and frame.GetParent do
+            frame = frame:GetParent()
+            name = frame and frame:GetName()
+        end
+        return elements[name]
+    end
+
+    -- Keys of all elements that may decide where an element is.
+    local function GetTargets(info, default, elements, holders, lock)
+        local key, targets = SystemKey(info), {}
+        local function Add(name)
+            targets[#targets + 1] = name and GetOwner(name, elements)
+        end
+        local function AddAnchors(source)
+            Add(source.anchorInfo.relativeTo)
+            Add(source.anchorInfo2 and source.anchorInfo2.relativeTo)
+        end
+        AddAnchors(info)
+        -- Blizzard ignores the saved anchors of some elements in their default position:
+        -- it uses the game's default ones, or hangs the element off another.
+        if info.isInDefaultPosition then
+            AddAnchors(default)
+            Add(holders[key])
+        end
+        -- Its saved anchors still count: they apply once the user unlocks it.
+        if lock and key == lock.castBar and lock.IsOn() then
+            targets[#targets + 1] = lock.player
+        end
+        return targets
+    end
+
+    -- An element placed, through others, by itself. Returns the keys in the loop.
+    local function FindAnchorLoop(systems, getTargets)
+        local byKey, state = {}, {}
+        for _, info in ipairs(systems) do
+            byKey[SystemKey(info)] = info
+        end
+
+        local path = {}
+        local function Visit(key)
+            if state[key] == "done" or not byKey[key] then
+                return nil
+            end
+            path[#path + 1] = key
+            if state[key] == "open" then
+                local loop, i = {}, #path - 1
+                repeat
+                    loop[#loop + 1] = path[i]
+                    i = i - 1
+                until loop[#loop] == key
+                return loop
+            end
+            state[key] = "open"
+            for _, target in ipairs(getTargets(byKey[key])) do
+                local loop = Visit(target)
+                if loop then
+                    return loop
+                end
+            end
+            state[key] = "done"
+            path[#path] = nil
+        end
+
+        for _, info in ipairs(systems) do
+            local loop = Visit(SystemKey(info))
+            if loop then
+                return loop
+            end
+        end
+    end
+
+    -- The exported layout as a table, or nil when this client can't read it. Layout
+    -- strings start with a format number. Games share formats (retail and WoW Forever
+    -- both use 5, Classic uses 2), and a client doesn't read newer ones than its own.
+    local function ReadLayout(entry)
+        if type(entry.layout) ~= "string" or #entry.layout > MAX_STRING_LENGTH then
+            return nil
+        end
+        local ok, source = pcall(C_EditMode.ConvertStringToLayoutInfo, entry.layout)
+        if not ok or type(source) ~= "table" or type(source.systems) ~= "table" or #source.systems == 0 then
+            return nil
+        end
+        return source
+    end
+
+    function MySlot:CanReadEditModeLayout(entry)
+        return ReadLayout(entry) ~= nil
+    end
+
+    -- Turns an exported layout into one this client can use, starting from this
+    -- game's defaults and taking over only what is known and valid here. Returns the
+    -- layout and how many elements didn't fit, or nil when it can't be read.
+    local function BuildLayout(entry)
+        local source = ReadLayout(entry)
+        if not source then
+            return nil
+        end
+
+        local sameGame = GameFamily(entry.interface) == GameFamily((select(4, GetBuildInfo())))
+        local names = {}
+        for _, system in ipairs(entry.system or {}) do
+            if system.id and system.name then
+                names[system.id] = system.name
+            end
+        end
+
+        local systems, byKey, interfaceStyle = CreateDefaultSystems(source.interfaceStyle)
+        local elements, extra, holders = GetAnchorFrames()
+        local defaults, seen, reset = {}, {}, {}
+        local unknown = 0
+        local function ResetPosition(key)
+            local info = byKey[key]
+            info.anchorInfo = CopyDeep(defaults[key].anchorInfo)
+            info.anchorInfo2 = CopyDeep(defaults[key].anchorInfo2)
+            info.isInDefaultPosition = true
+        end
+        for key, info in pairs(byKey) do
+            defaults[key] = CopyDeep(info)
+        end
+
+        for _, info in ipairs(source.systems) do
+            local name = names[info.system]
+            local system
+            if name then
+                system = Enum.EditModeSystem[name]
+            elseif sameGame then
+                system = info.system
+            end
+            local key = system and SystemKey({ system = system, systemIndex = info.systemIndex })
+            local target = key and byKey[key]
+            if not target then
+                unknown = unknown + 1
+            elseif not seen[key] then
+                seen[key] = true
+
+                local values = {}
+                for _, setting in ipairs(info.settings or {}) do
+                    values[setting.setting] = setting.value
+                end
+                for _, setting in ipairs(target.settings) do
+                    local value = values[setting.setting]
+                    if value ~= nil and IsValidSetting(system, setting.setting, value) then
+                        setting.value = value
+                    end
+                end
+                ResetInvalidSizes(target, defaults[key])
+
+                if info.isInDefaultPosition and not sameGame then
+                    ResetPosition(key)
+                elseif IsValidAnchor(info.anchorInfo, system, elements, extra)
+                    and (info.anchorInfo2 == nil or IsValidAnchor(info.anchorInfo2, system, elements, extra)) then
+                    target.anchorInfo = CopyDeep(info.anchorInfo)
+                    target.anchorInfo2 = CopyDeep(info.anchorInfo2)
+                    target.isInDefaultPosition = info.isInDefaultPosition and true or false
+                else
+                    ResetPosition(key)
+                    reset[key] = true
+                end
+            end
+        end
+
+        if next(seen) == nil then
+            return nil
+        end
+
+        -- Each round puts at least one more element at its default. Blizzard uses the
+        -- default positions itself, so a loop of only those isn't real: ignore it.
+        local placed, ignored = CopyDeep(seen), {}
+        local lock = GetCastBarLock(byKey, defaults)
+        local function TargetsOf(info)
+            local key = SystemKey(info)
+            return ignored[key] and {} or GetTargets(info, defaults[key], elements, holders, lock)
+        end
+        local loop = FindAnchorLoop(systems, TargetsOf)
+        while loop do
+            local changed = false
+            local inLoop = {}
+            for _, key in ipairs(loop) do
+                inLoop[key] = true
+                if placed[key] then
+                    placed[key] = nil
+                    -- One that was at its default already isn't worth reporting.
+                    if not byKey[key].isInDefaultPosition then
+                        reset[key] = true
+                    end
+                    ResetPosition(key)
+                    changed = true
+                end
+            end
+            if not changed then
+                ignored[loop[1]] = true
+            end
+            -- A loop through the lock always has both; default positions don't undo it.
+            if lock and inLoop[lock.castBar] and inLoop[lock.player] then
+                lock.Reset()
+            end
+            loop = FindAnchorLoop(systems, TargetsOf)
+        end
+
+        for _ in pairs(reset) do
+            unknown = unknown + 1
+        end
+        return {
+            layoutName = LAYOUT_NAME,
+            layoutType = Enum.EditModeLayoutType.Character,
+            interfaceStyle = interfaceStyle,
+            systems = systems,
+        }, unknown
+    end
+
+    -- Runs after every C_EditMode.SaveLayouts call, including Blizzard's own. Its
+    -- manager passes the layouts table it holds, and gets a new table whenever it rereads
+    -- the layouts. So only a save of the table it held at the import can undo the
+    -- import; a later one is the user editing, renaming or deleting "Myslot".
+    local function OnLayoutsSaved(saveInfo)
+        if writing or not staleInfo or saveInfo ~= staleInfo then
+            return
+        end
+        -- The game now has exactly what the manager holds, so stop tracking.
+        staleInfo = nil
+
+        local layouts = saveInfo.layouts
+        local index = FindMyslotLayout(layouts)
+        if not index or C_EditMode.ConvertLayoutInfoToString(layouts[index]) ~= importedLayout then
+            announcePending = nil
+            MySlot:Print(L["Edit Mode saved its own changes before you reloaded, so the imported layout was lost. Import it again, then /reload."])
+        end
+    end
+
+    -- Blizzard's manager must not handle the update inside our call: it would keep
+    -- what it reads as tainted data until /reload.
+    local function WithManagerPaused(fn)
+        local manager = EditModeManagerFrame
+        local wasRegistered = manager:IsEventRegistered(LAYOUTS_UPDATED)
+        if wasRegistered then
+            manager:UnregisterEvent(LAYOUTS_UPDATED)
+        end
+        writing = true
+        local ok, err = pcall(fn)
+        writing = false
+        if wasRegistered then
+            manager:RegisterEvent(LAYOUTS_UPDATED)
+        end
+        return ok, err
+    end
+
+    -- Imports an exported layout as the active character layout "Myslot", replacing
+    -- an earlier one. Takes effect on the next /reload.
+    function MySlot:ImportEditModeLayout(entry)
+        if InCombatLockdown() then
+            self:Print(L["The Edit Mode layout can't be imported in combat."])
+            return false
+        end
+        -- Unsaved changes there would be saved over the import, or lost.
+        if EditModeManagerFrame:IsShown() then
+            self:Print(L["Close Edit Mode and import again to import the Edit Mode layout."])
+            return false
+        end
+
+        local ok, layout, misfits = pcall(BuildLayout, entry)
+        if not (ok and layout) then
+            self:Print(L["The profile's Edit Mode layout can't be used in this game version."])
+            return false
+        end
+
+        local list, _, active = GetAllLayouts()
+        local index = FindMyslotLayout(list)
+        if index then
+            list[index] = layout
+        else
+            local limit = _G.Constants and _G.Constants.EditModeConsts
+                and _G.Constants.EditModeConsts.EditModeMaxLayoutsPerType or 5
+            local count = 0
+            for _, other in ipairs(list) do
+                if other.layoutType == Enum.EditModeLayoutType.Character then
+                    count = count + 1
+                end
+            end
+            if count >= limit then
+                self:Print(L["Skipped the Edit Mode layout: this character already has the maximum number of layouts (%d). Delete one in Edit Mode, then import again."]:format(limit))
+                return false
+            end
+        end
+
+        if not hookInstalled and hooksecurefunc then
+            hooksecurefunc(C_EditMode, "SaveLayouts", OnLayoutsSaved)
+            hookInstalled = true
+        end
+
+        local err
+        ok, err = WithManagerPaused(function()
+            if index then
+                C_EditMode.SaveLayouts({ layouts = list, activeLayout = active })
+            else
+                -- Character layouts come after the account ones, as in Blizzard's
+                -- MakeNewLayout, which also leaves activeLayout to OnLayoutAdded.
+                index = #list + 1
+                list[index] = layout
+                C_EditMode.SaveLayouts({ layouts = list, activeLayout = active })
+                C_EditMode.OnLayoutAdded(index, true, true)
+            end
+            if C_EditMode.GetLayouts().activeLayout ~= index then
+                C_EditMode.SetActiveLayout(index)
+            end
+        end)
+        if not ok then
+            self:Print(L["Could not save the Edit Mode layout: %s"]:format(tostring(err)))
+            return false
+        end
+
+        if misfits > 0 then
+            self:Print(L["%d Edit Mode element(s) of the profile don't fit this game version and were left at their default."]:format(misfits))
+        end
+        staleInfo = EditModeManagerFrame.layoutInfo
+        -- Read back, as the game may normalize what it was given.
+        local saved = C_EditMode.GetLayouts().layouts
+        local savedIndex = FindMyslotLayout(saved)
+        importedLayout = savedIndex and C_EditMode.ConvertLayoutInfoToString(saved[savedIndex])
+        -- WoW Forever has an active layout per input style, and only accepts one made
+        -- for the style in use. The game refuses silently, so look at the result.
+        local styles = Enum.InputDeviceInterfaceType
+        if C_EditMode.GetLayouts().activeLayout == index then
+            announcePending = L["Edit Mode layout saved as 'Myslot' and made active. It takes effect after you /reload; changing Edit Mode before that may undo it."]
+        elseif styles and layout.interfaceStyle == styles.Gamepad then
+            announcePending = L["Edit Mode layout saved as 'Myslot', but it is for the gamepad interface, so it can't be active now. After you /reload, you can select it in Edit Mode when using a gamepad."]
+        else
+            announcePending = L["Edit Mode layout saved as 'Myslot', but it is for keyboard and mouse, so it can't be active now. After you /reload, you can select it in Edit Mode when using keyboard and mouse."]
+        end
+        return true
+    end
+
+    -- Tells the user once that the imported layout needs a reload. quiet: another
+    -- reload prompt is already open. Returns true when there was something to tell.
+    function MySlot:AnnounceEditModePending(quiet)
+        if not announcePending then
+            return
+        end
+        local msg = announcePending
+        announcePending = nil
+        self:Print(msg)
+        if not quiet and self.ShowPopup then
+            self:ShowPopup("MYSLOT_RELOAD_EDIT_MODE")
+        end
+        return true
+    end
+end
+-- }}}
 
 -- Cooldown Manager (Cooldown Viewer) is retail-only in practice. Its
 -- Blizzard_CooldownViewer addon carries "## AllowLoadGameType: standard", so it
@@ -2133,7 +3701,9 @@ end
 
 local function PickupPetCommandFromSpellBook(token)
     local label = _G[token]
-    if not label or not (C_SpellBook and C_SpellBook.HasPetSpells and Enum and Enum.SpellBookSpellBank) then
+    -- Classic has HasPetSpells but not the item functions.
+    if not label or not (C_SpellBook and C_SpellBook.HasPetSpells and C_SpellBook.GetSpellBookItemInfo
+        and C_SpellBook.PickupSpellBookItem and Enum and Enum.SpellBookSpellBank) then
         return
     end
     local bank = Enum.SpellBookSpellBank.Pet
@@ -2240,6 +3810,8 @@ function MySlot:RecoverData(msg, opt)
     local function StoppedByCombat()
         if InCombatLockdown() then
             MySlot:Print(L["Import stopped: you entered combat. Import again once out of combat."])
+            -- Windows closed by CLEAR before import still need the reload.
+            MySlot:AnnounceChatPending()
             return true
         end
         return false
@@ -2346,7 +3918,7 @@ function MySlot:RecoverData(msg, opt)
                 end
             end
         else
-            MySlot:Print(L["Ignore unknown macro [id=%s]"]:format(macroId))
+            MySlot:Print(L["Skipped an unknown macro [id=%s]"]:format(macroId))
         end
 
         macroProcessed = macroProcessed + 1
@@ -2403,7 +3975,7 @@ function MySlot:RecoverData(msg, opt)
                         end
 
                         if not GetCursorInfo() then
-                            MySlot:Print(L["Ignore unlearned skill [id=%s], %s"]:format(index, GetSpellLink(index) or ""))
+                            MySlot:Print(L["Skipped an unlearned spell [id=%s] %s"]:format(index, GetSpellLink(index) or ""))
                         end
                     elseif slotType == MYSLOT_FLYOUT then
                         local flyout = flyouts[index]
@@ -2416,28 +3988,25 @@ function MySlot:RecoverData(msg, opt)
                             -- unknown id (TBC) for a flyout learned only on retail;
                             -- guard it so this stays a friendly skip, not a hard error.
                             local ok, fname = pcall(GetFlyoutInfo, index)
-                            MySlot:Print(L["Ignore unlearned skill [flyoutid=%s], %s"]:format(index, (ok and fname) or ""))
+                            MySlot:Print(L["Skipped an unlearned spell [flyoutid=%s] %s"]:format(index, (ok and fname) or ""))
                         end
 
                     elseif slotType == MYSLOT_COMPANION then
                         PickupSpell(index)
 
                         if not GetCursorInfo() then
-                            MySlot:Print(L["Ignore unattained companion [id=%s], %s"]:format(index, GetSpellLink(index) or ""))
+                            MySlot:Print(L["Skipped a companion you don't have [id=%s] %s"]:format(index, GetSpellLink(index) or ""))
                         end
                     elseif slotType == MYSLOT_ITEM then
                         PickupItem(index)
 
                         if not GetCursorInfo() then
-                            MySlot:Print(L["Ignore missing item [id=%s]"]:format(index)) -- TODO add item link
+                            MySlot:Print(L["Skipped a missing item [id=%s]"]:format(index)) -- TODO add item link
                         end
                     elseif slotType == MYSLOT_SUMMONPET and strindex and strindex ~= curIndex then
-                        C_PetJournal.PickupPet(strindex, false)
+                        C_PetJournal.PickupPet(strindex)
                         if not GetCursorInfo() then
-                            C_PetJournal.PickupPet(strindex, true)
-                        end
-                        if not GetCursorInfo() then
-                            MySlot:Print(L["Ignore unattained pet [id=%s]"]:format(strindex))
+                            MySlot:Print(L["Skipped a pet you don't have [id=%s]"]:format(strindex))
                         end
                     elseif slotType == MYSLOT_SUMMONMOUNT then
                         if index == 0x0FFFFFFF then
@@ -2455,7 +4024,7 @@ function MySlot:RecoverData(msg, opt)
                             end
                             if not GetCursorInfo() then
                                 C_MountJournal.Pickup(0)
-                                MySlot:Print(L["Use random mount instead of an unattained mount"])
+                                MySlot:Print(L["Used a random mount in place of one you don't have"])
                             end
                         end
                     elseif slotType == MYSLOT_EMPTY then
@@ -2477,7 +4046,7 @@ function MySlot:RecoverData(msg, opt)
                             end
 
                             if not GetCursorInfo() then
-                                MySlot:Print(L["Ignore unknown outfit [id=%s, name=%s]"]:format(index, strindex or ""))
+                                MySlot:Print(L["Skipped an unknown outfit [id=%s, name=%s]"]:format(index, strindex or ""))
                             end
                         end
                     end
@@ -2488,7 +4057,7 @@ function MySlot:RecoverData(msg, opt)
                     ClearCursor()
                 end
             end) then
-            MySlot:Print(L["[WARN] Ignore slot due to an unknown error DEBUG INFO = [S=%s T=%s I=%s] Please send Importing Text and DEBUG INFO to %s"]:format(slotId, slotType, index, MYSLOT_AUTHOR))
+            MySlot:Print(L["[WARN] Skipped a slot because of an unknown error. DEBUG INFO = [S=%s T=%s I=%s]. Please send the import text and DEBUG INFO to %s"]:format(slotId, slotType, index, MYSLOT_AUTHOR))
         end
 
         slotProcessed = slotProcessed + 1
@@ -2576,6 +4145,11 @@ function MySlot:RecoverData(msg, opt)
     end
 
 
+    if opt.actionOpt.ignoreEditMode == false and msg.editMode and self:IsEditModeSupported() then
+        self:ImportEditModeLayout(msg.editMode)
+    end
+
+
     if not opt.actionOpt.ignoreClickBindings and not IsEmptyTable(msg.clickBinding)
         and self:IsClickBindingSupported() then
         -- Enum.ClickBindingType.Macro; macros are referenced by index, which the
@@ -2603,18 +4177,32 @@ function MySlot:RecoverData(msg, opt)
     end
 
 
-    if opt.actionOpt.ignoreCVars == false and not IsEmptyTable(msg.cvar) then
-        self:ApplyCVars(msg.cvar)
+    if opt.actionOpt.ignoreChat == false and not self:IsEmptyChat(msg.chat) and self:IsChatSupported() then
+        self:ApplyChat(msg.chat)
     end
 
-    MySlot:Print(L["All slots were restored"])
-    MySlot:AnnounceCooldownManagerPending()
+
+    local cvarKinds = self:GetCVarKinds(opt.actionOpt)
+    local stopped = false
+    if cvarKinds and not IsEmptyTable(msg.cvar) then
+        stopped = select(4, self:ApplyCVars(msg.cvar, cvarKinds))
+    end
+
+    if stopped then
+        MySlot:Print(L["Import stopped: you entered combat. Import again once out of combat."])
+    else
+        MySlot:Print(L["All slots were restored"])
+    end
+    -- The layouts are already saved at this point, even when the CVars were stopped.
+    local prompted = MySlot:AnnounceCooldownManagerPending()
+    prompted = MySlot:AnnounceEditModePending(prompted) or prompted
+    MySlot:AnnounceChatPending(prompted)
 end
 
 function MySlot:Clear(what, opt)
     -- Same as importing: these are protected while in combat.
     if (what == "ACTION" or what == "MACRO" or what == "BINDING") and InCombatLockdown() then
-        self:Print(L["Clear is not allowed when you are in combat"])
+        self:Print(L["You can't clear while in combat"])
         return
     end
 
@@ -2665,6 +4253,10 @@ function MySlot:Clear(what, opt)
         -- SetProfileByInfo is protected in combat, so skip while in combat lockdown.
         if self:IsClickBindingSupported() and not InCombatLockdown() then
             C_ClickBindings.SetProfileByInfo({})
+        end
+    elseif what == "CHAT" then
+        if self:IsChatSupported() then
+            self:ClearChat()
         end
     elseif what == "TALENTLOADOUT" then
         -- Only the "Myslot" loadouts "Apply talents" created, in every spec.

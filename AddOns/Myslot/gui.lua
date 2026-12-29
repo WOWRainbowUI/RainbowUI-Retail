@@ -391,26 +391,44 @@ function MySlot:HidePopup(which)
 end
 
 Dialogs["MYSLOT_MSGBOX"] = {
-    text = L["Are you SURE to import ?"],
+    text = L["Are you SURE you want to import?"],
     button1 = ACCEPT,
     button2 = CANCEL,
 }
 
 Dialogs["MYSLOT_EXPORT_TITLE"] = {
-    text = L["Name of exported text"],
+    text = L["Profile name"],
     button1 = ACCEPT,
     button2 = CANCEL,
     hasEditBox = true,
 }
 
 Dialogs["MYSLOT_CONFIRM_DELETE"] = {
-    text = L["Are you SURE to delete '%s'?"],
+    text = L["Are you SURE you want to delete '%s'?"],
     button1 = ACCEPT,
     button2 = CANCEL,
 }
 
 Dialogs["MYSLOT_RELOAD_COOLDOWN"] = {
     text = L["Cooldown Manager changes take effect after you reload the UI. Reload now?"],
+    button1 = RELOADUI,
+    button2 = L["Later"],
+    OnAccept = function()
+        C_UI.Reload()
+    end,
+}
+
+Dialogs["MYSLOT_RELOAD_CHAT"] = {
+    text = L["Chat window changes take effect after you reload the UI. Reload now?"],
+    button1 = RELOADUI,
+    button2 = L["Later"],
+    OnAccept = function()
+        C_UI.Reload()
+    end,
+}
+
+Dialogs["MYSLOT_RELOAD_EDIT_MODE"] = {
+    text = L["Edit Mode layout changes take effect after you reload the UI. Reload now?"],
     button1 = RELOADUI,
     button2 = L["Later"],
     OnAccept = function()
@@ -693,9 +711,20 @@ local function CreateSettingMenu(opt, onChanged)
 
     opt.ignoreClickBindings = opt.ignoreClickBindings or false
 
-    -- CVars are opt-in: ignored unless a saved default or the user unticks it.
+    -- These are opt-in (but see CreateExportMenu): ignored unless a saved default or
+    -- the user unticks them. An Edit Mode import moves everything on screen.
+    if opt.ignoreEditMode == nil then
+        opt.ignoreEditMode = true
+    end
+
     if opt.ignoreCVars == nil then
         opt.ignoreCVars = true
+    end
+    if opt.ignoreSystemCVars == nil then
+        opt.ignoreSystemCVars = true
+    end
+    if opt.ignoreChat == nil then
+        opt.ignoreChat = true
     end
 
     -- https://warcraft.wiki.gg/wiki/Action_slot
@@ -837,7 +866,7 @@ local function CreateSettingMenu(opt, onChanged)
             arg1 = "action",
         }, -- 1
         {
-            text = L["Key Binding"],
+            text = L["Key Bindings"],
             hasArrow = true,
             notCheckable = false,
             isNotRadio = true,
@@ -945,6 +974,19 @@ local function CreateSettingMenu(opt, onChanged)
             end,
         }, -- 6
         {
+            text = L["Edit Mode Layout"],
+            notCheckable = false,
+            isNotRadio = true,
+            keepShownOnClick = true,
+            func = function()
+                opt.ignoreEditMode = not opt.ignoreEditMode
+                if onChanged then onChanged("ignoreEditMode") end
+            end,
+            checked = function()
+                return opt.ignoreEditMode
+            end,
+        },
+        {
             text = L["CVars"],
             notCheckable = false,
             isNotRadio = true,
@@ -955,6 +997,32 @@ local function CreateSettingMenu(opt, onChanged)
             end,
             checked = function()
                 return opt.ignoreCVars
+            end,
+        },
+        {
+            text = L["CVars (graphics, sound, hardware)"],
+            notCheckable = false,
+            isNotRadio = true,
+            keepShownOnClick = true,
+            func = function()
+                opt.ignoreSystemCVars = not opt.ignoreSystemCVars
+                if onChanged then onChanged("ignoreSystemCVars") end
+            end,
+            checked = function()
+                return opt.ignoreSystemCVars
+            end,
+        },
+        {
+            text = L["Chat Windows"],
+            notCheckable = false,
+            isNotRadio = true,
+            keepShownOnClick = true,
+            func = function()
+                opt.ignoreChat = not opt.ignoreChat
+                if onChanged then onChanged("ignoreChat") end
+            end,
+            checked = function()
+                return opt.ignoreChat
             end,
         },
     }
@@ -969,8 +1037,17 @@ local function CreateSettingMenu(opt, onChanged)
     if not MySlot:IsClickBindingSupported() then
         unsupported[L["Click Cast Bindings"]] = true
     end
+    if not MySlot:IsEditModeSupported() then
+        unsupported[L["Edit Mode Layout"]] = true
+    end
     if not MySlot:IsCVarSupported() then
         unsupported[L["CVars"]] = true
+    end
+    if not MySlot:IsSystemCVarSupported() then
+        unsupported[L["CVars (graphics, sound, hardware)"]] = true
+    end
+    if not MySlot:IsChatSupported() then
+        unsupported[L["Chat Windows"]] = true
     end
     if not MySlot:IsPetActionBarSupported() then
         unsupported[PET .. " " .. ACTIONBARS_LABEL] = true
@@ -982,6 +1059,16 @@ local function CreateSettingMenu(opt, onChanged)
     end
 
     return menu
+end
+
+-- Exporting ignores nothing by default: whoever imports the profile chooses.
+local function CreateExportMenu(opt, onChanged)
+    for _, key in ipairs({ "ignoreEditMode", "ignoreCVars", "ignoreSystemCVars", "ignoreChat" }) do
+        if opt[key] == nil then
+            opt[key] = false
+        end
+    end
+    return CreateSettingMenu(opt, onChanged)
 end
 
 local function AllSettingMenuIgnored(opt)
@@ -1030,7 +1117,19 @@ local function AllSettingMenuIgnored(opt)
         return false
     end
 
+    if MySlot:IsEditModeSupported() and opt.ignoreEditMode == false then
+        return false
+    end
+
     if MySlot:IsCVarSupported() and opt.ignoreCVars == false then
+        return false
+    end
+
+    if MySlot:IsSystemCVarSupported() and opt.ignoreSystemCVars == false then
+        return false
+    end
+
+    if MySlot:IsChatSupported() and opt.ignoreChat == false then
         return false
     end
 
@@ -1061,6 +1160,29 @@ local function CreateExportInfoMenu(opt, onChanged)
         entry(CLASS, "ignoreClass"),
         entry(TALENTS, "ignoreTalent"),
     }
+end
+
+-- Names of the checked entries of an IGNORE menu. A group that is only partly
+-- checked is followed by the entries that are: "Macro (General Macros)".
+local function CheckedMenuNames(menuData)
+    local names, all = {}, true
+    for _, m in ipairs(menuData) do
+        if not m.isTitle then
+            if m.checked(m) then
+                local name = strtrim(m.text)
+                if m.menuList then
+                    local children, allChildren = CheckedMenuNames(m.menuList)
+                    if not allChildren then
+                        name = name .. " (" .. table.concat(children, ", ") .. ")"
+                    end
+                end
+                names[#names + 1] = name
+            else
+                all = false
+            end
+        end
+    end
+    return names, all
 end
 
 local function DrawMenu(root, menuData)
@@ -1199,7 +1321,7 @@ local function OnGamepadMenuBack(list)
     return true
 end
 
--- Long lists (the import menu with CLEAR before Import, up to 100 loadouts) would
+-- Long lists (the import menu with CLEAR before import, up to 100 loadouts) would
 -- run off the screen, and the legacy list does not scroll, so they are split into
 -- pages of at most this many entries, plus Previous/Next entries. Keeps the list
 -- within half the screen, so the room under or above its button fits it.
@@ -1411,7 +1533,7 @@ end
 -- dropdowns. kind is "import", "export" or "clear".
 local ignoreDefaultTargets = {}
 
--- The defaults and "Allow CLEAR before Import" live in the account-wide
+-- The defaults and "Allow CLEAR before import" live in the account-wide
 -- MyslotAccountSettings unless a character opts into its own copy in
 -- MyslotSettings (MyslotSettings.characterDefaults).
 local function DeepCopy(v)
@@ -1452,8 +1574,9 @@ local function DefaultIgnoreEqual(a, b)
     for k in pairs(b) do kinds[k] = true end
     for kind in pairs(kinds) do
         local x, y = DeepCopy(a[kind] or {}), DeepCopy(b[kind] or {})
-        CreateSettingMenu(x)
-        CreateSettingMenu(y)
+        local seed = kind == "export" and CreateExportMenu or CreateSettingMenu
+        seed(x)
+        seed(y)
         if not LooseEqual(x, y) then
             return false
         end
@@ -1563,17 +1686,20 @@ function MySlot:ApplyIgnoreDefaults(kind, key, subkey)
     end
 end
 
--- Entries for the "CLEAR before Import" section. Pet Action Bar, Cooldown Manager
--- and CVars have no per-category clear here (pet isn't supported yet; cooldown is
--- offered as an explicit "Remove all" below), so drop them by identity rather than
--- by position to stay robust against any future change to CreateSettingMenu's
--- entry order.
+-- Entries for the "CLEAR before Import" section. Pet Action Bar, Cooldown Manager,
+-- Edit Mode, CVars and Chat Windows have no per-category clear here (pet isn't
+-- supported yet; cooldown and chat are offered as explicit "Remove all" entries
+-- below), so drop them by identity rather than by position to stay robust against
+-- any future change to CreateSettingMenu's entry order.
 local function CreateClearMenu(opt, onChanged)
     local menu = CreateSettingMenu(opt, onChanged)
     local excluded = {
         [PET .. " " .. ACTIONBARS_LABEL] = true,
         [L["Cooldown Manager"]] = true,
+        [L["Edit Mode Layout"]] = true,
         [L["CVars"]] = true,
+        [L["CVars (graphics, sound, hardware)"]] = true,
+        [L["Chat Windows"]] = true,
     }
     for i = #menu, 1, -1 do
         if menu[i].text and excluded[menu[i].text] then
@@ -1600,6 +1726,24 @@ local function CreateClearMenu(opt, onChanged)
         })
     end
 
+    if MySlot:IsChatSupported() then
+        table.insert(menu, {
+            text = L["Chat Windows"],
+            notCheckable = false,
+            isNotRadio = true,
+            keepShownOnClick = true,
+            func = function ()
+                opt.removeChat = not opt.removeChat
+                if onChanged then
+                    onChanged("removeChat")
+                end
+            end,
+            checked = function ()
+                return opt.removeChat
+            end,
+        })
+    end
+
     return menu
 end
 
@@ -1613,15 +1757,16 @@ local function ResetOpt(opt, seed)
 end
 
 function MySlot:ShowIgnoreDefaultsMenu(kind, owner)
-    local title = kind == "import" and L[" during Import"] or L[" during Export"]
+    local title = kind == "import" and L["%s during import"] or L["%s during export"]
     local settings = {
         {
             isTitle = true,
-            text = (DEFAULT or "Default") .. ": |cffff0000" .. L["IGNORE"] .. "|r" .. title,
+            text = (DEFAULT or "Default") .. ": " .. title:format("|cffff0000" .. L["IGNORE"] .. "|r"),
             notCheckable = true,
         }
     }
-    tAppendAll(settings, CreateSettingMenu(self:GetIgnoreDefaults(kind), function(key, subkey)
+    local createMenu = kind == "export" and CreateExportMenu or CreateSettingMenu
+    tAppendAll(settings, createMenu(self:GetIgnoreDefaults(kind), function(key, subkey)
         self:ApplyIgnoreDefaults(kind, key, subkey)
     end))
 
@@ -1634,7 +1779,7 @@ function MySlot:ShowIgnoreDefaultsMenu(kind, owner)
     if kind == "import" and MySlot:IsClearOnImportAllowed() then
         table.insert(settings, {
             isTitle = true,
-            text = (DEFAULT or "Default") .. ": |cffff0000" .. L["CLEAR"] .. "|r" .. L[" before Import"],
+            text = (DEFAULT or "Default") .. ": " .. L["%s before import"]:format("|cffff0000" .. L["CLEAR"] .. "|r"),
             notCheckable = true,
         })
         tAppendAll(settings, CreateClearMenu(self:GetIgnoreDefaults("clear"), function(key, subkey)
@@ -1684,6 +1829,9 @@ do
         end
         if clearOpt.removeCooldownManager then
             opt.ignoreCooldownManager = false
+        end
+        if clearOpt.removeChat then
+            opt.ignoreChat = false
         end
         if clearOpt.ignoreClickBindings then
             opt.ignoreClickBindings = false
@@ -1740,25 +1888,38 @@ do
         end
 
         Dialogs["MYSLOT_MSGBOX"].text = warning
-            and (L["Are you SURE to import ?"] .. "\n\n" .. RED_FONT_COLOR:WrapTextInColorCode(warning))
-            or L["Are you SURE to import ?"]
+            and (L["Are you SURE you want to import?"] .. "\n\n" .. RED_FONT_COLOR:WrapTextInColorCode(warning))
+            or L["Are you SURE you want to import?"]
 
         Dialogs["MYSLOT_MSGBOX"].OnAccept = function()
             MySlot:HidePopup("MYSLOT_MSGBOX")
 
             -- The dialog may have been accepted after combat started.
             if InCombatLockdown() then
-                MySlot:Print(L["Import is not allowed when you are in combat"])
+                MySlot:Print(L["You can't import while in combat"])
                 return
             end
 
             MySlot:Print(L["Starting backup..."])
-            local backup = MySlot:Export(BackupOpt())
+            -- Chat can't be read everywhere (e.g. in dungeons), so a profile that
+            -- doesn't change it must not fail over it.
+            local clearsChat = clearOpt.removeChat and MySlot:IsClearOnImportAllowed()
+            local changesChat = MySlot:IsChatSupported()
+                and (clearsChat or (actionOpt.ignoreChat == false and not MySlot:IsEmptyChat(msg.chat)))
+            local changesEditMode = actionOpt.ignoreEditMode == false and msg.editMode ~= nil
+                and MySlot:IsEditModeSupported() and MySlot:CanReadEditModeLayout(msg.editMode)
+            local backupOpt = BackupOpt()
+            backupOpt.backupCVars = msg.cvar
+            backupOpt.backupEditMode = changesEditMode
+            backupOpt.ignoreChat = not changesChat
+            backupOpt.backupChat = changesChat
+            backupOpt.allowEmpty = true
+            local backup = MySlot:Export(backupOpt)
 
             if not backup then
                 MySlot:Print(L["Backup failed"])
 
-                if not forceImport or actionOpt.ignoreCVars == false then
+                if not forceImport or MySlot:GetCVarKinds(actionOpt) or changesChat or changesEditMode then
                     return
                 end
             end
@@ -1771,7 +1932,7 @@ do
             end
 
             -- Saved CLEAR defaults must not wipe anything once the user has
-            -- turned "Allow CLEAR before Import" off.
+            -- turned "Allow CLEAR before import" off.
             if MySlot:IsClearOnImportAllowed() then
                 MySlot:Clear("MACRO", clearOpt.ignoreMacros)
                 MySlot:Clear("ACTION", clearOpt.ignoreActionBars)
@@ -1780,6 +1941,9 @@ do
                 end
                 if clearOpt.removeCooldownManager then
                     MySlot:Clear("COOLDOWNMANAGER")
+                end
+                if clearOpt.removeChat then
+                    MySlot:Clear("CHAT")
                 end
                 if clearOpt.ignoreClickBindings then
                     MySlot:Clear("CLICKBINDING")
@@ -1815,7 +1979,7 @@ do
         local settings = {
             {
                 isTitle = true,
-                text = "|cffff0000" .. L["IGNORE"] .. "|r" .. L[" during Import"],
+                text = L["%s during import"]:format("|cffff0000" .. L["IGNORE"] .. "|r"),
                 notCheckable = true,
             }
         }
@@ -1825,7 +1989,7 @@ do
         if MySlot:IsClearOnImportAllowed() then
             table.insert(settings, {
                 isTitle = true,
-                text = "|cffff0000" .. L["CLEAR"] .. "|r" .. L[" before Import"],
+                text = L["%s before import"]:format("|cffff0000" .. L["CLEAR"] .. "|r"),
                 notCheckable = true,
             })
             tAppendAll(settings, CreateClearMenu(clearOpt))
@@ -1888,8 +2052,14 @@ do
         end
     end
 
+    local settings
+
     b:SetScript("OnClick", function()
         local s = MySlot:Export(actionOpt)
+        local ignored = CheckedMenuNames(settings)
+        if #ignored > 0 and not InCombatLockdown() then
+            MySlot:Print(L["Ignored in this export: %s"]:format(table.concat(ignored, ", ")))
+        end
         if not s then return end
         exportEditbox:SetText(s)
         infolabel.ShowUnsaved()
@@ -1907,18 +2077,18 @@ do
         icon:SetSize(16, 16)
     end
 
-    local settings = {
+    settings = {
         {
             isTitle = true,
-            text = "|cffff0000" .. L["IGNORE"] .. "|r" .. L[" during Export"],
+            text = L["%s during export"]:format("|cffff0000" .. L["IGNORE"] .. "|r"),
             notCheckable = true,
         }
     }
 
-    tAppendAll(settings, CreateSettingMenu(actionOpt, UpdateExportButtonState))
+    tAppendAll(settings, CreateExportMenu(actionOpt, UpdateExportButtonState))
     tAppendAll(settings, CreateExportInfoMenu(actionOpt))
     ignoreDefaultTargets.export = { opt = actionOpt, onChanged = UpdateExportButtonState, reset = function()
-        ResetOpt(actionOpt, CreateSettingMenu)
+        ResetOpt(actionOpt, CreateExportMenu)
     end }
 
     UpdateExportButtonState()
@@ -2102,7 +2272,7 @@ RegEvent("ADDON_LOADED", function()
             elseif canApply and reason == "outdated" then
                 -- Loadable, but saved from an older talent tree.
                 status:SetText(ORANGE_FONT_COLOR:WrapTextInColorCode(L["Talents out of date"]))
-                why = why .. "\n\n" .. L["'Apply talents' can still load it, but talents changed since it was saved: check the loadout in the talent window before clicking 'Apply Changes'."]
+                why = why .. "\n\n" .. L["'Apply talents' can still load it, but talents have changed since it was saved. Check the loadout in the talent window before you click 'Apply Changes'."]
             elseif canApply then
                 status:SetText(RED_FONT_COLOR:WrapTextInColorCode(L["Talents differ"]))
             else
@@ -2139,9 +2309,9 @@ RegEvent("ADDON_LOADED", function()
             local started, err = MySlot:ApplyTalentString(talent, function(ok, doneErr)
                 SetApplying(false)
                 if ok then
-                    MySlot:Print(L["Talent loadout 'Myslot' is ready: open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'"])
+                    MySlot:Print(L["Talent loadout 'Myslot' is ready. Open the talent window, pick 'Myslot' in the loadout list and click 'Apply Changes'."])
                     if reason == "outdated" then
-                        MySlot:Print(ORANGE_FONT_COLOR:WrapTextInColorCode(L["These talents were saved from an older talent tree, check them before applying"]))
+                        MySlot:Print(ORANGE_FONT_COLOR:WrapTextInColorCode(L["These talents were saved from an older talent tree. Check them before applying."]))
                     end
                 else
                     MySlot:Print(L["Failed to apply talents"] .. (doneErr and doneErr ~= "" and (": " .. doneErr) or ""))
@@ -2159,7 +2329,7 @@ RegEvent("ADDON_LOADED", function()
         apply:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine(L["Apply talents"])
-            GameTooltip:AddLine(L["Save the talents of this profile as the talent loadout 'Myslot', replacing the previous one. Then pick it in the talent window's loadout list and click 'Apply Changes' to use it."], 1, 1, 1, true)
+            GameTooltip:AddLine(L["Save this profile's talents as the talent loadout 'Myslot', replacing the previous one. Then pick it in the loadout list of the talent window and click 'Apply Changes' to use it."], 1, 1, 1, true)
             GameTooltip:Show()
         end)
         apply:SetScript("OnLeave", function()
@@ -2289,7 +2459,7 @@ RegEvent("ADDON_LOADED", function()
 
         local create = function(name)
             if #exports >= MAX_PROFILES_COUNT then
-                MySlot:Print(L["Too many profiles, please delete before create new one."])
+                MySlot:Print(L["Too many profiles. Delete one before creating a new one."])
                 return
             end
 
@@ -2465,6 +2635,7 @@ RegEvent("ADDON_LOADED", function()
             end
             -- Pin the menu directly below the button (left-aligned), like the
             -- keybinding dropdown, instead of cursor-anchoring it.
+            ---@type RootMenuDescriptionProxy
             local description = MenuUtil.CreateRootMenuDescription(MenuVariants.GetDefaultMenuMixin())
             description:SetMinimumWidth(t:GetWidth())
             Menu.PopulateDescription(generator, t, description)
@@ -2602,7 +2773,7 @@ RegEvent("ADDON_LOADED", function()
                     return L["Save the profile before sharing it."]
                 end
                 if exportEditbox:GetText() ~= v then
-                    return L["Save your changes before sharing, only saved profiles can be shared."]
+                    return L["Save your changes before sharing. Only saved profiles can be shared."]
                 end
             end
 
@@ -2681,7 +2852,7 @@ RegEvent("ADDON_LOADED", function()
                 done()
             end
             dialog.OnCancel = function()
-                MySlot:Print((L["Kept your text, discarded the received profile '%s'."]):format(item.title))
+                MySlot:Print((L["Kept your text and discarded the received profile '%s'."]):format(item.title))
                 done()
             end
             -- Hidden some other way (e.g. by another popup): treat as cancel.
@@ -2758,13 +2929,13 @@ SlashCmdList["MYSLOT"] = function(msg, editbox)
         for i, profile in ipairs(exports) do
 
             if profile.name == what then
-                MySlot:Print(L["Profile to load found : " .. profile.name])
+                MySlot:Print(L["Loading profile '%s'"]:format(profile.name))
                 profileString = profile.value
             end
         end
 
         if profileString == "" then
-            MySlot:Print(L["No profile found with name " .. what])
+            MySlot:Print(L["No profile named '%s' found"]:format(what))
         else
             local importMsg = MySlot:Import(profileString, { force = false })
 
@@ -2811,6 +2982,9 @@ SlashCmdList["MYSLOT"] = function(msg, editbox)
             MySlot:Clear("BINDING", opt)
         elseif what == "talents" then
             MySlot:Clear("TALENTLOADOUT")
+        elseif what == "chat" then
+            MySlot:Clear("CHAT")
+            MySlot:AnnounceChatPending()
         else
             OpenSettings()
         end

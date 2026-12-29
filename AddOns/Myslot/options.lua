@@ -99,7 +99,7 @@ end)
 -- It shows this same page, borrowed from the Settings panel while open, and
 -- closes with B like Blizzard's gamepad windows (see the legend below it).
 win = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-win:SetSize(440, 450)
+win:SetSize(440, 480)
 win:SetPoint("CENTER")
 win:SetFrameStrata("DIALOG")
 win:SetToplevel(true)
@@ -289,10 +289,10 @@ RegEvent("ADDON_LOADED", function()
     local rowy = doffset - 20
     local function AddClearButton(text, what)
         local b = CreateFrame("Button", nil, f, "GameMenuButtonTemplate")
-        b:SetWidth(240)
         b:SetHeight(25)
         b:SetPoint("TOPLEFT", 15, rowy)
         b:SetText(text)
+        b:SetWidth(math.max(240, b:GetTextWidth() + 30)) -- some translations are long
         b:SetScript("OnClick", function()
             MySlot:ShowPopup("MYSLOT_CONFIRM_CLEAR", what, nil, what)
         end)
@@ -300,18 +300,22 @@ RegEvent("ADDON_LOADED", function()
         rowy = rowy - 30
     end
 
-    AddClearButton(L["Remove everything in ActionBar"], "ACTION")
+    AddClearButton(L["Remove everything in Action Bars"], "ACTION")
     AddClearButton(L["Remove all Key Bindings"], "BINDING")
     AddClearButton(L["Remove all Macros"], "MACRO")
 
     -- Cooldown Manager is retail-only; only offer it where supported.
     if MySlot:IsCooldownManagerSupported() then
-        AddClearButton(L["Remove all Cooldown Manager"], "COOLDOWNMANAGER")
+        AddClearButton(L["Remove everything in Cooldown Manager"], "COOLDOWNMANAGER")
     end
 
     -- Click Cast Bindings are retail-only; only offer it where supported.
     if MySlot:IsClickBindingSupported() then
         AddClearButton(L["Remove all Click Cast Bindings"], "CLICKBINDING")
+    end
+
+    if MySlot:IsChatSupported() then
+        AddClearButton(L["Remove all extra Chat Windows"], "CHAT")
     end
 
     -- Talent loadouts are retail-only; this only removes the "Myslot" loadouts
@@ -326,7 +330,7 @@ RegEvent("ADDON_LOADED", function()
 
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         b.text:SetPoint("LEFT", b, "RIGHT", 0, 1)
-        b.text:SetText(L["Allow"] .. " " .. "|cffff0000" .. L["CLEAR"] .. "|r" .. " " .. L[" before Import"])
+        b.text:SetText(L["Allow %s before import"]:format("|cffff0000" .. L["CLEAR"] .. "|r"))
         b:SetChecked(MySlot:IsClearOnImportAllowed())
         b:SetScript("OnClick", function()
             MySlot:SetClearOnImportAllowed(b:GetChecked())
@@ -358,7 +362,7 @@ local function ClearAll(what)
         ["KEYBOARD"] = true,
         ["GAMEPAD"] = true,
     })
-    MySlot:AnnounceCooldownManagerPending()
+    MySlot:AnnounceChatPending(MySlot:AnnounceCooldownManagerPending())
 end
 
 MySlot.Dialogs["MYSLOT_CONFIRM_CLEAR"] = {
