@@ -2470,7 +2470,7 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2)
             OnClick = function() if LiteVaultWindow:IsShown() then LiteVaultWindow:Hide() else LiteVaultWindow:Show() end end,
             OnTooltipShow = function(tooltip)
                 tooltip:AddLine(L["TITLE_LITEVAULT"])
-                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.2") .. "|r")
+                tooltip:AddLine("|cff9933ffv" .. (lv.GetAddonVersion and lv.GetAddonVersion() or "12.1.7.3") .. "|r")
                 tooltip:Show()
             end,
         })

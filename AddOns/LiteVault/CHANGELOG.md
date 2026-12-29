@@ -1,5 +1,17 @@
 # LiteVault Changelog
 
+## Retail 12.1.7.3 / WoW Forever 1.60.1.2 (2026-12-28)
+
+### Retail and WoW Forever
+
+- Level-up banner: when your character levels up, a banner shows its portrait, name, new
+  level and class artwork, how long the level took and your total time played. Gryphons
+  stand beside it for the Alliance, wyverns for the Horde.
+- Level-up voice: a voice of your character's race and gender congratulates you. The
+  lines are the game's own.
+- "Enable Level-Up Voice" in Options, under Game, turns both off. The Test button next to
+  it shows the banner and plays the voice at any time.
+
 ## Retail 12.1.7.2 / WoW Forever 1.60.1.1 (2026-12-24)
 
 LiteVault now also runs on WoW Forever. It is the same addon and the same download for
