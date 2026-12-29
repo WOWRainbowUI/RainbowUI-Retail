@@ -6,46 +6,12 @@ if BR.CLIENT ~= BR.ClientType.Forever then
     return
 end
 
--- Data and helpers that several WoW Forever reminders share: the rank system of the
--- class buffs and blessings, and the cast macro of a ranked spell.
+-- Ranked spells: the ranks of the class buffs and blessings, and the auras that
+-- block them.
 
-local SOUL_LINK = 19028
--- Demonic Pact keeps the sacrifice buff through the summon of a different demon.
-local DEMONIC_PACT = 425464
-
----Demonic Pact counts only with Soul Link.
----@return boolean
-local function KnowsDemonicPact()
-    local IsKnown = BR.GameContext.Spells.IsKnown
-    return IsKnown(SOUL_LINK) and IsKnown(DEMONIC_PACT)
-end
-
--- Demonic Sacrifice and its buffs: Burning Shadow, Fel Stamina, Touch of Fire, Fel Energy.
----@type PetSacrifice
-local DEMONIC_SACRIFICE = {
-    spellID = 18788,
-    auraIDs = { 18789, 18790, 18791, 18792 },
-    keepsPet = function()
-        -- Soul Link needs a live demon, so without Demonic Pact it excludes the sacrifice.
-        local IsKnown = BR.GameContext.Spells.IsKnown
-        if IsKnown(SOUL_LINK) and not IsKnown(DEMONIC_PACT) then
-            return true
-        end
-        return BR.ContentGrids.IsChoiceAllowed(
-            "warlockSacrificeDemons",
-            BR.ContentGrids.TalentGroupRow(),
-            BR.NoSacrificeChoice.key
-        )
-    end,
-}
-
--- The macro names the highest spell that the player knows.
----@param spellIDs number[] Highest rank first
----@return string
-local function CastHighestKnownMacro(spellIDs)
-    local id = BR.GameContext.Spells.FirstKnown(spellIDs)
-    return id and ("/cast " .. (BR.GetSpellName(id) or "")) or ""
-end
+local Plain = BR.Secret.Plain
+local UnitLevel = UnitLevel
+local ipairs = ipairs
 
 local SYMBOL_OF_KINGS = 21177
 
@@ -57,10 +23,8 @@ local SYMBOL_OF_KINGS = 21177
 ---@field ranks number[][] Single-target ranks, highest first: spell ID, SpellLevel, base points of the first effect
 ---@field groupCast? RankedGroupCast[] Highest rank first
 
----@class RankedBuff : StanceChoice, RankSpec
+---@class RankedBuff : RankedChoice, RankSpec
 ---@field blockers number[][] Auras of the same stat from other features: aura ID, base points of the stat effect
----@field renewBlocked fun(unit: string): boolean
----@field blockerAuras fun(add: SpellSink)
 
 -- A rank lands only on a target whose level is at least the rank level minus this span.
 local RANK_LEVEL_SPAN = 10
@@ -74,7 +38,8 @@ local SINGLE_TARGET_RANKS = {}
 ---The blocked checks of a ranked buff. The cast rank is the one that the unit level
 ---accepts, else the highest rank.
 ---castBlocked: a cast that is not stronger than an aura of the same stat on the target
----fails, "A more powerful spell is already active".
+---fails, "A more powerful spell is already active". Every rank fails on a target below the
+---level of the lowest rank minus the span, "Target is too low level".
 ---renewBlocked: a copy of the buff, single-target or group rank, blocks a renewal by a
 ---weaker cast. A cast of equal points renews it.
 ---The spell ID of an aura gives its points, not a read of the aura.
@@ -82,17 +47,22 @@ local SINGLE_TARGET_RANKS = {}
 ---@return fun(unit: string): boolean castBlocked
 ---@return fun(unit: string): boolean renewBlocked
 local function RankBlockers(buff)
-    ---@param unit string
+    ---@param level number -1 when unknown
     ---@return number
-    local function CastPoints(unit)
-        local castID = BR.Ranks.Fit(buff.spellIDs, BR.Secret.Plain(UnitLevel(unit)) or -1)
+    local function CastPoints(level)
+        local castID = BR.Ranks.Fit(buff.spellIDs, level)
         return RANK_POINTS[castID or buff.spellIDs[1]] or 0
     end
+    local minLevel = RANK_LEVELS[buff.spellIDs[#buff.spellIDs]] - RANK_LEVEL_SPAN
     return function(unit)
+        local level = Plain(UnitLevel(unit)) or -1
+        if level >= 0 and level < minLevel then
+            return true
+        end
         local castPoints
         for _, blocker in ipairs(buff.blockers) do
             if BR.Auras.Has(unit, blocker[1]) then
-                castPoints = castPoints or CastPoints(unit)
+                castPoints = castPoints or CastPoints(level)
                 if blocker[2] >= castPoints then
                     return true
                 end
@@ -102,7 +72,7 @@ local function RankBlockers(buff)
     end, function(unit)
         for _, id in ipairs(buff.auraIDs) do
             if BR.Auras.Has(unit, id) then
-                return (RANK_POINTS[id] or 0) > CastPoints(unit)
+                return (RANK_POINTS[id] or 0) > CastPoints(Plain(UnitLevel(unit)) or -1)
             end
         end
         return false
@@ -203,7 +173,11 @@ local POWER_WORD_FORTITUDE = Ranked({
         { spellID = 21562, reagent = 17028, points = 56 },
     },
 })
-local SHADOW_PROTECTION = { 10958, 10957, 976, 27683 }
+local SHADOW_PROTECTION = Ranked({
+    key = "shadowProtection",
+    ranks = { { 10958, 56, 60 }, { 10957, 42, 45 }, { 976, 30, 30 } },
+    groupCast = { { spellID = 27683, reagent = 17029, points = 60 } },
+})
 local DIVINE_SPIRIT = Ranked({
     key = "spirit",
     ranks = { { 27841, 60, 40 }, { 14819, 50, 33 }, { 14818, 40, 23 }, { 14752, 30, 17 } },
@@ -267,7 +241,7 @@ for _, choice in ipairs(PALADIN_BLESSINGS) do
     BLESSING_BY_KEY[choice.key] = choice
 end
 
-BR.ForeverLib = {
+BR.RankedSpells = {
     ARCANE_INTELLECT = ARCANE_INTELLECT,
     MARK_OF_THE_WILD = MARK_OF_THE_WILD,
     POWER_WORD_FORTITUDE = POWER_WORD_FORTITUDE,
@@ -276,10 +250,6 @@ BR.ForeverLib = {
     PALADIN_BLESSINGS = PALADIN_BLESSINGS,
     BLESSING_BY_KEY = BLESSING_BY_KEY,
     SINGLE_TARGET_RANKS = SINGLE_TARGET_RANKS,
-    DEMONIC_SACRIFICE = DEMONIC_SACRIFICE,
-    SOUL_LINK = SOUL_LINK,
-    KnowsDemonicPact = KnowsDemonicPact,
-    CastHighestKnownMacro = CastHighestKnownMacro,
     AddBlocker = AddBlocker,
     RanksAtLeast = RanksAtLeast,
 }

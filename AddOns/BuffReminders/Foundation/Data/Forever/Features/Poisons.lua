@@ -9,8 +9,6 @@ end
 -- Rogue poison reminder: the hand that lacks a poison, the poison that the click
 -- applies, and the poison that expires first.
 
-local L = BR.L
-local Define = BR.BuffCatalog.Define
 -- A poison sits in the imbue slot of a weapon, beside an oil in the temporary slot.
 ---@class PoisonType
 ---@field items number[] highest rank first
@@ -136,50 +134,55 @@ local function HandMissingPoison()
     return nil
 end
 
----@return number? remaining seconds on the poison that expires first
-local function PoisonRemaining()
-    local soonest
+---The hand whose poison expires first.
+---@return PoisonHand?
+---@return number? remaining Seconds
+local function SoonestHand()
+    local soonest, soonestRemaining
     for _, hand in ipairs(POISON_HANDS) do
         if BR.GameContext.Equipment.HoldsWeapon(hand.slot) then
             local id, remaining = BR.GameContext.Weapons.GetImbue(hand.slot)
-            if id and remaining and (not soonest or remaining < soonest) then
-                soonest = remaining
+            if id and remaining and (not soonestRemaining or remaining < soonestRemaining) then
+                soonest, soonestRemaining = hand, remaining
             end
         end
     end
-    return soonest
+    return soonest, soonestRemaining
 end
 
----The hand that the click poisons: a hand with no poison first, else the soonest to expire.
----@return PoisonHand?
-local function PoisonTargetHand()
-    local hand = HandMissingPoison()
-    if hand then
-        return hand
-    end
-    local soonest
-    for _, h in ipairs(POISON_HANDS) do
-        local id, remaining = BR.GameContext.Weapons.GetImbue(h.slot)
-        if
-            BR.GameContext.Equipment.HoldsWeapon(h.slot)
-            and id
-            and remaining
-            and (not soonest or remaining < soonest)
-        then
-            hand, soonest = h, remaining
-        end
-    end
-    return hand
+---@return number? remaining Seconds on the poison that expires first
+local function PoisonExpiry()
+    local _, remaining = SoonestHand()
+    return remaining
 end
 
----@return string
-local function PoisonMacro()
-    local hand = PoisonTargetHand()
+---The poison that the click applies, and the hand that gets it.
+---@return number? itemID nil when the click applies nothing
+---@return number? spellID rank 1 spell of the poison type
+---@return PoisonHand? hand
+---@return number? position Position of the poison in the priority list of the hand
+local function NextPoison()
+    local hand = HandMissingPoison() or (SoonestHand())
     if not hand then
-        return ""
+        return nil
     end
-    local itemID = PickPoison(hand.column)
-    return itemID and ("/use item:" .. itemID .. "\n/use " .. hand.slot) or ""
+    local itemID, spellID, position = PickPoison(hand.column)
+    return itemID, spellID, hand, position
+end
+
+---@return string?
+local function PoisonMacro()
+    local itemID, _, hand = NextPoison()
+    return itemID and hand and ("/use item:" .. itemID .. "\n/use " .. hand.slot) or nil
+end
+
+---@return number?
+local function PoisonIcon()
+    local _, spellID, hand = NextPoison()
+    if not hand then
+        _, spellID = PickPoison("mainHand")
+    end
+    return spellID and BR.Icons.GetBuffTexture(spellID)
 end
 
 ---The poison type that the click applies, while the choice row is on.
@@ -189,21 +192,11 @@ local function PickPoisonType()
     if not BR.profile.defaults.poisonChoiceRow then
         return nil
     end
-    local hand = PoisonTargetHand()
-    if not hand then
-        return nil
-    end
-    local _, spellID = PickPoison(hand.column)
+    local _, spellID = NextPoison()
     if not spellID then
         return nil
     end
     return spellID, "player"
-end
-
----@return number? itemID The poison item that the click uses
-local function PickPoisonItem()
-    local hand = PoisonTargetHand()
-    return hand and (PickPoison(hand.column)) or nil
 end
 
 local poisonChoices = {}
@@ -213,48 +206,24 @@ local poisonChoices = {}
 ---@return SubChoiceItem[]
 local function OtherPoisons(_, _, spellID)
     wipe(poisonChoices)
-    local hand = PoisonTargetHand()
-    if not hand then
-        return poisonChoices
-    end
-    local choices = POISON_CHOICES[hand.slot]
-    local itemID, typeID, position = PickPoison(hand.column)
-    while itemID do
+    local itemID, typeID, hand, position = NextPoison()
+    while itemID and hand do
         if typeID ~= spellID then
-            tinsert(poisonChoices, choices[itemID])
+            tinsert(poisonChoices, POISON_CHOICES[hand.slot][itemID])
         end
         itemID, typeID, position = PickPoison(hand.column, position + 1)
     end
     return poisonChoices
 end
 
----@type SelfBuff
-local ROGUE_POISONS = {
-    icons = {
-        spells = { 8679, 2823 }, -- Instant Poison, Deadly Poison
-        dynamic = function()
-            local hand = PoisonTargetHand()
-            local _, spellID = PickPoison(hand and hand.column or "mainHand")
-            return spellID and BR.Icons.GetBuffTexture(spellID)
-        end,
-    },
-    key = "roguePoisons",
-    name = L["Buff.RoguePoisons"],
-    class = "ROGUE",
-    overlayText = L["Overlay.ApplyPoison"],
-    requiresSpellID = POISONS_SKILL,
-    castSpellID = POISONS_SKILL,
-    combatVisibility = "hideInCombat",
-    customCheck = function()
-        return HandMissingPoison() ~= nil
-    end,
-    getExpirationInfo = PoisonRemaining,
-    enchantDuration = 1800, -- seconds
-    clickMacro = PoisonMacro,
-    subChoices = {
-        pick = PickPoisonType,
-        others = OtherPoisons,
-        pickItem = PickPoisonItem,
-    },
+---@class PoisonsLogic
+BR.BuffLogic.Poisons = {
+    POISONS_SKILL = POISONS_SKILL,
+    HandMissingPoison = HandMissingPoison,
+    NextPoison = NextPoison,
+    PoisonExpiry = PoisonExpiry,
+    PoisonIcon = PoisonIcon,
+    PoisonMacro = PoisonMacro,
+    PickPoisonType = PickPoisonType,
+    OtherPoisons = OtherPoisons,
 }
-Define(ROGUE_POISONS)

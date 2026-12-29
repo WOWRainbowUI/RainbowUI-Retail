@@ -23,15 +23,14 @@ local petDismountSuppressed = false
 
 -- Each window is open while its timer exists.
 local readyCheckTimer
-local dungeonEntryTimer
-local delveEntryTimer
+---@type table<EntryWindow, FunctionContainer?>
+local entryTimers = {}
 
 local READY_CHECK_SECONDS = 15
 -- UnitOnTaxi updates only after the control events that start and end a flight.
 local TAXI_SETTLE_SECONDS = 0.5
 local ENTRY_WINDOW_SECONDS = 30
 local DISMOUNT_SUPPRESS_SECONDS = 1.5
-local SOULWELL_SPELL_IDS = { [29893] = true, [6201] = true } -- Create Soulwell, Create Healthstone
 
 local _, playerClass = UnitClass("player")
 
@@ -239,28 +238,28 @@ end
 local spellcastFrame = CreateFrame("Frame")
 
 local function ClearDungeonEntry()
-    if dungeonEntryTimer then
-        dungeonEntryTimer:Cancel()
-        dungeonEntryTimer = nil
+    if entryTimers.dungeon then
+        entryTimers.dungeon:Cancel()
+        entryTimers.dungeon = nil
     end
     spellcastFrame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
     spellcastFrame:UnregisterEvent("UNIT_SPELLCAST_START")
 end
 
 spellcastFrame:SetScript("OnEvent", function(_, _, _, _, spellID)
-    if SOULWELL_SPELL_IDS[spellID] then
+    if tContains(BR.BuffData.healthstoneCasts, spellID) then
         ClearDungeonEntry()
         NotifyChanged(true)
     end
 end)
 
 local function StartDungeonEntry()
-    if dungeonEntryTimer then
-        dungeonEntryTimer:Cancel()
+    if entryTimers.dungeon then
+        entryTimers.dungeon:Cancel()
     end
     BR.Client.RegisterEvent(spellcastFrame, "UNIT_SPELLCAST_SUCCEEDED", "player")
     BR.Client.RegisterEvent(spellcastFrame, "UNIT_SPELLCAST_START", "player")
-    dungeonEntryTimer = C_Timer.NewTimer(ENTRY_WINDOW_SECONDS, function()
+    entryTimers.dungeon = C_Timer.NewTimer(ENTRY_WINDOW_SECONDS, function()
         ClearDungeonEntry()
         NotifyChanged(true)
     end)
@@ -268,9 +267,9 @@ local function StartDungeonEntry()
 end
 
 local function ClearDelveEntry()
-    if delveEntryTimer then
-        delveEntryTimer:Cancel()
-        delveEntryTimer = nil
+    if entryTimers.delve then
+        entryTimers.delve:Cancel()
+        entryTimers.delve = nil
     end
 end
 
@@ -281,10 +280,10 @@ local function UpdateDelveEntry()
         ClearDelveEntry()
         return
     end
-    if delveEntryTimer then
+    if entryTimers.delve then
         return
     end
-    delveEntryTimer = C_Timer.NewTimer(ENTRY_WINDOW_SECONDS, function()
+    entryTimers.delve = C_Timer.NewTimer(ENTRY_WINDOW_SECONDS, function()
         ClearDelveEntry()
         NotifyChanged(true)
     end)
@@ -702,23 +701,10 @@ function GameContext.IsInReadyCheck()
     return readyCheckTimer ~= nil
 end
 
----@type table<EntryWindow, fun(): boolean>
-local ENTRY_WINDOW_CHECKS = {
-    dungeon = function()
-        return dungeonEntryTimer ~= nil
-    end,
-    delve = function()
-        return delveEntryTimer ~= nil
-    end,
-}
-
----@param window EntryWindow?
+---@param window EntryWindow
 ---@return boolean
 function GameContext.IsInEntryWindow(window)
-    if not window then
-        return false
-    end
-    return ENTRY_WINDOW_CHECKS[window]()
+    return entryTimers[window] ~= nil
 end
 
 ---@return boolean inPvPPrepPhase True in a battleground or arena before the match starts
