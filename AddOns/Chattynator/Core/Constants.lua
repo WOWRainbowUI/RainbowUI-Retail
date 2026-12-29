@@ -13,7 +13,7 @@ addonTable.Constants = {
   IsBC = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC,
   IsEra = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC,
 
-  IsMidnightNext = build >= 120105,
+  IsPrivateSVs = build >= 120200,
 
   NewTabMarkup = CreateTextureMarkup("Interface/AddOns/Chattynator/Assets/NewTab.png", 40, 40, 15, 15, 0, 1, 0, 1),
   TabDropdownMarkup = CreateTextureMarkup("Interface/AddOns/Chattynator/Assets/TabDropdown.png", 40, 40, 15, 15, 0, 1, 0, 1),

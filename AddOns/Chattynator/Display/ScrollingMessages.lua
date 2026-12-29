@@ -221,6 +221,7 @@ function addonTable.Display.ScrollingMessagesMixin:Render(newMessages)
     self:Clear()
   end
   local tmp = self.pool:Acquire()
+  tmp:SetFontObject(addonTable.Messages.font)
   local lines = math.ceil(self:GetHeight() / tmp:GetLineHeight())
   self.pool:Release(tmp)
 

@@ -623,7 +623,7 @@ addonTable.CallbackRegistry:RegisterCallback("Render", function(_, newMessages)
             tabConfig.whispersTemp[testPlayer] = true
             tabConfig.isTemporary = true
             tabConfig.backgroundColor = window.tabs[1].backgroundColor
-            tabConfig.notificationColor = window.tabs[1].notificationColor
+            tabConfig.notificationColor = tabConfig.tabColor
             table.insert(window.tabs, tabConfig)
             C_Timer.After(0, function()
               addonTable.CallbackRegistry:TriggerEvent("RefreshStateChange", {[addonTable.Constants.RefreshReason.Tabs] = true})
@@ -648,7 +648,7 @@ addonTable.CallbackRegistry:RegisterCallback("Render", function(_, newMessages)
             tabConfig.groups = groups
             tabConfig.isTemporary = true
             tabConfig.backgroundColor = window.tabs[1].backgroundColor
-            tabConfig.notificationColor = window.tabs[1].notificationColor
+            tabConfig.notificationColor = tabConfig.tabColor
             table.insert(window.tabs, tabConfig)
             C_Timer.After(0, function()
               addonTable.CallbackRegistry:TriggerEvent("RefreshStateChange", {[addonTable.Constants.RefreshReason.Tabs] = true})

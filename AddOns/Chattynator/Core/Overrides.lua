@@ -57,6 +57,7 @@ function addonTable.Core.ApplyOverrides()
       tabConfig.isTemporary = true
       local c = ChatTypeInfo[chatType]
       tabConfig.tabColor = CreateColor(c.r, c.g, c.b):GenerateHexColorNoAlpha()
+      tabConfig.notificationColor = tabConfig.tabColor
       table.insert(config.tabs, tabConfig)
       config.tabs[actualChatFrame.tabIndex].whispersTemp[player] = false
       actualChatFrame.TabsBar:RefreshTabs()

@@ -3,7 +3,9 @@ local addonTable = select(2, ...)
 
 local playerPattern = "(|Hplayer:[^|]+|h%[?)(|?c?)([^|]-)(|?r?)(%]?|h)"
 local function Level(data)
-  if data.typeInfo.player and data.typeInfo.player.level then
+  if (data.typeInfo.type == "EMOTE") or (data.typeInfo.type == "TEXT_EMOTE") then 
+    return
+  elseif data.typeInfo.player and data.typeInfo.player.level then
     data.text = data.text:gsub(playerPattern, function(x1, x2, x3, x4, x5)
       if x2 == "|c" then
         return x1 .. x2 .. x3:gsub("([fF][fF]%x%x%x%x%x%x)", "%1" .. data.typeInfo.player.level .. ":") .. x4 .. x5
@@ -15,7 +17,7 @@ local function Level(data)
 end
 
 function addonTable.Modifiers.InitializeLevels()
-  if not addonTable.Constants.IsMidnightNext and not addonTable.Constants.IsForever then
+  if not addonTable.Constants.IsRetail and not addonTable.Constants.IsForever then
     return
   end
 

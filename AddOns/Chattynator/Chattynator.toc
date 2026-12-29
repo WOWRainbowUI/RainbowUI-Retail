@@ -1,12 +1,13 @@
 ## Interface: 120107, 16001, 50504, 38001, 20506, 11509
 ## Title: Chattynator
-## Version: 250
+## Version: 251
 ## Author: plusmouse
 ## PrivateSavedVariables: 1
 ## IconTexture: Interface\AddOns\Chattynator\Assets\Logo.png
 ## AddonCompartmentFunc: Chattynator_AddonCompartmentCallback
 ## SavedVariables: CHATTYNATOR_CONFIG, CHATTYNATOR_MESSAGE_LOG
 ## SavedVariablesPerCharacter: CHATTYNATOR_CURRENT_PROFILE, CHATTYNATOR_COMMAND_HISTORY
+
 ## Category-enUS: Chat
 ## Category-deDE: Chat
 ## Category-esES: Chat
@@ -23,6 +24,7 @@
 ## Category-zhTW: 社交
 
 Locales.lua
+
 Core/Objects.lua
 Core/Locales.lua
 Core/Constants.lua
@@ -36,28 +38,35 @@ Core/Initialize.lua
 Core/SlashCmd.lua
 Core/CommandHistory.lua
 Core/Dialogs.lua
+
 API/Main.lua
 API/CustomTab.lua
 API/Modifiers.lua
+
 Display/Main.lua
 Display/Tabs.lua
 Display/Buttons.lua
 Display/ScrollingMessages.lua
 Display/CopyChat.lua
+
 Modifiers/ShortenChannels.lua
 Modifiers/ClassColors.lua
 Modifiers/Level.lua
+Modifiers/RoleIcons.lua
+Modifiers/ClassRaceIcons.lua
 Modifiers/HideLastNames.lua
 Modifiers/RealmDisplay.lua
 Modifiers/ItemIcons.lua
 Modifiers/URLs.lua
 Modifiers/RedundantText.lua
+
 Skins/Main.lua
 Skins/Blizzard.lua
 Skins/Dark.lua
 Skins/Boxed.lua
 Skins/ElvUI.lua
 Skins/GW2.lua
+
 CustomiseDialog/Initialize.lua
 CustomiseDialog/ImportDialog.lua
 CustomiseDialog/ImportExport.lua
