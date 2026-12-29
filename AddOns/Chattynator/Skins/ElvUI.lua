@@ -392,5 +392,11 @@ end
 
 if addonTable.Skins.IsAddOnLoading("ElvUI") then
   addonTable.Skins.RegisterSkin(addonTable.Locales.ELVUI, "elvui", LoadSkin, SkinFrame, SetConstants, {
+    {
+      type = "checkbox",
+      text = addonTable.Modifiers.roleToIcon["elvui"]["TANK"] .. addonTable.Modifiers.roleToIcon["elvui"]["HEALER"] .. addonTable.Modifiers.roleToIcon["elvui"]["DAMAGER"] .. addonTable.Locales.ELVUI_STYLE_ROLE_ICONS,
+      option = "elvui_style_role_icons",
+      default = true,
+    },
   }, true)
 end

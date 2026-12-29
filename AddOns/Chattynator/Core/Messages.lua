@@ -85,6 +85,14 @@ local function ConvertFormat()
   end
 end
 
+local function ShouldAddRecentAllyIconToName(senderGUID)
+	if not senderGUID or issecretvalue(senderGUID) then
+		return false;
+	end
+
+	return C_RecentAllies.IsRecentAllyByGUID(senderGUID);
+end
+
 function addonTable.MessagesMonitorMixin:OnLoad()
   self.spacing = addonTable.Config.Get(addonTable.Config.Options.MESSAGE_SPACING)
   self.timestampFormat = addonTable.Config.Get(addonTable.Config.Options.TIMESTAMP_FORMAT)
@@ -942,7 +950,8 @@ local function GetDecoratedSenderName(event, ...)
 
   if senderGUID and ChatTypeInfo[chatType] then
     local _, englishClass, _, _, _, playerName, playerRealm, playerLevel = GetPlayerInfoByGUID(senderGUID);
-    if not addonTable.Constants.IsForever then
+    local notUsingEmote = not (chatType == "EMOTE" and chatType == "TEXT_EMOTE");
+    if not addonTable.Constants.IsForever and notUsingEmote then
       local colorRealmByChatType = addonTable.Config.Get(addonTable.Config.Options.COLOR_REALM_BY_CHAT_TYPE)
       local hideRealm = addonTable.Config.Get(addonTable.Config.Options.REALM_DISPLAY) == "none"
       if issecretvalue(playerRealm) and (hideRealm or colorRealmByChatType) then
@@ -953,7 +962,7 @@ local function GetDecoratedSenderName(event, ...)
       end
     end
 
-    if issecretvalue(playerLevel) and addonTable.Config.Get(addonTable.Config.Options.SHOW_LEVEL) then
+    if issecretvalue(playerLevel) and addonTable.Config.Get(addonTable.Config.Options.SHOW_LEVEL) and notUsingEmote then
       decoratedPlayerName = playerLevel .. ":" .. decoratedPlayerName
     end
 
@@ -1186,7 +1195,7 @@ function addonTable.MessagesMonitorMixin:MessageEventHandler(event, ...)
     return true;
   end
 
-  local coloredName = GetDecoratedSenderName(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
+  local coloredName = GetDecoratedSenderName(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, discordInfo);
 
   local channelLength = strlen(arg4);
   local infoType = type;
@@ -1428,9 +1437,9 @@ function addonTable.MessagesMonitorMixin:MessageEventHandler(event, ...)
         else
           playerLink = GetPlayerLink(playerName, playerLinkDisplayText, lineID, chatGroup, chatTarget);
           local senderGUID = arg12;
-          --[[if not usingEmote and ShouldAddRecentAllyIconToName(self.chatType, senderGUID) then
+          if not usingEmote and ShouldAddRecentAllyIconToName(senderGUID) then
             playerLink = playerLink .. " " .. CreateAtlasMarkup("friendslist-recentallies-yellow", 11, 11);
-          end]]
+          end
         end
       end
 

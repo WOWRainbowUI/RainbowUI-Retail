@@ -1,6 +1,6 @@
 ## Interface: 120107, 120105, 16001, 50504, 38001, 20506, 11509
 ## Title: Chattynator
-## Version: 250
+## Version: 251
 ## Author: plusmouse
 ## PrivateSavedVariables: 1
 ## IconTexture: Interface\AddOns\Chattynator\Assets\Logo.png
@@ -53,6 +53,8 @@ Display/CopyChat.lua
 Modifiers/ShortenChannels.lua
 Modifiers/ClassColors.lua
 Modifiers/Level.lua
+Modifiers/RoleIcons.lua
+Modifiers/ClassRaceIcons.lua
 Modifiers/HideLastNames.lua
 Modifiers/RealmDisplay.lua
 Modifiers/ItemIcons.lua

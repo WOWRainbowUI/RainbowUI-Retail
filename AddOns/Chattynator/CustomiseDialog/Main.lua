@@ -823,7 +823,7 @@ local function SetupMessages(parent)
   return container
 end
 
-local function SetupFormatting(parent)
+local function SetupCommonFormattingOptions(parent)
   local container = CreateFrame("Frame", nil, parent)
 
   local allFrames = {}
@@ -906,25 +906,16 @@ local function SetupFormatting(parent)
     addonTable.Config.Set(addonTable.Config.Options.CLASS_COLORS, state)
   end)
   useClassColors.option = addonTable.Config.Options.CLASS_COLORS
-  useClassColors:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, -30)
+  useClassColors:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
   table.insert(allFrames, useClassColors)
 
-  if addonTable.Constants.IsMidnightNext or addonTable.Constants.IsForever then
+  if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
     local showPlayerLevel = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_PLAYER_LEVEL, 28, function(state)
       addonTable.Config.Set(addonTable.Config.Options.SHOW_LEVEL, state)
     end)
     showPlayerLevel.option = addonTable.Config.Options.SHOW_LEVEL
     showPlayerLevel:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
     table.insert(allFrames, showPlayerLevel)
-  end
-
-  if addonTable.Constants.IsMidnightNext or addonTable.Constants.IsForever then
-    local showItemIcons = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_ITEM_ICONS, 28, function(state)
-      addonTable.Config.Set(addonTable.Config.Options.ITEM_ICONS, state)
-    end)
-    showItemIcons.option = addonTable.Config.Options.ITEM_ICONS
-    showItemIcons:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
-    table.insert(allFrames, showItemIcons)
   end
 
   if addonTable.Constants.IsForever then
@@ -992,6 +983,121 @@ local function SetupFormatting(parent)
         end
       end
     end
+  end)
+
+  return container
+end
+
+local function SetupChatIconsOptions(parent)
+  local container = CreateFrame("Frame", nil, parent)
+
+  local allFrames = {}
+  
+  local showRoleIconsDropdown = addonTable.CustomiseDialog.Components.GetBasicDropdown(container, addonTable.Locales.SHOW_ROLE_ICONS, function(value)
+    return addonTable.Config.Get(addonTable.Config.Options.SHOW_ROLE_ICONS) == value
+  end, function(value)
+    addonTable.Config.Set(addonTable.Config.Options.SHOW_ROLE_ICONS, value)
+  end)
+  showRoleIconsDropdown:SetPoint("TOP")
+  do
+    local entries = {
+    addonTable.Locales.NONE,
+    addonTable.Modifiers.roleToIcon["simple"]["TANK"] .. addonTable.Modifiers.roleToIcon["simple"]["HEALER"] .. addonTable.Modifiers.roleToIcon["simple"]["DAMAGER"] .. addonTable.Locales.SIMPLE,
+    addonTable.Modifiers.roleToIcon["classic"]["TANK"] .. addonTable.Modifiers.roleToIcon["classic"]["HEALER"] .. addonTable.Modifiers.roleToIcon["classic"]["DAMAGER"] .. addonTable.Locales.CLASSIC,
+    addonTable.Modifiers.roleToIcon["modern"]["TANK"] .. addonTable.Modifiers.roleToIcon["modern"]["HEALER"] .. addonTable.Modifiers.roleToIcon["modern"]["DAMAGER"] .. addonTable.Locales.MODERN,
+    }
+    local values = {
+      "none",
+      "simple",
+      "classic",
+      "modern",
+    }
+
+    showRoleIconsDropdown:Init(entries, values)
+  end
+  table.insert(allFrames, showRoleIconsDropdown)
+
+  local showClassIcons = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_CLASS_ICONS, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.CLASS_ICONS, state)
+  end)
+  showClassIcons.option = addonTable.Config.Options.CLASS_ICONS
+  showClassIcons:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  table.insert(allFrames, showClassIcons)
+
+  local showRaceIcons = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_RACE_ICONS, 28, function(state)
+    addonTable.Config.Set(addonTable.Config.Options.RACE_ICONS, state)
+  end)
+  showRaceIcons.option = addonTable.Config.Options.RACE_ICONS
+  showRaceIcons:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+  table.insert(allFrames, showRaceIcons)
+
+  if addonTable.Constants.IsRetail or addonTable.Constants.IsForever then
+    local showItemIcons = addonTable.CustomiseDialog.Components.GetCheckbox(container, addonTable.Locales.SHOW_ITEM_ICONS, 28, function(state)
+      addonTable.Config.Set(addonTable.Config.Options.ITEM_ICONS, state)
+    end)
+    showItemIcons.option = addonTable.Config.Options.ITEM_ICONS
+    showItemIcons:SetPoint("TOP", allFrames[#allFrames], "BOTTOM", 0, 0)
+    table.insert(allFrames, showItemIcons)
+  end
+
+  container:SetScript("OnShow", function()
+    for _, f in ipairs(allFrames) do
+      if f.SetValue then
+        if f.option then
+          f:SetValue(addonTable.Config.Get(f.option))
+        elseif f.DropDown then
+          f:SetValue()
+        end
+      end
+    end
+  end)
+
+  return container
+end
+
+local function SetupFormatting(parent)
+  local container = CreateFrame("Frame", nil, parent)
+
+  local commonContainer = SetupCommonFormattingOptions(container)
+  local chatIconsContainer = SetupChatIconsOptions(container)
+
+  local tabContainers = {
+    {name = addonTable.Locales.COMMON, container = commonContainer},
+    {name = addonTable.Locales.CHAT_ICONS, container = chatIconsContainer},
+  }
+
+  local Tabs = {}
+  local lastTab
+  for _, setup in ipairs(tabContainers) do
+    local tabContainer = setup.container
+    tabContainer:SetPoint("TOPLEFT", addonTable.Constants.ButtonFrameOffset, -45)
+    tabContainer:SetPoint("BOTTOMRIGHT")
+
+    local tabButton = addonTable.CustomiseDialog.Components.GetTab(container, setup.name)
+    if lastTab then
+      tabButton:SetPoint("LEFT", lastTab, "RIGHT", 5, 0)
+    else
+      tabButton:SetPoint("TOPLEFT", 0 + addonTable.Constants.ButtonFrameOffset + 5, 0)
+    end
+    lastTab = tabButton
+    tabContainer.button = tabButton
+    tabButton:SetScript("OnClick", function()
+      for _, c in ipairs(tabContainers) do
+        PanelTemplates_DeselectTab(c.container.button)
+        c.container:Hide()
+      end
+      PanelTemplates_SelectTab(tabButton)
+      tabContainer:Show()
+    end)
+    tabContainer:Hide()
+
+    table.insert(Tabs, tabButton)
+  end
+  container.Tabs = Tabs
+  PanelTemplates_SetNumTabs(container, #container.Tabs)
+
+  container:SetScript("OnShow", function()
+    Tabs[1]:Click()
   end)
 
   return container

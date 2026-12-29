@@ -12,6 +12,9 @@ local function ItemIcons(data)
 end
 
 function addonTable.Modifiers.InitializeItemIcons()
+  if not addonTable.Constants.IsRetail and not addonTable.Constants.IsForever then
+    return
+  end
   if addonTable.Config.Get(addonTable.Config.Options.ITEM_ICONS) then
     addonTable.Messages:AddLiveModifier(ItemIcons)
   end

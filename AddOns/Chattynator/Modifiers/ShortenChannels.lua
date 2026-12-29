@@ -132,6 +132,7 @@ addonTable.Modifiers.ShortenTypeToPattern = chatTypeToPatterns
 local patterns
 
 local function Shorten(data)
+  if (data.typeInfo.type == "EMOTE") or (data.typeInfo.type == "TEXT_EMOTE") then return end
   data.text = data.text:gsub(patterns.player.p, patterns.player.r, 1)
   if data.typeInfo.channel and data.typeInfo.type ~= "CHANNEL" then
     data.text = data.text:gsub(patterns.channel.p, patterns.channel.r(data), 1)

@@ -66,6 +66,7 @@ local patternsByEvent = {
 }
 
 local function Cleanup(data)
+  if (data.typeInfo.type == "EMOTE") or (data.typeInfo.type == "TEXT_EMOTE") then return end
   local byEvent = patternsByEvent[data.typeInfo.type]
   if byEvent then
     if type(byEvent[1]) ~= "table" then
