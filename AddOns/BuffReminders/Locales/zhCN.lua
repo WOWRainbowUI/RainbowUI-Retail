@@ -1076,7 +1076,7 @@ L["Class.Shaman"] = "萨满祭司"
 L["Externals.Movement"] = "移动加速"
 L["Mover.Frame.EssentialCooldowns"] = "基本冷却时间"
 L["DisabledReason.SquareIcon"] = "图示为正方形。若要设定宽度，请点宽度与高度之间的链结图示。"
-L["Tooltip.DriveBy.Desc"] = "在非战斗状态下，当目标是队伍外的友方玩家且缺少你提供的增益效果时，会显示此资讯。点击即可施放最适合的增益效果。"
+
 L["Mover.DragTooltip"] = "拖动以调整位置\n点击以打开/关闭坐标编辑器"
 L["Label.Frost"] = "冰霜"
 L["Options.RightClickMenu"] = "右键点击: 暂停和设定选单"
@@ -1378,7 +1378,7 @@ L["CustomBuff.Save"] = "保存"
 L["Externals.SelectAll"] = "全部"
 L["Buff.BlisteringScales"] = "炽火龙鳞"
 L["CustomBuff.Share.MacroWarning"] = "点击此增益即可运行上面的巨集。仅从您信任的来源汇入它。"
-L["Options.ConsumableWhere.Note"] = "已在「所有增益」中缩小范围。%s"
+
 L["Options.CountdownStyle.Minutes"] = "显示 <1m"
 L["Options.BuffTracking.Override.OutsideInstances"] = "地下城与团队副本外"
 L["Direction.Down"] = "下方"
@@ -2154,3 +2154,9 @@ L["Options.TooltipModifier.Desc"] = "适用於已开启「%s」的各分类。"
 L["Options.TooltipModifier.OffIn"] = "现已关闭：%s。"
 L["Options.TooltipModifier.Shift"] = "Shift + 鼠标指向"
 L["Sound.NotAvailable"] = "%s（无法使用）"
+
+L["Tooltip.DriveBy.Desc"] = "非战斗中，当目标是队伍外的友方玩家，且缺少你选取的其中一种增益时显示。点击可为对方施放最适合的等级。"
+
+L["Options.ConsumableWhere.Note"] = "部分消耗品会在提醒页面中受到进一步限制。%s"
+
+L["BuffPanel.DriveBy.Offers.Hint"] = "图标会提供已选取的增益效果；其他选项也会显示其余增益。"

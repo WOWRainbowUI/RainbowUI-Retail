@@ -350,8 +350,7 @@ L["Tooltip.MayShowExtraIcon.Desc"] =
 L["Tooltip.PaladinDuplicate"] = "重複檢查"
 L["Tooltip.PaladinAuraDuplicate.Desc"] =
     "當其他聖騎士已經給你相同類型的光環時，會發出警告。如果該光環行有備用光環，則會提示你選擇備用光環。"
-L["Tooltip.DriveBy.Desc"] =
-    "在非戰鬥狀態下，當目標是隊伍外的友方玩家且缺少你提供的增益效果時，會顯示此資訊。點擊即可施放最適合的增益效果。"
+
 L["Tooltip.SleepingBag.Desc"] = "僅在等級低於最高等級時顯示。在戰鬥中、城市和旅館中隱藏。會在「休息充足」效果結束前發出警告。在睡袋中休息時，圖示會倒數顯示下一層「休息充足」效果的持續時間。當「休息充足」效果達到3層時，會倒數計時顯示下次刷新時間。"
 L["Tooltip.Scroll.Desc"] = "當你的背包裡有你職業使用的捲軸，但你沒有獲得該捲軸的增益效果時，就會顯示出來。如果某個職業增益效果（例如奧術智慧）會取代該捲軸，則會隱藏它。"
 L["Tooltip.InstanceEntryReminder"] = "副本進本提示"
@@ -1883,7 +1882,7 @@ L["Class.Shaman"] = "薩滿"
 L["Externals.Movement"] = "移動"
 L["Mover.Frame.EssentialCooldowns"] = "基本冷卻時間"
 L["DisabledReason.SquareIcon"] = "圖示為正方形。若要設定寬度，請點寬度與高度之間的鏈結圖示。"
-L["Tooltip.DriveBy.Desc"] = "在非戰鬥狀態下，當目標是隊伍外的友方玩家且缺少你提供的增益效果時，會顯示此資訊。點擊即可施放最適合的增益效果。"
+
 L["Mover.DragTooltip"] = "拖動以調整位置\n點擊以打開/關閉坐標編輯器"
 L["Label.Frost"] = "冰霜"
 L["Options.RightClickMenu"] = "右鍵點擊: 暫停和設定選單"
@@ -2185,7 +2184,7 @@ L["CustomBuff.Save"] = "保存"
 L["Externals.SelectAll"] = "全部"
 L["Buff.BlisteringScales"] = "極熾鱗片"
 L["CustomBuff.Share.MacroWarning"] = "點擊此增益即可運行上面的巨集。僅從您信任的來源匯入它。"
-L["Options.ConsumableWhere.Note"] = "已在「所有增益」中縮小範圍。%s"
+
 L["Options.CountdownStyle.Minutes"] = "顯示 <1m"
 L["Options.BuffTracking.Override.OutsideInstances"] = "地城與團隊副本外"
 L["Direction.Down"] = "下方"
@@ -2858,3 +2857,9 @@ L["Options.TooltipModifier.Ctrl"] = "Ctrl + 滑鼠指向"
 L["Options.TooltipModifier.Desc"] = "適用於已開啟「%s」的各分類。"
 L["Options.TooltipModifier.Shift"] = "Shift + 滑鼠指向"
 L["Sound.NotAvailable"] = "%s（無法使用）"
+
+L["Tooltip.DriveBy.Desc"] = "非戰鬥中，當目標是隊伍外的友方玩家，且缺少你選取的其中一種增益時顯示。點擊可為對方施放最適合的等級。"
+
+L["Options.ConsumableWhere.Note"] = "部分消耗品會在提醒頁面中受到進一步限制。%s"
+
+L["BuffPanel.DriveBy.Offers.Hint"] = "圖示會提供已選取的增益效果；其他選項也會顯示其餘增益。"
