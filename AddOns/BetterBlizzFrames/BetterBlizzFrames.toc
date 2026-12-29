@@ -2,7 +2,7 @@
 ## Title: Better|cff00c0ffBlizz|rFrames
 ## Notes: More options for Blizzard frames. Aura filtering, Party castbars, Combat indicator, Dark Mode etc.
 ## Author: Bodify
-## Version: v2.2.5
+## Version: v2.2.6
 ## SavedVariables: BetterBlizzFramesDB
 ## OptionalDeps: ClassicFrames, ClassicUIForever, EasyFrames
 ## IconAtlas: gmchat-icon-blizz
@@ -25,15 +25,20 @@ shared\fontFallback.lua
 shared\tradeskillCasts.lua
 shared\lossOfControl.lua
 shared\races.lua
+shared\settingsSearch.lua
+shared\classIndicator.lua
 shared\timerFormatter.lua
 shared\actionBarTweaks.lua
+shared\cdManager.lua
 shared\buffDurationFont.lua
 shared\interruptRange.lua
 shared\snowfallKeypress.lua
+shared\fastLoot.lua
 shared\functions_classics.lua
 shared\functions_mainline.lua
 shared\ImportExport.lua
 shared\minimapTweaks.lua
+shared\classicMinimap.lua
 shared\smoothBars.lua
 shared\healthbarMirror.lua
 shared\healPredictionColor.lua
@@ -48,7 +53,7 @@ shared\raidFramePixelBorder.lua
 shared\portraitFlip.lua
 shared\skullIcon.lua
 shared\levelTweaks.lua
-shared\textArea.lua
+shared\statusTextLayout.lua
 
 retail\modules\legacyComboFrame.lua
 retail\modules\darkmode.lua
@@ -77,7 +82,6 @@ retail\modules\queueTimer.lua
 retail\modules\druid\overcharges.lua
 retail\modules\shaman\maelstrom.lua
 retail\modules\hunter\tipofthespear.lua
-retail\modules\cdManager.lua
 retail\modules\partyHighlight.lua
 retail\modules\healer.lua
 retail\modules\frameMasks.lua
