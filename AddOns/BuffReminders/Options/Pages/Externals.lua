@@ -19,6 +19,7 @@ local Drawer = BR.Options.Dialogs.Drawer
 
 local COL_PADDING = BR.Options.Constants.COL_PADDING
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
+local SECTION_GAP = BR.Options.Constants.SECTION_GAP
 local PAGE_TOP_PADDING = BR.Options.Constants.PAGE_TOP_PADDING
 local ITEM_HEIGHT = BR.Options.Constants.ITEM_HEIGHT
 
@@ -29,6 +30,7 @@ local format = string.format
 
 local ROW = BR.Theme.buffRow
 local TITLE = BR.Theme.titleText
+local NOTE_COLOR_CODE = BR.ColorCode(BR.Theme.note)
 
 -- The header-to-note gap of the Reminders page, plus room for the header descenders.
 -- This page has no note between a header and its rows.
@@ -496,8 +498,8 @@ end
 -- The buff shortcut list reads the player auras, which return nothing in a restricted
 -- context. So its empty state names that cause as well as the plain one.
 --
--- A duplicate spell ID is allowed. The display packs duplicates into one icon, and
--- the sound engine gives each ID to one entry.
+-- A duplicate spell ID is allowed. The display draws one icon for the duplicates with
+-- the same minimum stack count, and the sound engine gives each ID to one entry.
 
 local CreateButton = BR.CreateButton
 local ValidateSpell = BR.GameContext.Spells.Validate
@@ -511,13 +513,12 @@ local EDITOR_INPUT_WIDTH = 120
 local EDITOR_ROW_HEIGHT = 20
 local EDITOR_ROW_GAP = 6
 local ACTION_BUTTON_WIDTH = 48
-local DRAWER_BUTTON_HEIGHT = 22
 -- The card for one of the player's entries carries a row per spell ID, so it needs
 -- more width than the per-buff cards.
 local ENTRY_CARD_WIDTH = 380
 local ENTRY_ID_WIDTH = 66
 local ENTRY_ROW_GAP = 4
-local REMOVE_SIZE = 14
+local REMOVE_SIZE = 18
 -- Inline icon markup for the readout line. The trailing crop numbers trim the icon
 -- border, the same slice TEXCOORD_INSET takes off a texture.
 local ICON_MARKUP = "|T%d:12:12:0:0:64:64:5:59:5:59|t "
@@ -561,6 +562,21 @@ local function ParseSpellIDs(text)
     return ids
 end
 
+---The name of a spell, with a note when another entry already tracks the spell.
+---@param scope AuraTrackerScope
+---@param spellID number
+---@param name string
+---@param exceptKey string? Entry being edited, so it never reports itself as owner
+---@return string
+local function NameWithOwner(scope, spellID, name, exceptKey)
+    local owner = BR.FindTrackerEntryBySpellID(scope, spellID, exceptKey)
+    if not owner then
+        return name
+    end
+    local note = format(L["Tracker.Custom.AlreadyIn"], BR.GetTrackerLabel(owner))
+    return format("%s %s(%s)|r", name, NOTE_COLOR_CODE, note)
+end
+
 ---One line naming what the typed IDs resolve to, and which entry already holds them.
 ---@param scope AuraTrackerScope
 ---@param ids number[]
@@ -569,16 +585,12 @@ end
 local function DescribeSpellIDs(scope, ids, exceptKey)
     local parts = {}
     for _, id in ipairs(ids) do
-        local valid, name, iconID = ValidateSpell(id)
-        if not valid then
+        local _, name, iconID = ValidateSpell(id)
+        if not name then
             parts[#parts + 1] = "|cffff4d4d" .. format(L["Tracker.Custom.Unknown"], id) .. "|r"
         else
-            local owner = BR.FindTrackerEntryBySpellID(scope, id, exceptKey)
-            local suffix = ""
-            if owner then
-                suffix = " |cff808080(" .. format(L["Tracker.Custom.AlreadyIn"], BR.GetTrackerLabel(owner)) .. ")|r"
-            end
-            parts[#parts + 1] = format(ICON_MARKUP, iconID or FALLBACK_ICON) .. name .. suffix
+            parts[#parts + 1] = format(ICON_MARKUP, iconID or FALLBACK_ICON)
+                .. NameWithOwner(scope, id, name, exceptKey)
         end
     end
     return table.concat(parts, NAME_GAP)
@@ -719,10 +731,10 @@ end
 ---@param OnRemove function|nil nil hides the remove button
 ---@return Frame
 local function CreateEntryIDRow(scope, body, width, spellID, exceptKey, OnRemove)
-    local row = CreateFrame("Frame", nil, body)
-    row:SetSize(width, EDITOR_ROW_HEIGHT)
+    local row = Components.RowHover(CreateFrame("Frame", nil, body))
+    row:SetSize(width, ITEM_HEIGHT)
 
-    local valid, name, iconID = ValidateSpell(spellID)
+    local _, name, iconID = ValidateSpell(spellID)
 
     local icon = row:CreateTexture(nil, "ARTWORK")
     icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -732,47 +744,26 @@ local function CreateEntryIDRow(scope, body, width, spellID, exceptKey, OnRemove
 
     local rightEdge, rightPoint, rightGap = row, "RIGHT", 0
     if OnRemove then
-        local remove = CreateFrame("Button", nil, row)
+        local remove = BR.CreateCloseButton(row, OnRemove, nil, { title = L["Tracker.Custom.RemoveID"] })
         remove:SetSize(REMOVE_SIZE, REMOVE_SIZE)
         remove:SetPoint("RIGHT", 0, 0)
-
-        local cross = remove:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        cross:SetPoint("CENTER", 0, 0)
-        cross:SetText("x")
-        cross:SetTextColor(ROW.glyph[1], ROW.glyph[2], ROW.glyph[3])
-
-        remove:SetScript("OnEnter", function(self)
-            cross:SetTextColor(ROW.removeHover[1], ROW.removeHover[2], ROW.removeHover[3])
-            BR.ShowTooltip(self, L["Tracker.Custom.RemoveID"], nil, "ANCHOR_RIGHT")
-        end)
-        remove:SetScript("OnLeave", function()
-            cross:SetTextColor(ROW.glyph[1], ROW.glyph[2], ROW.glyph[3])
-            BR.HideTooltip()
-        end)
-        remove:SetScript("OnClick", OnRemove)
-
-        rightEdge, rightPoint, rightGap = remove, "LEFT", -6
+        rightEdge, rightPoint, rightGap = remove, "LEFT", -4
     end
 
-    local idText = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local idText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    BR.ApplyNoteColor(idText)
     idText:SetPoint("RIGHT", rightEdge, rightPoint, rightGap, 0)
     idText:SetJustifyH("RIGHT")
     idText:SetText(tostring(spellID))
 
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local nameText = Components.TruncatingText(row, "GameFontHighlightSmall")
     nameText:SetPoint("LEFT", icon, "RIGHT", 6, 0)
     nameText:SetPoint("RIGHT", idText, "LEFT", -8, 0)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
 
-    if not valid then
+    if not name then
         nameText:SetText("|cffff4d4d" .. L["CustomBuff.NotFound"] .. "|r")
     else
-        local owner = BR.FindTrackerEntryBySpellID(scope, spellID, exceptKey)
-        if owner then
-            name = name .. " |cff808080(" .. format(L["Tracker.Custom.AlreadyIn"], BR.GetTrackerLabel(owner)) .. ")|r"
-        end
-        nameText:SetText(name)
+        nameText:SetText(NameWithOwner(scope, spellID, name, exceptKey))
     end
 
     return row
@@ -854,9 +845,8 @@ local function CreateEntryIDInput(body, width, OnCommit)
     return row
 end
 
----The card for one of the player's entries: a row per spell ID, then name, sound and
----delete. Anchored to the row that opened it, so the list never moves under the
----pointer. Every field applies on Enter and on focus loss, like the rest of the panel.
+---The card for one of the player's entries. Anchored to the row that opened it, so the
+---list never moves under the pointer.
 ---A card sizes itself one time per open, so a change to the number of rows reopens it.
 ---@param scope AuraTrackerScope
 ---@param key string
@@ -874,26 +864,46 @@ local function OpenEntryDrawer(scope, key, anchor, OnChanged, withBlankRow)
         OpenEntryDrawer(scope, key, anchor, OnChanged, blank)
     end
 
+    local hasSounds = BR.AURA_TRACKER_SCOPES[scope].sounds
+    local labels = {
+        L["Common.SpellIDs"],
+        L["Common.Name"],
+        hasSounds and L["BuffPanel.Sound"] or L["Tracker.Custom.MinStacks"],
+    }
+    local labelWidth = Components.MeasureSharedLabelWidth(labels, "GameFontHighlightSmall", Drawer.LABEL_WIDTH)
+
     Drawer.Open(BR.GetTrackerLabel(def), C_Spell.GetSpellTexture(def.spellIDs[1]), anchor, function(surface)
         local layout, body, width = surface.layout, surface.body, surface.width
-        local caption = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        caption:SetText(L["Common.SpellIDs"])
-        layout:AddRegion(caption, LINK_HEIGHT, ENTRY_ROW_GAP)
+        local fieldX = labelWidth + Components.LABEL_GAP
+        local fieldWidth = width - fieldX
+
+        local listLabel = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        listLabel:SetWidth(labelWidth)
+        listLabel:SetWordWrap(false)
+        listLabel:SetJustifyH("LEFT")
+        listLabel:SetText(L["Common.SpellIDs"])
+        BR.SetThemeTextColor(listLabel, BR.Theme.text)
+
+        layout:SetX(fieldX)
 
         -- The last ID is what makes the entry an entry, so it keeps no remove
         -- button. Delete removes the whole entry instead.
         local removable = #def.spellIDs > 1
         for index, spellID in ipairs(def.spellIDs) do
-            local row = CreateEntryIDRow(scope, body, width, spellID, key, removable and function()
+            local row = CreateEntryIDRow(scope, body, fieldWidth, spellID, key, removable and function()
                 table.remove(def.spellIDs, index)
                 Drawer.Hide()
                 Reopen(false)
             end or nil)
-            layout:Add(row, EDITOR_ROW_HEIGHT, ENTRY_ROW_GAP)
+            if index == 1 then
+                listLabel:SetPoint("LEFT", row, "LEFT", -fieldX, 0)
+            end
+            layout:Add(row, ITEM_HEIGHT, 0)
         end
+        layout:Space(ENTRY_ROW_GAP)
 
         if withBlankRow then
-            local row = CreateEntryIDInput(body, width, function(spellID, reopen)
+            local row = CreateEntryIDInput(body, fieldWidth, function(spellID, reopen)
                 def.spellIDs[#def.spellIDs + 1] = spellID
                 if not reopen then
                     -- Focus left the field without Enter. The ID is saved, and
@@ -904,21 +914,24 @@ local function OpenEntryDrawer(scope, key, anchor, OnChanged, withBlankRow)
                 Drawer.Hide()
                 Reopen(true)
             end)
-            layout:Add(row, EDITOR_ROW_HEIGHT, ENTRY_ROW_GAP)
+            layout:Add(row, EDITOR_ROW_HEIGHT, SECTION_GAP)
         else
             local addBtn = CreateButton(body, L["CustomBuff.AddSpellID"], function()
                 Drawer.Hide()
                 OpenEntryDrawer(scope, key, anchor, OnChanged, true)
             end)
-            addBtn:SetSize(ENTRY_ID_WIDTH + 60, EDITOR_ROW_HEIGHT)
-            layout:Add(addBtn, EDITOR_ROW_HEIGHT, COMPONENT_GAP)
+            addBtn:SetHeight(EDITOR_ROW_HEIGHT)
+            layout:Add(addBtn, EDITOR_ROW_HEIGHT, SECTION_GAP)
         end
+        layout:SetX(0)
 
         local nameHolder = Components.TextInput(body, {
             label = L["Common.Name"],
-            labelWidth = Drawer.LABEL_WIDTH,
-            width = Drawer.FIELD_WIDTH,
-            value = def.name or "",
+            labelWidth = labelWidth,
+            width = fieldWidth,
+            get = function()
+                return def.name or ""
+            end,
             onChange = function(text)
                 local name = strtrim(text or "") ---@type string?
                 name = name ~= "" and name or nil
@@ -929,23 +942,52 @@ local function OpenEntryDrawer(scope, key, anchor, OnChanged, withBlankRow)
                 OnChanged()
             end,
         })
-        layout:Add(nameHolder, 20, COMPONENT_GAP)
+        Drawer.Track(nameHolder)
+        layout:Add(nameHolder, 20, SECTION_GAP)
 
-        if BR.AURA_TRACKER_SCOPES[scope].sounds then
+        if hasSounds then
             BuffPanel.AddSoundRow(
                 surface,
                 BuildSoundModel(function()
                     return { key = key, spellIDs = def.spellIDs, name = def.name, custom = true }
-                end)
+                end),
+                { labelWidth = labelWidth, fieldWidth = fieldWidth }
             )
+        else
+            -- Not for a scope with sounds, because the game plays the sound at the first stack.
+            -- A new minimum creates aura buttons for the session, so a held button must not apply each step.
+            local ApplySoon = BR.Options.Debounce(OnChanged)
+            local stacksHolder = Components.NumberField(body, {
+                label = L["Tracker.Custom.MinStacks"],
+                labelWidth = labelWidth,
+                min = 1,
+                max = BR.TRACKER_MAX_STACKS,
+                formatValue = function(value)
+                    return value > 1 and format("%d", value) or L["Tracker.Custom.MinStacks.Any"]
+                end,
+                tooltip = { title = L["Tracker.Custom.MinStacks"], desc = L["Tracker.Custom.MinStacks.Desc"] },
+                get = function()
+                    return BR.GetTrackerMinStacks(def) or 1
+                end,
+                onChange = function(value)
+                    local minStacks ---@type number?
+                    if value > 1 then
+                        minStacks = value
+                    end
+                    def.minStacks = minStacks
+                    ApplySoon()
+                end,
+            })
+            Drawer.Track(stacksHolder)
+            layout:Add(stacksHolder, nil, COMPONENT_GAP)
         end
 
+        Drawer.AddSeparator(surface)
         local deleteBtn = CreateButton(body, L["Tracker.Custom.Delete"], function()
             Drawer.Hide()
             DeleteEntry(scope, key, OnChanged)
         end)
-        deleteBtn:SetSize(width, DRAWER_BUTTON_HEIGHT)
-        layout:Add(deleteBtn, DRAWER_BUTTON_HEIGHT, 0)
+        layout:Add(deleteBtn, nil, 0)
     end, ENTRY_CARD_WIDTH)
 end
 
@@ -1075,9 +1117,11 @@ local function CreateCustomSection(parent, x, topY, colWidth, ctx, scope)
         icon:SetPoint("LEFT", checkbox, "RIGHT", 4, 0)
         icon:SetTexCoord(TEXCOORD_INSET, 1 - TEXCOORD_INSET, TEXCOORD_INSET, 1 - TEXCOORD_INSET)
 
+        local stacksText = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        stacksText:SetPoint("RIGHT", editLink, "LEFT", -GLYPH_GAP, 0)
+
         local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         label:SetPoint("LEFT", icon, "RIGHT", 7, 0)
-        label:SetPoint("RIGHT", editLink, "LEFT", -GLYPH_GAP, 0)
         label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
 
@@ -1098,6 +1142,8 @@ local function CreateCustomSection(parent, x, topY, colWidth, ctx, scope)
             row.entry = entry
             icon:SetTexture(C_Spell.GetSpellTexture(entry.spellIDs[1]) or FALLBACK_ICON)
             label:SetText(BR.GetTrackerLabel(entry))
+            stacksText:SetText(entry.minStacks and entry.minStacks .. "+" or "")
+            label:SetPoint("RIGHT", entry.minStacks and stacksText or editLink, "LEFT", -GLYPH_GAP, 0)
             checkbox:Refresh()
             if row.glyph then
                 row.glyph.Update()

@@ -236,6 +236,7 @@ local DefaultSettingKeys = {
     healthstoneLowStock = "DisplayRefresh",
     healthstoneThreshold = "DisplayRefresh",
     manaGemVisibility = "DisplayRefresh",
+    manaGemMode = "DisplayRefresh",
     conjuredWaterVisibility = "DisplayRefresh",
     conjuredFoodVisibility = "DisplayRefresh",
     repairThreshold = "DisplayRefresh",
@@ -243,6 +244,7 @@ local DefaultSettingKeys = {
     reagentRestedOnly = "DisplayRefresh",
     reagentDropWarning = "DisplayRefresh",
     campLightFire = "DisplayRefresh",
+    campOfferUpgrade = "DisplayRefresh",
     ammoThresholdStacks = "DisplayRefresh",
     ammoThresholdShots = "DisplayRefresh",
     groupCastMode = "DisplayRefresh",
@@ -293,6 +295,7 @@ local DefaultTableKeys = {
     reagentThresholds = true, -- A nil value restores the reagent default
     petLabelClasses = true, -- A nil value shows the label
     righteousFuryShow = true,
+    manaGems = true,
 }
 
 -- Choice grids (path = defaults.{grid}.{row}.{choice})

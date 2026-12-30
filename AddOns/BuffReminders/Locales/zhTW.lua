@@ -113,6 +113,7 @@ L["Overlay.DriveBy"] = "增益\n目標"
 L["Overlay.NoTracking"] = "沒有\n跟蹤"
 L["Overlay.SleepingBag"] = "睡\n袋"
 L["Overlay.CampSit"] = "工具"
+L["Overlay.CampUpgrade"] = "工具？"
 L["Overlay.CampKit"] = "營地"
 L["Overlay.NoGrim"] = "沒有\n魔典"
 L["Overlay.NoSacrifice"] = "沒有\n犧牲"
@@ -365,9 +366,9 @@ L["Tooltip.RighteousFuryTank.Desc"] =
 L["Tooltip.TankHint"] = "(坦克)"
 L["Tooltip.TankTarget"] = "坦克目標"
 L["Tooltip.ThornsTank.Desc"] =
-    "組隊時，它會檢查你的坦克（坦克角色或主坦克），點擊即可對他們施放荊棘術。單人或沒有坦克時，它會檢查你。"
+    "組隊時，它會檢查你的坦克。單人或沒有坦克時，它會檢查你。"
 L["Tooltip.FireShieldTank.Desc"] =
-    "當你的小鬼在場時會顯示。若身處隊伍中，它會偵測隊伍裡的坦克（擔任坦克職責或主坦），點擊即可讓你的小鬼對其施放「火焰之盾」。若為單人狀態或隊伍中無坦克，則會偵測你自己。若目標身上已有「荊棘術」，則視為已受保護。"
+    "當你的小鬼在場時會顯示。若身處隊伍中，它會偵測隊伍裡的坦克。若為單人狀態或隊伍中無坦克，則會偵測你自己。若目標身上已有「荊棘術」，則視為已受保護。"
 L["Tooltip.DemonSetup"] = "惡魔配置"
 L["Tooltip.DemonSetup.Desc"] =
     "展示惡魔配置的下一步。使用靈魂鏈接，將你的惡魔鏈接起來。使用惡魔契約，犧牲一個惡魔，召喚另一個惡魔，然後連結它。"

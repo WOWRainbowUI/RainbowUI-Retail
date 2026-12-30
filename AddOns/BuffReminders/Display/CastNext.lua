@@ -135,6 +135,7 @@ local pausedUntil = {}
 ---@class PressRun
 ---@field key? string
 ---@field unit? string
+---@field spellID? number
 ---@field start number
 ---@field last number Time of the last press
 ---@field count integer
@@ -178,8 +179,9 @@ local function CountPress(key, action)
         return
     end
     local now = GetTime()
-    if run.key ~= key or run.unit ~= action.unit or now - run.last > RUN_GAP then
-        run.key, run.unit, run.start, run.count = key, action.unit, now, 0
+    local isSameAction = run.key == key and run.unit == action.unit and run.spellID == action.spellID
+    if not isSameAction or now - run.last > RUN_GAP then
+        run.key, run.unit, run.spellID, run.start, run.count = key, action.unit, action.spellID, now, 0
     end
     run.count, run.last = run.count + 1, now
     if run.count >= STUCK_PRESSES and now - run.start >= STUCK_SECONDS and not Plain((UnitCastingInfo("player"))) then
@@ -197,6 +199,13 @@ end
 ---@return boolean
 local function CanPress(frame, action)
     return not IsPaused(PauseKey(frame)) and CanRunNow(frame.key, action)
+end
+
+---Whether the action waits until the player stops.
+---@param action BRSecureAction?
+---@return boolean
+local function IsMovementBlocked(action)
+    return action ~= nil and action.needsStandstill == true and BR.GameContext.IsMoving()
 end
 
 ---@return BuffFrame? frame
@@ -226,11 +235,14 @@ end
 
 -- A hold can choose an icon that a tap does not cast.
 local canHold = false
+-- A start or a stop of movement changes the action of the button.
+local followsMovement = false
 
 ---Take the action off the button until the next Update, and release the keys a moment later. Out of
 ---combat only.
 local function Clear()
     canHold = false
+    followsMovement = false
     CastMarker.Hide()
     CastSelect.Exit()
     ClearAction()
@@ -329,7 +341,7 @@ end
 ---@return boolean
 local function CanCastSelected(target)
     local action, overlay = target.action, target.frame.clickOverlay
-    if not action or not CanPress(target.frame, action) then
+    if not action or not CanPress(target.frame, action) or IsMovementBlocked(action) then
         return false
     end
     return not (action.chatKey and overlay and SecureButtons.IsRequestLocked(overlay))
@@ -373,20 +385,30 @@ Update = function()
     local target = CastSelect.Current()
     if target then
         local canCast = CanCastSelected(target)
+        followsMovement = target.action ~= nil and target.action.needsStandstill == true
         Wire(target.frame, canCast and not isEntering and target.action or nil)
         CastSelect.ShowLegend(canCast)
-        CastMarker.Show(target.region, target.frame.buffCategory, CastSelect.CastKey(), "select")
+        CastMarker.Show(
+            target.region,
+            target.frame.buffCategory,
+            CastSelect.CastKey(),
+            "select",
+            IsMovementBlocked(target.action)
+        )
         return
     end
     local frame, action = FindNext()
     if frame and action then
-        Wire(frame, not isEntering and action or nil)
+        local isBlocked = IsMovementBlocked(action)
+        followsMovement = action.needsStandstill == true
+        Wire(frame, not isEntering and not isBlocked and action or nil)
         canHold = CastSelect.HasChoice(frame)
         CastMarker.Show(
             frame,
             frame.buffCategory,
             CastNextKey.DeviceKey(pressedDevice),
-            canHold and "tapOrHold" or "tap"
+            canHold and "tapOrHold" or "tap",
+            isBlocked
         )
         SuggestKey()
         return
@@ -398,8 +420,9 @@ Update = function()
     end
     -- A tap has nothing to cast, but a hold can still select, for example a chat request.
     Wire(selectable, nil)
+    followsMovement = false
     canHold = true
-    CastMarker.Show(selectable, selectable.buffCategory, CastNextKey.DeviceKey(pressedDevice), "hold")
+    CastMarker.Show(selectable, selectable.buffCategory, CastNextKey.DeviceKey(pressedDevice), "hold", false)
 end
 
 ---Like Clear, but release the keys at once, for the start of combat before the lockdown.
@@ -430,7 +453,17 @@ events:SetScript("OnEvent", function(_, event)
     SecureButtons.ScheduleSecureSync("castNext")
 end)
 
-BR.Scheduler.AddEventListener({ PLAYER_REGEN_DISABLED = Stop })
+local function OnMovementChanged()
+    if followsMovement and not InCombatLockdown() then
+        Update()
+    end
+end
+
+BR.Scheduler.AddEventListener({
+    PLAYER_REGEN_DISABLED = Stop,
+    PLAYER_STARTED_MOVING = OnMovementChanged,
+    PLAYER_STOPPED_MOVING = OnMovementChanged,
+})
 
 BR.CastNext = {
     Update = Update,
