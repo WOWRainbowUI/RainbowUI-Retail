@@ -20,14 +20,15 @@ local Quartz3 = LibStub("AceAddon-3.0"):GetAddon("Quartz3")
 local L = LibStub("AceLocale-3.0"):GetLocale("Quartz3")
 
 local MODNAME = "AuraFilters"
-local AuraFilters = Quartz3:NewModule(MODNAME)
+local AuraFilters = Quartz3:NewModule(MODNAME, "AceEvent-3.0")
 
 ----------------------------
 -- Upvalues
--- GLOBALS: C_Spell C_Traits C_ClassTalents UNKNOWN CopyTable GetCursorInfo ClearCursor
+-- GLOBALS: C_Spell UNKNOWN CopyTable GetCursorInfo ClearCursor
 -- GLOBALS: hooksecurefunc ChatEdit_GetActiveWindow GetCurrentKeyBoardFocus strtrim
+-- GLOBALS: C_SpellBook C_Timer Enum InCombatLockdown
 local pairs, ipairs, tonumber, tostring, type, next = pairs, ipairs, tonumber, tostring, type, next
-local format, tinsert, tremove, sort = string.format, table.insert, table.remove, table.sort
+local format, tinsert, tremove, sort, concat = string.format, table.insert, table.remove, table.sort, table.concat
 
 local pdb -- per-profile filters and section assignments
 local revision = 0
@@ -105,6 +106,78 @@ local function ensureList(unit)
 	return list
 end
 
+----------------------------
+-- Spell ranks
+
+-- Each rank has its own spell ID on Forever and an aura carries the one that was cast, an ID in filter.ranks stands for every rank of its spell
+local knownRanks
+
+local function spellbookRanks(name)
+	if not knownRanks then
+		knownRanks = {}
+		local bank = Enum.SpellBookSpellBank.Player
+		for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+			local lineInfo = C_SpellBook.GetSpellBookSkillLineInfo(line)
+			if lineInfo then
+				for index = lineInfo.itemIndexOffset + 1, lineInfo.itemIndexOffset + lineInfo.numSpellBookItems do
+					local info = C_SpellBook.GetSpellBookItemInfo(index, bank)
+					if info and info.itemType == Enum.SpellBookItemType.Spell and info.spellID then
+						knownRanks[info.name] = knownRanks[info.name] or {}
+						knownRanks[info.name][info.spellID] = true
+					end
+				end
+			end
+		end
+	end
+	return name and knownRanks[name]
+end
+
+local function filterSpells(filter)
+	if not Quartz3.IsForever or not filter.ranks then return filter.spells end
+
+	local spells = CopyTable(filter.spells)
+	for spellID in pairs(filter.ranks) do
+		spells[spellID] = true
+		local ranks = spellbookRanks(C_Spell.GetSpellName(spellID))
+		if ranks then
+			for id in pairs(ranks) do
+				spells[id] = true
+			end
+		end
+	end
+	return spells
+end
+
+local function rankSignature()
+	local ids = {}
+	for _, filter in pairs(pdb.filters) do
+		if filter.ranks then
+			for spellID in pairs(filterSpells(filter)) do
+				ids[#ids + 1] = spellID
+			end
+		end
+	end
+	sort(ids)
+	return concat(ids, ",")
+end
+
+local rankTimer, rankPending
+
+local function refreshRanks()
+	rankTimer = nil
+	if InCombatLockdown() then
+		rankPending = true
+		return
+	end
+	rankPending = nil
+
+	local before = knownRanks and rankSignature()
+	knownRanks = nil
+	if before and before ~= rankSignature() then
+		bump()
+	end
+end
+
 -- Custom filters own their spells (excluded from presets, first custom wins) and render as two glued groups since a filter string is HELPFUL xor HARMFUL.
 function AuraFilters:GetUnitSections(unit)
 	local keys = sectionKeys(unit)
@@ -115,13 +188,15 @@ function AuraFilters:GetUnitSections(unit)
 		present[key] = true
 	end
 
+	local customSpells = {}
 	local allCustomSpells
 	for _, key in ipairs(keys) do
 		local name = key:match("^custom:(.+)$")
 		local filter = name and pdb.filters[name]
 		if filter then
+			customSpells[name] = filterSpells(filter)
 			allCustomSpells = allCustomSpells or {}
-			for spellID in pairs(filter.spells) do
+			for spellID in pairs(customSpells[name]) do
 				allCustomSpells[spellID] = true
 			end
 		end
@@ -131,13 +206,13 @@ function AuraFilters:GetUnitSections(unit)
 	for _, key in ipairs(keys) do
 		local name = key:match("^custom:(.+)$")
 		if name then
-			local filter = pdb.filters[name]
-			if filter then
+			local spells = customSpells[name]
+			if spells then
 				local exclude = carriedExcludes and CopyTable(carriedExcludes) or nil
-				resolved[#resolved + 1] = { key = key, filterString = "HELPFUL", isHelpful = true, custom = true, include = filter.spells, exclude = exclude }
-				resolved[#resolved + 1] = { key = key, filterString = "HARMFUL", isHelpful = false, custom = true, include = filter.spells, exclude = exclude, glued = true }
+				resolved[#resolved + 1] = { key = key, filterString = "HELPFUL", isHelpful = true, custom = true, include = spells, exclude = exclude }
+				resolved[#resolved + 1] = { key = key, filterString = "HARMFUL", isHelpful = false, custom = true, include = spells, exclude = exclude, glued = true }
 				carriedExcludes = carriedExcludes or {}
-				for spellID in pairs(filter.spells) do
+				for spellID in pairs(spells) do
 					carriedExcludes[spellID] = true
 				end
 			end
@@ -169,27 +244,14 @@ local function resolveSpellInput(value)
 	if not spellID then
 		spellID = tonumber(value:match("|Hspell:(%d+)") or "")
 	end
-	if not spellID then
-		local entryID = tonumber(value:match("|Htalent:(%d+)") or "")
-		if entryID and C_Traits and C_ClassTalents and C_ClassTalents.GetActiveConfigID then
-			local configID = C_ClassTalents.GetActiveConfigID()
-			if configID then
-				local ok, entry = pcall(C_Traits.GetEntryInfo, configID, entryID)
-				local definitionID = ok and entry and entry.definitionID
-				if definitionID then
-					local okDef, definition = pcall(C_Traits.GetDefinitionInfo, definitionID)
-					spellID = okDef and definition and definition.spellID or nil
-				end
-			end
-		end
-	end
-	if not spellID then
+	local byName = not spellID
+	if byName then
 		local spellInfo = C_Spell.GetSpellInfo(value)
 		spellID = spellInfo and spellInfo.spellID
 	end
 
 	if spellID and C_Spell.DoesSpellExist(spellID) then
-		return spellID
+		return spellID, byName
 	end
 	return nil
 end
@@ -203,16 +265,20 @@ local function registerSpellEditBox()
 	local function Constructor()
 		local widget = AceGUI:Create("EditBox")
 		widget.type = "Quartz3SpellEditBox"
-		local function receiveSpell()
-			local kind, _, _, spellID = GetCursorInfo()
-			if kind == "spell" and spellID then
+		-- Read the cursor before AceGUI's handlers run, they submit a dropped spell by its name and clear it
+		for _, script in ipairs({ "OnReceiveDrag", "OnMouseDown" }) do
+			local stockHandler = widget.editbox:GetScript(script)
+			widget.editbox:SetScript(script, function(editbox, ...)
+				local kind, _, _, spellID = GetCursorInfo()
+				if kind ~= "spell" or not spellID then
+					return stockHandler(editbox, ...)
+				end
 				ClearCursor()
 				widget:SetText(tostring(spellID))
 				widget:Fire("OnEnterPressed", tostring(spellID))
-			end
+				AceGUI:ClearFocus()
+			end)
 		end
-		widget.editbox:HookScript("OnReceiveDrag", receiveSpell)
-		widget.editbox:HookScript("OnMouseDown", receiveSpell)
 		return widget
 	end
 	AceGUI:RegisterWidgetType("Quartz3SpellEditBox", Constructor, 1)
@@ -236,12 +302,22 @@ do
 	local newname
 	local options
 
-	local function spellRowName(spellID)
+	local function spellRowName(spellID, byName)
 		return function()
 			local name = C_Spell.GetSpellName(spellID)
 			local icon = C_Spell.GetSpellTexture(spellID)
-			return format("|T%s:14:14:0:0|t %s (#%d)", icon or "Interface\\Icons\\INV_Misc_QuestionMark", name or UNKNOWN, spellID)
+			local detail = byName and L["Every rank you know"] or format("#%d", spellID)
+			return format("|T%s:14:14:0:0|t %s (%s)", icon or "Interface\\Icons\\INV_Misc_QuestionMark", name or UNKNOWN, detail)
 		end
+	end
+
+	local function hasRankEntry(filter, spellID)
+		if not filter.ranks then return false end
+		local name = C_Spell.GetSpellName(spellID)
+		for id in pairs(filter.ranks) do
+			if C_Spell.GetSpellName(id) == name then return true end
+		end
+		return false
 	end
 
 	local function buildFilterGroup(name)
@@ -263,13 +339,25 @@ do
 					end,
 					get = function() return "" end,
 					set = function(info, value)
-						local spellID = resolveSpellInput(value)
-						if spellID then
+						local spellID, byName = resolveSpellInput(value)
+						if not spellID then return end
+						if byName and Quartz3.IsForever then
+							if not hasRankEntry(filter, spellID) then
+								filter.ranks = filter.ranks or {}
+								filter.ranks[spellID] = true
+							end
+						else
 							filter.spells[spellID] = true
-							bump()
 						end
+						bump()
 					end,
 					order = 1,
+				},
+				rankhelp = {
+					type = "description",
+					name = L["A spell name covers every rank you know, including ranks you learn later. A spell ID, a link or a dragged spell covers that rank only."],
+					hidden = not Quartz3.IsForever,
+					order = 3,
 				},
 				deletefilter = {
 					type = "execute",
@@ -294,17 +382,26 @@ do
 			},
 		}
 
-		local sorted = {}
+		local rows = {}
 		for spellID in pairs(filter.spells) do
-			sorted[#sorted + 1] = spellID
+			rows[#rows + 1] = { spellID = spellID }
 		end
-		sort(sorted)
-		for i, spellID in ipairs(sorted) do
+		if Quartz3.IsForever and filter.ranks then
+			for spellID in pairs(filter.ranks) do
+				rows[#rows + 1] = { spellID = spellID, byName = true }
+			end
+		end
+		sort(rows, function(a, b)
+			if a.spellID ~= b.spellID then return a.spellID < b.spellID end
+			return a.byName and not b.byName or false
+		end)
+		for i, row in ipairs(rows) do
+			local spellID, byName = row.spellID, row.byName
 			group.args["spell" .. i] = {
 				type = "description",
 				width = "double",
 				fontSize = "medium",
-				name = spellRowName(spellID),
+				name = spellRowName(spellID, byName),
 				order = 10 + i,
 			}
 			group.args["remove" .. i] = {
@@ -313,7 +410,7 @@ do
 				name = L["Delete"],
 				desc = L["Click to remove this spell"],
 				func = function()
-					filter.spells[spellID] = nil
+					filter[byName and "ranks" or "spells"][spellID] = nil
 					bump()
 				end,
 				order = 10 + i + 0.5,
@@ -525,6 +622,27 @@ function AuraFilters:OnInitialize()
 
 	self:SetEnabledState(true)
 	Quartz3:RegisterModuleOptions(MODNAME, getOptions, L["Aura Filters"])
+end
+
+function AuraFilters:OnEnable()
+	if Quartz3.IsForever then
+		self:RegisterEvent("SPELLS_CHANGED", "ScheduleRankRefresh")
+		self:RegisterEvent("PLAYER_REGEN_ENABLED")
+	end
+end
+
+function AuraFilters:ScheduleRankRefresh()
+	if InCombatLockdown() then
+		rankPending = true
+	elseif not rankTimer then
+		rankTimer = C_Timer.NewTimer(0.25, refreshRanks)
+	end
+end
+
+function AuraFilters:PLAYER_REGEN_ENABLED()
+	if rankPending then
+		self:ScheduleRankRefresh()
+	end
 end
 
 function AuraFilters:OnProfileUpdate()

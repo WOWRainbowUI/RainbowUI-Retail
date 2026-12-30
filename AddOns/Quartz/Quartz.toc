@@ -1,8 +1,8 @@
 ## Title: Quartz
-## Interface: 120107, 120000, 120001, 120005, 120007, 16001
+## Interface: 120107, 120000, 120001, 120005, 120007, 120200, 16001
 ## Notes: Modular casting bar.
 ## Author: Nevcairiel, Nymbia
-## Version: 3.8.14
+## Version: 3.8.15
 ## X-License: GPL v2
 ## X-Credits: Ammo (some code based on PitBull_CastBar), kergoth (Tradeskill Merge module idea), Roartindon (Lag Embed mode for Latency module)
 ## X-Curse-Project-ID: 1456942
@@ -11,10 +11,13 @@
 ## Notes-ruRU: Модульная полоса применений.
 ## Notes-frFR: Barres d'incantation modulaires.
 ## Notes-zhCN: 模块化施法条。
-## Notes-zhTW: 模組化施法條。
 
 ## SavedVariables: Quartz3DB
 ## OptionalDeps: Ace3, LibDualSpec-1.0, LibWindow-1.1, LibSharedMedia-3.0, AceGUI-3.0-SharedMediaWidgets, SharedMedia
+
+#@no-lib-strip@
+
+#@end-no-lib-strip@
 
 ## Title-zhTW: |cff0099FF[介面]|r 施法條增強
 ## Notes-zhTW: Quartz |n|n功能增強、模組化、可自訂外觀的施法條。包括：玩家、目標、專注目標、寵物、GCD、增益效果和敵方...等各種施法條。|n|n|cffffd200使用方法: |r從Esc>選項>插件>施法條，移動位置和進行設定。

@@ -34,6 +34,7 @@ local WoWMists = (WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC)
 local WoWForever = Quartz3.IsForever
 
 local GetSpellName = C_Spell and C_Spell.GetSpellName or GetSpellInfo
+local IsSpellKnown = C_SpellBook.IsSpellKnown
 
 -- Forever may lack some Classic spell IDs: an unknown ID keys the entry by number instead of erroring.
 local function spellKey(spellID)
@@ -500,28 +501,24 @@ local function getChannelingTicks(spell, spellid)
 	return 0
 end
 
-local function isTalentKnown(talentID)
-	return (select(4, GetTalentInfoByID(19752, GetActiveSpecGroup())))
-end
-
 function Player:UpdateChannelingTicks()
 	local playerClass = select(2, UnitClass("player"))
 	if WoWRetail and not WoWForever then
 		if playerClass == "PRIEST" then
 			-- Castigation talent adds a tick to penance
-			channelingTicks[GetSpellName(47540)] = IsPlayerSpell(193134) and 4 or 3
+			channelingTicks[GetSpellName(47540)] = IsSpellKnown(193134) and 4 or 3
 		elseif playerClass == "MAGE" then
 			-- Amplification talent adds 3 ticks to Arcane Missiles
-			channelingTicks[GetSpellName(5143)] = IsPlayerSpell(236628) and 8 or 5
+			channelingTicks[GetSpellName(5143)] = IsSpellKnown(236628) and 8 or 5
 		elseif playerClass == "DRUID" then
 			-- Several talents remove 4 ticks from Convoke
-			channelingTicks[GetSpellName(391528)] = (IsPlayerSpell(391548) or IsPlayerSpell(393991) or IsPlayerSpell(393414) or IsPlayerSpell(393371)) and 12 or 16
+			channelingTicks[GetSpellName(391528)] = (IsSpellKnown(391548) or IsSpellKnown(393991) or IsSpellKnown(393414) or IsSpellKnown(393371)) and 12 or 16
 		elseif playerClass == "EVOKER" then
 			-- Azure Celerity adds a tick to Disintegrate
-			channelingTicks[GetSpellName(356995)] = IsPlayerSpell(1219723) and 4 or 3
+			channelingTicks[GetSpellName(356995)] = IsSpellKnown(1219723) and 4 or 3
 		elseif playerClass == "HUNTER" then
 			-- Quick Draw adds 3 more ticks of Rapid Fire
-			channelingTicks[GetSpellName(257044)] = IsPlayerSpell(459794) and 10 or 7
+			channelingTicks[GetSpellName(257044)] = IsSpellKnown(459794) and 10 or 7
 		end
 	end
 end

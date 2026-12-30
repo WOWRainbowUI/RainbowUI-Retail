@@ -121,19 +121,6 @@ function Flight:TAXIMAP_OPENED()
 	end
 end
 
---[[if FlightMapTimes_BeginFlight then
-	function Flight:OnEnable()
-		self:RawHook("FlightMapTimes_BeginFlight")
-	end
-
-	function Flight:FlightMapTimes_BeginFlight(duration, destination)
-		if duration and duration > 0 then
-			self:BeginFlight(duration, destination)
-		end
-		return self.hooks.FlightMapTimes_BeginFlight(duration, destination)
-	end
-end]]
-
 function Flight:BeginFlight(duration, destination)
 	if not Player:IsEnabled() then return end
 

@@ -33,13 +33,9 @@ local lsmlist = AceGUIWidgetLSMlists
 ----------------------------
 -- Upvalues
 -- GLOBALS: AuraContainerSortMethod AuraContainerSortDirection AnchorUtil Enum CreateColor
--- GLOBALS: UnitCanAssist UnitCanAttack UnitIsFriend UnitIsEnemy issecretvalue
 -- GLOBALS: UnitIsConnected UnitIsVisible
 local CreateFrame, UIParent = CreateFrame, UIParent
-local unpack, pairs, ipairs, pcall = unpack, pairs, ipairs, pcall
-
--- The AuraContainer widget family only exists on retail clients, the module stays dormant on older ones.
-local hasAuraContainers = (AuraContainerSortMethod ~= nil)
+local unpack, pairs, ipairs = unpack, pairs, ipairs
 
 -- Matches CustomAuraContainerConstants.FrameCreationBatchSize so a group's buttons are created in one batch on first use.
 local MAX_AURAS = 10
@@ -143,8 +139,7 @@ local styleButton
 local function initButton(button, unit, isBuff, gen)
 	local entry = { button = button, unit = unit, isBuff = isBuff, gen = gen }
 
-	-- Clicks stay disabled, pcall'd because the call is input-restricted on some builds.
-	pcall(button.SetMouseClickEnabled, button, false)
+	button:SetMouseClickEnabled(false)
 
 	local bar = CreateFrame("StatusBar", nil, button)
 	bar:SetMinMaxValues(0, 1)
@@ -187,8 +182,8 @@ function styleButton(entry)
 	local unit, button, bar = entry.unit, entry.button, entry.bar
 
 	-- Hover tooltips are native to the AuraButton, mouse motion is the only switch.
-	pcall(button.SetMouseMotionEnabled, button, db.bufftooltips ~= "off" and true or false)
-	pcall(button.SetHideTooltipInCombat, button, db.bufftooltips == "nocombat" and true or false)
+	button:SetMouseMotionEnabled(db.bufftooltips ~= "off" and true or false)
+	button:SetHideTooltipInCombat(db.bufftooltips == "nocombat" and true or false)
 
 	local width = db[unit .. "width"]
 	local height = db[unit .. "height"]
@@ -262,18 +257,10 @@ function styleButton(entry)
 	entry.pandemic:SetAlpha(pa or 0.5)
 	entry.pulse:SetToAlpha(pa or 0.5)
 	button:ClearPandemicRegions()
-	if button.ClearPandemicActiveAnimations then
-		button:ClearPandemicActiveAnimations()
-	end
+	button:ClearPandemicActiveAnimations()
 	if db.pandemic then
 		button:AddPandemicRegion(entry.pandemic)
-		-- 12.1.5 plays the pulse only inside the pandemic window, 12.1.0 has to loop it permanently.
-		local native = button.AddPandemicActiveAnimation and pcall(button.AddPandemicActiveAnimation, button, entry.pulseGroup)
-		if native then
-			entry.pulseNative = true
-		elseif not entry.pulseNative and not entry.pulseGroup:IsPlaying() then
-			entry.pulseGroup:Play()
-		end
+		button:AddPandemicActiveAnimation(entry.pulseGroup)
 	else
 		entry.pulseGroup:Stop()
 		entry.pandemic:Hide()
@@ -587,51 +574,13 @@ local function structuralSignature(sections)
 	return table.concat(signature)
 end
 
--- The reaction APIs can return secret booleans on restricted maps, hence the fallbacks.
-local function unitReaction(unit)
-	if unit == "player" then return "assist" end
-	local ok, value = pcall(UnitCanAssist, "player", unit)
-	if ok and not issecretvalue(value) then
-		if value then return "assist" end
-		local okAttack, attack = pcall(UnitCanAttack, "player", unit)
-		if okAttack and not issecretvalue(attack) then
-			return attack and "attack" or "none"
-		end
-	end
-	local okFriend, friend = pcall(UnitIsFriend, unit, "player")
-	local okEnemy, enemy = pcall(UnitIsEnemy, unit, "player")
-	local isEnemy = okEnemy and enemy and true or false
-	if okFriend and friend and not isEnemy then
-		return "assist"
-	end
-	return isEnemy and "attack" or "none"
-end
-
--- Where the identity gate blocks spell-ID filters (helpful on non-assistable, harmful on assistable), 12.1.0 lets every aura through so custom sections are muted; 12.1.5 rejects them natively, SetAuraGroupEnabled marks that API level.
-local function sectionMuted(container, section, state)
-	if not section.custom or container.SetAuraGroupEnabled then return false end
-	if section.isHelpful then
-		return state ~= "assist"
-	end
-	return state == "assist"
-end
-
 -- Out of AOI the identity gate drops every spell-ID filter, so sections lose their whitelists and show duplicates.
 -- War mode phasing reports a phase reason while the aura payload stays usable, so phase is not part of the gate.
 local function unitReachable(unit)
 	if unit == "player" then return true end
-	local okConnected, connected = pcall(UnitIsConnected, unit)
-	if okConnected and not issecretvalue(connected) and not connected then
-		return false
-	end
-	local okVisible, visible = pcall(UnitIsVisible, unit)
-	if okVisible and not issecretvalue(visible) and not visible then
-		return false
-	end
-	return true
+	return (UnitIsConnected(unit) and UnitIsVisible(unit)) and true or false
 end
 
-local reaction = {}
 local reachable = {}
 local generation = {}
 
@@ -646,7 +595,7 @@ local function createContainer(unit, sections)
 	-- maxDuration excludes permanent auras even at math.huge.
 	for i, section in ipairs(sections) do
 		local isHelpful = section.isHelpful
-		pcall(container.AddAuraGroup, container, "section" .. i, section.filterString, {
+		container:AddAuraGroup("section" .. i, section.filterString, {
 			maxFrameCount = MAX_AURAS,
 			initializeFrame = function(button) initButton(button, unit, isHelpful, gen) end,
 			candidateFilters = { maxDuration = math.huge },
@@ -674,7 +623,6 @@ local function configureContainer(unit)
 	if not container then
 		container = createContainer(unit, sections)
 	end
-	container.sections = sections
 
 	local enabled = db[unit] and true or false
 	reachable[unit] = unitReachable(unit)
@@ -688,8 +636,6 @@ local function configureContainer(unit)
 	container:SetAlpha(db.buffalpha)
 
 	local sortMethod = db.timesort and AuraContainerSortMethod.ExpirationOnly or AuraContainerSortMethod.NameOnly
-	local state = unitReaction(unit)
-	reaction[unit] = state
 
 	-- SetAuraGroupCandidateFilters triggers a full aura rebuild on every call, so it is only re-applied on change.
 	local applied = appliedFilters[unit]
@@ -702,14 +648,13 @@ local function configureContainer(unit)
 
 	for i, section in ipairs(sections) do
 		local key = "section" .. i
-		pcall(container.SetAuraGroupFilterString, container, key, section.filterString)
-		pcall(container.SetAuraGroupSortMethod, container, key, sortMethod, AuraContainerSortDirection.Normal)
-		pcall(container.SetAuraGroupMaxFrameCount, container, key, sectionMuted(container, section, state) and 0 or MAX_AURAS)
-		pcall(container.SetAuraGroupLayout, container, key, { elementSpacing = spacing, groupSpacing = section.glued and 0 or spacing })
+		container:SetAuraGroupFilterString(key, section.filterString)
+		container:SetAuraGroupSortMethod(key, sortMethod, AuraContainerSortDirection.Normal)
+		container:SetAuraGroupLayout(key, { elementSpacing = spacing, groupSpacing = section.glued and 0 or spacing })
 		local token = revision .. "#" .. section.key .. "#" .. tostring(section.glued)
 		if applied[key] ~= token then
 			applied[key] = token
-			pcall(container.SetAuraGroupCandidateFilters, container, key, {
+			container:SetAuraGroupCandidateFilters(key, {
 				maxDuration = math.huge,
 				includeSpellIDs = section.include,
 				excludeSpellIDs = section.exclude,
@@ -1469,10 +1414,6 @@ function Buff:OnInitialize()
 end
 
 function Buff:OnEnable()
-	if not hasAuraContainers then
-		return
-	end
-
 	self:RegisterEvent("PLAYER_TARGET_CHANGED")
 	self:RegisterEvent("PLAYER_FOCUS_CHANGED")
 	self:RegisterEvent("UNIT_FACTION")
@@ -1482,7 +1423,7 @@ function Buff:OnEnable()
 
 	local function retexture(tex)
 		for _, entry in ipairs(buttons) do
-			if entry.gen == generation[entry.unit] and (not entry.button.CanBeAccessedInContext or entry.button:CanBeAccessedInContext()) then
+			if entry.gen == generation[entry.unit] and entry.button:CanBeAccessedInContext() then
 				entry.bg:SetTexture(tex)
 				entry.dispel:SetTexture(tex)
 				entry.steal:SetTexture(tex)
@@ -1540,17 +1481,8 @@ local function refreshUnit(unit)
 	if not container then return end
 	local canReach = unitReachable(unit)
 	reachable[unit] = canReach
-	pcall(container.SetEnabled, container, (db[unit] and canReach) and true or false)
-	local state = unitReaction(unit)
-	if state ~= reaction[unit] then
-		reaction[unit] = state
-		if container.sections then
-			for i, section in ipairs(container.sections) do
-				pcall(container.SetAuraGroupMaxFrameCount, container, "section" .. i, sectionMuted(container, section, state) and 0 or MAX_AURAS)
-			end
-		end
-	end
-	pcall(container.UpdateAllAuras, container)
+	container:SetEnabled((db[unit] and canReach) and true or false)
+	container:UpdateAllAuras()
 end
 
 function Buff:PLAYER_TARGET_CHANGED()
@@ -1592,7 +1524,7 @@ function Buff:ApplySettings()
 		end
 	end
 
-	if not hasAuraContainers or not self:IsEnabled() or not movers.target then
+	if not self:IsEnabled() or not movers.target then
 		return
 	end
 
@@ -1607,7 +1539,7 @@ function Buff:ApplySettings()
 		local entry = buttons[i]
 		if entry.gen ~= generation[entry.unit] then
 			table.remove(buttons, i)
-		elseif not entry.button.CanBeAccessedInContext or entry.button:CanBeAccessedInContext() then
+		elseif entry.button:CanBeAccessedInContext() then
 			styleButton(entry)
 		else
 			deferred = true
@@ -1617,6 +1549,6 @@ function Buff:ApplySettings()
 		self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	end
 	for _, container in pairs(containers) do
-		pcall(container.UpdateAllAuras, container)
+		container:UpdateAllAuras()
 	end
 end

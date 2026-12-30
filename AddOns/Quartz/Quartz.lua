@@ -27,7 +27,7 @@ Quartz3.IsForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT or (tocVersion > 16000
 
 ----------------------------
 -- Upvalues
--- GLOBALS: LibStub, QuartzDB
+-- GLOBALS: LibStub
 local type, pairs, tonumber, unpack = type, pairs, tonumber, unpack
 
 local defaults = {
@@ -163,14 +163,6 @@ end
 function Quartz3:OnEnable()
 	self:CheckUpgrade()
 
-	if QuartzDB then
-		QuartzDB = nil
-		LibStub("AceTimer-3.0").ScheduleTimer(self, function()
-			self:Print(L["Congratulations! You've just upgraded Quartz from the old Ace2-based version to the new Ace3 version!"])
-			self:Print(L["Sadly, this also means your configuration was lost. You'll have to reconfigure Quartz using the new options integrated into the Interface Options Panel, quickly accessible with /quartz"])
-			self:Print(L["Sorry for the inconvenience, and thanks for using Quartz!"])
-		end, 1)
-	end
 	self.db.RegisterCallback(self, "OnProfileChanged", "ProfileChanged")
 	self.db.RegisterCallback(self, "OnProfileCopied", "ProfileChanged")
 	self.db.RegisterCallback(self, "OnProfileReset", "ProfileChanged")

@@ -32,7 +32,13 @@ local TimeFmt = Quartz3.Util.TimeFormat
 local GetTime, UnitCastingInfo = GetTime, UnitCastingInfo
 local unpack, tonumber, format, ipairs = unpack, tonumber, format, ipairs
 
-local getOptions
+local db, getOptions
+
+local defaults = {
+	profile = {
+		deplete = false,
+	}
+}
 
 local castBar, castBarText, castBarTimeText, castBarIcon, castBarSpark, castBarParent
 
@@ -42,12 +48,14 @@ local restartdelay = 1
 
 local function tradeskillOnUpdate()
 	local currentTime = GetTime()
+	local deplete = db.deplete
 	if casting then
 		local elapsed = duration * completedcasts + currentTime - starttime
 		if elapsed > totaltime then elapsed = totaltime end
-		castBar:SetValue(elapsed)
+		castBar:SetValue(deplete and totaltime - elapsed or elapsed)
 
 		local perc = (currentTime - starttime) / duration
+		if deplete then perc = 1 - perc end
 		castBarSpark:ClearAllPoints()
 		castBarSpark:SetPoint("CENTER", castBar, "LEFT", perc * castBar:GetWidth(), 0)
 
@@ -60,17 +68,17 @@ local function tradeskillOnUpdate()
 		if (starttime + duration + restartdelay < currentTime) or (completedcasts >= repeattimes) or bail or completedcasts == 0 then
 			Player.Bar.fadeOut = true
 			Player.Bar.stopTime = currentTime
-			castBar:SetValue(duration * repeattimes)
+			castBar:SetValue((deplete and not bail) and 0 or duration * repeattimes)
 			castBarTimeText:SetText("")
 			castBarSpark:Hide()
 			castBarParent:SetScript("OnUpdate", Player.Bar.OnUpdate)
 			castBar:SetMinMaxValues(0, 1)
 		else
 			local elapsed = duration * completedcasts
-			castBar:SetValue(elapsed)
+			castBar:SetValue(deplete and totaltime - elapsed or elapsed)
 
 			castBarSpark:ClearAllPoints()
-			castBarSpark:SetPoint("CENTER", castBar, "LEFT", castBar:GetWidth(), 0)
+			castBarSpark:SetPoint("CENTER", castBar, "LEFT", deplete and 0 or castBar:GetWidth(), 0)
 
 			if Player.db.profile.hidecasttime then
 				castBarTimeText:SetFormattedText(TimeFmt(totaltime - elapsed))
@@ -82,6 +90,9 @@ local function tradeskillOnUpdate()
 end
 
 function Tradeskill:OnInitialize()
+	self.db = Quartz3.db:RegisterNamespace(MODNAME, defaults)
+	db = self.db.profile
+
 	self:SetEnabledState(Quartz3:GetModuleEnabled(MODNAME))
 	Quartz3:RegisterModuleOptions(MODNAME, getOptions, L["Tradeskill Merge"])
 end
@@ -139,7 +150,7 @@ function Tradeskill:UNIT_SPELLCAST_START(object, bar, unit, guid, spellID)
 		castBar:SetStatusBarColor(unpack(Quartz3.db.profile.castingcolor))
 		castBar:SetMinMaxValues(0, totaltime)
 
-		castBar:SetValue(0)
+		castBar:SetValue(db.deplete and totaltime or 0)
 		castBarParent:Show()
 		castBarParent:SetScript("OnUpdate", tradeskillOnUpdate)
 		castBarParent:SetAlpha(Player.db.profile.alpha)
@@ -197,6 +208,7 @@ function Tradeskill:DoTradeSkillClassic(id, num)
 end
 
 function Tradeskill:ApplySettings()
+	db = self.db.profile
 	castBarParent = Player.Bar
 	castBar = Player.Bar.Bar
 	castBarText = Player.Bar.Text
@@ -224,6 +236,15 @@ do
 						set = function(info, v)
 							Quartz3:SetModuleEnabled(MODNAME, v)
 						end,
+						order = 100,
+					},
+					deplete = {
+						type = "toggle",
+						name = L["Descending Bar"],
+						desc = L["Drain the bar from full to empty as crafts complete, instead of filling it up"],
+						get = function() return db.deplete end,
+						set = function(info, v) db.deplete = v end,
+						order = 101,
 					},
 				},
 			}
