@@ -1,8 +1,8 @@
 ## Title: Quartz
-## Interface: 120000,120001,120005,120007,120100,120105,120107,16001
+## Interface: 120000,120001,120005,120007,120100,120105,120107,120200,16001
 ## Notes: Modular casting bar.
 ## Author: Nevcairiel, Nymbia
-## Version: 3.8.14
+## Version: 3.8.15
 ## X-License: GPL v2
 ## X-Credits: Ammo (some code based on PitBull_CastBar), kergoth (Tradeskill Merge module idea), Roartindon (Lag Embed mode for Latency module)
 ## X-Curse-Project-ID: 1456942
@@ -27,7 +27,6 @@ libs\AceDB-3.0\AceDB-3.0.xml
 libs\AceDBOptions-3.0\AceDBOptions-3.0.xml
 libs\AceEvent-3.0\AceEvent-3.0.xml
 libs\AceTimer-3.0\AceTimer-3.0.xml
-libs\AceBucket-3.0\AceBucket-3.0.xml
 libs\AceLocale-3.0\AceLocale-3.0.xml
 libs\AceHook-3.0\AceHook-3.0.xml
 
@@ -35,7 +34,6 @@ libs\LibSharedMedia-3.0\lib.xml
 libs\AceGUI-3.0-SharedMediaWidgets\widget.xml
 libs\LibDualSpec-1.0\LibDualSpec-1.0.lua
 libs\LibWindow-1.1\LibWindow-1.1.lua
-libs\LibClassicCasterino\LibClassicCasterino.lua [AllowLoadGameType vanilla]
 #@end-no-lib-strip@
 
 locale\locale.xml

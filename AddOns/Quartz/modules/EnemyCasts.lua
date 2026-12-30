@@ -26,20 +26,13 @@ local Player = Quartz3:GetModule("Player")
 local Focus = Quartz3:GetModule("Focus", true)
 local Target = Quartz3:GetModule("Target", true)
 
-local TimeFmt = Quartz3.Util.TimeFormat
 local ApplyFontStyle = Quartz3.Util.ApplyFontStyle
 
 local media = LibStub("LibSharedMedia-3.0")
 local lsmlist = AceGUIWidgetLSMlists
 
-----------------------------
--- Upvalues
--- GLOBALS: CastingBarFrame
-local tsort, tinsert = table.sort, table.insert
-local bit_band, bit_bor = bit.band, bit.bor
-
 local locked = true
-local db, getOptions, castBar
+local db, getOptions
 local barColorObj, noInterruptColorObj, importantColorObj, importantNoInterruptColorObj
 local IsSpellImportant = C_Spell and C_Spell.IsSpellImportant
 
