@@ -2,7 +2,7 @@
 ## Title: BuffReminders
 ## Notes: Track missing buffs at a glance
 ## Author: zerbi
-## Version: v7.6.1
+## Version: v7.6.2
 ## SavedVariables: BuffRemindersDB
 ## LoadSavedVariablesFirst: 1
 ## X-Curse-Project-ID: 1441094
@@ -45,6 +45,7 @@ Foundation\Data\Retail\Features\PoisonAuras.lua
 Foundation\Data\Retail\Buffs.lua
 Foundation\Data\Retail\Externals.lua
 Foundation\Data\Forever\Consumables.lua
+Foundation\Data\Forever\AuraPoints.lua
 Foundation\Data\Forever\RankedSpells.lua
 Foundation\Data\Forever\Reagents.lua
 Foundation\Data\Forever\StanceRules.lua
@@ -164,6 +165,7 @@ Main\Bootstrap.lua
 Main\Commands.lua
 Options\Cascade.lua
 Options\Context.lua
+Options\Debounce.lua
 Options\SectionLayout.lua
 Options\TextRows.lua
 Options\IconStyleChoice.lua

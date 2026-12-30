@@ -133,6 +133,7 @@ english["Overlay.DriveBy"] = "BUFF\nTARGET"
 english["Overlay.NoTracking"] = "NO\nTRACK"
 english["Overlay.SleepingBag"] = "SLEEP\nBAG"
 english["Overlay.CampSit"] = "SIT"
+english["Overlay.CampUpgrade"] = "SIT?"
 english["Overlay.CampKit"] = "CAMP"
 english["Overlay.NoGrim"] = "NO\nGRIM"
 english["Overlay.NoSacrifice"] = "NO\nSAC"
@@ -381,9 +382,9 @@ english["Tooltip.MageFood.Desc"] = "Only shown while you're playing a healer"
 english["Tooltip.TankHint"] = "(tank)"
 english["Tooltip.TankTarget"] = "Tank Target"
 english["Tooltip.ThornsTank.Desc"] =
-    "In a group, checks your tanks (Tank role or Main Tank) and a click casts Thorns on them. Solo or with no tank, it checks you."
+    "Checks your tanks, or you if there is no tank. An Imp's Fire Shield also counts."
 english["Tooltip.FireShieldTank.Desc"] =
-    "Shows while your Imp is out. In a group, checks your tanks (Tank role or Main Tank) and a click has your Imp cast Fire Shield on them. Solo or with no tank, it checks you. Thorns counts as covered."
+    "Shows while your Imp is out. Checks your tanks, or you if there is no tank. Thorns also counts."
 english["Tooltip.DemonSetup"] = "Demon Setup"
 english["Tooltip.DemonSetup.Desc"] =
     "Shows the next step of your demon setup. With Soul Link, link your demon. With Demonic Pact, sacrifice a demon, summon a different one, then link it."
@@ -598,6 +599,10 @@ english["Tracker.Custom.Grab.Tooltip"] = "Pick a buff that is on you now."
 english["Tracker.Custom.GrabEmpty"] =
     "No new buffs on you. The game hides your buffs in combat, in boss fights and in keystone runs."
 english["Tracker.Custom.GrabMore"] = "and %d more"
+english["Tracker.Custom.MinStacks"] = "Show at stacks"
+english["Tracker.Custom.MinStacks.Desc"] =
+    "Below this count, the icon is invisible but keeps its place in the row. It shows no tooltip."
+english["Tracker.Custom.MinStacks.Any"] = "Any"
 
 -- Page titles
 english["Page.General"] = "General"
@@ -738,6 +743,9 @@ english["DisabledReason.ReagentDropWarning"] = "Turn on Only in rested areas. Wi
 english["Options.Camp.LightFire"] = "Remind to place a campfire"
 english["Options.Camp.LightFire.Desc"] =
     "Shows CAMP when no campfire is near and you carry a usable Campfire Kit. A click places the best kit."
+english["Options.Camp.OfferUpgrade"] = "Also remind while Camp Benefits is active"
+english["Options.Camp.OfferUpgrade.Desc"] =
+    "Shows SIT? at a campfire, because its camp can give better benefits. It hides after you gain the benefits there."
 english["Options.Ammo.Threshold"] = "Hunters (stacks)"
 english["Options.Ammo.Threshold.Desc"] =
     "A hunter is warned below this many stacks (200 each) of equipped ammo."
@@ -1082,6 +1090,12 @@ english["BuffPanel.Where.Raid"] = "Raids only"
 english["BuffPanel.Where.Desc"] = "Limits this reminder to the content that you pick. Show in of the Consumables category still applies, difficulties included, so this can only narrow it."
 english["BuffPanel.Where.Current"] = "Show in of Consumables now: %s"
 english["BuffPanel.Where.Empty"] = "Never shows: Show in of Consumables hides this content."
+english["BuffPanel.ManaGem.Mode"] = "When"
+english["BuffPanel.ManaGem.Mode.Any"] = "I have no gem"
+english["BuffPanel.ManaGem.Mode.Each"] = "A selected gem is missing"
+-- The name of the mana gem dropdown, then the option to select.
+english["DisabledReason.ManaGemMode"] = 'Set "%s" to "%s" first.'
+english["DisabledReason.ManaGemLast"] = "At least one gem stays selected. Select another gem first."
 english["BuffPanel.ShamanImbue.Hint"] =
     "A click casts the selected imbue. An empty row casts the first known imbue."
 english["BuffPanel.WarlockStone.Hint"] = "An empty row accepts either stone."
@@ -1148,7 +1162,7 @@ english["BuffPanel.PaladinAura.None.Desc"] = "Any aura counts."
 english["DisabledReason.AuraDefaults"] = "All content rows use their defaults."
 english["BuffPanel.ThornsRequest"] = "Tanks can ask for Thorns"
 english["BuffPanel.ThornsRequest.Desc"] =
-    "Shows when you tank and lack Thorns, if a druid is in your group. A click asks for it in chat."
+    "Shows when you tank with neither Thorns nor an Imp's Fire Shield, if a druid is in your group. A click asks for Thorns in chat."
 english["BuffPanel.BattleShoutWithoutRage"] = "Without rage"
 english["BuffPanel.BattleShoutWithoutRage.Hide"] = "Hide"
 english["BuffPanel.BattleShoutWithoutRage.Combat"] = "Show in combat"

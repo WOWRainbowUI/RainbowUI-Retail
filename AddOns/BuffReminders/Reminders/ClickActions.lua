@@ -134,6 +134,7 @@ end
 ---@field pickDef RaidBuff? PreClick picks the spell and the unit for this buff
 ---@field spellFn (fun(): number?)? PreClick writes the spell that this function returns
 ---@field pausesCastNext boolean? A press pauses the buff for the cast-next key, as an item does
+---@field needsStandstill boolean? The action fails while the player moves
 ---@field subjectFn (fun(): TooltipSubjectKind?, number?)? Gives what the hover tooltip names, for a macro
 
 -- Every action constructor fills this one table, and a caller copies what it keeps
@@ -246,10 +247,14 @@ end
 ---@return BRSecureAction
 local function ConsumableItemAction(item, def)
     local before, after = GetItemMacroLines(def.key)
+    local action ---@type BRSecureAction
     if item.placed and BR.profile.defaults.placeAtPlayer then
-        return PlacedItemAction(item.itemID, before, after)
+        action = PlacedItemAction(item.itemID, before, after)
+    else
+        action = ItemAction(item.itemID, WeaponSlotOf(def), nil, GetTarget(def, "consumable"), before, after)
     end
-    return ItemAction(item.itemID, WeaponSlotOf(def), nil, GetTarget(def, "consumable"), before, after)
+    action.needsStandstill = def.key == "food"
+    return action
 end
 ClickActions.ConsumableItemAction = ConsumableItemAction
 
@@ -574,14 +579,18 @@ end
 ---@param action BRSecureAction? The resolved click action of the icon
 ---@param item BagItem? The consumable item that an extra icon shows
 ---@param pet PetAction? The pet that the icon summons
+---@param conjure ConjureItem? The item that an extra icon conjures
 ---@return TooltipSubjectKind? kind
 ---@return number? id
-function ClickActions.Subject(def, action, item, pet)
+function ClickActions.Subject(def, action, item, pet, conjure)
     if item then
         return "item", item.itemID
     end
     if pet then
         return "spell", pet.spellID
+    end
+    if conjure then
+        return "spell", conjure.spellID
     end
     if not def then
         return nil

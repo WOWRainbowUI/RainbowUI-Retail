@@ -20,6 +20,7 @@ local Drawer = BR.Options.Dialogs.Drawer
 local ConsumableWhere = BR.Options.ConsumableWhere
 
 local COMPONENT_GAP = BR.Options.Constants.COMPONENT_GAP
+local DEPENDENT_INDENT = BR.Options.Constants.DEPENDENT_INDENT
 
 local Theme = BR.Theme
 local CELL_EDGE = Theme.cell.edge
@@ -401,6 +402,76 @@ local function AddDriveByGrid(surface)
         end
     end
     AddContentGrid(surface, "driveByOffers", L["BuffPanel.DriveBy.Offers.Hint"], {}, nil, rows)
+end
+
+---@param surface DrawerSurface
+---@param gems ManaGem[]
+local function AddManaGemRows(surface, gems)
+    local function IsEachMode()
+        return BR.profile.defaults.manaGemMode == "each"
+    end
+    ---@param key ManaGemKey
+    ---@return boolean
+    local function IsSelected(key)
+        return BR.profile.defaults.manaGems[key]
+    end
+    ---@param key ManaGemKey
+    ---@return boolean
+    local function IsLastSelected(key)
+        for _, gem in ipairs(gems) do
+            if gem.key ~= key and IsSelected(gem.key) then
+                return false
+            end
+        end
+        return IsSelected(key)
+    end
+
+    local drop = Components.Dropdown(surface.body, {
+        label = L["BuffPanel.ManaGem.Mode"],
+        labelWidth = DRAWER_LABEL_W,
+        width = DRAWER_FIELD_W,
+        options = {
+            { label = L["BuffPanel.ManaGem.Mode.Any"], value = "any" },
+            { label = L["BuffPanel.ManaGem.Mode.Each"], value = "each" },
+        },
+        get = function()
+            return BR.profile.defaults.manaGemMode
+        end,
+        onChange = function(value)
+            BR.Config.Set("defaults.manaGemMode", value)
+            Components.RefreshAll()
+        end,
+    })
+    Drawer.Track(drop)
+    surface.layout:Add(drop, 26, COMPONENT_GAP)
+
+    local x = surface.layout:GetX()
+    surface.layout:SetX(x + DEPENDENT_INDENT)
+    for _, gem in ipairs(gems) do
+        AddSpecialCheckbox(surface, {
+            label = BR.GetSpellName(gem.spellID) or gem.key,
+            get = function()
+                return IsSelected(gem.key)
+            end,
+            enabled = function()
+                return IsEachMode() and not IsLastSelected(gem.key)
+            end,
+            disabledReason = function()
+                if IsEachMode() then
+                    return L["DisabledReason.ManaGemLast"]
+                end
+                return L["DisabledReason.ManaGemMode"]:format(
+                    L["BuffPanel.ManaGem.Mode"],
+                    L["BuffPanel.ManaGem.Mode.Each"]
+                )
+            end,
+            onChange = function(checked)
+                BR.Config.Set("defaults.manaGems." .. gem.key, checked)
+                Components.RefreshAll()
+            end,
+        })
+    end
+    surface.layout:SetX(x)
 end
 
 local function AddWarlockDemonGrid(surface)
@@ -1264,6 +1335,16 @@ local SPECIAL_SECTIONS = {
                     BR.Config.Set("defaults.campLightFire", checked)
                 end,
             })
+            AddSpecialCheckbox(surface, {
+                label = L["Options.Camp.OfferUpgrade"],
+                get = function()
+                    return BR.profile.defaults.campOfferUpgrade
+                end,
+                tooltip = { title = L["Options.Camp.OfferUpgrade"], desc = L["Options.Camp.OfferUpgrade.Desc"] },
+                onChange = function(checked)
+                    BR.Config.Set("defaults.campOfferUpgrade", checked)
+                end,
+            })
         end,
     },
 
@@ -1327,6 +1408,16 @@ local SPECIAL_SECTIONS = {
             })
             Drawer.Track(shotsHolder)
             surface.layout:Add(shotsHolder, nil, COMPONENT_GAP)
+        end,
+    },
+
+    manaGem = {
+        build = function(surface)
+            local entry = BR.BuffIndex.BySettingKey("manaGem")
+            local conjures = entry and entry.def.conjures
+            if conjures then
+                AddManaGemRows(surface, conjures.choices)
+            end
         end,
     },
 
@@ -2084,11 +2175,20 @@ end
 ---@field set fun(value: string)
 ---@field override? SoundOverride
 
+---@class SoundRowColumns
+---@field labelWidth number
+---@field fieldWidth number The dropdown, the gap and the preview button together
+
+local SOUND_PREVIEW_GAP = 8
+
 ---One sound control. With `model.override`, the row gains an Override checkbox, and while the
 ---override is off the dropdown shows the inherited sound, dimmed.
 ---@param surface DrawerSurface
 ---@param model SoundModel
-local function AddSoundRow(surface, model)
+---@param columns? SoundRowColumns nil = the widths that the drawer rows share
+local function AddSoundRow(surface, model, columns)
+    local labelWidth = columns and columns.labelWidth or DRAWER_LABEL_W
+    local dropdownWidth = DRAWER_FIELD_W
     local override = model.override
     if override then
         AddOverrideRow(surface, {
@@ -2105,14 +2205,22 @@ local function AddSoundRow(surface, model)
     soundRow:SetSize(surface.width, 24)
     local soundLabel = soundRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     soundLabel:SetPoint("LEFT", 0, 0)
-    soundLabel:SetWidth(DRAWER_LABEL_W)
+    soundLabel:SetWidth(labelWidth)
     soundLabel:SetJustifyH("LEFT")
     soundLabel:SetText(L["BuffPanel.Sound"])
+    BR.SetThemeTextColor(soundLabel, Theme.text)
+
+    local playBtn = Components.SoundPreviewButton(soundRow, function()
+        return BR.Sounds.Resolve(model.get())
+    end)
+    if columns then
+        dropdownWidth = columns.fieldWidth - SOUND_PREVIEW_GAP - playBtn:GetWidth()
+    end
 
     local soundDrop = Components.Dropdown(soundRow, {
         label = "",
         labelWidth = 0,
-        width = DRAWER_FIELD_W,
+        width = dropdownWidth,
         maxItems = 15,
         options = Sounds.BuildOptions(),
         unlistedLabel = Sounds.Label,
@@ -2126,13 +2234,15 @@ local function AddSoundRow(surface, model)
         end,
     })
     -- The field lines up with the fields of the drawer dropdowns that carry their own label.
-    soundDrop:SetPoint("LEFT", soundRow, "LEFT", DRAWER_LABEL_W + Components.LABEL_GAP, 0)
+    soundDrop:SetPoint("LEFT", soundRow, "LEFT", labelWidth + Components.LABEL_GAP, 0)
     Drawer.Track(soundDrop)
 
-    local playBtn = Components.SoundPreviewButton(soundRow, function()
-        return BR.Sounds.Resolve(model.get())
-    end)
-    playBtn:SetPoint("LEFT", soundDrop, "RIGHT", 8, 0)
+    if columns then
+        -- The dropdown holder is wider than its field, so its right edge is not the edge of the column.
+        playBtn:SetPoint("RIGHT", soundRow, "LEFT", labelWidth + Components.LABEL_GAP + columns.fieldWidth, 0)
+    else
+        playBtn:SetPoint("LEFT", soundDrop, "RIGHT", SOUND_PREVIEW_GAP, 0)
+    end
     surface.layout:Add(soundRow, 24, COMPONENT_GAP)
 end
 
@@ -2213,11 +2323,7 @@ local function Show(info, anchor)
             if special.build then
                 special.build(surface, info)
             end
-            layout:Space(4)
-            local sep = body:CreateTexture(nil, "ARTWORK")
-            sep:SetSize(width, 1)
-            BR.SetThemeColorTexture(sep, Theme.sectionSeparator)
-            layout:AddRegion(sep, 0, 8)
+            Drawer.AddSeparator(surface)
         end
 
         AddShowRow(surface, info)

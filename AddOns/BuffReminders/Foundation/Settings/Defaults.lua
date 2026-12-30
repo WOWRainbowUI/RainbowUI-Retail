@@ -144,6 +144,8 @@ local Spec = BR.Spec
 ---@field healthstoneThreshold number
 ---@field healthstoneLowStock boolean
 ---@field manaGemVisibility "readyCheck"|"always"
+---@field manaGemMode? ManaGemMode
+---@field manaGems? table<ManaGemKey, boolean> The gems that the "each" mode asks for
 ---@field conjuredWaterVisibility? CasterInstanceMode
 ---@field conjuredFoodVisibility? CasterInstanceMode
 ---@field soulstoneVisibility ReadyCheckMode
@@ -155,6 +157,7 @@ local Spec = BR.Spec
 ---@field reagentRestedOnly boolean
 ---@field reagentDropWarning boolean
 ---@field campLightFire boolean
+---@field campOfferUpgrade boolean
 ---@field ammoThresholdStacks number
 ---@field ammoThresholdShots number
 ---@field foodMacroBefore string Macro lines that run before a click eats the food
@@ -327,6 +330,7 @@ local Spec = BR.Spec
 ---@field spellIDs number[]
 ---@field name? string
 ---@field labelSpellID? number
+---@field minStacks? number
 
 ---@class TrackerSettings
 ---@field position CategoryPosition
@@ -618,6 +622,11 @@ BR.defaults = {
         healthstoneThreshold = 1,
         healthstoneLowStock = false,
         manaGemVisibility = BR.ByClient({ retail = "readyCheck", forever = "always" }),
+        manaGemMode = BR.ByClient({ retail = BR.NONE, forever = "any" }),
+        manaGems = BR.ByClient({
+            retail = BR.NONE,
+            forever = { ruby = true, citrine = true, jade = true, agate = true },
+        }),
         conjuredWaterVisibility = BR.ByClient({ retail = BR.NONE, forever = "casterInstance" }),
         conjuredFoodVisibility = BR.ByClient({ retail = BR.NONE, forever = "casterInstance" }),
         repairThreshold = 20, -- percent: the repair reminder shows below this durability
@@ -626,6 +635,7 @@ BR.defaults = {
         reagentRestedOnly = true,
         reagentDropWarning = true, -- WoW Forever
         campLightFire = true, -- WoW Forever: the camp reminder also asks for a campfire kit
+        campOfferUpgrade = false, -- WoW Forever: the camp reminder also shows while Camp Benefits is active
         ammoThresholdStacks = 1, -- hunters: the ammo reminder shows below this many stacks
         ammoThresholdShots = 20, -- other classes: the ammo reminder shows below this many shots
         groupCastMode = BR.ByClient({ retail = BR.NONE, forever = "free" }),
