@@ -13,7 +13,10 @@
 --   categories and sub-zones of each zone in the tooltip
 -- - Hours: income, expense and online time by hour of the day
 -- The period buttons right of the tabs choose the days every page covers:
--- the last 7, 30, 90 or 365 days, or everything since tracking began.
+-- the last 7, 30, 90 or 365 days, or everything since tracking began. The
+-- arrows above them move that period back and forth in time. Clicking a
+-- week, month or year of the Overview opens it day by day (a year: week by
+-- week); the arrows then move by that unit and "Back" returns.
 -- Transfers (the Warband bank) are never counted as income or expense.
 -- Money found at login has no place and no hour, so it is only part of
 -- the header, the Overview and the Categories page.
@@ -181,11 +184,23 @@ local function longDate(day)
 	return format("%d/%02d/%02d", floor(day / 10000), floor(day / 100) % 100, day % 100)
 end
 
+---Period shown by every page. from, to and latest are set by resolvePeriod().
+---@type ACAnalysisPeriod
+local period = { from = 0, to = 0, latest = true, trail = {} }
+
+---@return string range Dates of the shown period
+local function rangeText()
+	if period.from == period.to then return longDate(period.from) end
+	return format("%s - %s", longDate(period.from), longDate(period.to))
+end
+
 ---Title for the selected period.
 ---@param daysKey string? Locale key with %d for the days; nil when unused
 ---@param allKey string Locale key for all time
+---@param rangeKey string? Locale key with %s for the dates of an earlier or opened period
 ---@return string
-local function periodTitle(daysKey, allKey)
+local function periodTitle(daysKey, allKey, rangeKey)
+	if not period.latest and rangeKey then return format(L[rangeKey], rangeText()) end
 	if selectedDays ~= ALL_TIME and daysKey then return format(L[daysKey], selectedDays) end
 	return L[allKey]
 end
@@ -301,6 +316,87 @@ end)
 -----------------------------------------------------------------------
 local refresh
 
+-----------------------------------------------------------------------
+-- Period
+-----------------------------------------------------------------------
+---@return integer weekstart 1 = Sunday ... 7 = Saturday, from the classic option
+local function weekStart()
+	local addon = getAddon()
+	local profile = addon and addon.db and addon.db.profile
+	return profile and tonumber(profile.weekstart) or 1
+end
+
+---First day of the week, month or year that contains day.
+---@param unit "week"|"month"|"year"
+---@param day integer YYYYMMDD
+---@return integer day YYYYMMDD
+local function unitFirstDay(unit, day)
+	if unit == "year" then return floor(day / 10000) * 10000 + 101 end
+	if unit == "month" then return floor(day / 100) * 100 + 1 end
+	local weekday = tonumber(_G.date("%w", History.DayToTime(day))) + 1
+	return History.AddDays(day, -((weekday - weekStart()) % 7))
+end
+
+---Last day of the week, month or year that starts at first.
+---@param unit "week"|"month"|"year"
+---@param first integer YYYYMMDD
+---@return integer day YYYYMMDD
+local function unitLastDay(unit, first)
+	if unit == "week" then return History.AddDays(first, 6) end
+	-- 31 or 366 days later is always inside the next month or year.
+	local later = History.AddDays(first, unit == "month" and 31 or 366)
+	return History.AddDays(unitFirstDay(unit, later), -1)
+end
+
+---Works out the days to show and stores them in period. A period that ends
+---before the first recorded day of the scope moves forward to that day.
+---@param scope ACHistoryScope?
+---@return integer first First recorded day of the scope
+---@return integer today
+local function resolvePeriod(scope)
+	local today = History.DayKey()
+	local first = min(History:GetFirstDay(scope) or today, today)
+	if period.unit then
+		if unitLastDay(period.unit, period.unitStart) < first then
+			period.unitStart = unitFirstDay(period.unit, first)
+		end
+		period.to = min(unitLastDay(period.unit, period.unitStart), today)
+		period.from = min(period.unitStart, period.to)
+		period.latest = false
+	elseif selectedDays == ALL_TIME then
+		period.from, period.to, period.latest = first, today, true
+	else
+		local to = period.endDay or today
+		if to < first then to = History.AddDays(first, selectedDays - 1) end
+		-- No endDay: the period keeps following today, also past midnight.
+		period.latest = to >= today
+		period.endDay = not period.latest and to or nil
+		period.to = min(to, today)
+		period.from = History.AddDays(period.to, 1 - selectedDays)
+	end
+	return first, today
+end
+
+---Moves the period by its own length, or by one unit when one is opened.
+---@param direction integer -1 for earlier, 1 for later
+local function shiftPeriod(direction)
+	if period.unit then
+		if direction < 0 then
+			period.unitStart = unitFirstDay(period.unit, History.AddDays(period.unitStart, -1))
+		else
+			period.unitStart = History.AddDays(unitLastDay(period.unit, period.unitStart), 1)
+		end
+	elseif selectedDays ~= ALL_TIME then
+		period.endDay = History.AddDays(period.to, direction * selectedDays)
+	end
+end
+
+---Leaves an opened week, month or year without going back step by step.
+local function closeUnit()
+	period.unit, period.unitStart = nil, nil
+	period.trail = {}
+end
+
 ---@param name string
 ---@return Frame
 local function createPage(name)
@@ -394,7 +490,7 @@ frame.PeriodButtons = periodButtons
 
 local function updatePeriodButtons()
 	for _, button in ipairs(periodButtons) do
-		setTabSelected(button, button.days == selectedDays)
+		setTabSelected(button, not period.unit and button.days == selectedDays)
 	end
 end
 
@@ -413,7 +509,11 @@ for index, days in ipairs(PERIODS) do
 	button.index = index
 	button.days = days
 	button:SetScript("OnClick", function(self)
-		if selectedDays == self.days then return end
+		if selectedDays == self.days and not period.unit then return end
+		-- The new period ends on the same day as the one shown now.
+		if period.unit then period.endDay = period.to end
+		if self.days == ALL_TIME then period.endDay = nil end
+		closeUnit()
 		selectedDays = self.days
 		updatePeriodButtons()
 		if _G.PlaySound then _G.PlaySound(841) end
@@ -446,6 +546,104 @@ do
 		end
 	end
 end
+-- Period navigation between the character dropdown and the period buttons:
+-- arrow, dates, arrow. The dates lead back to the latest period.
+local NAV_TOP, NAV_DATE_WIDTH = -68, 144
+
+---@param self Button
+---@param caption string
+local function showNavTooltip(self, caption)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetText(caption)
+	GameTooltip:Show()
+end
+
+---Redraws after the period was changed with a click.
+local function periodChanged()
+	GameTooltip:Hide()
+	updatePeriodButtons()
+	if _G.PlaySound then _G.PlaySound(841) end
+	refresh()
+end
+
+---@param name string
+---@param art string Part of the texture names, "PrevPage" or "NextPage"
+---@param x number Left edge
+---@param direction integer
+---@param caption string
+---@return Button
+local function createArrow(name, art, x, direction, caption)
+	local button = CreateFrame("Button", FRAME_NAME..name, frame) --[[@as Button]]
+	button:SetSize(20, 20)
+	button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, NAV_TOP)
+	local texture = "Interface\\Buttons\\UI-SpellbookIcon-"..art
+	button:SetNormalTexture(texture.."-Up")
+	button:SetPushedTexture(texture.."-Down")
+	button:SetDisabledTexture(texture.."-Disabled")
+	button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	button:SetScript("OnClick", function()
+		shiftPeriod(direction)
+		periodChanged()
+	end)
+	button:SetScript("OnEnter", function(self) showNavTooltip(self, caption) end)
+	button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return button
+end
+
+frame.NextButton = createArrow("NextButton", "NextPage", CONTENT_RIGHT - 15, 1, L["Next period"])
+frame.PrevButton = createArrow("PrevButton", "PrevPage", CONTENT_RIGHT - 45 - NAV_DATE_WIDTH, -1, L["Previous period"])
+
+frame.DateButton = CreateFrame("Button", FRAME_NAME.."DateButton", frame) --[[@as Button]]
+frame.DateButton:SetSize(NAV_DATE_WIDTH, 20)
+frame.DateButton:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_RIGHT - 20 - NAV_DATE_WIDTH, NAV_TOP)
+frame.DateButton:SetNormalFontObject("GameFontHighlightSmall")
+frame.DateButton:SetHighlightFontObject("GameFontNormalSmall")
+frame.DateButton:SetScript("OnClick", function()
+	if period.latest then return end
+	closeUnit()
+	period.endDay = nil
+	periodChanged()
+end)
+frame.DateButton:SetScript("OnEnter", function(self)
+	if not period.latest then showNavTooltip(self, L["Click to return to the latest period."]) end
+end)
+frame.DateButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+frame.BackButton = actionButton(FRAME_NAME.."BackButton", _G.BACK or "Back", "TOPRIGHT", _G[FRAME_NAME.."GoldButton"], "TOPLEFT", 2, function()
+	local previous = table.remove(period.trail)
+	if not previous then return end
+	period.unit, period.unitStart = previous.unit, previous.unitStart
+	periodChanged()
+end)
+frame.BackButton:Hide()
+
+---Opens one week, month or year of the Overview.
+---@param unit "week"|"month"|"year"
+---@param first integer YYYYMMDD, first day of the unit
+local function openUnit(unit, first)
+	period.trail[#period.trail + 1] = { unit = period.unit, unitStart = period.unitStart }
+	period.unit, period.unitStart = unit, first
+	periodChanged()
+end
+
+---@param first integer First recorded day of the scope
+---@param today integer
+local function updateNavigation(first, today)
+	local movable = period.unit ~= nil or selectedDays ~= ALL_TIME
+	frame.PrevButton:SetEnabled(movable and period.from > first)
+	frame.NextButton:SetEnabled(movable and period.to < today)
+	frame.DateButton:SetText(rangeText())
+	frame.BackButton:SetShown(#period.trail > 0)
+end
+
+---@param shown boolean
+local function showNavigation(shown)
+	frame.PrevButton:SetShown(shown)
+	frame.NextButton:SetShown(shown)
+	frame.DateButton:SetShown(shown)
+	if not shown then frame.BackButton:Hide() end
+end
+
 -- Bottom edge of the tab row.
 local tabLine = frame:CreateTexture(nil, "ARTWORK")
 tabLine:SetHeight(1)
@@ -601,9 +799,9 @@ local LABEL_STEPS = {
 	year = { 1, 2, 5, 10 },
 }
 local FLOW_TITLES = {
-	day = { "Daily income and expense (last %d days)", "Daily income and expense (all time)" },
-	week = { "Weekly income and expense (last %d days)", "Weekly income and expense (all time)" },
-	-- The period buttons never need months or years for a fixed number of days.
+	day = { "Daily income and expense (last %d days)", "Daily income and expense (all time)", "Daily income and expense (%s)" },
+	week = { "Weekly income and expense (last %d days)", "Weekly income and expense (all time)", "Weekly income and expense (%s)" },
+	-- Only all time is long enough for months or years.
 	month = { nil, "Monthly income and expense (all time)" },
 	year = { nil, "Yearly income and expense (all time)" },
 }
@@ -637,7 +835,18 @@ local function showDayTooltip(self)
 				or L["No record in this period; the last known balance is shown."], 0.6, 0.6, 0.6, true)
 		end
 	end
+	if data.unit ~= "day" and not data.noData then
+		GameTooltip:AddLine(L["Click to view this period in detail."], 0.25, 0.80, 0.30, true)
+	end
 	GameTooltip:Show()
+end
+
+---@param self ACAnalysisHit
+---@param button string
+local function onSlotClick(self, button)
+	local data = slots[self.index].data
+	if button ~= "LeftButton" or not data or data.noData or data.unit == "day" then return end
+	openUnit(data.unit, data.unitStart)
 end
 
 ---Regions of one bar slot, created on first use.
@@ -659,6 +868,7 @@ local function getSlot(i)
 	end
 	slot.dateText = balancePlot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	slot.hit = createHoverColumn(overview, flowPlot, balancePlot, 0, 1, i, showDayTooltip)
+	slot.hit:SetScript("OnMouseUp", onSlotClick)
 	slots[i] = slot
 	return slot
 end
@@ -709,13 +919,6 @@ local function overviewUnit(dayCount)
 	return "year"
 end
 
----@return integer weekstart 1 = Sunday ... 7 = Saturday, from the classic option
-local function weekStart()
-	local addon = getAddon()
-	local profile = addon and addon.db and addon.db.profile
-	return profile and tonumber(profile.weekstart) or 1
-end
-
 ---Points of the Overview: one per day, or one per week, month or year.
 ---@param flows ACHistoryDailyPoint[]
 ---@param balances ACHistoryBalanceSeries
@@ -736,14 +939,14 @@ local function overviewPoints(flows, balances, unit)
 				local group = groups[g]
 				point = {
 					day = p.day, income = group.income, expense = group.expense, net = group.net,
-					noData = group.noData, carried = false,
+					noData = group.noData, carried = false, unit = unit, unitStart = group.day,
 				}
 				points[g] = point
 			end
 		else
 			point = {
 				day = p.day, income = p.income, expense = p.expense, net = p.net,
-				noData = p.noData, carried = false,
+				noData = p.noData, carried = false, unit = unit, unitStart = p.day,
 			}
 			points[i] = point
 		end
@@ -774,8 +977,8 @@ end
 local function drawOverview(flows, balances)
 	local unit = overviewUnit(#flows)
 	local titles = FLOW_TITLES[unit]
-	flowTitle:SetText(periodTitle(titles[1], titles[2]))
-	balanceTitle:SetText(periodTitle("Balance (last %d days)", "Balance (all time)"))
+	flowTitle:SetText(periodTitle(titles[1], titles[2], titles[3]))
+	balanceTitle:SetText(periodTitle("Balance (last %d days)", "Balance (all time)", "Balance (%s)"))
 
 	local points = overviewPoints(flows, balances, unit)
 	local count = #points
@@ -1171,8 +1374,8 @@ end
 
 ---@param hours ACHistoryHour[] Index 0-23
 local function drawHours(hours)
-	hourFlowTitle:SetText(periodTitle("Income and expense by hour (last %d days)", "Income and expense by hour (all time)"))
-	hourOnlineTitle:SetText(periodTitle("Online time by hour (last %d days)", "Online time by hour (all time)"))
+	hourFlowTitle:SetText(periodTitle("Income and expense by hour (last %d days)", "Income and expense by hour (all time)", "Income and expense by hour (%s)"))
+	hourOnlineTitle:SetText(periodTitle("Online time by hour (last %d days)", "Online time by hour (all time)", "Online time by hour (%s)"))
 	local flowMax, onlineMax = 0, 0
 	for hour = 0, HOURS - 1 do
 		local h = hours[hour]
@@ -1275,6 +1478,7 @@ refresh = function()
 	local hasData = db and next(db.chars) ~= nil
 	frame.EmptyText:SetShown(not hasData)
 	for index, page in ipairs(pages) do page:SetShown(hasData and index == selectedPage) end
+	showNavigation(hasData and true or false)
 	if not hasData then
 		frame.IncomeValue:SetText("")
 		frame.ExpenseValue:SetText("")
@@ -1285,41 +1489,41 @@ refresh = function()
 	end
 
 	local scope = currentScope()
-	local today = History.DayKey()
-	local fromDay
-	if selectedDays == ALL_TIME then
-		fromDay = min(History:GetFirstDay(scope) or today, today)
-	else
-		fromDay = History.AddDays(today, 1 - selectedDays)
-	end
-	local totals, summary = History:GetTotals(scope, fromDay, today)
-	local balances = History:GetBalanceSeries(scope, fromDay, today)
+	local first, today = resolvePeriod(scope)
+	updateNavigation(first, today)
+	local fromDay, toDay = period.from, period.to
+	local totals, summary = History:GetTotals(scope, fromDay, toDay)
+	local balances = History:GetBalanceSeries(scope, fromDay, toDay)
 	frame.IncomeValue:SetText(money(summary.income))
 	frame.ExpenseValue:SetText(money(summary.expense))
 	frame.NetValue:SetText(money(summary.net))
-	if selectedDays == ALL_TIME then
+	if selectedDays == ALL_TIME and not period.unit then
 		-- Nothing comes before the first day, so compare with the first known balance.
-		local first
+		local firstBalance
 		for _, point in ipairs(balances.total) do
 			if point.bal then
-				first = point.bal
+				firstBalance = point.bal
 				break
 			end
 		end
-		frame.OpeningValue:SetText(format(L["Start of tracking: %s"], money(first)))
+		frame.OpeningValue:SetText(format(L["Start of tracking: %s"], money(firstBalance)))
 	else
-		frame.OpeningValue:SetText(format(L["%d days ago: %s"], selectedDays, money(balances.opening)))
+		frame.OpeningValue:SetText(format(L["Opening balance: %s"], money(balances.opening)))
 	end
-	frame.BalanceValue:SetText(format(L["Balance: %s"], money(balances.closing)))
+	if toDay < today then
+		frame.BalanceValue:SetText(format(L["Balance (%s): %s"], shortDate(toDay), money(balances.closing)))
+	else
+		frame.BalanceValue:SetText(format(L["Balance: %s"], money(balances.closing)))
+	end
 
 	if selectedPage == PAGE_OVERVIEW then
-		drawOverview(History:GetDailySeries(scope, fromDay, today), balances)
+		drawOverview(History:GetDailySeries(scope, fromDay, toDay), balances)
 	elseif selectedPage == PAGE_CATEGORIES then
 		drawCategories(totals, summary)
 	elseif selectedPage == PAGE_ZONES then
-		drawZones(History:GetLocationTotals(scope, fromDay, today), summary)
+		drawZones(History:GetLocationTotals(scope, fromDay, toDay), summary)
 	elseif selectedPage == PAGE_HOURS then
-		drawHours(History:GetHourlyTotals(scope, fromDay, today))
+		drawHours(History:GetHourlyTotals(scope, fromDay, toDay))
 	end
 end
 

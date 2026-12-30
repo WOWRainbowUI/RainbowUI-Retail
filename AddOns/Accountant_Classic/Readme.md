@@ -20,6 +20,7 @@ Accountant Classic supports Retail, WoW Forever, Classic Era, Burning Crusade Cl
 *   Switch quickly between characters to review their financial history, or compare all characters on the All Chars tab.
 *   Store character data separately by realm, including characters with the same name on different realms.
 *   Click a category row to open the zone breakdown and see in which zones and sub-zones you earned or spent that money.
+*   Open the analysis window (`/accountant analysis`) for charts and rankings of your income, expenses, and balance. Browse earlier 7, 30, 90, or 365 day periods, and click a week or month to see it day by day.
 *   Track currencies with the Currency Tracker: income and outgoing by source and period, for every character.
 *   Use an optional floating money frame to monitor your current money in real time.
 *   Show your money or session income on the minimap button tooltip and on LDB displays such as Titan Panel or ChocolateBar.
