@@ -6,6 +6,16 @@
 
 ## Revision History
 
+### v2.34.00 (Dec. 30, 2026)
+
+- New feature: Analysis window, browse earlier periods
+  - Arrows next to the dates move the 7, 30, 90 or 365 day period back and forth by its own length, e.g. from 12/23 - 12/29 to 12/16 - 12/22. Every page follows. Click the dates to return to the latest period
+  - Click a week or month bar on the Overview to see it day by day (a year bar is shown week by week first). The arrows then move by week, month or year, and the Back button returns to the longer period
+  - Changing the number of days keeps the last day of the shown period
+- Enhancement
+  - Analysis window: the balance is now compared with the "Opening balance" of the period instead of "N days ago", and an earlier period shows the date of its closing balance
+  - New strings translated in all supported languages
+
 ### v2.33.01 (Dec. 19, 2026)
 
 - Enhancement
