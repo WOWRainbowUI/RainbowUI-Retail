@@ -21,13 +21,25 @@ end
 
 local families = {}
 local familyCount = 0
-local loadCheck
+local fontLoaders = {}
 
-local function FileLoads(file, size, flags)
-    if not loadCheck then
-        loadCheck = CreateFrame("Frame"):CreateFontString()
+function BBF.LoadFont(file, flags)
+    local key = file .. flags
+    local text = fontLoaders[key]
+    if not text then
+        local font = CreateFont("BBFNameFontLoader" .. key)
+        font:SetFont(file, 10, flags)
+        text = UIParent:CreateFontString()
+        text:SetFontObject(font)
+        fontLoaders[key] = text
     end
-    return loadCheck:SetFont(file, size, flags)
+    return text:SetFont(file, 10, flags)
+end
+
+function BBF.SetFont(fontString, file, size, flags)
+    flags = flags or ""
+    BBF.LoadFont(file, flags)
+    return fontString:SetFont(file, size, flags)
 end
 
 local function FindFamily(file, flags, size, shadow)
@@ -104,7 +116,7 @@ function BBF.SetNameFont(fontString, file, size, flags)
     local shadow = sx .. "," .. sy .. "," .. sr .. "," .. sg .. "," .. sb .. "," .. sa
     local family = FindFamily(file, flags, size, shadow)
     if not family then
-        if not FileLoads(file, size, flags) then return false end
+        if not BBF.LoadFont(file, flags) then return false end
         family = CreateFamily(file, flags, size, shadow, sx, sy, sr, sg, sb, sa)
     end
     if fontString:GetFontObject() ~= family then
@@ -165,4 +177,96 @@ function BBF.SetFontShadow(fontString, key)
     else
         fontString:SetShadowOffset(0, 0)
     end
+end
+
+function BBF.FontPath(name)
+    local LSM = LibStub("LibSharedMedia-3.0")
+    return name and LSM:Fetch(LSM.MediaType.FONT, name)
+end
+
+local function OriginalFont(fontString)
+    local og = fontString.bbfOgFont
+    if not og then
+        local file, size, flags = BBF.GetNameFont(fontString)
+        if fontString.bbfFitSize then
+            size = fontString.bbfOgNameFont[2]
+        end
+        local levelBase = fontString.bbfLevelBaseFont
+        if levelBase and levelBase[1] then
+            file, flags = levelBase[1], levelBase[2]
+        end
+        og = { file, size, flags or "" }
+        fontString.bbfOgFont = og
+    end
+    return og
+end
+
+function BBF.ResolveFont(fontString, file, size, flags)
+    local og = OriginalFont(fontString)
+    local db = BetterBlizzFramesDB
+    if not file and db.changeAllFontsIngame then
+        file = BBF.FontPath(db.allIngameFont)
+    end
+    return file or og[1], size or og[2], BBF.FontFlags(flags or og[3])
+end
+
+function BBF.ApplyFont(fontString, file, size, flags, shadow)
+    BBF.SetFontShadow(fontString, shadow)
+    BBF.SetFont(fontString, BBF.ResolveFont(fontString, file, size, flags))
+end
+
+function BBF.ApplyNameFont(fontString, file, size, flags, shadow)
+    BBF.SetFontShadow(fontString, shadow)
+    return BBF.SetNameFont(fontString, BBF.ResolveFont(fontString, file, size, flags))
+end
+
+function BBF.UpdateOriginalFontSize(fontString)
+    local og = fontString.bbfOgFont
+    if og then
+        local _, size = fontString:GetFont()
+        og[2] = size
+    end
+end
+
+function BBF.MigrateFontDefaults(chargeSize)
+    local db = BetterBlizzFramesDB
+    if db.fontDefaultsFix then return end
+    db.fontDefaultsFix = true
+
+    local font = LibStub("LibSharedMedia-3.0"):GetDefault("font")
+    local function Keep(enabledKey, values)
+        if not db[enabledKey] then return end
+        for key, value in pairs(values) do
+            if db[key] == nil then
+                db[key] = value
+            end
+        end
+    end
+
+    if db.changeUnitFrameValueFont and not db.unitFrameValueFont then
+        db.bigDebuffsSkipFont = font
+    end
+    Keep("changeUnitFrameFont", {
+        unitFrameFont = font,
+        unitFrameFontSize = 10,
+        unitFrameFontOutline = "OUTLINE",
+    })
+    Keep("changeUnitFrameValueFont", {
+        unitFrameValueFont = font,
+        unitFrameValueFontSize = 10,
+    })
+    Keep("changePartyFrameFont", {
+        partyFrameFont = font,
+        partyFrameFontSize = 10,
+        partyFrameStatusFontSize = 10,
+        partyFrameFontOutline = "OUTLINE",
+    })
+    Keep("changeActionBarFont", {
+        actionBarFont = font,
+        actionBarFontSize = 10,
+        actionBarKeyFontSize = 10,
+        actionBarChargeFontSize = chargeSize,
+        actionBarFontOutline = "OUTLINE",
+        actionBarKeyFontOutline = "OUTLINE",
+    })
 end

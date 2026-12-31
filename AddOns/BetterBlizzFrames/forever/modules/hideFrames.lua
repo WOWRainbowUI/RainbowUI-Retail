@@ -18,8 +18,6 @@ end
 local hookedChatButtons = false
 local hookedChatBackground = false
 local originalResourceParent
-local originalBossFrameParent
-local bossFrameHooked
 local originalStanceParent
 local iconMouseOver = false -- flag to indicate if any LibDBIcon is currently moused over
 local minimapButtonsHooked = false
@@ -346,47 +344,6 @@ function BBF.UpdateBagsBar()
     end
 end
 
-local function ApplyCompactAggroHighlight(frame)
-    if not frame or frame:IsForbidden() then return end
-    if BetterBlizzFramesDB.hidePartyAggroHighlight then
-        frame.aggroHighlight:SetAlpha(0)
-        frame.bbfAggroHidden = true
-    elseif frame.bbfAggroHidden then
-        frame.aggroHighlight:SetAlpha(1)
-        frame.bbfAggroHidden = nil
-    end
-end
-
-local partyFlashHidden
-function BBF.UpdatePartyAggroHighlight()
-    local hide = BetterBlizzFramesDB.hidePartyAggroHighlight
-    if hide and not BBF.compactAggroHooked then
-        hooksecurefunc("CompactUnitFrame_UpdateAggroHighlight", ApplyCompactAggroHighlight)
-        BBF.compactAggroHooked = true
-    end
-    for i = 1, 5 do
-        ApplyCompactAggroHighlight(_G["CompactPartyFrameMember" .. i])
-    end
-    for i = 1, 40 do
-        ApplyCompactAggroHighlight(_G["CompactRaidFrame" .. i])
-    end
-    for group = 1, 8 do
-        for member = 1, 5 do
-            ApplyCompactAggroHighlight(_G["CompactRaidGroup" .. group .. "Member" .. member])
-        end
-    end
-    if hide and not BBF.partyFlashHooked then
-        hooksecurefunc(PartyFrame, "InitializePartyMemberFrames", BBF.UpdatePartyAggroHighlight)
-        BBF.partyFlashHooked = true
-    end
-    if hide or partyFlashHidden then
-        for member in PartyFrame.PartyMemberFramePool:EnumerateActive() do
-            member.Flash:SetAlpha(hide and 0 or 1)
-        end
-        partyFlashHidden = hide or nil
-    end
-end
-
 local partyAurasHooked
 
 local function ApplyPartyAurasHidden()
@@ -510,20 +467,7 @@ function BBF.HideFrames()
             PetHitIndicator:SetParent(hiddenFrame)
         end
 
-        if BetterBlizzFramesDB.hideBossFrames then
-            if not bossFrameHooked then
-                hooksecurefunc(BossTargetFrameContainer, "UpdateShownState", function(self)
-                    self:SetAlpha(0)
-                    if InCombatLockdown() then return end
-                    self:SetScaleBase(0.0001)
-                end)
-                BossTargetFrameContainer:SetAlpha(0)
-                BossTargetFrameContainer:SetMouseClickEnabled(false)
-                BossTargetFrameContainer:EnableMouse(false)
-                BossTargetFrameContainer:SetScaleBase(0.0001)
-                bossFrameHooked = true
-            end
-        end
+        BBF.HideBossFramesCaller()
 
         -- Player Combat Icon
         BBF.UpdatePlayerCombatIcon()

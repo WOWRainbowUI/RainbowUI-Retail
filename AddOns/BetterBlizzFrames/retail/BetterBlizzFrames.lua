@@ -797,6 +797,18 @@ local defaultSettings = {
     buffDurationFontShadow = true,
     useSlugFonts = false,
     changeBuffDurationFont = false,
+    cdFinishEffect = false,
+    cdFinishEffectType = "pulse",
+    cdFinishEffectMinDuration = 4,
+    cdFinishEffectScale = 1,
+    cdFinishEffectSpeed = 1,
+    cdFinishEffectUseColor = false,
+    cdFinishEffectColor = {1, 1, 1, 1},
+    cdFinishEffectSolid = false,
+    cdFinishEffectLongAlert = false,
+    cdFinishEffectLongAlertMinutes = 5,
+    actionBarStackTextColor = false,
+    actionBarStackTextColorRGB = {1, 0.82, 0, 1},
     actionBarCDTextColor = false,
     actionBarCDTextBaseColor = {1, 1, 0.1, 1},
     actionBarCDTextLowColor = {1, 0.1, 0.1, 1},
@@ -813,6 +825,17 @@ local defaultSettings = {
     cdmCDTextMilliseconds = true,
     cdmHideSwipe = false,
     cdmDarkSwipe = false,
+    finishEffectShared = true,
+    cdmFinishEffect = false,
+    cdmFinishEffectType = "pulse",
+    cdmFinishEffectMinDuration = 4,
+    cdmFinishEffectScale = 1,
+    cdmFinishEffectSpeed = 1,
+    cdmFinishEffectUseColor = false,
+    cdmFinishEffectColor = {1, 1, 1, 1},
+    cdmFinishEffectSolid = false,
+    cdmFinishEffectLongAlert = false,
+    cdmFinishEffectLongAlertMinutes = 5,
 
     -- Custom Healthbar Colors
     customHealthbarColors = false,
@@ -6291,6 +6314,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
             end
             BetterBlizzFramesDB.fontSizeNumFix = true
         end
+        BBF.MigrateFontDefaults(14)
         BBF.InitRacialIndicatorRaces()
         if BetterBlizzFramesDB.centerNames or BetterBlizzFramesDB.mirroredNames then
             BetterBlizzFramesDB.moveNames = true
@@ -6378,8 +6402,11 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.ActionBarCooldownFont()
             BBF.BuffDurationFont()
             BBF.ActionBarCooldownTextColor()
+            BBF.ActionBarStackTextColor()
+            BBF.CDFinishEffect()
             BBF.CDMCooldownTextColor()
             BBF.CDMSwipe()
+            BBF.CDMFinishEffect()
             BBF.CDMFonts()
             BBF.HookStatusBarText()
             BBF.UnitFrameBackgroundTexture()
