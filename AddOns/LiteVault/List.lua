@@ -839,6 +839,34 @@ function lv.InitList(parent, window)
         test:SetScript("OnClick", function() lv.LevelUpVoice.Test() end)
         lv.levelUpVoiceCB, lv.levelUpVoiceDesc, lv.levelUpVoiceTestBtn = check, desc, test
     end
+    do
+        local check = CreateOptionCheckButton(optionsContent)
+        check.Text:SetText(L["OPTION_ENABLE_LEVEL_UP_SCREENSHOT"])
+        check.Text:SetJustifyH("LEFT")
+        check.Text:SetJustifyV("TOP")
+        check:SetScript("OnClick", function(self)
+            LiteVaultDB.disableLevelUpScreenshot = not self:GetChecked()
+        end)
+        local desc = optionsContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        desc:SetText(L["OPTION_ENABLE_LEVEL_UP_SCREENSHOT_DESC"])
+        desc:SetJustifyH("LEFT")
+        desc:SetJustifyV("TOP")
+        lv.levelUpScreenshotCB, lv.levelUpScreenshotDesc = check, desc
+    end
+    do
+        local check = CreateOptionCheckButton(optionsContent)
+        check.Text:SetText(L["OPTION_ENABLE_LEVEL_UP_EMOTE"])
+        check.Text:SetJustifyH("LEFT")
+        check.Text:SetJustifyV("TOP")
+        check:SetScript("OnClick", function(self)
+            LiteVaultDB.enableLevelUpEmote = self:GetChecked() and true or false
+        end)
+        local desc = optionsContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        desc:SetText(L["OPTION_ENABLE_LEVEL_UP_EMOTE_DESC"])
+        desc:SetJustifyH("LEFT")
+        desc:SetJustifyV("TOP")
+        lv.levelUpEmoteCB, lv.levelUpEmoteDesc = check, desc
+    end
 
     OptionsPanel:HookScript("OnShow", function()
         if LiteVaultDB then
@@ -859,6 +887,8 @@ function lv.InitList(parent, window)
             calendarProfitHighlightsCB:SetChecked(not LiteVaultDB.disableCalendarProfitHighlights)
             classArtCB:SetChecked(not LiteVaultDB.disableClassArt)
             lv.levelUpVoiceCB:SetChecked(not LiteVaultDB.disableLevelUpVoice)
+            lv.levelUpScreenshotCB:SetChecked(not LiteVaultDB.disableLevelUpScreenshot)
+            lv.levelUpEmoteCB:SetChecked(lv.LevelUpVoice.IsEmoteEnabled())
         end
     end)
 
@@ -976,6 +1006,8 @@ function lv.InitList(parent, window)
         { id = "calendarHighlights", checkbox = calendarProfitHighlightsCB, desc = calendarProfitHighlightsDesc },
         { id = "classArt", checkbox = classArtCB, desc = classArtDesc },
         { id = "levelUpVoice", checkbox = lv.levelUpVoiceCB, desc = lv.levelUpVoiceDesc, button = lv.levelUpVoiceTestBtn },
+        { id = "levelUpScreenshot", checkbox = lv.levelUpScreenshotCB, desc = lv.levelUpScreenshotDesc },
+        { id = "levelUpEmote", checkbox = lv.levelUpEmoteCB, desc = lv.levelUpEmoteDesc },
     }
 
     -- UI/OptionsModern.lua lays out and styles these widgets.
@@ -1586,6 +1618,7 @@ local function ApplyCardStyle(r, data, cc)
     -- parts (Forever/Window.lua).
     if lv.StyleForeverCard then lv.StyleForeverCard(r, data, cc) end
     lv.StyleCardArt(r, data) -- UI/CardArt.lua
+    if lv.StyleLevelHistory then lv.StyleLevelHistory(r, data) end -- Modules/LevelHistory.lua
 
     -- Raids, Currency and Actions: one joined control of icon segments at the
     -- bottom right.

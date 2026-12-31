@@ -1,5 +1,26 @@
 # LiteVault Changelog
 
+## Retail 12.1.7.4 / WoW Forever 1.60.1.3 (2026-12-30)
+
+### Retail and WoW Forever
+
+- Level-up emote: tells players near you, such as "Dragon reached level 14 in 32 min
+  (LiteVault)". The game only allows this on a key press or a click in the world, so it
+  goes out with your next one. "Enable Level-Up Emote" in Options, under Game, is on by
+  default on WoW Forever and off on Retail.
+- Level-up screenshot: takes a screenshot each time you level up, with the banner in it.
+  Turn it off with "Enable Level-Up Screenshot" in Options, under Game.
+- Level times: LiteVault now saves how long each level takes. Hover over the level on a
+  character card (WoW Forever) or the portrait (Retail) to see the last ten and the
+  average. Levels gained before this update are not included.
+- The level-up Test button also shows you the emote, in your own chat only.
+- Fixed: gold mailed between your own characters no longer counts as profit or as an
+  expense. Only the postage does. Matching older mail is corrected too.
+
+### WoW Forever
+
+- A "!" beside the rested XP of your other characters shows when they are fully rested.
+
 ## Retail 12.1.7.3 / WoW Forever 1.60.1.2 (2026-12-28)
 
 ### Retail and WoW Forever
