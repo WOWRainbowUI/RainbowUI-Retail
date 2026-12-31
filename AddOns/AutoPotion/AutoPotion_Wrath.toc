@@ -1,5 +1,5 @@
 ## Interface: 30405
-## Version: 4.2.5
+## Version: 4.3.0
 ## Title: Auto Potion
 ## Author: ollidiemaus
 ## Notes: Updates the Macro AutoPotion to use either Healthstone or the highest Potion found in Bags 
@@ -45,6 +45,7 @@ Core/Potions/Cata.lua
 Core/Potions/Mists.lua
 Core/Potions/Forever.lua
 Core/Bandages.lua
+Core/BandageSpell.lua
 Core/Bandages/Retail.lua
 Core/Bandages/Classic.lua
 Core/Bandages/TBC.lua
@@ -69,6 +70,7 @@ Core/Drink/Wrath.lua
 Core/Drink/Cata.lua
 Core/Drink/Mists.lua
 Core/Drink/Forever.lua
+Core/OlderFood.lua
 Core/ManaPotions.lua
 Core/ManaPotions/Retail.lua
 Core/ManaPotions/Classic.lua
