@@ -4,6 +4,7 @@
 ## RequiredDeps: Details
 ## SavedVariables: Details_StreamerDB
 ## IconTexture: Interface\AddOns\Details\images\minimap
+
 ## X-Wago-ID: VBNB9MGx
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r Details! 戰鬥統計-直播工具

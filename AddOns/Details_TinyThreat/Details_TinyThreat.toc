@@ -4,6 +4,7 @@
 ## RequiredDeps: Details
 ## OptionalDeps: Ace3
 ## IconTexture: Interface\AddOns\Details\images\minimap
+
 ## X-Wago-ID: Rn6VJW6d
 
 ## Title-zhTW: |cffFF2D2D[戰鬥]|r Details! 戰鬥統計-仇恨值

@@ -933,28 +933,33 @@
 	end --end of leaving combat function
 
 	if detailsFramework.IsAddonApocalypseWow() then
-		local getSegment = C_DamageMeter.GetCombatSessionFromType
-		local serverInCombat = false
-		C_Timer.NewTicker(0, function()
-			for i = 0, 1 do
-				local thisSegment = getSegment(i, 0)
-				if thisSegment then
-					if issecretvalue(thisSegment.combatSources[1] and thisSegment.combatSources[1].name) then
-						if not serverInCombat then
-							Details:SendEvent("SERVER_COMBAT_STARTED")
-						end
-						serverInCombat = true
-						Details222.Apocalypse.ServerInCombat = true
-					else
-						if serverInCombat then
-							Details:SendEvent("SERVER_COMBAT_ENDED")
-						end
-						serverInCombat = false
-						Details222.Apocalypse.ServerInCombat = false
-					end
-				end
-			end
-		end)
+		local combatTestFrame = CreateFrame("frame")
+
+        combatTestFrame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+
+        local meterRestrictionTypes = { -- Restrictions that can effect the meter data being secret.
+            [Enum.AddOnRestrictionType.Combat] = true
+        }
+
+        local activeMeterRestrictions = {}
+
+        combatTestFrame:SetScript("OnEvent", function(self, event, type, state)
+            if meterRestrictionTypes[type] then
+                if state > 0 then -- State is activating or active
+                    if not next(activeMeterRestrictions) then
+                        Details:SendEvent("SERVER_COMBAT_STARTED")
+                    end
+                    activeMeterRestrictions[type] = true
+                    Details222.Apocalypse.ServerInCombat = true
+                else
+                    activeMeterRestrictions[type] = nil
+                    if not next(activeMeterRestrictions) then
+                        Details:SendEvent("SERVER_COMBAT_ENDED")
+                        Details222.Apocalypse.ServerInCombat = false
+                    end
+                end
+            end
+        end)
 	end
 
 	--~arena
