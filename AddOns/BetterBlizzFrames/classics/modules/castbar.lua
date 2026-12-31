@@ -580,7 +580,7 @@ local function StyleCastBarTimer(bar, key, timer)
     local size, xPos = party and 12 or 13, party and 5 or 3
     local yPos = party and 0 or key == "playerCastBarTimer" and 2 or -1
     local fontPath = db.changeAllFontsIngame and BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.allIngameFont) or "Fonts\\FRIZQT__.TTF"
-    timer:SetFont(fontPath, db[key .. "Size"] or size, "OUTLINE")
+    BBF.SetFont(timer, fontPath, db[key .. "Size"] or size, "OUTLINE")
     timer:SetWidth(0)
     timer:ClearAllPoints()
     timer:SetPoint(db[key .. "Anchor"] or "LEFT", bar, db[key .. "RelativeAnchor"] or "RIGHT",
@@ -1158,20 +1158,16 @@ function BBF.ChangeCastbarSizes()
     end
 
     if BetterBlizzFramesDB.changeUnitFrameFont then
-        local fontName = BetterBlizzFramesDB.unitFrameFont
-        local fontPath = BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, fontName)
-        local outline = BBF.FontFlags(BetterBlizzFramesDB.unitFrameFontOutline or "OUTLINE")
+        local fontPath = BBF.FontPath(BetterBlizzFramesDB.unitFrameFont)
+        local outline = BetterBlizzFramesDB.unitFrameFontOutline
         local shadow = "unitFrameFontShadow"
         local _, size, _ = TargetFrameSpellBar.Text:GetFont()
-        BBF.SetFontShadow(TargetFrameSpellBar.Text, shadow)
-        TargetFrameSpellBar.Text:SetFont(fontPath, size, outline)
+        BBF.ApplyFont(TargetFrameSpellBar.Text, fontPath, size, outline, shadow)
         if FocusFrameSpellBar then
-            BBF.SetFontShadow(FocusFrameSpellBar.Text, shadow)
-            FocusFrameSpellBar.Text:SetFont(fontPath, size, outline)
+            BBF.ApplyFont(FocusFrameSpellBar.Text, fontPath, size, outline, shadow)
         end
         local _, size, _ = CastingBarFrame.Text:GetFont()
-        BBF.SetFontShadow(CastingBarFrame.Text, shadow)
-        CastingBarFrame.Text:SetFont(fontPath, size, outline)
+        BBF.ApplyFont(CastingBarFrame.Text, fontPath, size, outline, shadow)
     end
 end
 

@@ -243,13 +243,13 @@ local function ApplyTimerStyle(cooldown)
         end
         if base[1] and base[2] then
             local useValueFont = not db.bigDebuffsFont and db.changeUnitFrameValueFont
-            local fontName = db.bigDebuffsFont or (useValueFont and db.unitFrameValueFont)
+            local fontName = db.bigDebuffsFont or (useValueFont and db.unitFrameValueFont ~= db.bigDebuffsSkipFont and db.unitFrameValueFont)
             local font = fontName and LibStub("LibSharedMedia-3.0"):Fetch("font", fontName, true) or base[1]
             local flags = useValueFont and BBF.FontFlags(db.unitFrameValueFontOutline or "OUTLINE") or base[3]
             if useValueFont then
                 BBF.SetFontShadow(text, "unitFrameValueFontShadow")
             end
-            text:SetFont(font, base[2] * TEXT_SIZE_BASE * (db.bigDebuffsTextScale or 1), flags)
+            BBF.SetFont(text, font, base[2] * TEXT_SIZE_BASE * (db.bigDebuffsTextScale or 1), flags)
         end
     end
 end

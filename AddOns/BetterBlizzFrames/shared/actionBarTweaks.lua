@@ -27,7 +27,7 @@ local dominosGroups = {
     { "MultiBar7ActionButton", 12 },
 }
 
-local function ForEachButton(func)
+function BBF.ForEachActionButton(func)
     for _, group in ipairs(buttonGroups) do
         for i = 1, group[2] do
             local button = _G[group[1] .. i]
@@ -183,7 +183,7 @@ function BBF.ActionBarRangeColor()
     end
 
     if rangeOn then
-        ForEachButton(SyncActionRange)
+        BBF.ForEachActionButton(SyncActionRange)
     end
 
     BBF.RefreshInterruptIconRange()
@@ -236,7 +236,7 @@ local function SyncCountdownFont(button)
     if not source or not target then return end
     local font, size, flags = source:GetFont()
     if font then
-        target:SetFont(font, size, flags)
+        BBF.SetFont(target, font, size, flags)
     end
     target:SetScale(source:GetScale())
 end
@@ -443,7 +443,7 @@ function BBF.ActionBarCooldownTextColor()
         db.actionBarCDTextHighColor or { 1, 1, 1, 1 }
     )
     cdTextPending = nil
-    ForEachButton(StyleButton)
+    BBF.ForEachActionButton(StyleButton)
     StyleHookButtons()
     StyleLabButtons()
     if labFrame then labFrame:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN") end
@@ -459,6 +459,60 @@ function BBF.ActionBarCooldownTextColor()
         combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
     elseif combatFrame then
         combatFrame:UnregisterAllEvents()
+    end
+end
+
+local stackColorOn, stackLabHooked
+local stackTexts = {}
+local stackLabOwner = {}
+
+local function ApplyStackColor(text)
+    local color = stackColorOn and BetterBlizzFramesDB.actionBarStackTextColorRGB or text.bbfStackBase
+    text.bbfStackColored = stackColorOn
+    text.bbfStackBusy = true
+    text:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+    text.bbfStackBusy = nil
+end
+
+local function OnStackColorSet(text, r, g, b, a)
+    if text.bbfStackBusy then return end
+    text.bbfStackBase = { r, g, b, a }
+    if stackColorOn then ApplyStackColor(text) end
+end
+
+local function TrackStackText(button)
+    local text = button.Count
+    if not text or text.bbfStackBase then return end
+    text.bbfStackBase = { BBF.ReadColor(text, true) }
+    stackTexts[#stackTexts + 1] = text
+    hooksecurefunc(text, "SetVertexColor", OnStackColorSet)
+    hooksecurefunc(text, "SetTextColor", OnStackColorSet)
+    ApplyStackColor(text)
+end
+
+local function TrackLabStackTexts()
+    local LAB = LibStub("LibActionButton-1.0", true)
+    if not LAB then return end
+    for button in pairs(LAB:GetAllButtons()) do
+        TrackStackText(button)
+    end
+    if stackLabHooked then return end
+    stackLabHooked = true
+    LAB.RegisterCallback(stackLabOwner, "OnButtonUpdate", function(_, button)
+        if stackColorOn then TrackStackText(button) end
+    end)
+end
+
+function BBF.ActionBarStackTextColor()
+    local enabled = BetterBlizzFramesDB.actionBarStackTextColor and true or false
+    if not enabled and not stackColorOn then return end
+    stackColorOn = enabled
+    for _, text in ipairs(stackTexts) do
+        ApplyStackColor(text)
+    end
+    if enabled then
+        BBF.ForEachActionButton(TrackStackText)
+        TrackLabStackTexts()
     end
 end
 
@@ -484,7 +538,7 @@ local function ApplyCooldownFont(button)
         local flags = db.actionBarCDFontOutline
         if flags == nil then flags = orig[3] end
         BBF.SetFontShadow(text, "actionBarCDFontShadow")
-        text:SetFont(font, size, BBF.FontFlags(flags))
+        BBF.SetFont(text, font, size, BBF.FontFlags(flags))
     else
         if text.bbfOgShadow then
             BBF.SetFontShadow(text)
@@ -497,7 +551,7 @@ function BBF.ActionBarCooldownFont()
     local enabled = BetterBlizzFramesDB.changeActionBarCDFont and true or false
     if not enabled and not cdFontOn then return end
     cdFontOn = enabled
-    ForEachButton(ApplyCooldownFont)
+    BBF.ForEachActionButton(ApplyCooldownFont)
     if cdTextOn then
         BBF.ActionBarCooldownTextColor()
     end
@@ -577,7 +631,7 @@ local function ApplyCDMFont(text, prefix)
         local flags = db[prefix .. "FontOutline"]
         if flags == nil then flags = orig[3] end
         BBF.SetFontShadow(text, "cdmFontShadow")
-        text:SetFont(font, size, BBF.FontFlags(flags))
+        BBF.SetFont(text, font, size, BBF.FontFlags(flags))
     else
         if text.bbfOgShadow then
             BBF.SetFontShadow(text)
@@ -919,7 +973,7 @@ function BBF.ShortenKeybinds()
     shortKeysOn = enabled
     if enabled then
         if not shortKeyNames then BuildKeyNames() end
-        ForEachButton(HookHotKey)
+        BBF.ForEachActionButton(HookHotKey)
         for i = 1, 180 do
             local button = _G["BT4Button" .. i]
             if button then HookHotKey(button) end
