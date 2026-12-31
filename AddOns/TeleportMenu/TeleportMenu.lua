@@ -24,6 +24,9 @@ end
 local IsSpellKnown = C_SpellBook.IsSpellKnown
 
 local issecretvalue = issecretvalue or function() return false end
+---@secret-guard value is-secret
+---@param value any
+---@return boolean
 function tpm:IsSecret(value)
 	return issecretvalue(value)
 end
@@ -33,6 +36,8 @@ end
 --------------------------------------
 
 tpm.AvailableSeasonalTeleports = {}
+
+local RANDOM_HEARTHSTONE_ICON = 1669494 -- misc_rune_pvp_random
 
 local shortNames = {
 	-- CATA
@@ -162,6 +167,7 @@ local shortNames = {
 	[344587] = L["Oribos"],
 	[395277] = L["Valdrakken"],
 	[446540] = L["Dornogal"],
+	[1259190] = L["Silvermoon City"], -- Midnight
 	-- Mage portals
 	[10059] = L["Stormwind"],
 	[11416] = L["Ironforge"],
@@ -192,26 +198,27 @@ local shortNames = {
 	[1259194] = L["Silvermoon City"], -- Midnight
 }
 
+-- key: teleports that replace each other share one, so a saved order works for every character
+-- requires: picks which one of those the preview in the options shows when none is available
 local tpTable = {
 	-- Hearthstones
 	{ id = 6948, type = "item", hearthstone = true }, -- Hearthstone
-	{ id = 1233637, type = "housing", faction = "Alliance"}, -- Teleport Home (Alliance House)
-	{ id = 1233637, type = "housing", faction = "Horde"}, -- Teleport Home (Horde House)
+	{ id = 1233637, type = "housing" }, -- Teleport Home (one button per house)
 	{ id = 556, type = "spell" }, -- Astral Recall (Shaman)
 	{ id = 110560, type = "toy", quest = { 34378, 34586 } }, -- Garrison Hearthstone
 	{ id = 140192, type = "toy", quest = { 44184, 44663 } }, -- Dalaran Hearthstone
 	-- Engineering
-	{ type = "wormholes", iconId = 4620673 }, -- Engineering Wormholes
-	{ type = "item_teleports", iconId = 133655 }, -- Item Teleports
+	{ type = "wormholes", iconId = 4620673, tooltip = { type = "profession", id = 202 } }, -- Engineering Wormholes
+	{ type = "item_teleports", iconId = 133655, tooltip = { type = "item_teleports" } }, -- Item Teleports
 	-- Class Teleports
-	{ id = 1, type = "flyout", iconId = 237509, subtype = "mage" }, -- Teleport (Mage) (Horde)
-	{ id = 8, type = "flyout", iconId = 237509, subtype = "mage" }, -- Teleport (Mage) (Alliance)
-	{ id = 11, type = "flyout", iconId = 135744, subtype = "mage" }, -- Portals (Mage) (Horde)
-	{ id = 12, type = "flyout", iconId = 135748, subtype = "mage" }, -- Portals (Mage) (Alliance)
+	{ id = 1, type = "flyout", iconId = 237509, subtype = "mage", requires = { faction = "Horde" }, key = "mage_teleports" }, -- Teleport (Mage) (Horde)
+	{ id = 8, type = "flyout", iconId = 237509, subtype = "mage", requires = { faction = "Alliance" }, key = "mage_teleports" }, -- Teleport (Mage) (Alliance)
+	{ id = 11, type = "flyout", iconId = 135744, subtype = "mage", requires = { faction = "Horde" }, key = "mage_portals" }, -- Portals (Mage) (Horde)
+	{ id = 12, type = "flyout", iconId = 135748, subtype = "mage", requires = { faction = "Alliance" }, key = "mage_portals" }, -- Portals (Mage) (Alliance)
 	{ id = 126892, type = "spell" }, -- Zen Pilgrimage (Monk)
 	{ id = 50977, type = "spell" }, -- Death Gate (Death Knight)
-	{ id = 18960, type = "spell" }, -- Teleport: Moonglade (Druid)
-	{ id = 193753, type = "spell" }, -- Dreamwalk (Druid) (replaces Teleport: Moonglade)
+	{ id = 18960, type = "spell", key = "druid" }, -- Teleport: Moonglade (Druid)
+	{ id = 193753, type = "spell", key = "druid" }, -- Dreamwalk (Druid) (replaces Teleport: Moonglade)
 	-- Racials
 	{ id = 312370, type = "spell" }, -- Make Camp (Vulpera)
 	{ id = 312372, type = "spell" }, -- Return to Camp (Vulpera)
@@ -219,12 +226,13 @@ local tpTable = {
 	{ id = 1238686, type = "spell" }, -- Rootwalking (Haranir)
 
 	-- Dungeon/Raid Teleports
+	{ id = 274, type = "flyout", iconId = 236798, name = L["Wrath of the Lich King"], subtype = "path" }, -- Hero's Path: Wrath of the Lich King
 	{ id = 230, type = "flyout", iconId = 574788, name = L["Cataclysm"], subtype = "path" }, -- Hero's Path: Cataclysm
 	{ id = 84, type = "flyout", iconId = 328269, name = L["Mists of Pandaria"], subtype = "path" }, -- Hero's Path: Mists of Pandaria
 	{ id = 96, type = "flyout", iconId = 1413856, name = L["Warlords of Draenor"], subtype = "path" }, -- Hero's Path: Warlords of Draenor
 	{ id = 224, type = "flyout", iconId = 1260827, name = L["Legion"], subtype = "path" }, -- Hero's Path: Legion
 	{ id = 223, type = "flyout", iconId = 1869493, name = L["Battle for Azeroth"], subtype = "path" }, -- Hero's Path: Battle for Azeroth
-	{ id = 220, type = "flyout", iconId = 236798, name = L["Shadowlands"], subtype = "path" }, -- Hero's Path: Shadowlands
+	{ id = 220, type = "flyout", iconId = 3257863, name = L["Shadowlands"], subtype = "path" }, -- Hero's Path: Shadowlands
 	{ id = 222, type = "flyout", iconId = 4062765, name = L["Shadowlands Raids"], subtype = "path" }, -- Hero's Path: Shadowlands Raids
 	{ id = 227, type = "flyout", iconId = 4640496, name = L["Dragonflight"], subtype = "path" }, -- Hero's Path: Dragonflight
 	{ id = 231, type = "flyout", iconId = 5342925, name = L["Dragonflight Raids"], subtype = "path" }, -- Hero's Path: Dragonflight Raids
@@ -232,6 +240,7 @@ local tpTable = {
 	{ id = 242, type = "flyout", iconId = 6997112, name = L["The War Within Raids"], subtype = "path" }, -- Hero's Path: The War Within Raids
 	{ id = 246, type = "flyout", iconId = 7266215, name = L["Midnight"], subtype = "path", currentExpansion = true }, -- Hero's Path: Midnight
 	--{ id = 246, type = "flyout", iconId = 7266215, name = L["Midnight Raids"], subtype = "path", currentExpansion = true }, -- Hero's Path: Midnight Raids
+	{ type = "seasonal", iconId = 5927657, name = L["Season " .. tpm.settings.current_season], tooltip = { type = "seasonalteleport" } },
 }
 
 --------------------------------------
@@ -242,25 +251,20 @@ function tpm:GetShortName(spellId)
 	return shortNames[spellId]
 end
 
+local reportedNames = {}
 function tpm:GetIconText(spellId)
 	local text = shortNames[spellId]
 	if text then
 		return text
 	end
-	print(APPEND .. "No short name found for spellID " .. spellId .. ", please report this on GitHub")
+	if not reportedNames[spellId] then
+		reportedNames[spellId] = true
+		print(APPEND .. "No short name found for spellID " .. spellId .. ", please report this on GitHub")
+	end
 end
 
 function tpm:UpdateAvailableSeasonalTeleports()
 	local availableSeasonalTeleports = {}
-
-	local factionTeleports = {
-		Alliance = { siegeOfBoralus = 445418, motherlode = 467553 },
-		Horde = { siegeOfBoralus = 464256, motherlode = 467555 }
-	}
-	local playerFaction = UnitFactionGroup("player")
-	local factionData = factionTeleports[playerFaction] or {}
-	local siegeOfBoralus = factionData.siegeOfBoralus
-	local motherlode = factionData.motherlode
 
 	local seasonalTeleports = {
 		-- Midnight S1
@@ -308,37 +312,36 @@ function tpm:checkQuestCompletion(quest)
 	end
 end
 
-function tpm:SetRandomHearthstoneOnButton(button)
-	local randomHearthstone = tpm:GetRandomHearthstone()
-	button.id = randomHearthstone
-	button:SetAttribute("toy", randomHearthstone)
-	button:CheckCooldown()
-end
-
 function tpm:updateHearthstone()
-	local hearthstoneButton = TeleportMeButtonsFrameLeft.hearthstoneButton
+	local hearthstoneButton = TeleportMeButtonsFrameLeft and TeleportMeButtonsFrameLeft.hearthstoneButton
+	if not hearthstoneButton then -- Not created yet, e.g. when the menu hasn't been opened
+		return
+	end
 	if MasqueGroup then
 		MasqueGroup:RemoveButton(hearthstoneButton)
 	end
-	if not hearthstoneButton then
-		return
+
+	local hearthstone = db["Teleports:Hearthstone"]
+	if hearthstone == "rng" and #tpm:GetRandomHearthstonePool() == 0 then
+		hearthstone = "none" -- No toys to pick from, use the regular hearthstone
 	end
 
-	if db["Teleports:Hearthstone"] == "rng" then
+	-- buttonType and id drive the button's tooltip and cooldown. Don't override its scripts here: buttons are
+	-- reused, so a changed script would end up on another teleport.
+	if hearthstone == "rng" then
+		hearthstoneButton.buttonType = "toy"
 		hearthstoneButton.pendingIconItem = nil -- Drop any pending toy icon load so it can't overwrite the random icon
-		hearthstoneButton.icon:SetTexture(1669494) -- misc_rune_pvp_random
+		hearthstoneButton.icon:SetTexture(RANDOM_HEARTHSTONE_ICON)
 		hearthstoneButton:SetAttribute("type", "toy")
-		tpm:SetRandomHearthstoneOnButton(hearthstoneButton)
-	elseif db["Teleports:Hearthstone"] == "disabled" then
+	elseif hearthstone == "disabled" then
 		hearthstoneButton:Hide()
 		return
-	elseif db["Teleports:Hearthstone"] ~= "none" then
-		tpm.SecureButton:SetTextureByItemId(hearthstoneButton, db["Teleports:Hearthstone"])
+	elseif hearthstone ~= "none" then
+		tpm.SecureButton:SetTextureByItemId(hearthstoneButton, hearthstone)
 		hearthstoneButton:SetAttribute("type", "toy")
-		hearthstoneButton:SetAttribute("toy", db["Teleports:Hearthstone"])
-		hearthstoneButton:SetScript("OnEnter", function(s)
-			tpm.Tooltip:Set(s, "toy", db["Teleports:Hearthstone"], true)
-		end)
+		hearthstoneButton:SetAttribute("toy", hearthstone)
+		hearthstoneButton.buttonType = "toy"
+		hearthstoneButton.id = hearthstone
 	else
 		if C_Item.GetItemCount(6948) == 0 then
 			print(APPEND .. L["No Hearthtone In Bags"])
@@ -348,9 +351,8 @@ function tpm:updateHearthstone()
 		tpm.SecureButton:SetTextureByItemId(hearthstoneButton, 6948)
 		hearthstoneButton:SetAttribute("type", "item")
 		hearthstoneButton:SetAttribute("item", "item:6948")
-		hearthstoneButton:SetScript("OnEnter", function(s)
-			tpm.Tooltip:Set(s, "item", 6948, true)
-		end)
+		hearthstoneButton.buttonType = "item"
+		hearthstoneButton.id = 6948
 	end
 
 	local zoomFactor = tpm.TEXTURE_SCALE
@@ -364,10 +366,144 @@ function tpm:updateHearthstone()
 	hearthstoneButton:Show()
 end
 
+--------------------------------------
+-- Button Order
+--------------------------------------
+
+local ORDER_KEY = "Button:Order" -- List of teleport keys; nil means the order of tpTable
+local SIDES_KEY = "Button:Sides" -- Side per teleport key, only for the ones that were moved to the other side
+local HIDDEN_KEY = "Button:Hidden" -- Set of teleport keys the player hid
+
+-- Identifies a teleport in the saved order. Teleports with the same key move together.
+local function getTeleportKey(teleport)
+	return teleport.key or (teleport.id and teleport.type .. ":" .. teleport.id) or teleport.type
+end
+
+local function getDefaultSide(teleport)
+	return (teleport.type == "seasonal" or teleport.subtype == "path") and "RIGHT" or "LEFT"
+end
+
+local function getSide(teleport)
+	local sides = db[SIDES_KEY]
+	return type(sides) == "table" and sides[getTeleportKey(teleport)] or getDefaultSide(teleport)
+end
+
+local function setSide(key, side)
+	local sides = type(db[SIDES_KEY]) == "table" and db[SIDES_KEY] or {}
+	for _, teleport in ipairs(tpTable) do
+		if getTeleportKey(teleport) == key then
+			sides[key] = side ~= getDefaultSide(teleport) and side or nil
+			break
+		end
+	end
+	db[SIDES_KEY] = sides
+end
+
+local function isHidden(key)
+	local hidden = db[HIDDEN_KEY]
+	return type(hidden) == "table" and hidden[key] == true
+end
+
+function tpm:SetTeleportHidden(key, hide)
+	local hidden = type(db[HIDDEN_KEY]) == "table" and db[HIDDEN_KEY] or {}
+	hidden[key] = hide or nil
+	db[HIDDEN_KEY] = next(hidden) and hidden or nil
+	tpm:ReloadFrames()
+end
+
+-- Every teleport key in the order set by the player, including ones that aren't available now
+local function getOrderedKeys()
+	local isValid, defaults = {}, {}
+	for _, teleport in ipairs(tpTable) do
+		local key = getTeleportKey(teleport)
+		if not isValid[key] then
+			isValid[key] = true
+			table.insert(defaults, key)
+		end
+	end
+
+	local saved = db[ORDER_KEY]
+	if type(saved) ~= "table" then
+		return defaults
+	end
+
+	local keys, used = {}, {}
+	for _, key in ipairs(saved) do
+		if isValid[key] and not used[key] then
+			used[key] = true
+			table.insert(keys, key)
+		end
+	end
+	-- Teleports added to the addon after the order was saved go after the one they follow by default
+	for i, key in ipairs(defaults) do
+		if not used[key] then
+			used[key] = true
+			local previousIndex = i > 1 and tIndexOf(keys, defaults[i - 1]) or 0
+			table.insert(keys, previousIndex + 1, key)
+		end
+	end
+	return keys
+end
+
+local function getOrderedTeleports()
+	if type(db[ORDER_KEY]) ~= "table" then
+		return tpTable
+	end
+
+	local teleportsByKey = {}
+	for _, teleport in ipairs(tpTable) do
+		local key = getTeleportKey(teleport)
+		teleportsByKey[key] = teleportsByKey[key] or {}
+		table.insert(teleportsByKey[key], teleport)
+	end
+
+	local ordered = {}
+	for _, key in ipairs(getOrderedKeys()) do
+		for _, teleport in ipairs(teleportsByKey[key]) do
+			table.insert(ordered, teleport)
+		end
+	end
+	return ordered
+end
+
+-- Moves a teleport to a side of the menu, directly after previousKey, or before nextKey when it becomes
+-- the first. Both are nil when that side is empty.
+function tpm:MoveTeleport(key, side, previousKey, nextKey)
+	setSide(key, side)
+
+	local keys = getOrderedKeys()
+	if previousKey or nextKey then
+		table.remove(keys, tIndexOf(keys, key))
+		local index
+		if previousKey then
+			index = tIndexOf(keys, previousKey) + 1
+		else
+			index = tIndexOf(keys, nextKey)
+		end
+		table.insert(keys, index, key)
+	end
+	db[ORDER_KEY] = keys
+	tpm:ReloadFrames()
+end
+
+function tpm:HasCustomLayout()
+	return type(db[ORDER_KEY]) == "table" or type(db[HIDDEN_KEY]) == "table"
+end
+
+function tpm:ResetLayout()
+	db[ORDER_KEY] = nil
+	db[SIDES_KEY] = nil
+	db[HIDDEN_KEY] = nil
+	tpm:ReloadFrames()
+end
+
+--------------------------------------
+-- Menu Buttons
+--------------------------------------
+
 local function anchorInit(side)
 	local frameName = side == "LEFT" and "TeleportMeButtonsFrameLeft" or "TeleportMeButtonsFrameRight"
 	local buttonsFrame = CreateFrame("Frame", frameName, GameMenuFrame)
-	buttonsFrame.reload = nil
 	buttonsFrame:SetSize(1, 1)
 
 	buttonsFrame.buttonAmount = 0
@@ -382,19 +518,46 @@ local function anchorInit(side)
 	return buttonsFrame
 end
 
-local function createAnchors()
-	if TeleportMeButtonsFrameRight and not TeleportMeButtonsFrameRight.reload then
-		if not db["Enabled"] then
-			TeleportMeButtonsFrameRight:Hide()
-			TeleportMeButtonsFrameLeft:Hide()
-			return
-		end
-		if TeleportMeButtonsFrameLeft:IsVisible() and db["Teleports:Hearthstone"] == "rng" and TeleportMeButtonsFrameLeft.hearthstoneButton then
-			tpm:SetRandomHearthstoneOnButton(TeleportMeButtonsFrameLeft.hearthstoneButton)
-		end
-		tpm.SecureButton:UpdateEquippedHighlights()
-		return
+-- The hearthstone to use according to the options, as type and id, or nil when there is none. When it's
+-- disabled in the options that's the regular one, as that only removes it from the menu.
+function tpm:GetSelectedHearthstone()
+	local hearthstone = db["Teleports:Hearthstone"]
+	if hearthstone == "rng" then
+		-- Nothing to pick from when the player has no hearthstone toys, or when toy data is briefly
+		-- unavailable (e.g. during a loading screen). The regular hearthstone is used then.
+		hearthstone = tpm:GetRandomHearthstone() or "none"
 	end
+	if hearthstone ~= "none" and hearthstone ~= "disabled" then
+		return "toy", hearthstone
+	elseif C_Item.GetItemCount(6948) > 0 then
+		return "item", 6948
+	end
+end
+
+-- Which button a teleport currently gets, as type and id, or nil when it's not available
+local function getTeleportButton(teleport)
+	local teleportType, teleportId = teleport.type, teleport.id
+	if teleport.hearthstone then
+		if db["Teleports:Hearthstone"] == "disabled" then
+			return -- Don't create it at all, a hidden button would leave a gap
+		end
+		return tpm:GetSelectedHearthstone()
+	end
+
+	local known
+	if teleportType == "item" then
+		known = C_Item.GetItemCount(teleportId) > 0
+	elseif teleportType == "toy" then
+		known = PlayerHasToy(teleportId) and (not teleport.quest or tpm:checkQuestCompletion(teleport.quest))
+	elseif teleportType == "spell" then
+		known = IsSpellKnown(teleportId)
+	end
+	if known then
+		return teleportType, teleportId
+	end
+end
+
+local function createAnchors()
 	if not db["Enabled"] then
 		return
 	end
@@ -409,96 +572,156 @@ local function createAnchors()
 
 	buttonsFrameLeft.hearthstoneButton = nil -- The previous one was recycled; set again below if created
 
-	for _, teleport in ipairs(tpTable) do
-		local showHearthstone = db["Teleports:Hearthstone"] ~= "disabled"
-		local texture
-		local known
-
-		-- Checks and overwrites
-		if showHearthstone and teleport.hearthstone and db["Teleports:Hearthstone"] ~= "none" then -- Overwrite main HS with user set HS
-			tpm:DebugPrint("Overwriting main HS with user set HS")
-			teleport.type = "toy"
-			known = true
-			if db["Teleports:Hearthstone"] == "rng" then
-				texture = 1669494 -- misc_rune_pvp_random
-				teleport.id = tpm:GetRandomHearthstone()
-				-- Toy data can briefly be unavailable (e.g. during a loading screen), leaving nothing to
-				-- pick from. Skip the button then; it's rebuilt on the next TOYS_UPDATED.
-				known = teleport.id ~= nil
-			else
-				teleport.id = db["Teleports:Hearthstone"]
+	for _, teleport in ipairs(getOrderedTeleports()) do
+		local side = getSide(teleport)
+		local buttonsFrame = side == "LEFT" and buttonsFrameLeft or buttonsFrameRight
+		if isHidden(getTeleportKey(teleport)) then
+			tpm:DebugPrint("Hidden:", getTeleportKey(teleport))
+		elseif teleport.type == "housing" then
+			if C_Housing and C_Housing.HasHousingExpansionAccess() then
+				for _, houseInfo in ipairs(tpm.Housing:GetHouses()) do
+					local button = tpm.Housing:CreateSecureHousingButton(houseInfo)
+					button:SetParent(buttonsFrame)
+					button:SetPoint("LEFT", buttonsFrame, "TOPRIGHT", 0, -globalHeight * buttonsFrame:GetButtonAmount())
+					buttonsFrame:IncrementButtons()
+				end
 			end
-			tpm:DebugPrint("Overwrite Info:", known, teleport.id, teleport.type, texture)
-		elseif teleport.type == "item" and C_Item.GetItemCount(teleport.id) > 0 then
-			known = true
-		elseif
-			teleport.type == "toy" and PlayerHasToy(teleport.id --[[@as integer]])
-		then
-			if teleport.quest then
-				known = tpm:checkQuestCompletion(teleport.quest)
-			else
-				known = true
+		elseif teleport.iconId then -- All flyouts
+			if tpm.Flyout:Create(teleport, side) then
+				buttonsFrame:IncrementButtons()
 			end
-		elseif
-			teleport.type == "spell" and IsSpellKnown(teleport.id --[[@as integer]])
-		then
-			known = true
-		end
-
-		if showHearthstone and not known and teleport.hearthstone and db["Teleports:Hearthstone"] == "none" then -- Player has no HS in bags and not set a custom TP.
-			print(APPEND .. L["No Hearthtone In Bags"])
-		end
-
-		-- Create Stuff
-		if known and (teleport.type == "toy" or teleport.type == "item" or teleport.type == "spell" or (showHearthstone and teleport.hearthstone)) then
-			tpm:DebugPrint(teleport.hearthstone)
-			local button = tpm.SecureButton:Create(buttonsFrameLeft, teleport.type, nil, teleport.id --[[@as integer]], teleport.hearthstone)
-			local yOffset = -globalHeight * buttonsFrameLeft:GetButtonAmount()
-			button:SetPoint("LEFT", buttonsFrameLeft, "TOPRIGHT", 0, yOffset)
-			if teleport.hearthstone then -- store to replace item later
-				buttonsFrameLeft.hearthstoneButton = button
-			end
-			buttonsFrameLeft:IncrementButtons()
-		elseif teleport.type == "housing" and C_Housing and C_Housing.HasHousingExpansionAccess() then
-			local playerFaction = UnitFactionGroup("player")
-			if tpm.Housing:HasAPlot() and tpm.Housing:GetActiveHousingButtons() == 0 and (#houseData == 1 or playerFaction == teleport.faction) then -- only 1 house for now, fix more
-				local button = tpm.Housing:CreateSecureHousingButton(teleport.faction)
-				button:SetParent(buttonsFrameLeft)
-				local yOffset = -globalHeight * buttonsFrameLeft:GetButtonAmount()
-				button:SetPoint("LEFT", buttonsFrameLeft, "TOPRIGHT", 0, yOffset)
-				buttonsFrameLeft:IncrementButtons()
-			end
-		elseif teleport.type == "wormholes" then
-			local created = tpm.Flyout:CreateWormholes(teleport)
-			if created then
-				buttonsFrameLeft:IncrementButtons()
-			end
-		elseif teleport.type == "item_teleports" then
-			local created = tpm.Flyout:CreateItemTeleports(teleport)
-			if created then
-				buttonsFrameLeft:IncrementButtons()
-			end
-		elseif teleport.type == "flyout" then
-			local created = tpm.Flyout:Create(teleport, teleport.subtype == "mage" and "LEFT")
-			if created then
-				local frameAdded = teleport.subtype == "mage" and buttonsFrameLeft or buttonsFrameRight
-				frameAdded:IncrementButtons()
+		else
+			local buttonType, buttonId = getTeleportButton(teleport)
+			if buttonType then
+				local button = tpm.SecureButton:Create(buttonsFrame, buttonType, nil, buttonId --[[@as integer]], teleport.hearthstone)
+				button:SetPoint("LEFT", buttonsFrame, "TOPRIGHT", 0, -globalHeight * buttonsFrame:GetButtonAmount())
+				if teleport.hearthstone then -- store to replace item later, whichever side it's on
+					buttonsFrameLeft.hearthstoneButton = button
+				end
+				buttonsFrame:IncrementButtons()
+			elseif teleport.hearthstone and db["Teleports:Hearthstone"] == "none" then -- Player has no HS in bags and not set a custom TP.
+				print(APPEND .. L["No Hearthtone In Bags"])
 			end
 		end
 	end
 
-	local function CreateCurrentSeasonTeleports()
-		local created = tpm.Flyout:CreateSeasonal()
-		if created then
-			buttonsFrameRight:IncrementButtons()
-		end
-	end
-
-	CreateCurrentSeasonTeleports()
 	tpm:updateHearthstone() -- XXX Temp as this fixes the rng icon if it's selected
 end
 
+-- The name of the setting that keeps an otherwise available teleport out of the menu, if any
+local function getDisablingSetting(teleport)
+	if teleport.hearthstone then
+		return db["Teleports:Hearthstone"] == "disabled" and L["Hearthstone Toy"] or nil
+	end
+	if teleport.subtype == "path" and not teleport.currentExpansion and db["Teleports:Seasonal:Only"] and select(4, GetFlyoutInfo(teleport.id)) then
+		return L["Seasonal Teleports"]
+	end
+end
+
+-- Describes every button there is, in order, for the preview in the options. Each is
+-- { key, side, icon, text?, tooltip = { type, id, hearthstone }?, houseInfo?, teleports?, hidden, available, disabledBy? }
+-- available: false when it's not learned or owned, or turned off by the disabledBy setting
+function tpm:GetMenuButtons()
+	local buttons = {}
+	if not db["Enabled"] then
+		return buttons
+	end
+
+	-- Teleports that share a key replace each other, so an unavailable one is only listed if there's no other
+	local listed, unavailableIndex = {}, {}
+
+	local function addButton(teleport, info)
+		local key = getTeleportKey(teleport)
+		info.key = key
+		info.side = getSide(teleport)
+		info.hidden = isHidden(key)
+		info.available = true
+		if unavailableIndex[key] then
+			buttons[unavailableIndex[key]] = info
+			unavailableIndex[key] = nil
+		else
+			table.insert(buttons, info)
+		end
+		listed[key] = true
+	end
+
+	local function addUnavailable(teleport, info)
+		local key = getTeleportKey(teleport)
+		if listed[key] or not tpm:MeetsRequirement(teleport.requires) then
+			return
+		end
+		addButton(teleport, info)
+		info.available = false
+		info.disabledBy = getDisablingSetting(teleport)
+		unavailableIndex[key] = #buttons
+	end
+
+	for _, teleport in ipairs(getOrderedTeleports()) do
+		if teleport.type == "housing" then
+			local houses = C_Housing and C_Housing.HasHousingExpansionAccess() and tpm.Housing:GetHouses() or {}
+			for _, houseInfo in ipairs(houses) do
+				addButton(teleport, { icon = tpm.Housing:GetTeleportIcon(), houseInfo = houseInfo })
+			end
+			if #houses == 0 then
+				addUnavailable(teleport, { icon = tpm.Housing:GetTeleportIcon() })
+			end
+		elseif teleport.iconId then -- All flyouts
+			local teleports = tpm.Flyout:GetTeleports(teleport)
+			local add = teleports and addButton or addUnavailable
+			add(teleport, {
+				icon = teleport.iconId,
+				text = teleport.name,
+				tooltip = teleport.tooltip or { type = "flyout", id = teleport.id },
+				teleports = teleports,
+			})
+		else
+			local buttonType, buttonId = getTeleportButton(teleport)
+			if buttonType then
+				local icon = tpm:GetTeleportIcon(buttonType, buttonId)
+				if teleport.hearthstone and buttonType == "toy" and db["Teleports:Hearthstone"] == "rng" then
+					icon = RANDOM_HEARTHSTONE_ICON
+				end
+				addButton(teleport, { icon = icon, tooltip = { type = buttonType, id = buttonId, hearthstone = teleport.hearthstone } })
+			else
+				addUnavailable(teleport, { icon = tpm:GetTeleportIcon(teleport.type, teleport.id), tooltip = { type = teleport.type, id = teleport.id } })
+			end
+		end
+	end
+	return buttons
+end
+
+function tpm:GetTeleportIcon(teleportType, id)
+	if teleportType == "spell" then
+		return C_Spell.GetSpellTexture(id)
+	end
+	return C_Item.GetItemIconByID(tonumber(id) --[[@as integer]])
+end
+
+-- Identifies which teleport spells are known, to tell whether the menu needs a rebuild
+local function getKnownSpellsKey()
+	local known = {}
+	for spellId in pairs(shortNames) do
+		if IsSpellKnown(spellId) then
+			table.insert(known, spellId)
+		end
+	end
+	for _, teleport in ipairs(tpTable) do
+		if teleport.type == "spell" and IsSpellKnown(teleport.id) then
+			table.insert(known, teleport.id)
+		elseif teleport.type == "flyout" and select(4, GetFlyoutInfo(teleport.id)) then
+			table.insert(known, "flyout" .. teleport.id)
+		end
+	end
+	return table.concat(known, ",")
+end
+
+local shownSpellsKey, previewSpellsKey -- For the menu and the preview in the options
+
 function tpm:ReloadFrames()
+	if tpm.Preview:IsShown() then
+		tpm.Preview:Refresh()
+		previewSpellsKey = getKnownSpellsKey()
+	end
 	if not GameMenuFrame:IsShown() then
 		return
 	end
@@ -520,19 +743,19 @@ function tpm:ReloadFrames()
 	tpm.SecureButton:RecycleAll()
 	tpm.Housing:RecycleHousingButtons()
 
-	if TeleportMeButtonsFrameRight then
-		TeleportMeButtonsFrameRight.reload = true
-	end
-
 	-- Why can't we clear these? causes bugs when re-sizing.
 	-- secureButtons = {}
 	-- housingButtons = {}
 
 	createAnchors()
+	shownSpellsKey = getKnownSpellsKey()
 	tpm.Flyout:ReopenFlyout(openFlyoutKey)
 end
 
 function tpm:CloseMainMenu()
+	if InCombatLockdown() then -- Addons can't close the menu in combat, trying shows an "action blocked" message
+		return
+	end
 	local db = tpm:GetOptions()
 	if db["General:AutoClose"] and GameMenuFrame:IsShown() then
 		HideUIPanel(GameMenuFrame)
@@ -560,45 +783,15 @@ end
 -- Loading
 --------------------------------------
 
-local function checkItemsLoaded(self)
-	if self.continuableContainer then
-		self.continuableContainer:Cancel()
-	end
-
-	self.continuableContainer = ContinuableContainer:Create()
-
-	local function LoadItems(itemTable)
-		for id, _ in ipairs(itemTable) do
-			self.continuableContainer:AddContinuable(Item:CreateFromItemID(id))
-		end
-	end
-
-	LoadItems(tpm.Wormholes)
-	LoadItems(tpm.Hearthstones)
-	LoadItems(tpm.ItemTeleports)
-
-	local allLoaded = true
-	local function OnItemsLoaded()
-		if allLoaded then
-			tpm:Setup()
-			tpm:LoadOptions()
-			self:UnregisterEvent("ADDON_LOADED")
-		else
-			checkItemsLoaded(self)
-		end
-	end
-
-	allLoaded = self.continuableContainer:ContinueOnLoad(OnItemsLoaded)
-end
-
--- Recomputes which toy/item-gated teleports are currently available and
--- redraws frames. Called on login and whenever toy/bag data that these
--- checks depend on changes, since PlayerHasToy/GetItemCount can still be
--- stale right after PLAYER_LOGIN.
+-- Recomputes which teleports are currently available and redraws frames.
+-- Called on login and every time the menu opens, and when bags, toys or
+-- spells change while the menu or options are open.
 function tpm:RefreshAvailableTeleports()
+	tpm:SyncItemPossession()
 	tpm:UpdateAvailableHearthstones()
 	tpm:UpdateAvailableWormholes()
 	tpm:UpdateAvailableItemTeleports()
+	tpm:UpdateAvailableSeasonalTeleports()
 	if tpm.RefreshHearthstoneOptions then -- Set once the options are loaded
 		tpm:RefreshHearthstoneOptions()
 	end
@@ -612,7 +805,6 @@ function tpm:Setup()
 	end
 
 	tpm:RefreshAvailableTeleports()
-	tpm:UpdateAvailableSeasonalTeleports()
 	tpm:LoadHouses()
 
 	if
@@ -620,6 +812,7 @@ function tpm:Setup()
 		and db["Teleports:Hearthstone"] ~= "rng"
 		and db["Teleports:Hearthstone"] ~= "none"
 		and db["Teleports:Hearthstone"] ~= "disabled"
+		and #tpm.AvailableHearthstones > 0 -- None at all likely means the toy data isn't loaded yet, so don't reset
 		and not PlayerHasToy(db["Teleports:Hearthstone"] --[[@as integer]])
 	then
 		print(APPEND .. L["Hearthone Reset Error"]:format(db["Teleports:Hearthstone"]))
@@ -627,7 +820,10 @@ function tpm:Setup()
 		tpm:updateHearthstone()
 	end
 
-	hooksecurefunc("ToggleGameMenu", tpm.ReloadFrames)
+	-- Not a ToggleGameMenu hook, since the micro menu button opens the menu without calling that
+	GameMenuFrame:HookScript("OnShow", function()
+		tpm:RefreshAvailableTeleports()
+	end)
 end
 
 -- Event Handlers
@@ -637,8 +833,9 @@ f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
 f:RegisterEvent("TOYS_UPDATED")
-f:SetScript("OnEvent", function(self, event, ...)
-	events[event](self, ...)
+f:RegisterEvent("SPELLS_CHANGED")
+f:SetScript("OnEvent", function(_, event, ...)
+	events[event](events, ...)
 end)
 
 function events:ADDON_LOADED(...)
@@ -646,26 +843,42 @@ function events:ADDON_LOADED(...)
 
 	if addOnName == "TeleportMenu" then
 		db = tpm:GetOptions()
-		tpm.settings.current_season = 2
-
 		db.debug = false
 		f:UnregisterEvent("ADDON_LOADED")
 	end
 end
 
 function events:PLAYER_LOGIN()
-	checkItemsLoaded(f)
 	f:UnregisterEvent("PLAYER_LOGIN")
+	tpm:Setup()
+	tpm:LoadOptions()
+end
+
+-- The menu and option pages refresh when opened, so skip the work while they're closed
+local function refreshIfVisible()
+	if GameMenuFrame:IsShown() or SettingsPanel:IsShown() then
+		tpm:RefreshAvailableTeleports()
+	end
 end
 
 function events:TOYS_UPDATED()
-	tpm:SyncItemPossession()
-	tpm:RefreshAvailableTeleports()
+	refreshIfVisible()
 end
 
 function events:BAG_UPDATE_DELAYED()
-	tpm:SyncItemPossession()
-	tpm:RefreshAvailableTeleports()
+	refreshIfVisible()
+end
+
+-- Also fires for unrelated spells, so only rebuild when a teleport was learned or lost
+function events:SPELLS_CHANGED()
+	local menuShown, previewShown = GameMenuFrame:IsShown(), tpm.Preview:IsShown()
+	if not menuShown and not previewShown then
+		return
+	end
+	local spellsKey = getKnownSpellsKey()
+	if (menuShown and spellsKey ~= shownSpellsKey) or (previewShown and spellsKey ~= previewSpellsKey) then
+		tpm:RefreshAvailableTeleports()
+	end
 end
 
 -- Debug Functions

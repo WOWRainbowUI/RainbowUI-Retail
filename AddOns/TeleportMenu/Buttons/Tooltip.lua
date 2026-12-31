@@ -26,9 +26,14 @@ function Tooltip:SetCombat(owner)
 end
 
 function Tooltip:Set(owner, tpType, id, hs)
-	local db = tpm:GetOptions()
 	anchorTooltip(owner)
-	if hs and db["Teleports:Hearthstone"] and db["Teleports:Hearthstone"] == "rng" then
+	Tooltip:SetContent(tpType, id, hs)
+end
+
+-- Fills and shows the tooltip, which must already have an owner
+function Tooltip:SetContent(tpType, id, hs)
+	local db = tpm:GetOptions()
+	if hs and tpType == "toy" and db["Teleports:Hearthstone"] == "rng" then -- Not a toy when there are none to pick from
 		local bindLocation = GetBindLocation()
 		GameTooltip:SetText(L["Random Hearthstone"], 1, 1, 1)
 		GameTooltip:AddLine(L["Random Hearthstone Tooltip"], 1, 1, 1)
@@ -43,7 +48,7 @@ function Tooltip:Set(owner, tpType, id, hs)
 		GameTooltip:SetSpellByID(id)
 	elseif tpType == "flyout" then
 		local name = GetFlyoutInfo(id)
-		GameTooltip:SetText(name, 1, 1, 1)
+		GameTooltip:SetText(name or UNKNOWN, 1, 1, 1)
 	elseif tpType == "profession" then
 		local professionInfo = C_TradeSkillUI.GetProfessionInfoBySkillLineID(id)
 		if professionInfo then

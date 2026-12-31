@@ -15,10 +15,9 @@
 ## Category-ptBR: Interface do usuário
 ## Category-ruRU: Интерфейс пользователя
 ## Category-zhCN: 用户界面
-## Category-zhTW: 使用者介面
 
 ## Author: Justwait
-## Version: v13.1
+## Version: v14
 ## SavedVariables: TeleportMenuDB
 ## SavedVariablesPerCharacter: TeleportMenuCharDB
 ## OptionalDeps: Masque
@@ -31,9 +30,11 @@
 
 Locales\Locales.xml
 Data\Data.xml
+Buttons\Preview.lua
 Options.lua
 Buttons\Tooltip.lua
 Buttons\SecureButton.lua
+Buttons\HearthstoneMacro.lua
 Buttons\Flyout.lua
 Buttons\Housing.lua
 TeleportMenu.lua

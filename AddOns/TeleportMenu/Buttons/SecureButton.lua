@@ -49,7 +49,7 @@ local function createCooldownFrame(frame)
 	cooldownFrame:SetAllPoints()
 
 	function cooldownFrame:CheckCooldown(id, type)
-		if type ~= "housing" and not id then
+		if not id then
 			return
 		end
 		local start, duration, enabled
@@ -57,17 +57,12 @@ local function createCooldownFrame(frame)
 			if not C_Item.IsItemDataCachedByID(id) then
 				-- The cooldown can read as none until the item is loaded, so check again once it is
 				Item:CreateFromItemID(tonumber(id)):ContinueOnItemLoad(function()
-					if self:GetParent().id == id then -- The button may show something else by now
+					if frame.id == id then -- The button may show something else by now
 						self:CheckCooldown(id, type)
 					end
 				end)
 			end
 			start, duration, enabled = C_Item.GetItemCooldown(id)
-		elseif type == "housing" then
-			local cdInfo = C_Housing.GetVisitCooldownInfo()
-			start = cdInfo.startTime
-			duration = cdInfo.duration
-			enabled = cdInfo.isEnabled
 		else
 			local cooldown = C_Spell.GetSpellCooldown(id)
 			start = cooldown.startTime
@@ -131,10 +126,15 @@ function SecureButton:Create(frame, buttonType, text, id, hearthstone)
 
 	if next(secureButtonsPool) then
 		button = table.remove(secureButtonsPool)
+		button.inPool = false
 	else
 		button = CreateFrame("Button", nil, nil, "SecureActionButtonTemplate")
 
 		function button:Recycle()
+			if self.inPool then -- Adding it twice would hand out the same button twice
+				return
+			end
+			self.inPool = true
 			self.buttonType = nil
 			self.id = nil
 			self.hearthstone = nil
