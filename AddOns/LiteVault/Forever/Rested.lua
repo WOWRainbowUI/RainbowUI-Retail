@@ -14,20 +14,20 @@ local MAX_OFFLINE = 7 * 86400
 local WELL_RESTED_TREE, WELL_RESTED_NODE = 1188, 110301 -- in the Legacy talent tree
 
 local TEXTS = {
-    enUS = { "XP", "Rested", "Estimated since this character logged out.", "Fully rested in about %s", "Fully rested", "Logged out away from an inn or city: rested XP builds slower.", "Rested XP stops building after 7 days logged out." },
-    deDE = { "EP", "Ausgeruht", "Geschätzt seit dem Ausloggen dieses Charakters.", "Voll ausgeruht in etwa %s", "Voll ausgeruht", "Außerhalb von Gasthaus oder Stadt ausgeloggt: Ausgeruht-EP steigen langsamer.", "Nach 7 Tagen im ausgeloggten Zustand steigen die Ausgeruht-EP nicht weiter." },
-    frFR = { "XP", "Repos", "Estimé depuis la déconnexion de ce personnage.", "Entièrement reposé dans environ %s", "Entièrement reposé", "Déconnecté hors d'une auberge ou d'une ville : l'XP de repos augmente plus lentement.", "L'XP de repos n'augmente plus après 7 jours de déconnexion." },
-    esES = { "EXP", "Descanso", "Estimado desde que este personaje se desconectó.", "Descansado por completo en unos %s", "Descansado por completo", "Desconectado fuera de una posada o ciudad: la experiencia de descanso aumenta más despacio.", "La experiencia de descanso deja de aumentar tras 7 días desconectado." },
-    ptBR = { "EXP", "Descanso", "Estimado desde que este personagem saiu do jogo.", "Totalmente descansado em cerca de %s", "Totalmente descansado", "Saiu fora de uma estalagem ou cidade: a EXP de descanso aumenta mais devagar.", "A EXP de descanso para de aumentar após 7 dias fora do jogo." },
-    ruRU = { "Опыт", "Отдых", "Оценка с момента выхода персонажа из игры.", "Полный отдых примерно через %s", "Полный отдых", "Выход вне таверны или города: бонус отдыха копится медленнее.", "Бонус отдыха перестаёт копиться через 7 дней после выхода." },
-    zhCN = { "经验", "休息", "根据该角色下线后的时间估算。", "约%s后休息奖励达到上限", "休息奖励已达上限", "未在旅店或城市下线：休息奖励累积较慢。", "下线7天后休息奖励不再累积。" },
-    zhTW = { "經驗", "休息", "根據該角色下線後的時間估算。", "約%s後休息獎勵達到上限", "休息獎勵已達上限", "未在旅店或城市下線：休息獎勵累積較慢。", "下線7天後休息獎勵不再累積。" },
-    koKR = { "경험치", "휴식", "이 캐릭터가 접속을 종료한 이후의 추정치입니다.", "약 %s 후 휴식 경험치 최대", "휴식 경험치 최대", "여관이나 도시 밖에서 접속 종료: 휴식 경험치가 더 느리게 쌓입니다.", "접속 종료 후 7일이 지나면 휴식 경험치가 더 이상 쌓이지 않습니다." },
+    enUS = { "XP", "Rested", "Estimated since this character logged out.", "Fully rested in about %s", "Fully rested", "Logged out away from an inn or city: rested XP builds slower.", "Rested XP stops building after 7 days logged out.", "Character Fully Rested" },
+    deDE = { "EP", "Ausgeruht", "Geschätzt seit dem Ausloggen dieses Charakters.", "Voll ausgeruht in etwa %s", "Voll ausgeruht", "Außerhalb von Gasthaus oder Stadt ausgeloggt: Ausgeruht-EP steigen langsamer.", "Nach 7 Tagen im ausgeloggten Zustand steigen die Ausgeruht-EP nicht weiter.", "Charakter voll ausgeruht" },
+    frFR = { "XP", "Repos", "Estimé depuis la déconnexion de ce personnage.", "Entièrement reposé dans environ %s", "Entièrement reposé", "Déconnecté hors d'une auberge ou d'une ville : l'XP de repos augmente plus lentement.", "L'XP de repos n'augmente plus après 7 jours de déconnexion.", "Personnage entièrement reposé" },
+    esES = { "EXP", "Descanso", "Estimado desde que este personaje se desconectó.", "Descansado por completo en unos %s", "Descansado por completo", "Desconectado fuera de una posada o ciudad: la experiencia de descanso aumenta más despacio.", "La experiencia de descanso deja de aumentar tras 7 días desconectado.", "Personaje descansado por completo" },
+    ptBR = { "EXP", "Descanso", "Estimado desde que este personagem saiu do jogo.", "Totalmente descansado em cerca de %s", "Totalmente descansado", "Saiu fora de uma estalagem ou cidade: a EXP de descanso aumenta mais devagar.", "A EXP de descanso para de aumentar após 7 dias fora do jogo.", "Personagem totalmente descansado" },
+    ruRU = { "Опыт", "Отдых", "Оценка с момента выхода персонажа из игры.", "Полный отдых примерно через %s", "Полный отдых", "Выход вне таверны или города: бонус отдыха копится медленнее.", "Бонус отдыха перестаёт копиться через 7 дней после выхода.", "Персонаж полностью отдохнул" },
+    zhCN = { "经验", "休息", "根据该角色下线后的时间估算。", "约%s后休息奖励达到上限", "休息奖励已达上限", "未在旅店或城市下线：休息奖励累积较慢。", "下线7天后休息奖励不再累积。", "角色休息奖励已达上限" },
+    zhTW = { "經驗", "休息", "根據該角色下線後的時間估算。", "約%s後休息獎勵達到上限", "休息獎勵已達上限", "未在旅店或城市下線：休息獎勵累積較慢。", "下線7天後休息獎勵不再累積。", "角色休息獎勵已達上限" },
+    koKR = { "경험치", "휴식", "이 캐릭터가 접속을 종료한 이후의 추정치입니다.", "약 %s 후 휴식 경험치 최대", "휴식 경험치 최대", "여관이나 도시 밖에서 접속 종료: 휴식 경험치가 더 느리게 쌓입니다.", "접속 종료 후 7일이 지나면 휴식 경험치가 더 이상 쌓이지 않습니다.", "캐릭터 휴식 경험치 최대" },
 }
 for locale, data in pairs(lv.LocaleData or {}) do
     local texts = TEXTS[locale] or TEXTS.enUS
     data.LABEL_XP, data.LABEL_RESTED, data.TEXT_RESTED_ESTIMATE, data.TEXT_RESTED_FULL_IN, data.TEXT_RESTED_FULL,
-        data.TEXT_RESTED_AWAY, data.TEXT_RESTED_STOPS = unpack(texts)
+        data.TEXT_RESTED_AWAY, data.TEXT_RESTED_STOPS, data.TEXT_CHARACTER_FULLY_RESTED = unpack(texts)
 end
 if lv.ReloadLocales then lv.ReloadLocales() end
 local L = lv.L
@@ -139,6 +139,22 @@ local function CreateBar(r)
     bar.track:SetWidth(BAR_WIDTH)
     bar.restedFill:SetColorTexture(0.35, 0.62, 1, 0.55)
     bar.xpFill:SetColorTexture(0.6, 0.36, 0.94, 1)
+    -- The quest giver's "!" beside the rested text, for another character that is fully rested.
+    local icon = CreateFrame("Frame", nil, bar)
+    icon:SetSize(16, 16)
+    icon:SetPoint("RIGHT", bar.restedText, "LEFT", -3, 0)
+    icon.art = icon:CreateTexture(nil, "OVERLAY")
+    icon.art:SetAllPoints()
+    icon.art:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+    icon:SetMouseMotionEnabled(true)
+    icon:SetMouseClickEnabled(false)
+    icon:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["TEXT_CHARACTER_FULLY_RESTED"], 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bar.fullIcon = icon
     return bar
 end
 
@@ -153,7 +169,8 @@ function lv.StyleRestedXP(r, data)
     local bar, t = r.restedBar, lv.GetTheme()
     bar.saved, bar.charKey = saved, r.charName
     local progress = math.min(1, saved.xp / saved.needed)
-    local rested = lv.GetRestedXP(r.charName, saved)
+    local rested, untilFull = lv.GetRestedXP(r.charName, saved)
+    bar.fullIcon:SetShown(untilFull == 0 and r.charName ~= lv.PLAYER_KEY)
     bar.xpText:SetText(string.format("%s %d%%", lv.ModernLabel(L["LABEL_XP"]), math.floor(progress * 100)))
     bar.xpText:SetTextColor(unpack(t.textMuted))
     bar.restedText:SetText(string.format("%s %d%%", lv.ModernLabel(L["LABEL_RESTED"]), math.floor(rested * 100 + 0.5)))

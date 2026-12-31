@@ -52,6 +52,7 @@ local SOURCE_DEFS = {
     { key = "training", label = LText("TEXT_PROFIT_SOURCE_TRAINING") },
     { key = "guildBank", label = LText("TEXT_PROFIT_SOURCE_GUILD_BANK") },
     { key = "warbandBank", label = LText("BUTTON_WARBAND_BANK") },
+    { key = "altTransfer", label = LText("LEDGER_MAIL") }, -- GoldTracker/AltMail.lua; never shown
     { key = "other", label = LText("LEDGER_OTHER") },
 }
 
@@ -62,6 +63,7 @@ end
 
 local NON_PROFIT_SOURCES = {
     wowToken = true,
+    altTransfer = true, -- gold mailed between the player's own characters
 }
 
 function lv.IsNonProfitGoldSource(sourceKey)
@@ -2574,6 +2576,12 @@ local function DetermineSource(nowTime, diff)
     local questSourceActive = positiveGold and IsQuestSourceActive() or false
 
     local claim = BuildExactPendingRewardClaim(nowTime, diff)
+    if not claim and lv.AltMail then
+        local postage = lv.AltMail.MatchMoneyChange(diff)
+        if postage then
+            claim = BuildSourceClaim("altTransfer", "mail between own characters exactly matched gold delta", 1, "altMail", { postage = postage })
+        end
+    end
     if not claim
         and negativeGold
         and (nowTime - state.repairState.personalTime < 1.0)
@@ -2793,6 +2801,17 @@ local function AttachTransactionDetail(tx, sourceKey, diff, claim)
                     tx.amount = diff - extraTotal
                 end
             end
+        end
+    elseif sourceKey == "altTransfer" then
+        local postage = claimPayload and claimPayload.postage or 0
+        if postage ~= 0 then
+            local postageTx = BuildTransaction("mail", postage, tx.timestamp)
+            MarkGeneratedSplitTransaction(postageTx)
+            -- Two mails sent within seconds cost the same; the token keeps both.
+            state.nextQueueToken = state.nextQueueToken + 1
+            postageTx.flags.queueToken = state.nextQueueToken
+            InsertTransaction(postageTx)
+            tx.amount = diff - postage
         end
     elseif sourceKey == "mail" then
         if #state.mailItemQueue > 0 then
@@ -3686,7 +3705,8 @@ eventFrame:RegisterEvent("ITEM_LOCK_CHANGED")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     if event == "ADDON_LOADED" and arg1 == addonName then
-        GetStorage()
+        local storage = GetStorage()
+        if lv.AltMail then lv.AltMail.RepairHistory(storage) end
         InstallHooks()
         InitCurrentCharacterState()
         RefreshBagSlotSnapshot()

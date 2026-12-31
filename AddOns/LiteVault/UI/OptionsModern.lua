@@ -25,7 +25,7 @@ local DARK_ON_GOLD = { 0.23, 0.16, 0, 1 }
 -- Row ids (from List.lua's optionRows) for each card, in order.
 local SECTIONS = {
     { column = 1, titleKey = "TITLE_LANGUAGE_SELECT", fallback = "Language", language = true },
-    { column = 1, titleKey = "SECTION_OPTIONS_GAME", fallback = "Game", rows = { "timePlayed", "volumeFog", "levelUpVoice" } },
+    { column = 1, titleKey = "SECTION_OPTIONS_GAME", fallback = "Game", rows = { "timePlayed", "volumeFog", "levelUpVoice", "levelUpScreenshot", "levelUpEmote" } },
     { column = 2, titleKey = "SECTION_OPTIONS_APPEARANCE", fallback = "Appearance",
         rows = { "calendarHighlights", "miniFolio", "clock24", "classArt" } },
     { column = 2, titleKey = "SECTION_OPTIONS_FEATURES", fallback = "Features",

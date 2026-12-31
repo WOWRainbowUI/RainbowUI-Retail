@@ -2,7 +2,7 @@
 ## Title: LiteVault
 ## Notes: Lightweight Warband Tracker
 ## Author: Dragon
-## Version: 12.1.7.3
+## Version: 12.1.7.4
 ## SavedVariables: LiteVaultDB, LiteVaultOrder, LiteVaultMinimapDB
 ## IconTexture: Interface\AddOns\LiteVault\button.png
 
@@ -31,6 +31,7 @@ Core.lua
 Utils.lua
 UI\Builders.lua
 GoldTracker\State.lua
+GoldTracker\AltMail.lua
 GoldTracker.lua
 Currency.lua
 Vault.lua
@@ -45,6 +46,7 @@ Gear.lua
 Folio.lua
 UI\MiniFolio.lua
 Modules\Stats.lua
+Modules\LevelHistory.lua
 Modules\LevelUpVoice.lua
 Modules\MountDrops.lua
 Modules\InstanceTracker.lua

@@ -4699,6 +4699,14 @@ function lv.RefreshLocalizedUI()
         lv.levelUpVoiceDesc:SetText(L["OPTION_ENABLE_LEVEL_UP_VOICE_DESC"])
         lv.levelUpVoiceTestBtn.text:SetText(L["BUTTON_TEST"])
     end
+    if lv.levelUpScreenshotCB then
+        lv.levelUpScreenshotCB.Text:SetText(L["OPTION_ENABLE_LEVEL_UP_SCREENSHOT"])
+        lv.levelUpScreenshotDesc:SetText(L["OPTION_ENABLE_LEVEL_UP_SCREENSHOT_DESC"])
+    end
+    if lv.levelUpEmoteCB then
+        lv.levelUpEmoteCB.Text:SetText(L["OPTION_ENABLE_LEVEL_UP_EMOTE"])
+        lv.levelUpEmoteDesc:SetText(L["OPTION_ENABLE_LEVEL_UP_EMOTE_DESC"])
+    end
 
     if lv.RefreshBagPanelLocale then
         lv.RefreshBagPanelLocale()

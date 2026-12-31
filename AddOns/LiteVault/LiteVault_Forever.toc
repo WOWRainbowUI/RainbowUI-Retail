@@ -2,14 +2,14 @@
 ## Title: LiteVault
 ## Notes: Lightweight character and gold tracker for WoW Forever
 ## Author: Dragon
-## Version: 1.60.1.2
+## Version: 1.60.1.3
 ## SavedVariables: LiteVaultDB, LiteVaultOrder, LiteVaultMinimapDB
 ## IconTexture: Interface\AddOns\LiteVault\button.png
 
 # WoW Forever loads this file list instead of LiteVault.toc (Retail). The Version
 # line above follows the WoW Forever game version, not Retail's. Raise it for every
 # release, or players are not told about it (Forever/UpdateAlert.lua): the next one
-# for the same game version is 1.60.1.3, then 1.60.1.4.
+# for the same game version is 1.60.1.4, then 1.60.1.5.
 
 # Localization (must load first)
 Locales\Localization.lua
@@ -36,6 +36,7 @@ Forever\Core.lua
 Utils.lua
 UI\Builders.lua
 GoldTracker\State.lua
+GoldTracker\AltMail.lua
 GoldTracker.lua
 Modules\MailTracker.lua
 Calendar.lua
@@ -48,6 +49,7 @@ Gear.lua
 Forever\Items.lua
 Forever\ItemSearch.lua
 Modules\Stats.lua
+Modules\LevelHistory.lua
 Modules\LevelUpVoice.lua
 Modules\InstanceTracker.lua
 Modules\InstanceCap.lua

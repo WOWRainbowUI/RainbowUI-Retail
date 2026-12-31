@@ -24,7 +24,8 @@ lv.FilterFrame:SetHeight(156)
 -- Options: only those that do something here.
 local HAS_VOLUME_FOG = GetCVar and GetCVar("VolumeFog") ~= nil
 local sections = lv.OptionsModern.SECTIONS
-sections[2].rows = HAS_VOLUME_FOG and { "timePlayed", "volumeFog", "levelUpVoice" } or { "timePlayed", "levelUpVoice" }
+sections[2].rows = HAS_VOLUME_FOG and { "timePlayed", "volumeFog", "levelUpVoice", "levelUpScreenshot", "levelUpEmote" }
+    or { "timePlayed", "levelUpVoice", "levelUpScreenshot", "levelUpEmote" }
 sections[3].rows = { "calendarHighlights", "clock24", "classArt" }
 sections[4].rows = { "bagViewing", "overlay" }
 for _, region in ipairs({ lv.disableTeleportsCB, lv.disableTeleportsDesc, lv.miniFolioEnabledCB, lv.miniFolioEnabledDesc,

@@ -6,6 +6,10 @@ local addonName, lv = ...
 -- and gender says one of the game's "congratulations" lines.
 -- Shared by Retail and WoW Forever. The switch and Test button are in Options
 -- (List.lua); LiteVaultDB.disableLevelUpVoice turns off both voice and banner.
+-- A screenshot is taken too, with its own switch: LiteVaultDB.disableLevelUpScreenshot.
+-- An emote can tell players nearby ("Dragon reached level 12 in 12 min (LiteVault)"). Other
+-- players see it, so it is on by default only on Forever; LiteVaultDB.enableLevelUpEmote
+-- is the player's own choice, nil until they use the switch.
 
 lv.LevelUpVoice = lv.LevelUpVoice or {}
 local M = lv.LevelUpVoice
@@ -15,6 +19,8 @@ local M = lv.LevelUpVoice
 local VOICE_DELAY = 2
 -- Seconds the banner fades in, stays and fades out. It outlasts the longest line (2.3).
 local FADE_IN, HOLD, FADE_OUT = 0.4, 7, 1.2
+-- The screenshot waits until the banner has fully faded in.
+local SCREENSHOT_DELAY = 1
 
 -- Sound file IDs by UnitRace's file name (with "_DEMONHUNTER" for that class's
 -- own voices), then by UnitSex: 2 = male, 3 = female. From the game's table for
@@ -138,6 +144,63 @@ end
 -- The game's own wording for a length of time, never in seconds.
 local function Duration(seconds)
     return SecondsToTime(math.max(60, seconds), true)
+end
+
+function M.IsEmoteEnabled()
+    local choice = LiteVaultDB and LiteVaultDB.enableLevelUpEmote
+    if choice == nil then return lv.IsForever and true or false end
+    return choice
+end
+
+-- The game lets an addon send an emote only while it handles a real key press or
+-- click (seen on Forever: ADDON_ACTION_BLOCKED when sent from the level-up itself).
+-- So the emote waits for the player's next one, and is dropped after this many seconds.
+local EMOTE_WAIT = 60
+local waitingEmote -- { text, time it was made }
+local keys = CreateFrame("Frame", nil, UIParent)
+keys:Hide() -- shown, and so hearing keys, only while an emote waits
+
+local function SendWaitingEmote()
+    if not waitingEmote then return end
+    if time() - waitingEmote.at <= EMOTE_WAIT and M.IsEmoteEnabled() then
+        -- Retail blocks addon chat during some fights: try again at the next press.
+        if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return end
+        local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+        local text = waitingEmote.text
+        waitingEmote = nil
+        if send then send(text, "EMOTE") end
+    end
+    waitingEmote = nil
+    -- Not at once: the key still has to reach the game.
+    C_Timer.After(0, function() if not waitingEmote then keys:Hide() end end)
+end
+
+-- Without this setting the frame would swallow every key. It cannot be changed in
+-- combat, so it is set once here; if that is not possible, only clicks send the emote.
+if keys.SetPropagateKeyboardInput and not InCombatLockdown() then
+    keys:SetPropagateKeyboardInput(true)
+    keys:SetScript("OnKeyDown", SendWaitingEmote)
+end
+WorldFrame:HookScript("OnMouseDown", SendWaitingEmote)
+
+-- The emote needs its own wording: the game's lengths of time can hold "|4" plural
+-- codes, which it refuses in a chat message.
+local function EmoteText(level, took)
+    local minutes = math.max(1, math.floor(took / 60))
+    local length = minutes < 60 and L["TEXT_EMOTE_MINUTES_FMT"]:format(minutes)
+        or L["TEXT_EMOTE_HOURS_MINUTES_FMT"]:format(math.floor(minutes / 60), minutes % 60)
+    return L["TEXT_LEVEL_UP_EMOTE_FMT"]:format(level, length) .. " (LiteVault)"
+end
+
+local function QueueEmote(level, took)
+    if not took then return end
+    waitingEmote = { text = EmoteText(level, took), at = time() }
+    keys:Show()
+end
+
+-- Forever characters have last names, which LiteVault already keeps.
+local function CharacterName()
+    return lv.IsForever and lv.PLAYER_KEY and lv.GetCharacterName(lv.PLAYER_KEY) or (UnitName("player"))
 end
 
 -- ---------------------------------------------------------------------------
@@ -295,8 +358,7 @@ local function ShowBanner(level, took, total)
         SetPortraitTexture(banner.face, "player")
     end
     ShowStatues()
-    -- Forever characters have last names, which LiteVault already keeps.
-    banner.name:SetText(lv.IsForever and lv.PLAYER_KEY and lv.GetCharacterName(lv.PLAYER_KEY) or (UnitName("player")))
+    banner.name:SetText(CharacterName())
     banner.level:SetText(L["TITLE_LEVEL_UP_FMT"]:format(level))
     banner.detail:SetText((race or "") .. " " .. ((UnitClass("player")) or ""))
     banner.took:SetText(took and L["TEXT_LEVEL_TOOK_FMT"]:format(Duration(took)) or "")
@@ -312,14 +374,19 @@ local function ShowBanner(level, took, total)
 end
 
 -- The Options tab's Test button: works with the switch off too. Its time is the
--- time spent at the current level so far.
+-- time spent at the current level so far. The emote only prints in the player's own
+-- chat, in the game's color for emotes.
 function M.Test()
     local total, took = PlayedNow()
     ShowBanner(UnitLevel("player"), took, total)
     M.PlayVoice()
+    if took then
+        local emote = "|cffff8040" .. CharacterName() .. " " .. EmoteText(UnitLevel("player"), took) .. "|r"
+        print("|cff9933ff" .. L["MSG_PREFIX"] .. "|r " .. L["MSG_LEVEL_UP_EMOTE_PREVIEW_FMT"]:format(emote))
+    end
 end
 
-local voicePending = false
+local voicePending, screenshotPending = false, false
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_LEVEL_UP", "TIME_PLAYED_MSG", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do
     events:RegisterEvent(event)
@@ -328,7 +395,17 @@ end
 local function OnLevelUp(level)
     local total, took = PlayedNow()
     clock = { total = total, level = 0, at = time() } -- the new level starts now
-    if not LiteVaultDB or LiteVaultDB.disableLevelUpVoice then return end
+    if not LiteVaultDB then return end
+    lv.SaveLevelTime(PlayerRecord(), level, took)
+    if M.IsEmoteEnabled() then QueueEmote(level, took) end
+    if not LiteVaultDB.disableLevelUpScreenshot and not screenshotPending then -- two levels at once: one picture
+        screenshotPending = true
+        C_Timer.After(SCREENSHOT_DELAY, function()
+            screenshotPending = false
+            Screenshot()
+        end)
+    end
+    if LiteVaultDB.disableLevelUpVoice then return end
     ShowBanner(level, took, total)
     if voicePending then return end -- two levels at once: one voice
     voicePending = true
