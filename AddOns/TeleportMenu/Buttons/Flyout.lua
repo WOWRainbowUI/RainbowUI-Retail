@@ -37,6 +37,7 @@ local function createFlyOutButton(flyOutFrame, flyoutData, tooltipData, side) --
 	local flyOutButton
 	if next(flyOutButtonsPool) then
 		flyOutButton = table.remove(flyOutButtonsPool)
+		flyOutButton.inPool = false
 	else
 		flyOutButton = CreateFrame("Button", nil, side == "LEFT" and TeleportMeButtonsFrameLeft or TeleportMeButtonsFrameRight, "SecureActionButtonTemplate")
 
@@ -46,6 +47,10 @@ local function createFlyOutButton(flyOutFrame, flyoutData, tooltipData, side) --
 		end
 
 		function flyOutButton:Recycle()
+			if self.inPool then
+				return
+			end
+			self.inPool = true
 			self:ClearAllPoints()
 			self:SetFlyOutFrame(nil)
 			self:Hide()
@@ -130,10 +135,15 @@ local function createFlyOutFrame(side, key)
 	local flyOutFrame
 	if next(flyOutFramesPool) then
 		flyOutFrame = table.remove(flyOutFramesPool)
+		flyOutFrame.inPool = false
 	else
 		flyOutFrame = CreateFrame("Frame", "FlyOutFrame" .. #flyOutFrames + 1)
 
 		function flyOutFrame:Recycle()
+			if self.inPool then
+				return
+			end
+			self.inPool = true
 			self.key = nil
 			self:ClearAllPoints()
 			self:Hide()
@@ -161,166 +171,94 @@ local function createFlyOutFrame(side, key)
 	return flyOutFrame
 end
 
+-- Fills a flyout with teleports ({ type, id, text }), growing away from its main button in rows
+local function addTeleportButtons(flyOutFrame, side, teleports)
+	local globalWidth, globalHeight = tpm:GetButtonSize()
+	local maxPerRow = tpm:GetOptions()["Flyout:Max_Per_Row"]
+	local anchor = side == "LEFT" and "TOPRIGHT" or "TOPLEFT"
+	local direction = side == "LEFT" and -1 or 1
+
+	for index, teleport in ipairs(teleports) do
+		local row = math.floor((index - 1) / maxPerRow)
+		local column = (index - 1) % maxPerRow + 1
+		local button = tpm.SecureButton:Create(flyOutFrame, teleport.type, teleport.text, teleport.id)
+		button:SetPoint(anchor, flyOutFrame, anchor, direction * globalWidth * column, -globalHeight * row)
+	end
+
+	local rows = math.max(math.ceil(#teleports / maxPerRow), 1)
+	local columns = math.min(#teleports, maxPerRow)
+	flyOutFrame:SetSize(globalWidth * (columns + 1), globalHeight * rows)
+end
+
 --------------------------------------
 -- Functions
 --------------------------------------
 
--- Spell flyouts from the game (mage teleports/portals, Hero's Path)
-function Flyout:Create(flyoutData, side)
+-- The teleports inside a flyout as { type, id, text }, or nil when the flyout isn't available
+function Flyout:GetTeleports(flyoutData)
 	local db = tpm:GetOptions()
-	local globalWidth, globalHeight = tpm:GetButtonSize()
-	local ButtonFrame = side == "LEFT" and TeleportMeButtonsFrameLeft or TeleportMeButtonsFrameRight
-	if db["Teleports:Seasonal:Only"] and (flyoutData.subtype == "path" and not flyoutData.currentExpansion) then
-		return
+	local teleports = {}
+
+	if flyoutData.type == "wormholes" then
+		for _, wormholeId in ipairs(tpm.AvailableWormholes:GetUsable()) do
+			table.insert(teleports, { type = "toy", id = wormholeId })
+		end
+	elseif flyoutData.type == "item_teleports" then
+		for _, itemTeleportId in ipairs(tpm.AvailableItemTeleports) do
+			table.insert(teleports, { type = tpm:IsToyTeleport(itemTeleportId) and "toy" or "item", id = itemTeleportId })
+		end
+	elseif flyoutData.type == "seasonal" then
+		for _, spellId in ipairs(tpm.AvailableSeasonalTeleports) do
+			if IsSpellKnown(spellId) then
+				table.insert(teleports, { type = "spell", id = spellId, text = tpm:GetIconText(spellId) })
+			end
+		end
+	else -- Spell flyouts from the game (mage teleports/portals, Hero's Path)
+		if db["Teleports:Seasonal:Only"] and (flyoutData.subtype == "path" and not flyoutData.currentExpansion) then
+			return
+		end
+		local _, _, spells, flyoutKnown = GetFlyoutInfo(flyoutData.id)
+		if not flyoutKnown then
+			return
+		end
+		local inverse = db["Teleports:Mage:Reverse"] and flyoutData.subtype == "mage"
+		local start, endLoop, step = 1, spells, 1
+		if inverse then -- Inverse loop params
+			start, endLoop, step = spells, 1, -1
+		end
+		for i = start, endLoop, step do
+			local spellId = select(1, GetFlyoutSlotInfo(flyoutData.id, i))
+			if IsSpellKnown(spellId) then
+				table.insert(teleports, { type = "spell", id = spellId, text = tpm:GetShortName(spellId) })
+			end
+		end
+		return teleports
 	end
-	local _, _, spells, flyoutKnown = GetFlyoutInfo(flyoutData.id)
-	if not flyoutKnown then
+
+	if #teleports > 0 then
+		return teleports
+	end
+end
+
+-- Creates a flyout and its main button, opening away from the menu. Returns nil when it isn't available.
+function Flyout:Create(flyoutData, side)
+	local teleports = Flyout:GetTeleports(flyoutData)
+	if not teleports then
 		return
 	end
 
+	local globalWidth, globalHeight = tpm:GetButtonSize()
+	local ButtonFrame = side == "LEFT" and TeleportMeButtonsFrameLeft or TeleportMeButtonsFrameRight
 	local yOffset = -globalHeight * ButtonFrame:GetButtonAmount()
-	local flyOutFrame = createFlyOutFrame(side, "flyout:" .. flyoutData.id)
+
+	local flyOutFrame = createFlyOutFrame(side, flyoutData.id and "flyout:" .. flyoutData.id or flyoutData.type)
 	flyOutFrame:SetPoint(side == "LEFT" and "RIGHT" or "LEFT", ButtonFrame, side == "LEFT" and "TOPLEFT" or "TOPRIGHT", side == "LEFT" and globalWidth or 0, yOffset)
 
 	-- Flyout Main Button
-	local button = createFlyOutButton(flyOutFrame, flyoutData, nil, side)
+	local button = createFlyOutButton(flyOutFrame, flyoutData, flyoutData.tooltip, side)
 	button:SetPoint("LEFT", ButtonFrame, "TOPRIGHT", 0, yOffset)
 
-	local childButtons = {}
-	local flyoutsCreated = 0
-	local rowNr = 1
-	local inverse = db["Teleports:Mage:Reverse"] and flyoutData.subtype == "mage"
-	local start, endLoop, step = 1, spells, 1
-	if inverse then -- Inverse loop params
-		start, endLoop, step = spells, 1, -1
-	end
-	for i = start, endLoop, step do
-		local spellId = select(1, GetFlyoutSlotInfo(flyoutData.id, i))
-		if IsSpellKnown(spellId) then
-			if flyoutsCreated == db["Flyout:Max_Per_Row"] then
-				flyoutsCreated = 0
-				rowNr = rowNr + 1
-			end
-			flyoutsCreated = flyoutsCreated + 1
-			local flyOutButton = tpm.SecureButton:Create(flyOutFrame, "spell", tpm:GetShortName(spellId), spellId)
-			local offsetY = (rowNr - 1) * - globalHeight
-			local offsetX = globalWidth * flyoutsCreated
-			if side == "LEFT" then
-				offsetX = -globalWidth * flyoutsCreated
-			end
-			flyOutButton:SetPoint(side == "LEFT" and "TOPRIGHT" or "TOPLEFT", flyOutFrame, side == "LEFT" and "TOPRIGHT" or "TOPLEFT", offsetX, offsetY)
-			table.insert(childButtons, flyOutButton)
-		end
-	end
-
-	local frameWidth = rowNr > 1 and globalWidth * (db["Flyout:Max_Per_Row"] + 1) or globalWidth * (flyoutsCreated + 1)
-	flyOutFrame:SetSize(frameWidth, globalHeight * rowNr)
-	button.childButtons = childButtons
-	return button
-end
-
-function Flyout:CreateSeasonal()
-	local availableSeasonalTeleports = tpm.AvailableSeasonalTeleports
-	if #availableSeasonalTeleports == 0 then
-		return
-	end
-
-	local db = tpm:GetOptions()
-	local globalWidth, globalHeight = tpm:GetButtonSize()
-	local tooltipData = { type = "seasonalteleport" }
-	local seasonalFlyOutData = { id = -1, name = L["Season " .. tpm.settings.current_season], iconId = 5927657 }
-	local yOffset = -globalHeight * TeleportMeButtonsFrameRight:GetButtonAmount()
-
-	local flyOutFrame = createFlyOutFrame(nil, "seasonal")
-	flyOutFrame:SetPoint("LEFT", TeleportMeButtonsFrameRight, "TOPRIGHT", 0, yOffset)
-
-	local button = createFlyOutButton(flyOutFrame, seasonalFlyOutData, tooltipData, "RIGHT")
-	button:SetPoint("LEFT", TeleportMeButtonsFrameRight, "TOPRIGHT", 0, yOffset)
-
-	local flyoutsCreated = 0
-	local rowNr = 1
-	for _, spellId in ipairs(availableSeasonalTeleports) do
-		if IsSpellKnown(spellId) then
-			if flyoutsCreated == db["Flyout:Max_Per_Row"] then
-				flyoutsCreated = 0
-				rowNr = rowNr + 1
-			end
-			flyoutsCreated = flyoutsCreated + 1
-			local text = tpm:GetIconText(spellId)
-			local flyOutButton = tpm.SecureButton:Create(flyOutFrame, "spell", text, spellId)
-			flyOutButton:SetPoint("TOPLEFT", flyOutFrame, "TOPLEFT", globalWidth * flyoutsCreated, (rowNr - 1) * - globalHeight)
-		end
-	end
-	local frameWidth = rowNr > 1 and globalWidth * (db["Flyout:Max_Per_Row"] + 1) or globalWidth * (flyoutsCreated + 1)
-	flyOutFrame:SetSize(frameWidth, globalHeight * rowNr)
-
-	return button
-end
-
-function Flyout:CreateWormholes(flyoutData)
-	local usableWormholes = tpm.AvailableWormholes:GetUsable()
-	if #usableWormholes == 0 then
-		return
-	end
-
-	local db = tpm:GetOptions()
-	local globalWidth, globalHeight = tpm:GetButtonSize()
-	local yOffset = -globalHeight * TeleportMeButtonsFrameLeft:GetButtonAmount()
-
-	local flyOutFrame = createFlyOutFrame("LEFT", "wormholes")
-	flyOutFrame:SetPoint("RIGHT", TeleportMeButtonsFrameLeft, "TOPLEFT", globalWidth, yOffset)
-
-	local button = createFlyOutButton(flyOutFrame, flyoutData, { type = "profession", id = 202 }, "LEFT")
-	button:SetPoint("LEFT", TeleportMeButtonsFrameLeft, "TOPRIGHT", 0, yOffset)
-
-	local flyoutsCreated = 0
-	local rowNr = 1
-	for _, wormholeId in ipairs(usableWormholes) do
-		if flyoutsCreated == db["Flyout:Max_Per_Row"] then
-			flyoutsCreated = 0
-			rowNr = rowNr + 1
-		end
-		flyoutsCreated = flyoutsCreated + 1
-		local flyOutButton = tpm.SecureButton:Create(flyOutFrame, "toy", nil, wormholeId)
-		flyOutButton:SetPoint("TOPRIGHT", flyOutFrame, "TOPRIGHT", -globalWidth * flyoutsCreated, (rowNr - 1) * - globalHeight)
-	end
-	local frameWidth = rowNr > 1 and globalWidth * (db["Flyout:Max_Per_Row"] + 1) or globalWidth * (flyoutsCreated + 1)
-	flyOutFrame:SetSize(frameWidth, globalHeight * rowNr)
-
-	return button
-end
-
-function Flyout:CreateItemTeleports(flyoutData)
-	if #tpm.AvailableItemTeleports == 0 then
-		return
-	end
-
-	local db = tpm:GetOptions()
-	local globalWidth, globalHeight = tpm:GetButtonSize()
-	local yOffset = -globalHeight * TeleportMeButtonsFrameLeft:GetButtonAmount()
-
-	local flyOutFrame = createFlyOutFrame("LEFT", "item_teleports")
-	flyOutFrame:SetPoint("RIGHT", TeleportMeButtonsFrameLeft, "TOPLEFT", globalWidth, yOffset)
-
-	local button = createFlyOutButton(flyOutFrame, flyoutData, { type = "item_teleports" }, "LEFT")
-	button:SetPoint("LEFT", TeleportMeButtonsFrameLeft, "TOPRIGHT", 0, yOffset)
-
-	local flyoutsCreated = 0
-	local rowNr = 1
-	for _, itemTeleportId in ipairs(tpm.AvailableItemTeleports) do
-		if flyoutsCreated == db["Flyout:Max_Per_Row"] then
-			flyoutsCreated = 0
-			rowNr = rowNr + 1
-		end
-		flyoutsCreated = flyoutsCreated + 1
-		local isToy = tpm:IsToyTeleport(itemTeleportId)
-		local flyOutButton = tpm.SecureButton:Create(flyOutFrame, isToy and "toy" or "item", nil, itemTeleportId)
-		flyOutButton:SetPoint("TOPRIGHT", flyOutFrame, "TOPRIGHT", -globalWidth * flyoutsCreated, (rowNr - 1) * - globalHeight)
-	end
-
-	local frameWidth = rowNr > 1 and globalWidth * (db["Flyout:Max_Per_Row"] + 1) or globalWidth * (flyoutsCreated + 1)
-	flyOutFrame:SetSize(frameWidth, globalHeight * rowNr)
-
+	addTeleportButtons(flyOutFrame, side, teleports)
 	return button
 end
 

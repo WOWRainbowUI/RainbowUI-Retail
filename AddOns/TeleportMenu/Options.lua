@@ -227,6 +227,12 @@ local hearthstoneFrame = CreateCanvasPage("TeleportMenuHearthstonePanel", L["HEA
 local hearthstoneOptions = Settings.RegisterCanvasLayoutSubcategory(rootCategory, hearthstoneFrame, L["HEARTHSTONE_SETTINGS"])
 local teleportFiltersFrame = CreateCanvasPage("TeleportFiltersFramePanel", L["Teleports:Items:Filters"])
 local teleportFilters = Settings.RegisterCanvasLayoutSubcategory(rootCategory, teleportFiltersFrame, L["Teleports:Items:Filters"])
+
+root:Hide() -- See CreateCanvasPage
+for _, page in ipairs({ root, generalFrame, buttonFrame, hearthstoneFrame, teleportFiltersFrame }) do
+	tpm.Preview:AddPage(page)
+end
+
 function tpm:GetOptionsCategory(category)
 	if not category or category == "root" then
 		return rootCategory:GetID()
@@ -365,7 +371,7 @@ function tpm:LoadOptions()
 	end
 
 	do -- Button page
-		local keys = { "Button:Text:Show", "Button:Text:Size", "Button:Size", "Flyout:Max_Per_Row", "Button:Texture:Zoom" }
+		local keys = { "Button:Text:Show", "Button:Text:Size", "Button:Size", "Flyout:Max_Per_Row", "Button:Texture:Zoom", "Button:Order", "Button:Sides", "Button:Hidden" }
 		local function Pixels(value)
 			return L["%s px"]:format(value)
 		end
@@ -411,16 +417,30 @@ function tpm:LoadOptions()
 		end)
 		dropdown:HookScript("OnLeave", HideTooltip)
 
+		local macroRow = hearthstoneFrame:AddRow(L["Hearthstone Macro"], L["Hearthstone Macro Tooltip"])
+		local macroButton = CreateFrame("Button", nil, macroRow, "UIPanelButtonTemplate")
+		macroButton:SetPoint("LEFT", macroRow.label, "LEFT", CONTROL_OFFSET, 0)
+		macroButton:SetSize(160, 22)
+		macroButton:SetText(L["Get Macro"])
+		macroButton:SetScript("OnClick", function()
+			tpm:PickupHearthstoneMacro()
+		end)
+		macroButton:HookScript("OnEnter", function(s)
+			ShowTooltip(s, L["Hearthstone Macro"], L["Hearthstone Macro Tooltip"])
+		end)
+		macroButton:HookScript("OnLeave", HideTooltip)
+
 		local poolContainer, poolScrollBox = CreateToggleList(hearthstoneFrame, L["Teleports:Hearthstone:Random:Pool"], function(id)
 			return tpm:IsHearthstoneInRandomPool(id)
 		end, function(id, value)
 			tpm:SetHearthstoneInRandomPool(id, value)
 			tpm:ReloadFrames()
 		end)
-		poolContainer:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 0, -6)
+		poolContainer:SetPoint("TOPLEFT", macroRow, "BOTTOMLEFT", 0, -6)
 		poolContainer:SetPoint("BOTTOMRIGHT", hearthstoneFrame, "BOTTOMRIGHT", -4, 0)
 
 		local function Refresh()
+			tpm:UpdateAvailableHearthstones()
 			dropdown:GenerateMenu() -- Updates the selected text
 			poolContainer:SetShown(db[optionsKey] == "rng")
 			poolScrollBox:SetDataProvider(CreateDataProvider(GetSortedHearthstones()), ScrollBoxConstants.RetainScrollPosition)
@@ -452,7 +472,9 @@ function tpm:LoadOptions()
 
 		-- Owned hearthstones can change after login (TOYS_UPDATED), see RefreshAvailableTeleports
 		function tpm:RefreshHearthstoneOptions()
-			Refresh()
+			if hearthstoneFrame:IsVisible() then
+				Refresh()
+			end
 		end
 		hearthstoneFrame:AddRefresher(Refresh)
 		hearthstoneFrame:AddDefaultsButton(function()
@@ -512,6 +534,7 @@ function tpm:LoadOptions()
 		ItemsToBeObtainedScrollBoxContainer:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT")
 
 		teleportFiltersFrame:AddRefresher(function()
+			tpm:SyncItemPossession()
 			for items_key, view in pairs(tpm.settings.scroll_box_views) do
 				view:SetDataProvider(CreateDataProvider(tpm.player[items_key]), ScrollBoxConstants.RetainScrollPosition)
 			end
