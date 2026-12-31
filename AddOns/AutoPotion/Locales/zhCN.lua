@@ -194,7 +194,6 @@ L["An automatic journal of your adventures: level ups, dungeon runs, first boss 
 L["Small quality of life features in one addon: a smaller viewport, junk selling and repairs, quests accepted and turned in for you, IDs and vendor prices in tooltips, a square minimap and dungeons on the world map."] = "整合多项便捷功能：缩小游戏视野、出售垃圾与修理、自动接受及交付任务、提示信息显示 ID 与售价、方形小地图，以及世界地图上的副本。"
 L["Click and press %s to copy"] = "点击后按 %s 复制"
 L["Couldn't create the %s macro: your general macros are full. Delete one of them and it will be created."] = "无法创建 %s 宏：通用宏栏位已满。删除一个宏后便会自动创建。"
-L["Use your best mana gem first. The next press drinks the mana potion, since they don't share a cooldown. The macro goes back to the mana gem when combat starts or ends, and when you haven't pressed it for as long as the mana gem's cooldown."] = "优先使用效果最强的法力宝石。由于法力宝石与药水不共享冷却时间，下次按下时会使用法力药水。开始或结束战斗，或未按下的时间达到法力宝石的冷却时间后，宏会重新从法力宝石开始。"
 L["Weakest Potion First"] = "优先使用效果最弱的药水"
 L["Use your weakest health potion first and keep the stronger ones for later. Meant for leveling. Any health potion in your bags counts, whatever its level. Healthstones still come in their usual order."] = "优先使用效果最弱的治疗药水，保留较强的药水供之后使用，适合升级。不论等级，背包内的所有治疗药水都会纳入。治疗石仍按原本顺序使用。"
 L["Weakest Mana Potion First"] = "优先使用效果最弱的法力药水"

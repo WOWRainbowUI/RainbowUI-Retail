@@ -94,7 +94,6 @@ L["Go back to your first heal once its cooldown is over"] = "第一個治療冷�
 L["If you don't press the macro for as long as your first heal's cooldown (talents included), the macro starts over with it. Works when the first heal is a spell or a Healthstone. A later heal with a longer cooldown can still make the macro wait."] = "若未按下巨集的時間達到第一個治療的冷卻時間（包含天賦效果），巨集就會重新從它開始。第一個治療為法術或治療石時適用。後續治療若有更長的冷卻時間，仍可能讓巨集等待。"
 
 L["Use mana gems"] = "使用法力寶石"
-L["Use your best mana gem first. The next press drinks the mana potion, since they don't share a cooldown. The macro goes back to the mana gem when combat starts or ends, and when you haven't pressed it for as long as the mana gem's cooldown."] = "優先使用效果最強的法力寶石。由於法力寶石與藥水不共用冷卻時間，下次按下時會使用法力藥水。開始或結束戰鬥，或未按下的時間達到法力寶石的冷卻時間後，巨集會重新從法力寶石開始。"
 L["Weakest Potion First"] = "優先使用效果最弱的藥水"
 L["Use your weakest health potion first and keep the stronger ones for later. Meant for leveling. Any health potion in your bags counts, whatever its level. Healthstones still come in their usual order."] = "優先使用效果最弱的治療藥水，保留較強的藥水供之後使用，適合練等。不論等級，背包內的所有治療藥水都會納入。治療石仍依原本順序使用。"
 L["Weakest Mana Potion First"] = "優先使用效果最弱的法力藥水"
@@ -181,3 +180,6 @@ L["AutoFoodDrink Settings"] = "食物與飲料"
 L["AutoFoodDrink"] = "AutoFoodDrink"
 
 L["Discolored Potions"] = "變色藥水"
+
+-- 本版新增與調整的顯示文字
+L["Use your best mana gem first. The next press drinks the mana potion, since they don't share a cooldown. The macro goes back to the mana gem when combat ends, and when you haven't pressed it for as long as the mana gem's cooldown."] = "優先使用最好的法力寶石。兩者不共用冷卻，下次按鍵會改喝法力藥水。戰鬥結束，或停止按鍵達到法力寶石的冷卻時間後，巨集會回到法力寶石。"
