@@ -200,8 +200,19 @@ do  --HeaderWidgetManger
         self:OnHide();
         self.questID = questID;
 
-        local needRequery;
+        local needRequery = not HaveQuestData(questID);
         local anyChange;
+
+        if not self:DoesWidgetExist("Tag") then
+            local questTagID = API.GetQuestTag(questID);
+            if questTagID then
+                --print("questTagID", questTagID) --debug
+                local tagName, tagIcon = API.GetQuestTagNameIcon(questTagID);
+                if tagName then
+                    self:AddQuestTag(tagName, tagIcon);
+                end
+            end
+        end
 
         if (not self:DoesWidgetExist("Account")) and API.IsAccountQuest(questID) then
             self:AddAccountQuest();
