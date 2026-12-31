@@ -211,3 +211,16 @@ L["Teleports:Hearthstone:Random:Pool"] = "随机炉石"
 L["Reset Page Confirm"] = "要将 %s 页面的所有选项重置为默认值吗？"
 
 L["HEARTHSTONE_SETTINGS"] = "炉石设置"
+
+-- 本版新增與調整的顯示文字
+L["Preview"] = "预览"
+L["Preview Help"] = "拖动按钮可调整顺序，或移到另一侧。\n右键点击按钮可隐藏或显示。\n鼠标指向展开菜单可查看传送项目，点击则可保持展开。"
+L["Reset Layout"] = "重置排列"
+L["Right Click Hide"] = "右键点击以隐藏"
+L["Right Click Show"] = "右键点击以显示"
+L["Not Available"] = "此角色无法使用"
+L["Turned Off By Setting"] = "已由此设置关闭：%s"
+L["Hearthstone Macro"] = "炉石宏"
+L["Hearthstone Macro Tooltip"] = "将宏放到光标上，可拖放至动作条。宏会使用上方选取的炉石，之后更改选择也会跟随更新。选择“随机”时，每次按下会使用不同炉石。\n\n自定义宏可使用：\n/click TeleportMenuHearthstone"
+L["Get Macro"] = "获取宏"
+L["Macros Full"] = "通用宏栏位已满。请先删除一个宏再试。"

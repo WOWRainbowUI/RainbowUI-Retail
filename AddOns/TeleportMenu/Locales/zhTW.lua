@@ -212,3 +212,16 @@ L["Teleports:Hearthstone:Random:Pool"] = "隨機爐石"
 L["Reset Page Confirm"] = "要將 %s 頁面的所有選項重設為預設值嗎？"
 
 L["HEARTHSTONE_SETTINGS"] = "爐石設定"
+
+-- 本版新增與調整的顯示文字
+L["Preview"] = "預覽"
+L["Preview Help"] = "拖曳按鈕可調整順序，或移到另一側。\n右鍵點擊按鈕可隱藏或顯示。\n滑鼠指向展開選單可查看傳送項目，點擊則可保持展開。"
+L["Reset Layout"] = "重設排列"
+L["Right Click Hide"] = "右鍵點擊以隱藏"
+L["Right Click Show"] = "右鍵點擊以顯示"
+L["Not Available"] = "此角色無法使用"
+L["Turned Off By Setting"] = "已由此設定關閉：%s"
+L["Hearthstone Macro"] = "爐石巨集"
+L["Hearthstone Macro Tooltip"] = "將巨集放到游標上，可拖放至快捷列。巨集會使用上方選取的爐石，之後變更選擇也會跟隨更新。選擇「隨機」時，每次按下會使用不同爐石。\n\n自訂巨集可使用：\n/click TeleportMenuHearthstone"
+L["Get Macro"] = "取得巨集"
+L["Macros Full"] = "一般巨集欄位已滿。請先刪除一個巨集再試。"
