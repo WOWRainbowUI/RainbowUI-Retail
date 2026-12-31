@@ -2761,3 +2761,8 @@ L["STRING_OPTIONS_PROFILE_KEEPSIZES_DESC"] = "群組中的視窗各自保留寬�
 L["Default"] = "預設"
 
 L["the breakdown can't be opened while in combat."] = "戰鬥中無法開啟詳細分析視窗。"
+
+-- 本版新增與調整的顯示文字
+L["STRING_OPTIONS_GROUPING_HORIZONTAL_GAP"] = "群組視窗水平間距"
+L["STRING_OPTIONS_GROUPING_VERTICAL_GAP"] = "群組視窗垂直間距"
+L["STRING_OPTIONS_GROUPING_GAP_DESC"] = "群組視窗之間保留的空白，單位為像素。"
