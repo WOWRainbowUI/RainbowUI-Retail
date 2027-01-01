@@ -1,7 +1,7 @@
 --@curseforge-project-slug: libsharedmedia-3-0@
 --[[
 Name: LibSharedMedia-3.0
-Revision: $Revision: 189 $
+Revision: $Revision: 192 $
 Author: Elkano (elkano@gmx.de)
 Inspired By: SurfaceLib by Haste/Otravi (troeks@gmail.com)
 Website: https://www.curseforge.com/wow/addons/libsharedmedia-3-0
@@ -10,7 +10,7 @@ Dependencies: LibStub, CallbackHandler-1.0
 License: LGPL v2.1
 ]]
 
-local MAJOR, MINOR = "LibSharedMedia-3.0", 12000005 -- 12.0.0 v5 / increase manually on changes
+local MAJOR, MINOR = "LibSharedMedia-3.0", 12000007 -- 12.0.0 v7 / increase manually on changes
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 
 if not lib then return end
@@ -88,6 +88,7 @@ lib.MediaTable.border["Blizzard Dialog"]            = [[Interface\DialogFrame\UI
 lib.MediaTable.border["Blizzard Dialog Gold"]       = [[Interface\DialogFrame\UI-DialogBox-Gold-Border]]
 lib.MediaTable.border["Blizzard Party"]             = [[Interface\CHARACTERFRAME\UI-Party-Border]]
 lib.MediaTable.border["Blizzard Tooltip"]           = [[Interface\Tooltips\UI-Tooltip-Border]]
+lib.MediaTable.border["Solid"]                      = [[Interface\Buttons\WHITE8X8]]
 lib.DefaultMedia.border = "None"
 
 -- FONT
@@ -272,12 +273,6 @@ do
                 -- files accessed via path only allowed from interface folder
                 --error(("%s: The media path must start with 'interface' ('%s')"):format(MAJOR, data))
                 geterrorhandler()(("%s: The media path must start with 'interface' ('%s')"):format(MAJOR, data))
-                return false
-            end
-            if mediatype == lib.MediaType.SOUND and not (path:find(".ogg", nil, true) or path:find(".mp3", nil, true) or path:find(".wav", nil, true)) then
-                -- valid sounds: .mp3, .ogg, .wav
-                --error(("%s: Sound files must end in .ogg or .mp3 or .wav ('%s')"):format(MAJOR, data))
-                geterrorhandler()(("%s: Sound files must end in .ogg or .mp3 or .wav ('%s')"):format(MAJOR, data))
                 return false
             end
         end
