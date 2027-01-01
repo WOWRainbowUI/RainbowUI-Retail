@@ -31,9 +31,9 @@ function addonTable.ItemViewCommon.LockItemsManagerMixin:OnLoad()
   )
   local sv = addonTable.Utilities.GetSV("BAGANATOR_LOCKED_SLOTS")
   self.slots = sv.bags
-  self.gear = sv.equipped
+  self.equipped = sv.equipped
   Syndicator.CallbackRegistry:RegisterCallback("BagCacheUpdate", function(_, character, updatedBags)
-    if next(self.slots) == nil then
+    if next(self.slots) == nil and next(self.guidsAffected) == nil then
       return
     end
     local bags = updatedBags.bags
@@ -67,13 +67,7 @@ function addonTable.ItemViewCommon.LockItemsManagerMixin:OnLoad()
       end
     end
 
-    if not self.startupCooldown and self.seenInventoryChanged then
-      self.startupCooldown = true
-      -- Cooldown for further "first start" events to fire on login
-      C_Timer.After(3, function()
-        self.firstStart = false
-      end)
-    end
+    self:FirstStartTimer()
   end)
 
   Syndicator.CallbackRegistry:RegisterCallback("EquippedCacheUpdate", function(_, character)
@@ -84,17 +78,27 @@ function addonTable.ItemViewCommon.LockItemsManagerMixin:OnLoad()
       if C_Item.DoesItemExist(location) then
         local guid = C_Item.GetItemGUID(location)
         if self.guidsAffected[guid] then
-          self.gear[slot] = true
-        elseif self.firstStart and self.gear[slot] then
+          self.equipped[slot] = true
+        elseif self.firstStart and self.equipped[slot] then
           self.guidsAffected[guid] = true
         else
-          self.gear[slot] = nil
+          self.equipped[slot] = nil
         end
       elseif not self.firstStart then
-        self.gear[slot] = nil
+        self.equipped[slot] = nil
       end
     end
   end)
+end
+
+function addonTable.ItemViewCommon.LockItemsManagerMixin:FirstStartTimer()
+  if not self.startupCooldown and self.seenInventoryChanged then
+    self.startupCooldown = true
+    -- Cooldown for further "first start" events to fire on login
+    C_Timer.After(3, function()
+      self.firstStart = false
+    end)
+  end
 end
 
 function addonTable.ItemViewCommon.LockItemsManagerMixin:OnUpdate()
@@ -196,7 +200,10 @@ function addonTable.ItemViewCommon.LockItemsManagerMixin:OnEvent(eventName, ...)
     self.seenInventoryChanged = self.seenInventoryChanged or isReload
     if self.seenInventoryChanged then
       self:UnregisterEvent("UNIT_INVENTORY_CHANGED")
+    else
+      self:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
     end
+    self:FirstStartTimer()
   elseif eventName == "PLAYER_REGEN_DISABLED" then
     self:Stop()
   end
