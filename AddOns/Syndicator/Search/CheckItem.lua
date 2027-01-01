@@ -11,7 +11,11 @@ local function GetItemName(details)
 
   if details.itemID == addonTable.Constants.BattlePetCageID and details.itemLink:find("battlepet:") then
     local petID = details.itemLink:match("battlepet:(%d+)")
-    details.itemName = C_PetJournal.GetPetInfoBySpeciesID(tonumber(petID))
+    if petID then
+      details.itemName = C_PetJournal.GetPetInfoBySpeciesID(tonumber(petID))
+    else
+      details.itemName = UNKNOWN
+    end
   elseif C_Item.IsItemDataCachedByID(details.itemID) then
     details.itemName = C_Item.GetItemNameByID(details.itemLink) or C_Item.GetItemNameByID(details.itemID)
   end
@@ -47,10 +51,15 @@ else
     end
 
     if details.itemID == addonTable.Constants.BattlePetCageID and details.itemLink:find("battlepet:") then
-      local petID = details.itemLink:match("battlepet:(%d+)")
-      local _, _, petType = C_PetJournal.GetPetInfoBySpeciesID(tonumber(petID))
       details.classID = Enum.ItemClass.Battlepet
-      details.subClassID = petType - 1
+
+      local petID = details.itemLink:match("battlepet:(%d+)")
+      if petID then
+        local _, _, petType = C_PetJournal.GetPetInfoBySpeciesID(tonumber(petID))
+        details.subClassID = petType - 1
+      else
+        details.subClassID = -1
+      end
     else
       local _
       _, _, _, details.invType, _, details.classID, details.subClassID = C_Item.GetItemInfoInstant(details.itemID)
@@ -702,8 +711,12 @@ end
 
 local UPGRADE_PATH_PATTERN = ITEM_UPGRADE_TOOLTIP_FORMAT_STRING and "^" .. ITEM_UPGRADE_TOOLTIP_FORMAT_STRING:gsub("%%s", ".*"):gsub("%%d", ".*")
 local currentSeasonBonusIDs = {
-  [13751] = true,
   [13335] = true,
+  [12848] = true,
+  [12856] = true,
+  [13751] = true,
+  [13848] = true,
+  [13852] = true,
 }
 
 local function CheckBonusIDs(itemLink)

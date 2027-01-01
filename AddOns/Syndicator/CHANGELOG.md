@@ -1,7 +1,7 @@
 # Syndicator
 
-## [296](https://github.com/TheMouseNest/Syndicator/tree/296) (2026-12-19)
-[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/295...296) 
+## [297](https://github.com/TheMouseNest/Syndicator/tree/297) (2026-12-24)
+[Full Changelog](https://github.com/TheMouseNest/Syndicator/compare/296...297) 
 
-- Forever PTR: Update constant to not use removed function  
-- Forever: Add "library book" keyword for mage books  
+- Search fixes for dead battle pet cage  
+- Update season bonus IDs  
