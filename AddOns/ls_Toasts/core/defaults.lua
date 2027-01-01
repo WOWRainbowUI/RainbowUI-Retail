@@ -83,9 +83,9 @@ end
 function addon:ResetAnchorPointByID(id)
 	local config = C.db.profile.layouts[addon:GetActiveLayoutName()].anchors[id]
 	config.point = {
-		point = "TOPLEFT",
-		x = 26,
-		y = -14,
+		point = "BOTTOMLEFT",
+		x = 270,
+		y = 370,
 		precision = 1,
 	}
 end
@@ -102,15 +102,14 @@ D.global = {
 
 D.profile = {
 	strata = "DIALOG",
-	skin = "default-legacy",
 	font = {
-		-- name = nil,
-		size = 14,
 		slug = false,
 	},
 	colors = {
 		name = true,
 		border = true,
+		dragon = true,
+		leaves = true,
 		icon_border = true,
 		threshold = 1,
 	},
@@ -128,6 +127,7 @@ D.profile = {
 					growth_offset_x = 270,
 					growth_offset_y = 14,
 					max_active_toasts = 12,
+					skin = "default",
 					scale = 1,
 					point = {
 						point = "BOTTOMLEFT",
@@ -139,4 +139,5 @@ D.profile = {
 			},
 		},
 	},
+	skins = {},
 }

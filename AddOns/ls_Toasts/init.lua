@@ -15,7 +15,7 @@ addon.VER.string = C_AddOns.GetAddOnMetadata(addonName, "Version")
 addon.VER.number = tonumber(addon.VER.string:gsub("%D", ""), nil)
 
 local BLACKLISTED_EVENTS = {
-	["ACHIEVEMENT_EARNED"] = false,
+	["ACHIEVEMENT_EARNED"] = true,
 	["AZERITE_EMPOWERED_ITEM_LOOTED"] = true,
 	["CRITERIA_EARNED"] = true,
 	["ENTITLEMENT_DELIVERED"] = true,
@@ -62,6 +62,8 @@ local function updateCallback()
 end
 
 local function shutdownCallback()
+	addon.Skin:DiffAllCustom()
+
 	addon:RunShutdownCallbacks()
 	C.db.profile.version = addon.VER.number
 end
@@ -89,10 +91,7 @@ E:RegisterEvent("ADDON_LOADED", function(arg1)
 	C.db:RegisterCallback("OnDatabaseShutdown", shutdownCallback)
 
 	for event in next, BLACKLISTED_EVENTS do
-		-- 關閉時使用內建的通知視窗
-		if event and BLACKLISTED_EVENTS[event] then
-			P:Call(AlertFrame.UnregisterEvent, AlertFrame, event)
-		end
+		P:Call(AlertFrame.UnregisterEvent, AlertFrame, event)
 	end
 
 	hooksecurefunc(AlertFrame, "RegisterEvent", function(self, event)
@@ -113,20 +112,19 @@ E:RegisterEvent("ADDON_LOADED", function(arg1)
 	end
 
 	addon:CreateImportExport()
-	-- addon:CreateBlizzConfig() -- 移除內建選項
+	addon:CreateBlizzConfig()
 	addon:CreateAceConfig()
 
 	AddonCompartmentFrame:RegisterAddon({
 		text = C_AddOns.GetAddOnMetadata("ls_Toasts", "Title"),
-		icon = "Interface\\AddOns\\ls_Toasts\\assets\\logo-32",
+		icon = "Interface/AddOns/ls_Toasts/assets/logo-32",
 		func = function()
-			-- if IsShiftKeyDown() then
+			if IsShiftKeyDown() then
 				addon:OpenAceConfig()
-			-- else
-			--	addon:OpenBlizzConfig()
-			--end
+			else
+				addon:OpenBlizzConfig()
+			end
 		end,
-		--[[
 		funcOnEnter = function(button)
 			GameTooltip:SetOwner(button, "ANCHOR_BOTTOMRIGHT")
 			GameTooltip:AddLine(L["AC_TOOLTIP"], 1, 1, 1)
@@ -135,10 +133,12 @@ E:RegisterEvent("ADDON_LOADED", function(arg1)
 		funcOnLeave = function()
 			GameTooltip:Hide()
 		end,
-		--]]
 	})
 
+	addon.Skin:RegisterAllCustom()
+
 	E:RegisterEvent("PLAYER_LOGIN", function()
+		addon.Skin:ProcessOnLogin()
 		P:UpdateDB()
 		addon:UpdateLayoutSettings()
 		P:UpdateOptions()
@@ -157,29 +157,9 @@ E:RegisterEvent("ADDON_LOADED", function(arg1)
 			elseif msg == "test" then
 				P:TestAllSystems()
 			elseif msg == "flush" then
-				P:FlushQueue()
+				addon.Anchor:FlushAll()
 			elseif msg == "dump" then
-				print("|cffdc4436Queued Toasts|r:")
-				for anchorID, queued in next, P:GetQueuedToasts() do
-					print("  |cff2eac34Anchor Frame|r:", anchorID)
-					for _, toast in next, queued do
-						print("    |cff267dce" .. toast:GetDebugName() .. "|r:")
-						for k, v in next, toast._data do
-							print("      |cfff6c442" .. k .. "|r:", v)
-						end
-					end
-				end
-
-				print("|cffdc4436Active Toasts|r:")
-				for anchorID, active in next, P:GetActiveToasts() do
-					print("  |cff2eac34Anchor Frame|r:", anchorID)
-					for _, toast in next, active do
-						print("    |cff267dce" .. toast:GetDebugName() .. "|r:")
-						for k, v in next, toast._data do
-							print("      |cfff6c442" .. k .. "|r:", v)
-						end
-					end
-				end
+				addon.Anchor:DumpToasts()
 			elseif msg == "ie" then
 				addon:OpenImportExport()
 			elseif msg == "reparentanchors" then
