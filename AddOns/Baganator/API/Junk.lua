@@ -29,16 +29,25 @@ addonTable.Utilities.OnAddonLoaded("SellJunk", function()
 end)
 
 addonTable.Utilities.OnAddonLoaded("Scrap", function()
-  local matchingTags = {
-    [Scrap2.Enum.Merchant] = true,
-    [Scrap2.Enum.Disenchant] = true,
-  }
-  Baganator.API.RegisterJunkPlugin(addonTable.Locales.SCRAP, "scrap", function(bagID, slotID, itemID, _)
-    return matchingTags[Scrap2:GetTag(itemID, ItemLocation:CreateFromBagAndSlot(bagID, slotID))] ~= nil
-  end)
-  hooksecurefunc(Scrap2, "SetTag", function()
-    Baganator.API.RequestItemButtonsRefresh()
-  end)
+  if Scrap2 then
+    local matchingTags = {
+      [Scrap2.Enum.Merchant] = true,
+      [Scrap2.Enum.Disenchant] = true,
+    }
+    Baganator.API.RegisterJunkPlugin(addonTable.Locales.SCRAP, "scrap", function(bagID, slotID, itemID, _)
+      return matchingTags[Scrap2:GetTag(itemID, ItemLocation:CreateFromBagAndSlot(bagID, slotID))] ~= nil
+    end)
+    hooksecurefunc(Scrap2, "SetTag", function()
+      Baganator.API.RequestItemButtonsRefresh()
+    end)
+  else
+    Baganator.API.RegisterJunkPlugin(addonTable.Locales.SCRAP, "scrap", function(bagID, slotID, itemID, _)
+      return Scrap:IsJunk(itemID, bagID, slotID)
+    end)
+    hooksecurefunc(Scrap, "ToggleJunk", function()
+      Baganator.API.RequestItemButtonsRefresh()
+    end)
+  end
 end)
 
 addonTable.Utilities.OnAddonLoaded("Vendor", function()
