@@ -1,6 +1,6 @@
-## Interface: 120107, 120107, 16001, 50504, 40402, 30403, 20506, 11509
+## Interface: 120107,120200, 120107,120200, 16001,16002, 50504, 40402, 30403, 20506, 11509
 ## Title: NoAutoClose
-## Version: v1.3.48
+## Version: v1.3.49
 ## Notes: Stop frames from auto-closing when you open a new one
 ## Author: Numy
 ## X-GameType: [Game]
@@ -23,5 +23,7 @@
 ## Category-zhTW: 使用者介面
 
 libs\LibVersionCheck-1.0\LibVersionCheck-1.0.xml
+
+config.xml
 
 NoAutoclose.lua

@@ -1,0 +1,39 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+https://raw.githubusercontent.com/Gethe/wow-ui-source/refs/heads/live/Interface/AddOns/Blizzard_SharedXML/UI.xsd">
+    <Frame name="NoAutoClose_SettingsInputControlTemplate" inherits="SettingsListElementTemplate" mixin="NoAutoClose_SettingsInputControlMixin" virtual="true">
+        <Size x="280" y="26"/>
+        <Scripts>
+            <OnLoad method="OnLoad"/>
+        </Scripts>
+        <Frames>
+            <EditBox parentKey="InputBox" inherits="InputBoxTemplate" autoFocus="false">
+                <Size x="278" y="20"/>
+                <Anchors>
+                    <Anchor point="LEFT" relativeKey="$parent" relativePoint="CENTER" x="-74" y="0"/>
+                </Anchors>
+                <Frames>
+                    <Button inherits="UIPanelButtonTemplate">
+                        <Size x="20" y="18"/>
+                        <Anchors>
+                            <Anchor point="RIGHT" relativeKey="$parent.InputBox" relativePoint="RIGHT" x="0" y="0"/>
+                        </Anchors>
+                        <NormalTexture file="Interface\Buttons\UI-CheckBox-Check"/>
+                        <Scripts>
+                            <OnLoad>
+                                self:GetParent():GetParent().OkayButton = self;
+                            </OnLoad>
+                        </Scripts>
+                    </Button>
+                </Frames>
+                <Scripts>
+                    <OnEnter>
+                        self:GetParent().Tooltip:GetScript("OnEnter")(self:GetParent().Tooltip);
+                    </OnEnter>
+                    <OnLeave>
+                        self:GetParent().Tooltip:GetScript("OnLeave")(self:GetParent().Tooltip);
+                    </OnLeave>
+                </Scripts>
+            </EditBox>
+        </Frames>
+    </Frame>
+</Ui>
