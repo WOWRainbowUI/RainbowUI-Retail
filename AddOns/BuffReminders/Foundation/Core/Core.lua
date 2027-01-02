@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 -- ============================================================================
 -- SHARED NAMESPACE
@@ -55,11 +54,6 @@ BR.EATING_AURA_ICON = BR.ByClient({ retail = 133950, forever = 134062 })
 
 -- Each function reads a user setting into the value of a gate field of a buff definition.
 BR.BuffGateSettings = {}
-
----@return CombatVisibility?
-function BR.BuffGateSettings.RepairCombat()
-    return BR.profile.defaults.repairHideInCombat and "hideInCombat" or nil
-end
 
 ---@return CombatVisibility?
 function BR.BuffGateSettings.PetPassiveCombat()

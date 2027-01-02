@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 if BR.CLIENT ~= BR.ClientType.Retail then
     return
@@ -375,6 +374,17 @@ local BUFF_TABLES = {
     ---@type TargetedBuff[]
     targeted = {
         {
+            spellID = 156910,
+            key = "beaconOfFaith",
+            name = L["Buff.BeaconOfFaith"],
+            class = "PALADIN",
+            overlayText = L["Overlay.NoFaith"],
+            groupId = "beacons",
+            requireSpecId = Spec.PaladinHoly,
+            glowMode = "whenGlowing",
+            excludeSpellIDs = 200025, -- Hide when Beacon of Virtue is known
+        },
+        {
             spellID = 53563,
             key = "beaconOfLight",
             name = L["Buff.BeaconOfLight"],
@@ -385,17 +395,6 @@ local BUFF_TABLES = {
             glowMode = "whenGlowing",
             excludeSpellIDs = 200025, -- Hide when Beacon of Virtue is known
             icons = { textures = { 236247 } }, -- Talents replace the spell texture.
-        },
-        {
-            spellID = 156910,
-            key = "beaconOfFaith",
-            name = L["Buff.BeaconOfFaith"],
-            class = "PALADIN",
-            overlayText = L["Overlay.NoFaith"],
-            groupId = "beacons",
-            requireSpecId = Spec.PaladinHoly,
-            glowMode = "whenGlowing",
-            excludeSpellIDs = 200025, -- Hide when Beacon of Virtue is known
         },
         {
             spellID = 360827,
@@ -704,20 +703,6 @@ local BUFF_TABLES = {
             requiresSpellID = 383010,
             groupId = "shamanShields",
         },
-        -- With Elemental Orbit: Lightning Shield or Water Shield
-        {
-            spellID = { 192106, 52127 },
-            key = "waterLightningShieldEO",
-            name = L["Buff.WaterLightningShield"],
-            class = "SHAMAN",
-            overlayText = L["Overlay.NoShield"],
-            requiresSpellID = 383010,
-            groupId = "shamanShields",
-            icons = {
-                spells = { 192106 }, -- Lightning Shield (menu fallback)
-                byRole = { HEALER = 52127, DAMAGER = 192106, TANK = 192106 },
-            },
-        },
         -- Without Elemental Orbit: Earth Shield, Lightning Shield, or Water Shield on self
         {
             spellID = { 974, 192106, 52127 },
@@ -729,6 +714,20 @@ local BUFF_TABLES = {
             groupId = "shamanShields",
             icons = {
                 spells = { 52127 }, -- Water Shield (menu fallback)
+                byRole = { HEALER = 52127, DAMAGER = 192106, TANK = 192106 },
+            },
+        },
+        -- With Elemental Orbit: Lightning Shield or Water Shield
+        {
+            spellID = { 192106, 52127 },
+            key = "waterLightningShieldEO",
+            name = L["Buff.WaterLightningShield"],
+            class = "SHAMAN",
+            overlayText = L["Overlay.NoShield"],
+            requiresSpellID = 383010,
+            groupId = "shamanShields",
+            icons = {
+                spells = { 192106 }, -- Lightning Shield (menu fallback)
                 byRole = { HEALER = 52127, DAMAGER = 192106, TANK = 192106 },
             },
         },
@@ -971,6 +970,7 @@ local BUFF_TABLES = {
             -- Both stones hold 3 charges and are unique: a new cast refills the
             -- stone in place, so the tracked number is charges, not stones.
             itemMaxCharges = 3,
+            lowStockSetting = "healthstoneThreshold",
             key = "healthstone",
             name = L["Buff.Healthstone"],
             casterClass = "WARLOCK",
@@ -994,11 +994,35 @@ local BUFF_TABLES = {
                 end,
             },
         },
+        {
+            key = "lowWater",
+            defaultEnabled = false,
+            name = L["Buff.LowWater"],
+            newTagExpires = "2027-02-28",
+            icons = { textures = { 132807 } }, -- Springrunner Sparkling
+            infoTooltip = {
+                title = L["Tooltip.HealersOnly"],
+                desc = L["Tooltip.HealersOnly.Desc"],
+            },
+            overlayText = L["Overlay.LowWater"],
+            overlayTextFn = function()
+                return BR.Water.OverlayText()
+            end,
+            detect = {
+                kind = "custom",
+                isMissing = function()
+                    return BR.Water.IsLow()
+                end,
+            },
+            ownContentGate = "restock",
+            suppressedByEntry = "mageFood",
+            combatVisibility = "hideInCombat",
+        },
         -- Mage food for healers: a mage can conjure it, a healer cannot. The click asks the mage in chat.
         -- The Show toggle of the drawer controls the ready-check gate, so the entry ignores the shared
         -- ready-check filter of the consumables.
         {
-            detect = { kind = "item", itemIDs = { 113509 } }, -- Conjured Mana Bun
+            detect = { kind = "item", itemIDs = BR.CONJURED_DRINKS },
             key = "mageFood",
             defaultEnabled = false,
             name = L["Buff.MageFood"],
@@ -1006,8 +1030,8 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoMageFood"],
             icons = { spells = { CONJURE_REFRESHMENT } }, -- the bun
             infoTooltip = {
-                title = L["Tooltip.MageFood"],
-                desc = L["Tooltip.MageFood.Desc"],
+                title = L["Tooltip.HealersOnly"],
+                desc = L["Tooltip.HealersOnly.Desc"],
             },
             chatRequestable = true,
             readyCheckMode = "readyCheck",
@@ -1147,7 +1171,7 @@ local BUFF_TABLES = {
                 end,
                 pausesCastNext = true, -- A second press of a repair mount dismounts the player.
             },
-            combatVisibility = BR.BuffGateSettings.RepairCombat,
+            combatVisibility = "hideInCombat",
         },
     },
 }

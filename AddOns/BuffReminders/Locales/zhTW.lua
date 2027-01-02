@@ -357,8 +357,8 @@ L["Tooltip.Scroll.Desc"] = "當你的背包裡有你職業使用的捲軸，但�
 L["Tooltip.InstanceEntryReminder"] = "副本進本提示"
 L["Tooltip.InstanceEntryReminder.Desc"] =
     "進入地下城時會短暫顯示放置靈魂井的提示。施放法術或30秒後將消失。"
-L["Tooltip.MageFood"] = "僅限治療者"
-L["Tooltip.MageFood.Desc"] = "只有當你玩治療時才顯示"
+L["Tooltip.HealersOnly"] = "僅限治療者"
+L["Tooltip.HealersOnly.Desc"] = "只有當你玩治療時才顯示"
 L["Tooltip.TankHint"] = "(坦克)"
 L["Tooltip.TankTarget"] = "坦克目標"
 L["Tooltip.ThornsTank.Desc"] =
@@ -704,20 +704,13 @@ L["Options.Visibility"] = "顯示條件"
 -- ============================================================================
 -- OPTIONS: HEALTHSTONE
 -- ============================================================================
-L["Options.Healthstone.LowStock"] = "當低於時警告"
-L["Options.Healthstone.LowStock.Desc"] = "始終會顯示缺失的治療石。"
-L["Options.Healthstone.Threshold"] = "當有時警告"
 L["Options.Healthstone.Threshold.Desc"] =
     "當治療石等於或低於此數量時顯示不足警告。"
 L["Options.Repair.Threshold"] = "低於多少警告"
+L["Options.LowWater.Threshold"] = "低於多少警告"
 L["Options.Reagent.Note"] = "低於此值發出警告。"
-L["Options.Reagent.RestedOnly"] = "只有在休息區域"
-L["Options.Reagent.RestedOnly.Desc"] =
+L["BuffPanel.Show.Rested.Desc"] =
     "若在「隱藏條件」（可視性頁面）中勾選了「休息中」，則在休息區域內不會顯示該警告。"
-L["Options.Reagent.DropWarning"] = "當計數下降時，顯示 %d 秒"
-L["Options.Reagent.DropWarning.Desc"] =
-    "在旅館和城鎮之外，若處於戰鬥中，則會等到戰鬥結束。"
-L["DisabledReason.ReagentDropWarning"] = "僅在休息區啟用此功能。否則警告將始終顯示。"
 L["Options.Camp.LightFire"] = "提醒放置營火"
 L["Options.Camp.LightFire.Desc"] =
     "如果附近沒有營火，當你攜帶可用的營火工具包和至少一件營地設施時，提醒會顯示「營地」。點擊放置最合適的工具包，然後點擊地面。"
@@ -1164,6 +1157,7 @@ L["BuffPanel.Show.ReadyCheck"] = "僅在準備確認時"
 L["BuffPanel.Show.ReadyCheckSolo"] = "準備確認，以及當單獨時"
 L["BuffPanel.Show.Caster"] = "術士總是可見"
 L["BuffPanel.Show.Caster.Desc"] = "其他人則只在準備確認時看到它。"
+L["BuffPanel.Show.Rested"] = "在休息區域"
 L["BuffPanel.Show.Always"] = "永遠可見，所有人"
 L["BuffPanel.Show.Others"] = "其他人"
 L["BuffPanel.ConjuredWater.Others.Desc"] =
@@ -1583,7 +1577,6 @@ L["DisabledReason.PerSpecProfiles"] = '請先開啟「啟用各專精設定檔�
 L["DisabledReason.LevelingOverride"] =
     '上面"升級"隱藏已啟用，因此在升級時不會顯示任何內容，且此覆蓋不會產生任何效果。\nU取消勾選以使用升級追蹤覆蓋。'
 L["DisabledReason.ExpiringInCombat"] = '"戰鬥中"隱藏已啟用，所以在戰鬥中一切都被隱藏了。'
-L["DisabledReason.HealthstoneThreshold"] = '請先啟用"低時發出警告"。'
 L["DisabledReason.KeybindingCombat"] = "戰鬥中無法更改按鍵設定。"
 L["DisabledReason.ClickToCast"] = '請先啟用"點擊施法"。'
 
@@ -1601,6 +1594,7 @@ L["Common.Class"] = "職業"
 L["Common.None"] = "無"
 L["Common.On"] = "開啟"
 L["Common.Off"] = "關閉"
+L["Common.WarnWhenLow"] = "當低於時警告"
 L["Common.Always"] = "永遠"
 L["Common.Never"] = "從不"
 L["Common.ResetToDefault"] = "重置回預設"

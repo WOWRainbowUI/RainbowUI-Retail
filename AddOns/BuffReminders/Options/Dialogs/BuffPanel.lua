@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 -- ============================================================================
 -- PER-BUFF SETTINGS: DRAWER + EDITOR
@@ -77,7 +76,7 @@ local function MakePerBuffShowModel(key)
     }
 end
 
----@param configKey ReadyCheckSettingKey
+---@param configKey ReadyCheckSettingKey|StockPlaceSettingKey
 ---@param options ShowOption[]
 ---@param extras? { label?: string, hint?: string, desc?: string }
 ---@return ShowModel
@@ -114,6 +113,18 @@ local function MakeConjureShowModel(configKey, hint, desc)
     }, { label = L["BuffPanel.Show.Others"], hint = hint, desc = desc })
 end
 
+---@param configKey StockPlaceSettingKey
+---@param hint? string
+---@return ShowModel
+local function MakeStockShowModel(configKey, hint)
+    local dropDesc = L["BuffPanel.Show.RestedOrDrop.Desc"]:format(BR.DROP_WARNING_SECONDS)
+    return MakeModeShowModel(configKey, {
+        { value = "rested", label = L["BuffPanel.Show.Rested"] },
+        { value = "restedOrDrop", label = L["BuffPanel.Show.RestedOrDrop"] },
+        SHOW_ALWAYS_PLAIN,
+    }, { hint = hint, desc = dropDesc .. "\n" .. L["BuffPanel.Show.Rested.Desc"] })
+end
+
 ---@type table<string, fun(info: BuffPanelInfo): ShowModel>
 local SHOW_MODELS = {
     healthstone = function()
@@ -142,6 +153,15 @@ local SHOW_MODELS = {
             L["BuffPanel.ConjuredWater.Others.Desc"]
         )
     end,
+    lowWater = function()
+        return MakeStockShowModel(
+            "lowWaterPlace",
+            BR.ByClient({ retail = L["Tooltip.HealersOnly.Desc"], forever = BR.NONE })
+        )
+    end,
+    lowReagents = function()
+        return MakeStockShowModel("reagentPlace")
+    end,
 }
 
 local DRAWER_LABEL_W = Drawer.LABEL_WIDTH
@@ -168,6 +188,32 @@ local function AddSpecialCheckbox(surface, opts)
     return holder
 end
 
+---@class CountFieldOptions
+---@field label string
+---@field desc string
+---@field min number
+---@field max number
+---@field get fun(): number
+---@field onChange fun(value: number)
+---@field formatValue? fun(value: number): string
+
+---@param opts CountFieldOptions
+local function AddCountField(surface, opts)
+    local field = Components.NumberField(surface.body, {
+        label = opts.label,
+        labelWidth = Components.MeasureSharedLabelWidth({ opts.label }, "GameFontHighlightSmall", DRAWER_LABEL_W),
+        min = opts.min,
+        max = opts.max,
+        step = 1,
+        formatValue = opts.formatValue,
+        get = opts.get,
+        tooltip = { title = opts.label, desc = opts.desc },
+        onChange = opts.onChange,
+    })
+    Drawer.Track(field)
+    surface.layout:Add(field, nil, COMPONENT_GAP)
+end
+
 ---@class GridRowInfo
 ---@field key string
 ---@field label string
@@ -190,6 +236,8 @@ local TALENT_GROUP_ROWS = {
     { key = "spec1", label = L["Core.TalentGroup.Primary"] },
     { key = "spec2", label = L["Core.TalentGroup.Secondary"] },
 }
+-- An imported profile can hold lowWaterSpecs on retail, so the setting does not tell the client.
+local LOW_WATER_BY_TALENT_GROUP = BR.ByClient({ retail = false, forever = true })
 local GRID_CELL = 24
 local GRID_GAP = 4
 local GRID_INFO_ICON = 14
@@ -1238,42 +1286,6 @@ end
 
 ---@type table<string, SpecialSection?>
 local SPECIAL_SECTIONS = {
-    healthstone = {
-        build = function(surface)
-            AddSpecialCheckbox(surface, {
-                label = L["Options.Healthstone.LowStock"],
-                get = function()
-                    return BR.profile.defaults.healthstoneLowStock
-                end,
-                tooltip = { title = L["Options.Healthstone.LowStock"], desc = L["Options.Healthstone.LowStock.Desc"] },
-                onChange = function(checked)
-                    BR.Config.Set("defaults.healthstoneLowStock", checked)
-                    Components.RefreshAll()
-                end,
-            })
-            local thresholdHolder = Components.Slider(surface.body, {
-                label = L["Options.Healthstone.Threshold"],
-                labelWidth = 110,
-                min = 1,
-                max = 2,
-                step = 1,
-                get = function()
-                    return BR.profile.defaults.healthstoneThreshold
-                end,
-                enabled = function()
-                    return BR.profile.defaults.healthstoneLowStock
-                end,
-                disabledReason = L["DisabledReason.HealthstoneThreshold"],
-                tooltip = { title = L["Options.Healthstone.Threshold"], desc = L["Options.Healthstone.Threshold.Desc"] },
-                onChange = function(val)
-                    BR.Config.Set("defaults.healthstoneThreshold", val)
-                end,
-            })
-            Drawer.Track(thresholdHolder)
-            surface.layout:Add(thresholdHolder, nil, COMPONENT_GAP)
-        end,
-    },
-
     rune = {
         build = function(surface)
             AddSpecialCheckbox(surface, {
@@ -1307,20 +1319,56 @@ local SPECIAL_SECTIONS = {
             })
             Drawer.Track(thresholdHolder)
             surface.layout:Add(thresholdHolder, nil, COMPONENT_GAP)
-            AddSpecialCheckbox(surface, {
-                label = L["Common.HideInCombat"],
-                get = function()
-                    return BR.profile.defaults.repairHideInCombat
-                end,
-                onChange = function(checked)
-                    BR.Config.Set("defaults.repairHideInCombat", checked)
-                end,
-            })
         end,
     },
 
     lowReagents = {
         editor = "Reagents",
+    },
+
+    lowWater = {
+        build = function(surface)
+            AddCountField(surface, {
+                label = L["Options.LowWater.Threshold"],
+                desc = L["Options.LowWater.Threshold.Desc"],
+                min = 1,
+                max = 200,
+                get = function()
+                    return BR.profile.defaults.lowWaterThreshold
+                end,
+                onChange = function(val)
+                    BR.Config.Set("defaults.lowWaterThreshold", val)
+                end,
+            })
+
+            if not LOW_WATER_BY_TALENT_GROUP then
+                return
+            end
+            AddDrawerHint(surface, L["Options.LowWater.Specs"])
+            for _, row in ipairs(TALENT_GROUP_ROWS) do
+                AddSpecialCheckbox(surface, {
+                    label = row.label,
+                    get = function()
+                        return BR.profile.defaults.lowWaterSpecs[row.key]
+                    end,
+                    onChange = function(checked)
+                        BR.Config.Set("defaults.lowWaterSpecs." .. row.key, checked)
+                        Components.RefreshAll()
+                    end,
+                })
+            end
+        end,
+        warn = function()
+            if not LOW_WATER_BY_TALENT_GROUP or not BR.Config.IsBuffEnabled("lowWater") then
+                return false
+            end
+            for _, on in pairs(BR.profile.defaults.lowWaterSpecs) do
+                if on then
+                    return false
+                end
+            end
+            return true
+        end,
     },
 
     camp = {
@@ -1984,10 +2032,30 @@ for _, entry in ipairs(BR.BuffIndex.EntriesOf("consumable")) do
     end
 end
 
--- The low-stock warning counts charges, so a client without a charged consumable has no section.
-if not BR.CHARGED_CONSUMABLE then
-    SPECIAL_SECTIONS.healthstone = nil
-end
+local LOW_STOCK_SETTING = BR.LOW_STOCK_CONSUMABLE.lowStockSetting
+local LOW_STOCK_MAX = BR.ByClient({ retail = 2, forever = 200 })
+local LOW_STOCK_DESC = BR.ByClient({
+    retail = L["Options.Healthstone.Threshold.Desc"],
+    forever = L["Options.ConjuredWater.Threshold.Desc"],
+})
+
+SPECIAL_SECTIONS[BR.LOW_STOCK_CONSUMABLE.key] = {
+    build = function(surface)
+        AddCountField(surface, {
+            label = L["Common.WarnWhenLow"],
+            desc = LOW_STOCK_DESC,
+            min = 0,
+            max = LOW_STOCK_MAX,
+            formatValue = BR.Options.Cascade.CountFormat,
+            get = function()
+                return BR.profile.defaults[LOW_STOCK_SETTING]
+            end,
+            onChange = function(val)
+                BR.Config.Set("defaults." .. LOW_STOCK_SETTING, val)
+            end,
+        })
+    end,
+}
 
 ---Editor module of a section, or nil when the section builds inline or the
 ---client does not load the module. The section holds the module name, not the

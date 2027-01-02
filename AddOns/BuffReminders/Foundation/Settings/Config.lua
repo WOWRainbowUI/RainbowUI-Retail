@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 local CallbackRegistry = BR.CallbackRegistry
 
@@ -233,16 +232,16 @@ local DefaultSettingKeys = {
     freeConsumableMode = "DisplayRefresh",
     freeConsumableVisibility = "DisplayRefresh",
     healthstoneVisibility = "DisplayRefresh",
-    healthstoneLowStock = "DisplayRefresh",
     healthstoneThreshold = "DisplayRefresh",
     manaGemVisibility = "DisplayRefresh",
     manaGemMode = "DisplayRefresh",
     conjuredWaterVisibility = "DisplayRefresh",
+    conjuredWaterThreshold = "DisplayRefresh",
     conjuredFoodVisibility = "DisplayRefresh",
     repairThreshold = "DisplayRefresh",
-    repairHideInCombat = "VisibilityRefresh",
-    reagentRestedOnly = "DisplayRefresh",
-    reagentDropWarning = "DisplayRefresh",
+    lowWaterThreshold = "DisplayRefresh",
+    lowWaterPlace = "DisplayRefresh",
+    reagentPlace = "DisplayRefresh",
     campLightFire = "DisplayRefresh",
     campOfferUpgrade = "DisplayRefresh",
     ammoThresholdStacks = "DisplayRefresh",
@@ -295,6 +294,7 @@ local DefaultTableKeys = {
     reagentThresholds = true, -- A nil value restores the reagent default
     petLabelClasses = true, -- A nil value shows the label
     righteousFuryShow = true,
+    lowWaterSpecs = true,
     manaGems = true,
 }
 
@@ -562,6 +562,18 @@ function BR.Config.IsBuffEnabled(key)
         return stored
     end
     return BR.BuffIndex.IsDefaultEnabled(key)
+end
+
+---The highest count at which a consumable warns about a low stock.
+---@param buff ConsumableBuff
+---@return number? threshold nil when the buff never warns
+function BR.Config.LowStockThreshold(buff)
+    local setting = buff.lowStockSetting
+    if not setting then
+        return nil
+    end
+    local threshold = BR.profile.defaults[setting]
+    return threshold > 0 and threshold or nil
 end
 
 -- ============================================================================

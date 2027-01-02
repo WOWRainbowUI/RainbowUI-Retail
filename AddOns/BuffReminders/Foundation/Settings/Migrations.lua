@@ -1,6 +1,7 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
+
+local L = BR.L
 
 -- ============================================================================
 -- Versioned SavedVariables migrations. They run on raw profile tables before
@@ -15,7 +16,7 @@ local BR = ns
 
 BR.Migrations = {}
 
-BR.Migrations.DB_VERSION = 103
+BR.Migrations.DB_VERSION = 107
 BR.Migrations.MIN_DB_VERSION = 48
 
 ---@param t any
@@ -939,23 +940,37 @@ function BR.Migrations.RunProfile(profile, isImport)
             local profileDefaults = EnsureTableAt(profile, "defaults")
             local categorySettings = EnsureTableAt(profile, "categorySettings")
             local pending = TableAt(profile, "textScalePending")
-            local codeDefaults = BR.defaults.defaults
+            ---@type table<string, any>
+            local OLD_DEFAULTS = {
+                iconSize = 64,
+                countTextSize = 20,
+                missingTextSize = BR.ByClient({ retail = 12, forever = 13 }),
+                iconAlpha = 1,
+                textAlpha = 1,
+                textColor = { 1, 1, 1 },
+                spacing = BR.ByClient({ retail = 8, forever = 4 }),
+                iconZoom = 0,
+                borderSize = 2,
+                showExpirationGlow = false,
+                showMissingGlow = false,
+                glowType = 2,
+                glowSize = 2,
+                clickable = true,
+                clickableHighlight = true,
+                showDescriptionTooltips = false,
+            }
 
             -- Appearance, glow and interaction. Under an override, a value that differs from the
             -- All value stays, a value equal to it goes, and a nil value stores the fallback that
             -- the display drew. Without an override, the stored values never applied, so they go.
             -- A nil iconWidth meant a square icon, which squareIcon now holds.
             do
-                -- The old code defaults that the defaults no longer hold.
-                local appearanceFallbacks = setmetatable({
-                    countTextSize = 20,
-                    missingTextSize = BR.ByClient({ retail = 12, forever = 13 }),
-                    spacing = BR.ByClient({ retail = 8, forever = 4 }),
-                }, { __index = codeDefaults })
+                ---@param key string
+                ---@return any
                 local function AllValue(key)
                     local value = profileDefaults[key]
                     if value == nil then
-                        return appearanceFallbacks[key]
+                        return OLD_DEFAULTS[key]
                     end
                     return value
                 end
@@ -1056,7 +1071,7 @@ function BR.Migrations.RunProfile(profile, isImport)
                     missingGlowYOffset = 0,
                     glowProcUseCustomColor = false,
                     missingGlowProcUseCustomColor = false,
-                }, { __index = codeDefaults })
+                }, { __index = OLD_DEFAULTS })
                 local function GlowAllValue(key)
                     local value = profileDefaults[key]
                     if value == nil then
@@ -1072,7 +1087,7 @@ function BR.Migrations.RunProfile(profile, isImport)
                 -- direction, which moves from the Defaults.
                 local main = TableAt(categorySettings, "main")
                 if main then
-                    Settle(main, false, appearanceKeys, appearanceFallbacks, AllValue)
+                    Settle(main, false, appearanceKeys, OLD_DEFAULTS, AllValue)
                     Settle(main, false, glowKeys, glowFallbacks, GlowAllValue)
                     Settle(main, false, interactionKeys, interactionFallbacks, AllValue)
                     main.iconWidth = nil
@@ -1086,7 +1101,7 @@ function BR.Migrations.RunProfile(profile, isImport)
                 for category, scope in pairs(categorySettings) do
                     if category ~= "main" and type(scope) == "table" then
                         local appearanceOn = scope.useCustomAppearance == true
-                        Settle(scope, appearanceOn, appearanceKeys, appearanceFallbacks, AllValue)
+                        Settle(scope, appearanceOn, appearanceKeys, OLD_DEFAULTS, AllValue)
                         SettleShape(scope, appearanceOn)
                         Settle(scope, scope.useCustomGlow == true, glowKeys, glowFallbacks, GlowAllValue)
                         Settle(
@@ -1756,6 +1771,120 @@ function BR.Migrations.RunProfile(profile, isImport)
                 loadout = -20,
                 utility = -60,
             }
+            -- The buffs that a player could detach, with the names of their groups. Frozen: a later buff never enters.
+            ---@type table<string, table<string, string>> Category -> setting key -> name
+            local DETACHABLE = {
+                raid = {
+                    attackPower = L["Buff.BattleShout"],
+                    bronze = L["Buff.BlessingOfTheBronze"],
+                    intellect = L["Buff.ArcaneIntellect"],
+                    paladinBlessing = L["Buff.PaladinBlessing"],
+                    shadowProtection = L["Buff.ShadowProtection"],
+                    skyfury = L["Buff.Skyfury"],
+                    spirit = L["Buff.DivineSpirit"],
+                    stamina = L["Buff.PowerWordFortitude"],
+                    versatility = L["Buff.MarkOfTheWild"],
+                },
+                presence = {
+                    atrophicNumbingPoison = L["Buff.AtrophicNumbingPoison"],
+                    devotionAura = L["Buff.DevotionAura"],
+                    paladinAura = L["Buff.PaladinAura"],
+                    soulstone = L["Buff.Soulstone"],
+                },
+                targeted = {
+                    beacons = L["Group.Beacons"],
+                    blisteringScales = L["Buff.BlisteringScales"],
+                    earthShieldOthers = L["Buff.EarthShield"],
+                    fearWard = L["Buff.FearWard"],
+                    oathOfLight = L["Buff.OathOfLight"],
+                    sourceOfMagic = L["Buff.SourceOfMagic"],
+                    symbioticRelationship = L["Buff.SymbioticRelationship"],
+                    thorns = L["Buff.Thorns"],
+                    timelessness = L["Buff.Timelessness"],
+                    weyrnstone = L["Buff.Weyrnstone"],
+                },
+                self = {
+                    arcaneFamiliar = L["Buff.ArcaneFamiliar"],
+                    burningRush = L["Buff.BurningRush"],
+                    demonicSacrifice = L["Buff.DemonicSacrificeSoulLink"],
+                    detectInvisibility = L["Buff.DetectInvisibility"],
+                    dkRunes = L["Group.DKRunes"],
+                    druidWrongForm = L["Buff.DruidForm"],
+                    evokerAttunement = L["Buff.Attunement"],
+                    grimoireOfSacrifice = L["Buff.GrimoireOfSacrifice"],
+                    headmastersCharge = L["Buff.HeadmastersCharge"],
+                    hunterAspect = L["Buff.HunterAspect"],
+                    innerFire = L["Buff.InnerFire"],
+                    lightningShield = L["Buff.WaterLightningShield"],
+                    mageArmor = L["Buff.MageArmor"],
+                    paladinRites = L["Group.PaladinRites"],
+                    righteousFury = L["Buff.RighteousFury"],
+                    roguePoisons = L["Buff.RoguePoisons"],
+                    shadowform = L["Buff.Shadowform"],
+                    shadowguard = L["Buff.Shadowguard"],
+                    shamanImbue = L["Buff.ShamanImbue"],
+                    shamanImbues = L["Group.ShamanImbues"],
+                    shamanShields = L["Group.ShamanShields"],
+                    skyborneAttunement = L["Buff.SkyborneAttunement"],
+                    touchOfWeakness = L["Buff.TouchOfWeakness"],
+                    trueshotAura = L["Buff.TrueshotAura"],
+                    warlockArmor = L["Buff.WarlockArmor"],
+                    warlockStone = L["Buff.WarlockStone"],
+                    warriorWrongStance = L["Buff.WarriorStance"],
+                },
+                pet = {
+                    petHappiness = L["Buff.PetHappiness"],
+                    petPassive = L["Buff.PetPassive"],
+                    pets = L["Group.Pets"],
+                },
+                consumable = {
+                    conjuredFood = L["Buff.ConjuredFood"],
+                    conjuredWater = L["Buff.ConjuredWater"],
+                    delveFood = L["Buff.DelveFood"],
+                    elixir = L["Buff.Elixir"],
+                    flask = L["Buff.Flask"],
+                    food = L["Buff.Food"],
+                    healthstone = L["Buff.Healthstone"],
+                    mageFood = L["Buff.MageFood"],
+                    manaGem = L["Buff.ManaGem"],
+                    misc = L["Buff.MiscConsumable"],
+                    rune = L["Buff.AugmentRune"],
+                    scroll = L["Buff.Scroll"],
+                    soulstoneItem = L["Buff.SoulstoneItem"],
+                    weaponBuff = L["Group.WeaponBuff"],
+                },
+                utility = {
+                    camp = L["Buff.Camp"],
+                    driveByBuffs = L["Buff.DriveByBuffs"],
+                    lowAmmo = L["Buff.LowAmmo"],
+                    lowReagents = L["Buff.LowReagents"],
+                    refreshmentTable = L["Buff.RefreshmentTable"],
+                    repairGear = L["Buff.RepairGear"],
+                    sleepingBag = L["Buff.SleepingBag"],
+                    soulwell = L["Buff.CreateSoulwell"],
+                    tracking = L["Buff.Tracking"],
+                },
+            }
+            local OLD_CATEGORIES = {
+                { key = "raid", label = L["Category.Raid"] },
+                { key = "presence", label = L["Category.Presence"] },
+                { key = "targeted", label = L["Category.Targeted"] },
+                { key = "self", label = L["Category.Self"] },
+                { key = "pet", label = L["Category.Pet"] },
+                { key = "consumable", label = L["Category.Consumable"] },
+                { key = "utility", label = L["Category.Utility"] },
+                { key = "custom", label = L["Category.Custom"] },
+                { key = "loadout", label = L["Category.Loadout"] },
+            }
+            local GROUP_DEFAULTS = {
+                enabled = true,
+                sortMode = "fixed",
+                layoutDirection = "CENTER",
+                iconsPerRow = "off",
+                wrapDirection = "forward",
+                lineSpacing = 0,
+                spacing = BR.ByClient({ retail = 8, forever = 4 }),
+            }
             local LAYOUT_KEYS = { "layoutDirection", "iconsPerRow", "wrapDirection", "lineSpacing" }
 
             local categorySettings = EnsureTableAt(profile, "categorySettings")
@@ -1785,7 +1914,8 @@ function BR.Migrations.RunProfile(profile, isImport)
             end
 
             local mainCategories = {}
-            for index, category in ipairs(BR.CATEGORY_ORDER) do
+            for index, info in ipairs(OLD_CATEGORIES) do
+                local category = info.key
                 local settings = TableAt(categorySettings, category) or {}
                 if settings.split == true then
                     local saved = TableAt(settings, "position") or {}
@@ -1796,7 +1926,7 @@ function BR.Migrations.RunProfile(profile, isImport)
                         y = tonumber(saved.y) or OLD_Y[category],
                     }
                     local member = { kind = "category", key = category }
-                    local group = NewGroup(BR.CATEGORIES[category].label, member, position)
+                    local group = NewGroup(info.label, member, position)
                     for _, key in ipairs(LAYOUT_KEYS) do
                         local value = settings[key]
                         if value == nil then
@@ -1828,14 +1958,9 @@ function BR.Migrations.RunProfile(profile, isImport)
             ---@return string? category
             ---@return string? name
             local function DetachedBuff(key)
-                for category, buffs in pairs(BR.BuffData.buffTables) do
-                    if not BR.CATEGORIES[category].userAuthored then
-                        for _, buff in ipairs(buffs) do
-                            if (buff.groupId or buff.key) == key then
-                                local buffGroup = buff.groupId and BR.BuffGroups[buff.groupId]
-                                return category, buffGroup and buffGroup.displayName or buff.name
-                            end
-                        end
+                for category, names in pairs(DETACHABLE) do
+                    if names[key] then
+                        return category, names[key]
                     end
                 end
                 for category, root in pairs({ custom = "customBuffs", loadout = "loadoutReminders" }) do
@@ -1890,10 +2015,11 @@ function BR.Migrations.RunProfile(profile, isImport)
             end
             for i = 1, count do
                 local group = groups["g" .. i]
-                if group.spacing == nil then
-                    group.spacing = BR.ByClient({ retail = 8, forever = 4 })
+                for key, value in pairs(GROUP_DEFAULTS) do
+                    if group[key] == nil then
+                        group[key] = value
+                    end
                 end
-                BR.Groups.FillDefaults(group)
             end
 
             -- An aura tracker with no own spacing drew the Defaults spacing, clamped at 0.
@@ -2046,6 +2172,97 @@ function BR.Migrations.RunProfile(profile, isImport)
         -- [103] Each paladin blessing gets its own chat request message, so no code reads the shared one.
         [103] = function()
             ClearKeys(profile.chatRequestMessages, "paladinBlessing")
+        end,
+
+        -- [104] A healthstone threshold of 0 replaces the low-stock toggle. An absent threshold meant 1.
+        [104] = function()
+            local profileDefaults = TableAt(profile, "defaults")
+            if not profileDefaults then
+                return
+            end
+            if profileDefaults.healthstoneLowStock == true then
+                profileDefaults.healthstoneThreshold = profileDefaults.healthstoneThreshold or 1
+            else
+                profileDefaults.healthstoneThreshold = nil
+            end
+            profileDefaults.healthstoneLowStock = nil
+        end,
+
+        -- [105] One place setting replaces the two reagent toggles. An absent toggle meant on.
+        [105] = function()
+            local profileDefaults = TableAt(profile, "defaults")
+            if not profileDefaults then
+                return
+            end
+            if profileDefaults.reagentRestedOnly == false then
+                profileDefaults.reagentPlace = "always"
+            elseif profileDefaults.reagentDropWarning == false then
+                profileDefaults.reagentPlace = "rested"
+            end
+            ClearKeys(profileDefaults, "reagentRestedOnly", "reagentDropWarning")
+        end,
+
+        -- [106] Touch of Weakness and Shadowguard share one setting key. The settings of an enabled
+        -- buff win over those of a disabled one, and Touch of Weakness wins a tie.
+        [106] = function()
+            local MERGED = "priestRacials"
+            local oldKeys = { "touchOfWeakness", "shadowguard" }
+            local enabledBuffs = TableAt(profile, "enabledBuffs")
+            local sources = {}
+            for _, key in ipairs(oldKeys) do
+                if enabledBuffs and enabledBuffs[key] == true then
+                    sources[#sources + 1] = key
+                end
+            end
+            if #sources == 0 then
+                sources = oldKeys
+            end
+            for _, root in ipairs({ "enabledBuffs", "buffSounds" }) do
+                local values = TableAt(profile, root)
+                if values then
+                    for _, key in ipairs(sources) do
+                        if values[MERGED] == nil then
+                            values[MERGED] = values[key]
+                        end
+                    end
+                    ClearKeys(values, unpack(oldKeys))
+                end
+            end
+
+            local groups = TableAt(profile, "groups") or {}
+            ---@param key string
+            ---@return table? member
+            local function MemberOf(key)
+                for id in pairs(groups) do
+                    for _, member in ipairs(TableAt(TableAt(groups, id), "members") or {}) do
+                        if type(member) == "table" and member.kind == "buff" and member.key == key then
+                            return member
+                        end
+                    end
+                end
+                return nil
+            end
+            for _, key in ipairs(sources) do
+                local member = MemberOf(key)
+                if member then
+                    member.key = MERGED
+                    break
+                end
+            end
+            for id in pairs(groups) do
+                local members = TableAt(TableAt(groups, id), "members") or {}
+                for i = #members, 1, -1 do
+                    local member = members[i]
+                    if type(member) == "table" and member.kind == "buff" and tContains(oldKeys, member.key) then
+                        table.remove(members, i)
+                    end
+                end
+            end
+        end,
+
+        -- [107] The repair reminder always hides in combat.
+        [107] = function()
+            ClearKeys(profile.defaults, "repairHideInCombat")
         end,
     }
 
