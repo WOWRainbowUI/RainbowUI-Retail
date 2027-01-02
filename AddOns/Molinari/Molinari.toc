@@ -1,6 +1,6 @@
 ## Interface: 120107, 120200, 16001, 50504, 38002, 20506, 11509
 ## Author: p3lim
-## Version: 120107.154-Release
+## Version: 120107.155-Release
 ## Title: Molinari
 ## Notes: One-click Milling, Prospecting, Disenchanting, Lockpicking, and more!
 ## IconTexture: Interface\Icons\ability_miling
