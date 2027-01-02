@@ -1,0 +1,13 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+https://raw.githubusercontent.com/Gethe/wow-ui-source/refs/heads/live/Interface/AddOns/Blizzard_SharedXML/UI.xsd">
+    <Include file="Button.xml"/>
+    <Include file="ColorPicker.xml"/>
+    <Include file="ExpandableSection.xml"/>
+    <Include file="Header.xml"/>
+    <Include file="Input.xml"/>
+    <Include file="Keybinding.xml"/>
+    <Include file="MultiButton.xml"/>
+    <Include file="MultiSelectDropdown.xml"/>
+    <Include file="SoundSelector.xml"/>
+    <Include file="Text.xml"/>
+</Ui>

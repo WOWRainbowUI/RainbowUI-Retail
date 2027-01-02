@@ -1,6 +1,6 @@
-## Interface: 120107, 16001, 50504, 40402, 30403, 20506, 11509
+## Interface: 120107, 120200, 120200, 16001, 16002, 50504, 40402, 30403, 20506, 11509
 ## Title: NoAutoClose
-## Version: v1.3.48
+## Version: v1.3.49
 ## Notes: Stop frames from auto-closing when you open a new one
 ## Author: Numy
 ## X-GameType: [Game]
@@ -20,13 +20,14 @@
 ## Category-ptBR: Interface do usuário
 ## Category-ruRU: Интерфейс пользователя
 ## Category-zhCN: 用户界面
-## Category-zhTW: 使用者介面
-
-libs\LibVersionCheck-1.0\LibVersionCheck-1.0.xml
 
 ## Title-zhTW: |cff0099FF[介面]|r 同時打開多個視窗
 ## Notes-zhTW: NoAutoClose |n|n打開新視窗時，讓其他視窗不會自動關閉。
 ## Category-zhTW: 介面
 ## DefaultState: disabled
+
+libs\LibVersionCheck-1.0\LibVersionCheck-1.0.xml
+
+config.xml
 
 NoAutoclose.lua

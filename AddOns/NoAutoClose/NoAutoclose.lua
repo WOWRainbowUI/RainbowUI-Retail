@@ -1,4 +1,6 @@
-local addonName, ns = ...;
+local addonName = ...;
+--- @class NoAutoClose_NS: NumyConfigNS
+local ns = select(2, ...);
 
 --- @type table<string, { checkFit: boolean, checkFitExtraWidth: number, checkFitExtraHeight: number }>
 ns.hookedFrames = {};
@@ -23,6 +25,19 @@ local UpdateScaleForFit = UpdateScaleForFit or UIPanelUpdateScaleForFit or Frame
 
 local CHECK_FIT_DEFAULT_EXTRA_WIDTH = 20;
 local CHECK_FIT_DEFAULT_EXTRA_HEIGHT = 20;
+
+local ANCHOR_INSET = 50;
+local ANCHOR_OPTIONS = {
+    { value = 'TOPLEFT', text = '左上' },
+    { value = 'TOP', text = '上方' },
+    { value = 'TOPRIGHT', text = '右上' },
+    { value = 'LEFT', text = '左側' },
+    { value = 'CENTER', text = '中央' },
+    { value = 'RIGHT', text = '右側' },
+    { value = 'BOTTOMLEFT', text = '左下' },
+    { value = 'BOTTOM', text = '下方' },
+    { value = 'BOTTOMRIGHT', text = '右下' },
+};
 
 local FRAME_POSITION_KEYS = {
     left = 'left',
@@ -426,7 +441,7 @@ function ns:initOptions()
     };
     for k, v in pairs(defaults) do
         if self.db[k] == nil then
-            self.db[k] = v;
+            self.db[k] = (type(v) == 'table' and CopyTable(v)) or v;
         end
     end
     local function updatePositionAttributes(anchor, x, y)
@@ -434,69 +449,97 @@ function ns:initOptions()
         self.sharedAttributesFrame:SetAttribute('x', x);
         self.sharedAttributesFrame:SetAttribute('y', y);
     end
+    self:ExecuteOutsideCombatLockdown(
+        updatePositionAttributes,
+        self.db.defaultPosition.anchor,
+        self.db.defaultPosition.x,
+        self.db.defaultPosition.y
+    );
 
-    local panel = CreateFrame('Frame');
-    panel.name = '多視窗';
-
-    local title = panel:CreateFontString('ARTWORK', nil, 'GameFontNormalLarge');
-    title:SetPoint('TOPLEFT', 10, -15);
-    title:SetText('同時打開多個視窗');
-
-    local defaultPositionHeader = panel:CreateFontString('ARTWORK', nil, 'GameFontNormal');
-    defaultPositionHeader:SetPoint('TOPLEFT', title, 'BOTTOMLEFT', 0, -15);
-    defaultPositionHeader:SetText('預設位置');
-
-    local defaultPositionDescription = panel:CreateFontString('ARTWORK', nil, 'GameFontHighlight');
-    defaultPositionDescription:SetPoint('TOPLEFT', defaultPositionHeader, 'BOTTOMLEFT', 5, -5);
-    defaultPositionDescription:SetText('設定由同時打開多個視窗處理的面板預設位置。');
-
-    local currentDefaultPosition = panel:CreateFontString('ARTWORK', nil, 'GameFontHighlight');
-    currentDefaultPosition:SetPoint('TOPLEFT', defaultPositionDescription, 'BOTTOMLEFT', 0, -5);
-    local function updatePositionText()
-        currentDefaultPosition:SetText(('目前預設位置: %s (%.2f, %.2f)'):format(self.db.defaultPosition.anchor, self.db.defaultPosition.x, self.db.defaultPosition.y));
-    end
-    updatePositionText();
-    local moverFrame = self:GetMoverFrame(function(anchor, x, y)
-        self.db.defaultPosition.anchor = anchor;
-        self.db.defaultPosition.x = x;
-        self.db.defaultPosition.y = y;
-        updatePositionText();
-        self:ExecuteOutsideCombatLockdown(updatePositionAttributes, anchor, x, y);
-    end);
-    panel:SetScript('OnHide', function() moverFrame:Hide(); end);
-
-    local showMoverButton = CreateFrame('Button', nil, panel, 'UIPanelButtonTemplate');
-    showMoverButton:SetPoint('TOPLEFT', currentDefaultPosition, 'BOTTOMLEFT', 0, -5);
-    showMoverButton:SetSize(150, 25);
-    showMoverButton:SetText('移動預設位置');
-    showMoverButton:SetScript('OnClick', function()
-        moverFrame:SetShown(not moverFrame:IsShown());
-    end);
-    -- todo: add a dropdown for the anchor, and number inputs for x and y
-
-    local resetToDefaultButton = CreateFrame('Button', nil, panel, 'UIPanelButtonTemplate');
-    resetToDefaultButton:SetPoint('TOPLEFT', showMoverButton, 'BOTTOMLEFT', 0, -5);
-    resetToDefaultButton:SetSize(150, 25);
-    resetToDefaultButton:SetText('重置為預設值');
-    resetToDefaultButton:SetScript('OnClick', function()
-        self.db.defaultPosition = defaults.defaultPosition;
-        updatePositionText();
-        moverFrame:ClearAllPoints();
-        moverFrame:SetPoint(self.db.defaultPosition.anchor, self.db.defaultPosition.x, self.db.defaultPosition.y);
-    end);
-
-    local category, _ = Settings.RegisterCanvasLayoutCategory(panel, panel.name);
-    Settings.RegisterAddOnCategory(category);
-
+    local Config = self.Config;
     SLASH_NOAUTOCLOSE1 = '/noautoclose';
     SLASH_NOAUTOCLOSE2 = '/nac';
     SlashCmdList['NOAUTOCLOSE'] = function()
-        if C_SettingsUtil and C_SettingsUtil.OpenSettingsPanel and InCombatLockdown() then
-            print("Cannot open the settings in combat")
-            return;
-        end
-        Settings.OpenToCategory(category:GetID());
+        Config:OpenSettings();
     end;
+
+    Config:Init('多視窗', 'NoAutoClose', self.db, nil, {["Version:"]="版本：",["Pop out settings"]="獨立開啟設定",["Open these settings in a separate window."]="在獨立視窗中開啟這些設定。",["Basic Modules"]="基本模組",["Enable this module"]="啟用此模組",["CTRL-C to copy"]="按 CTRL-C 複製",["Are you sure you want to reset these settings to their default values? This cannot be undone."]="確定要將這些設定重設為預設值嗎？此動作無法復原。",["Addon development takes a lot of time and effort. If you enjoy using %s, please consider supporting it by donating. Your support helps keep addons alive. Thank you for using my addon! :)"]="插件開發需要許多時間與心力。如果你喜歡 %s，歡迎捐款支持。感謝你使用這個插件！:)",["Donate"]="捐款",["If you enjoy using %s, consider supporting its development with a donation."]="如果你喜歡 %s，歡迎捐款支持開發。",["Questions or Feedback"]="問題與回饋",["For issues, feedback, or general question you can check my Discord server or GitHub issues page."]="如有問題或回饋，可前往 Discord 伺服器或 GitHub 問題頁面。"});
+
+    Config:MakeHeader('預設位置');
+    Config:MakeText('由同時打開多個視窗處理且沒有自身位置的面板，會在此預設位置開啟。');
+
+    local position = self.db.defaultPosition;
+    local defaultPosition = defaults.defaultPosition;
+    local _, anchorSetting, xSetting, ySetting;
+
+    local moverFrame = self:GetMoverFrame(function(anchor, x, y)
+        -- anchor first, so the dragged offsets replace the inset that an anchor change applies
+        anchorSetting:SetValue(anchor);
+        xSetting:SetValue(Round(x * 10) / 10);
+        ySetting:SetValue(Round(y * 10) / 10);
+    end);
+    moverFrame:SetScript('OnUpdate', function()
+        if not Config:IsShown() then
+            moverFrame:Hide();
+        end
+    end);
+    moverFrame:SetScript('OnShow', function() Config:NotifyChange(); end);
+    moverFrame:SetScript('OnHide', function() Config:NotifyChange(); end);
+
+    local function applyPosition()
+        moverFrame:ClearAllPoints();
+        moverFrame:SetPoint(position.anchor, position.x, position.y);
+        self:ExecuteOutsideCombatLockdown(updatePositionAttributes, position.anchor, position.x, position.y);
+    end
+
+    _, anchorSetting = Config:MakeDropdown(
+        '錨點',
+        'anchor',
+        '面板定位所依據的螢幕錨點。變更時，偏移會移至該錨點內側。',
+        ANCHOR_OPTIONS,
+        defaultPosition.anchor,
+        position
+    );
+    local lastAnchor = position.anchor;
+    anchorSetting:SetValueChangedCallback(function(_, anchor)
+        if anchor == lastAnchor then return; end -- value-changed also fires when the same value is set again
+
+        lastAnchor = anchor;
+        local x = (anchor:find('LEFT') and ANCHOR_INSET) or (anchor:find('RIGHT') and -ANCHOR_INSET) or 0;
+        local y = (anchor:find('TOP') and -ANCHOR_INSET) or (anchor:find('BOTTOM') and ANCHOR_INSET) or 0;
+        xSetting:SetValue(x); -- x and y apply the position
+        ySetting:SetValue(y);
+    end);
+
+    _, xSetting = Config:MakeNumberInput(
+        '水平偏移',
+        'x',
+        '距離錨點的水平像素。正值會將面板向右移動。',
+        defaultPosition.x,
+        position,
+        nil,
+        nil,
+        1
+    );
+    xSetting:SetValueChangedCallback(applyPosition);
+
+    _, ySetting = Config:MakeNumberInput(
+        '垂直偏移',
+        'y',
+        '距離錨點的垂直像素。正值會將面板向上移動。',
+        defaultPosition.y,
+        position,
+        nil,
+        nil,
+        1
+    );
+    ySetting:SetValueChangedCallback(applyPosition);
+
+    Config:MakeButton(
+        function() return (moverFrame:IsShown() and '隱藏移動框架') or '移動預設位置'; end,
+        function() moverFrame:SetShown(not moverFrame:IsShown()); end,
+        '顯示可拖曳的框架，以設定預設位置。'
+    );
 end
 
 function ns:GetMoverFrame(onMoveCallback)

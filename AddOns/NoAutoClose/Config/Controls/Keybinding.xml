@@ -1,0 +1,24 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+https://raw.githubusercontent.com/Gethe/wow-ui-source/refs/heads/live/Interface/AddOns/Blizzard_SharedXML/UI.xsd">
+    <Frame name="NoAutoClose_SettingsKeybindingControlTemplate" inherits="SettingsListElementTemplate" mixin="NoAutoClose_SettingsKeybindingControlMixin" virtual="true">
+        <Size x="280" y="26"/>
+        <Scripts>
+            <OnLoad method="OnLoad"/>
+        </Scripts>
+        <Frames>
+            <Button parentKey="Button" inherits="KeyBindingFrameBindingButtonTemplate">
+                <Size x="160" y="22"/>
+                <Anchors>
+                    <Anchor point="LEFT" relativePoint="CENTER" x="-80"/>
+                </Anchors>
+            </Button>
+            <Frame parentKey="ButtonContainer" setAllPoints="true">
+                <Scripts>
+                    <OnLoad>
+                        self.buttonPool = CreateFramePool('Button', self);
+                    </OnLoad>
+                </Scripts>
+            </Frame>
+        </Frames>
+    </Frame>
+</Ui>

@@ -1,0 +1,32 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+https://raw.githubusercontent.com/Gethe/wow-ui-source/refs/heads/live/Interface/AddOns/Blizzard_SharedXML/UI.xsd">
+    <Frame name="NoAutoClose_SettingsSoundSelectorTemplate" inherits="SettingsDropdownControlTemplate" mixin="NoAutoClose_SettingsSoundSelectorMixin" virtual="true">
+        <Frames>
+            <Button parentKey="PreviewIcon">
+                <Size x="26" y="26"/>
+                <Anchors>
+                    <Anchor point="LEFT" relativeKey="$parent" relativePoint="CENTER" x="-72" y="1"/>
+                </Anchors>
+                <NormalTexture file="Interface\Common\VoiceChat-Speaker" />
+                <Scripts>
+                    <OnLoad>
+                        self:GetNormalTexture():SetVertexColor(0.8, 0.8, 0.8);
+                    </OnLoad>
+                    <OnEnter>
+                        self:GetNormalTexture():SetVertexColor(1, 1, 1);
+                        GameTooltip:SetOwner(self, "ANCHOR_TOP");
+                        GameTooltip:SetText(TEXT_TO_SPEECH_PLAY_SAMPLE);
+                        GameTooltip:Show();
+                    </OnEnter>
+                    <OnLeave>
+                        self:GetNormalTexture():SetVertexColor(0.8, 0.8, 0.8);
+                        GameTooltip:Hide();
+                    </OnLeave>
+                    <OnClick>
+                        self:GetParent():PlaySound();
+                    </OnClick>
+                </Scripts>
+            </Button>
+        </Frames>
+    </Frame>
+</Ui>

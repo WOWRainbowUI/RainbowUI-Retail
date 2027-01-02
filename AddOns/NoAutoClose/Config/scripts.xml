@@ -1,0 +1,19 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+https://raw.githubusercontent.com/Gethe/wow-ui-source/refs/heads/live/Interface/AddOns/Blizzard_SharedXML/UI.xsd">
+    <!-- only the Lua files, split out from xml templates for local development -->
+    <Script file="config.lua"/>
+    <Script file="ConfigBuilder.lua"/>
+    <Script file="Controls\Button.lua"/>
+    <Script file="Controls\Checkbox.lua"/>
+    <Script file="Controls\ColorPicker.lua"/>
+    <Script file="Controls\Dropdown.lua"/>
+    <Script file="Controls\ExpandableSection.lua"/>
+    <Script file="Controls\Header.lua"/>
+    <Script file="Controls\Input.lua"/>
+    <Script file="Controls\Keybinding.lua"/>
+    <Script file="Controls\MultiButton.lua"/>
+    <Script file="Controls\MultiSelectDropdown.lua"/>
+    <Script file="Controls\Slider.lua"/>
+    <Script file="Controls\SoundSelector.lua"/>
+    <Script file="Controls\Text.lua"/>
+</Ui>
