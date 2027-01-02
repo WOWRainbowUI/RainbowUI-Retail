@@ -1,12 +1,13 @@
 ## Interface: 120107, 16001
 ## Author: lightspark
-## Version: 120107.02
+## Version: 120107.03
 ## Title: LS: |cff1cd3a2Toasts|r
 ## Notes: Better toasts, cheers!
 ## IconTexture: Interface\AddOns\ls_Toasts\assets\logo-64
 ## SavedVariables: LS_TOASTS_GLOBAL_CONFIG
 ## LoadSavedVariablesFirst: 1
 ## AllowLoadGameType: mainline
+
 ## X-Curse-Project-ID: 101604
 
 ## Title-zhTW: |cff0099FF[介面]|r 通知面板增強
@@ -21,6 +22,12 @@ core\core.lua
 core\defaults.lua
 core\modernize.lua
 core\lsm.lua
+
+locales\enUS.lua
+locales\zhCN.lua
+locales\zhTW.lua
+locales\_post.lua
+
 core\components\anchor.lua
 core\components\animatedtext.lua
 core\components\arrows.lua
@@ -38,11 +45,6 @@ core\ie.lua
 core\manager.lua
 core\skin.lua
 core\system.lua
-
-locales\enUS.lua
-locales\zhCN.lua
-locales\zhTW.lua
-locales\_post.lua
 
 skins\default.lua
 skins\beautycase.lua
