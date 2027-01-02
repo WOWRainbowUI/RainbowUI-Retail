@@ -183,3 +183,8 @@ L["Discolored Potions"] = "變色藥水"
 
 -- 本版新增與調整的顯示文字
 L["Use your best mana gem first. The next press drinks the mana potion, since they don't share a cooldown. The macro goes back to the mana gem when combat ends, and when you haven't pressed it for as long as the mana gem's cooldown."] = "優先使用最好的法力寶石。兩者不共用冷卻，下次按鍵會改喝法力藥水。戰鬥結束，或停止按鍵達到法力寶石的冷卻時間後，巨集會回到法力寶石。"
+
+-- 本版新增與調整的顯示文字
+L["Use worn mana items"] = "使用已裝備的法力物品"
+L["Also use the gear you wear that restores mana, like Robe of the Archmage or Warmth of Forgiveness. Every press uses each one that is ready, together with the mana gem or potion."] = "同時使用已裝備且可恢復法力的裝備，例如大法師之袍或寬恕的熱度。每次按鍵會將可用的裝備與法力寶石或藥水一併使用。"
+L["Use a Demonic Rune or Dark Rune after the mana potion. It costs you health. It shares its cooldown with the mana gems, so it is left out while the macro uses a mana gem."] = "喝下法力藥水後使用惡魔符文或黑暗符文，會消耗生命力。符文與法力寶石共用冷卻，因此巨集使用法力寶石時會略過符文。"

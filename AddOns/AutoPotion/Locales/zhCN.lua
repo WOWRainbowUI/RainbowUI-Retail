@@ -217,3 +217,8 @@ L["Eats the best food and drinks the best drink with one press, with settings of
 L["Create an AutoFoodDrink macro that eats your best food and drinks your best drink with one press. It takes one of your general macro slots; untick it to delete the macro."] = "创建按一下便会食用最佳食物并饮用最佳饮料的 AutoFoodDrink 宏。会占用一个通用宏栏位；取消勾选即可删除。"
 
 L["Discolored Potions"] = "变色药水"
+
+-- 本版新增與調整的顯示文字
+L["Use worn mana items"] = "使用已装备的法力物品"
+L["Also use the gear you wear that restores mana, like Robe of the Archmage or Warmth of Forgiveness. Every press uses each one that is ready, together with the mana gem or potion."] = "同时使用已装备且可恢复法力的装备，例如大法师之袍或宽恕的热度。每次按键会将可用的装备与法力宝石或药水一并使用。"
+L["Use a Demonic Rune or Dark Rune after the mana potion. It costs you health. It shares its cooldown with the mana gems, so it is left out while the macro uses a mana gem."] = "喝下法力药水后使用恶魔符文或黑暗符文，会消耗生命值。符文与法力宝石共用冷却，因此宏使用法力宝石时会略过符文。"
