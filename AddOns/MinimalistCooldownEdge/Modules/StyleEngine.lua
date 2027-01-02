@@ -806,6 +806,20 @@ function StyleEngine:GetCooldownTextRegions(cdFrame)
         return textRegionScratch, 0
     end
 
+    -- HealerCC draws decimal timers with a FontString bound to the aura button
+    -- and keeps the cooldown's own numbers hidden.
+    if Registry and Registry:GetCategory(cdFrame) == CATEGORY.HealerCC then
+        local adapter = Registry:GetAdapter(CATEGORY.HealerCC)
+        local durationText = adapter and adapter:GetDurationText(cdFrame)
+        if IsUsableFontString(durationText) then
+            textRegionScratch[1] = durationText
+            for i = 2, #textRegionScratch do
+                textRegionScratch[i] = nil
+            end
+            return textRegionScratch, 1
+        end
+    end
+
     -- MyDRs parents its DR state label ("50%" / "IMM") to the cooldown itself.
     -- Restrict styling to the countdown FontString so that label keeps MyDRs'
     -- own font, anchor, and text.
@@ -1750,6 +1764,12 @@ function StyleEngine:ApplyStyle(cdFrame, forcedCategory)
             -- instead); keep the widget flag aligned so nothing ever tries to
             -- draw a second number over Shackled's own.
             hideNums = true
+        elseif category == CATEGORY.HealerCC then
+            local adapter = Registry and Registry:GetAdapter(CATEGORY.HealerCC)
+            hideNums = requestedHideNums
+            if adapter then
+                hideNums = adapter:ApplyNumberVisibility(cdFrame, requestedHideNums)
+            end
         else
             hideNums = requestedHideNums
         end

@@ -495,7 +495,6 @@ function MCE:IsMiniAurasAvailable()
 end
 
 function MCE:IsHealerCCAvailable()
-    if addon.ClientCompat.IsForever then return false end
     if _G.HealerCCAnchor or _G.HealerCCEnemyAnchor then
         self:SetAddonLoadState(C.Addon.HealerCCName, true)
         return true

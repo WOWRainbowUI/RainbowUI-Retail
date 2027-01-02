@@ -563,6 +563,10 @@ C.Adapter = {
         EnemyContainerPattern = "^HealerCCEnemyIcon%d+Container$",
         FriendlyCooldownPattern = "^HealerCCIcon%d+Cooldown$",
         EnemyCooldownPattern = "^HealerCCEnemyIcon%d+Cooldown$",
+        -- Live alerts are native aura buttons with their own naming.
+        NativeCooldownPrefix = "HealerCCNativeCooldown",
+        NativeCooldownPattern = "^HealerCCNativeCooldown%d+$",
+        NativeNameMissLimit = 64,
     },
     MiniAuras = {
         -- MiniAuras uses both IconSlotContainer and AuraContainerDisplay

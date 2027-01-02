@@ -3,12 +3,14 @@
 ## Title: |cff00ccffMiniCE|r (Minimalist Cooldown Edge)
 ## Notes: Clean cooldowns with category-specific styles.
 ## Author: Anahkas
-## Version: 4.8.0
+## Version: 4.8.2
 ## IconTexture: Interface\AddOns\MinimalistCooldownEdge\Assets\Textures\MinimalistCooldownEdge
 ## Category: Action Bars
 ## X-Curse-Project-ID: 1443896
 ## SavedVariables: MinimalistCooldownEdgeDB_v2
 ## OptionalDeps: LibSharedMedia-3.0, Bartender4, Dominos, Dominos_Cast, Dominos_Config, ElvUI, HealerCC, MiniAuras, sArena_Reloaded, TellMeWhen, ForeverAuras, ShinyAuras, MyDRs, CooldownManagerCentered, mUI, BetterBlizzFrames, BetterBlizzPlates, Shackled
+
+
 # Libraries
 
 ## Title-zhTW: |cff00CCFF[快捷列]|r 極簡冷卻時間

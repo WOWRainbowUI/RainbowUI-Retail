@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "zhCN")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "设置 ForeverAuras 图标（包括克隆图标）的倒计时样式。倒计时的显示与扫动动画仍由 ForeverAuras 控制。"
+L["Shrink text to fit icons"] = "缩小文字以适应图标"
+L["FIT_TEXT_DESC"] = "将设置的文字大小视为上限，并在小图标上缩小计时文字。使用固定的短时间样本，使大小清晰且稳定。较长的时间格式可能会超出小图标。"
+L["SHACKLED_DESC"] = "设置 Shackled 敌方控制追踪图标的冷却样式。Shackled 会自行绘制剩余时间文字；MiniCE 接管其字体、大小、颜色和扫动效果。"
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% = 完全透明，100% = 完全变暗。Shackled 绘制的是暴雪默认的冷却遮罩，此选项只调整其明暗。"
+L["Debuffs Directly Below the Frame"] = "减益直接显示在框体下方"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "在暴雪目标和焦点框体正下方用单独一行显示减益。"
+L["Buff Placement"] = "增益位置"
+L["Follow Blizzard's Setting"] = "跟随暴雪设置"
+L["Always Above the Frame"] = "始终在框体上方"
+L["Below Debuffs"] = "在减益下方"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "MiniAuras 自行管理倒计时阈值颜色。请在 MiniAuras > Misc > Countdown Colours 中配置。"
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0% = 完全透明，100% = 完全变暗。适用于所有 MiniAuras 模块分组；80% 与 MiniAuras 自身绘制的冷却遮罩一致。"
 

@@ -4,7 +4,7 @@ Version: `4.7.2`. One source branch and version serve both editions.
 
 ## Behavior
 
-Shared styling with the modern Forever widgets. HealerCC and sArena adapters are inactive in Forever. Compression uses the available native namespace.
+Shared styling with the modern Forever widgets. The HealerCC adapter styles previews and live alerts on both editions; the sArena adapter is inactive in Forever. Compression uses the available native namespace.
 
 ## Validation status
 
