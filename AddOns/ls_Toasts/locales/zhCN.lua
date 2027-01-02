@@ -1,4 +1,4 @@
-﻿local _, addon = ...
+local _, addon = ...
 local L = addon.L
 
 -- Lua
@@ -83,3 +83,8 @@ L["TYPE_WORLD_QUEST"] = "世界任务"
 L["VFX"] = "视觉效果"
 L["YOU_LOST"] = "你失去了"
 L["YOU_RECEIVED"] = "你获得了"
+
+-- 本版新增與調整的顯示文字
+L["CENTER"] = "居中"
+L["H_ALIGNMENT"] = "水平对齐"
+L["DESIGNER_USAGE_INFO"] = "你可以在此复制并修改|cff88aaff默认外观|r。若要应用外观，请前往锚点设置：|cffffd200%s|r -> |cffffd200%s|r。每个锚点可使用不同外观。"

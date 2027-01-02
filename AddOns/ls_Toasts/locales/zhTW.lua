@@ -106,3 +106,8 @@ L["TILING_V"] = "垂直平鋪"
 L["USE_RARITY_COLORS"] = "使用稀有度顏色"
 L["WAGO"] = "Wago"
 L["WOWINTERFACE"] = "WoWInterface"
+
+-- 本版新增與調整的顯示文字
+L["CENTER"] = "中央"
+L["H_ALIGNMENT"] = "水平對齊"
+L["DESIGNER_USAGE_INFO"] = "你可以在此複製並修改|cff88aaff預設外觀|r。若要套用外觀，請前往錨點設定：|cffffd200%s|r -> |cffffd200%s|r。每個錨點可使用不同外觀。"
