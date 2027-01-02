@@ -345,8 +345,8 @@ L["Tooltip.SleepingBag.Desc"] =
 L["Tooltip.InstanceEntryReminder"] = "Rappel à l'entrée d'instance"
 L["Tooltip.InstanceEntryReminder.Desc"] =
     "S'affiche brièvement à l'entrée d'un donjon pour rappeler de poser un puits des âmes. Disparaît après le lancement ou après 30 secondes."
-L["Tooltip.MageFood"] = "Soigneurs uniquement"
-L["Tooltip.MageFood.Desc"] = "S'affiche seulement quand vous jouez un soigneur"
+L["Tooltip.HealersOnly"] = "Soigneurs uniquement"
+L["Tooltip.HealersOnly.Desc"] = "S'affiche seulement quand vous jouez un soigneur"
 L["Tooltip.TankHint"] = "(tank)"
 L["Tooltip.TankTarget"] = "Cible tank"
 L["Tooltip.ThornsTank.Desc"] =
@@ -551,17 +551,10 @@ L["Options.Visibility"] = "Visibilité"
 -- ============================================================================
 -- OPTIONS: HEALTHSTONE
 -- ============================================================================
-L["Options.Healthstone.LowStock"] = "Avertir quand il en reste peu"
-L["Options.Healthstone.LowStock.Desc"] = "Une pierre de soins absente s'affiche toujours."
-L["Options.Healthstone.Threshold"] = "Avertir à partir de"
 L["Options.Healthstone.Threshold.Desc"] = "Affiche l'avertissement quand votre pierre de soins a ce nombre de charges ou moins."
 L["Options.Repair.Threshold"] = "Avertir sous"
+L["Options.LowWater.Threshold"] = "Avertir sous"
 L["Options.Reagent.Note"] = "Avertir sous cette quantité."
-L["Options.Reagent.RestedOnly"] = "Seulement en zone de repos"
-L["Options.Reagent.DropWarning"] = "Afficher %d secondes quand une quantité baisse"
-L["Options.Reagent.DropWarning.Desc"] = "Hors auberges et villes. En combat, il s'affiche à la fin du combat."
-L["DisabledReason.ReagentDropWarning"] =
-    "Activez Seulement en zone de repos. Sans cela, l'avertissement s'affiche toujours."
 L["Options.Camp.LightFire"] = "Rappeler de poser un feu de camp"
 L["Options.Camp.LightFire.Desc"] = "Sans feu de camp près de vous, le rappel affiche CAMP quand vous portez un kit de feu de camp utilisable. Cliquez pour poser le meilleur kit."
 L["Options.Ammo.Threshold"] = "Chasseurs (piles)"
@@ -818,6 +811,7 @@ L["BuffPanel.Show.ReadyCheck"] = "Seulement lors des appels"
 L["BuffPanel.Show.ReadyCheckSolo"] = "Lors des appels, et en solo"
 L["BuffPanel.Show.Caster"] = "Toujours pour les démonistes"
 L["BuffPanel.Show.Caster.Desc"] = "les démonistes le voient partout, les autres pendant un appel."
+L["BuffPanel.Show.Rested"] = "En zone de repos"
 L["BuffPanel.Show.Always"] = "Toujours, pour tout le monde"
 
 -- ============================================================================
@@ -1173,7 +1167,6 @@ L["DisabledReason.LevelingOverride"] =
     "« En montée de niveau » est coché dans Masquer quand ci-dessus : rien ne s'affiche en montée de niveau. Décochez-le pour utiliser ceci."
 L["DisabledReason.ExpiringInCombat"] =
     "Le masquage « En combat » est activé : tout est déjà masqué en combat."
-L["DisabledReason.HealthstoneThreshold"] = "Activez d'abord « Avertir quand il en reste peu »."
 L["DisabledReason.ClickToCast"] = "Activez d'abord « Clic pour lancer »."
 
 -- Common words
@@ -1188,6 +1181,7 @@ L["Common.SpellIDs"] = "ID de sorts"
 L["Common.Class"] = "Classe"
 L["Common.None"] = "Aucun"
 L["Common.Off"] = "Désactivé"
+L["Common.WarnWhenLow"] = "Avertir quand il en reste peu"
 L["Common.Always"] = "Toujours"
 L["Common.ResetToDefault"] = "Valeurs par défaut"
 L["Common.HideInCombat"] = "Masquer en combat"

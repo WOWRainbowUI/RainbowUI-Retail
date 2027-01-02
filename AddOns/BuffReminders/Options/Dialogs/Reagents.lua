@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 if BR.CLIENT ~= BR.ClientType.Forever then
     return
@@ -16,10 +15,8 @@ local L = BR.L
 local Components = BR.Components
 local CreateButton = BR.CreateButton
 local Items = BR.GameContext.Items
+local CountFormat = BR.Options.Cascade.CountFormat
 
-local DEPENDENT_INDENT = BR.Options.Constants.DEPENDENT_INDENT
-
-local CHECKBOX_HEIGHT = 22
 local NOTE_GAP = 8
 local HEADER_HEIGHT = 18
 local ROW_HEIGHT = 22
@@ -66,48 +63,14 @@ local function BuildInline(parent, opts)
     local x, y, width = opts.x, opts.y, opts.width
     local register = opts.registerHolder
 
-    local restedHolder = Components.Checkbox(parent, {
-        label = L["Options.Reagent.RestedOnly"],
-        holderWidth = width,
-        get = function()
-            return BR.profile.defaults.reagentRestedOnly
-        end,
-        tooltip = { title = L["Options.Reagent.RestedOnly"], desc = L["Options.Reagent.RestedOnly.Desc"] },
-        onChange = function(checked)
-            BR.Config.Set("defaults.reagentRestedOnly", checked)
-            Components.RefreshAll()
-        end,
-    })
-    restedHolder:SetPoint("TOPLEFT", x, y)
-    register(restedHolder)
-
-    local dropLabel = L["Options.Reagent.DropWarning"]:format(BR.REAGENT_DROP_SECONDS)
-    local dropHolder = Components.Checkbox(parent, {
-        label = dropLabel,
-        holderWidth = width - DEPENDENT_INDENT,
-        get = function()
-            return BR.profile.defaults.reagentDropWarning
-        end,
-        enabled = function()
-            return BR.profile.defaults.reagentRestedOnly
-        end,
-        disabledReason = L["DisabledReason.ReagentDropWarning"],
-        tooltip = { title = dropLabel, desc = L["Options.Reagent.DropWarning.Desc"] },
-        onChange = function(checked)
-            BR.Config.Set("defaults.reagentDropWarning", checked)
-        end,
-    })
-    dropHolder:SetPoint("TOPLEFT", x + DEPENDENT_INDENT, y - CHECKBOX_HEIGHT)
-    register(dropHolder)
-
     local note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", x, y - CHECKBOX_HEIGHT * 2 - NOTE_GAP)
+    note:SetPoint("TOPLEFT", x, y)
     note:SetWidth(width)
     note:SetJustifyH("LEFT")
     note:SetText(L["Options.Reagent.Note"])
     local noteH = math.max(math.ceil(note:GetStringHeight()), 12)
 
-    local gridTop = y - CHECKBOX_HEIGHT * 2 - NOTE_GAP - noteH - NOTE_GAP
+    local gridTop = y - noteH - NOTE_GAP
     local colWidth = (width - COLUMN_GAP) / 2
     local columnY = { gridTop, gridTop }
     -- The fields end on the right of their column.
@@ -135,9 +98,7 @@ local function BuildInline(parent, opts)
                 min = 0,
                 max = COUNT_MAX,
                 step = 1,
-                formatValue = function(val)
-                    return val == 0 and L["Common.Off"] or tostring(val)
-                end,
+                formatValue = CountFormat,
                 get = function()
                     return BR.Config.Get(ThresholdPath(reagent)) or reagent.warnBelow
                 end,

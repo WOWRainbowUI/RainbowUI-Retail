@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 -- ============================================================================
 -- GROUPS
@@ -85,7 +84,6 @@ end
 
 local Groups = {
     MAIN = MAIN,
-    FillDefaults = FillDefaults,
 }
 
 ---The group ids in page order: Main, then the other groups by number.

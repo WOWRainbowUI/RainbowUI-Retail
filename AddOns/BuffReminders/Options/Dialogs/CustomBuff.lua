@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 -- ============================================================================
 -- CUSTOM BUFF DIALOG
@@ -495,9 +494,7 @@ local function BuildBuffTab(ctx, frame)
             get = function()
                 return draft.expiration
             end,
-            formatValue = function(val)
-                return val == 0 and L["Common.Off"] or (val .. " " .. L["Options.Min"])
-            end,
+            formatValue = BR.Options.Cascade.MinutesFormat,
             enabled = function()
                 return draft.trigger == "missing"
             end,

@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 -- ============================================================================
 -- TEXT POSITIONS
@@ -96,10 +95,6 @@ end
 ---@return boolean
 function BR.TextPositions.HasLabel(category, label)
     if label == "badge" and not BR.ConsumableData.features.itemVariants then
-        return false
-    end
-    -- A consumable counts only its charges.
-    if label == "count" and category == "consumable" and not BR.CHARGED_CONSUMABLE then
         return false
     end
     local labels = category and BR.CATEGORIES[category].labels or BR.ALL_CATEGORIES_LABELS

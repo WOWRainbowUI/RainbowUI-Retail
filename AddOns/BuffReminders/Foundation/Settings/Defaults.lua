@@ -1,6 +1,5 @@
-local _, ns = ...
 ---@class BR
-local BR = ns
+local BR = select(2, ...)
 
 local Spec = BR.Spec
 
@@ -142,20 +141,21 @@ local Spec = BR.Spec
 ---@field freeConsumableVisibility ContentVisibility
 ---@field healthstoneVisibility CasterReadyCheckMode
 ---@field healthstoneThreshold number
----@field healthstoneLowStock boolean
 ---@field manaGemVisibility "readyCheck"|"always"
 ---@field manaGemMode? ManaGemMode
 ---@field manaGems? table<ManaGemKey, boolean> The gems that the "each" mode asks for
 ---@field conjuredWaterVisibility? CasterInstanceMode
+---@field conjuredWaterThreshold number
 ---@field conjuredFoodVisibility? CasterInstanceMode
 ---@field soulstoneVisibility ReadyCheckMode
 ---@field soulstoneHideCooldown boolean
 ---@field soulstonePinnedTarget? string
 ---@field repairThreshold number Durability percent
----@field repairHideInCombat boolean
+---@field lowWaterThreshold number
+---@field lowWaterPlace StockReminderPlace
+---@field lowWaterSpecs? table<TalentGroupRow, boolean> The talent groups that get the reminder (WoW Forever)
 ---@field reagentThresholds table<string, number> Reagent key -> count. No entry = the warnBelow of the reagent
----@field reagentRestedOnly boolean
----@field reagentDropWarning boolean
+---@field reagentPlace StockReminderPlace
 ---@field campLightFire boolean
 ---@field campOfferUpgrade boolean
 ---@field ammoThresholdStacks number
@@ -467,6 +467,9 @@ end
 ---@field requestBuffInChat boolean
 ---@field chatRequestMessages table<string, string>
 
+-- How long a drop warning shows outside rested areas.
+BR.DROP_WARNING_SECONDS = 15
+
 ---@class BRProfile: VisibilitySettings, ChatRequestSettings
 ---@field showCastKey boolean Whether the next icon shows the key that casts it
 ---@field dbVersion? integer
@@ -621,8 +624,7 @@ BR.defaults = {
             pvp = true,
         },
         healthstoneVisibility = BR.ByClient({ retail = "readyCheck", forever = "casterOnly" }),
-        healthstoneThreshold = 1,
-        healthstoneLowStock = false,
+        healthstoneThreshold = 0,
         manaGemVisibility = BR.ByClient({ retail = "readyCheck", forever = "always" }),
         manaGemMode = BR.ByClient({ retail = BR.NONE, forever = "any" }),
         manaGems = BR.ByClient({
@@ -630,12 +632,14 @@ BR.defaults = {
             forever = { ruby = true, citrine = true, jade = true, agate = true },
         }),
         conjuredWaterVisibility = BR.ByClient({ retail = BR.NONE, forever = "casterInstance" }),
+        conjuredWaterThreshold = 0, -- WoW Forever
         conjuredFoodVisibility = BR.ByClient({ retail = BR.NONE, forever = "casterInstance" }),
         repairThreshold = 20, -- percent: the repair reminder shows below this durability
-        repairHideInCombat = true,
+        lowWaterThreshold = 20, -- the reminder shows below this many drinks
+        lowWaterPlace = "restedOrDrop",
+        lowWaterSpecs = BR.ByClient({ retail = BR.NONE, forever = { spec1 = true, spec2 = true } }),
         reagentThresholds = {}, -- WoW Forever
-        reagentRestedOnly = true,
-        reagentDropWarning = true, -- WoW Forever
+        reagentPlace = "restedOrDrop", -- WoW Forever
         campLightFire = true, -- WoW Forever: the camp reminder also asks for a campfire kit
         campOfferUpgrade = false, -- WoW Forever: the camp reminder also shows while Camp Benefits is active
         ammoThresholdStacks = 1, -- hunters: the ammo reminder shows below this many stacks
