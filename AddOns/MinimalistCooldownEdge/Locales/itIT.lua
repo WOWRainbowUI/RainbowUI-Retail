@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "itIT")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "Personalizza i conti alla rovescia delle icone di ForeverAuras, cloni inclusi. ForeverAuras continua a gestire la visibilità del conto alla rovescia e l'animazione di scorrimento."
+L["Shrink text to fit icons"] = "Riduci il testo per adattarlo alle icone"
+L["FIT_TEXT_DESC"] = "Considera la dimensione del testo configurata come un massimo e riduce il testo del timer sulle icone piccole. Usa campioni brevi e fissi per mantenere una dimensione leggibile e stabile. I formati più lunghi possono uscire dalle icone piccole."
+L["SHACKLED_DESC"] = "Personalizza le ricariche delle icone di Shackled, che tracciano il controllo dei nemici. Shackled disegna il proprio testo del tempo rimanente; MiniCE ne gestisce carattere, dimensione, colore e scorrimento."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% = trasparente, 100% = completamente scuro. Shackled disegna lo scorrimento predefinito di Blizzard; questa opzione ne cambia solo l'oscurità."
+L["Debuffs Directly Below the Frame"] = "Debuff subito sotto il riquadro"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "Mostra i debuff in una riga dedicata subito sotto i riquadri Blizzard di bersaglio e focus."
+L["Buff Placement"] = "Posizione dei buff"
+L["Follow Blizzard's Setting"] = "Segui l'impostazione di Blizzard"
+L["Always Above the Frame"] = "Sempre sopra il riquadro"
+L["Below Debuffs"] = "Sotto i debuff"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "MiniAuras gestisce i colori di soglia del conto alla rovescia. Configurali in MiniAuras > Misc > Countdown Colours."
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0% = trasparente, 100% = completamente scuro. Si applica a tutti i gruppi di moduli di MiniAuras; l'80% corrisponde allo swipe disegnato da MiniAuras."
 

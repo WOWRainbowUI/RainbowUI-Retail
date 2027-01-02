@@ -1,3 +1,15 @@
+## 4.8.2 - HealerCC Live Alert Timers
+
+- Added HealerCC timer styling on WoW Forever.
+- Added styling for HealerCC decimal timers.
+- Fixed HealerCC live alert timers not using MiniCE styling.
+- Fixed MiniCE showing HealerCC timers that are turned off in HealerCC.
+
+## 4.8.1 - Translation Update
+
+- Added missing German, Spanish, Italian, Portuguese, Russian, Korean, and Chinese texts for ForeverAuras, Shackled, text fitting, and target and focus buff and debuff placement.
+- Added missing French texts for Shackled.
+
 ## 4.8.0 - Aura Stack Fix and Pet Bar Cooldowns
 
 - Fixed buff and debuff icons showing the stack count of a previous aura in combat.

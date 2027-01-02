@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "esMX")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "Personaliza las cuentas regresivas de los iconos de ForeverAuras, incluidos los clones. ForeverAuras sigue controlando la visibilidad de la cuenta regresiva y la animación de barrido."
+L["Shrink text to fit icons"] = "Reducir el texto para que quepa en los iconos"
+L["FIT_TEXT_DESC"] = "Trata el tamaño de texto configurado como un máximo y reduce el texto del temporizador en los iconos pequeños. Usa muestras cortas fijas para mantener un tamaño legible y estable. Los formatos de tiempo más largos pueden sobresalir de los iconos pequeños."
+L["SHACKLED_DESC"] = "Personaliza los tiempos de reutilización de los iconos de Shackled, que rastrean el control de masas enemigo. Shackled dibuja su propio texto de tiempo restante; MiniCE se encarga de su fuente, tamaño, color y barrido."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0 % = transparente, 100 % = totalmente oscuro. Shackled dibuja el barrido predeterminado de Blizzard; este ajuste solo cambia su oscuridad."
+L["Debuffs Directly Below the Frame"] = "Perjuicios justo debajo del marco"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "Coloca los perjuicios en una fila propia justo debajo de los marcos de objetivo y foco de Blizzard."
+L["Buff Placement"] = "Posición de los beneficios"
+L["Follow Blizzard's Setting"] = "Seguir el ajuste de Blizzard"
+L["Always Above the Frame"] = "Siempre encima del marco"
+L["Below Debuffs"] = "Debajo de los perjuicios"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "MiniAuras gestiona los colores de umbral de la cuenta regresiva. Configúralos en MiniAuras > Misc > Countdown Colours."
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0 % = transparente, 100 % = totalmente oscuro. Se aplica a todos los grupos de módulos de MiniAuras; el 80 % coincide con el barrido que dibuja MiniAuras."
 

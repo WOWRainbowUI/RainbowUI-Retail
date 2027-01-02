@@ -937,7 +937,7 @@ local function CreateCategoryOptions(order, name, key, desc)
     return {
         type = "group",
         hidden = function()
-            return (addon.ClientCompat.IsForever and (isHealerCC or isSArena))
+            return (addon.ClientCompat.IsForever and isSArena)
                 or (isHealerCC and not MCE:IsHealerCCAvailable())
                 or (isMiniAuras and not MCE:IsMiniAurasAvailable())
                 or (isMyDRs and not MCE:IsMyDRsAvailable())

@@ -2,6 +2,9 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "frFR")
 if not L then return end
 
+L["Shackled"] = true
+L["SHACKLED_DESC"] = "Personnalise les temps de recharge des icônes de Shackled, qui suit les contrôles ennemis. Shackled affiche son propre texte de temps restant ; MiniCE en gère la police, la taille, la couleur et le balayage."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0 % = transparent, 100 % = totalement sombre. Shackled dessine le balayage par défaut de Blizzard ; ce réglage change seulement son assombrissement."
 L["ForeverAuras"] = true
 L["FOREVERAURAS_DESC"] = "Personnalise les comptes à rebours des icônes ForeverAuras, clones compris. ForeverAuras conserve la gestion de la visibilité des nombres et de l'animation du balayage."
 

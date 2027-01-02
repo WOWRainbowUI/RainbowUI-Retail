@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "deDE")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "Gestaltet die Countdowns der ForeverAuras-Symbole, einschließlich Klonen. Sichtbarkeit des Countdowns und Wischanimation werden weiterhin von ForeverAuras gesteuert."
+L["Shrink text to fit icons"] = "Text verkleinern, damit er in die Symbole passt"
+L["FIT_TEXT_DESC"] = "Behandelt die eingestellte Textgröße als Maximum und verkleinert den Timertext auf kleinen Symbolen. Feste, kurze Beispielwerte halten die Größe lesbar und stabil. Längere Timerformate können über kleine Symbole hinausragen."
+L["SHACKLED_DESC"] = "Gestaltet die Abklingzeiten der Shackled-Symbole, die gegnerische Kontrolleffekte verfolgen. Shackled zeichnet seinen eigenen Restzeit-Text; MiniCE übernimmt Schriftart, Größe, Farbe und Wischanimation."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0 % = transparent, 100 % = vollständig dunkel. Shackled zeichnet die Standard-Wischanimation von Blizzard; diese Einstellung ändert nur deren Abdunklung."
+L["Debuffs Directly Below the Frame"] = "Debuffs direkt unter dem Rahmen"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "Zeigt Debuffs in einer eigenen Reihe direkt unter den Blizzard-Rahmen für Ziel und Fokus."
+L["Buff Placement"] = "Buff-Platzierung"
+L["Follow Blizzard's Setting"] = "Blizzard-Einstellung übernehmen"
+L["Always Above the Frame"] = "Immer über dem Rahmen"
+L["Below Debuffs"] = "Unter den Debuffs"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "MiniAuras verwaltet die Schwellenfarben des Countdowns. Konfiguriere sie unter MiniAuras > Misc > Countdown Colours."
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0 % = transparent, 100 % = vollständig dunkel. Gilt für alle MiniAuras-Modulgruppen; 80 % entspricht der Wischanimation von MiniAuras selbst."
 

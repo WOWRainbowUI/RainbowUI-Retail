@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "ptBR")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "Personaliza as contagens regressivas dos ícones do ForeverAuras, incluindo clones. O ForeverAuras continua controlando a visibilidade da contagem e a animação de varredura."
+L["Shrink text to fit icons"] = "Reduzir o texto para caber nos ícones"
+L["FIT_TEXT_DESC"] = "Trata o tamanho de texto configurado como máximo e reduz o texto do temporizador em ícones pequenos. Usa amostras curtas e fixas para manter um tamanho legível e estável. Formatos de tempo mais longos podem ultrapassar os ícones pequenos."
+L["SHACKLED_DESC"] = "Personaliza as recargas dos ícones do Shackled, que rastreiam controles de grupo inimigos. O Shackled desenha seu próprio texto de tempo restante; o MiniCE assume a fonte, o tamanho, a cor e a varredura."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% = transparente, 100% = totalmente escuro. O Shackled desenha a varredura padrão da Blizzard; esta opção altera apenas o escurecimento."
+L["Debuffs Directly Below the Frame"] = "Penalidades Logo Abaixo do Quadro"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "Mostra as penalidades em uma linha própria logo abaixo dos quadros de alvo e foco da Blizzard."
+L["Buff Placement"] = "Posição dos Bônus"
+L["Follow Blizzard's Setting"] = "Seguir a Configuração da Blizzard"
+L["Always Above the Frame"] = "Sempre Acima do Quadro"
+L["Below Debuffs"] = "Abaixo das Penalidades"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "O MiniAuras gerencia as cores de limite da contagem regressiva. Configure-as em MiniAuras > Misc > Countdown Colours."
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0% = transparente, 100% = totalmente escuro. Aplica-se a todos os grupos de módulos do MiniAuras; 80% corresponde à varredura que o próprio MiniAuras desenha."
 

@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "ruRU")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "Настраивает таймеры значков ForeverAuras, включая клоны. Видимостью таймера и анимацией заполнения по-прежнему управляет ForeverAuras."
+L["Shrink text to fit icons"] = "Уменьшать текст по размеру значков"
+L["FIT_TEXT_DESC"] = "Заданный размер текста считается максимальным, а на маленьких значках текст таймера уменьшается. Фиксированные короткие образцы сохраняют размер читаемым и стабильным. Более длинные форматы времени могут выходить за пределы маленьких значков."
+L["SHACKLED_DESC"] = "Настраивает таймеры значков Shackled, отслеживающих контроль противников. Shackled сам рисует текст оставшегося времени; MiniCE управляет его шрифтом, размером, цветом и заполнением."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% — прозрачно, 100% — полностью темно. Shackled рисует стандартное заполнение Blizzard; этот параметр меняет только его затемнение."
+L["Debuffs Directly Below the Frame"] = "Дебаффы сразу под рамкой"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "Показывает дебаффы отдельным рядом сразу под рамками цели и фокуса Blizzard."
+L["Buff Placement"] = "Расположение баффов"
+L["Follow Blizzard's Setting"] = "Как в настройках Blizzard"
+L["Always Above the Frame"] = "Всегда над рамкой"
+L["Below Debuffs"] = "Под дебаффами"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "Цветами порогов таймера управляет MiniAuras. Настройте их в MiniAuras > Misc > Countdown Colours."
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0% — прозрачно, 100% — полностью темно. Применяется ко всем группам модулей MiniAuras; 80% соответствует заливке, которую рисует сам MiniAuras."
 

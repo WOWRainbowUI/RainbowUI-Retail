@@ -2,6 +2,19 @@
 local L = LibStub("AceLocale-3.0"):NewLocale("MinimalistCooldownEdge", "koKR")
 if not L then return end
 
+L["ForeverAuras"] = true
+L["Shackled"] = true
+L["FOREVERAURAS_DESC"] = "복제본을 포함한 ForeverAuras 아이콘의 카운트다운을 꾸밉니다. 카운트다운 표시 여부와 스와이프 애니메이션은 계속 ForeverAuras가 제어합니다."
+L["Shrink text to fit icons"] = "아이콘에 맞게 텍스트 축소"
+L["FIT_TEXT_DESC"] = "설정한 텍스트 크기를 최댓값으로 사용하고 작은 아이콘에서는 타이머 텍스트를 줄입니다. 고정된 짧은 예시를 기준으로 하여 크기를 읽기 쉽고 일정하게 유지합니다. 긴 시간 형식은 작은 아이콘을 벗어날 수 있습니다."
+L["SHACKLED_DESC"] = "적 군중 제어를 추적하는 Shackled 아이콘의 재사용 대기시간을 꾸밉니다. Shackled는 남은 시간 텍스트를 직접 그리며, MiniCE가 글꼴, 크기, 색상, 스와이프를 적용합니다."
+L["SHACKLED_SWIPE_ALPHA_DESC"] = "0% = 투명, 100% = 완전히 어둡게. Shackled는 Blizzard 기본 스와이프를 그리며, 이 설정은 그 어두운 정도만 바꿉니다."
+L["Debuffs Directly Below the Frame"] = "프레임 바로 아래에 디버프 표시"
+L["UNITFRAME_DEBUFFS_BELOW_FRAME_DESC"] = "Blizzard 대상 및 주시 대상 프레임 바로 아래의 전용 줄에 디버프를 표시합니다."
+L["Buff Placement"] = "버프 위치"
+L["Follow Blizzard's Setting"] = "Blizzard 설정 따르기"
+L["Always Above the Frame"] = "항상 프레임 위"
+L["Below Debuffs"] = "디버프 아래"
 L["MINIAURAS_COUNTDOWN_COLORS_NOTICE"] = "MiniAuras가 카운트다운 임계값 색상을 관리합니다. MiniAuras > Misc > Countdown Colours에서 설정하세요."
 L["MINIAURAS_SWIPE_ALPHA_DESC"] = "0% = 투명, 100% = 완전히 어둡게. 모든 MiniAuras 모듈 그룹에 적용됩니다. 80%는 MiniAuras가 직접 그리는 쿨다운 효과와 같습니다."
 
